@@ -1,0 +1,622 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           catalog/directory.toml
+# Responsibility:   Configuration or catalog data of catalog/directory.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+format = "nurt-catalog/1"
+group = "directory"
+summary = "Active Directory and LDAP directories: users, groups, computers and organizational units."
+
+[[command]]
+name = "directory.find"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["cim_object"]
+summary = "Find users, groups, computers and organizational units in Active Directory or another LDAP directory."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+summary = "Name, wildcard pattern, distinguished name, GUID or SID of the objects; all objects of the kind when omitted."
+
+[[command.param]]
+name = "kind"
+type = "enum(any|user|group|computer|unit)"
+default = "any"
+values = ["any", "user", "group", "computer", "unit"]
+summary = "Kind of the objects."
+
+[[command.param]]
+name = "filter"
+type = "text"
+summary = "Further condition as an LDAP filter in the form of RFC 4515, such as (mail=*@corp.example)."
+
+[[command.param]]
+name = "state"
+type = "enum(disabled|locked|password_expired|expired|inactive)"
+values = ["disabled", "locked", "password_expired", "expired", "inactive"]
+summary = "Only accounts in this state: disabled, locked out, with an expired password, expired, or without a sign-in for inactive_days."
+
+[[command.param]]
+name = "inactive_days"
+type = "int"
+default = "90"
+summary = "Days without a sign-in after which an account is inactive."
+
+[[command.param]]
+name = "search_scope"
+type = "enum(subtree|onelevel|base)"
+default = "subtree"
+values = ["subtree", "onelevel", "base"]
+summary = "Part of the tree below the context that is searched."
+
+[[command.param]]
+name = "properties"
+type = "list<text>"
+summary = "Attributes to return; a set suited to the kind when omitted, all attributes for [\"*\"]."
+
+[[command.param]]
+name = "members_of"
+type = "text"
+summary = "Only members of this group, given by name, distinguished name, GUID or SID."
+
+[[command.param]]
+name = "recursive"
+type = "bool"
+default = "false"
+summary = "With members_of, include the members of nested groups."
+
+[[command.param]]
+name = "server"
+type = "text"
+summary = "Directory server as a host name, host:port or an LDAP URL; NURT_DIRECTORY_SERVER or, on Windows, the domain of the user when omitted."
+
+[[command.param]]
+name = "tls"
+type = "enum(ldaps|starttls|none)"
+default = "ldaps"
+values = ["ldaps", "starttls", "none"]
+summary = "Transport security: TLS from the first byte, an upgrade with StartTLS, or none; a password is sent only over TLS."
+
+[[command.param]]
+name = "auth"
+type = "enum(auto|simple|kerberos|ntlm)"
+default = "auto"
+values = ["auto", "simple", "kerberos", "ntlm"]
+summary = "Authentication; auto uses Kerberos without a password and a simple bind with one."
+
+[[command.param]]
+name = "bind_user"
+type = "text"
+summary = "Name that binds for simple and NTLM authentication, a distinguished name or user@domain; NURT_DIRECTORY_USER when omitted."
+
+[[command.param]]
+name = "bind_password"
+type = "text"
+secret = true
+summary = "Password of the bind; masked in the journal and the report; NURT_DIRECTORY_PASSWORD when omitted."
+
+[[command.param]]
+name = "verify_tls"
+type = "bool"
+default = "true"
+summary = "Verify the TLS certificate of the server."
+
+[[command.param]]
+name = "context"
+type = "text"
+summary = "Naming context (base name of the domain) where the search starts; the default naming context of the server when omitted."
+
+[[command]]
+name = "directory.create"
+category = "change"
+reversibility = "reversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Create a user, group, computer or organizational unit in the directory."
+reversibility_note = "`undo` removes the object that was created."
+
+[[command.param]]
+name = "kind"
+type = "enum(user|group|computer|unit)"
+position = 1
+required = true
+values = ["user", "group", "computer", "unit"]
+summary = "Kind of the new object."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 2
+required = true
+summary = "Name of the new object; the account name of a user or group unless sAMAccountName is given in attributes."
+
+[[command.param]]
+name = "container"
+type = "text"
+summary = "Distinguished name of the container; CN=Users for users and groups, CN=Computers for computers and the context for units when omitted."
+
+[[command.param]]
+name = "attributes"
+type = "map<any>"
+summary = "Further attributes by name: text, int, bool or a list of them; they replace the defaults of the command."
+
+[[command.param]]
+name = "password"
+type = "text"
+secret = true
+summary = "Initial password of a user or computer; the account is then enabled. Masked in the journal and the report."
+
+[[command.param]]
+name = "enabled"
+type = "bool"
+summary = "Whether a user account is enabled; true when a password is given, and an account without a password stays disabled."
+
+[[command.param]]
+name = "group_scope"
+type = "enum(global|domain_local|universal)"
+default = "global"
+values = ["global", "domain_local", "universal"]
+summary = "Scope of a new group."
+
+[[command.param]]
+name = "security"
+type = "bool"
+default = "true"
+summary = "A new group is a security group; false creates a distribution group."
+
+[[command.param]]
+name = "server"
+type = "text"
+summary = "Directory server as a host name, host:port or an LDAP URL; NURT_DIRECTORY_SERVER or, on Windows, the domain of the user when omitted."
+
+[[command.param]]
+name = "tls"
+type = "enum(ldaps|starttls|none)"
+default = "ldaps"
+values = ["ldaps", "starttls", "none"]
+summary = "Transport security: TLS from the first byte, an upgrade with StartTLS, or none; a password is sent only over TLS."
+
+[[command.param]]
+name = "auth"
+type = "enum(auto|simple|kerberos|ntlm)"
+default = "auto"
+values = ["auto", "simple", "kerberos", "ntlm"]
+summary = "Authentication; auto uses Kerberos without a password and a simple bind with one."
+
+[[command.param]]
+name = "bind_user"
+type = "text"
+summary = "Name that binds for simple and NTLM authentication, a distinguished name or user@domain; NURT_DIRECTORY_USER when omitted."
+
+[[command.param]]
+name = "bind_password"
+type = "text"
+secret = true
+summary = "Password of the bind; masked in the journal and the report; NURT_DIRECTORY_PASSWORD when omitted."
+
+[[command.param]]
+name = "verify_tls"
+type = "bool"
+default = "true"
+summary = "Verify the TLS certificate of the server."
+
+[[command.param]]
+name = "context"
+type = "text"
+summary = "Naming context (base name of the domain) of the new object; the default naming context of the server when omitted."
+
+[[command]]
+name = "directory.modify"
+category = "change"
+reversibility = "reversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Change attributes, the name or the container of a directory object."
+reversibility_note = "`undo` restores the recorded values of the attributes and the previous name and container."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name, distinguished name, GUID or SID of the object."
+
+[[command.param]]
+name = "kind"
+type = "enum(any|user|group|computer|unit)"
+default = "any"
+values = ["any", "user", "group", "computer", "unit"]
+summary = "Kind of the object."
+
+[[command.param]]
+name = "set"
+type = "map<any>"
+summary = "Attributes whose values are replaced: text, int, bool or a list of them; null removes the attribute."
+
+[[command.param]]
+name = "add"
+type = "map<any>"
+summary = "Values that are added to attributes, unless they are there."
+
+[[command.param]]
+name = "remove"
+type = "map<any>"
+summary = "Values that are removed from attributes."
+
+[[command.param]]
+name = "rename"
+type = "text"
+summary = "New name of the object (its relative distinguished name)."
+
+[[command.param]]
+name = "move"
+type = "text"
+summary = "Distinguished name of the container that the object moves to."
+
+[[command.param]]
+name = "server"
+type = "text"
+summary = "Directory server as a host name, host:port or an LDAP URL; NURT_DIRECTORY_SERVER or, on Windows, the domain of the user when omitted."
+
+[[command.param]]
+name = "tls"
+type = "enum(ldaps|starttls|none)"
+default = "ldaps"
+values = ["ldaps", "starttls", "none"]
+summary = "Transport security: TLS from the first byte, an upgrade with StartTLS, or none; a password is sent only over TLS."
+
+[[command.param]]
+name = "auth"
+type = "enum(auto|simple|kerberos|ntlm)"
+default = "auto"
+values = ["auto", "simple", "kerberos", "ntlm"]
+summary = "Authentication; auto uses Kerberos without a password and a simple bind with one."
+
+[[command.param]]
+name = "bind_user"
+type = "text"
+summary = "Name that binds for simple and NTLM authentication, a distinguished name or user@domain; NURT_DIRECTORY_USER when omitted."
+
+[[command.param]]
+name = "bind_password"
+type = "text"
+secret = true
+summary = "Password of the bind; masked in the journal and the report; NURT_DIRECTORY_PASSWORD when omitted."
+
+[[command.param]]
+name = "verify_tls"
+type = "bool"
+default = "true"
+summary = "Verify the TLS certificate of the server."
+
+[[command.param]]
+name = "context"
+type = "text"
+summary = "Naming context (base name of the domain) where the object is looked up; the default naming context of the server when omitted."
+
+[[command]]
+name = "directory.remove"
+category = "change"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Delete a directory object, with the objects below it when recursive is set."
+reversibility_note = "Irreversible: a deleted object returns with a new SID and GUID, without its password and memberships. The preview names the object and the number of objects below it."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name, distinguished name, GUID or SID of the object."
+
+[[command.param]]
+name = "kind"
+type = "enum(any|user|group|computer|unit)"
+default = "any"
+values = ["any", "user", "group", "computer", "unit"]
+summary = "Kind of the object."
+
+[[command.param]]
+name = "recursive"
+type = "bool"
+default = "false"
+summary = "Delete the objects below the object too; without it an object that has others below it is not deleted."
+
+[[command.param]]
+name = "server"
+type = "text"
+summary = "Directory server as a host name, host:port or an LDAP URL; NURT_DIRECTORY_SERVER or, on Windows, the domain of the user when omitted."
+
+[[command.param]]
+name = "tls"
+type = "enum(ldaps|starttls|none)"
+default = "ldaps"
+values = ["ldaps", "starttls", "none"]
+summary = "Transport security: TLS from the first byte, an upgrade with StartTLS, or none; a password is sent only over TLS."
+
+[[command.param]]
+name = "auth"
+type = "enum(auto|simple|kerberos|ntlm)"
+default = "auto"
+values = ["auto", "simple", "kerberos", "ntlm"]
+summary = "Authentication; auto uses Kerberos without a password and a simple bind with one."
+
+[[command.param]]
+name = "bind_user"
+type = "text"
+summary = "Name that binds for simple and NTLM authentication, a distinguished name or user@domain; NURT_DIRECTORY_USER when omitted."
+
+[[command.param]]
+name = "bind_password"
+type = "text"
+secret = true
+summary = "Password of the bind; masked in the journal and the report; NURT_DIRECTORY_PASSWORD when omitted."
+
+[[command.param]]
+name = "verify_tls"
+type = "bool"
+default = "true"
+summary = "Verify the TLS certificate of the server."
+
+[[command.param]]
+name = "context"
+type = "text"
+summary = "Naming context (base name of the domain) where the object is looked up; the default naming context of the server when omitted."
+
+[[command]]
+name = "directory.member"
+category = "change"
+reversibility = "reversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Add members to a group or remove them."
+reversibility_note = "`undo` applies the opposite action to the members that changed; members that were already in the state requested are left alone."
+
+[[command.param]]
+name = "group"
+type = "text"
+position = 1
+required = true
+summary = "Name, distinguished name, GUID or SID of the group."
+
+[[command.param]]
+name = "members"
+type = "list<text>"
+position = 2
+required = true
+summary = "Users, groups or computers by name, distinguished name, GUID or SID."
+
+[[command.param]]
+name = "action"
+type = "enum(add|remove)"
+default = "add"
+values = ["add", "remove"]
+summary = "Add the members to the group or remove them from it."
+
+[[command.param]]
+name = "server"
+type = "text"
+summary = "Directory server as a host name, host:port or an LDAP URL; NURT_DIRECTORY_SERVER or, on Windows, the domain of the user when omitted."
+
+[[command.param]]
+name = "tls"
+type = "enum(ldaps|starttls|none)"
+default = "ldaps"
+values = ["ldaps", "starttls", "none"]
+summary = "Transport security: TLS from the first byte, an upgrade with StartTLS, or none; a password is sent only over TLS."
+
+[[command.param]]
+name = "auth"
+type = "enum(auto|simple|kerberos|ntlm)"
+default = "auto"
+values = ["auto", "simple", "kerberos", "ntlm"]
+summary = "Authentication; auto uses Kerberos without a password and a simple bind with one."
+
+[[command.param]]
+name = "bind_user"
+type = "text"
+summary = "Name that binds for simple and NTLM authentication, a distinguished name or user@domain; NURT_DIRECTORY_USER when omitted."
+
+[[command.param]]
+name = "bind_password"
+type = "text"
+secret = true
+summary = "Password of the bind; masked in the journal and the report; NURT_DIRECTORY_PASSWORD when omitted."
+
+[[command.param]]
+name = "verify_tls"
+type = "bool"
+default = "true"
+summary = "Verify the TLS certificate of the server."
+
+[[command.param]]
+name = "context"
+type = "text"
+summary = "Naming context (base name of the domain) where the names are looked up; the default naming context of the server when omitted."
+
+[[command]]
+name = "directory.password"
+category = "change"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Reset the password of a user or computer account."
+reversibility_note = "Irreversible: the previous password is not stored in the directory. The password is sent only over TLS and is masked in the journal and the report."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name, distinguished name, GUID or SID of the account."
+
+[[command.param]]
+name = "value"
+type = "text"
+position = 2
+required = true
+secret = true
+summary = "New password; masked in the journal and the report."
+
+[[command.param]]
+name = "kind"
+type = "enum(user|computer|any)"
+default = "user"
+values = ["user", "computer", "any"]
+summary = "Kind of the account."
+
+[[command.param]]
+name = "must_change"
+type = "bool"
+default = "false"
+summary = "The user must change the password at the next sign-in."
+
+[[command.param]]
+name = "unlock"
+type = "bool"
+default = "false"
+summary = "Lift a lockout of the account at the same time."
+
+[[command.param]]
+name = "server"
+type = "text"
+summary = "Directory server as a host name, host:port or an LDAP URL; NURT_DIRECTORY_SERVER or, on Windows, the domain of the user when omitted."
+
+[[command.param]]
+name = "tls"
+type = "enum(ldaps|starttls|none)"
+default = "ldaps"
+values = ["ldaps", "starttls", "none"]
+summary = "Transport security: TLS from the first byte, an upgrade with StartTLS, or none; a password is sent only over TLS."
+
+[[command.param]]
+name = "auth"
+type = "enum(auto|simple|kerberos|ntlm)"
+default = "auto"
+values = ["auto", "simple", "kerberos", "ntlm"]
+summary = "Authentication; auto uses Kerberos without a password and a simple bind with one."
+
+[[command.param]]
+name = "bind_user"
+type = "text"
+summary = "Name that binds for simple and NTLM authentication, a distinguished name or user@domain; NURT_DIRECTORY_USER when omitted."
+
+[[command.param]]
+name = "bind_password"
+type = "text"
+secret = true
+summary = "Password of the bind; masked in the journal and the report; NURT_DIRECTORY_PASSWORD when omitted."
+
+[[command.param]]
+name = "verify_tls"
+type = "bool"
+default = "true"
+summary = "Verify the TLS certificate of the server."
+
+[[command.param]]
+name = "context"
+type = "text"
+summary = "Naming context (base name of the domain) where the account is looked up; the default naming context of the server when omitted."
+
+[[command]]
+name = "directory.account"
+category = "change"
+reversibility = "reversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Enable, disable or unlock a user or computer account."
+reversibility_note = "`undo` applies the opposite of enable and disable; the lifting of a lockout cannot be undone."
+effects = [
+  { action = "unlock", effect = "external", reversibility = "irreversible", note = "Applies when action is unlock." },
+]
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name, distinguished name, GUID or SID of the account."
+
+[[command.param]]
+name = "action"
+type = "enum(enable|disable|unlock)"
+position = 2
+required = true
+values = ["enable", "disable", "unlock"]
+summary = "Allow the account to sign in, forbid it, or lift its lockout."
+
+[[command.param]]
+name = "kind"
+type = "enum(user|computer|any)"
+default = "user"
+values = ["user", "computer", "any"]
+summary = "Kind of the account."
+
+[[command.param]]
+name = "server"
+type = "text"
+summary = "Directory server as a host name, host:port or an LDAP URL; NURT_DIRECTORY_SERVER or, on Windows, the domain of the user when omitted."
+
+[[command.param]]
+name = "tls"
+type = "enum(ldaps|starttls|none)"
+default = "ldaps"
+values = ["ldaps", "starttls", "none"]
+summary = "Transport security: TLS from the first byte, an upgrade with StartTLS, or none; a password is sent only over TLS."
+
+[[command.param]]
+name = "auth"
+type = "enum(auto|simple|kerberos|ntlm)"
+default = "auto"
+values = ["auto", "simple", "kerberos", "ntlm"]
+summary = "Authentication; auto uses Kerberos without a password and a simple bind with one."
+
+[[command.param]]
+name = "bind_user"
+type = "text"
+summary = "Name that binds for simple and NTLM authentication, a distinguished name or user@domain; NURT_DIRECTORY_USER when omitted."
+
+[[command.param]]
+name = "bind_password"
+type = "text"
+secret = true
+summary = "Password of the bind; masked in the journal and the report; NURT_DIRECTORY_PASSWORD when omitted."
+
+[[command.param]]
+name = "verify_tls"
+type = "bool"
+default = "true"
+summary = "Verify the TLS certificate of the server."
+
+[[command.param]]
+name = "context"
+type = "text"
+summary = "Naming context (base name of the domain) where the account is looked up; the default naming context of the server when omitted."
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

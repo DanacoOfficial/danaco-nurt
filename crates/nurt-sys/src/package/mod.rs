@@ -6,7 +6,7 @@
 // Responsibility:   The package commands: listing and search in the manager databases, install, remove and upgrade through the manager program.
 // Dependencies:     detect, exec, index, installed, nurt_contracts, nurt_programs, root, version
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Package managers.
@@ -166,7 +166,7 @@ fn manager_arg(args: &BoundArgs) -> Result<Option<PackageManager>> {
 fn names_arg(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     let wrong_type = || Error::new(ErrorCode::Type, format!("`{name}` expects a list of text"));
     match args.value(name) {
-        None => Ok(Vec::new()),
+        None | Some(Value::Null) => Ok(Vec::new()),
         Some(Value::Text(text)) => Ok(vec![text.clone()]),
         Some(Value::List(items)) => items
             .iter()
@@ -188,7 +188,16 @@ fn missing_manager(requested: Option<PackageManager>) -> Error {
     if let Some(manager) = requested {
         error = error.with_detail("program", serde_json::json!(exec::program_name(manager)));
     }
-    error
+    error.with_fix(match requested {
+        Some(manager) => format!(
+            "install the package manager `{}` or pass `manager` of one that is installed",
+            exec::program_name(manager)
+        ),
+        None => {
+            "pass `manager` with an installed package manager: apt, dnf, pacman, zypper, brew, winget, choco or scoop"
+                .to_owned()
+        }
+    })
 }
 
 fn select_managers(
@@ -654,7 +663,15 @@ impl EffectStage for PackageChange {
         self.check_locks(&host, manager, ctx)?;
         let change = exec::build(manager, self.action, &names, version)?;
         if let (Some(process), Some(first)) = (ctx.process(), change.invocations.first()) {
-            process.resolve_program(&first.program, &host.resolve("/"))?;
+            process
+                .resolve_program(&first.program, &host.resolve("/"))
+                .map_err(|error| {
+                    if error.code() == ErrorCode::ExternalMissing {
+                        missing_manager(Some(manager))
+                    } else {
+                        error
+                    }
+                })?;
         }
         for remark in &change.warnings {
             warn(ctx, remark.clone());

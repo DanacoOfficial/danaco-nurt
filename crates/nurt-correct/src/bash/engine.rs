@@ -6,7 +6,7 @@
 // Responsibility:   Translation of a command by its table entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of a command by its table entry: flags are mapped to
@@ -28,7 +28,7 @@ use super::template::{
     Bindings, Bound, Conversion, fill_args, fill_pipeline, fill_stage, parse_pipeline,
 };
 use super::tree::is_identifier;
-use super::{awk, find, pattern, produce, sed};
+use super::{awk, cut, find, pattern, produce, sed, tr};
 
 /// Flag that stands for a number written as a flag (`head -20`).
 const NUMERIC_FLAG: &str = "-#";
@@ -95,6 +95,8 @@ pub(crate) fn command(
         Some("grep") => pattern::grep(session, entry, simple, words, input),
         Some("sed") => sed::translate(session, entry, simple, words, input),
         Some("awk") => awk::translate(session, entry, simple, words, input),
+        Some("cut") => cut::translate(session, entry, simple, words, input),
+        Some("tr") => tr::translate(session, entry, simple, words, input),
         Some("echo" | "printf") => {
             Err(produce::content_without_file(session, entry, simple, words))
         }

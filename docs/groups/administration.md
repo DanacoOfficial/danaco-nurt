@@ -10,7 +10,7 @@ summary: System services, the registry provider, CIM, the firewall, routes, DNS 
 <!-- Responsibility:   Documents Group administration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Group administration
@@ -192,12 +192,12 @@ the service manager is reported as `E_SERVICE`.
 | `firewall.allow` | [X] | the same programs change the rules |
 | `firewall.deny` | [X] | the same programs change the rules |
 | `firewall.remove` | [X] | the same programs change the rules |
-| `network.route_add` | [X] | `ip`, `route` or PowerShell |
-| `network.route_remove` | [X] | `ip`, `route` or PowerShell |
-| `network.dns_set` | [X] | `resolvectl`, `networksetup` or PowerShell; `/etc/resolv.conf` is written without a program |
-| `clock.timezone_set` | [X] | `timedatectl`, `systemsetup` or `tzutil` |
-| `clock.set` | [X] | `date` or PowerShell |
-| `clock.ntp` | [X] | `timedatectl`, `systemsetup` or PowerShell |
+| `network.route_add` | [X] | Linux: only when netlink is not available, then `ip`; macOS `route`; Windows PowerShell |
+| `network.route_remove` | [X] | Linux: only when netlink is not available, then `ip`; macOS `route`; Windows PowerShell |
+| `network.dns_set` | [X] | Linux: only when systemd-resolved does not answer on the system bus, then `resolvectl`; macOS `networksetup`; Windows PowerShell; `/etc/resolv.conf` is written without a program |
+| `clock.timezone_set` | [X] | Linux: only when systemd-timedated does not answer, then `timedatectl`; macOS `systemsetup`; Windows `tzutil` |
+| `clock.set` | [X] | Linux: only when `clock_settime(2)` is not available, then `date`; macOS `date`; Windows PowerShell |
+| `clock.ntp` | [X] | Linux: only when systemd-timedated does not answer, then `timedatectl`; macOS `systemsetup`; Windows PowerShell |
 | `accounts.create` | [X] | the system program of the operating system named on the page of the command |
 | `accounts.modify` | [X] | the system program of the operating system named on the page of the command |
 | `accounts.remove` | [X] | the system program of the operating system named on the page of the command |
@@ -206,23 +206,32 @@ the service manager is reported as `E_SERVICE`.
 | `groups.remove` | [X] | the system program of the operating system named on the page of the command |
 | `groups.add_member` | [X] | the system program of the operating system named on the page of the command |
 | `groups.remove_member` | [X] | the system program of the operating system named on the page of the command |
-| `mount` | [X] | the system program of the operating system named on the page of the command |
-| `unmount` | [X] | the system program of the operating system named on the page of the command |
-| `sysctl.set` | [X] | the system program of the operating system named on the page of the command |
-| `modules.load` | [X] | the system program of the operating system named on the page of the command |
-| `modules.unload` | [X] | the system program of the operating system named on the page of the command |
-| `power.restart` | [X] | the system program of the operating system named on the page of the command |
-| `power.shutdown` | [X] | the system program of the operating system named on the page of the command |
-| `power.cancel` | [X] | the system program of the operating system named on the page of the command |
+| `mount` | [X] | Linux: only for a mount that needs a mount helper, a loop device, a propagation option or the detection of the type, and when `mount(2)` is not available, then `mount`; macOS `mount`; Windows `mountvol` |
+| `unmount` | [X] | Linux: only when `umount2(2)` is not available, then `umount`; macOS `umount`; Windows `mountvol` |
+| `sysctl.set` | [X] | Linux: only when `/proc/sys` is not available, then `sysctl`; macOS `sysctl` |
+| `modules.load` | [X] | Linux: only for a module that the configuration of `modprobe` names, an alias and a system without `modules.dep`, then `modprobe` and `lsmod` |
+| `modules.unload` | [X] | Linux: only for a module that the configuration of `modprobe` names and a system without `modules.dep`, then `modprobe -r` and `lsmod` |
+| `power.restart` | [X] | Linux: only when systemd-logind does not answer on the system bus, then `shutdown`; macOS and Windows `shutdown` |
+| `power.shutdown` | [X] | Linux: only when systemd-logind does not answer on the system bus, then `shutdown`; macOS and Windows `shutdown` |
+| `power.cancel` | [X] | Linux: only when systemd-logind does not answer on the system bus, then `shutdown -c`; macOS `pkill`; Windows `shutdown /a` |
 | `disks.partition` | [X] | the system program of the operating system named on the page of the command |
 | `disks.format` | [X] | the system program of the operating system named on the page of the command |
 
 The [X] marker names a component of the operating system that a command
-starts as a program. The commands for accounts, groups, mounts, kernel
-parameters, power and disks start the programs of the operating system on
-every system; the page of each command names them. macOS offers no public interface for these operations, so `launchctl` is the
-one component of the operating system that the commands of this group start. They start it through the process interface and report it in the check of
-the program. Linux and Windows use system interfaces and start no program. When `launchctl` is missing on macOS, the
+starts as a program. The commands for accounts, groups and disks start the
+programs of the operating system on every system (`useradd`, `usermod`,
+`userdel`, `groupadd`, `groupdel`, `gpasswd`, `chpasswd`, `parted`, `mkfs.*`);
+the page of each command names them. The commands for mounts, kernel
+parameters, kernel modules, routes, DNS, the clock and power use system
+calls, netlink and D-Bus on Linux and start the program only as the fallback
+that the table names. A command that ran the program of the system instead of
+the native interface reports the note `native_fallback` with the detail
+`fallback: program`. A program that is not installed ends the command with
+`E_EXTERNAL_MISSING`, and `fix` names the package of the distribution that
+holds it. macOS offers no public interface for the service commands, so
+`launchctl` is the one component of the operating system that they start; they
+start it through the process interface and report it in the check of the
+program. Windows uses system interfaces for services and start no program for them. When `launchctl` is missing on macOS, the
 command fails with `E_EXTERNAL_MISSING`.
 
 ## Examples

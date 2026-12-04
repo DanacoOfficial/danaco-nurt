@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/nurt.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -19,7 +19,7 @@ import (
 
 // Version is the version of this module. It equals the version of the nurt
 // release the module is published with.
-const Version = "0.1.6"
+const Version = "0.1.7"
 
 // Backend selects how the client reaches Danaco Nurt.
 type Backend string
@@ -67,7 +67,9 @@ type ClientOptions struct {
 	// Framing selects the message framing of the process backend.
 	Framing Framing
 	// Config is a configuration object nurt-config/1 applied on top of the
-	// configuration files.
+	// configuration files. Only the library backend applies it: nurt serve
+	// accepts no configuration overrides, so the process backend fails to
+	// start with StatusArg when Config is not an empty object.
 	Config json.RawMessage
 	// Session is the default session identifier of requests.
 	Session string

@@ -6,7 +6,7 @@
 // Responsibility:   Tokens of fixed form recognized by longest match: operators, punctuation, words and the foreign operators of other shells.
 // Dependencies:     logos
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use logos::Logos;
@@ -41,6 +41,10 @@ pub(crate) enum Simple {
     Minus,
     #[token("*")]
     Star,
+    #[token("**")]
+    StarStar,
+    #[token("%")]
+    Percent,
     #[token("=")]
     Eq,
     #[token(":")]
@@ -114,6 +118,8 @@ impl Simple {
     pub(crate) fn kind(self) -> Option<TokenKind> {
         let kind = match self {
             Self::PipeGt => TokenKind::PipeGt,
+            Self::AndAnd => TokenKind::AndAnd,
+            Self::OrOr => TokenKind::OrOr,
             Self::EqEq => TokenKind::EqEq,
             Self::NotEq => TokenKind::NotEq,
             Self::Lt => TokenKind::Lt,
@@ -125,6 +131,8 @@ impl Simple {
             Self::Plus => TokenKind::Plus,
             Self::Minus => TokenKind::Minus,
             Self::Star => TokenKind::Star,
+            Self::StarStar => TokenKind::StarStar,
+            Self::Percent => TokenKind::Percent,
             Self::Eq => TokenKind::Eq,
             Self::Colon => TokenKind::Colon,
             Self::Comma => TokenKind::Comma,
@@ -188,18 +196,6 @@ impl Simple {
                 ForeignKind::Semicolon,
                 "separator",
                 "statements are separated by line breaks, not `;`",
-                "",
-            ),
-            Self::AndAnd => (
-                ForeignKind::AndAnd,
-                "shell_operator",
-                "`&&` is not part of the language; write `and` in expressions or one statement per line",
-                "",
-            ),
-            Self::OrOr => (
-                ForeignKind::OrOr,
-                "shell_operator",
-                "`||` is not part of the language; write `or` in expressions",
                 "",
             ),
             Self::Amp => (

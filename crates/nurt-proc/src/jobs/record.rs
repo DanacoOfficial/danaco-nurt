@@ -6,7 +6,7 @@
 // Responsibility:   Records of jobs and finished runs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Records of jobs and finished runs.
@@ -202,6 +202,8 @@ pub(crate) fn exec_record(request: &RunRequest, result: &RunResult, platform: Pl
         attempts: None,
         retried: None,
         retry_of: request.retry_of.clone(),
+        stages: None,
+        pipe_status: None,
     }
 }
 

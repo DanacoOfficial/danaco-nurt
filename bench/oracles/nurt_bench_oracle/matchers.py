@@ -6,7 +6,7 @@
 # Responsibility:   Script matchers.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Matchers of the ``expect`` field: files, the final answer and probes."""
@@ -172,8 +172,9 @@ def answer_failures(matcher: Mapping[str, Any], answer: str | None) -> list[str]
     for needle in matcher.get("not_contains", []):
         if fold(needle) in haystack:
             failures.append(f"answer contains {needle!r}")
+    folded_answer = answer.replace("\\", "/")
     for pattern in matcher.get("regex", []):
-        if re.search(pattern, answer, flags) is None:
+        if re.search(pattern, folded_answer, flags) is None:
             failures.append(f"answer does not match /{pattern}/")
     return failures
 

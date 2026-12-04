@@ -6,7 +6,7 @@
 // Responsibility:   Process groups, job objects, limits, signals and suspension.
 // Dependencies:     nurt_contracts, process
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process groups, job objects, limits, signals and suspension.
@@ -28,8 +28,11 @@ use std::sync::Arc;
 use nurt_contracts::error::Result;
 use nurt_contracts::stage::CancelToken;
 
-use crate::iface::{OutputSink, ProcessControl, RunningProcess, SpawnRequest, StdinSource};
-use crate::os::Tree;
+use crate::iface::{
+    OutputSink, ProcessControl, RunningProcess, SpawnRequest, StdinSource, TerminalUse,
+};
+use crate::os::{Tree, spawn_error};
+use crate::terminal;
 
 mod process;
 mod supervisor;
@@ -60,12 +63,31 @@ fn start(
     sink: Arc<dyn OutputSink>,
     cancel: CancelToken,
 ) -> Result<supervisor::Supervised> {
-    let (tree, streams) = Tree::spawn(&request)?;
-    let stdin = match request.stdin {
-        StdinSource::Bytes(bytes) => Some(bytes),
+    let title = request.title();
+    let stdin = match &request.stdin {
+        StdinSource::Bytes(bytes) => Some(supervisor::Input::Bytes(bytes.clone())),
+        StdinSource::Feed(feed) => feed.take().map(supervisor::Input::Feed),
+        StdinSource::File(path) if request.terminal != TerminalUse::None => Some(
+            supervisor::Input::Bytes(std::fs::read(path).map_err(|error| {
+                spawn_error(
+                    &request.program,
+                    &std::io::Error::new(
+                        error.kind(),
+                        format!("cannot read the input file {}: {error}", path.display()),
+                    ),
+                )
+            })?),
+        ),
         StdinSource::Null | StdinSource::File(_) => None,
     };
-    supervisor::Supervised::start(tree, streams, &request.limits, sink, cancel, stdin)
+    let answers = terminal::compile_answers(&request.answers)?;
+    let (tree, streams) = Tree::spawn(&request)?;
+    let setup = supervisor::TerminalSetup {
+        title,
+        capture: request.terminal == TerminalUse::Capture,
+        answers,
+    };
+    supervisor::Supervised::start(tree, streams, &request.limits, sink, cancel, stdin, setup)
 }
 
 /// Process control of this system.

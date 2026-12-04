@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `query` stage.
 // Dependencies:     nurt_contracts, nurt_testkit, u09_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `query` stage: the descriptor and the static check, response
@@ -215,6 +215,9 @@ fn entry_records_of_directories_are_rejected() {
     assert!(error.message.contains("type: file"), "{}", error.message);
 }
 
+// Paths are byte strings on Unix only; elsewhere `AbsPath::from_raw_bytes`
+// refuses them.
+#[cfg(unix)]
 #[test]
 fn an_entry_whose_name_is_not_valid_unicode_is_read_through_its_raw_path() {
     let fixture = Fixture::new();

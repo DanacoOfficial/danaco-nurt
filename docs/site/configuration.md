@@ -10,7 +10,7 @@ order: 8
 <!-- Responsibility:   Documents Configuration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Configuration
 
@@ -61,6 +61,7 @@ Later levels override earlier ones:
 | `output.language` | `NURT_LANGUAGE` | `"en"` | language of `help`, `describe`, the messages of errors and the notes of a result (`en` or `pl`); codes and programs are never translated |
 | `output.color` | `NURT_COLOR` | `"auto"` | colors for a person |
 | `session.id` | `NURT_SESSION` | none | session identifier in the journal |
+| `session.prompt` | none | none | format of the left prompt of the interactive session, for example `"{dir}{git: (\|)} {sigil} "` |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

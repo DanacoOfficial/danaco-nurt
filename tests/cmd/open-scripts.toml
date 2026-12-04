@@ -1,0 +1,92 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/open-scripts.toml
+# Responsibility:   List of batch files of open projects that the interpreter must run (tests/cmd/README.md section 5).
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+table = "open_scripts"
+target = 7
+source = "hand-written"
+windows_build = ""
+
+[[script]]
+id = "os-001"
+project = "Gradle"
+path = "gradlew.bat"
+ref = "v9.9.3"
+url = "https://raw.githubusercontent.com/gradle/gradle/v9.9.3/gradlew.bat"
+license = "Apache-2.0"
+sha256 = ""
+verified = true
+note = "run with the argument --version; a stand-in java.exe on PATH writes its arguments"
+
+[[script]]
+id = "os-002"
+project = "Apache Maven Wrapper"
+path = "maven-wrapper-distribution/src/resources/only-mvnw.cmd"
+ref = "maven-wrapper-3.3.4"
+url = "https://raw.githubusercontent.com/apache/maven-wrapper/maven-wrapper-3.3.4/maven-wrapper-distribution/src/resources/only-mvnw.cmd"
+license = "Apache-2.0"
+sha256 = ""
+verified = true
+note = "run with the argument -v; a stand-in java.exe on PATH writes its arguments"
+
+[[script]]
+id = "os-003"
+project = "vcpkg"
+path = "bootstrap-vcpkg.bat"
+ref = "2026.02.27"
+url = "https://raw.githubusercontent.com/microsoft/vcpkg/2026.02.27/bootstrap-vcpkg.bat"
+license = "MIT"
+sha256 = ""
+verified = true
+note = "run with the argument -disableMetrics; a stand-in powershell.exe on PATH writes its arguments"
+
+[[script]]
+id = "os-004"
+project = "Emscripten SDK"
+path = "emsdk.bat"
+ref = "4.0.23"
+url = "https://raw.githubusercontent.com/emscripten-core/emsdk/4.0.23/emsdk.bat"
+license = "MIT"
+sha256 = ""
+verified = true
+note = "run with the argument help; a stand-in python.exe on PATH writes its arguments"
+
+[[script]]
+id = "os-005"
+project = "Flutter"
+path = "bin/flutter.bat"
+ref = "3.38.9"
+url = "https://raw.githubusercontent.com/flutter/flutter/3.38.9/bin/flutter.bat"
+license = "BSD-3-Clause"
+sha256 = ""
+verified = true
+note = "run with the argument --version; stand-ins for git.exe and powershell.exe on PATH write their arguments"
+
+[[script]]
+id = "os-006"
+project = "Chocolatey"
+path = "build.bat"
+ref = "2.7.5"
+url = "https://raw.githubusercontent.com/chocolatey/choco/2.7.5/build.bat"
+license = "Apache-2.0"
+sha256 = ""
+verified = true
+note = "run with the argument --help; a stand-in powershell.exe on PATH writes its arguments"
+
+[[script]]
+id = "os-007"
+project = "nvm-windows"
+path = ""
+ref = "1.2.2"
+url = ""
+license = "MIT"
+sha256 = ""
+verified = false
+note = "the batch files of the project were not found at the tag 1.2.2 in the paths build.bat, src/build.bat and src/nvm.bat; the path is set when the first download finds the file"

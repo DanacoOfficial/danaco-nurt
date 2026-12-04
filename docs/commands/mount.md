@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents mount. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # mount
@@ -25,7 +25,7 @@ mount <device> <target> [name: value]...
 
 ## Description
 
-`mount` mounts a device or volume with `mount` on Linux and macOS and `mountvol` on Windows (drive letters and folder mounts). The mount point is read first: the same device already mounted there is `unchanged`, another device is `E_IN_USE`. With `persistent: true` on Linux the line of `/etc/fstab` for the mount point is written or replaced; the edit is a file change of the journal. macOS does not support `persistent`.
+`mount` mounts a device or volume: on Linux with `fsopen(2)`, `fsconfig(2)`, `fsmount(2)` and `move_mount(2)`, or with `mount(2)` where the kernel has no such calls, with `mount` on macOS and with `mountvol` on Windows (drive letters and folder mounts). A mount that needs the detection of the file system type, a mount helper (`mount.nfs`, `mount.cifs`, `mount.fuse`), a loop device or a propagation option is left to the program `mount` on Linux, and the report carries the note `native_fallback` with `fallback: program`. `UUID=`, `LABEL=`, `PARTUUID=` and `PARTLABEL=` name the device as in `mount(8)`. The mount point is read first: the same device already mounted there is `unchanged`, another device is `E_IN_USE`. With `persistent: true` on Linux the line of `/etc/fstab` for the mount point is written or replaced; the edit is a file change of the journal. macOS does not support `persistent`.
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
@@ -56,7 +56,7 @@ Rights: the command accepts `privilege`; write `privilege: elevated` when the ac
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `system_program` |
 | Reversibility conditions | Undo unmounts the target; the edit of /etc/fstab is restored by the journal. |
-| External use | `system_program`: `mount`, `mountvol`; Mounts use mount on Linux and macOS and mountvol on Windows. |
+| External use | `system_program`: `mount`, `mountvol`; On Linux mounts go through fsopen(2) and mount(2), with mount as the fallback for mount helpers, loop devices and file system types that the system detects; macOS uses mount and Windows mountvol. |
 
 ## Examples
 

@@ -235,7 +235,7 @@ mode = "user"
 level = "warn"
 
 [session]
-# The key id is not set by default.
+# The keys id and prompt are not set by default.
 ttl = "1d"
 
 [privilege]

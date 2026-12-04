@@ -6,7 +6,7 @@
 // Responsibility:   Extension manifest `nurt-ext.toml`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Extension manifest `nurt-ext.toml`.
@@ -170,6 +170,10 @@ pub struct ExtSection {
     /// Native library file, relative to the extension directory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<String>,
+    /// File name of a library that the loader of the system resolves, for an
+    /// extension whose commands are bound to functions (`[stage.call]`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system_library: Option<String>,
     /// One-line description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
@@ -203,6 +207,130 @@ pub struct StageEntry {
     /// The command contacts the network; needs `permissions.network`.
     #[serde(default)]
     pub network: bool,
+    /// The command calls a function of a native library.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub call: Option<CallEntry>,
+}
+
+/// C type of a parameter of a function bound with `[stage.call]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CParam {
+    /// Signed 32-bit integer.
+    I32,
+    /// Signed 64-bit integer.
+    I64,
+    /// Unsigned 32-bit integer.
+    U32,
+    /// Unsigned 64-bit integer.
+    U64,
+    /// `bool`, passed as 0 or 1.
+    Bool,
+    /// 64-bit floating point number.
+    F64,
+    /// Text passed as a `const char *` that ends with a NUL.
+    Text,
+    /// Text passed as a pointer to its bytes and their number.
+    Buffer,
+}
+
+impl CParam {
+    /// Number of machine words the parameter takes in a call.
+    #[must_use]
+    pub fn words(self) -> usize {
+        match self {
+            Self::Buffer => 2,
+            _ => 1,
+        }
+    }
+}
+
+/// C type of the result of a function bound with `[stage.call]`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CReturn {
+    /// No result.
+    #[default]
+    Void,
+    /// Signed 32-bit integer.
+    I32,
+    /// Signed 64-bit integer.
+    I64,
+    /// Unsigned 32-bit integer.
+    U32,
+    /// Unsigned 64-bit integer.
+    U64,
+    /// `bool`.
+    Bool,
+    /// 64-bit floating point number.
+    F64,
+    /// A `const char *` that the library owns.
+    Text,
+}
+
+/// Class of a signature: how the arguments are passed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallClass {
+    /// Every argument is passed in one machine word.
+    Integer,
+    /// Every argument is a `f64`.
+    Float,
+}
+
+/// Most machine words of the arguments of an integer call.
+pub const MAX_CALL_WORDS: usize = 6;
+
+/// Most arguments of a floating point call.
+pub const MAX_CALL_FLOATS: usize = 4;
+
+/// Table `[stage.call]`: the function that a command calls.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CallEntry {
+    /// Name of the function in the library.
+    pub symbol: String,
+    /// C type of each parameter, in the order of the parameters of the
+    /// command.
+    #[serde(default)]
+    pub args: Vec<CParam>,
+    /// C type of the result.
+    #[serde(default)]
+    pub returns: CReturn,
+}
+
+impl CallEntry {
+    /// The class of the signature.
+    ///
+    /// # Errors
+    ///
+    /// Fails with a description when the signature mixes `f64` with other
+    /// types, has more arguments than its class allows, or has `f64`
+    /// arguments and another result.
+    pub fn class(&self) -> Result<CallClass, String> {
+        let floats = self.args.iter().filter(|arg| **arg == CParam::F64).count();
+        if floats == 0 {
+            let words: usize = self.args.iter().map(|arg| arg.words()).sum();
+            if words > MAX_CALL_WORDS {
+                return Err(format!(
+                    "the arguments take {words} machine words, at most {MAX_CALL_WORDS} are supported"
+                ));
+            }
+            return Ok(CallClass::Integer);
+        }
+        if floats != self.args.len() {
+            return Err("`f64` arguments cannot be mixed with other types".to_owned());
+        }
+        if self.args.len() > MAX_CALL_FLOATS {
+            return Err(format!(
+                "{} `f64` arguments are declared, at most {MAX_CALL_FLOATS} are supported",
+                self.args.len()
+            ));
+        }
+        if self.returns != CReturn::F64 {
+            return Err("a signature of `f64` arguments returns `f64`".to_owned());
+        }
+        Ok(CallClass::Float)
+    }
 }
 
 /// Entry `[[format]]`: a structured document format.
@@ -415,6 +543,47 @@ fn check_file(field: &'static str, file: &str) -> Result<(), ManifestError> {
     }
 }
 
+/// Longest symbol of a bound function, in bytes.
+const MAX_SYMBOL_LEN: usize = 128;
+
+fn check_call_symbol(symbol: &str) -> Result<(), ManifestError> {
+    let bytes = symbol.as_bytes();
+    let valid = !bytes.is_empty()
+        && bytes.len() <= MAX_SYMBOL_LEN
+        && (bytes[0].is_ascii_alphabetic() || bytes[0] == b'_')
+        && bytes
+            .iter()
+            .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'_');
+    if valid {
+        Ok(())
+    } else {
+        Err(ManifestError::InvalidField {
+            field: "stage.call.symbol",
+            message: format!(
+                "`{symbol}` is not a C identifier of at most {MAX_SYMBOL_LEN} characters"
+            ),
+        })
+    }
+}
+
+fn check_system_library(name: &str) -> Result<(), ManifestError> {
+    let valid = !name.is_empty()
+        && name.len() <= MAX_SYMBOL_LEN
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-' | b'+'));
+    if valid {
+        Ok(())
+    } else {
+        Err(ManifestError::InvalidField {
+            field: "ext.system_library",
+            message: format!(
+                "`{name}` must be a file name of letters, digits and `.`, `_`, `-`, `+`, without a path"
+            ),
+        })
+    }
+}
+
 fn check_permission_path(field: &'static str, path: &str) -> Result<(), ManifestError> {
     let rest = PATH_PLACEHOLDERS
         .iter()
@@ -497,19 +666,96 @@ impl Manifest {
         })?;
         self.check_artifact()?;
         self.check_entries()?;
+        self.check_calls()?;
         self.check_permissions()
     }
 
     fn check_artifact(&self) -> Result<(), ManifestError> {
+        if self.ext.kind == ExtKind::Wasm && self.ext.system_library.is_some() {
+            return Err(ManifestError::InvalidField {
+                field: "ext.system_library",
+                message: "only a native extension names a library of the system".to_owned(),
+            });
+        }
         let (field, file) = match self.ext.kind {
             ExtKind::Wasm => ("ext.wasm", self.ext.wasm.as_deref()),
-            ExtKind::Native => ("ext.library", self.ext.library.as_deref()),
+            ExtKind::Native => {
+                match (
+                    self.ext.library.as_deref(),
+                    self.ext.system_library.as_deref(),
+                ) {
+                    (Some(_), Some(_)) => {
+                        return Err(ManifestError::InvalidField {
+                            field: "ext.system_library",
+                            message: "give `library` or `system_library`, not both".to_owned(),
+                        });
+                    }
+                    (None, Some(name)) => return check_system_library(name),
+                    (library, None) => ("ext.library", library),
+                }
+            }
         };
         let file = file.ok_or_else(|| ManifestError::InvalidField {
             field,
             message: "the file of the extension is not named".to_owned(),
         })?;
         check_file(field, file)
+    }
+
+    /// Checks the commands bound to functions: the extension holds only such
+    /// commands, and each is a source with a supported signature.
+    fn check_calls(&self) -> Result<(), ManifestError> {
+        let bound = self
+            .stage
+            .iter()
+            .filter(|stage| stage.call.is_some())
+            .count();
+        if bound == 0 {
+            return Ok(());
+        }
+        if self.ext.kind != ExtKind::Native {
+            return Err(ManifestError::InvalidField {
+                field: "stage.call",
+                message: "a command is bound to a function only in a native extension".to_owned(),
+            });
+        }
+        if bound != self.stage.len() {
+            return Err(ManifestError::InvalidField {
+                field: "stage.call",
+                message: "an extension whose commands call functions has only such commands"
+                    .to_owned(),
+            });
+        }
+        for stage in &self.stage {
+            let Some(call) = &stage.call else { continue };
+            check_call_symbol(&call.symbol)?;
+            if !stage.source || !stage.input.is_empty() || stage.writes || stage.network {
+                return Err(ManifestError::InvalidField {
+                    field: "stage.call",
+                    message: format!(
+                        "`{}` is bound to a function, so it is a source with no input kinds, `writes` or `network`",
+                        stage.name
+                    ),
+                });
+            }
+            if call.args.len() != stage.params.len() {
+                return Err(ManifestError::InvalidField {
+                    field: "stage.call.args",
+                    message: format!(
+                        "`{}` declares {} parameters and {} C types",
+                        stage.name,
+                        stage.params.len(),
+                        call.args.len()
+                    ),
+                });
+            }
+            call.class()
+                .map_err(|message| ManifestError::InvalidField {
+                    field: "stage.call",
+                    message: format!("`{}`: {message}", stage.name),
+                })?;
+        }
+        Ok(())
     }
 
     fn check_entries(&self) -> Result<(), ManifestError> {
@@ -586,7 +832,9 @@ impl Manifest {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{ApiVersion, HOST_API, Manifest, ManifestError};
+    use super::{
+        ApiVersion, CParam, CReturn, CallClass, CallEntry, HOST_API, Manifest, ManifestError,
+    };
 
     const VALID: &str = r#"
 [ext]
@@ -725,8 +973,11 @@ write = ["${project}/out", "/var/acme"]
     #[test]
     fn names_of_extensions_and_files_use_ascii_and_multibyte_text_is_refused() {
         for text in [
-            VALID.replace("name = \"acme\"", "name = \"zażółć\""),
-            VALID.replace("acme.wasm", "żółw.wasm\u{0}x"),
+            VALID.replace(
+                "name = \"acme\"",
+                "name = \"za\u{17c}\u{f3}\u{142}\u{107}\"",
+            ),
+            VALID.replace("acme.wasm", "\u{17c}\u{f3}\u{142}w.wasm\u{0}x"),
             VALID.replace("name = \"lint\"", "name = \"lint\u{0}\""),
             VALID.replace("version = \"1.2.0\"", "version = \"1.2.0\\r\\n\""),
         ] {
@@ -772,6 +1023,130 @@ write = ["${project}/out", "/var/acme"]
             rejected(&format!("{VALID}\nunknown = 1\n")),
             ManifestError::Syntax { .. }
         ));
+    }
+
+    const CALLS: &str = r#"
+[ext]
+name = "mathlib"
+version = "1.0.0"
+api = "nurt:ext@1.0"
+kind = "native"
+system_library = "libm.so.6"
+
+[[stage]]
+name = "hypot"
+summary = "Length of the hypotenuse."
+source = true
+
+[[stage.param]]
+name = "x"
+type = "number"
+summary = "First side."
+required = true
+position = 1
+
+[[stage.param]]
+name = "y"
+type = "number"
+summary = "Second side."
+required = true
+position = 2
+
+[stage.call]
+symbol = "hypot"
+args = ["f64", "f64"]
+returns = "f64"
+"#;
+
+    fn field_of(error: &ManifestError) -> &'static str {
+        match error {
+            ManifestError::InvalidField { field, .. } => field,
+            other => panic!("not an invalid field: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_manifest_that_binds_commands_to_functions_is_accepted() {
+        let manifest = Manifest::parse(CALLS).unwrap();
+        manifest.validate(HOST_API, &core()).unwrap();
+        let call = manifest.stage[0].call.as_ref().unwrap();
+        assert_eq!(call.args, [CParam::F64, CParam::F64]);
+        assert_eq!(call.returns, CReturn::F64);
+        assert_eq!(call.class(), Ok(CallClass::Float));
+    }
+
+    #[test]
+    fn a_call_needs_a_native_extension_with_only_bound_commands() {
+        let wasm = CALLS
+            .replace("kind = \"native\"", "kind = \"wasm\"")
+            .replace("system_library = \"libm.so.6\"", "wasm = \"a.wasm\"");
+        assert_eq!(field_of(&rejected(&wasm)), "stage.call");
+        let unbound = format!("{CALLS}\n[[stage]]\nname = \"plain\"\nsource = true\n");
+        assert_eq!(field_of(&rejected(&unbound)), "stage.call");
+    }
+
+    #[test]
+    fn the_library_is_given_once_and_without_a_path() {
+        let both = CALLS.replace(
+            "system_library = \"libm.so.6\"",
+            "system_library = \"libm.so.6\"\nlibrary = \"libm.so\"",
+        );
+        assert_eq!(field_of(&rejected(&both)), "ext.system_library");
+        for bad in ["/lib/libm.so.6", "..\\\\libm.dll", "lib m.so", ""] {
+            let text = CALLS.replace("libm.so.6", bad);
+            assert_eq!(field_of(&rejected(&text)), "ext.system_library", "{bad}");
+        }
+        let wasm = VALID.replace("[ext]", "[ext]\nsystem_library = \"libm.so.6\"");
+        assert_eq!(field_of(&rejected(&wasm)), "ext.system_library");
+    }
+
+    #[test]
+    fn a_signature_that_cannot_be_called_is_rejected() {
+        let mixed = CALLS.replace("args = [\"f64\", \"f64\"]", "args = [\"f64\", \"i32\"]");
+        assert_eq!(field_of(&rejected(&mixed)), "stage.call");
+        let wrong_result = CALLS.replace("returns = \"f64\"", "returns = \"i32\"");
+        assert_eq!(field_of(&rejected(&wrong_result)), "stage.call");
+        let count = CALLS.replace("args = [\"f64\", \"f64\"]", "args = [\"f64\"]");
+        assert_eq!(field_of(&rejected(&count)), "stage.call.args");
+        let symbol = CALLS.replace("symbol = \"hypot\"", "symbol = \"1hypot\"");
+        assert_eq!(field_of(&rejected(&symbol)), "stage.call.symbol");
+        let not_source = CALLS.replace("source = true", "source = false");
+        assert_eq!(field_of(&rejected(&not_source)), "stage.input");
+        let unknown = CALLS.replace("args = [\"f64\", \"f64\"]", "args = [\"f64\", \"float\"]");
+        assert!(matches!(rejected(&unknown), ManifestError::Syntax { .. }));
+    }
+
+    #[test]
+    fn the_classes_of_signatures_count_machine_words() {
+        let call = |args: &[CParam], returns| CallEntry {
+            symbol: "f".to_owned(),
+            args: args.to_vec(),
+            returns,
+        };
+        assert_eq!(call(&[], CReturn::Void).class(), Ok(CallClass::Integer));
+        assert_eq!(
+            call(&[CParam::Text; 6], CReturn::I32).class(),
+            Ok(CallClass::Integer)
+        );
+        assert!(call(&[CParam::Text; 7], CReturn::I32).class().is_err());
+        assert!(
+            call(&[CParam::Buffer; 4], CReturn::I32).class().is_err(),
+            "four buffers are eight words"
+        );
+        assert_eq!(
+            call(&[CParam::Buffer; 3], CReturn::U64).class(),
+            Ok(CallClass::Integer)
+        );
+        assert_eq!(
+            call(&[CParam::F64; 4], CReturn::F64).class(),
+            Ok(CallClass::Float)
+        );
+        assert!(call(&[CParam::F64; 5], CReturn::F64).class().is_err());
+        assert_eq!(
+            call(&[], CReturn::F64).class(),
+            Ok(CallClass::Integer),
+            "no arguments is an integer call that returns a number"
+        );
     }
 }
 

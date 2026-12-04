@@ -6,7 +6,7 @@
 // Responsibility:   Routes: `network.route_add` and `network.route_remove`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Routes: `network.route_add` and `network.route_remove`.
@@ -26,6 +26,7 @@ use serde_json::Value as Json;
 use super::valid_interface;
 use crate::admin::effects::{effect_record, marker, state_change, unchanged};
 use crate::admin::firewall::valid_source;
+use crate::admin::native::NativeOp;
 use crate::admin::{Call, Tool};
 
 /// Prefix of the target of a route change.
@@ -115,7 +116,7 @@ impl Route {
             && self
                 .gateway
                 .as_ref()
-                .is_none_or(|gw| route.gateway.as_ref() == Some(gw))
+                .is_none_or(|gw| route.gateway.as_deref().map(without_zone) == Some(gw.as_str()))
             && self
                 .interface
                 .as_ref()
@@ -167,15 +168,10 @@ pub fn parse_netstat(text: &str) -> Vec<Route> {
     text.lines()
         .filter_map(|line| {
             let words: Vec<&str> = line.split_whitespace().collect();
-            if words.len() < 4
-                || !(words[0] == "default" || words[0].chars().next()?.is_ascii_digit())
-            {
+            if words.len() < 4 || !(words[0] == "default" || is_route_destination(words[0])) {
                 return None;
             }
-            let gateway = words[1]
-                .parse::<std::net::IpAddr>()
-                .ok()
-                .map(|ip| ip.to_string());
+            let gateway = netstat_gateway(words[1]);
             Some(Route {
                 destination: words[0].to_owned(),
                 gateway,
@@ -186,55 +182,147 @@ pub fn parse_netstat(text: &str) -> Vec<Route> {
         .collect()
 }
 
-/// Routes in the JSON of `Get-NetRoute` through `ConvertTo-Json`.
-///
-/// # Errors
-///
-/// `E_STAGE_FAILED` when the text is not JSON.
-pub fn parse_windows(text: &str) -> Result<Vec<Route>> {
-    if text.trim().is_empty() {
-        return Ok(Vec::new());
+/// Whether the first column of a `netstat -rn` line is a destination address:
+/// an IPv4 address starts with a digit, an IPv6 address holds a colon and
+/// starts with a hexadecimal digit or a colon, which no heading does.
+fn is_route_destination(word: &str) -> bool {
+    match word.chars().next() {
+        Some(first) if first.is_ascii_digit() => true,
+        Some(first) => (first.is_ascii_hexdigit() || first == ':') && word.contains(':'),
+        None => false,
     }
-    let document: Json = serde_json::from_str(text.trim()).map_err(|error| {
-        Error::new(
-            ErrorCode::StageFailed,
-            format!("PowerShell printed text that is not JSON: {error}"),
-        )
-    })?;
-    let items = match document {
-        Json::Array(items) => items,
-        single => vec![single],
-    };
-    Ok(items
-        .iter()
-        .filter_map(|item| {
-            let prefix = item.get("DestinationPrefix")?.as_str()?;
-            let destination = match prefix {
-                "0.0.0.0/0" | "::/0" => "default",
-                other => other,
-            };
-            let hop = item
-                .get("NextHop")
-                .and_then(Json::as_str)
-                .unwrap_or_default();
-            Some(Route {
-                destination: destination.to_owned(),
-                gateway: (!matches!(hop, "" | "0.0.0.0" | "::")).then(|| hop.to_owned()),
-                interface: item
-                    .get("InterfaceAlias")
-                    .and_then(Json::as_str)
-                    .map(str::to_owned),
-                metric: item
-                    .get("RouteMetric")
-                    .and_then(Json::as_u64)
-                    .and_then(|metric| u32::try_from(metric).ok()),
-            })
-        })
-        .collect())
 }
 
-fn quote_ps(text: &str) -> String {
-    format!("'{text}'")
+/// Whether `text` is a destination: an address or a network, where an IPv6
+/// address may carry the zone of a link before the prefix (`fe80::%lo0/64`),
+/// as `netstat` lists it.
+fn valid_destination(text: &str) -> bool {
+    let Some((address, rest)) = text.split_once('%') else {
+        return valid_source(text);
+    };
+    let (zone, prefix) = match rest.split_once('/') {
+        Some((zone, prefix)) => (zone, Some(prefix)),
+        None => (rest, None),
+    };
+    let plain = match prefix {
+        Some(prefix) => format!("{address}/{prefix}"),
+        None => address.to_owned(),
+    };
+    address.contains(':') && valid_source(&plain) && valid_interface(zone)
+}
+
+/// Whether `text` is the address of a gateway: an IP address, or an IPv6
+/// address followed by the zone of a link (`fe80::1%en0`), as `netstat` lists
+/// it and as the undo of a removed route names it.
+fn valid_gateway(text: &str) -> bool {
+    match text.split_once('%') {
+        Some((address, zone)) => {
+            address.contains(':')
+                && valid_source(address)
+                && !address.contains('/')
+                && valid_interface(zone)
+        }
+        None => valid_source(text) && !text.contains('/'),
+    }
+}
+
+/// Address of a gateway without its zone (`fe80::1%en0` becomes `fe80::1`);
+/// a request names the address only.
+fn without_zone(gateway: &str) -> &str {
+    gateway
+        .split_once('%')
+        .map_or(gateway, |(address, _)| address)
+}
+
+/// Gateway of a `netstat -rn` line: an address, written in canonical form and
+/// followed by its zone (`fe80::1%en0`) when it has one; `None` for a link
+/// (`link#4`) or a hardware address.
+fn netstat_gateway(word: &str) -> Option<String> {
+    let (address, zone) = match word.split_once('%') {
+        Some((address, zone)) => (address, Some(zone)),
+        None => (word, None),
+    };
+    let ip = address.parse::<std::net::IpAddr>().ok()?;
+    Some(match zone {
+        Some(zone) => format!("{ip}%{zone}"),
+        None => ip.to_string(),
+    })
+}
+
+/// The names of the interfaces by index in the output of
+/// `netsh interface ipv4 show interfaces` (or `ipv6`).
+///
+/// A row is `Idx Met MTU State Name`; the words of the header and the state
+/// are in the display language, so a row is recognised by its first three
+/// numbers, and the name is what follows the state.
+#[must_use]
+pub fn parse_netsh_interfaces(text: &str) -> std::collections::BTreeMap<u32, String> {
+    let mut names = std::collections::BTreeMap::new();
+    for line in text.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        if words.len() < 5 {
+            continue;
+        }
+        let numbers = words[..3].iter().all(|word| word.parse::<u32>().is_ok());
+        if !numbers {
+            continue;
+        }
+        if let Ok(index) = words[0].parse::<u32>() {
+            names.insert(index, words[4..].join(" "));
+        }
+    }
+    names
+}
+
+/// Routes in the output of `netsh interface ipv4 show route` (or `ipv6`).
+///
+/// A row is `Publish Type Metric Prefix Idx Gateway-or-name`; the words of the
+/// header, of `Publish` and of `Type` are in the display language, so a row is
+/// recognised by the prefix with its `/` and the numbers around it. The last
+/// column is a gateway, or the name of the interface for a route on the link;
+/// `interfaces` gives the name of the interface of a route with a gateway.
+#[must_use]
+pub fn parse_netsh_routes(
+    text: &str,
+    interfaces: &std::collections::BTreeMap<u32, String>,
+) -> Vec<Route> {
+    let mut routes = Vec::new();
+    for line in text.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let Some(at) = words.iter().position(|word| {
+            word.split_once('/').is_some_and(|(address, bits)| {
+                address.parse::<std::net::IpAddr>().is_ok() && bits.parse::<u8>().is_ok()
+            })
+        }) else {
+            continue;
+        };
+        if at == 0 || at + 2 > words.len() {
+            continue;
+        }
+        let Ok(metric) = words[at - 1].parse::<u32>() else {
+            continue;
+        };
+        let Ok(index) = words[at + 1].parse::<u32>() else {
+            continue;
+        };
+        let tail = words[at + 2..].join(" ");
+        let (gateway, interface) = match tail.parse::<std::net::IpAddr>() {
+            Ok(address) => (Some(address.to_string()), interfaces.get(&index).cloned()),
+            Err(_) if tail.is_empty() => (None, interfaces.get(&index).cloned()),
+            Err(_) => (None, Some(tail)),
+        };
+        let destination = match words[at] {
+            "0.0.0.0/0" | "::/0" => "default",
+            other => other,
+        };
+        routes.push(Route {
+            destination: destination.to_owned(),
+            gateway,
+            interface,
+            metric: Some(metric),
+        });
+    }
+    routes
 }
 
 fn windows_prefix(route: &Route) -> String {
@@ -261,7 +349,7 @@ pub(crate) fn add_call(os: System, route: &Route) -> Call {
                 route.destination.clone(),
             ]);
             args.extend(detail_args(route));
-            Call::owned("ip", args)
+            Call::owned("ip", args).with_native(NativeOp::RouteAdd(route.clone()))
         }
         System::Macos => {
             let mut args = vec!["-n".to_owned(), "add".to_owned()];
@@ -281,15 +369,7 @@ pub(crate) fn add_call(os: System, route: &Route) -> Call {
             }
             Call::owned("route", args)
         }
-        System::Windows => {
-            let mut script = format!(
-                "New-NetRoute -DestinationPrefix {} -Confirm:$false",
-                quote_ps(&windows_prefix(route))
-            );
-            script.push_str(&windows_selectors(route));
-            script.push_str(" | Out-Null");
-            Call::powershell(&script)
-        }
+        System::Windows => netsh_route("add", route),
     }
 }
 
@@ -308,7 +388,7 @@ pub(crate) fn remove_call(os: System, route: &Route) -> Call {
                 route.destination.clone(),
             ]);
             args.extend(detail_args(route));
-            Call::owned("ip", args)
+            Call::owned("ip", args).with_native(NativeOp::RouteRemove(route.clone()))
         }
         System::Macos => {
             let mut args = vec!["-n".to_owned(), "delete".to_owned()];
@@ -324,14 +404,7 @@ pub(crate) fn remove_call(os: System, route: &Route) -> Call {
             }
             Call::owned("route", args)
         }
-        System::Windows => {
-            let mut script = format!(
-                "Remove-NetRoute -DestinationPrefix {} -Confirm:$false",
-                quote_ps(&windows_prefix(route))
-            );
-            script.push_str(&windows_selectors(route));
-            Call::powershell(&script)
-        }
+        System::Windows => netsh_route("delete", route),
     }
 }
 
@@ -349,18 +422,26 @@ fn detail_args(route: &Route) -> Vec<String> {
     args
 }
 
-fn windows_selectors(route: &Route) -> String {
-    let mut text = String::new();
-    if let Some(gateway) = &route.gateway {
-        text.push_str(&format!(" -NextHop {}", quote_ps(gateway)));
-    }
+/// Call of `netsh` that adds or deletes `route`; the arguments are the same
+/// in every display language.
+fn netsh_route(verb: &str, route: &Route) -> Call {
+    let mut args = vec![
+        "interface".to_owned(),
+        if route.is_v6() { "ipv6" } else { "ipv4" }.to_owned(),
+        verb.to_owned(),
+        "route".to_owned(),
+        format!("prefix={}", windows_prefix(route)),
+    ];
     if let Some(interface) = &route.interface {
-        text.push_str(&format!(" -InterfaceAlias {}", quote_ps(interface)));
+        args.push(format!("interface={interface}"));
+    }
+    if let Some(gateway) = &route.gateway {
+        args.push(format!("nexthop={gateway}"));
     }
     if let Some(metric) = route.metric {
-        text.push_str(&format!(" -RouteMetric {metric}"));
+        args.push(format!("metric={metric}"));
     }
-    text
+    Call::owned("netsh", args)
 }
 
 fn list_call(os: System, v6: bool) -> Call {
@@ -368,10 +449,15 @@ fn list_call(os: System, v6: bool) -> Call {
         System::Linux if v6 => Call::new("ip", &["-j", "-6", "route", "show"]),
         System::Linux => Call::new("ip", &["-j", "route", "show"]),
         System::Macos => Call::new("netstat", &["-rn", "-f", if v6 { "inet6" } else { "inet" }]),
-        System::Windows => Call::powershell(&format!(
-            "Get-NetRoute -AddressFamily {} | Select-Object DestinationPrefix,NextHop,InterfaceAlias,RouteMetric | ConvertTo-Json -Compress",
-            if v6 { "IPv6" } else { "IPv4" }
-        )),
+        System::Windows => Call::new(
+            "netsh",
+            &[
+                "interface",
+                if v6 { "ipv6" } else { "ipv4" },
+                "show",
+                "route",
+            ],
+        ),
     }
 }
 
@@ -381,11 +467,28 @@ fn list_call(os: System, v6: bool) -> Call {
 ///
 /// The error of the program that failed.
 pub(crate) fn read_routes(tool: &Tool<'_>, v6: bool) -> Result<Vec<Route>> {
+    if let Some(routes) = tool.attempt("route:table", |native| native.routes(v6))? {
+        return Ok(routes);
+    }
     let output = tool.ok(&list_call(tool.os(), v6))?;
     match tool.os() {
         System::Linux => parse_ip_json(&output.stdout),
         System::Macos => Ok(parse_netstat(&output.stdout)),
-        System::Windows => parse_windows(&output.stdout),
+        System::Windows => {
+            let names = tool.ok(&Call::new(
+                "netsh",
+                &[
+                    "interface",
+                    if v6 { "ipv6" } else { "ipv4" },
+                    "show",
+                    "interfaces",
+                ],
+            ))?;
+            Ok(parse_netsh_routes(
+                &output.stdout,
+                &parse_netsh_interfaces(&names.stdout),
+            ))
+        }
     }
 }
 
@@ -420,7 +523,7 @@ impl RouteChange {
             Value::Text(text) => Ok(text.clone()),
             _ => args.text("destination").map(|_| String::new()),
         })?;
-        if destination != "default" && !valid_source(&destination) {
+        if destination != "default" && !valid_destination(&destination) {
             return Err(invalid(
                 "destination",
                 &destination,
@@ -429,7 +532,7 @@ impl RouteChange {
         }
         let gateway = match args.text("gateway")? {
             None => None,
-            Some(text) if valid_source(text) && !text.contains('/') => Some(text.to_owned()),
+            Some(text) if valid_gateway(text) => Some(text.to_owned()),
             Some(text) => return Err(invalid("gateway", text, "an IP address")),
         };
         let interface = match args.text("interface")? {
@@ -490,7 +593,7 @@ impl StageImpl for RouteChange {
         let program = match System::of(ctx.host().info().os) {
             System::Linux => "ip",
             System::Macos => "route",
-            System::Windows => "powershell",
+            System::Windows => "netsh",
         };
         info.programs.push(ExternalProgram {
             program: program.to_owned(),
@@ -590,7 +693,7 @@ impl EffectStage for RouteChange {
                     } else {
                         add_call(os, earlier)
                     };
-                    let _ = tool.run(&undo);
+                    let _ = tool.ok(&undo);
                 }
                 return Err(error.with_effect_applied(false));
             }
@@ -647,6 +750,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn parses_the_three_listing_formats() {
         let routes = parse_ip_json(TABLE).unwrap();
         assert_eq!(routes.len(), 3);
@@ -657,10 +764,59 @@ mod tests {
         assert_eq!(routes.len(), 2);
         assert_eq!(routes[0].gateway.as_deref(), Some("203.0.113.1"));
         assert_eq!(routes[1].gateway, None);
-        let windows = r#"[{"DestinationPrefix":"0.0.0.0/0","NextHop":"203.0.113.1","InterfaceAlias":"Ethernet","RouteMetric":25}]"#;
-        let routes = parse_windows(windows).unwrap();
+        let interfaces = parse_netsh_interfaces(NETSH_INTERFACES);
+        assert_eq!(interfaces.get(&12).map(String::as_str), Some("Ethernet 2"));
+        let routes = parse_netsh_routes(NETSH_ROUTES, &interfaces);
+        assert_eq!(routes.len(), 3);
         assert_eq!(routes[0].destination, "default");
+        assert_eq!(routes[0].gateway.as_deref(), Some("203.0.113.1"));
+        assert_eq!(routes[0].interface.as_deref(), Some("Ethernet 2"));
         assert_eq!(routes[0].metric, Some(25));
+        assert_eq!(routes[1].destination, "10.9.0.0/16");
+        assert_eq!(routes[1].gateway, None);
+        assert_eq!(routes[1].interface.as_deref(), Some("Ethernet 2"));
+        assert_eq!(routes[2].gateway.as_deref(), Some("203.0.113.9"));
+    }
+
+    const NETSH_INTERFACES: &str = "Idx     Met         MTU          State                Name\n---  ----------  ----------  ------------  ---------------------------\n  1          75  4294967295  connected     Loopback Pseudo-Interface 1\n 12          25        1500  connected     Ethernet 2\n";
+
+    const NETSH_ROUTES: &str = "Publish  Type      Met  Prefix                    Idx  Gateway/Interface Name\n-------  --------  ---  ------------------------  ---  ------------------------\nNo       Manual    25   0.0.0.0/0                  12  203.0.113.1\nNo       System    281  10.9.0.0/16                12  Ethernet 2\nYes      Manual    30   192.0.2.0/24               12  203.0.113.9\n";
+
+    #[test]
+    fn netstat_lists_ipv6_routes_with_their_zones() {
+        let netstat = "Internet6:\nDestination                             Gateway                         Flags               Netif Expire\ndefault                                 fe80::1%en0                     UGcg                  en0\n2001:db8::/32                           fe80::1%en0                     UGSc                  en0\nfe80::%lo0/64                           link#1                          UcI                   lo0\n";
+        let routes = parse_netstat(netstat);
+        assert_eq!(routes.len(), 3);
+        assert_eq!(routes[0].gateway.as_deref(), Some("fe80::1%en0"));
+        assert_eq!(routes[1].destination, "2001:db8::/32");
+        assert_eq!(routes[2].destination, "fe80::%lo0/64");
+        assert_eq!(routes[2].gateway, None);
+        let request = Route {
+            destination: "default".to_owned(),
+            gateway: Some("fe80::1".to_owned()),
+            interface: None,
+            metric: None,
+        };
+        assert!(request.selects(&routes[0]));
+    }
+
+    #[test]
+    fn destination_may_carry_the_zone_of_an_ipv6_link() {
+        assert!(valid_destination("fe80::%lo0/64"));
+        assert!(valid_destination("10.9.0.0/16"));
+        assert!(!valid_destination("198.51.100.0%en0/16"));
+        assert!(!valid_destination("fe80::%/64"));
+        assert!(!valid_destination("fe80::%lo0/129"));
+    }
+
+    #[test]
+    fn gateway_may_carry_the_zone_of_an_ipv6_link() {
+        assert!(valid_gateway("203.0.113.1"));
+        assert!(valid_gateway("fe80::1%en0"));
+        assert!(!valid_gateway("203.0.113.1%en0"));
+        assert!(!valid_gateway("fe80::1/64"));
+        assert!(!valid_gateway("fe80::1%-x"));
+        assert!(!valid_gateway("fe80::1%"));
     }
 
     #[test]
@@ -679,9 +835,14 @@ mod tests {
             remove_call(System::Macos, &route).line(),
             "route -n delete -net 10.9.0.0/16 203.0.113.5"
         );
-        assert!(add_call(System::Windows, &route)
-            .line()
-            .contains("New-NetRoute -DestinationPrefix '10.9.0.0/16' -Confirm:$false -NextHop '203.0.113.5' -InterfaceAlias 'eth0' -RouteMetric 20"));
+        assert_eq!(
+            add_call(System::Windows, &route).line(),
+            "netsh interface ipv4 add route prefix=10.9.0.0/16 interface=eth0 nexthop=203.0.113.5 metric=20"
+        );
+        assert_eq!(
+            remove_call(System::Windows, &route).line(),
+            "netsh interface ipv4 delete route prefix=10.9.0.0/16 interface=eth0 nexthop=203.0.113.5 metric=20"
+        );
     }
 
     #[test]

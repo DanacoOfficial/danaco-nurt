@@ -6,7 +6,7 @@
 // Responsibility:   Preserved content and metadata files.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preserved content and metadata files.
@@ -22,7 +22,7 @@ use std::io::Read;
 
 use nurt_contracts::fs::{
     AbsPath, Durability, ExtendedMeta, FileId, FileKind, Follow, FsError, FsErrorKind, FsResult,
-    FsWrite, LinkKind, RenameMode, TxScope,
+    FsWrite, LinkKind, MetaChange, RenameMode, TxScope,
 };
 use nurt_contracts::journal::PreserveMode;
 
@@ -30,6 +30,9 @@ use crate::manifest;
 
 /// Size of the buffer of streamed copies.
 pub(crate) const COPY_BUFFER: usize = 64 * 1024;
+
+/// Owner read, write and search permission of a directory.
+const OWNER_RWX: u32 = 0o700;
 
 /// Preserves the content of the file `source` as the blob `blob`: a clone
 /// when `allow_clone` holds and the volume supports it, otherwise a byte
@@ -199,12 +202,19 @@ pub(crate) fn copy_entry(
 ) -> FsResult<u64> {
     refuse_special_entries(fs, source)?;
     let mut copied = 0;
+    let mut sealed: Vec<(AbsPath, u32)> = Vec::new();
     let mut pending = vec![(source.clone(), dest.clone())];
     while let Some((from, to)) = pending.pop() {
         let meta = fs.extended_metadata(&from, Follow::NoFollow)?;
         match meta.basic.kind {
             FileKind::Directory => {
-                fs.create_dir(scope, &to, meta.basic.mode)?;
+                // A directory without owner write permission could not take its
+                // entries, so it is created writable and sealed after the copy.
+                let working = meta.basic.mode | OWNER_RWX;
+                fs.create_dir(scope, &to, working)?;
+                if working != meta.basic.mode {
+                    sealed.push((to.clone(), meta.basic.mode));
+                }
                 for child in fs.read_dir(&from)? {
                     let name = child?.name;
                     let name = name.to_str().ok_or_else(|| {
@@ -229,6 +239,13 @@ pub(crate) fn copy_entry(
                 fs.open_in_place(scope, &to)?.apply_meta(&meta)?;
             }
         }
+    }
+    for (path, mode) in sealed.into_iter().rev() {
+        let change = MetaChange {
+            mode: Some(mode),
+            ..MetaChange::default()
+        };
+        fs.set_meta(scope, &path, &change)?;
     }
     Ok(copied)
 }
@@ -524,6 +541,38 @@ mod tests {
         assert_eq!(discard(fs, &scope, &file), Ok(()));
         fs.fail("remove_file", "sub", FsErrorKind::Io);
         assert!(discard(fs, &scope, &fs.path("vol-a/tree/sub/f")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_read_only_directory_is_copied_with_its_entries_and_keeps_its_mode() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let fixture = Fixture::new();
+        let fs = &fixture.fs;
+        let scope = scope(OpId(1), ScopePurpose::Operation);
+        let tree = fs.path("vol-a/locked");
+        std::fs::create_dir_all(tree.as_path().join("sub")).unwrap();
+        std::fs::write(tree.as_path().join("sub/f"), b"12345").unwrap();
+        for dir in [tree.as_path().join("sub"), tree.as_path().to_path_buf()] {
+            std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        }
+        let copy = fs.path("vol-b/locked");
+        let result = copy_entry(fs, &scope, &tree, &copy);
+        for dir in [tree.as_path().to_path_buf(), tree.as_path().join("sub")] {
+            std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        assert_eq!(result, Ok(5));
+        let mode =
+            |path: &std::path::Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(copy.as_path()), 0o555);
+        assert_eq!(mode(&copy.as_path().join("sub")), 0o555);
+        std::fs::set_permissions(
+            copy.as_path().join("sub"),
+            std::fs::Permissions::from_mode(0o755),
+        )
+        .unwrap();
+        std::fs::set_permissions(copy.as_path(), std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 
     #[test]

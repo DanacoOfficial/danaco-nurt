@@ -6,7 +6,7 @@
 # Responsibility:   Script reference.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Execution of reference and defective solutions to test the oracles.
@@ -309,14 +309,16 @@ def execute(
             if code != 0 or timed_out:
                 raise RuntimeError(f"setup failed with exit code {code}")
         before = capture(root)
-        _, answer, timed_out = run_script(shell, script, root, env, timeout, scratch)
-        if delete is not None:
-            (root / delete).unlink(missing_ok=True)
-        probes = collect_probes(list(task.get("probes", [])), root, env)
-        teardown = task.get("teardown", {}).get(shell)
-        if teardown:
-            run_script(shell, teardown, root, env, timeout, scratch)
-        stop_leftovers(base)
+        try:
+            _, answer, timed_out = run_script(shell, script, root, env, timeout, scratch)
+            if delete is not None:
+                (root / delete).unlink(missing_ok=True)
+            probes = collect_probes(list(task.get("probes", [])), root, env)
+            teardown = task.get("teardown", {}).get(shell)
+            if teardown:
+                run_script(shell, teardown, root, env, timeout, scratch)
+        finally:
+            stop_leftovers(base)
         after = capture(root)
         shutil.rmtree(root, ignore_errors=True)
         return Execution(before, after, answer, probes, timed_out)
@@ -330,11 +332,11 @@ def stop_leftovers(base: Path) -> None:
     """
     if os.name != "posix":
         return
-    prefix = str(base)
+    prefixes = {str(base), str(base.resolve())}
     for pid, cwd in process_directories().items():
         if pid == os.getpid():
             continue
-        if cwd == prefix or cwd.startswith(prefix + os.sep):
+        if any(cwd == prefix or cwd.startswith(prefix + os.sep) for prefix in prefixes):
             try:
                 os.kill(pid, signal.SIGKILL)
             except ProcessLookupError:

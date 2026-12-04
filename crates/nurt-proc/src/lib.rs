@@ -6,7 +6,7 @@
 // Responsibility:   Program execution for Danaco Nurt.
 // Dependencies:     api, classify, control, jobs, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Program execution for Danaco Nurt.
@@ -24,7 +24,9 @@
 
 pub mod api;
 pub mod elevation;
+pub mod interrupts;
 pub mod session_state;
+pub mod terminal;
 
 mod classify;
 mod continuation;
@@ -34,6 +36,8 @@ mod iface;
 mod jobs;
 mod os;
 mod output;
+mod replace;
+mod signals;
 mod spawn;
 mod stage;
 mod track;
@@ -48,6 +52,7 @@ pub use classify::{
 };
 pub use control::{ProcessRef, StopEnd, resume_process, stop_process, suspend_process};
 pub use jobs::{Supervision, SupervisorCommand, run_supervisor};
+pub use replace::{Replacement, allow_replacement, take_replacement};
 
 use nurt_contracts::error::Result;
 use nurt_contracts::stage::StageRegistrar;

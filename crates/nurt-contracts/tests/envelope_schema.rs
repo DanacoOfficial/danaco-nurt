@@ -6,7 +6,7 @@
 // Responsibility:   Schemas of the request envelope and the response.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Schemas of the request envelope and the response.
@@ -154,6 +154,7 @@ fn options_cover_every_shared_call_parameter() {
         "script",
         "privilege",
         "as_user",
+        "trace",
     ]
     .into_iter()
     .map(str::to_owned)

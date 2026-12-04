@@ -6,12 +6,8 @@
 // Responsibility:   A run that other stages depend on is waited for, not moved to the background.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
-
-// Tests stop at the first unexpected value by unwrapping or panicking.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![cfg(unix)]
 
 //! A `run` inside `steps`, in the check of `verify` or before a stage that
 //! reads its result takes longer than the default `wait`. The engine waits for
@@ -20,6 +16,10 @@
 //! before the changes are rolled back. The programs are shell scripts, so the
 //! tests need a Unix system. The wait of the runs is lowered to 300 ms so that
 //! the tests take a second or two.
+
+// Tests stop at the first unexpected value by unwrapping or panicking.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg(unix)]
 
 use std::path::Path;
 use std::sync::Arc;

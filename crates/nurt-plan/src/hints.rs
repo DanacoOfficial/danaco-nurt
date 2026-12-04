@@ -6,7 +6,7 @@
 // Responsibility:   Hints for stages: the fields the rest of the pipeline uses, whether file records must carry their entity tag, and how many records are used.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Hints for stages: the fields the rest of the pipeline uses, whether file
@@ -170,7 +170,25 @@ fn annotate_block(
                     | ConstructShape::Repeat { body, .. }
                     | ConstructShape::While { body, .. }
                     | ConstructShape::Steps { body, .. }
-                    | ConstructShape::Define { body, .. } => vec![body],
+                    | ConstructShape::Define { body, .. }
+                    | ConstructShape::OnExit { body }
+                    | ConstructShape::OnSignal { body, .. }
+                    | ConstructShape::With { body, .. } => vec![body],
+                    ConstructShape::Chain { items, .. } => vec![items],
+                    ConstructShape::Try {
+                        body,
+                        on_error,
+                        finally,
+                    } => {
+                        let mut blocks = vec![body];
+                        if let Some(handler) = on_error {
+                            blocks.push(&mut handler.body);
+                        }
+                        if let Some(cleanup) = finally {
+                            blocks.push(cleanup);
+                        }
+                        blocks
+                    }
                     _ => Vec::new(),
                 };
                 for block in blocks {

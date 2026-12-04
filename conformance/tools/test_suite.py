@@ -6,7 +6,7 @@
 # Responsibility:   Script test_suite.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Checks of the execution, journal, correction and parity cases.
@@ -239,6 +239,16 @@ class ReferenceModel(unittest.TestCase):
         self.assertEqual([e["type"] for e in directory["entries"]], ["dir", "file"])
 
 
+    def test_patches_with_git_prefixes_strip_one_component(self) -> None:
+        for collection in parity_files.collections():
+            for case in collection.cases:
+                for step in case.get("step", [case]):
+                    program = step.get("program", "")
+                    if program.startswith("patch ") and "--- a/" in program:
+                        with self.subTest(case=case["id"]):
+                            self.assertIn("strip: 1", program)
+
+
 class NameModel(unittest.TestCase):
     """The model of the name correction that the generated corpus relies on."""
 
@@ -313,7 +323,7 @@ class CatalogConsistency(unittest.TestCase):
                         self.assertEqual(conditions & suite.OS_CONDITIONS[system], set(), system)
                 else:
                     for system in systems:
-                        self.assertIn(f"os:{system}", conditions)
+                        self.assertTrue(conditions & suite.OS_CONDITIONS[system], system)
 
     def test_codes_and_reasons_exist(self) -> None:
         for case in CASES:
@@ -396,6 +406,25 @@ class NameRules(unittest.TestCase):
 
     def test_generated_corpus_is_up_to_date(self) -> None:
         self.assertEqual(generate_correction.main(["--check"]), 0)
+
+    def test_every_command_has_a_seed_of_the_generator(self) -> None:
+        self.assertEqual(sorted(set(CATALOG) - set(generate_correction.SEEDS)), [])
+
+    def test_generated_files_start_with_the_producer_header(self) -> None:
+        text = generate_correction.Writer("sample", "Sample.").render()
+        self.assertTrue(text.startswith("# Copyright (c) 2026 Danaco Official"))
+        self.assertIn("\nformat = ", text)
+
+    def test_one_condition_names_the_systems_of_a_command(self) -> None:
+        def command(*systems: str) -> suite.Command:
+            return suite.Command("sample", "files", "change", "reversible", "change", {}, systems)
+
+        self.assertEqual(generate_correction.requires_for(command("linux", "macos")), ("os:unix",))
+        self.assertEqual(generate_correction.requires_for(command("linux")), ("os:linux",))
+        self.assertEqual(generate_correction.requires_for(command("windows")), ("os:windows",))
+        self.assertEqual(generate_correction.requires_for(command()), ())
+        with self.assertRaises(ValueError):
+            generate_correction.requires_for(command("linux", "windows"))
 
     def test_cached_resolution_follows_the_content_of_the_catalog_and_not_its_identity(self) -> None:
         def catalog(category: str) -> dict[str, suite.Command]:

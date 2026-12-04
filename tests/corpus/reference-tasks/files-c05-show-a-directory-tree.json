@@ -1,0 +1,13 @@
+{
+  "id": "files-c05-show-a-directory-tree",
+  "category": "files",
+  "description": "Show a directory tree. Show the tree of a directory down to the third level.",
+  "expected": "/home/user/app",
+  "bash": [
+    "tree -L 3 /home/user/app"
+  ],
+  "nurt": [
+    "list \"/home/user/app\" view: tree depth: 3"
+  ],
+  "source": "docs/cookbook/files-and-directories.md: Show a directory tree"
+}

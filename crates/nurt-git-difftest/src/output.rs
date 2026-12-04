@@ -6,7 +6,7 @@
 // Responsibility:   Comparison of the output records of a command with the output of a `git` command.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comparison of the output records of a command with the output of a `git`
@@ -349,8 +349,16 @@ impl Template {
                     literal.push('}');
                 }
                 '{' => {
-                    let name: String = chars.by_ref().take_while(|ch| *ch != '}').collect();
-                    if name.is_empty() || name.contains('{') {
+                    let mut name = String::new();
+                    let mut closed = false;
+                    for next in chars.by_ref() {
+                        if next == '}' {
+                            closed = true;
+                            break;
+                        }
+                        name.push(next);
+                    }
+                    if !closed || name.is_empty() || name.contains('{') {
                         return Err(format!(
                             "[compare.output] record `{text}` has an empty or unclosed placeholder"
                         ));
@@ -562,6 +570,7 @@ u UU N... 100644 100644 100644 100644 a b c both.txt\0\
         });
         assert_eq!(template.render(&json), "main {a,b} 3");
         assert!(Template::parse("{").is_err());
+        assert!(Template::parse("{name").is_err());
         assert!(Template::parse("{}").is_err());
         assert!(Template::parse("a } b").is_err());
     }

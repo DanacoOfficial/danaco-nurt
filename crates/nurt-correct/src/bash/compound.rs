@@ -6,7 +6,7 @@
 // Responsibility:   Structure of compound shell commands: `if`, `for`, `while`, `until`, `case`, function definitions and groups, with their bodies.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Structure of compound shell commands: `if`, `for`, `while`, `until`,
@@ -75,6 +75,20 @@ pub(crate) enum Node {
         input: Option<LoopInput>,
         span: Span,
     },
+    /// `for ((init; condition; step)); do … done`; `header` is the text
+    /// between the double parentheses.
+    Count {
+        header: String,
+        body: Block,
+        span: Span,
+    },
+    /// `select NAME in WORDS; do … done`.
+    Select {
+        name: String,
+        items: Vec<Word>,
+        body: Block,
+        span: Span,
+    },
     Case {
         subject: Word,
         arms: Vec<CaseArm>,
@@ -86,9 +100,11 @@ pub(crate) enum Node {
     },
     Group {
         body: Block,
+        /// Written `( … )`, not `{ …; }`.
+        subshell: bool,
         span: Span,
     },
-    /// A construct without a translation, such as a subshell.
+    /// A construct without a translation.
     Unsupported {
         keyword: String,
         span: Span,
@@ -102,6 +118,8 @@ impl Node {
             Self::If { span, .. }
             | Self::For { span, .. }
             | Self::While { span, .. }
+            | Self::Count { span, .. }
+            | Self::Select { span, .. }
             | Self::Case { span, .. }
             | Self::Function { span, .. }
             | Self::Group { span, .. }
@@ -149,7 +167,13 @@ pub(crate) fn has_compound(tokens: &[PosixToken]) -> bool {
                 at_start = false;
             }
             PosixTokenKind::Operator(
-                Operator::Semicolon | Operator::And | Operator::Or | Operator::Pipe,
+                Operator::Semicolon
+                | Operator::And
+                | Operator::Or
+                | Operator::Pipe
+                | Operator::PipeAll
+                | Operator::Background
+                | Operator::CaseEnd,
             )
             | PosixTokenKind::Newline => at_start = true,
             PosixTokenKind::Operator(Operator::OpenParen) if at_start => return true,
@@ -162,7 +186,20 @@ pub(crate) fn has_compound(tokens: &[PosixToken]) -> bool {
 fn is_keyword(word: &str) -> bool {
     matches!(
         word,
-        "if" | "for" | "while" | "until" | "case" | "function" | "{" | "select"
+        "if" | "for"
+            | "while"
+            | "until"
+            | "case"
+            | "function"
+            | "{"
+            | "select"
+            | "trap"
+            | "exit"
+            | "return"
+            | "source"
+            | "read"
+            | "eval"
+            | "."
     )
 }
 
@@ -329,13 +366,7 @@ impl Parser<'_> {
         };
         let span = token.span;
         match &token.kind {
-            PosixTokenKind::Operator(Operator::OpenParen) => {
-                self.pos = self.tokens.len();
-                Ok(Node::Unsupported {
-                    keyword: "(".to_owned(),
-                    span,
-                })
-            }
+            PosixTokenKind::Operator(Operator::OpenParen) => self.subshell(),
             PosixTokenKind::Word(word) => {
                 let raw = word.raw.clone();
                 match raw.as_str() {
@@ -345,7 +376,8 @@ impl Parser<'_> {
                     "case" => self.case_command(),
                     "function" => self.function_keyword(),
                     "{" => self.group(),
-                    "select" | "coproc" => {
+                    "select" => self.select_command(),
+                    "coproc" => {
                         self.pos = self.tokens.len();
                         Ok(Node::Unsupported { keyword: raw, span })
                     }
@@ -408,10 +440,18 @@ impl Parser<'_> {
         self.pos += 1;
         let name = match self.kind(0) {
             Some(PosixTokenKind::Word(word)) if is_name(&word.raw) => word.raw.clone(),
+            Some(PosixTokenKind::Operator(Operator::OpenParen))
+                if matches!(
+                    self.kind(1),
+                    Some(PosixTokenKind::Operator(Operator::OpenParen))
+                ) =>
+            {
+                return self.count_command(start);
+            }
             _ => {
                 self.pos = self.tokens.len();
                 return Ok(Node::Unsupported {
-                    keyword: "for ((".to_owned(),
+                    keyword: "for".to_owned(),
                     span: start,
                 });
             }
@@ -460,6 +500,95 @@ impl Parser<'_> {
             condition,
             body,
             input,
+            span: join(start, self.last_span()),
+        })
+    }
+
+    /// `for ((init; condition; step)); do … done`: the tokens between the
+    /// double parentheses are joined into the text of the header.
+    fn count_command(&mut self, start: Span) -> Result<Node, ParseError> {
+        self.pos += 2;
+        let mut header = String::new();
+        loop {
+            match self.kind(0) {
+                Some(PosixTokenKind::Operator(Operator::CloseParen))
+                    if matches!(
+                        self.kind(1),
+                        Some(PosixTokenKind::Operator(Operator::CloseParen))
+                    ) =>
+                {
+                    self.pos += 2;
+                    break;
+                }
+                Some(PosixTokenKind::Word(word)) => header.push_str(&word.raw),
+                Some(PosixTokenKind::Operator(operator)) => header.push_str(operator.as_str()),
+                Some(PosixTokenKind::Redirect(redirect)) => {
+                    if let Some(fd) = redirect.fd {
+                        header.push_str(&fd.to_string());
+                    }
+                    header.push_str(redirect.op.as_str());
+                }
+                _ => return self.error("expected )) after the header of for"),
+            }
+            self.pos += 1;
+        }
+        self.skip_separators();
+        self.expect("do")?;
+        let body = self.block(&[])?;
+        self.expect("done")?;
+        Ok(Node::Count {
+            header,
+            body,
+            span: join(start, self.last_span()),
+        })
+    }
+
+    /// `select NAME in WORDS; do … done`.
+    fn select_command(&mut self) -> Result<Node, ParseError> {
+        let start = self.last_or_current();
+        self.pos += 1;
+        let name = match self.kind(0) {
+            Some(PosixTokenKind::Word(word)) if is_name(&word.raw) => word.raw.clone(),
+            _ => return self.error("expected a name after select"),
+        };
+        self.pos += 1;
+        if !self.word_is("in") {
+            return self.error("expected in");
+        }
+        self.pos += 1;
+        let mut items = Vec::new();
+        while let Some(PosixTokenKind::Word(word)) = self.kind(0) {
+            items.push(word.clone());
+            self.pos += 1;
+        }
+        self.expect("do")?;
+        let body = self.block(&[])?;
+        self.expect("done")?;
+        Ok(Node::Select {
+            name,
+            items,
+            body,
+            span: join(start, self.last_span()),
+        })
+    }
+
+    /// `( … )`: a list that runs in a subshell.
+    fn subshell(&mut self) -> Result<Node, ParseError> {
+        let start = self.last_or_current();
+        self.pos += 1;
+        let body = self.block(&[])?;
+        self.skip_separators();
+        if matches!(
+            self.kind(0),
+            Some(PosixTokenKind::Operator(Operator::CloseParen))
+        ) {
+            self.pos += 1;
+        } else {
+            return self.error("expected ) after the subshell");
+        }
+        Ok(Node::Group {
+            body,
+            subshell: true,
             span: join(start, self.last_span()),
         })
     }
@@ -570,6 +699,7 @@ impl Parser<'_> {
         self.expect("}")?;
         Ok(Node::Group {
             body,
+            subshell: false,
             span: join(start, self.last_span()),
         })
     }
@@ -714,6 +844,12 @@ mod tests {
         assert!(!has_compound(&lex("rm -rf /a && mkdir /a").expect("lexes")));
         assert!(has_compound(
             &lex("cd /a && for f in x; do rm $f; done").expect("lexes")
+        ));
+        assert!(has_compound(
+            &lex("sleep 1 & for f in x; do rm $f; done").expect("lexes")
+        ));
+        assert!(has_compound(
+            &lex("ls |& while read f; do rm $f; done").expect("lexes")
         ));
     }
 }

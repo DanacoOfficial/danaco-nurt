@@ -1,0 +1,838 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/units/for-f.toml
+# Responsibility:   Case table of the options and the token split of the command for /f.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Every case has an id, the option string `options` (the text between the
+# quotation marks of for /f), the input `line`, and exactly one of: `expected`
+# (the values of the loop variables in order), `skipped = true` (the line gives
+# no iteration) and `error` (the message for an option string that is not
+# valid; `line` is not used). The expected values are written by hand from the
+# known behavior of cmd.exe of Windows 11 and are replaced by recorded values
+# when the reference recording is available.
+
+# Defaults: delimiters space and tab, tokens=1, eol=;
+
+[[case]]
+id = "default-first-token"
+options = ''
+line = 'a b c'
+expected = ['a']
+
+[[case]]
+id = "default-single-word"
+options = ''
+line = 'abc'
+expected = ['abc']
+
+[[case]]
+id = "default-leading-spaces"
+options = ''
+line = '   a b'
+expected = ['a']
+
+[[case]]
+id = "default-leading-tab-and-space"
+options = ''
+line = "\t a b"
+expected = ['a']
+
+[[case]]
+id = "default-tab-separates"
+options = ''
+line = "a\tb"
+expected = ['a']
+
+[[case]]
+id = "default-empty-line"
+options = ''
+line = ''
+skipped = true
+
+[[case]]
+id = "default-spaces-only"
+options = ''
+line = '   '
+skipped = true
+
+[[case]]
+id = "default-tabs-only"
+options = ''
+line = "\t\t"
+skipped = true
+
+[[case]]
+id = "default-comment-line"
+options = ''
+line = ';comment'
+skipped = true
+
+[[case]]
+id = "default-comment-after-spaces"
+options = ''
+line = '  ;comment'
+skipped = true
+
+[[case]]
+id = "default-semicolon-inside-token"
+options = ''
+line = 'a;b c'
+expected = ['a;b']
+
+[[case]]
+id = "default-comment-character-in-second-token"
+options = ''
+line = 'a ;b'
+expected = ['a']
+
+[[case]]
+id = "default-trailing-spaces"
+options = ''
+line = 'a   '
+expected = ['a']
+
+[[case]]
+id = "default-path-token"
+options = ''
+line = 'C:\Windows\System32\cmd.exe /c'
+expected = ['C:\Windows\System32\cmd.exe']
+
+[[case]]
+id = "default-unicode-token"
+options = ''
+line = "\u0142\u00f3d\u017a x"
+expected = ["\u0142\u00f3d\u017a"]
+
+[[case]]
+id = "default-quotes-are-not-special"
+options = ''
+line = '"a b" c'
+expected = ['"a']
+
+[[case]]
+id = "default-comma-is-not-a-delimiter"
+options = ''
+line = 'a,b c'
+expected = ['a,b']
+
+# eol=
+
+[[case]]
+id = "eol-hash-skips-line"
+options = 'eol=#'
+line = '#x'
+skipped = true
+
+[[case]]
+id = "eol-hash-keeps-default-comment-character"
+options = 'eol=#'
+line = ';x y'
+expected = [';x']
+
+[[case]]
+id = "eol-hash-after-leading-spaces"
+options = 'eol=#'
+line = '  #x'
+skipped = true
+
+[[case]]
+id = "eol-not-at-start-of-line"
+options = 'eol=#'
+line = 'a #x'
+expected = ['a']
+
+[[case]]
+id = "eol-inside-first-token"
+options = 'eol=#'
+line = 'a#x'
+expected = ['a#x']
+
+[[case]]
+id = "eol-keyword-upper-case"
+options = 'EOL=#'
+line = '#x'
+skipped = true
+
+[[case]]
+id = "eol-keyword-mixed-case"
+options = 'Eol=#'
+line = '#x'
+skipped = true
+
+[[case]]
+id = "eol-then-skip-option"
+options = 'eol=# skip=1'
+line = '#x'
+skipped = true
+
+[[case]]
+id = "eol-semicolon-explicit"
+options = 'eol=;'
+line = ';x'
+skipped = true
+
+[[case]]
+id = "eol-letter-skips-line"
+options = 'eol=a'
+line = 'abc d'
+skipped = true
+
+[[case]]
+id = "eol-letter-is-case-sensitive"
+options = 'eol=a'
+line = 'Abc d'
+expected = ['Abc']
+
+[[case]]
+id = "eol-space-is-skipped-with-leading-delimiters"
+options = 'eol= '
+line = ' x'
+expected = ['x']
+
+[[case]]
+id = "eol-without-character-switches-the-mark-off"
+options = 'eol='
+line = ';x y'
+expected = [';x']
+
+[[case]]
+id = "eol-last-keyword-wins-comment-line"
+options = 'eol=# eol=!'
+line = '#x y'
+expected = ['#x']
+
+[[case]]
+id = "eol-last-keyword-wins-skipped-line"
+options = 'eol=# eol=!'
+line = '!x'
+skipped = true
+
+[[case]]
+id = "eol-with-comma-delimiter"
+options = 'eol=# delims=,'
+line = '#a,b'
+skipped = true
+
+[[case]]
+id = "eol-star-character"
+options = 'eol=*'
+line = '*a b'
+skipped = true
+
+[[case]]
+id = "eol-equals-character"
+options = 'eol=='
+line = '=a'
+skipped = true
+
+[[case]]
+id = "eol-quote-character"
+options = 'eol="'
+line = '"a b'
+skipped = true
+
+# delims=
+
+[[case]]
+id = "delims-comma"
+options = 'delims=,'
+line = 'a,b,c'
+expected = ['a']
+
+[[case]]
+id = "delims-comma-leading-delimiter"
+options = 'delims=,'
+line = ',a,b'
+expected = ['a']
+
+[[case]]
+id = "delims-comma-adjacent-delimiters-collapse"
+options = 'delims=, tokens=1,2'
+line = 'a,,b'
+expected = ['a', 'b']
+
+[[case]]
+id = "delims-comma-keeps-spaces-in-token"
+options = 'delims=,'
+line = 'a b,c'
+expected = ['a b']
+
+[[case]]
+id = "delims-empty-gives-whole-line"
+options = 'delims='
+line = '  a b '
+expected = ['  a b ']
+
+[[case]]
+id = "delims-empty-comment-line"
+options = 'delims='
+line = ';a'
+skipped = true
+
+[[case]]
+id = "delims-empty-spaces-only-line"
+options = 'delims='
+line = '   '
+expected = ['   ']
+
+[[case]]
+id = "delims-empty-empty-line"
+options = 'delims='
+line = ''
+skipped = true
+
+[[case]]
+id = "delims-two-characters"
+options = 'delims=,;'
+line = 'a;b,c'
+expected = ['a']
+
+[[case]]
+id = "delims-equals-sign"
+options = 'delims=='
+line = 'key=value'
+expected = ['key']
+
+[[case]]
+id = "delims-colon-second-token"
+options = 'tokens=2 delims=:'
+line = 'a:b:c'
+expected = ['b']
+
+[[case]]
+id = "delims-colon-second-token-missing"
+options = 'tokens=2 delims=:'
+line = 'abc'
+skipped = true
+
+[[case]]
+id = "delims-before-tokens-in-any-order"
+options = 'delims=: tokens=2'
+line = 'a:b'
+expected = ['b']
+
+[[case]]
+id = "delims-space-only-is-last"
+options = 'tokens=1,2 delims= '
+line = "a\tb c"
+expected = ["a\tb", 'c']
+
+[[case]]
+id = "delims-comma-and-space-last"
+options = 'tokens=1,2,3 delims=, '
+line = 'a, b'
+expected = ['a', 'b']
+
+[[case]]
+id = "delims-comma-then-keyword-after-space"
+options = 'delims=, tokens=2'
+line = 'a b,c'
+expected = ['c']
+
+[[case]]
+id = "delims-with-space-inside-runs-to-the-end"
+options = 'tokens=1,2,3 delims=a b'
+line = 'xaybz'
+expected = ['x', 'y', 'z']
+
+[[case]]
+id = "delims-then-usebackq"
+options = 'delims=, usebackq'
+line = 'a,b'
+expected = ['a']
+
+[[case]]
+id = "delims-dot"
+options = 'delims=.'
+line = 'file.name.ext'
+expected = ['file']
+
+[[case]]
+id = "delims-keyword-upper-case"
+options = 'DELIMS=,'
+line = 'a,b'
+expected = ['a']
+
+[[case]]
+id = "delims-pipe-keeps-spaces"
+options = 'delims=|'
+line = 'x y|z'
+expected = ['x y']
+
+[[case]]
+id = "delims-quote-character"
+options = 'delims="'
+line = '"a"'
+expected = ['a']
+
+[[case]]
+id = "delims-backslash"
+options = 'delims=\'
+line = 'C:\dir\file'
+expected = ['C:']
+
+[[case]]
+id = "delims-are-case-sensitive"
+options = 'delims=a'
+line = 'bAc'
+expected = ['bAc']
+
+[[case]]
+id = "delims-only-delimiters-line"
+options = 'delims=,'
+line = ',,,'
+skipped = true
+
+[[case]]
+id = "delims-trailing-delimiters"
+options = 'delims=,'
+line = 'a,,,'
+expected = ['a']
+
+# tokens=
+
+[[case]]
+id = "tokens-first"
+options = 'tokens=1'
+line = 'a b c'
+expected = ['a']
+
+[[case]]
+id = "tokens-second"
+options = 'tokens=2'
+line = 'a b c'
+expected = ['b']
+
+[[case]]
+id = "tokens-third"
+options = 'tokens=3'
+line = 'a b c'
+expected = ['c']
+
+[[case]]
+id = "tokens-first-and-second"
+options = 'tokens=1,2'
+line = 'a b c'
+expected = ['a', 'b']
+
+[[case]]
+id = "tokens-first-and-third"
+options = 'tokens=1,3'
+line = 'a b c'
+expected = ['a', 'c']
+
+[[case]]
+id = "tokens-range"
+options = 'tokens=1-3'
+line = 'a b c d'
+expected = ['a', 'b', 'c']
+
+[[case]]
+id = "tokens-range-with-fewer-tokens"
+options = 'tokens=1-3'
+line = 'a b'
+expected = ['a', 'b']
+
+[[case]]
+id = "tokens-star-only"
+options = 'tokens=*'
+line = '  a   b c '
+expected = ['a   b c ']
+
+[[case]]
+id = "tokens-first-and-star"
+options = 'tokens=1*'
+line = 'a b c'
+expected = ['a', 'b c']
+
+[[case]]
+id = "tokens-first-and-star-keeps-inner-and-trailing-delimiters"
+options = 'tokens=1*'
+line = 'a    b   c  '
+expected = ['a', 'b   c  ']
+
+[[case]]
+id = "tokens-first-comma-star"
+options = 'tokens=1,*'
+line = 'a b c'
+expected = ['a', 'b c']
+
+[[case]]
+id = "tokens-second-and-star"
+options = 'tokens=2*'
+line = 'a b c d'
+expected = ['b', 'c d']
+
+[[case]]
+id = "tokens-star-without-rest"
+options = 'tokens=1*'
+line = 'a'
+expected = ['a']
+
+[[case]]
+id = "tokens-star-with-only-trailing-delimiters-left"
+options = 'tokens=1*'
+line = 'a   '
+expected = ['a']
+
+[[case]]
+id = "tokens-list-range-and-star"
+options = 'tokens=1,3-5*'
+line = 'a b c d e f g'
+expected = ['a', 'c', 'd', 'e', 'f g']
+
+[[case]]
+id = "tokens-list-range-and-star-with-short-line"
+options = 'tokens=1,3-5*'
+line = 'a b c d'
+expected = ['a', 'c', 'd']
+
+[[case]]
+id = "tokens-unordered-numbers-are-sorted"
+options = 'tokens=3,1'
+line = 'a b c'
+expected = ['a', 'c']
+
+[[case]]
+id = "tokens-repeated-number-counts-once"
+options = 'tokens=1,1,2'
+line = 'a b'
+expected = ['a', 'b']
+
+[[case]]
+id = "tokens-overlapping-ranges"
+options = 'tokens=1-2,2-3'
+line = 'a b c d'
+expected = ['a', 'b', 'c']
+
+[[case]]
+id = "tokens-first-variable-token-missing"
+options = 'tokens=2'
+line = 'a'
+skipped = true
+
+[[case]]
+id = "tokens-all-selected-missing"
+options = 'tokens=2,3'
+line = 'a'
+skipped = true
+
+[[case]]
+id = "tokens-second-missing-only"
+options = 'tokens=1,2'
+line = 'a'
+expected = ['a']
+
+[[case]]
+id = "tokens-gap-in-line"
+options = 'tokens=1,3'
+line = 'a b'
+expected = ['a']
+
+[[case]]
+id = "tokens-highest-number"
+options = 'tokens=31'
+line = 't1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 t24 t25 t26 t27 t28 t29 t30 t31'
+expected = ['t31']
+
+[[case]]
+id = "tokens-last-three-numbers"
+options = 'tokens=29-31'
+line = 't1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t23 t24 t25 t26 t27 t28 t29 t30 t31'
+expected = ['t29', 't30', 't31']
+
+[[case]]
+id = "tokens-keyword-upper-case"
+options = 'TOKENS=2'
+line = 'a b'
+expected = ['b']
+
+[[case]]
+id = "tokens-with-empty-delimiters"
+options = 'tokens=1,2 delims='
+line = 'a b'
+expected = ['a b']
+
+[[case]]
+id = "tokens-first-and-star-with-comma-delimiter"
+options = 'tokens=1* delims=,'
+line = 'a,b,c'
+expected = ['a', 'b,c']
+
+[[case]]
+id = "tokens-star-skips-leading-delimiters-of-line"
+options = 'tokens=* delims=,'
+line = ',,a,b'
+expected = ['a,b']
+
+[[case]]
+id = "tokens-star-delimiters-only-line"
+options = 'tokens=*'
+line = '   '
+skipped = true
+
+[[case]]
+id = "tokens-star-comment-line"
+options = 'tokens=*'
+line = ';x'
+skipped = true
+
+[[case]]
+id = "tokens-two-and-star"
+options = 'tokens=1,2*'
+line = 'a b c d'
+expected = ['a', 'b', 'c d']
+
+[[case]]
+id = "tokens-star-skips-delimiters-before-rest"
+options = 'tokens=1* delims=,'
+line = 'a,,,b'
+expected = ['a', 'b']
+
+[[case]]
+id = "tokens-comma-delimited-pair"
+options = 'tokens=1,2,3 delims=,'
+line = 'a,b'
+expected = ['a', 'b']
+
+[[case]]
+id = "tokens-even-numbers-with-runs-of-spaces"
+options = 'tokens=2,4'
+line = 'a  b   c    d e'
+expected = ['b', 'd']
+
+# Combined options
+
+[[case]]
+id = "combined-full-option-string"
+options = 'eol=; skip=2 delims=,; tokens=1,3-5* usebackq'
+line = 'a,b,c,d,e,f,g'
+expected = ['a', 'c', 'd', 'e', 'f,g']
+
+[[case]]
+id = "combined-eol-that-is-also-a-delimiter"
+options = 'eol=; skip=2 delims=,; tokens=1,3-5* usebackq'
+line = ';comment,x'
+expected = ['comment']
+
+[[case]]
+id = "combined-skip-is-not-applied-to-lines"
+options = 'skip=5'
+line = 'a b'
+expected = ['a']
+
+[[case]]
+id = "combined-skip-zero"
+options = 'skip=0'
+line = 'a b'
+expected = ['a']
+
+[[case]]
+id = "combined-skip-with-leading-zeros"
+options = 'skip=007'
+line = 'a b'
+expected = ['a']
+
+[[case]]
+id = "combined-usebackq-only"
+options = 'usebackq'
+line = 'a b'
+expected = ['a']
+
+[[case]]
+id = "combined-usebackq-upper-case"
+options = 'USEBACKQ'
+line = 'a b'
+expected = ['a']
+
+[[case]]
+id = "combined-all-keywords-in-another-order"
+options = 'usebackq tokens=2 delims=: eol=#'
+line = 'a:b'
+expected = ['b']
+
+[[case]]
+id = "combined-extra-spaces-between-keywords"
+options = '  eol=#   delims=,    tokens=2  '
+line = 'a,b'
+expected = ['b']
+
+[[case]]
+id = "combined-delims-with-trailing-space-last"
+options = 'tokens=1,2 delims=,; '
+line = 'a; b'
+expected = ['a', 'b']
+
+[[case]]
+id = "combined-later-tokens-replace-earlier"
+options = 'tokens=1 tokens=2'
+line = 'a b'
+expected = ['b']
+
+[[case]]
+id = "combined-later-delims-replace-earlier"
+options = 'delims=, delims=;'
+line = 'a,b;c'
+expected = ['a,b']
+
+# Option strings that cmd.exe rejects
+
+[[case]]
+id = "error-unknown-word"
+options = 'bogus'
+error = '"bogus" was unexpected at this time.'
+
+[[case]]
+id = "error-unknown-keyword"
+options = 'foo=1'
+error = '"foo=1" was unexpected at this time.'
+
+[[case]]
+id = "error-keyword-without-equals-sign"
+options = 'eol'
+error = '"eol" was unexpected at this time.'
+
+[[case]]
+id = "error-delims-without-equals-sign"
+options = 'delims'
+error = '"delims" was unexpected at this time.'
+
+[[case]]
+id = "error-misspelled-keyword"
+options = 'eo=;'
+error = '"eo=;" was unexpected at this time.'
+
+[[case]]
+id = "error-colon-instead-of-equals-sign"
+options = 'tokens:1'
+error = '"tokens:1" was unexpected at this time.'
+
+[[case]]
+id = "error-skip-without-number"
+options = 'skip='
+error = '"skip=" was unexpected at this time.'
+
+[[case]]
+id = "error-skip-with-text"
+options = 'skip=x'
+error = '"skip=x" was unexpected at this time.'
+
+[[case]]
+id = "error-skip-negative"
+options = 'skip=-1'
+error = '"skip=-1" was unexpected at this time.'
+
+[[case]]
+id = "error-skip-with-trailing-text"
+options = 'skip=2x'
+error = '"skip=2x" was unexpected at this time.'
+
+[[case]]
+id = "error-skip-too-large"
+options = 'skip=99999999999999999999'
+error = '"skip=99999999999999999999" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-empty"
+options = 'tokens='
+error = '"tokens=" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-zero"
+options = 'tokens=0'
+error = '"tokens=0" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-above-limit"
+options = 'tokens=32'
+error = '"tokens=32" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-range-reversed"
+options = 'tokens=3-1'
+error = '"tokens=3-1" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-range-above-limit"
+options = 'tokens=1-32'
+error = '"tokens=1-32" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-star-first"
+options = 'tokens=*1'
+error = '"tokens=*1" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-double-star"
+options = 'tokens=**'
+error = '"tokens=**" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-star-then-number"
+options = 'tokens=1*2'
+error = '"tokens=1*2" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-trailing-comma"
+options = 'tokens=1,'
+error = '"tokens=1," was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-double-comma"
+options = 'tokens=1,,2'
+error = '"tokens=1,,2" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-text"
+options = 'tokens=a'
+error = '"tokens=a" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-space-after-comma"
+options = 'tokens=1, 2'
+error = '"tokens=1, 2" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-two-ranges-joined"
+options = 'tokens=1-2-3'
+error = '"tokens=1-2-3" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-dash-only"
+options = 'tokens=-'
+error = '"tokens=-" was unexpected at this time.'
+
+[[case]]
+id = "error-tokens-range-without-end"
+options = 'tokens=1-'
+error = '"tokens=1-" was unexpected at this time.'
+
+[[case]]
+id = "error-usebackq-with-suffix"
+options = 'usebackqx'
+error = '"usebackqx" was unexpected at this time.'
+
+[[case]]
+id = "error-usebackq-with-value"
+options = 'usebackq=1'
+error = '"usebackq=1" was unexpected at this time.'
+
+[[case]]
+id = "error-valid-option-then-unknown-word"
+options = 'tokens=1 bogus'
+error = '"tokens=1 bogus" was unexpected at this time.'
+
+[[case]]
+id = "error-unknown-word-then-valid-option"
+options = 'bogus tokens=1'
+error = '"bogus tokens=1" was unexpected at this time.'
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

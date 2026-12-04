@@ -6,7 +6,7 @@
 // Responsibility:   Calls of CIM methods: the parameters `invoke` and `arguments` of `windows.cim`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Calls of CIM methods: the parameters `invoke` and `arguments` of
@@ -36,31 +36,39 @@ pub(super) const PARAM_ARGUMENTS: &str = "arguments";
 
 /// Value of an input parameter of a method.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Argument {
-    /// Text.
+pub(crate) enum Argument {
+    /// Text; also an object path and the text form of an embedded instance.
     Text(String),
     /// Integer.
     Int(i64),
     /// Boolean.
     Bool(bool),
+    /// Array of texts, such as the embedded instances of `ResourceSettings`.
+    /// Only commands of this crate build it; a program of `windows.cim`
+    /// cannot.
+    TextList(Vec<String>),
 }
 
 /// A validated call of a method.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Invocation {
+pub(crate) struct Invocation {
     /// Name of the method.
-    pub(super) method: String,
+    pub(crate) method: String,
     /// Input parameters in the order given.
-    pub(super) arguments: Vec<(String, Argument)>,
+    pub(crate) arguments: Vec<(String, Argument)>,
 }
 
 /// Result of one call.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Called {
+pub(crate) struct Called {
     /// Instance path, or the class name for a static method.
-    pub(super) target: String,
-    /// `ReturnValue` of the method when it returned one.
-    pub(super) return_value: Option<i64>,
+    pub(crate) target: String,
+    /// `ReturnValue` of the method when it returned one; 0 after a job that
+    /// the method started has completed.
+    pub(crate) return_value: Option<i64>,
+    /// The output parameters that are texts, such as `Job` and
+    /// `ResultingSystem`, by name.
+    pub(crate) outputs: Vec<(String, String)>,
 }
 
 fn is_identifier(text: &str) -> bool {

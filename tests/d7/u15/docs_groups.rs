@@ -6,7 +6,7 @@
 // Responsibility:   Consistency of the pages of the command groups with the command catalog.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Consistency of the pages of the command groups with the command catalog.
@@ -33,9 +33,10 @@ const GROUPS: [&str; 6] = [
     "program",
 ];
 
-const COMMANDS_DOCUMENTED_ELSEWHERE: [&str; 2] = ["suspend", "resume"];
+const COMMANDS_DOCUMENTED_ELSEWHERE: [&str; 6] =
+    ["suspend", "resume", "signal", "renice", "disown", "exec"];
 
-const EXPECTED_COMMANDS: usize = 64;
+const EXPECTED_COMMANDS: usize = 74;
 
 const MIN_EXAMPLES: usize = 3;
 

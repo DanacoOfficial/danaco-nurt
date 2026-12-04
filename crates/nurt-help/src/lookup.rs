@@ -6,7 +6,7 @@
 // Responsibility:   Name lookup helpers shared by the help and the description layers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Name lookup helpers shared by the help and the description layers.
@@ -16,7 +16,8 @@ use nurt_contracts::error::{Error, ErrorCode};
 /// Largest number of names listed in `expected`.
 pub(crate) const MAX_EXPECTED: usize = 8;
 
-/// Smallest distance a name may be from the unknown one and still be offered.
+/// Distance that is always tolerated: a name this far from the unknown one is
+/// offered however short the unknown name is.
 const MIN_OFFERED_DISTANCE: usize = 2;
 
 /// Optimal string alignment distance: insertions, deletions, substitutions

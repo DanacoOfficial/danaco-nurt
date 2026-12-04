@@ -6,14 +6,17 @@
 // Responsibility:   Expressions, lists, maps, ranges and sub-pipelines shared by all variants.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expressions, lists, maps, ranges and sub-pipelines shared by all variants.
 //!
 //! Binding strength, from the loosest: `or`; `and`; unary `not`; the
-//! non-associative comparisons `== != < <= > >= ~ !~ in`; `+ -`; `* /`;
-//! unary `-`; field access and calls. Binary levels associate to the left.
+//! non-associative comparisons `== != < <= > >= ~ !~ in`; `+ -`; `* / %`;
+//! `**`; unary `-`; field access and calls. Binary levels associate to the
+//! left, except `**`, which associates to the right. `%` and `**` have no
+//! node in the tree: `a % b` is the call `mod(a, b)` and `a ** b` is the call
+//! `pow(a, b)`.
 //!
 //! Binary operators are parsed by precedence climbing, and the recursive
 //! functions pass nodes in boxes and build them in separate functions, so
@@ -25,6 +28,7 @@ use std::ops::Range;
 
 use nurt_contracts::ast::{BinOp, Expr, Head, MapEntry, Pipeline, Ref, Span, Stage, UnOp};
 
+use super::interpolate::interpolate;
 use super::{MAX_COMMAND_NAME_LEN, Node, Parsed, Parser, StageSyntax, Variant, error, join};
 use crate::error::SyntaxError;
 use crate::lex::{self, Glued, LexContext, Token, TokenKind};
@@ -39,8 +43,18 @@ const NOT: u8 = 3;
 const COMPARISON: u8 = 4;
 /// Binding strength of `+` and `-`.
 const ADDITIVE: u8 = 5;
-/// Binding strength of `*` and `/`.
+/// Binding strength of `*`, `/` and `%`.
 const MULTIPLICATIVE: u8 = 6;
+/// Binding strength of `**`.
+const POWER: u8 = 7;
+
+/// A binary operator: a node of the tree, or an operator that has no node and
+/// is read as a call of a function (`a % b` is `mod(a, b)`).
+#[derive(Debug, Clone, Copy)]
+enum Operator {
+    Node(BinOp),
+    Function(&'static str),
+}
 
 /// A parsed expression on the heap.
 type Boxed = Box<Node>;
@@ -75,13 +89,15 @@ impl<'s> ExprParser<'s> {
     /// as `min`.
     fn parse_level(&self, p: &mut Parser<'_>, min: u8) -> Result<Boxed, SyntaxError> {
         let mut left = self.parse_operand(p, min)?;
-        while let Some((op, level)) = self.binary_operator(p.current()) {
+        while let Some((operator, level)) = self.operator(p.current()) {
             if level < min {
                 break;
             }
             p.bump(LexContext::Value)?;
             let right = if level == COMPARISON {
                 self.parse_comparison_operand(p)?
+            } else if level == POWER {
+                self.parse_level(p, level)?
             } else {
                 self.parse_level(p, level + 1)?
             };
@@ -90,7 +106,10 @@ impl<'s> ExprParser<'s> {
             {
                 return Err(error::chained_comparison(p, p.current(), next, &right));
             }
-            left = binary(p, op, left, right)?;
+            left = match operator {
+                Operator::Node(op) => binary(p, op, left, right)?,
+                Operator::Function(function) => operands_call(p, function, left, right)?,
+            };
         }
         Ok(left)
     }
@@ -131,6 +150,18 @@ impl<'s> ExprParser<'s> {
         match self.parse_operand(p, NOT) {
             Ok(operand) => error::double_not(p, &inner, &operand),
             Err(error) => error,
+        }
+    }
+
+    /// The operator of a token and its binding strength; `None` when the
+    /// token ends the expression. `**` is right associative.
+    fn operator(&self, token: &Token) -> Option<(Operator, u8)> {
+        match token.kind {
+            TokenKind::Percent => Some((Operator::Function("mod"), MULTIPLICATIVE)),
+            TokenKind::StarStar => Some((Operator::Function("pow"), POWER)),
+            _ => self
+                .binary_operator(token)
+                .map(|(op, level)| (Operator::Node(op), level)),
         }
     }
 
@@ -181,13 +212,38 @@ impl<'s> ExprParser<'s> {
 
     fn parse_postfix(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         let mut node = self.parse_primary(p)?;
-        while p.at(&TokenKind::Dot) && !p.current().space_before {
-            node = field_access(p, node)?;
+        loop {
+            if p.at(&TokenKind::Dot) && !p.current().space_before {
+                node = field_access(p, node)?;
+            } else if p.at(&TokenKind::LBracket) && !p.current().space_before {
+                node = self.index_access(p, node)?;
+            } else {
+                break;
+            }
         }
         if p.at(&TokenKind::DotDot) && !p.current().space_before {
             return Err(error::range_bound(p, node.span, &node.range));
         }
         Ok(node)
+    }
+
+    /// `xs[i]` directly after a value: the call `at(xs, i)`, the item at the
+    /// position `i` (negative from the end).
+    fn index_access(&self, p: &mut Parser<'_>, mut list: Boxed) -> Result<Boxed, SyntaxError> {
+        p.bump(LexContext::Value)?;
+        p.enter()?;
+        let index = self.parse_level(p, OR)?;
+        let close = p.expect(&TokenKind::RBracket, LexContext::Operator, "`]`")?;
+        p.leave();
+        let span = join(list.span, close.span);
+        let range = list.range.start..close.range.end;
+        let height = list.height.max(index.height) + 1;
+        let value = Expr::Call {
+            function: "at".to_owned(),
+            args: vec![take_value(&mut list), index.value],
+            span: Some(span),
+        };
+        rebuild(p, list, value, span, range, height)
     }
 
     fn parse_primary(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
@@ -551,6 +607,24 @@ fn binary(
     rebuild(p, left, value, span, range, height)
 }
 
+/// The call of `function` on two operands, for an operator that has no node.
+fn operands_call(
+    p: &Parser<'_>,
+    function: &str,
+    mut left: Boxed,
+    mut right: Boxed,
+) -> Result<Boxed, SyntaxError> {
+    let span = join(left.span, right.span);
+    let range = left.range.start..right.range.end;
+    let height = left.height.max(right.height) + 1;
+    let value = Expr::Call {
+        function: function.to_owned(),
+        args: vec![take_value(&mut left), take_value(&mut right)],
+        span: Some(span),
+    };
+    rebuild(p, left, value, span, range, height)
+}
+
 fn unary(
     p: &Parser<'_>,
     op: UnOp,
@@ -744,6 +818,9 @@ fn parse_literal(p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         _ => return Err(error::unexpected(p, &token, &["value"])),
     };
     let mut value = decoded.map_err(|lexical| error::literal(p, &token, lexical))?;
+    if token.kind == TokenKind::Text {
+        value = interpolate(p, &token, value)?;
+    }
     set_span(&mut value, token.span);
     Ok(leaf(value, &token))
 }

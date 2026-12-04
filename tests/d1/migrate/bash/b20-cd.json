@@ -18,7 +18,7 @@
       "rules": [
         "B41",
         "B20",
-        "B38"
+        "B62"
       ],
       "assumptions": [],
       "fix": [],
@@ -31,7 +31,7 @@
       "status": "assumption",
       "rules": [
         "B20",
-        "B38"
+        "B62"
       ],
       "assumptions": [
         "the script stops at the first error; bash continues after `;`"
@@ -52,5 +52,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"bash\", \"b20-cd.sh\"]"
+  "untranslated": "line 7"
 }

@@ -4,9 +4,9 @@
   "script": "mixed-deploy.sh",
   "summary": {
     "statements": 9,
-    "translated": 1,
+    "translated": 3,
     "assumption": 1,
-    "impossible": 7,
+    "impossible": 5,
     "error": 0
   },
   "items": [
@@ -14,13 +14,13 @@
       "line": 6,
       "column": 1,
       "source": "RELEASE=/srv/releases/1.4.2",
-      "status": "impossible",
-      "rules": [],
+      "status": "translated",
+      "rules": [
+        "B26"
+      ],
       "assumptions": [],
-      "code": "E_UNCORRECTABLE",
-      "reason": "rule",
-      "problem": "shell syntax has no translation: no command (unsupported_syntax)",
-      "fix": []
+      "fix": [],
+      "output": "let release = evaluate \"/srv/releases/1.4.2\""
     },
     {
       "line": 7,
@@ -31,7 +31,7 @@
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
       "reason": "rule",
-      "problem": "`$RELEASE` is not substituted; Nurt has no variables: write the value, or name a result with `let release = …` and use `@release` (unknown_variable)",
+      "problem": "the working directory of the program is not given; give `cwd: \"<absolute path>\"` to `run` or use one of the fixes (working_directory)",
       "fix": []
     },
     {
@@ -50,13 +50,15 @@
       "line": 9,
       "column": 1,
       "source": "for f in /srv/app/current/conf/*.dist; do cp \"$f\" \"${f%.dist}\"; done",
-      "status": "impossible",
-      "rules": [],
+      "status": "translated",
+      "rules": [
+        "B41",
+        "B04",
+        "B25"
+      ],
       "assumptions": [],
-      "code": "E_UNCORRECTABLE",
-      "reason": "rule",
-      "problem": "`$f%.dist` is not substituted; Nurt has no variables: write the value, or name a result with `let f%.dist = …` and use `@f%.dist` (unknown_variable)",
-      "fix": []
+      "fix": [],
+      "output": "each (find \"/srv/app/current/conf\" glob: \"*.dist\" depth: 1 hidden: false) as f {\n    copy @f.path to: strip_suffix(@f.path, \".dist\") preserve: false\n}"
     },
     {
       "line": 10,
@@ -82,8 +84,8 @@
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
-      "reason": "eval",
-      "problem": "evaluation of text as code has no equivalent",
+      "reason": "rule",
+      "problem": "the construct has no translation: the text of `eval` is built at run time and is bash text; build a program text of the language and run it with `eval` (unsupported_construct)",
       "fix": []
     },
     {
@@ -126,6 +128,6 @@
       ]
     }
   ],
-  "fallback": "run [\"bash\", \"mixed-deploy.sh\"]",
+  "untranslated": "lines 7, 8, 11, 15, 16",
   "base": "/srv/app/current"
 }

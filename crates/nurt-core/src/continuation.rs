@@ -6,7 +6,7 @@
 // Responsibility:   Kept remainders of shortened results and the parts that `next` reads.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Kept remainders of shortened results and the parts that `next` reads.
@@ -2296,7 +2296,8 @@ mod session_tests {
 #[cfg(test)]
 mod lock_tests {
     use std::sync::Arc;
-    use std::time::{Duration, Instant};
+    use std::sync::mpsc;
+    use std::time::Duration;
 
     use nurt_contracts::continuation::ResumedPart;
     use nurt_contracts::error::Result as StageResult;
@@ -2365,6 +2366,26 @@ mod lock_tests {
         }
     }
 
+    /// A query that reports its start and then waits until it is released,
+    /// so that a test does not depend on the speed of the machine.
+    struct Gated {
+        started: mpsc::Sender<()>,
+        release: Mutex<mpsc::Receiver<()>>,
+    }
+
+    impl ResumeRunner for Gated {
+        fn resume(&self, program: &str, resume: ResumeOverride) -> StageResult<ResumedPart> {
+            let _ = self.started.send(());
+            lock(&self.release)
+                .recv_timeout(Duration::from_secs(30))
+                .expect("the test releases the query");
+            Slow {
+                delay: Duration::ZERO,
+            }
+            .resume(program, resume)
+        }
+    }
+
     #[test]
     fn a_slow_query_does_not_hold_the_lock_and_registrations_get_distinct_identifiers() {
         let dir = tempfile::tempdir().unwrap();
@@ -2373,20 +2394,24 @@ mod lock_tests {
         store
             .register(resume_request("101"), &registration(), &config, at())
             .unwrap();
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
         let reader = {
             let store = Arc::clone(&store);
             let config = Arc::clone(&config);
             std::thread::spawn(move || {
-                let runner = Slow {
-                    delay: Duration::from_millis(800),
+                let runner = Gated {
+                    started: started_tx,
+                    release: Mutex::new(release_rx),
                 };
                 store
                     .read(&NextQuery::default(), None, Some(&runner), &config, at())
                     .unwrap()
             })
         };
-        std::thread::sleep(Duration::from_millis(150));
-        let started = Instant::now();
+        started_rx
+            .recv_timeout(Duration::from_secs(30))
+            .expect("the query started");
         let other = ContinuationStore::new(Some(dir.path().to_path_buf()));
         let mut ids = vec!["c1".to_owned()];
         for _ in 0..5 {
@@ -2397,7 +2422,7 @@ mod lock_tests {
                     .id,
             );
         }
-        assert!(started.elapsed() < Duration::from_millis(500));
+        release_tx.send(()).unwrap();
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), 6);

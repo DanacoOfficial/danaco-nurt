@@ -6,7 +6,7 @@
 // Responsibility:   Interpreter of `find` predicates.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interpreter of `find` predicates.
@@ -204,7 +204,13 @@ fn exec_words(
     };
     let command: Vec<Located<Word>> = words[start..end].to_vec();
     let placeholders = command.iter().filter(|word| word.value.raw == "{}").count();
-    if placeholders != 1 || command.first().is_none_or(|word| word.value.raw == "{}") {
+    // The entries are delivered after the words of the command, so `{}` has
+    // to be its last word; anywhere else the arguments would change order.
+    let placeholder_last = command.last().is_some_and(|word| word.value.raw == "{}");
+    if placeholders != 1
+        || !placeholder_last
+        || command.first().is_none_or(|word| word.value.raw == "{}")
+    {
         return Err(session.error(
             ErrorCode::Uncorrectable,
             "unsupported_find_predicate",
@@ -251,6 +257,28 @@ fn bind_values(
     bindings: &mut Bindings,
 ) -> Result<Vec<Option<Expr>>, Error> {
     let mut readings = vec![None];
+    let is_file = parsed.given.iter().any(|given| {
+        entry.options[given.index].id == "type"
+            && given
+                .value
+                .as_ref()
+                .is_some_and(|value| value.value.literal().as_deref() == Some("f"))
+    });
+    if !is_file
+        && let Some(empty) = parsed
+            .given
+            .iter()
+            .find(|given| entry.options[given.index].id == "empty")
+    {
+        // The size of a directory says nothing about its entries, so `-empty`
+        // is translated only for files.
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "unsupported_find_predicate",
+            empty.span,
+            &[("predicate", "-empty")],
+        ));
+    }
     for given in &parsed.given {
         let option = &entry.options[given.index];
         let Some(value) = &given.value else { continue };

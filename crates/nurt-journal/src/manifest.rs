@@ -6,7 +6,7 @@
 // Responsibility:   Entry manifest format.
 // Dependencies:     base64, nurt_contracts, nurt_fs, proptest, serde, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry manifest format.
@@ -113,7 +113,8 @@ const TEMP_HINT: &str = ".nurt-write";
 /// Manifest of one entry part (`op.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
-    /// Format version; always [`FORMAT_VERSION`].
+    /// Format version: [`FORMAT_VERSION`], or [`PACKED_FORMAT_VERSION`] for a
+    /// manifest with packed target records.
     pub v: u32,
     /// Operation number.
     pub op: OpId,
@@ -555,7 +556,7 @@ impl Manifest {
     /// # Errors
     ///
     /// Fails with [`FormatError::Version`] for a format version other than
-    /// [`FORMAT_VERSION`] and with [`FormatError::Decoding`] for any other
+    /// [`FORMAT_VERSION`] and [`PACKED_FORMAT_VERSION`] and with [`FormatError::Decoding`] for any other
     /// malformed content.
     pub fn decode(bytes: &[u8]) -> Result<Self, FormatError> {
         #[derive(Deserialize)]

@@ -1,0 +1,36 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/nurt-node-typescript/Cargo.toml
+# Responsibility:   Configuration or catalog data of crates/nurt-node-typescript/Cargo.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+[package]
+name = "nurt-node-typescript"
+description = "TypeScript type stripping with the behavior of Node.js 26 for Danaco Nurt."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The SWC crates are pinned to the exact versions of the Node.js 26.14.0
+# parser (amaro 1.3.0), so that the output and the diagnostics are identical.
+[dependencies]
+swc_ts_fast_strip = "=59.0.1"
+swc_common = "=26.0.0"
+serde_json = { workspace = true }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

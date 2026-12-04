@@ -6,7 +6,7 @@
 // Responsibility:   Installation, removal and listing of extensions.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installation, removal and listing of extensions.
@@ -269,7 +269,12 @@ impl ExtStore {
             return Err(problem);
         }
         let previous = root.join(format!("{STAGING_PREFIX}{name}.{unique}{PREVIOUS_SUFFIX}"));
-        switch_in(&staging, &target, &previous)?;
+        if let Err(problem) = switch_in(&staging, &target, &previous) {
+            // The staging directory is still there when the switch failed
+            // before it was renamed; the error of the switch is the one to report.
+            let _ = remove_if_present(&staging);
+            return Err(problem);
+        }
         Ok(InstalledExt {
             manifest: extension.manifest,
             dir: target,
@@ -661,7 +666,15 @@ mod tests {
     fn names_outside_the_directory_are_refused_everywhere() {
         let temp = tempfile::tempdir().unwrap();
         let store = store(temp.path());
-        for name in ["..", "../acme", "a/b", "", "Acme", "a b", "żółw"] {
+        for name in [
+            "..",
+            "../acme",
+            "a/b",
+            "",
+            "Acme",
+            "a b",
+            "\u{17c}\u{f3}\u{142}w",
+        ] {
             assert_eq!(
                 store.get(name).unwrap_err().code(),
                 ErrorCode::InvalidValue,

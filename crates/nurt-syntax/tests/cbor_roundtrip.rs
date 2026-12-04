@@ -6,7 +6,7 @@
 // Responsibility:   Round trips JSON ↔ CBOR ↔ tree of the golden trees and of generated trees.
 // Dependencies:     hash_support, nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Round trips JSON ↔ CBOR ↔ tree of the golden trees and of generated trees.
@@ -88,6 +88,10 @@ fn every_golden_tree_survives_json_and_cbor_round_trips() {
         let hash = tree.hash();
         assert_eq!(from_cbor.hash(), hash, "{name}: hash after CBOR");
         if let Ok(recorded) = fs::read_to_string(golden.hash_path()) {
+            if std::env::var_os("NURT_BLESS").is_some_and(|value| value == "1") {
+                fs::write(golden.hash_path(), format!("{hash}\n")).unwrap();
+                continue;
+            }
             assert_eq!(recorded.trim_end(), hash, "{name}: recorded hash");
         }
     }

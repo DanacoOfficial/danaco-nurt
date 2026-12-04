@@ -6,7 +6,7 @@
 // Responsibility:   Entry of the command line: input and output streams, engine source and the dispatcher of invocations.
 // Dependencies:     crossterm, nurt_contracts, nurt_core
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry of the command line: input and output streams, engine source and
@@ -25,6 +25,7 @@ use crate::commands;
 use crate::elevated;
 use crate::exit;
 use crate::integrations;
+use crate::login;
 use crate::output::Style;
 use crate::system::SystemHost;
 use crate::text;
@@ -237,6 +238,15 @@ pub fn run_process(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) 
     if args.first().map(String::as_str) == Some(JOB_HOST) {
         return ExitCode::from(job_host(io, source));
     }
+    if matches!(
+        args::resolve(args),
+        Invocation::Subcommand {
+            name: "serve" | "mcp" | "lsp",
+            ..
+        }
+    ) {
+        nurt_core::reserve_standard_input();
+    }
     if let Invocation::Subcommand {
         name: "serve",
         args: rest,
@@ -353,6 +363,7 @@ fn dispatch(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resu
             }
             commands::run_subcommand(name, &args, io, source)
         }
+        Invocation::Shell { args } => login::run(&args, io, source),
         Invocation::Program { args } => commands::exec(&args, io, source),
     }
 }

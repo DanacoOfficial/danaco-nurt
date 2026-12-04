@@ -6,7 +6,7 @@
 // Responsibility:   Static checks of the system, administration, network, schedule and program crates.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Static checks of the system, administration, network, schedule and program
@@ -52,8 +52,11 @@ const GROUPS: [&str; 6] = [
     "program",
 ];
 
-/// Commands of the `system` catalog group implemented by other crates.
-const FOREIGN_COMMANDS: [&str; 2] = ["suspend", "resume"];
+/// Commands of the `system` catalog group implemented by other crates: the
+/// program host owns the signals, priorities, limits and jobs of processes.
+const FOREIGN_COMMANDS: [&str; 8] = [
+    "suspend", "resume", "signal", "signals", "renice", "disown", "exec", "limits",
+];
 
 /// Number of lines at the start of a file that hold the producer header.
 const HEADER_LINES: usize = 15;
@@ -131,7 +134,11 @@ const NETWORK_PROGRAMS: &[&str] = &[
     "systemsetup",
     "tzutil",
     "date",
-    "powershell",
+    "reg",
+    "netsh",
+    "sc",
+    "cmd",
+    "ipconfig",
 ];
 
 /// Commands that change the firewall, the routes, the DNS and the clock.
@@ -182,7 +189,6 @@ const ADMIN_PROGRAMS: &[&str] = &[
     "dscl",
     "userdel",
     "chpasswd",
-    "powershell",
     "groupadd",
     "dseditgroup",
     "groupdel",
@@ -199,6 +205,8 @@ const ADMIN_PROGRAMS: &[&str] = &[
     "lsblk",
     "diskutil",
     "mkfs",
+    "diskpart",
+    "format",
 ];
 
 /// Sites permitted to start programs.
@@ -1155,7 +1163,7 @@ fn static_admin_calls_name_approved_programs() {
         }
     }
     for program in NETWORK_PROGRAMS {
-        if !named.contains(*program) && *program != "powershell" {
+        if !named.contains(*program) {
             findings.push(format!("approved program `{program}` is not used"));
         }
     }
@@ -1938,7 +1946,7 @@ fn delegated_runs_require_specs_from_the_site_builder() {
 const SYSTEMS: [&str; 3] = ["linux", "windows", "macos"];
 
 /// Number of commands in the catalog groups of [`GROUPS`].
-const COMMAND_COUNT: usize = 64;
+const COMMAND_COUNT: usize = 72;
 
 /// Levels of a matrix case: a test on synthetic data or doubles, a test on
 /// the running system, a comparison with a system program, and the
@@ -2095,7 +2103,7 @@ fn coverage_findings(name: &str, command: &toml::Table, cases: &[&toml::Table]) 
 }
 
 #[test]
-fn matrix_covers_all_64_commands() {
+fn matrix_covers_all_72_commands() {
     let root = workspace_root();
     let commands = domain_commands(&root);
     assert_eq!(

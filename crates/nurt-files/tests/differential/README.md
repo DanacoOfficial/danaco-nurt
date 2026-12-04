@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Differential tests. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Differential tests
@@ -17,11 +17,11 @@ Differential tests compare the output of a Nurt command with the output of a ref
 cargo test -p nurt-files --features differential
 ```
 
-A test starts by locating its reference program in `PATH`. When the program is missing, the test prints `skipped: program ... not found in PATH` and returns without failing. Reference programs are never part of the product.
+A test starts by locating its reference program in `PATH`. When the program is missing, the test prints `skipped: program ... not found in PATH` and returns without failing; with the environment variable `NURT_REQUIRE_REFERENCE_PROGRAMS=1` a missing program fails the test, as in the continuous integration. Reference programs are never part of the product.
 
 ## Normalization
 
-Before comparison both results are converted to the same form: UTF-8 text, line ends `\n`, paths relative to the corpus root and separated by `/`, names in Unicode normalization form C, entries sorted by path.
+Before comparison both results are converted to the same form: UTF-8 text with the line ends kept as they are, so that a difference in line ends is a difference; paths relative to the corpus root and separated by `/`, names in Unicode normalization form C, entries sorted by path.
 
 ## Option mapping
 

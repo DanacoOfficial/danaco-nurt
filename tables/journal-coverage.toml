@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/journal-coverage.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Journal coverage table. Every command and every catalog action of the
@@ -729,6 +729,20 @@ coverage = "full"
 command = "evaluate"
 group = "text"
 changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "eval"
+group = "text"
+changes = "Nothing; the program of the text only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "ask"
+group = "text"
+changes = "Nothing; the command reads the answer of the user."
 preserve = []
 coverage = "no_effect"
 
@@ -1506,6 +1520,22 @@ preserve = []
 coverage = "no_effect"
 
 [[row]]
+command = "environment.set"
+group = "system"
+changes = "A persistent variable: a registry value of Windows, a line of a profile file or of /etc/environment."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy", "value"]
+coverage = "full"
+note = "One target of the journal; undo restores the previous content of the file or the previous registry value."
+
+[[row]]
+command = "environment.unset"
+group = "system"
+changes = "A persistent variable: a registry value of Windows, the lines of a profile file or of /etc/environment."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy", "value"]
+coverage = "full"
+note = "One target of the journal; undo sets the variable again."
+
+[[row]]
 command = "open_files"
 group = "system"
 changes = "Nothing; the command only reads."
@@ -1520,9 +1550,37 @@ preserve = []
 coverage = "no_effect"
 
 [[row]]
+command = "stdin"
+group = "system"
+changes = "Nothing; the command only reads the standard input."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "watch"
+group = "system"
+changes = "Nothing; the command only reads the events of the file system."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
 command = "sleep"
 group = "system"
 changes = "Nothing; the program waits."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "signals"
+group = "system"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "limits"
+group = "system"
+changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
@@ -1550,6 +1608,42 @@ group = "system"
 changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
+
+[[row]]
+command = "signal"
+group = "system"
+changes = "State of a process that receives a signal."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A signal that was delivered cannot be taken back."
+
+[[row]]
+command = "renice"
+group = "system"
+changes = "Scheduling priority of a process."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The previous priority of the process is not kept."
+
+[[row]]
+command = "disown"
+group = "system"
+changes = "Ownership of a job by the session."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A job that the session released is no longer controlled by it."
+
+[[row]]
+command = "exec"
+group = "system"
+changes = "The process of the session, which the program replaces."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The replacement cannot be undone, and the changes of the replacing program are not detected."
 
 # Group administration.
 
@@ -1760,6 +1854,42 @@ group = "network"
 changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
+
+[[row]]
+command = "http.serve"
+group = "network"
+changes = "Responses sent to the clients of the server; files below the root are only read."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A server answers remote systems, and a response that was sent cannot be taken back."
+
+[[row]]
+command = "ws.connect"
+group = "network"
+changes = "Messages sent to a remote WebSocket server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A message that was sent to a remote system cannot be taken back."
+
+[[row]]
+command = "net.tcp"
+group = "network"
+changes = "Bytes sent to a remote system over a TCP connection."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "Bytes that were sent to a remote system cannot be taken back."
+
+[[row]]
+command = "net.udp"
+group = "network"
+changes = "Datagrams sent to a remote system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A datagram that was sent to a remote system cannot be taken back."
 
 # Group schedule. Schedule definitions are records of the schedule store in
 # the state directory of the user; each change records the previous record.
@@ -2296,6 +2426,215 @@ coverage = "none"
 irreversible = ["external_effect"]
 exception = "The data of the device is not preserved; the preview lists the data that is lost."
 
+[[row]]
+command = "directory.find"
+group = "directory"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "directory.create"
+group = "directory"
+changes = "Objects of the directory server."
+preserve = ["value"]
+coverage = "full"
+note = "The directory server holds the objects; the entry records the created object and undo removes it."
+
+[[row]]
+command = "directory.modify"
+group = "directory"
+changes = "Attributes, name and container of an object of the directory server."
+preserve = ["value"]
+coverage = "full"
+note = "The directory server holds the objects; the entry records the values before and after and undo sets the recorded values, name and container again."
+
+[[row]]
+command = "directory.remove"
+group = "directory"
+changes = "Objects of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A deleted object returns with a new SID and GUID, without its password and memberships; the preview names the object and the number of objects below it."
+
+[[row]]
+command = "directory.member"
+group = "directory"
+changes = "Members of a group of the directory server."
+preserve = ["value"]
+coverage = "full"
+note = "The entry records every member that was added or removed; undo applies the opposite action to them."
+
+[[row]]
+command = "directory.password"
+group = "directory"
+changes = "Password of an account of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The previous password is not stored in the directory and cannot be restored."
+
+[[row]]
+command = "directory.account"
+group = "directory"
+changes = "Sign-in state of an account of the directory server."
+preserve = ["value"]
+coverage = "full"
+note = "Enable and disable are undone by the opposite action; a lifted lockout is not restored."
+
+[[row]]
+command = "vm.list"
+group = "hyperv"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "vm.power"
+group = "hyperv"
+changes = "Power state of a virtual machine."
+preserve = ["value"]
+coverage = "full"
+note = "Hyper-V holds the machine; the entry records the states before and after and undo makes the opposite change. A reset discards the memory of the machine and is irreversible."
+
+[[row]]
+command = "vm.checkpoint"
+group = "hyperv"
+changes = "Checkpoints of a virtual machine."
+preserve = ["value"]
+coverage = "full"
+note = "A checkpoint that was taken is removed by undo. Applying a checkpoint discards the changes made since it was taken and removing one merges it into the disks; the preview names both."
+
+[[row]]
+command = "vm.create"
+group = "hyperv"
+changes = "Definition of a virtual machine or the file of a virtual hard disk."
+preserve = ["value"]
+coverage = "full"
+note = "Hyper-V holds the machine; the entry records the created machine or disk and undo removes it."
+
+[[row]]
+command = "vm.modify"
+group = "hyperv"
+changes = "Name, startup memory and number of processors of a virtual machine."
+preserve = ["value"]
+coverage = "full"
+note = "Hyper-V holds the machine; the entry records the settings before and after and undo writes the previous ones."
+
+[[row]]
+command = "vm.remove"
+group = "hyperv"
+changes = "Definition of a virtual machine."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The definition, the checkpoints and the settings of the machine are destroyed; the preview names the machine and its state, and the files of the disks stay."
+
+[[row]]
+command = "iis.list"
+group = "iis"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "iis.site"
+group = "iis"
+changes = "Sites in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it; the directories of a site are not touched."
+
+[[row]]
+command = "iis.pool"
+group = "iis"
+changes = "Application pools in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it."
+
+[[row]]
+command = "iis.binding"
+group = "iis"
+changes = "Bindings of a site in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it."
+
+[[row]]
+command = "iis.app"
+group = "iis"
+changes = "Applications and virtual directories of a site in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the journal and undo restores it; the directories on disk are not touched."
+
+[[row]]
+command = "iis.state"
+group = "iis"
+changes = "Running state of a site or an application pool."
+preserve = ["value"]
+coverage = "full"
+note = "IIS holds the state; the entry records the states before and after and undo makes the opposite change. A recycle ends the worker processes of the pool and is irreversible."
+
+[[row]]
+command = "remote.run"
+group = "remote"
+changes = "Whatever the program changes on the remote host."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The remote engine journals its own changes; they are undone on that host. With dry the remote engine only previews the program."
+
+[[row]]
+command = "remote.exec"
+group = "remote"
+changes = "Whatever the command changes on the remote host."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "Nurt does not know what the command changes on the remote host."
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl
+
+# Group defender.
+
+[[row]]
+command = "defender.status"
+group = "defender"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "defender.scan"
+group = "defender"
+changes = "Threats that the scan quarantines."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A scan changes no setting that undo could restore; quarantined items are managed by Microsoft Defender."
+
+[[row]]
+command = "defender.update"
+group = "defender"
+changes = "Signatures of Microsoft Defender."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The previous signatures are not kept."
+
+[[row]]
+command = "defender.exclusion"
+group = "defender"
+changes = "Exclusions of Microsoft Defender."
+preserve = ["value"]
+coverage = "full"
+note = "The exclusion is recorded in the entry and undo makes the opposite change, not a restore from a copy."

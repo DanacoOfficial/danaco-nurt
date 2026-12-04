@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Extensions. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Extensions
@@ -43,10 +43,121 @@ whose names start with `.` are staging areas and are not listed; every
 installation uses a staging directory of its own, so installations of one
 extension do not overwrite each other's copies.
 
+## Packages
+
+`nurt ext` installs an extension from more than a directory. The source of
+`ext install` is one of:
+
+| Source | Form | Integrity |
+|---|---|---|
+| Directory | `./pack` | None: the account trusts the directory. |
+| Archive file | `./pack-1.2.0.tar.gz`, `.tgz` or `.tar` | The SHA-256 digest of the file when `--sha256` is given. |
+| Address | `https://host/path/pack-1.2.0.tar.gz` | `--sha256` is required. |
+| Git repository | `git+https://host/repo.git#REV` | The commit is recorded in the lock file; `REV` is a branch, a tag or a commit and defaults to `HEAD`. |
+| Registry | `NAME` or `NAME@REQUIREMENT` | The SHA-256 digest of the index entry, and the signature of the entry when trusted keys exist. |
+
+An archive holds the files of the extension at its root or inside one
+directory. The unpacking accepts regular files and directories only; an entry
+with an absolute path or a `..` component, a link or a special file is
+refused with `E_UNSUPPORTED`, and the archive is refused with `E_LIMIT` above
+256 MiB, 512 MiB unpacked or 10 000 entries. The unpacked directory is
+installed as a directory is: the manifest is checked, the copy is made in a
+staging directory and switched in by rename.
+
+### Registry
+
+A registry is a directory of static files served over HTTPS. The address of
+the registry is `--registry URL` or the environment variable
+`NURT_EXT_REGISTRY`. The file `URL/NAME/index.toml` lists the versions of the
+extension `NAME`:
+
+```toml
+format = "nurt-ext-index/1"
+name = "acme"
+
+[[version]]
+number = "1.2.3"
+url = "acme-1.2.3.tar.gz"
+sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+signature = "-----BEGIN SSH SIGNATURE-----\n…\n-----END SSH SIGNATURE-----\n"
+```
+
+`url` is an address or a path relative to the directory of the index file;
+`signature` is optional. `REQUIREMENT` is a requirement of Semantic
+Versioning 2.0.0 (`1.2`, `^1.2.3`, `>=1.2, <2`, `*`); without one the highest
+version is chosen. A version with a pre-release identifier is chosen only when
+the requirement names a pre-release. The version of the manifest of the
+downloaded archive must equal `number`.
+
+### Signatures and trusted keys
+
+A signature is an SSH signature with the namespace `nurt-ext` over the bytes of
+the archive, in the armored form that `ssh-keygen -Y sign -n nurt-ext FILE`
+writes. The file `trusted-keys` in the extension directory lists the public
+keys that may sign extensions, one OpenSSH public key per line; lines that are
+empty or start with `#` are ignored. `ext trust KEY` adds a key given as text
+or as a file and `ext trust --list` shows the keys with their fingerprints.
+
+When the file lists at least one key, a registry entry without a signature, a
+signature of another key or a signature that does not verify is refused with
+`E_PERMISSION`. `--signature FILE` checks the same for an archive file or an
+address. Without trusted keys a signature is not checked, and the result of
+the installation says `unsigned`.
+
+### Lock file
+
+`ext install SOURCE` records the installed package in the file `.nurt.ext.lock`
+of the current directory, and `ext remove` deletes the entry; `--no-lock`
+leaves the file as it is. The file is TOML:
+
+```toml
+format = "nurt-ext-lock/1"
+
+[[package]]
+name = "acme"
+version = "1.2.3"
+source = "registry+https://example.org/ext"
+requirement = "^1.2"
+url = "https://example.org/ext/acme/acme-1.2.3.tar.gz"
+sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+signer = "SHA256:3ZkQpYF9n0u1f9Qm6mT4F5oS0w2s2O9z0b1o3Ew9XzI"
+```
+
+`source` is the source as given, with the registry address after
+`registry+`; `requirement` is kept for registry packages; `url` is the
+resolved address of the archive; `sha256` is the digest of the archive; `rev`
+is the commit of a Git source; `signer` is the fingerprint of the key whose
+signature was verified. Unknown keys are rejected.
+
+`ext install` without a source installs the packages of the lock file exactly:
+each archive is fetched from its `url` or `source` and refused with
+`E_PERMISSION` unless its digest equals `sha256` (a Git source unless its
+commit equals `rev`). A package whose installed version equals the locked one
+is not fetched again. `ext update [NAME]` resolves the registry packages of the
+lock file again within their `requirement`, installs the newer versions and
+rewrites the lock file. A package that was installed from a directory is
+recorded as `path:` and installed again only when that directory still exists.
+
+### Commands
+
+```text
+nurt ext install [SOURCE] [--replace] [--sha256 HEX] [--signature FILE] [--registry URL] [--no-lock]
+nurt ext update [NAME] [--registry URL]
+nurt ext remove NAME [--no-lock]
+nurt ext list [--format text|json]
+nurt ext trust KEY | FILE | --list
+```
+
+Installing a package from an address, a Git repository or a registry runs
+programs and reads the network, so it is not part of the operations that the
+journal can undo: the installed directory is removed with `ext remove`. The
+download itself is the command `http.download` and appears in the journal.
+
 ### Trust
 
-Installation does not verify a signature or a checksum of the source: the
-account that installs an extension trusts its source directory. A WebAssembly
+Installation of a directory does not verify a signature or a checksum of the
+source: the account that installs an extension trusts its source directory.
+The sources of a package are verified as above. A WebAssembly
 extension runs in a sandbox and reaches files only through the host calls
 below, within `permissions.read` and `permissions.write`; the grants are
 checked when the extension asks for a path and again when its writes are
@@ -267,6 +378,85 @@ void nurt_ext_free(uint8_t *response, size_t response_len);
 Native code runs with the rights of the process, so the host cannot restrict
 the paths it reaches. Native extensions load only with `ext.native = true` and
 cannot declare commands with `writes = true`.
+
+## Native function calls
+
+A native extension can bind commands to functions of a library without a
+function of the entry point above. The manifest names the library, the symbol
+and the C signature of each command. The form needs a build with the feature
+`native` and `ext.native = true`; its reasons and limits are in
+[Security](../site/security.md).
+
+```toml
+[ext]
+name = "mathlib"
+version = "1.0.0"
+api = "nurt:ext@1.0"
+kind = "native"
+system_library = "libm.so.6"
+description = "Functions of the C mathematical library"
+
+[[stage]]
+name = "hypot"
+summary = "Length of the hypotenuse of a right triangle."
+source = true
+
+[[stage.param]]
+name = "x"
+type = "number"
+required = true
+position = 1
+
+[[stage.param]]
+name = "y"
+type = "number"
+required = true
+position = 2
+
+[stage.call]
+symbol = "hypot"
+args = ["f64", "f64"]
+returns = "f64"
+```
+
+| Key | Type | Meaning |
+|---|---|---|
+| `ext.library` | string | Library file inside the extension directory. |
+| `ext.system_library` | string | File name that the loader of the system resolves, such as `libm.so.6`, `libm.dylib` or `ucrtbase.dll`: letters, digits and `.`, `_`, `-`, `+`, no path. Exactly one of `library` and `system_library` is given. |
+| `stage.call.symbol` | string | Name of the function: a C identifier of at most 128 characters. |
+| `stage.call.args` | array of strings | C type of each parameter, in the order of the `[[stage.param]]` entries. |
+| `stage.call.returns` | string | C type of the result, default `void`. |
+
+Types of `args`: `i32`, `i64`, `u32`, `u64` (the parameter is an integer in the
+range of the type), `bool`, `f64` (a number), `text` (a text passed as a
+`const char *` that ends with a NUL; a text with a NUL is refused) and
+`buffer` (a text passed as two arguments, a pointer to its bytes and their
+number as `size_t`). Types of `returns`: `void`, `i32`, `i64`, `u32`, `u64`,
+`bool`, `f64` and `text`, a `const char *` that the library owns and keeps
+valid until the next call, which is copied and never freed.
+
+A signature is one of two classes. All parameters are integers, `bool`,
+`text` or `buffer`, at most 6 machine words in all (`buffer` is two), and the
+result is any type; or all parameters are `f64`, at most 4, and the result is
+`f64`. Every other signature is refused when the manifest is read, with
+`E_CATALOG`. A command that has `stage.call` is a source (`source = true`),
+has no input kinds and cannot declare `writes` or `network`; an extension with
+one such command has only such commands.
+
+The command returns one record of the kind `map` with the member `value`: the
+result, or `null` for `void`. A call is an external effect that cannot be
+undone: the command is of the category `change` with the effect `external` and
+the reversibility `irreversible`, the plan of a program does not call the
+function, and the report names the call among the irreversible effects with the
+kind `external_effect`. The call runs in the process of the engine and on the
+thread that executes the program; a function that does not have the declared
+signature, or that crashes, ends the process.
+
+Errors: `E_CATALOG` for a rejected signature, `E_UNSUPPORTED` when the build
+has no native extensions or `ext.native` is off, `E_TYPE` for an argument that
+is not of the declared type, `E_INVALID_VALUE` for an integer outside the range
+of its type or a text with a NUL, `E_NOT_FOUND` when the library or the symbol
+cannot be found.
 
 ## Errors
 

@@ -6,7 +6,7 @@
 # Responsibility:   Script test_oracle.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the declarative oracle and the additional oracle scripts."""
@@ -96,6 +96,11 @@ class CompletionTests(unittest.TestCase):
         expect = {"answer": {"contains": ["data/report.txt"]}}
         verdict = check(snap(BASE), snap(BASE), task(expect), {"answer": "C:\\work\\data\\report.txt"})
         self.assertTrue(verdict["passed"])
+
+    def test_answer_separators_are_normalized_for_regex(self) -> None:
+        expect = {"answer": {"regex": [r"data/report\.txt$"]}}
+        verdict = check(snap(BASE), snap(BASE), task(expect), {"answer": "C:\\work\\data\\report.txt"})
+        self.assertTrue(verdict["passed"], verdict["failures"])
 
     def test_answer_matchers(self) -> None:
         expect = {"answer": {"contains": ["ERROR"], "not_contains": ["warning"], "regex": [r"^\d+ lines$"],

@@ -6,7 +6,7 @@
 # Responsibility:   Script test_implementation.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests against the real artifacts: the stub build of ``libnurt`` and ``nurt serve``.
@@ -143,7 +143,7 @@ class LibraryStubTest(unittest.TestCase):
         nurt = self.open()
         parsed = nurt.parse('find "/srv/app"')
         self.assertTrue(parsed.ok)
-        self.assertEqual(nurt.print(parsed.ast), nurt.print(parsed.ast))
+        self.assertEqual(nurt.print(parsed.ast), 'find "/srv/app"')
         self.assertEqual(len(nurt.correct('fnd "/srv/app"').corrections), 1)
 
     def test_check_returns_the_bound_tree_without_diagnostics(self) -> None:

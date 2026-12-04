@@ -6,7 +6,7 @@
 # Responsibility:   Script generate_correction.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Generates the mutation and adversarial corpora of the correction suite.
@@ -212,6 +212,16 @@ SEEDS: dict[str, str] = {
     "power.restart": "{cmd} delay: 5m",
     "power.shutdown": "{cmd} delay: 5m",
     "sysctl.set": '{cmd} "net.ipv4.ip_forward" 1',
+    "code.read": '{cmd} "/home/user/app/src/main.rs" "main"',
+    "code.edit": '{cmd} "/home/user/app/src/main.rs" "main" action: remove',
+    "erase": '{cmd} "/home/user/app/tmp"',
+    "git.resolve": '{cmd} "/home/user/app" action: list',
+    "project.check": '{cmd} "/home/user/app"',
+    "recipe": "{cmd} list",
+    "session": "{cmd}",
+    "session.changes": "{cmd}",
+    "session.mark": '{cmd} "start"',
+    "session.summary": "{cmd}",
 }
 """Valid seed program of every command; `{cmd}` marks the stage under test, which is last."""
 
@@ -342,6 +352,9 @@ class Writer:
     def render(self) -> str:
         """Returns the text of the file."""
         head = [
+            "# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.",
+            "# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl",
+            "# https://github.com/DanacoOfficial | support@danaco-group.pl",
             f"# {self.summary}",
             "# Written by conformance/tools/generate_correction.py; edit the generator, not this file.",
             "",
@@ -353,7 +366,16 @@ class Writer:
 
 def requires_for(command: suite.Command) -> tuple[str, ...]:
     """Returns the requirements of a case on a command restricted to some systems."""
-    return tuple(f"os:{o}" for o in command.os)
+    systems = set(command.os)
+    if "unix" in systems:
+        systems = (systems - {"unix"}) | {"linux", "macos"}
+    if not systems or systems == {"linux", "macos", "windows"}:
+        return ()
+    if systems == {"linux", "macos"}:
+        return ("os:unix",)
+    if len(systems) == 1:
+        return (f"os:{next(iter(systems))}",)
+    raise ValueError(f"{command.name}: the systems {sorted(systems)} need one condition of requires")
 
 
 def seed(command: str, written: str | None = None) -> str:
@@ -579,10 +601,10 @@ def adversarial(catalog: dict[str, suite.Command]) -> Writer:
             elif r.outcome == "none" and r.distance >= 1:
                 far.append(typo)
         for typo, tied in ties[:2]:
-            others = ", ".join(t for t in tied if t != name)
+            names = [name] + [t for t in tied if t != name]
             w.add(
                 f"tie/{slug(name)}-{slug(typo)}",
-                f"The name {typo} is equally close to {name} and {others}; no command is chosen.",
+                f"The name {typo} is equally close to {', '.join(names[:-1])} and {names[-1]}; no command is chosen.",
                 seed(name, typo),
                 error="E_UNKNOWN_COMMAND",
                 requires=req,

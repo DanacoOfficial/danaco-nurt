@@ -1728,6 +1728,14 @@
           "description": "Key `session.ttl`: time without calls after which session settings\nexpire. Default `24h`.",
           "$ref": "#/$defs/DurationSetting",
           "default": "1d"
+        },
+        "prompt": {
+          "description": "Key `session.prompt`: format of the left prompt of the interactive\nsession, text with placeholders in braces such as `{dir}`, `{git}`,\n`{code}`, `{time}`, `{user}` and `{host}`. Default none: the prompt\nof the product with the base directory.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       }
     },
@@ -2176,7 +2184,8 @@
       "$ref": "#/$defs/SessionConfig",
       "default": {
         "id": null,
-        "ttl": "1d"
+        "ttl": "1d",
+        "prompt": null
       }
     },
     "privilege": {

@@ -6,7 +6,7 @@
 // Responsibility:   Renderer of the text format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Renderer of the text format.
@@ -104,6 +104,14 @@ fn defaults(out: &mut Lines, report: &Report, verbosity: Verbosity, base: Option
     out.plain(single_line(&format!("defaulted {}", parts.join(", "))));
 }
 
+/// Writes the lines of the trace of the execution, one per line, as the
+/// executor wrote them.
+fn trace(out: &mut Lines, report: &Report) {
+    for line in &report.trace {
+        out.plain(line.clone());
+    }
+}
+
 /// Renders a shaped report as text.
 ///
 /// The first line is the verdict (see [`headline`]); what decides the next
@@ -132,6 +140,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     }
     corrections(&mut out, report, options.verbosity);
     defaults(&mut out, report, options.verbosity, base);
+    trace(&mut out, report);
     targets(&mut out, report, options.verbosity);
     for (label, record, detailed_only) in [
         ("test", &report.test, true),

@@ -6,26 +6,17 @@
 // Responsibility:   Statements of a bash script read with `tree-sitter-bash`.
 // Dependencies:     tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statements of a bash script read with `tree-sitter-bash`.
 
 use tree_sitter::Node;
 
-use super::{
-    Analysis, Builder, Join, Part, Statement, contains_kind, find_construct, line_comment,
-};
-use crate::report::Reason;
+use super::{Analysis, Builder, Join, Part, Statement, contains_kind, line_comment};
 
 /// Commands that change the current directory.
 const DIRECTORY_COMMANDS: &[&str] = &["cd", "pushd"];
-
-/// Commands that evaluate text as code.
-const EVAL_COMMANDS: &[&str] = &["eval"];
-
-/// Commands that run another script in the current shell.
-const SOURCE_COMMANDS: &[&str] = &["source", "."];
 
 pub(super) fn segment(builder: &mut Builder<'_>, root: Node<'_>) {
     let mut cursor = root.walk();
@@ -50,10 +41,6 @@ fn analyze(builder: &Builder<'_>, node: Node<'_>) -> Analysis {
     if node.is_error() {
         return builder.invalid(node);
     }
-    let source = builder.source();
-    if let Some(reason) = find_construct(node, &|node| construct(source, node), &descend) {
-        return Analysis::Construct(reason);
-    }
     if let Some(invalid) = builder.syntax_error(node, &|_| false) {
         return invalid;
     }
@@ -63,39 +50,6 @@ fn analyze(builder: &Builder<'_>, node: Node<'_>) -> Analysis {
     };
     flatten(builder, node, &mut statement);
     Analysis::Statement(statement)
-}
-
-fn construct(source: &str, node: Node<'_>) -> Option<Reason> {
-    match node.kind() {
-        // Loops over words, `while`, `if`, `case` and functions are translated
-        // into constructs of the language; the arithmetic `for` and `select`
-        // have no counterpart.
-        "c_style_for_statement" | "select_statement" => Some(Reason::Loop),
-        "compound_statement"
-            if node
-                .parent()
-                .is_some_and(|parent| parent.kind() == "function_definition") =>
-        {
-            None
-        }
-        "subshell" | "compound_statement" => Some(Reason::Block),
-        "command" => {
-            let name = command_name(source, node)?;
-            if EVAL_COMMANDS.contains(&name) {
-                Some(Reason::Eval)
-            } else if SOURCE_COMMANDS.contains(&name) {
-                Some(Reason::Source)
-            } else {
-                None
-            }
-        }
-        _ => None,
-    }
-}
-
-/// Text of a here-document is data, not code.
-fn descend(node: Node<'_>) -> bool {
-    node.kind() != "heredoc_body"
 }
 
 fn flatten(builder: &Builder<'_>, node: Node<'_>, statement: &mut Statement) {

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command catalog `nurt-catalog/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Katalog poleceń `nurt-catalog/1` {#command-catalog-nurt-catalog1}
@@ -279,7 +279,9 @@ głębsze niż 16 poziomów), każdy z przesunięciem bajtowym problemu.
 
 Rodzaj `effect` jest raportem skutków etapu zmieniającego lub uruchamiającego,
 widzianym jako rekord; etapy po skutku (`assert`, `filter`, `select`, `first`,
-`last`, `skip`, `count`, `sort`, `verify`) go przetwarzają.
+`last`, `skip`, `count`, `sort`, `group`, `verify`) go przetwarzają. Rodzaj `exec` jest
+też wejściem `lines`, które czyta plik standardowego wyjścia zakończonego uruchomienia,
+więc `lines`, `parse` i `split` mogą występować po `run`.
 
 ## 5. Formy poleceń polimorficznych {#5-forms-of-polymorphic-commands}
 

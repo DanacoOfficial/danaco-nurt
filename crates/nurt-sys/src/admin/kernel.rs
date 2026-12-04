@@ -6,22 +6,23 @@
 // Responsibility:   `sysctl.set`, `modules.load` and `modules.unload`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `sysctl.set`, `modules.load` and `modules.unload`.
 //!
 //! | Command | Linux | macOS |
 //! |---|---|---|
-//! | `sysctl.set` | `sysctl -n` and `sysctl -w`; `persistent: true` edits `/etc/sysctl.d/90-nurt.conf` | `sysctl -n` and `sysctl -w` |
-//! | `modules.load`, `modules.unload` | `lsmod`, `modprobe`, `modprobe -r` | not available |
+//! | `sysctl.set` | the files below `/proc/sys`, then `sysctl -n` and `sysctl -w`; `persistent: true` edits `/etc/sysctl.d/90-nurt.conf` | `sysctl -n` and `sysctl -w` |
+//! | `modules.load`, `modules.unload` | `finit_module(2)`, `init_module(2)`, `delete_module(2)` and `/proc/modules`, then `lsmod`, `modprobe`, `modprobe -r` | not available |
 
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::FileOp;
 use nurt_contracts::stage::BoundArgs;
 
-use super::sys::{Call, Sys};
+use super::native::NativeOp;
+use super::sys::{Call, Sys, attempt};
 use super::{Plan, StateChange, args};
 
 /// File that holds the persistent values of `sysctl.set`.
@@ -57,14 +58,12 @@ fn sysctl_set(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
             "`persistent` of `sysctl.set` is available on Linux only",
         ));
     }
-    let output = sys.run(&Call::new("sysctl", ["-n", &key]))?;
-    if !output.ok() {
+    let Some(before) = read_sysctl(sys, &key)? else {
         return Err(Error::new(
             ErrorCode::NotFound,
             format!("there is no kernel parameter `{key}`"),
         ));
-    }
-    let before = output.stdout.trim().to_owned();
+    };
     let mut files = Vec::new();
     if persistent {
         let text = sys.read_file(SYSCTL_FILE)?.unwrap_or_default();
@@ -83,10 +82,14 @@ fn sysctl_set(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     let calls = if same_value(&before, &value) {
         Vec::new()
     } else {
-        vec![Call::new(
-            "sysctl",
-            ["-w".to_owned(), format!("{key}={value}")],
-        )]
+        vec![
+            Call::new("sysctl", ["-w".to_owned(), format!("{key}={value}")]).with_native(
+                NativeOp::SysctlWrite {
+                    key: key.clone(),
+                    value: value.clone(),
+                },
+            ),
+        ]
     };
     let changes = if calls.is_empty() {
         Vec::new()
@@ -103,6 +106,18 @@ fn sysctl_set(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
         changes,
         ..Plan::default()
     })
+}
+
+/// The value of the kernel parameter `key`, `None` when the kernel has no
+/// such parameter.
+fn read_sysctl(sys: &dyn Sys, key: &str) -> Result<Option<String>> {
+    if let Some(value) = attempt(sys, &format!("sysctl:{key}"), |native| {
+        native.sysctl_read(key)
+    })? {
+        return Ok(value);
+    }
+    let output = sys.run(&Call::new("sysctl", ["-n", key]))?;
+    Ok(output.ok().then(|| output.stdout.trim().to_owned()))
 }
 
 fn same_value(a: &str, b: &str) -> bool {
@@ -183,11 +198,15 @@ fn module(sys: &dyn Sys, args: &BoundArgs, load: bool) -> Result<Plan> {
         });
     }
     let call = if load {
-        let mut call = Call::new("modprobe", [name.as_str()]);
+        let mut call = Call::new("modprobe", [name.as_str()]).with_native(NativeOp::ModuleLoad {
+            name: name.clone(),
+            params: params.clone(),
+        });
         call.args.extend(params);
         call
     } else {
         Call::new("modprobe", ["-r", name.as_str()])
+            .with_native(NativeOp::ModuleUnload { name: name.clone() })
     };
     let (before, after) = if load {
         (UNLOADED, LOADED)
@@ -208,6 +227,11 @@ fn module(sys: &dyn Sys, args: &BoundArgs, load: bool) -> Result<Plan> {
 /// The module is listed by `lsmod`; `-` and `_` are the same character in the
 /// name of a module.
 pub(crate) fn is_loaded(sys: &dyn Sys, name: &str) -> Result<bool> {
+    if let Some(loaded) = attempt(sys, &format!("module:{name}"), |native| {
+        native.module_loaded(name)
+    })? {
+        return Ok(loaded);
+    }
     let output = sys.run(&Call::new("lsmod", Vec::<String>::new()))?;
     let wanted = name.replace('-', "_");
     Ok(output

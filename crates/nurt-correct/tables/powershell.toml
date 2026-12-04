@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-correct/tables/powershell.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-correction-table/1"
@@ -475,6 +475,18 @@ type = "enum_text"
 arg = "encoding"
 values = { UTF8 = "utf-8", UTF8BOM = "utf-8", UTF8NoBOM = "utf-8", ASCII = "ascii", Unicode = "utf-16le", BigEndianUnicode = "utf-16be", UTF32 = "utf-32le", BigEndianUTF32 = "utf-32be", Latin1 = "iso-8859-1" }
 
+[[entry.param]]
+name = "Wait"
+switch = true
+
+[[entry.variant]]
+rule = "P03"
+error = "E_UNCORRECTABLE"
+when = ["Wait"]
+problem = "follow_file"
+message = "no command follows a file; read the end again with read last: N, or run the program that writes it with run and its parameter tail"
+help = "help read"
+
 [[entry.variant]]
 rule = "P03"
 class = "C"
@@ -632,6 +644,20 @@ rule = "P04"
 class = "C"
 stages = ["write"]
 absent = [{ params = ["Append"], arg = "mode", ident = "overwrite" }]
+
+[[entry]]
+rule = "P04"
+class = "C"
+kind = "cmdlet"
+from = ["Tee-Object"]
+handler = "tee"
+
+[[entry]]
+rule = "P25"
+class = "C"
+kind = "cmdlet"
+from = ["New-Object"]
+handler = "new_object"
 
 [[entry]]
 rule = "P05"
@@ -884,7 +910,6 @@ name = "Value"
 position = 1
 type = "text"
 positional = true
-stage = "write"
 
 [[entry.param]]
 name = "Target"
@@ -904,6 +929,26 @@ problem = "replaces_file"
 message = "-Force replaces an existing file; write the empty content explicitly"
 fix = ["write {Path} \"\" mode: overwrite"]
 help = "help write"
+
+[[entry.variant]]
+rule = "P09"
+class = "C"
+when_value = { ItemType = "SymbolicLink" }
+when = ["Value"]
+unless = ["Target"]
+stages = ["create"]
+args = { Value = "target" }
+drop = { Force = "an existing link is kept" }
+
+[[entry.variant]]
+rule = "P09"
+class = "C"
+when_value = { ItemType = "Junction" }
+when = ["Value"]
+unless = ["Target"]
+stages = ["create"]
+args = { Value = "target" }
+drop = { Force = "an existing junction is kept" }
 
 [[entry.variant]]
 rule = "P09"
@@ -1192,7 +1237,7 @@ raw_args = true
 rule = "P14"
 error = "E_UNCORRECTABLE"
 problem = "acl_object"
-message = "an access control object has no Nurt form; change the entries with attributes acl:"
+message = "an access control object has no Nurt form; on Linux change the entries with attributes acl: (a list of entries), on Windows protect a file with attributes readonly: true"
 help = "help attributes"
 
 [[entry]]
@@ -1529,6 +1574,109 @@ when_any = ["Id", "Name"]
 stages = ["processes", "stop"]
 
 [[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Suspend-Process"]
+
+[[entry.param]]
+name = "Id"
+aliases = ["PID"]
+position = 0
+type = "int"
+arg = "pid"
+stage = "processes"
+
+[[entry.param]]
+name = "Name"
+aliases = ["ProcessName"]
+type = "name"
+arg = "name"
+stage = "processes"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+piped = true
+stages = ["suspend"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when_any = ["Id", "Name"]
+stages = ["processes", "suspend"]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Resume-Process"]
+
+[[entry.param]]
+name = "Id"
+aliases = ["PID"]
+position = 0
+type = "int"
+arg = "pid"
+stage = "processes"
+
+[[entry.param]]
+name = "Name"
+aliases = ["ProcessName"]
+type = "name"
+arg = "name"
+stage = "processes"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+piped = true
+stages = ["resume"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when_any = ["Id", "Name"]
+stages = ["processes", "resume"]
+
+[[entry]]
+rule = "P22"
+error = "E_UNCORRECTABLE"
+kind = "cmdlet"
+from = ["Wait-Process"]
+
+[[entry.param]]
+name = "Name"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "Id"
+aliases = ["ProcessId"]
+type = "int"
+
+[[entry.param]]
+name = "Timeout"
+type = "int"
+
+[[entry.variant]]
+rule = "P22"
+error = "E_UNCORRECTABLE"
+when = ["Name"]
+problem = "wait_for_process"
+message = "no command waits for a process; repeat a check of the process list until it is empty, with a limit"
+fix = ["while (processes name: {Name:text} |> count) > 0 limit: 1h { sleep 1s }"]
+help = "help while"
+
+[[entry.variant]]
+rule = "P22"
+error = "E_UNCORRECTABLE"
+problem = "wait_for_process"
+message = "no command waits for a process; write while (processes pid: N |> count) > 0 limit: 1h { sleep 1s }, with the process identifier for N"
+help = "help while"
+
+[[entry]]
 rule = "P23"
 class = "C"
 kind = "cmdlet"
@@ -1575,6 +1723,27 @@ drop = "programs run without a window"
 name = "Verb"
 type = "text"
 error = "programs run with the rights of the console; start the console with the required rights"
+
+[[entry.param]]
+name = "Priority"
+type = "enum_text"
+arg = "priority"
+values = { Idle = "low", BelowNormal = "low", Normal = "normal", AboveNormal = "high", High = "high", RealTime = "high" }
+
+[[entry.param]]
+name = "RedirectStandardOutput"
+type = "path"
+arg = "stdout"
+
+[[entry.param]]
+name = "RedirectStandardError"
+type = "path"
+arg = "stderr"
+
+[[entry.param]]
+name = "RedirectStandardInput"
+type = "path"
+arg = "stdin_file"
 
 [[entry.variant]]
 rule = "P23"
@@ -2417,7 +2586,7 @@ stages = ["disks"]
 rule = "P41"
 error = "E_UNCORRECTABLE"
 kind = "cmdlet"
-from = ["Register-ScheduledTask", "schtasks"]
+from = ["Register-ScheduledTask"]
 raw_args = true
 
 [[entry.variant]]
@@ -2426,6 +2595,13 @@ error = "E_UNCORRECTABLE"
 problem = "system_task"
 message = "tasks of the system scheduler are not created; schedule a console program with schedule.create"
 help = "help schedule.create"
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "program"
+from = ["schtasks"]
+handler = "schtasks"
 
 [[entry]]
 rule = "P41"
@@ -2447,7 +2623,7 @@ set = [{ stage = "windows.cim", text = "MSFT_ScheduledTask" }, { arg = "namespac
 
 [[entry]]
 rule = "P41"
-error = "E_UNCORRECTABLE"
+class = "C"
 kind = "cmdlet"
 from = ["Start-ScheduledTask"]
 
@@ -2455,14 +2631,83 @@ from = ["Start-ScheduledTask"]
 name = "TaskName"
 position = 0
 type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
 
 [[entry.variant]]
 rule = "P41"
-error = "E_UNCORRECTABLE"
-problem = "system_task"
-message = "tasks of the system scheduler are started by the schtasks program; run it with run"
-fix = ["run [\"schtasks.exe\", \"/run\", \"/tn\", {TaskName:text}]"]
-help = "help run"
+class = "C"
+stages = ["schedule.run"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["Unregister-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.remove"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["Disable-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.pause"]
+
+[[entry]]
+rule = "P41"
+class = "C"
+kind = "cmdlet"
+from = ["Enable-ScheduledTask"]
+
+[[entry.param]]
+name = "TaskName"
+position = 0
+type = "text"
+positional = true
+
+[[entry.param]]
+name = "TaskPath"
+type = "text"
+drop = "the schedule is named by the task name"
+
+[[entry.variant]]
+rule = "P41"
+class = "C"
+stages = ["schedule.resume"]
 
 [[entry]]
 rule = "P42"
@@ -2491,6 +2736,354 @@ error = "E_UNCORRECTABLE"
 problem = "remote_execution"
 message = "remote execution belongs to the host that sends the program to the other device; write the program itself"
 help = "help corrections"
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Get-Job", "gjb"]
+output = "job"
+
+[[entry.param]]
+name = "Id"
+position = 0
+type = "job"
+arg = "id"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+stages = ["jobs"]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Wait-Job", "wjb"]
+output = "job"
+
+[[entry.param]]
+name = "Id"
+position = 0
+type = "job"
+arg = "id"
+
+[[entry.param]]
+name = "Timeout"
+type = "seconds"
+arg = "wait"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when = ["Timeout"]
+stages = ["jobs"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+unless = ["Timeout"]
+stages = ["jobs"]
+set = [{ arg = "wait", duration_ms = 3600000 }]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Receive-Job", "rcjb"]
+output = "job"
+
+[[entry.param]]
+name = "Id"
+position = 0
+type = "job"
+arg = "id"
+
+[[entry.param]]
+name = "Keep"
+switch = true
+drop = "the output of a job stays readable; jobs reads it again"
+
+[[entry.param]]
+name = "Wait"
+switch = true
+drop = "jobs reads the output so far; add wait: to wait for the end of the job"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+stages = ["jobs"]
+set = [{ arg = "view", ident = "output" }]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Stop-Job", "spjb"]
+
+[[entry.param]]
+name = "Id"
+position = 0
+type = "job"
+arg = "id"
+stage = "jobs"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+piped = true
+stages = ["stop"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when_any = ["Id"]
+stages = ["jobs", "stop"]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Remove-Job", "rjb"]
+
+[[entry.param]]
+name = "Id"
+position = 0
+type = "job"
+arg = "id"
+stage = "jobs"
+
+[[entry.param]]
+name = "Force"
+switch = true
+drop = "a finished job is removed; stop a running job first"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+piped = true
+stages = ["remove"]
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+when_any = ["Id"]
+stages = ["jobs", "remove"]
+
+[[entry]]
+rule = "P22"
+class = "C"
+kind = "cmdlet"
+from = ["Start-Job", "sajb"]
+
+[[entry.param]]
+name = "FilePath"
+aliases = ["Path"]
+position = 0
+type = "program"
+role = "program"
+
+[[entry.param]]
+name = "ArgumentList"
+aliases = ["Args"]
+position = 1
+type = "arguments"
+role = "arguments"
+assumption = "the argument text is split at white space; PowerShell passes it to the program as one command line"
+
+[[entry.param]]
+name = "WorkingDirectory"
+type = "path"
+arg = "cwd"
+
+[[entry.param]]
+name = "ScriptBlock"
+type = "text"
+error = "a script block has no translation; write the program itself with run [...] background: true"
+
+[[entry.variant]]
+rule = "P22"
+class = "C"
+stages = ["run"]
+set = [{ arg = "background", bool = true }]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Get-MpComputerStatus"]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.status"]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Get-MpPreference"]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.status"]
+set = [{ arg = "kind", ident = "preference" }]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Get-MpThreat"]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.status"]
+set = [{ arg = "kind", ident = "threat" }]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Get-MpThreatDetection"]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.status"]
+set = [{ arg = "kind", ident = "detection" }]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Start-MpScan"]
+
+[[entry.param]]
+name = "ScanType"
+type = "enum"
+arg = "kind"
+values = { QuickScan = "quick", FullScan = "full", CustomScan = "custom" }
+
+[[entry.param]]
+name = "ScanPath"
+type = "path"
+arg = "path"
+
+[[entry.param]]
+name = "AsJob"
+switch = true
+drop = "the scan is waited for"
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.scan"]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Update-MpSignature"]
+
+[[entry.param]]
+name = "UpdateSource"
+type = "enum"
+arg = "source"
+values = { InternalDefinitionUpdateServer = "server", MicrosoftUpdateServer = "microsoft_update", MMPC = "mmpc", FileShares = "share" }
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.update"]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Add-MpPreference"]
+
+[[entry.param]]
+name = "ExclusionPath"
+type = "path"
+arg = "value"
+positional = true
+
+[[entry.param]]
+name = "ExclusionExtension"
+type = "text"
+arg = "value"
+positional = true
+
+[[entry.param]]
+name = "ExclusionProcess"
+type = "text"
+arg = "value"
+positional = true
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+when = ["ExclusionExtension"]
+stages = ["defender.exclusion"]
+set = [{ arg = "kind", ident = "extension" }]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+when = ["ExclusionProcess"]
+stages = ["defender.exclusion"]
+set = [{ arg = "kind", ident = "process" }]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.exclusion"]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Remove-MpPreference"]
+
+[[entry.param]]
+name = "ExclusionPath"
+type = "path"
+arg = "value"
+positional = true
+
+[[entry.param]]
+name = "ExclusionExtension"
+type = "text"
+arg = "value"
+positional = true
+
+[[entry.param]]
+name = "ExclusionProcess"
+type = "text"
+arg = "value"
+positional = true
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+when = ["ExclusionExtension"]
+stages = ["defender.exclusion"]
+set = [{ arg = "kind", ident = "extension" }, { arg = "action", ident = "remove" }]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+when = ["ExclusionProcess"]
+stages = ["defender.exclusion"]
+set = [{ arg = "kind", ident = "process" }, { arg = "action", ident = "remove" }]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.exclusion"]
+set = [{ arg = "action", ident = "remove" }]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

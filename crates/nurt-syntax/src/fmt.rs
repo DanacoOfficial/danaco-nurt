@@ -6,7 +6,7 @@
 // Responsibility:   Formatting of program text into its canonical form (`nurt fmt`).
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Formatting of program text into its canonical form (`nurt fmt`).
@@ -184,6 +184,14 @@ fn construct_extent(statement: &Statement) -> Option<(u32, u32)> {
         Statement::Define(construct) => construct.span,
         Statement::Params(construct) => construct.span,
         Statement::Break(jump) | Statement::Continue(jump) => jump.span,
+        Statement::Chain(construct) => construct.span,
+        Statement::Try(construct) => construct.span,
+        Statement::OnExit(construct) => construct.span,
+        Statement::OnSignal(construct) => construct.span,
+        Statement::Return(construct) => construct.span,
+        Statement::Exit(construct) => construct.span,
+        Statement::Import(construct) => construct.span,
+        Statement::With(construct) => construct.span,
         _ => None,
     };
     span.map(|span| (span.line, span.end_line))

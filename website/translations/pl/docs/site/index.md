@@ -10,7 +10,7 @@ order: 1
 <!-- Responsibility:   Documents Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Danaco Nurt {#danaco-nurt}
 
@@ -32,9 +32,10 @@ Program wiersza poleceń `nurt` uruchamia programy w terminalu i w skryptach. In
 | [Dziennik i cofanie](journal.md) | Zapisywanie, cofanie i ponawianie zmian |
 | [Konfiguracja](configuration.md) | Pliki, poziomy i klucze |
 | [Integracja](integration.md) | Definicje narzędzi, MCP i biblioteki |
-| [Polecenia](../commands/README.md) | Jedna strona dla każdego ze 187 poleceń |
+| [Polecenia](../commands/README.md) | Jedna strona dla każdego z 228 poleceń |
 | [Receptury](../cookbook/README.md) | Programy do typowych zadań |
 | [Ściągawki](../cheatsheets/nurt-for-bash-users.md) | Nawyki bash i PowerShell oraz ich postać w Nurt |
+| [Node.js do Nurt](../guides/nodejs-to-nurt.md) | Co robi skrypt Node.js i forma Nurt, która robi to samo |
 | [Specyfikacja](../../spec/catalog.md) | Język, katalog, raport, dziennik i konfiguracja |
 | [Zgodność](compatibility.md) | Nazwy i program Danaco Nurt Compatible |
 | [Wersjonowanie i wsparcie](versioning.md) | Wersje, wycofywanie i obsługiwane systemy |
@@ -42,7 +43,7 @@ Program wiersza poleceń `nurt` uruchamia programy w terminalu i w skryptach. In
 
 ## Polecenia {#commands}
 
-Katalog zawiera 187 poleceń. 37 poleceń podstawowych obejmuje pliki, tekst, rekordy, programy, dziennik i pomoc. Pozostałe polecenia należą do 14 opcjonalnych grup, takich jak `git`, `code`, `archive` i `network`.
+Katalog zawiera 228 poleceń. 37 poleceń podstawowych obejmuje pliki, tekst, rekordy, programy, dziennik i pomoc. Pozostałe polecenia należą do 19 opcjonalnych grup, takich jak `git`, `code`, `archive` i `network`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

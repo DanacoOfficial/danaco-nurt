@@ -6,7 +6,7 @@
 // Responsibility:   Waiting of `jobs` for several jobs, the verdict of a finished job and the session of repeated jobs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Waiting of `jobs` for several jobs, the verdict of a finished job and the
@@ -97,6 +97,7 @@ fn finished_result(
             usage: ResourceUsage::default(),
             suspended_total: Duration::ZERO,
             stdin_closed_early: false,
+            prompt: None,
         },
         output: RenderedOutput {
             stdout_lines: 3,
@@ -412,6 +413,95 @@ mod waiting_for_jobs {
         assert_eq!(count(header_value(&header, "running")), Some(0));
         release(dir.path());
         wait_finished(dir.path(), &slow.id);
+    }
+
+    fn id_list(ids: &[&str]) -> ArgValue {
+        ArgValue::Value(Value::List(
+            ids.iter().map(|id| Value::Text((*id).to_owned())).collect(),
+        ))
+    }
+
+    #[test]
+    fn any_failed_ends_the_wait_at_the_first_job_that_does_not_exit_with_zero() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let slow = background(&ctx, &components, gated(dir.path(), 1));
+        let failing = background(&ctx, &components, request(dir.path(), 100, 3, 1));
+        let begun = Instant::now();
+        let (jobs, header) =
+            read_jobs(&components, &ctx, &waiting_args("any_failed", Some(10_000))).unwrap();
+        assert!(begun.elapsed() < Duration::from_secs(9));
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].id, failing.id);
+        assert_eq!(jobs[0].state, JobState::Failed);
+        assert_eq!(count(header_value(&header, "running")), Some(1));
+        assert_eq!(
+            header_value(&header, "until"),
+            Some(Value::Enum("any_failed".to_owned()))
+        );
+        release(dir.path());
+        wait_finished(dir.path(), &slow.id);
+    }
+
+    #[test]
+    fn any_failed_does_not_end_the_wait_for_a_job_that_exits_with_zero() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let slow = background(&ctx, &components, gated(dir.path(), 1));
+        background(&ctx, &components, request(dir.path(), 50, 0, 1));
+        let (jobs, header) =
+            read_jobs(&components, &ctx, &waiting_args("any_failed", Some(300))).unwrap();
+        assert_eq!(
+            header_value(&header, "timed_out_wait"),
+            Some(Value::Bool(true))
+        );
+        assert!(jobs.iter().any(|job| job.id == slow.id));
+        release(dir.path());
+        wait_finished(dir.path(), &slow.id);
+    }
+
+    #[test]
+    fn a_list_of_identifiers_selects_and_waits_for_those_jobs_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let slow = background(&ctx, &components, gated(dir.path(), 1));
+        let quick = background(&ctx, &components, request(dir.path(), 50, 0, 1));
+        let other = background(&ctx, &components, request(dir.path(), 50, 0, 1));
+        let args = waiting_args("all_finished", Some(300)).with(
+            "id",
+            id_list(&[quick.id.as_str(), other.id.as_str()]),
+            false,
+        );
+        let (jobs, header) = read_jobs(&components, &ctx, &args).unwrap();
+        let mut ids: Vec<&str> = jobs.iter().map(|job| job.id.as_str()).collect();
+        ids.sort_unstable();
+        let mut expected = vec![quick.id.as_str(), other.id.as_str()];
+        expected.sort_unstable();
+        assert_eq!(ids, expected);
+        assert_eq!(count(header_value(&header, "running")), Some(0));
+        assert_eq!(header_value(&header, "timed_out_wait"), None);
+        release(dir.path());
+        wait_finished(dir.path(), &slow.id);
+    }
+
+    #[test]
+    fn an_unknown_identifier_in_the_list_fails_before_waiting() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let known = background(&ctx, &components, request(dir.path(), 10, 0, 1));
+        let args = waiting_args("all_finished", Some(10_000)).with(
+            "id",
+            id_list(&[known.id.as_str(), "j999999"]),
+            false,
+        );
+        let begun = Instant::now();
+        let error = read_jobs(&components, &ctx, &args).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::UnknownJob);
+        assert!(begun.elapsed() < Duration::from_secs(5));
     }
 
     #[test]

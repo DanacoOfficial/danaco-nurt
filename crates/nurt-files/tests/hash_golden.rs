@@ -6,7 +6,7 @@
 // Responsibility:   Examples of `docs/commands/hash.md`, run on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/hash.md`, run on the virtual file system.
@@ -210,6 +210,10 @@ fn hexadecimal_digest_matches_the_checksum_tools() {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
         ),
         ("sha1", "a9993e364706816aba3e25717850c26c9cd0d89d"),
+        (
+            "sha512",
+            "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
+        ),
     ] {
         let output = run(
             &test,

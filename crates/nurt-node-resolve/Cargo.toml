@@ -1,0 +1,36 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/nurt-node-resolve/Cargo.toml
+# Responsibility:   Package manifest of the module resolution of the Node.js compatibility layer.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+[package]
+name = "nurt-node-resolve"
+description = "Module resolution of the Node.js compatibility layer of Danaco Nurt: package.json, CommonJS and ES module algorithms."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The workspace entry enables the feature preserve_order, which the order of the
+# keys of "exports" and "imports" depends on.
+serde_json = { workspace = true }
+url = { workspace = true }
+percent-encoding = { workspace = true }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

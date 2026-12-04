@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents clock.timezone_set. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # clock.timezone_set
@@ -25,7 +25,7 @@ clock.timezone_set <zone>
 
 ## Description
 
-`clock.timezone_set` sets the time zone of the system: `timedatectl set-timezone` on Linux, `systemsetup -settimezone` on macOS and `tzutil /s` on Windows, where `zone` is a Windows identifier such as `W. Europe Standard Time`. A zone that the system already has changes nothing. `undo` sets the previous zone.
+`clock.timezone_set` sets the time zone of the system: `SetTimezone` of `org.freedesktop.timedate1` on Linux (`timedatectl set-timezone` when the bus does not answer, with the note `native_fallback`), `systemsetup -settimezone` on macOS and `tzutil /s` on Windows, where `zone` is a Windows identifier such as `W. Europe Standard Time`. A zone that the system already has changes nothing. `undo` sets the previous zone.
 
 The previous value is read before the change and recorded as the target `clock:timezone`.
 
@@ -50,7 +50,7 @@ The previous value is read before the change and recorded as the target `clock:t
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` sets the previous time zone. |
-| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; The clock is read and set through timedatectl, systemsetup, tzutil, date and, on Windows, PowerShell for the time service. |
+| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `reg`, `sc`, `cmd`; On Linux the time zone and network time go through systemd-timedated on the system bus and the clock through clock_settime(2), with timedatectl and date as the fallback; elsewhere the clock is read and set through systemsetup and tzutil; on Windows the clock is set through SetSystemTime, with cmd (date and time) as the fallback, and the time service is read from the registry (reg) and switched with sc and net start or net stop run by cmd. |
 
 ## Examples
 

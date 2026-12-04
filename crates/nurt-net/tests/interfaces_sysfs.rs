@@ -6,7 +6,7 @@
 // Responsibility:   `network.interfaces` on Linux: a synthetic `/sys/class/net` and `/proc/net` tree below a system root, and the interfaces of the host.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `network.interfaces` on Linux: a synthetic `/sys/class/net` and
@@ -66,12 +66,17 @@ fn fixture(root: &Path) {
     mkdir(root, "sys/class/net/eth0/device");
     mkdir(root, "sys/class/net/wlan0/device");
     mkdir(root, "sys/class/net/wlan0/wireless");
+    // The kernel prints the gateway as a 32-bit value in the byte order of
+    // the host.
+    let gateway = format!("{:08X}", u32::from_ne_bytes([10, 0, 2, 1]));
     write(
         root,
         "proc/net/route",
-        "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n\
-         eth0\t00000000\t0102000A\t0003\t0\t0\t100\t00000000\t0\t0\t0\n\
-         eth0\t0000000A\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0\n",
+        &format!(
+            "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n\
+             eth0\t00000000\t{gateway}\t0003\t0\t0\t100\t00000000\t0\t0\t0\n\
+             eth0\t0000000A\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0\n"
+        ),
     );
     let zero = "0".repeat(32);
     write(

@@ -4,9 +4,9 @@
   "script": "mixed-cleanup.ps1",
   "summary": {
     "statements": 8,
-    "translated": 1,
+    "translated": 2,
     "assumption": 0,
-    "impossible": 7,
+    "impossible": 6,
     "error": 0
   },
   "items": [
@@ -33,8 +33,8 @@
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
-      "reason": "loop",
-      "problem": "loops have no equivalent; a pattern or a pipeline over records replaces a loop",
+      "reason": "rule",
+      "problem": "text with variables or subexpressions is not expanded; write the text itself (expanded_text)",
       "fix": []
     },
     {
@@ -59,8 +59,8 @@
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
-      "reason": "function",
-      "problem": "definitions of functions and types have no equivalent",
+      "reason": "rule",
+      "problem": "`$Message` is not a result named with let in this program (unknown_variable)",
       "fix": []
     },
     {
@@ -95,23 +95,21 @@
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
-      "reason": "eval",
-      "problem": "evaluation of text as code has no equivalent",
+      "reason": "rule",
+      "problem": "the PowerShell text has no translation: the text that `Invoke-Expression` runs is built at run time and is PowerShell text; build a program text of the language and run it with `eval`",
       "fix": []
     },
     {
       "line": 9,
       "column": 1,
       "source": "if (Test-Path C:\\logs\\lock) { exit 1 }",
-      "status": "impossible",
+      "status": "translated",
       "rules": [],
       "assumptions": [],
-      "code": "E_UNCORRECTABLE",
-      "reason": "condition",
-      "problem": "conditional statements have no equivalent; assert checks a precondition",
-      "fix": []
+      "fix": [],
+      "output": "when exists(\"C:/logs/lock\") {\n    exit 1\n}"
     }
   ],
-  "fallback": "run [\"pwsh\", \"mixed-cleanup.ps1\"]",
+  "untranslated": "lines 3, 4, 5, 6, 7, 8",
   "base": "C:\\logs"
 }

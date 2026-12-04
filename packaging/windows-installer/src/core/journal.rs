@@ -6,7 +6,7 @@
 // Responsibility:   Journal of the setup: a JSON Lines file with one entry for every change of an installation, read in reverse by Repair and Undo.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal of the setup.
@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::logfile;
 use crate::model::{Options, Scope};
-use crate::registry::KeyRecord;
+use crate::registry::{KeyRecord, ValueRecord};
 
 /// Name of the journal in the root of the installation.
 pub(crate) const FILE_NAME: &str = "setup-journal.jsonl";
@@ -109,6 +109,21 @@ pub(crate) enum Entry {
         scope: Scope,
         /// The keys.
         keys: Vec<KeyRecord>,
+    },
+    /// The names of the compatibility interpreters that the run made next to `nurt.exe`: hard
+    /// links to it, or copies where the volume cannot link.
+    InterpreterNames {
+        /// The folder of `nurt.exe`.
+        dir: String,
+        /// The files.
+        files: Vec<FileRecord>,
+    },
+    /// Registry values that the run wrote, with their state before.
+    RegistryValues {
+        /// Hive: the scope of the installation.
+        scope: Scope,
+        /// The values.
+        values: Vec<ValueRecord>,
     },
     /// The folder of `nurt.exe` was added to `PATH`.
     SetPath {
@@ -332,6 +347,60 @@ mod tests {
             .collect();
         assert_eq!(back, journal.records());
         assert!(is_complete(&back));
+    }
+
+    #[test]
+    fn interpreter_entries_round_trip_through_lines() {
+        let mut journal = Journal::new();
+        journal.push(begin());
+        journal.push(Entry::InterpreterNames {
+            dir: "C:\\N\\bin".into(),
+            files: vec![FileRecord {
+                path: "cmd.exe".into(),
+                sha256: "cd".repeat(32),
+                size: 9,
+                replaced: true,
+            }],
+        });
+        journal.push(Entry::RegistryValues {
+            scope: Scope::Machine,
+            values: vec![ValueRecord {
+                key: "SYSTEM\\Environment".into(),
+                name: "ComSpec".into(),
+                written: "C:\\N\\bin\\cmd.exe".into(),
+                previous: None,
+                created: Some("Software\\Classes\\x".into()),
+            }],
+        });
+        let text: Vec<String> = journal
+            .records()
+            .iter()
+            .filter_map(|record| serde_json::to_string(record).ok())
+            .collect();
+        assert!(text[1].contains("\"op\":\"interpreter_names\""));
+        assert!(text[2].contains("\"op\":\"registry_values\""));
+        let back: Vec<Record> = text
+            .iter()
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .collect();
+        assert_eq!(back, journal.records());
+    }
+
+    #[test]
+    fn options_of_an_earlier_journal_get_the_defaults_of_the_new_choices() {
+        let line = "{\"n\":0,\"t\":\"2026-11-30T00:00:00Z\",\"op\":\"begin\",\"format\":\"nurt-setup-journal/1\",\"version\":\"0.1.5\",\"target\":\"x86_64-pc-windows-msvc\",\"bin\":\"C:\\\\N\\\\bin\",\"root\":\"C:\\\\N\",\"options\":{\"scope\":\"user\",\"path\":true}}";
+        let options = match serde_json::from_str::<Record>(line)
+            .ok()
+            .map(|record| record.entry)
+        {
+            Some(Entry::Begin { options, .. }) => Some(options),
+            _ => None,
+        };
+        assert!(
+            options
+                .as_ref()
+                .is_some_and(|options| options.interpreters && !options.replace_cmd)
+        );
     }
 
     #[test]

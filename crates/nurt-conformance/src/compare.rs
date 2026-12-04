@@ -6,7 +6,7 @@
 // Responsibility:   Comparison of expected and actual values and `ast_hash`.
 // Dependencies:     nurt_contracts, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comparison of expected and actual values and `ast_hash`.
@@ -373,8 +373,10 @@ mod tests {
     fn ast_hash_matches_a_golden_value() {
         let tree = json!({"nurt": "1.0", "program": {"statements": []}});
         let hash = ast_hash(&tree).unwrap();
-        assert!(hash.starts_with("sha256:"));
-        assert_eq!(hash.len(), "sha256:".len() + 64);
+        assert_eq!(
+            hash,
+            "sha256:a9586284ad9c551379f53242475e8325a1bafdf94ec03ac7044f89b9adab48bf"
+        );
     }
 }
 

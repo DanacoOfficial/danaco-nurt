@@ -6,7 +6,7 @@
 // Responsibility:   Sessions of callers.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sessions of callers.
@@ -29,8 +29,11 @@ use serde_json::{Map, Value as Json};
 /// Largest number of characters of a session identifier.
 pub const MAX_SESSION_ID_LEN: usize = 128;
 
+/// Session of the jobs detached with `disown`; no call can have it.
+const DISOWNED_SESSION: &str = "*";
+
 /// Identifier of a session: 1 to [`MAX_SESSION_ID_LEN`] characters without
-/// control characters.
+/// control characters; `*` is reserved for the jobs detached with `disown`.
 ///
 /// # Examples
 ///
@@ -40,6 +43,7 @@ pub const MAX_SESSION_ID_LEN: usize = 128;
 /// assert_eq!(SessionId::new("schedule:nightly").unwrap().as_str(), "schedule:nightly");
 /// assert!(SessionId::new("").is_err());
 /// assert!(SessionId::new("a\nb").is_err());
+/// assert!(SessionId::new("*").is_err());
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SessionId(String);
@@ -49,12 +53,16 @@ impl SessionId {
     ///
     /// # Errors
     ///
-    /// Returns `E_ARG` when the identifier is empty, too long or contains a
-    /// control character.
+    /// Returns `E_ARG` when the identifier is empty, too long, contains a
+    /// control character or is `*`.
     pub fn new(id: impl Into<String>) -> Result<Self, Error> {
         let id = id.into();
         let length = id.chars().count();
-        if length == 0 || length > MAX_SESSION_ID_LEN || id.chars().any(char::is_control) {
+        if length == 0
+            || length > MAX_SESSION_ID_LEN
+            || id == DISOWNED_SESSION
+            || id.chars().any(char::is_control)
+        {
             return Err(Error::new(
                 ErrorCode::Arg,
                 format!(

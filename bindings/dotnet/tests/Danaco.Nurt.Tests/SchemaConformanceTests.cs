@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/tests/Danaco.Nurt.Tests/SchemaConformanceTests.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;
@@ -52,6 +52,7 @@ public sealed class SchemaConformanceTests
         var options = new RunOptions
         {
             Preview = true,
+            Approve = true,
             Base = "/home/user",
             Limit = 10,
             Fields = SelectedFields,
@@ -60,6 +61,7 @@ public sealed class SchemaConformanceTests
             Diff = DiffMode.Stat,
             DiffContext = 1,
             MaxChars = 100,
+            BudgetChars = 2000,
             SaveTo = "/home/user/result.json",
             Timeout = TimeSpan.FromSeconds(90),
             Session = "s1",

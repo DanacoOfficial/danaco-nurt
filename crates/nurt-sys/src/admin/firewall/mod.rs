@@ -6,7 +6,7 @@
 // Responsibility:   The commands `firewall.rules`, `firewall.allow`, `firewall.deny` and `firewall.remove`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `firewall.rules`, `firewall.allow`, `firewall.deny` and
@@ -794,7 +794,7 @@ mod tests {
     fn windows_rules_are_created_and_removed_by_label() {
         let process = FakeProcess::new();
         process.reply(
-            "powershell -NoProfile -NonInteractive -Command Get-NetFirewallRule",
+            "reg query HKLM\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules",
             "",
         );
         let ctx = ctx(System::Windows, &process);
@@ -809,7 +809,7 @@ mod tests {
                 .lines()
                 .last()
                 .unwrap()
-                .contains("New-NetFirewallRule -DisplayName 'nurt:allow tcp 3389 in any -'")
+                .contains("netsh advfirewall firewall add rule name=nurt:allow tcp 3389 in any -")
         );
     }
 

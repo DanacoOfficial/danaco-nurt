@@ -7,7 +7,7 @@
 # Responsibility:   Prepares the images that the mockup scenes of mockups.py need from the sources of the identity.
 # Dependencies:     argparse, importlib.util, subprocess, sys, tempfile, pathlib, PIL
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Prepare the images that the mockup scenes of mockups.py need.
@@ -18,7 +18,7 @@ The files written to the output directory are
   bump.png                       both chevrons, softened, for the relief
   screen.png                     the screen of a phone with the application icon
 
-The masks are drawn from the construction in ../build.py and rendered by
+The masks are drawn from the construction in ../guidelines/build.py and rendered by
 rsvg-convert. The package Pillow and the font files Inter SemiBold and Inter
 Regular are needed.
 
@@ -42,7 +42,7 @@ PAD = 24  # grid units around the 96 x 96 grid; the mark fills 47 percent of the
 
 
 def load_build():
-    spec = importlib.util.spec_from_file_location("nurt_build", HERE.parent / "build.py")
+    spec = importlib.util.spec_from_file_location("nurt_build", HERE.parent / "guidelines" / "build.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -104,7 +104,7 @@ def main(argv):
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--semibold", required=True, type=Path)
     parser.add_argument("--regular", required=True, type=Path)
-    parser.add_argument("--icon", type=Path, default=HERE.parent / "raster" / "hicolor" / "nurt-512.png")
+    parser.add_argument("--icon", type=Path, default=HERE.parent / "icons" / "linux" / "hicolor" / "512x512" / "apps" / "nurt.png")
     parser.add_argument("--rsvg", default="rsvg-convert")
     arguments = parser.parse_args(argv)
     arguments.out.mkdir(parents=True, exist_ok=True)

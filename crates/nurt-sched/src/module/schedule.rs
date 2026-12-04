@@ -6,7 +6,7 @@
 // Responsibility:   The schedule module of the background service.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The schedule module of the background service.
@@ -485,6 +485,7 @@ impl Shared {
             let now = core.now();
             core.tokens.remove(&run);
             core.waiters.remove(&run);
+            shared.forget_acks(&run);
             if let Some(queued) = core.scheduler.finish(&run, &outcome, now) {
                 Self::dispatch(shared, core, queued);
             }
@@ -529,6 +530,7 @@ impl Shared {
             return;
         };
         core.tokens.remove(run);
+        self.forget_acks(run);
         let now = core.now();
         let schedule = run.rsplit_once('#').map_or(run, |(id, _)| id).to_owned();
         let queued = core.scheduler.finish(run, outcome, now);
@@ -549,6 +551,15 @@ impl Shared {
             let _ = waiter.send((record, output));
         }
         self.wake();
+    }
+
+    /// Drops the acknowledgements still expected for `run`: a run that has
+    /// ended, for example by the timeout of the client, accepts no later
+    /// acknowledgement, and its entry must not stay in the table. A token is
+    /// the run identifier, a colon and a sequence number.
+    fn forget_acks(&self, run: &str) {
+        let prefix = format!("{run}:");
+        lock(&self.acks).retain(|token, _| !token.starts_with(&prefix));
     }
 
     fn publish(&self, core: &mut Core) {
@@ -825,6 +836,17 @@ mod tests {
         assert!(receiver.try_recv().is_err());
         module.request(ack("s1#1:1", Some("client-a"))).unwrap();
         assert_eq!(receiver.try_recv().unwrap().state, RunState::Ok);
+    }
+
+    #[test]
+    fn an_ended_run_forgets_only_its_own_acknowledgements() {
+        let module = ScheduleModule::new();
+        let _own = pending(&module, "s1#1:3", "client-a");
+        let _other_run = pending(&module, "s1#10:4", "client-a");
+        let _other_schedule = pending(&module, "s2#1:5", "client-a");
+        module.shared.forget_acks("s1#1");
+        let remaining: Vec<String> = lock(&module.shared.acks).keys().cloned().collect();
+        assert_eq!(remaining, ["s1#10:4", "s2#1:5"]);
     }
 
     #[test]

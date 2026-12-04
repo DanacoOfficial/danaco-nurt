@@ -6,7 +6,7 @@
 // Responsibility:   Interfaces on Linux: addresses, state, hardware address, MTU, kind and default gateway read from the system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interfaces on Linux: `getifaddrs` for addresses, `/sys/class/net` for the
@@ -229,7 +229,7 @@ fn ipv4_default_route(line: &str) -> Option<(String, Ipv4Addr)> {
         return None;
     }
     let gateway = u32::from_str_radix(gateway, 16).ok()?;
-    Some(((*name).to_owned(), Ipv4Addr::from(gateway.to_le_bytes())))
+    Some(((*name).to_owned(), Ipv4Addr::from(gateway.to_ne_bytes())))
 }
 
 /// Parses a line of `/proc/net/ipv6_route`: destination, prefix, source,
@@ -275,9 +275,13 @@ mod tests {
 
     #[test]
     fn ipv4_default_route_reads_gateway_in_host_order() {
-        let line = "eth0\t00000000\t0102A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0";
+        let gateway = format!(
+            "{:08X}",
+            u32::from_ne_bytes(Ipv4Addr::new(192, 168, 2, 1).octets())
+        );
+        let line = format!("eth0\t00000000\t{gateway}\t0003\t0\t0\t100\t00000000\t0\t0\t0");
         assert_eq!(
-            ipv4_default_route(line),
+            ipv4_default_route(&line),
             Some(("eth0".to_owned(), Ipv4Addr::new(192, 168, 2, 1)))
         );
         let network = "eth0\t0002A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0";

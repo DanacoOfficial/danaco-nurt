@@ -6,7 +6,7 @@
 // Responsibility:   JSON and JSONC documents.
 // Dependencies:     editor, handle, indexmap, layout, nurt_contracts, syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON and JSONC documents.
@@ -18,7 +18,7 @@
 //!
 //! Edits replace byte spans of the original text. Unchanged values keep
 //! their bytes, including number lexemes such as `1.10` or `1e400` and
-//! string escapes such as `é` or `\/`. New content copies the style of
+//! string escapes such as `\u00e9` or `\/`. New content copies the style of
 //! its neighbours: indentation, the separator after member names, spacing
 //! after commas, line endings and, in JSONC, trailing commas.
 //!

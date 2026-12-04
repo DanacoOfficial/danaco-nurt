@@ -4,9 +4,9 @@
   "script": "b39-control.sh",
   "summary": {
     "statements": 7,
-    "translated": 5,
+    "translated": 6,
     "assumption": 1,
-    "impossible": 1,
+    "impossible": 0,
     "error": 0
   },
   "items": [
@@ -81,15 +81,14 @@
       "line": 9,
       "column": 1,
       "source": "deploy() { rsync -a /srv/app/ /srv/www/; }",
-      "status": "impossible",
-      "rules": [],
+      "status": "translated",
+      "rules": [
+        "B41",
+        "B62"
+      ],
       "assumptions": [],
-      "code": "E_UNCORRECTABLE",
-      "reason": "rule",
-      "problem": "the working directory of the program is not given; give `cwd: \"<absolute path>\"` to `run` or use one of the fixes (working_directory)",
-      "fix": [
-        "run [\"rsync\", \"-a\", \"/srv/app/\", \"/srv/www/\"] cwd: \"/srv\""
-      ]
+      "fix": [],
+      "output": "define deploy() {\n    run [\"rsync\", \"-a\", \"/srv/app/\", \"/srv/www/\"]\n}"
     },
     {
       "line": 10,
@@ -104,6 +103,5 @@
       "fix": [],
       "output": "write \"/srv/app/motd\" \"Maintenance at 22:00.\\n\" mode: overwrite"
     }
-  ],
-  "fallback": "run [\"bash\", \"b39-control.sh\"]"
+  ]
 }

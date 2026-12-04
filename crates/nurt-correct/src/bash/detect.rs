@@ -6,7 +6,7 @@
 // Responsibility:   Recognition of a statement written in bash notation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recognition of a statement written in bash notation.
@@ -28,7 +28,8 @@ use super::table::BashTable;
 
 pub(crate) fn is_habit(table: &BashTable, tokens: &[PosixToken]) -> bool {
     let Some(first) = first_command_word(tokens) else {
-        return false;
+        // Only assignments: `DIR=/srv/app` or `i=$((i + 1))`.
+        return starts_with_assignment(tokens) && !has_nurt_notation(tokens);
     };
     if has_nurt_notation(tokens) {
         return false;
@@ -36,7 +37,21 @@ pub(crate) fn is_habit(table: &BashTable, tokens: &[PosixToken]) -> bool {
     if !table.is_habit(&first.raw) {
         return starts_with_assignment(tokens);
     }
-    table.is_shell_only(&first.raw) || has_shell_feature(tokens)
+    table.is_shell_only(&first.raw)
+        || has_shell_feature(tokens)
+        || pipes_into_shell_only(table, tokens)
+}
+
+/// Whether a stage after `|` is a program that exists only in the shell:
+/// `cat a.txt | tr a-z A-Z`.
+fn pipes_into_shell_only(table: &BashTable, tokens: &[PosixToken]) -> bool {
+    tokens.windows(2).any(|pair| {
+        matches!(
+            (&pair[0].kind, &pair[1].kind),
+            (PosixTokenKind::Operator(super::lex::Operator::Pipe), PosixTokenKind::Word(word))
+                if table.is_shell_only(&word.raw)
+        )
+    })
 }
 
 /// Whether the statement starts with a habit word and shows no Nurt
@@ -75,6 +90,10 @@ fn is_assignment(word: &Word) -> bool {
 }
 
 fn has_nurt_notation(tokens: &[PosixToken]) -> bool {
+    has_block_header(tokens) || has_pipe_arrow(tokens) || has_named_argument(tokens)
+}
+
+fn has_pipe_arrow(tokens: &[PosixToken]) -> bool {
     tokens.windows(2).any(|pair| {
         matches!(
             (&pair[0].kind, &pair[1].kind),
@@ -86,10 +105,36 @@ fn has_nurt_notation(tokens: &[PosixToken]) -> bool {
                 && pair[0].span.end_column == pair[1].span.column
                 && pair[0].span.line == pair[1].span.line
         )
-    }) || tokens.iter().any(|token| match &token.kind {
+    })
+}
+
+fn has_named_argument(tokens: &[PosixToken]) -> bool {
+    tokens.iter().any(|token| match &token.kind {
         PosixTokenKind::Word(word) => is_named_argument(word),
         _ => false,
     })
+}
+
+/// A `while` whose first line ends with the word `{` and holds no `do`: the
+/// construct `while COND { ... }` of Nurt. The bash loop opens its body with
+/// `do`, so the two notations never meet.
+fn has_block_header(tokens: &[PosixToken]) -> bool {
+    let Some(first) = first_command_word(tokens) else {
+        return false;
+    };
+    if first.raw != "while" {
+        return false;
+    }
+    let mut last_word = None;
+    for token in tokens {
+        match &token.kind {
+            PosixTokenKind::Newline => break,
+            PosixTokenKind::Word(word) if word.raw == "do" => return false,
+            PosixTokenKind::Word(word) => last_word = Some(word.raw.as_str()),
+            _ => last_word = None,
+        }
+    }
+    last_word == Some("{")
 }
 
 /// A bare word `name:` where `name` is a parameter of some command. Another
@@ -132,7 +177,7 @@ fn has_shell_feature(tokens: &[PosixToken]) -> bool {
 }
 
 fn word_feature(word: &Word, after_command: bool) -> bool {
-    if word.has_expansion() || is_single_quoted(word) {
+    if word.process_substitution().is_some() || word.has_expansion() || is_single_quoted(word) {
         return true;
     }
     if !after_command {
@@ -239,11 +284,22 @@ mod tests {
     }
 
     #[test]
+    fn a_while_with_a_block_is_the_nurt_construct() {
+        assert!(!habit("while @i < 3 {\n  evaluate 1\n}"));
+        assert!(!habit("while true {\n  break\n}"));
+        assert!(!habit("while (@i) == 0 {\n  evaluate 1\n}"));
+        assert!(habit("while true; do sleep 1; done"));
+        assert!(habit("while read -r line; do echo $line; done < /a/list"));
+    }
+
+    #[test]
     fn assignment_before_a_habit_word() {
         assert!(habit("LC_ALL=C sort /a"));
         assert!(habit("LC_ALL=C make"));
         assert!(habit("CI=1 npm test"));
-        assert!(!habit("CI=1"));
+        assert!(habit("CI=1"));
+        assert!(habit("i=$((i + 1))"));
+        assert!(habit("DIR=\"$BASE/app\""));
     }
 
     #[test]
@@ -255,7 +311,7 @@ mod tests {
 
     #[test]
     fn first_word_outside_the_habit_set_is_not_a_habit() {
-        assert!(!habit("go test ./... && echo ok"));
+        assert!(!habit("mytool test ./... && echo ok"));
         assert!(!habit(""));
     }
 

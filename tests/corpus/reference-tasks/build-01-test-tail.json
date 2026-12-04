@@ -1,0 +1,13 @@
+{
+  "id": "build-01-test-tail",
+  "category": "build",
+  "description": "Run the tests of the crate `core` in the project and show only the last 20 lines of the combined output.",
+  "expected": "The last 20 lines of the output of the tests, standard error included.",
+  "bash": [
+    "cd /home/user/app && cargo test -p core --locked 2>&1 | tail -20"
+  ],
+  "nurt": [
+    "run [\"cargo\", \"test\", \"-p\", \"core\", \"--locked\"] cwd: \"/home/user/app\" merge_stderr: true tail: 20"
+  ],
+  "source": "handwritten"
+}

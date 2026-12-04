@@ -6,7 +6,7 @@
 // Responsibility:   Static check of example programs against the command catalog.
 // Dependencies:     ScalarType, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Static check of example programs against the command catalog.
@@ -184,6 +184,48 @@ fn group_end(tokens: &[Token], start: usize) -> usize {
 
 fn is_binary_word(word: &str) -> bool {
     matches!(word, "and" | "or" | "in")
+}
+
+/// Name assigned by a compound assignment such as `total += 1`, where the
+/// operator and the equals sign are written together.
+fn compound_target(tokens: &[Token]) -> Option<&str> {
+    let [name, operator, equals, ..] = tokens else {
+        return None;
+    };
+    let (Kind::Word(name), Kind::Operator(operator)) = (&name.kind, &operator.kind) else {
+        return None;
+    };
+    let assigns = matches!(operator.as_str(), "+" | "-" | "*" | "/" | "%")
+        && equals.kind == Kind::Operator("=".to_string())
+        && !equals.space_before;
+    assigns.then_some(name.as_str())
+}
+
+/// Whether the tokens after `let name =` are an expression and not a
+/// pipeline: a literal, `-`, `not`, a bracket, or a reference that an
+/// operator follows.
+fn starts_value_expression(tokens: &[Token]) -> bool {
+    let Some(first) = tokens.first() else {
+        return false;
+    };
+    match &first.kind {
+        Kind::Int(_)
+        | Kind::Number(_)
+        | Kind::Text(_)
+        | Kind::Regex(_)
+        | Kind::Size(_)
+        | Kind::Duration(_)
+        | Kind::Range(_)
+        | Kind::Punct('(' | '[' | '{') => true,
+        Kind::Operator(operator) => operator == "-",
+        Kind::Word(word) => matches!(word.as_str(), "true" | "false" | "null" | "not"),
+        Kind::Reference(_) => tokens.get(1).is_some_and(|next| match &next.kind {
+            Kind::Operator(_) => true,
+            Kind::Word(word) => is_binary_word(word),
+            _ => false,
+        }),
+        _ => false,
+    }
 }
 
 /// Returns the index after the atom (with its prefix operators) at `start`.
@@ -418,6 +460,12 @@ impl Binder<'_> {
     }
 
     fn statement(&mut self, tokens: &[Token]) {
+        if let Some(name) = compound_target(tokens) {
+            if !self.defined.contains(name) {
+                self.issue("E_UNKNOWN_NAME", format!("unknown name @{name}"));
+            }
+            return;
+        }
         let mut tokens = tokens;
         let mut binding: Option<String> = None;
         if let [first, name, eq, ..] = tokens
@@ -428,7 +476,9 @@ impl Binder<'_> {
             binding = Some(name.clone());
             tokens = &tokens[3..];
         }
-        self.pipeline(tokens, false);
+        if binding.is_none() || !starts_value_expression(tokens) {
+            self.pipeline(tokens, false);
+        }
         if let Some(name) = binding {
             self.defined.insert(name);
         }
@@ -678,14 +728,36 @@ impl Binder<'_> {
 }
 
 /// Words that open a control construct at the start of a statement.
-const CONSTRUCT_WORDS: [&str; 7] = [
-    "when", "each", "repeat", "while", "steps", "define", "params",
+const CONSTRUCT_WORDS: [&str; 11] = [
+    "when",
+    "each",
+    "repeat",
+    "while",
+    "steps",
+    "define",
+    "params",
+    "try",
+    "on_exit",
+    "on_signal",
+    "with",
 ];
+
+/// Whether a statement only ends the program or a function (`exit 2`,
+/// `return @x`); the checker has no pipeline to bind in it.
+fn is_exit(line: &str) -> bool {
+    ["exit", "return"].iter().any(|word| {
+        line == *word
+            || line
+                .strip_prefix(word)
+                .is_some_and(|rest| rest.starts_with(' '))
+    })
+}
 
 /// Lowers the control constructs to the pipelines they contain.
 ///
 /// The checker binds pipelines against the catalog. Headers of constructs,
-/// the declarations of `params`, closing braces, `break`, `continue` and calls
+/// the declarations of `params`, closing braces, `break`, `continue`, `exit`,
+/// `return` and calls
 /// of functions defined in the program are removed, and every name that the
 /// constructs introduce (parameters, loop variables) becomes a `let` so that
 /// the pipelines inside the blocks are checked as they are. Conditions and the
@@ -699,7 +771,7 @@ fn flatten_constructs(program: &str) -> String {
         if in_params {
             in_params = !text.starts_with('}');
             scope.declare_parameter(text);
-        } else if closes_block(text) || matches!(text, "break" | "continue") {
+        } else if closes_block(text) || matches!(text, "break" | "continue") || is_exit(text) {
         } else if let Some(word) = construct_word(text) {
             in_params = word == "params";
             scope.open(word, text);
@@ -845,7 +917,9 @@ impl ProgramChecker for CatalogChecker<'_> {
                 binder.statement(&statement);
             }
         }
-        if tokens.iter().all(|t| t.kind == Kind::Newline) {
+        // A program of only `exit 3` has no pipeline after the lowering and
+        // is still not empty; a program of only comments is.
+        if tokenize(program).0.iter().all(|t| t.kind == Kind::Newline) {
             binder.issue("E_SYNTAX", "the program is empty");
         }
         binder.issues
@@ -879,6 +953,17 @@ mod tests {
     #[test]
     fn accepts_let_binding_and_reference() {
         assert!(codes("let a = find \"/home/user\"\n@a |> count").is_empty());
+    }
+
+    #[test]
+    fn accepts_a_let_of_an_expression_and_a_compound_assignment() {
+        assert!(codes("let i = 0\ni += 1\nlet j = @i * 2\nlet k = @j % 3\nj -= @k").is_empty());
+        assert!(codes("let s = \"a\"\nlet n = (1 + 2) * 3\nlet m = -1").is_empty());
+    }
+
+    #[test]
+    fn reports_a_compound_assignment_of_an_unknown_name() {
+        assert_eq!(codes("total += 1"), vec!["E_UNKNOWN_NAME"]);
     }
 
     #[test]

@@ -1,0 +1,920 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-shcompat::expand::param
+// Responsibility:   Parameter expansion: every form of `$name` and `${...}`.
+// Dependencies:     ansic, ast, expand, pattern, prompt, state, vars
+// Author:           Danaco Official
+// Version:          0.1.7, 2026-12-04
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! Parameter expansion: every form of `$name` and `${...}`.
+
+use super::builder::Builder;
+use super::{
+    Host, arithmetic, assign_element, assign_scalar, expand_parts, expand_pattern, expand_word,
+};
+use crate::ansic;
+use crate::ast::{ParamExp, ParamOp, ReplaceAnchor, Subscript, Word};
+use crate::flow::{Flow, Interrupt};
+use crate::pattern::Pattern;
+use crate::prompt;
+use crate::state::State;
+use crate::vars::{Value, is_valid_name};
+
+/// The value that a reference to a parameter has.
+#[derive(Debug, Clone, PartialEq)]
+enum PValue {
+    Unset,
+    Scalar(String),
+    List { values: Vec<String>, at: bool },
+}
+
+/// What an expansion contributes to the word.
+#[derive(Debug)]
+enum Out {
+    Nothing,
+    Text(String),
+    List { values: Vec<String>, at: bool },
+}
+
+/// Expands one parameter reference and appends the result to `builder`.
+pub(super) fn expand_param(
+    host: &mut dyn Host,
+    exp: &ParamExp,
+    quoted: bool,
+    builder: &mut Builder,
+) -> Flow<()> {
+    match &exp.op {
+        ParamOp::NamesWithPrefix { at } => {
+            let names: Vec<String> = host
+                .state()
+                .vars
+                .names()
+                .into_iter()
+                .filter(|name| name.starts_with(&exp.name))
+                .collect();
+            emit(
+                host,
+                builder,
+                quoted,
+                Out::List {
+                    values: names,
+                    at: *at,
+                },
+            );
+            return Ok(());
+        }
+        ParamOp::Keys { at } => {
+            let keys = host
+                .state()
+                .vars
+                .get(&exp.name)
+                .and_then(|variable| variable.value.as_ref())
+                .map(Value::keys)
+                .unwrap_or_default();
+            emit(
+                host,
+                builder,
+                quoted,
+                Out::List {
+                    values: keys,
+                    at: *at,
+                },
+            );
+            return Ok(());
+        }
+        _ => {}
+    }
+    let value = resolve(host, exp)?;
+    let out = match &exp.op {
+        ParamOp::Value => {
+            check_set(host, exp, &value)?;
+            to_out(value)
+        }
+        ParamOp::Length => {
+            check_set(host, exp, &value)?;
+            Out::Text(length_of(&value).to_string())
+        }
+        ParamOp::Default { colon, word } => {
+            if triggers(&value, *colon) {
+                return expand_parts(host, &word.parts, quoted, builder);
+            }
+            to_out(value)
+        }
+        ParamOp::Assign { colon, word } => {
+            if triggers(&value, *colon) {
+                Out::Text(assign_default(host, exp, word)?)
+            } else {
+                to_out(value)
+            }
+        }
+        ParamOp::Error { colon, word } => {
+            if triggers(&value, *colon) {
+                return Err(raise_error(host, exp, word, *colon)?);
+            }
+            to_out(value)
+        }
+        ParamOp::Alternative { colon, word } => {
+            if triggers(&value, *colon) {
+                Out::Nothing
+            } else {
+                return expand_parts(host, &word.parts, quoted, builder);
+            }
+        }
+        ParamOp::TrimPrefix { longest, pattern } => {
+            check_set(host, exp, &value)?;
+            let compiled = compile(host, pattern)?;
+            map_text(value, |text| trim_prefix(text, &compiled, *longest))
+        }
+        ParamOp::TrimSuffix { longest, pattern } => {
+            check_set(host, exp, &value)?;
+            let compiled = compile(host, pattern)?;
+            map_text(value, |text| trim_suffix(text, &compiled, *longest))
+        }
+        ParamOp::Replace {
+            all,
+            anchor,
+            pattern,
+            replacement,
+        } => {
+            check_set(host, exp, &value)?;
+            let pattern_text = expand_pattern(host, pattern)?;
+            let replacement_text = match replacement {
+                Some(word) => expand_word(host, word)?,
+                None => String::new(),
+            };
+            let state = host.state();
+            let compiled = Pattern::parse(&pattern_text, state.options.shopt("extglob"), false);
+            let patsub = state.options.shopt("patsub_replacement");
+            map_text(value, |text| {
+                replace(
+                    text,
+                    &compiled,
+                    &pattern_text,
+                    &replacement_text,
+                    *all,
+                    *anchor,
+                    patsub,
+                )
+            })
+        }
+        ParamOp::Substring { offset, length } => {
+            check_set(host, exp, &value)?;
+            substring(host, exp, value, offset, length.as_ref())?
+        }
+        ParamOp::CaseChange {
+            upper,
+            all,
+            pattern,
+        } => {
+            check_set(host, exp, &value)?;
+            let compiled = match pattern {
+                Some(word) => Some(compile(host, word)?),
+                None => None,
+            };
+            map_text(value, |text| {
+                change_case(text, *upper, *all, compiled.as_ref())
+            })
+        }
+        ParamOp::Transform(kind) => {
+            check_set(host, exp, &value)?;
+            transform(host, exp, value, *kind)?
+        }
+        ParamOp::NamesWithPrefix { .. } | ParamOp::Keys { .. } => Out::Nothing,
+    };
+    emit(host, builder, quoted, out);
+    Ok(())
+}
+
+fn label(exp: &ParamExp) -> String {
+    if exp.name != "0" && !exp.name.is_empty() && exp.name.chars().all(|c| c.is_ascii_digit()) {
+        format!("${}", exp.name)
+    } else {
+        exp.name.clone()
+    }
+}
+
+fn fatal(state: &State) -> Interrupt {
+    if state.options.interactive {
+        Interrupt::Discard(1)
+    } else {
+        Interrupt::Exit(1)
+    }
+}
+
+fn check_set(host: &mut dyn Host, exp: &ParamExp, value: &PValue) -> Flow<()> {
+    if *value == PValue::Unset {
+        let state = host.state();
+        if state.options.nounset && exp.name != "@" && exp.name != "*" {
+            state.report(&format!("{}: unbound variable", label(exp)));
+            return Err(fatal(state));
+        }
+    }
+    Ok(())
+}
+
+fn triggers(value: &PValue, colon: bool) -> bool {
+    match value {
+        PValue::Unset => true,
+        PValue::Scalar(text) => colon && text.is_empty(),
+        PValue::List { values, .. } => {
+            values.is_empty() || (colon && values.iter().all(String::is_empty))
+        }
+    }
+}
+
+fn to_out(value: PValue) -> Out {
+    match value {
+        PValue::Unset => Out::Nothing,
+        PValue::Scalar(text) => Out::Text(text),
+        PValue::List { values, at } => Out::List { values, at },
+    }
+}
+
+fn length_of(value: &PValue) -> usize {
+    match value {
+        PValue::Unset => 0,
+        PValue::Scalar(text) => text.chars().count(),
+        PValue::List { values, .. } => values.len(),
+    }
+}
+
+fn map_text(value: PValue, mut f: impl FnMut(&str) -> String) -> Out {
+    match value {
+        PValue::Unset => Out::Nothing,
+        PValue::Scalar(text) => Out::Text(f(&text)),
+        PValue::List { values, at } => Out::List {
+            values: values.iter().map(|text| f(text)).collect(),
+            at,
+        },
+    }
+}
+
+fn emit(host: &mut dyn Host, builder: &mut Builder, quoted: bool, out: Out) {
+    match out {
+        Out::Nothing => {}
+        Out::Text(text) => builder.push_expansion(&text, quoted),
+        Out::List { values, at } => {
+            if quoted || !builder.splits() {
+                if at {
+                    for (index, value) in values.iter().enumerate() {
+                        if index > 0 {
+                            builder.close_current(true);
+                        }
+                        builder.push_text(value, true);
+                    }
+                    builder.at_lists += 1;
+                } else {
+                    let joiner = host.state().ifs_joiner();
+                    builder.push_text(&values.join(&joiner), true);
+                }
+            } else {
+                for (index, value) in values.iter().enumerate() {
+                    if index > 0 {
+                        builder.close_current(false);
+                    }
+                    builder.add_split(value);
+                }
+            }
+        }
+    }
+}
+
+fn resolve(host: &mut dyn Host, exp: &ParamExp) -> Flow<PValue> {
+    let base = lookup(host, &exp.name, exp.subscript.as_ref())?;
+    if !exp.indirect {
+        return Ok(base);
+    }
+    let target = match base {
+        PValue::Scalar(text) => text,
+        PValue::List { values, .. } => values.into_iter().next().unwrap_or_default(),
+        PValue::Unset => String::new(),
+    };
+    if target.is_empty() {
+        return Ok(PValue::Unset);
+    }
+    if let Some(open) = target.find('[')
+        && let Some(inner) = target[open + 1..].strip_suffix(']')
+    {
+        let name = &target[..open];
+        return match inner {
+            "@" => lookup(host, name, Some(&Subscript::At)),
+            "*" => lookup(host, name, Some(&Subscript::Star)),
+            text => lookup_element(host, name, text),
+        };
+    }
+    lookup(host, &target, None)
+}
+
+fn lookup(host: &mut dyn Host, name: &str, subscript: Option<&Subscript>) -> Flow<PValue> {
+    match subscript {
+        None => Ok(lookup_plain(host.state(), name)),
+        Some(Subscript::At) => Ok(lookup_list(host.state(), name, true)),
+        Some(Subscript::Star) => Ok(lookup_list(host.state(), name, false)),
+        Some(Subscript::Index(word)) => {
+            let text = expand_word(host, word)?;
+            lookup_element(host, name, &text)
+        }
+    }
+}
+
+fn lookup_plain(state: &mut State, name: &str) -> PValue {
+    match name {
+        "@" => PValue::List {
+            values: state.positional.clone(),
+            at: true,
+        },
+        "*" => PValue::List {
+            values: state.positional.clone(),
+            at: false,
+        },
+        "#" => PValue::Scalar(state.positional.len().to_string()),
+        "?" => PValue::Scalar(state.status.to_string()),
+        "-" => PValue::Scalar(state.options.flags()),
+        "$" => PValue::Scalar(state.shell_pid.to_string()),
+        "!" => state
+            .background_pid
+            .map_or(PValue::Unset, |pid| PValue::Scalar(pid.to_string())),
+        "0" => PValue::Scalar(state.arg0.clone()),
+        _ if !name.is_empty() && name.chars().all(|c| c.is_ascii_digit()) => name
+            .parse::<usize>()
+            .ok()
+            .and_then(|number| state.positional.get(number.wrapping_sub(1)))
+            .map_or(PValue::Unset, |text| PValue::Scalar(text.clone())),
+        _ => state.get_var(name).map_or(PValue::Unset, PValue::Scalar),
+    }
+}
+
+fn lookup_list(state: &mut State, name: &str, at: bool) -> PValue {
+    if name == "@" || name == "*" {
+        return lookup_plain(state, name);
+    }
+    let values = match state
+        .vars
+        .get(name)
+        .and_then(|variable| variable.value.as_ref())
+    {
+        Some(value) => value.values(),
+        None => state
+            .get_var(name)
+            .map(|text| vec![text])
+            .unwrap_or_default(),
+    };
+    PValue::List { values, at }
+}
+
+fn lookup_element(host: &mut dyn Host, name: &str, text: &str) -> Flow<PValue> {
+    let kind = host
+        .state()
+        .vars
+        .get(name)
+        .and_then(|variable| variable.value.clone());
+    match kind {
+        Some(Value::Assoc(pairs)) => Ok(pairs
+            .iter()
+            .find(|(key, _)| key == text)
+            .map_or(PValue::Unset, |(_, value)| PValue::Scalar(value.clone()))),
+        Some(Value::Indexed(_) | Value::Scalar(_)) => {
+            let mut index = arithmetic(host, text)?;
+            if index < 0 {
+                let max = host.state().vars.max_index(name).unwrap_or(-1);
+                index += max + 1;
+            }
+            Ok(host
+                .state()
+                .vars
+                .element_by_index(name, index)
+                .map_or(PValue::Unset, PValue::Scalar))
+        }
+        None => Ok(PValue::Unset),
+    }
+}
+
+fn assign_default(host: &mut dyn Host, exp: &ParamExp, word: &Word) -> Flow<String> {
+    let text = expand_word(host, word)?;
+    let special = exp.name.chars().all(|c| c.is_ascii_digit()) || !is_valid_name(&exp.name);
+    if special {
+        host.state()
+            .report(&format!("{}: cannot assign in this way", label(exp)));
+        return Err(Interrupt::Discard(1));
+    }
+    match &exp.subscript {
+        None => {
+            assign_scalar(host, &exp.name, text.clone(), false)?;
+        }
+        Some(Subscript::Index(subscript)) => {
+            let key = expand_word(host, subscript)?;
+            assign_element(host, &exp.name, &key, text.clone(), false)?;
+        }
+        Some(_) => {
+            host.state()
+                .report(&format!("{}: bad array subscript", exp.name));
+            return Err(Interrupt::Discard(1));
+        }
+    }
+    Ok(text)
+}
+
+fn raise_error(host: &mut dyn Host, exp: &ParamExp, word: &Word, colon: bool) -> Flow<Interrupt> {
+    let message = expand_word(host, word)?;
+    let message = if message.is_empty() {
+        if colon {
+            "parameter null or not set".to_owned()
+        } else {
+            "parameter not set".to_owned()
+        }
+    } else {
+        message
+    };
+    let state = host.state();
+    state.report(&format!("{}: {message}", label(exp)));
+    Ok(fatal(state))
+}
+
+fn compile(host: &mut dyn Host, word: &Word) -> Flow<Pattern> {
+    let text = expand_pattern(host, word)?;
+    let extglob = host.state().options.shopt("extglob");
+    Ok(Pattern::parse(&text, extglob, false))
+}
+
+fn trim_prefix(text: &str, pattern: &Pattern, longest: bool) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    match pattern.prefix_length(&chars, longest) {
+        Some(length) => chars[length..].iter().collect(),
+        None => text.to_owned(),
+    }
+}
+
+fn trim_suffix(text: &str, pattern: &Pattern, longest: bool) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    match pattern.suffix_start(&chars, longest) {
+        Some(start) => chars[..start].iter().collect(),
+        None => text.to_owned(),
+    }
+}
+
+/// Substitutes `&` in the replacement with the matched text; `\&` is a literal `&`.
+fn substitute_ampersand(replacement: &str, matched: &str) -> String {
+    let mut result = String::new();
+    let mut chars = replacement.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' if chars.peek() == Some(&'&') => {
+                result.push('&');
+                chars.next();
+            }
+            '&' => result.push_str(matched),
+            other => result.push(other),
+        }
+    }
+    result
+}
+
+fn replace(
+    text: &str,
+    pattern: &Pattern,
+    pattern_text: &str,
+    replacement: &str,
+    all: bool,
+    anchor: ReplaceAnchor,
+    patsub: bool,
+) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let render = |matched: &[char]| {
+        if patsub {
+            substitute_ampersand(replacement, &matched.iter().collect::<String>())
+        } else {
+            replacement.to_owned()
+        }
+    };
+    match anchor {
+        ReplaceAnchor::Start => match pattern.prefix_length(&chars, true) {
+            Some(length) => {
+                let mut result = render(&chars[..length]);
+                result.extend(&chars[length..]);
+                result
+            }
+            None => text.to_owned(),
+        },
+        ReplaceAnchor::End => match pattern.suffix_start(&chars, true) {
+            Some(start) => {
+                let mut result: String = chars[..start].iter().collect();
+                result.push_str(&render(&chars[start..]));
+                result
+            }
+            None => text.to_owned(),
+        },
+        ReplaceAnchor::None => {
+            if pattern_text.is_empty() {
+                return text.to_owned();
+            }
+            let mut result = String::new();
+            let mut position = 0;
+            while let Some((start, end)) = pattern.find(&chars, position) {
+                result.extend(&chars[position..start]);
+                result.push_str(&render(&chars[start..end]));
+                position = end;
+                if !all {
+                    break;
+                }
+            }
+            result.extend(&chars[position..]);
+            result
+        }
+    }
+}
+
+fn change_case(text: &str, upper: bool, all: bool, pattern: Option<&Pattern>) -> String {
+    let mut result = String::with_capacity(text.len());
+    for (index, c) in text.chars().enumerate() {
+        let eligible =
+            (all || index == 0) && pattern.is_none_or(|compiled| compiled.matches(&c.to_string()));
+        if !eligible {
+            result.push(c);
+        } else if upper {
+            result.extend(c.to_uppercase());
+        } else {
+            result.extend(c.to_lowercase());
+        }
+    }
+    result
+}
+
+fn capitalize_first(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => {
+            let mut result: String = first.to_uppercase().collect();
+            result.push_str(chars.as_str());
+            result
+        }
+        None => String::new(),
+    }
+}
+
+fn evaluate_word(host: &mut dyn Host, word: &Word) -> Flow<i64> {
+    let text = expand_word(host, word)?;
+    arithmetic(host, &text)
+}
+
+fn substring_error(host: &mut dyn Host, exp: &ParamExp) -> Interrupt {
+    host.state()
+        .report(&format!("{}: substring expression < 0", label(exp)));
+    Interrupt::Discard(1)
+}
+
+fn substring(
+    host: &mut dyn Host,
+    exp: &ParamExp,
+    value: PValue,
+    offset: &Word,
+    length: Option<&Word>,
+) -> Flow<Out> {
+    let offset = evaluate_word(host, offset)?;
+    let length = match length {
+        Some(word) => Some(evaluate_word(host, word)?),
+        None => None,
+    };
+    let arg0 = host.state().arg0.clone();
+    match value {
+        PValue::Unset => Ok(Out::Nothing),
+        PValue::Scalar(text) => {
+            let chars: Vec<char> = text.chars().collect();
+            match slice_bounds(chars.len(), offset, length) {
+                Bounds::Range(start, end) => Ok(Out::Text(chars[start..end].iter().collect())),
+                Bounds::Empty => Ok(Out::Text(String::new())),
+                Bounds::Negative => Err(substring_error(host, exp)),
+            }
+        }
+        PValue::List { values, at } => {
+            let positional = exp.name == "@" || exp.name == "*";
+            let items: Vec<String> = if positional {
+                let mut all = vec![arg0];
+                all.extend(values);
+                all
+            } else {
+                values
+            };
+            match slice_bounds(items.len(), offset, length) {
+                Bounds::Range(start, end) => Ok(Out::List {
+                    values: items[start..end].to_vec(),
+                    at,
+                }),
+                Bounds::Empty => Ok(Out::List {
+                    values: Vec::new(),
+                    at,
+                }),
+                Bounds::Negative => Err(substring_error(host, exp)),
+            }
+        }
+    }
+}
+
+enum Bounds {
+    Range(usize, usize),
+    Empty,
+    Negative,
+}
+
+fn slice_bounds(len: usize, offset: i64, length: Option<i64>) -> Bounds {
+    let size = i64::try_from(len).unwrap_or(i64::MAX);
+    let start = if offset < 0 { size + offset } else { offset };
+    if start < 0 || start > size {
+        return Bounds::Empty;
+    }
+    let end = match length {
+        None => size,
+        Some(count) if count >= 0 => start.saturating_add(count).min(size),
+        Some(count) => size + count,
+    };
+    if end < start {
+        return if length.is_some_and(|count| count < 0) {
+            Bounds::Negative
+        } else {
+            Bounds::Empty
+        };
+    }
+    match (usize::try_from(start), usize::try_from(end)) {
+        (Ok(start), Ok(end)) => Bounds::Range(start, end),
+        _ => Bounds::Empty,
+    }
+}
+
+/// Writes the elements of an array assignment as the text `name=(...)` that
+/// the parser reads back as the same assignment.
+pub(super) fn encode_array(name: &str, append: bool, pairs: &[(Option<String>, String)]) -> String {
+    let items: Vec<String> = pairs
+        .iter()
+        .map(|(key, value)| match key {
+            Some(key) => format!("[{}]={}", quote_key(key), quote_for_reuse(value)),
+            None => quote_for_reuse(value),
+        })
+        .collect();
+    let operator = if append { "+=" } else { "=" };
+    format!("{name}{operator}({})", items.join(" "))
+}
+
+/// Quotes `text` so that the shell reads it back as the same text.
+pub(crate) fn quote_for_reuse(text: &str) -> String {
+    if text.chars().any(char::is_control) {
+        let mut result = String::from("$'");
+        for c in text.chars() {
+            match c {
+                '\'' => result.push_str("\\'"),
+                '\\' => result.push_str("\\\\"),
+                '\n' => result.push_str("\\n"),
+                '\t' => result.push_str("\\t"),
+                '\r' => result.push_str("\\r"),
+                '\u{1b}' => result.push_str("\\E"),
+                c if c.is_control() => result.push_str(&format!("\\{:03o}", u32::from(c))),
+                other => result.push(other),
+            }
+        }
+        result.push('\'');
+        result
+    } else {
+        format!("'{}'", text.replace('\'', "'\\''"))
+    }
+}
+
+fn attribute_flags(state: &State, name: &str) -> String {
+    let Some(variable) = state.vars.get(name) else {
+        return String::new();
+    };
+    let mut flags = String::new();
+    match variable.value {
+        Some(Value::Indexed(_)) => flags.push('a'),
+        Some(Value::Assoc(_)) => flags.push('A'),
+        _ => {}
+    }
+    for (letter, on) in [
+        ('c', variable.capitalize),
+        ('i', variable.integer),
+        ('l', variable.lower),
+        ('n', variable.nameref),
+        ('r', variable.readonly),
+        ('t', variable.trace),
+        ('u', variable.upper),
+        ('x', variable.exported),
+    ] {
+        if on {
+            flags.push(letter);
+        }
+    }
+    flags
+}
+
+fn double_quote(text: &str) -> String {
+    let mut result = String::from("\"");
+    for c in text.chars() {
+        if matches!(c, '"' | '\\' | '$' | '`') {
+            result.push('\\');
+        }
+        result.push(c);
+    }
+    result.push('"');
+    result
+}
+
+fn assignment_form(state: &State, name: &str) -> Option<String> {
+    let variable = state.vars.get(name)?;
+    let value = variable.value.as_ref()?;
+    let flags = attribute_flags(state, name);
+    let body = match value {
+        Value::Scalar(text) => format!("{name}={}", quote_for_reuse(text)),
+        Value::Indexed(map) => {
+            let items: Vec<String> = map
+                .iter()
+                .map(|(index, text)| format!("[{index}]={}", double_quote(text)))
+                .collect();
+            format!("{name}=({})", items.join(" "))
+        }
+        Value::Assoc(pairs) => {
+            let items: Vec<String> = pairs
+                .iter()
+                .map(|(key, text)| format!("[{}]={}", quote_key(key), double_quote(text)))
+                .collect();
+            format!("{name}=({} )", items.join(" "))
+        }
+    };
+    Some(if flags.is_empty() {
+        body
+    } else {
+        format!("declare -{flags} {body}")
+    })
+}
+
+fn quote_key(key: &str) -> String {
+    if key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        key.to_owned()
+    } else {
+        double_quote(key)
+    }
+}
+
+fn key_value_words(state: &State, exp: &ParamExp, quote_values: bool) -> Option<Vec<String>> {
+    let variable = state.vars.get(&exp.name)?;
+    let value = variable.value.as_ref()?;
+    let keys = value.keys();
+    let values = value.values();
+    let mut words = Vec::new();
+    for (key, element) in keys.iter().zip(values.iter()) {
+        words.push(quote_key(key));
+        words.push(if quote_values {
+            double_quote(element)
+        } else {
+            element.clone()
+        });
+    }
+    Some(words)
+}
+
+fn transform(host: &mut dyn Host, exp: &ParamExp, value: PValue, kind: char) -> Flow<Out> {
+    let out = match kind {
+        'Q' => map_text(value, quote_for_reuse),
+        'E' => map_text(value, |text| {
+            let chars: Vec<char> = text.chars().collect();
+            ansic::decode(&chars, 0, false).map_or_else(|| text.to_owned(), |(decoded, _)| decoded)
+        }),
+        'P' => {
+            let state: &State = host.state();
+            map_text(value, |text| prompt::expand(state, text))
+        }
+        'U' => map_text(value, str::to_uppercase),
+        'L' => map_text(value, str::to_lowercase),
+        'u' => map_text(value, capitalize_first),
+        'a' => {
+            if value == PValue::Unset {
+                Out::Nothing
+            } else {
+                Out::Text(attribute_flags(host.state(), &exp.name))
+            }
+        }
+        'A' => match assignment_form(host.state(), &exp.name) {
+            Some(text) => Out::Text(text),
+            None => Out::Nothing,
+        },
+        'K' | 'k' => {
+            let quoted_values = kind == 'K';
+            let array = matches!(exp.subscript, Some(Subscript::At | Subscript::Star));
+            match (array, key_value_words(host.state(), exp, quoted_values)) {
+                (true, Some(words)) if kind == 'K' => Out::Text(words.join(" ")),
+                (true, Some(words)) => Out::List {
+                    values: words,
+                    at: true,
+                },
+                _ => map_text(value, quote_for_reuse),
+            }
+        }
+        _ => {
+            host.state()
+                .report(&format!("{}: bad substitution", label(exp)));
+            return Err(Interrupt::Discard(1));
+        }
+    };
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Bounds, capitalize_first, change_case, quote_for_reuse, replace, slice_bounds,
+        substitute_ampersand, trim_prefix, trim_suffix,
+    };
+    use crate::ast::ReplaceAnchor;
+    use crate::pattern::Pattern;
+
+    fn pattern(text: &str) -> Pattern {
+        Pattern::parse(text, true, false)
+    }
+
+    #[test]
+    fn trims_by_shortest_and_longest_match() {
+        assert_eq!(trim_prefix("a/b/c", &pattern("*/"), false), "b/c");
+        assert_eq!(trim_prefix("a/b/c", &pattern("*/"), true), "c");
+        assert_eq!(trim_suffix("a/b/c", &pattern("/*"), false), "a/b");
+        assert_eq!(trim_suffix("a/b/c", &pattern("/*"), true), "a");
+        assert_eq!(trim_prefix("abc", &pattern("x*"), true), "abc");
+    }
+
+    #[test]
+    fn replaces_with_anchors_and_ampersand() {
+        let p = pattern("b");
+        assert_eq!(
+            replace("abcb", &p, "b", "X", false, ReplaceAnchor::None, false),
+            "aXcb"
+        );
+        assert_eq!(
+            replace("abcb", &p, "b", "X", true, ReplaceAnchor::None, false),
+            "aXcX"
+        );
+        assert_eq!(
+            replace("abcb", &p, "b", "[&]", true, ReplaceAnchor::None, true),
+            "a[b]c[b]"
+        );
+        assert_eq!(
+            replace(
+                "abcb",
+                &pattern("a"),
+                "a",
+                "X",
+                false,
+                ReplaceAnchor::Start,
+                false
+            ),
+            "Xbcb"
+        );
+        assert_eq!(
+            replace("abcb", &p, "b", "X", false, ReplaceAnchor::End, false),
+            "abcX"
+        );
+        assert_eq!(
+            replace(
+                "abc",
+                &pattern(""),
+                "",
+                "X",
+                true,
+                ReplaceAnchor::None,
+                false
+            ),
+            "abc"
+        );
+        assert_eq!(substitute_ampersand("a\\&b&", "M"), "a&bM");
+    }
+
+    #[test]
+    fn changes_case_of_selected_characters() {
+        assert_eq!(change_case("hello", true, false, None), "Hello");
+        assert_eq!(change_case("hello", true, true, None), "HELLO");
+        assert_eq!(
+            change_case("hello", true, true, Some(&pattern("[el]"))),
+            "hELLo"
+        );
+        assert_eq!(capitalize_first("abc"), "Abc");
+    }
+
+    #[test]
+    fn computes_slice_bounds() {
+        assert!(matches!(slice_bounds(6, 2, None), Bounds::Range(2, 6)));
+        assert!(matches!(slice_bounds(6, 1, Some(3)), Bounds::Range(1, 4)));
+        assert!(matches!(slice_bounds(6, -2, None), Bounds::Range(4, 6)));
+        assert!(matches!(slice_bounds(6, 0, Some(-1)), Bounds::Range(0, 5)));
+        assert!(matches!(slice_bounds(6, 9, None), Bounds::Empty));
+        assert!(matches!(slice_bounds(6, -9, None), Bounds::Empty));
+        assert!(matches!(slice_bounds(6, 4, Some(-3)), Bounds::Negative));
+    }
+
+    #[test]
+    fn quotes_for_reuse() {
+        assert_eq!(quote_for_reuse("a b"), "'a b'");
+        assert_eq!(quote_for_reuse("it's"), "'it'\\''s'");
+        assert_eq!(quote_for_reuse("a\nb"), "$'a\\nb'");
+    }
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

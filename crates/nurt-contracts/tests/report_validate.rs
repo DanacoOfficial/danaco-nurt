@@ -6,7 +6,7 @@
 // Responsibility:   Stable codes of the report enumerations and the rules checked by `Report::validate`.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stable codes of the report enumerations and the rules checked by
@@ -134,7 +134,10 @@ fn reports_enumerations_contain_the_documented_values() {
     ] {
         assert!(reasons.contains(reason), "{reason}");
     }
-    assert_eq!(Notable::ALL.len(), 99);
+    assert_eq!(Notable::ALL.len(), 101);
+    assert_eq!(Notable::NativeFallback.as_str(), "native_fallback");
+    assert_eq!(Notable::NativeFallback.default_severity(), Severity::Notice);
+    assert!(!Notable::NativeFallback.computed_by_report());
     assert_eq!(
         Notable::ProjectConfigIgnored.as_str(),
         "project_config_ignored"

@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `http.request` against hostile or careless servers.
 // Dependencies:     flate2, http_server, indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of `http.request` against hostile or careless servers:
@@ -37,6 +37,7 @@ use http_server::{Reply, TestServer};
 use indexmap::IndexMap;
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::record::HttpResponse;
+use nurt_contracts::stage::{CancelToken, Event};
 use nurt_contracts::value::{Record, Size, Value};
 use nurt_net::http::request::{COMMAND, HttpRequest};
 
@@ -71,6 +72,37 @@ fn credentials_in_the_address_are_sent_but_never_echoed() {
             Some("Basic dXNlcjpzZWNyZXQ=")
         );
     }
+}
+
+#[test]
+fn progress_events_never_carry_the_credentials_of_the_address() {
+    let server = TestServer::start(|_| Reply::body(200, "text/plain", vec![b'a'; 600 * 1024]));
+    let url = format!("http://user:pass@{}/big", server.address());
+    let events = std::sync::Arc::new(exec_ctx::Events::default());
+    let ctx = exec_ctx::ctx_with(CancelToken::new(), std::sync::Arc::clone(&events));
+    let args = exec_ctx::args(
+        COMMAND,
+        &[
+            ("url", exec_ctx::text(&url)),
+            ("max_size", Value::Size(Size::from_bytes(1 << 20))),
+        ],
+    );
+    exec_ctx::run(&HttpRequest, &args, &ctx).unwrap();
+    let seen = events.0.lock().unwrap();
+    let messages: Vec<String> = seen
+        .iter()
+        .filter_map(|event| match event {
+            Event::Progress(progress) => progress.message.clone(),
+            _ => None,
+        })
+        .collect();
+    assert!(!messages.is_empty());
+    assert!(
+        messages
+            .iter()
+            .all(|message| !message.contains("pass") && !message.contains("user")),
+        "{messages:?}"
+    );
 }
 
 #[test]

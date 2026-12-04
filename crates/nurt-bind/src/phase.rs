@@ -6,7 +6,7 @@
 // Responsibility:   Effect kinds, execution phases, waiting and the rule of one effect.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect kinds, execution phases, waiting and the rule of one effect.
@@ -31,8 +31,9 @@ use crate::literal::duration_ms;
 use crate::signature::Bound;
 
 /// Commands admitted after the effect stage, on the records it produced.
-pub(crate) const AFTER_STAGES: [&str; 9] = [
-    "assert", "filter", "select", "first", "last", "skip", "count", "sort", "group",
+pub(crate) const AFTER_STAGES: [&str; 12] = [
+    "assert", "filter", "select", "first", "last", "skip", "count", "sort", "group", "lines",
+    "parse", "split",
 ];
 
 /// Command that checks the effect and rolls it back on failure.

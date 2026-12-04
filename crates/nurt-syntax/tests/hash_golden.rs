@@ -6,7 +6,7 @@
 // Responsibility:   Recorded tree hashes of the golden files.
 // Dependencies:     hash_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recorded tree hashes of the golden files.
@@ -107,6 +107,11 @@ fn hash_index_lists_every_language_golden_tree() {
 
 #[test]
 fn every_recorded_hash_has_the_canonical_form() {
+    // With NURT_BLESS the other tests of this file rewrite the hash files at
+    // the same time, so a file can be read while it is empty.
+    if bless() {
+        return;
+    }
     for tree in all_trees() {
         let Some(hash) = recorded(&tree) else {
             continue;

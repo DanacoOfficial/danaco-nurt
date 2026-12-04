@@ -6,7 +6,7 @@
 // Responsibility:   Detection of indentation, quoting, separators and line endings.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of indentation, quoting, separators and line endings.
@@ -370,8 +370,9 @@ fn detect_indent(text: &[u8]) -> Option<Indent> {
     let mut spaces = 0usize;
     let mut previous = 0usize;
     for line in text.split(|byte| *byte == b'\n') {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
         let blanks = leading_blanks(line);
-        if blanks.len() == line.len() || line == b"\r" {
+        if blanks.len() == line.len() {
             continue;
         }
         let width: usize = blanks
@@ -395,6 +396,17 @@ fn detect_indent(text: &[u8]) -> Option<Indent> {
         .into_iter()
         .max_by_key(|(step, count)| (*count, std::cmp::Reverse(*step)))
         .map(|(step, _)| Indent::Spaces(step))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_of_blanks_before_a_crlf_does_not_set_the_indentation_unit() {
+        let text = b"a:\r\n  b: 1\r\n        \r\n  c: 2\r\n";
+        assert_eq!(StyleProbe::new(text).indent_unit(), Some(Indent::Spaces(2)));
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

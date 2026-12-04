@@ -6,7 +6,7 @@
 // Responsibility:   The list of error codes is the same in the code, in the specification and in every published schema.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests assert through `unwrap`, `expect` and `panic!`.
@@ -224,9 +224,24 @@ fn mentioned_codes(text: &str) -> Vec<String> {
     codes
 }
 
+/// Codes outside the engine that the documentation names: the errors of the
+/// PowerShell personality (`nurt_ps_runtime::error`) and of the login shell
+/// (`nurt_cli::shell::compat::PENDING`).
+const CODES_OUTSIDE_THE_ENGINE: [&str; 8] = [
+    "E_DOTNET_UNAVAILABLE",
+    "E_BINARY_MODULE",
+    "E_ADD_TYPE_UNSUPPORTED",
+    "E_PSRP_UNSUPPORTED",
+    "E_PLATFORM",
+    "E_NOT_IMPLEMENTED",
+    "E_COM_UNSUPPORTED",
+    "E_SHCOMPAT_PENDING",
+];
+
 #[test]
 fn documentation_uses_known_codes() {
-    let known: BTreeSet<&str> = all_codes().into_iter().collect();
+    let mut known: BTreeSet<&str> = all_codes().into_iter().collect();
+    known.extend(CODES_OUTSIDE_THE_ENGINE);
     let mut files = Vec::new();
     markdown_files(&root().join("spec"), &mut files);
     markdown_files(&root().join("docs"), &mut files);

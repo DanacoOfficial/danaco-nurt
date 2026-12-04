@@ -6,7 +6,7 @@
 # Responsibility:   Script test_reference.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the execution of reference and defective solutions."""
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -143,6 +144,14 @@ class BashTests(unittest.TestCase):
         outcomes = verify_task(counted, "bash", TIMEOUT)
         self.assertEqual(labels(outcomes), [])
         self.assertEqual(outcomes[0].verdict["failures"] if outcomes[0].verdict else None, [])
+
+    def test_leftovers_are_stopped_when_a_probe_fails(self) -> None:
+        failure = subprocess.TimeoutExpired("probe", 1)
+        with mock.patch.object(reference, "collect_probes", side_effect=failure):
+            with mock.patch.object(reference, "stop_leftovers") as stop:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    reference.execute(sort_task(), "bash", "true\n", TIMEOUT)
+        stop.assert_called_once()
 
     def test_time_limit_stops_the_solution(self) -> None:
         slow = sort_task(reference_bash="sleep 30\n")

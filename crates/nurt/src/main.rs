@@ -6,7 +6,7 @@
 // Responsibility:   Entry point of the `nurt` executable, built by the `cli` feature.
 // Dependencies:     nurt_cli
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry point of the `nurt` executable, built by the `cli` feature.
@@ -16,7 +16,7 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    nurt_cli::main_with_args(std::env::args_os().skip(1))
+    nurt_cli::main_with_program(std::env::args_os())
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

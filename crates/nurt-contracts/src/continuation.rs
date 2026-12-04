@@ -6,7 +6,7 @@
 // Responsibility:   Continuation of shortened results.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Continuation of shortened results.
@@ -312,6 +312,22 @@ pub trait ResumeRunner: Send + Sync {
     ///
     /// Fails with the error of the program.
     fn resume(&self, program: &str, resume: ResumeOverride) -> Result<ResumedPart>;
+}
+
+/// Runs the text that `eval` was given as a program that only reads;
+/// supplied by the engine.
+pub trait EvalRunner: Send + Sync {
+    /// Runs `program` and returns its records. The program is parsed, bound
+    /// and planned as any other program, so it has the same checks and the
+    /// same limits. A program that changes the world, and a program that
+    /// calls `eval`, is refused. A relative path of the program is resolved
+    /// against `base`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with the error of the program, or with `E_ARG` for a program
+    /// that `eval` does not run.
+    fn eval(&self, program: &str, base: Option<&str>) -> Result<Vec<Record>>;
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

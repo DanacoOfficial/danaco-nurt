@@ -6,7 +6,7 @@
 // Responsibility:   RPM repository metadata of dnf and zypper (`repodata/repomd.xml`).
 // Dependencies:     quick_xml
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! RPM repository metadata of dnf and zypper (`repodata/repomd.xml`).
@@ -178,9 +178,20 @@ fn read_primary<R: std::io::BufRead>(
             Event::GeneralRef(reference) => {
                 if let (Some(package), Some(target)) = (package.as_mut(), text) {
                     let name: &str = reference.as_ref();
-                    if let Some(character) = predefined_entity(name) {
+                    let character = reference
+                        .resolve_char_ref()
+                        .ok()
+                        .flatten()
+                        .or_else(|| predefined_entity(name));
+                    if let Some(character) = character {
                         field(package, target).push(character);
                     }
+                }
+            }
+            Event::CData(data) => {
+                if let (Some(package), Some(target)) = (package.as_mut(), text) {
+                    let content = data.xml10_content();
+                    field(package, target).push_str(&content);
                 }
             }
             Event::End(element) => match element.name().as_ref() {
@@ -287,6 +298,18 @@ fn emit(package: Package, source: &str, sink: EntrySink<'_>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn summary_keeps_character_references_and_cdata() {
+        let primary = "<metadata><package type=\"rpm\"><name>tool</name><arch>x86_64</arch>\
+            <version epoch=\"0\" ver=\"1\" rel=\"2\"/>\
+            <summary>Tom&#39;s &#x26; &amp; <![CDATA[<raw>]]></summary></package></metadata>";
+        let mut found = Vec::new();
+        let mut sink = |entry: IndexEntry| found.push(entry);
+        read_primary(primary.as_bytes(), "repo", &mut sink).expect("primary");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].description.as_deref(), Some("Tom's & & <raw>"));
+    }
 
     #[test]
     fn strip_hash_removes_only_hexadecimal_suffix() {

@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of the PowerShell translation that the corpus does not show.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of the PowerShell translation that the corpus does not show:
@@ -435,6 +435,57 @@ fn let_bindings_carry_record_types_between_calls() -> Outcome {
     ))?;
     assert_eq!(second.text(), "@p |> filter name ~ /^ssh/i");
     assert!(second.bindings.is_empty());
+    Ok(())
+}
+
+#[test]
+fn environment_exit_becomes_exit_with_the_code() -> Outcome {
+    let translation = live("[Environment]::Exit(3)")?;
+    assert_eq!(translation.text(), "exit 3");
+    assert_eq!(translation.rules[0].rule, "P22");
+    assert!(detect("[Environment]::Exit(0)"));
+    let failure = error("[Environment]::Exit(300)", &TranslateContext::default())?;
+    assert_eq!(failure.problem.as_deref(), Some("exit_code"));
+    Ok(())
+}
+
+#[test]
+fn a_priority_class_becomes_renice_of_the_result() -> Outcome {
+    let names = vec!["p".to_owned()];
+    let context = TranslateContext {
+        lets: &names,
+        ..TranslateContext::default()
+    };
+    for (class, mapped) in [
+        ("High", "high"),
+        ("Idle", "low"),
+        ("BelowNormal", "low"),
+        ("Normal", "normal"),
+        ("AboveNormal", "high"),
+    ] {
+        let input = format!("$p.PriorityClass = '{class}'");
+        let translation = translate_with(&input, &context).ok_or("no translation")??;
+        assert_eq!(translation.text(), format!("@p |> renice {mapped}"));
+        assert_eq!(translation.rules[0].rule, "P22");
+    }
+    let other = error("$p.Responding = 'x'", &context)?;
+    assert_eq!(other.problem.as_deref(), Some("member_assignment"));
+    let unknown = error("$p.PriorityClass = 'Fast'", &context)?;
+    assert_eq!(unknown.problem.as_deref(), Some("priority_class"));
+    let missing = error("$q.PriorityClass = 'High'", &context)?;
+    assert_eq!(missing.problem.as_deref(), Some("unknown_variable"));
+    Ok(())
+}
+
+#[test]
+fn a_piped_stop_process_stops_the_processes_before_it() -> Outcome {
+    let translation = live("Get-Process -Name nginx | Stop-Process")?;
+    assert_eq!(translation.text(), "processes name: \"nginx\"\n|> stop");
+    let forced = live("Get-Process -Name nginx | Stop-Process -Force")?;
+    assert_eq!(
+        forced.text(),
+        "processes name: \"nginx\"\n|> stop signal: kill"
+    );
     Ok(())
 }
 

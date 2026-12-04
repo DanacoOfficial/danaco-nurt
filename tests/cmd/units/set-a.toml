@@ -1,0 +1,1108 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/units/set-a.toml
+# Responsibility:   Case table of the expression evaluator of the command set /a.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Every case has an id, an expression `expr`, optional initial variables `vars`
+# (name to text), the expected value `result` or the expected message `error`,
+# and the expected assignments `assigned` (name to value; absent means none).
+# Variable names are compared without regard to case. The expected values are
+# written by hand from the known behavior of cmd.exe of Windows 11 and are
+# replaced by recorded values when the reference recording is available.
+
+[[case]]
+id = "add-basic"
+expr = "1+2"
+result = 3
+
+[[case]]
+id = "sub-negative-result"
+expr = "7-10"
+result = -3
+
+[[case]]
+id = "mul-basic"
+expr = "6*7"
+result = 42
+
+[[case]]
+id = "div-truncates"
+expr = "7/2"
+result = 3
+
+[[case]]
+id = "div-negative-dividend"
+expr = "-7/2"
+result = -3
+
+[[case]]
+id = "div-negative-divisor"
+expr = "7/-2"
+result = -3
+
+[[case]]
+id = "rem-basic"
+expr = "7%3"
+result = 1
+
+[[case]]
+id = "rem-negative-dividend"
+expr = "-7%3"
+result = -1
+
+[[case]]
+id = "rem-negative-divisor"
+expr = "7%-3"
+result = 1
+
+[[case]]
+id = "rem-both-negative"
+expr = "-7%-3"
+result = -1
+
+[[case]]
+id = "priority-mul-over-add"
+expr = "2+3*4"
+result = 14
+
+[[case]]
+id = "priority-parentheses"
+expr = "(2+3)*4"
+result = 20
+
+[[case]]
+id = "left-assoc-sub"
+expr = "10-3-2"
+result = 5
+
+[[case]]
+id = "left-assoc-div"
+expr = "100/10/5"
+result = 2
+
+[[case]]
+id = "left-assoc-div-mul"
+expr = "10/3*3"
+result = 9
+
+[[case]]
+id = "left-assoc-rem-mul"
+expr = "10%3*3"
+result = 3
+
+[[case]]
+id = "left-assoc-mul-rem"
+expr = "2*3%4"
+result = 2
+
+[[case]]
+id = "left-assoc-sub-chain"
+expr = "1-2-3-4"
+result = -8
+
+[[case]]
+id = "mixed-operators"
+expr = "1+2*3-4/2+5%3"
+result = 7
+
+[[case]]
+id = "two-products"
+expr = "2*3+4*5"
+result = 26
+
+[[case]]
+id = "spaces-around"
+expr = " 1 + 2 "
+result = 3
+
+[[case]]
+id = "tabs-between"
+expr = "1\t+\t2"
+result = 3
+
+[[case]]
+id = "no-spaces-mixed"
+expr = "1+2*3-4"
+result = 3
+
+[[case]]
+id = "quoted-expression"
+expr = "\"1+2\""
+result = 3
+
+[[case]]
+id = "nested-parentheses"
+expr = "((1+2)*(3+4))"
+result = 21
+
+[[case]]
+id = "deep-parentheses"
+expr = "(((5)))"
+result = 5
+
+[[case]]
+id = "parentheses-product"
+expr = "2*(3+4)*5"
+result = 70
+
+[[case]]
+id = "parentheses-two-groups"
+expr = "((2))*((3))"
+result = 6
+
+[[case]]
+id = "parentheses-nested-sub"
+expr = "100-(20-(5-1))"
+result = 84
+
+[[case]]
+id = "unary-minus"
+expr = "-5"
+result = -5
+
+[[case]]
+id = "unary-minus-twice"
+expr = "--5"
+result = 5
+
+[[case]]
+id = "unary-minus-three-times"
+expr = "-(-(-3))"
+result = -3
+
+[[case]]
+id = "unary-minus-zero"
+expr = "-0"
+result = 0
+
+[[case]]
+id = "unary-minus-group"
+expr = "-(3+4)"
+result = -7
+
+[[case]]
+id = "unary-plus"
+expr = "+5"
+result = 5
+
+[[case]]
+id = "binary-then-unary-minus"
+expr = "5--3"
+result = 8
+
+[[case]]
+id = "binary-then-unary-plus"
+expr = "5++3"
+result = 8
+
+[[case]]
+id = "add-negative"
+expr = "5+-3"
+result = 2
+
+[[case]]
+id = "mul-negative"
+expr = "3*-4"
+result = -12
+
+[[case]]
+id = "not-zero"
+expr = "!0"
+result = 1
+
+[[case]]
+id = "not-nonzero"
+expr = "!5"
+result = 0
+
+[[case]]
+id = "not-twice"
+expr = "!!7"
+result = 1
+
+[[case]]
+id = "not-negative"
+expr = "!-1"
+result = 0
+
+[[case]]
+id = "not-group"
+expr = "!(1-1)"
+result = 1
+
+[[case]]
+id = "not-binds-tighter-than-add"
+expr = "!0+!0"
+result = 2
+
+[[case]]
+id = "complement-zero"
+expr = "~0"
+result = -1
+
+[[case]]
+id = "complement-five"
+expr = "~5"
+result = -6
+
+[[case]]
+id = "complement-negative"
+expr = "~-1"
+result = 0
+
+[[case]]
+id = "minus-complement"
+expr = "-~5"
+result = 6
+
+[[case]]
+id = "complement-twice"
+expr = "~~5"
+result = 5
+
+[[case]]
+id = "complement-hex"
+expr = "~0xFF"
+result = -256
+
+[[case]]
+id = "shift-left"
+expr = "1<<4"
+result = 16
+
+[[case]]
+id = "shift-right"
+expr = "256>>4"
+result = 16
+
+[[case]]
+id = "shift-right-negative-is-arithmetic"
+expr = "-16>>2"
+result = -4
+
+[[case]]
+id = "shift-left-into-sign"
+expr = "1<<31"
+result = -2147483648
+
+[[case]]
+id = "shift-right-sign-fill"
+expr = "-1>>31"
+result = -1
+
+[[case]]
+id = "shift-count-32-wraps"
+expr = "1<<32"
+result = 1
+
+[[case]]
+id = "shift-right-count-33-wraps"
+expr = "8>>33"
+result = 4
+
+[[case]]
+id = "shift-left-assoc"
+expr = "1<<1<<1"
+result = 4
+
+[[case]]
+id = "shift-right-assoc"
+expr = "64>>1>>1"
+result = 16
+
+[[case]]
+id = "shift-below-add"
+expr = "1+1<<2"
+result = 8
+
+[[case]]
+id = "shift-above-and"
+expr = "1<<2&7"
+result = 4
+
+[[case]]
+id = "bit-and"
+expr = "12&10"
+result = 8
+
+[[case]]
+id = "bit-xor"
+expr = "12^10"
+result = 6
+
+[[case]]
+id = "bit-or"
+expr = "12|10"
+result = 14
+
+[[case]]
+id = "priority-and-xor-or"
+expr = "1|2^3&4"
+result = 3
+
+[[case]]
+id = "priority-xor-over-or"
+expr = "6^3|8"
+result = 13
+
+[[case]]
+id = "priority-and-over-xor"
+expr = "7^3&1"
+result = 6
+
+[[case]]
+id = "priority-and-over-or-left"
+expr = "5&3|8"
+result = 9
+
+[[case]]
+id = "priority-and-over-or-right"
+expr = "5|3&2"
+result = 7
+
+[[case]]
+id = "priority-and-before-xor-right"
+expr = "6&3^1"
+result = 3
+
+[[case]]
+id = "xor-chain"
+expr = "1^1^1"
+result = 1
+
+[[case]]
+id = "hex-lower"
+expr = "0x10"
+result = 16
+
+[[case]]
+id = "hex-upper-prefix"
+expr = "0XfF"
+result = 255
+
+[[case]]
+id = "hex-all-ones-wraps-to-minus-one"
+expr = "0xFFFFFFFF"
+result = -1
+
+[[case]]
+id = "hex-sign-bit"
+expr = "0x80000000"
+result = -2147483648
+
+[[case]]
+id = "hex-largest-positive"
+expr = "0x7FFFFFFF"
+result = 2147483647
+
+[[case]]
+id = "hex-mask"
+expr = "255&0xF0"
+result = 240
+
+[[case]]
+id = "hex-xor"
+expr = "0xFF^0x0F"
+result = 240
+
+[[case]]
+id = "octal-ten"
+expr = "010"
+result = 8
+
+[[case]]
+id = "octal-seventeen"
+expr = "017"
+result = 15
+
+[[case]]
+id = "octal-zero-zero"
+expr = "00"
+result = 0
+
+[[case]]
+id = "octal-377"
+expr = "0377"
+result = 255
+
+[[case]]
+id = "octal-all-ones-wraps-to-minus-one"
+expr = "037777777777"
+result = -1
+
+[[case]]
+id = "radix-mix"
+expr = "0x10+010+10"
+result = 34
+
+[[case]]
+id = "decimal-largest"
+expr = "2147483647"
+result = 2147483647
+
+[[case]]
+id = "decimal-zero"
+expr = "0"
+result = 0
+
+[[case]]
+id = "wrap-add-overflow"
+expr = "2147483647+1"
+result = -2147483648
+
+[[case]]
+id = "wrap-sub-underflow"
+expr = "-2147483647-2"
+result = 2147483647
+
+[[case]]
+id = "wrap-mul-to-zero"
+expr = "65536*65536"
+result = 0
+
+[[case]]
+id = "wrap-mul-to-minus-two"
+expr = "2147483647*2"
+result = -2
+
+[[case]]
+id = "wrap-mul-large"
+expr = "100000*100000"
+result = 1410065408
+
+[[case]]
+id = "smallest-value-by-subtraction"
+expr = "-2147483647-1"
+result = -2147483648
+
+[[case]]
+id = "negate-smallest-value"
+expr = "-(-2147483647-1)"
+result = -2147483648
+
+[[case]]
+id = "invalid-decimal-over-range"
+expr = "2147483648"
+error = "Invalid number.  Numeric constants are either decimal (17), hexadecimal (0x11), or octal (021)."
+
+[[case]]
+id = "invalid-decimal-far-over-range"
+expr = "99999999999"
+error = "Invalid number.  Numeric constants are either decimal (17), hexadecimal (0x11), or octal (021)."
+
+[[case]]
+id = "invalid-octal-digit-eight"
+expr = "08"
+error = "Invalid number.  Numeric constants are either decimal (17), hexadecimal (0x11), or octal (021)."
+
+[[case]]
+id = "invalid-octal-digit-nine"
+expr = "09"
+error = "Invalid number.  Numeric constants are either decimal (17), hexadecimal (0x11), or octal (021)."
+
+[[case]]
+id = "invalid-octal-digit-eight-inside"
+expr = "018"
+error = "Invalid number.  Numeric constants are either decimal (17), hexadecimal (0x11), or octal (021)."
+
+[[case]]
+id = "invalid-octal-over-range"
+expr = "040000000000"
+error = "Invalid number.  Numeric constants are either decimal (17), hexadecimal (0x11), or octal (021)."
+
+[[case]]
+id = "invalid-hex-no-digits"
+expr = "0x"
+error = "Invalid number.  Numeric constants are either decimal (17), hexadecimal (0x11), or octal (021)."
+
+[[case]]
+id = "invalid-hex-bad-digit"
+expr = "0xG"
+error = "Invalid number.  Numeric constants are either decimal (17), hexadecimal (0x11), or octal (021)."
+
+[[case]]
+id = "invalid-hex-over-range"
+expr = "0x100000000"
+error = "Invalid number.  Numeric constants are either decimal (17), hexadecimal (0x11), or octal (021)."
+
+[[case]]
+id = "invalid-digits-then-letters"
+expr = "12abc"
+error = "Invalid number.  Numeric constants are either decimal (17), hexadecimal (0x11), or octal (021)."
+
+[[case]]
+id = "invalid-number-in-sum"
+expr = "1+08"
+error = "Invalid number.  Numeric constants are either decimal (17), hexadecimal (0x11), or octal (021)."
+
+[[case]]
+id = "divide-by-zero"
+expr = "1/0"
+error = "Divide by zero error."
+
+[[case]]
+id = "remainder-by-zero"
+expr = "1%0"
+error = "Divide by zero error."
+
+[[case]]
+id = "divide-zero-by-zero"
+expr = "0/0"
+error = "Divide by zero error."
+
+[[case]]
+id = "remainder-zero-by-zero"
+expr = "0%0"
+error = "Divide by zero error."
+
+[[case]]
+id = "divide-by-undefined-variable"
+expr = "5/x"
+error = "Divide by zero error."
+
+[[case]]
+id = "divide-by-empty-difference"
+expr = "10/(5-5)"
+error = "Divide by zero error."
+
+[[case]]
+id = "divide-by-parenthesized-zero"
+expr = "1/(0)"
+error = "Divide by zero error."
+
+[[case]]
+id = "divide-zero-numerator"
+expr = "0/5"
+result = 0
+
+[[case]]
+id = "divide-by-zero-in-assignment"
+expr = "a=1/0"
+error = "Divide by zero error."
+
+[[case]]
+id = "missing-operand-empty"
+expr = ""
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-blank"
+expr = "   "
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-trailing-plus"
+expr = "1+"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-trailing-minus"
+expr = "5-"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-leading-mul"
+expr = "*2"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-double-mul"
+expr = "2**3"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-lone-not"
+expr = "!"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-lone-complement"
+expr = "~"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-lone-minus"
+expr = "-"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-lone-comma"
+expr = ","
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-trailing-comma"
+expr = "1,"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-leading-comma"
+expr = ",1"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-assignment-without-value"
+expr = "x="
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-assignment-without-name"
+expr = "=5"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-compound-without-value"
+expr = "x+="
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-empty-parentheses"
+expr = "()"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-inside-parentheses"
+expr = "(1+)"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operand-lone-less-than"
+expr = "<2"
+error = "Missing operand."
+
+[[case]]
+id = "missing-operator-two-numbers"
+expr = "1 2"
+error = "Missing operator."
+
+[[case]]
+id = "missing-operator-number-group"
+expr = "1(2)"
+error = "Missing operator."
+
+[[case]]
+id = "missing-operator-group-number"
+expr = "(1)2"
+error = "Missing operator."
+
+[[case]]
+id = "missing-operator-two-groups"
+expr = "(1)(2)"
+error = "Missing operator."
+
+[[case]]
+id = "missing-operator-inside-parentheses"
+expr = "(1 2)"
+error = "Missing operator."
+
+[[case]]
+id = "missing-operator-name-number"
+expr = "x 5"
+error = "Missing operator."
+
+[[case]]
+id = "missing-operator-postfix-not"
+expr = "1!"
+error = "Missing operator."
+
+[[case]]
+id = "missing-operator-less-than"
+expr = "1<2"
+error = "Missing operator."
+
+[[case]]
+id = "missing-operator-greater-than"
+expr = "3>1"
+error = "Missing operator."
+
+[[case]]
+id = "unbalanced-open-only"
+expr = "(1"
+error = "Unbalanced parenthesis."
+
+[[case]]
+id = "unbalanced-close-only"
+expr = "1)"
+error = "Unbalanced parenthesis."
+
+[[case]]
+id = "unbalanced-lone-close"
+expr = ")"
+error = "Unbalanced parenthesis."
+
+[[case]]
+id = "unbalanced-extra-close"
+expr = "(1))"
+error = "Unbalanced parenthesis."
+
+[[case]]
+id = "unbalanced-two-open-one-close"
+expr = "((1)"
+error = "Unbalanced parenthesis."
+
+[[case]]
+id = "unbalanced-open-after-operator"
+expr = "1+(2"
+error = "Unbalanced parenthesis."
+
+[[case]]
+id = "unbalanced-open-in-sum"
+expr = "(1+2"
+error = "Unbalanced parenthesis."
+
+[[case]]
+id = "variable-undefined-is-zero"
+expr = "x"
+result = 0
+
+[[case]]
+id = "variable-number"
+expr = "x"
+vars = { x = "5" }
+result = 5
+
+[[case]]
+id = "variable-sum"
+expr = "x+y"
+vars = { x = "3", y = "4" }
+result = 7
+
+[[case]]
+id = "variable-text-is-zero"
+expr = "x"
+vars = { x = "abc" }
+result = 0
+
+[[case]]
+id = "variable-leading-number"
+expr = "x"
+vars = { x = "12abc" }
+result = 12
+
+[[case]]
+id = "variable-hex-text"
+expr = "x"
+vars = { x = "0x1F" }
+result = 31
+
+[[case]]
+id = "variable-octal-text"
+expr = "x"
+vars = { x = "010" }
+result = 8
+
+[[case]]
+id = "variable-octal-text-with-eight"
+expr = "x"
+vars = { x = "08" }
+result = 0
+
+[[case]]
+id = "variable-negative-text"
+expr = "x"
+vars = { x = "-5" }
+result = -5
+
+[[case]]
+id = "variable-leading-spaces"
+expr = "x"
+vars = { x = "  7" }
+result = 7
+
+[[case]]
+id = "variable-empty-text"
+expr = "x"
+vars = { x = "" }
+result = 0
+
+[[case]]
+id = "variable-fraction-text"
+expr = "x"
+vars = { x = "3.9" }
+result = 3
+
+[[case]]
+id = "variable-over-range-text"
+expr = "x"
+vars = { x = "99999999999" }
+result = 2147483647
+
+[[case]]
+id = "variable-name-case-insensitive"
+expr = "TOTAL+1"
+vars = { Total = "9" }
+result = 10
+
+[[case]]
+id = "variable-name-mixed-case-product"
+expr = "abc*abc"
+vars = { Abc = "2" }
+result = 4
+
+[[case]]
+id = "variable-negated"
+expr = "-x"
+vars = { x = "4" }
+result = -4
+
+[[case]]
+id = "variable-not-undefined"
+expr = "!x"
+result = 1
+
+[[case]]
+id = "variable-complement-zero"
+expr = "~x"
+vars = { x = "0" }
+result = -1
+
+[[case]]
+id = "variable-shift-count"
+expr = "1<<n"
+vars = { n = "10" }
+result = 1024
+
+[[case]]
+id = "assign-number"
+expr = "a=5"
+result = 5
+assigned = { a = 5 }
+
+[[case]]
+id = "assign-expression"
+expr = "a=2+3*4"
+result = 14
+assigned = { a = 14 }
+
+[[case]]
+id = "assign-parenthesized"
+expr = "a=(1+2)*3"
+result = 9
+assigned = { a = 9 }
+
+[[case]]
+id = "assign-negative"
+expr = "a=-5"
+result = -5
+assigned = { a = -5 }
+
+[[case]]
+id = "assign-not"
+expr = "a=!0"
+result = 1
+assigned = { a = 1 }
+
+[[case]]
+id = "assign-undefined-variable"
+expr = "a=b"
+result = 0
+assigned = { a = 0 }
+
+[[case]]
+id = "assign-self-undefined"
+expr = "x=x"
+result = 0
+assigned = { x = 0 }
+
+[[case]]
+id = "assign-from-variable"
+expr = "y=x*2"
+vars = { x = "5" }
+result = 10
+assigned = { y = 10 }
+
+[[case]]
+id = "assign-increment"
+expr = "x=x+1"
+vars = { x = "1" }
+result = 2
+assigned = { x = 2 }
+
+[[case]]
+id = "assign-name-with-digit"
+expr = "a1=5"
+result = 5
+assigned = { a1 = 5 }
+
+[[case]]
+id = "assign-name-with-underscore"
+expr = "my_var=3"
+result = 3
+assigned = { my_var = 3 }
+
+[[case]]
+id = "assign-quoted"
+expr = "\"a=5\""
+result = 5
+assigned = { a = 5 }
+
+[[case]]
+id = "assign-quoted-expression"
+expr = "\"a=(1+2)*3\""
+result = 9
+assigned = { a = 9 }
+
+[[case]]
+id = "assign-chain-two"
+expr = "a=b=3"
+result = 3
+assigned = { a = 3, b = 3 }
+
+[[case]]
+id = "assign-chain-three"
+expr = "a=b=c=1"
+result = 1
+assigned = { a = 1, b = 1, c = 1 }
+
+[[case]]
+id = "assign-inside-expression"
+expr = "1+(a=2)"
+result = 3
+assigned = { a = 2 }
+
+[[case]]
+id = "comma-two-assignments"
+expr = "a=1,b=2"
+result = 2
+assigned = { a = 1, b = 2 }
+
+[[case]]
+id = "comma-uses-earlier-assignment"
+expr = "a=3,b=a*2"
+result = 6
+assigned = { a = 3, b = 6 }
+
+[[case]]
+id = "comma-plain-values"
+expr = "1,2,3"
+result = 3
+
+[[case]]
+id = "comma-inside-parentheses"
+expr = "(a=1,2)"
+result = 2
+assigned = { a = 1 }
+
+[[case]]
+id = "comma-group-then-add"
+expr = "(1,2)+3"
+result = 5
+
+[[case]]
+id = "comma-error-keeps-first-assignment"
+expr = "a=1,b=1/0"
+error = "Divide by zero error."
+assigned = { a = 1 }
+
+[[case]]
+id = "compound-add"
+expr = "x+=3"
+vars = { x = "4" }
+result = 7
+assigned = { x = 7 }
+
+[[case]]
+id = "compound-sub"
+expr = "x-=3"
+vars = { x = "10" }
+result = 7
+assigned = { x = 7 }
+
+[[case]]
+id = "compound-mul"
+expr = "x*=3"
+vars = { x = "4" }
+result = 12
+assigned = { x = 12 }
+
+[[case]]
+id = "compound-div"
+expr = "x/=2"
+vars = { x = "9" }
+result = 4
+assigned = { x = 4 }
+
+[[case]]
+id = "compound-rem"
+expr = "x%=4"
+vars = { x = "10" }
+result = 2
+assigned = { x = 2 }
+
+[[case]]
+id = "compound-and"
+expr = "x&=6"
+vars = { x = "12" }
+result = 4
+assigned = { x = 4 }
+
+[[case]]
+id = "compound-xor"
+expr = "x^=5"
+vars = { x = "12" }
+result = 9
+assigned = { x = 9 }
+
+[[case]]
+id = "compound-or"
+expr = "x|=3"
+vars = { x = "8" }
+result = 11
+assigned = { x = 11 }
+
+[[case]]
+id = "compound-shift-left"
+expr = "x<<=2"
+vars = { x = "3" }
+result = 12
+assigned = { x = 12 }
+
+[[case]]
+id = "compound-shift-right"
+expr = "x>>=1"
+vars = { x = "9" }
+result = 4
+assigned = { x = 4 }
+
+[[case]]
+id = "compound-on-undefined-variable"
+expr = "x+=5"
+result = 5
+assigned = { x = 5 }
+
+[[case]]
+id = "compound-divide-by-zero"
+expr = "x/=0"
+vars = { x = "5" }
+error = "Divide by zero error."
+
+[[case]]
+id = "compound-chain"
+expr = "x+=y+=2"
+vars = { x = "1", y = "10" }
+result = 13
+assigned = { x = 13, y = 12 }
+
+[[case]]
+id = "compound-wraps"
+expr = "x+=1"
+vars = { x = "2147483647" }
+result = -2147483648
+assigned = { x = -2147483648 }
+
+[[case]]
+id = "compound-with-expression"
+expr = "x*=2+3"
+vars = { x = "4" }
+result = 20
+assigned = { x = 20 }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

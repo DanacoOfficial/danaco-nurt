@@ -6,7 +6,7 @@
 // Responsibility:   WMI queries through COM.
 // Dependencies:     nurt_contracts, windows
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! WMI queries through COM.
@@ -18,6 +18,7 @@
 //! pointers are released before the apartment is left.
 
 use std::ffi::c_void;
+use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::CimObject;
@@ -29,7 +30,8 @@ use windows::Win32::System::Com::{
     RPC_C_AUTHN_LEVEL_CALL, RPC_C_AUTHN_LEVEL_DEFAULT, RPC_C_IMP_LEVEL_IMPERSONATE, SAFEARRAY,
 };
 use windows::Win32::System::Ole::{
-    SafeArrayGetDim, SafeArrayGetElement, SafeArrayGetLBound, SafeArrayGetUBound,
+    SafeArrayCreateVector, SafeArrayGetDim, SafeArrayGetElement, SafeArrayGetLBound,
+    SafeArrayGetUBound, SafeArrayPutElement,
 };
 use windows::Win32::System::Variant::{
     VARENUM, VARIANT, VT_ARRAY, VT_BOOL, VT_BSTR, VT_DISPATCH, VT_I1, VT_I2, VT_I4, VT_I8, VT_INT,
@@ -59,6 +61,23 @@ const RPC_C_AUTHZ_NONE: u32 = 0;
 
 /// Query language name passed to `IWbemServices::ExecQuery`.
 const QUERY_LANGUAGE: &str = "WQL";
+
+/// `ReturnValue` of a method that started a job and returned its path in the
+/// output parameter `Job`.
+const JOB_STARTED: i64 = 4096;
+
+/// Name of the output parameter that holds the path of the job.
+const JOB_PARAMETER: &str = "Job";
+
+/// `JobState` of a job that completed.
+const JOB_COMPLETED: u64 = 7;
+
+/// `JobState` values of a job that ended without success: terminated, killed,
+/// exception and service.
+const JOB_FAILED: [u64; 4] = [8, 9, 10, 11];
+
+/// Time between two readings of the state of a job.
+const JOB_POLL: Duration = Duration::from_millis(100);
 
 /// Most elements read from one array property; a larger array ends the query
 /// with `E_LIMIT` instead of exhausting memory.
@@ -535,7 +554,7 @@ pub(super) fn invoke(
     let mut called = Vec::with_capacity(targets.len());
     for target in targets {
         ctx.checkpoint()?;
-        called.push(call(&services, &target, query, invocation)?);
+        called.push(call(&services, &target, query, invocation, ctx)?);
     }
     Ok(called)
 }
@@ -563,6 +582,7 @@ fn call(
     target: &str,
     query: &CimQuery,
     invocation: &Invocation,
+    ctx: &ExecCtx,
 ) -> Result<Called> {
     let input = input_parameters(services, query, invocation)?;
     let path = BSTR::from(target);
@@ -583,7 +603,7 @@ fn call(
         )
     }
     .map_err(|error| wmi_error(&error, query))?;
-    let return_value = match output
+    let mut return_value = match output
         .as_ref()
         .map(|object| get(object, "ReturnValue", 0))
         .transpose()?
@@ -592,10 +612,130 @@ fn call(
         Some((RawValue::Unsigned(value), _)) => i64::try_from(value).ok(),
         _ => None,
     };
+    let outputs: Vec<(String, String)> = match output.as_ref() {
+        Some(object) => all_properties(object, MAX_DEPTH)?
+            .into_iter()
+            .filter_map(|property| match property.value {
+                RawValue::Text(text) => Some((property.name, text)),
+                _ => None,
+            })
+            .collect(),
+        None => Vec::new(),
+    };
+    if return_value == Some(JOB_STARTED)
+        && let Some((_, job)) = outputs.iter().find(|(name, _)| name == JOB_PARAMETER)
+    {
+        wait_for_job(services, job, query, ctx)?;
+        return_value = Some(0);
+    }
     Ok(Called {
         target: target.to_owned(),
         return_value,
+        outputs,
     })
+}
+
+/// The object at `path`.
+fn object_at(services: &IWbemServices, path: &str, query: &CimQuery) -> Result<IWbemClassObject> {
+    let path = BSTR::from(path);
+    let mut object: Option<IWbemClassObject> = None;
+    // SAFETY: `path` is a valid `BSTR` that outlives the call and `object` is
+    // valid for writes.
+    unsafe {
+        services.GetObject(
+            &path,
+            WBEM_GENERIC_FLAG_TYPE(0),
+            None::<&IWbemContext>,
+            Some(&raw mut object),
+            None,
+        )
+    }
+    .map_err(|error| wmi_error(&error, query))?;
+    object.ok_or_else(|| {
+        Error::new(
+            ErrorCode::NotFound,
+            format!("WMI returned no object at `{path}`"),
+        )
+    })
+}
+
+/// Waits until the job at `path` completes.
+///
+/// # Errors
+///
+/// `E_STAGE_FAILED` with the description of the job when it ends without
+/// success, and `E_CANCELLED` or `E_TIMEOUT` from the execution context.
+fn wait_for_job(
+    services: &IWbemServices,
+    path: &str,
+    query: &CimQuery,
+    ctx: &ExecCtx,
+) -> Result<()> {
+    loop {
+        ctx.checkpoint()?;
+        let job = object_at(services, path, query)?;
+        let state = match get(&job, "JobState", 0)?.0 {
+            RawValue::Unsigned(value) => value,
+            RawValue::Signed(value) => u64::try_from(value).unwrap_or(0),
+            _ => 0,
+        };
+        if state == JOB_COMPLETED {
+            return Ok(());
+        }
+        if JOB_FAILED.contains(&state) {
+            let description = text_property(&job, "ErrorDescription")?.unwrap_or_default();
+            let code = match get(&job, "ErrorCode", 0)?.0 {
+                RawValue::Unsigned(value) => i64::try_from(value).unwrap_or(0),
+                RawValue::Signed(value) => value,
+                _ => 0,
+            };
+            return Err(Error::new(
+                ErrorCode::StageFailed,
+                format!(
+                    "the job ended in state {state} with error {code}: {}",
+                    description.trim()
+                ),
+            )
+            .with_detail("job_state", serde_json::Value::from(state))
+            .with_detail("error_code", serde_json::Value::from(code)));
+        }
+        ctx.sleep(JOB_POLL)?;
+    }
+}
+
+/// The variant of an array of texts: `VT_ARRAY | VT_BSTR`.
+fn text_list_variant(items: &[String]) -> Result<VARIANT> {
+    let count = u32::try_from(items.len())
+        .map_err(|_| Error::new(ErrorCode::Limit, "an array parameter has too many items"))?;
+    // SAFETY: creates a one-dimensional array of `count` strings with the
+    // lower bound 0; a null result is handled below.
+    let array = unsafe { SafeArrayCreateVector(VT_BSTR, 0, count) };
+    if array.is_null() {
+        return Err(Error::new(
+            ErrorCode::Io,
+            "SafeArrayCreateVector could not allocate the array",
+        ));
+    }
+    let mut variant = VARIANT::default();
+    // SAFETY: the variant is empty, so the tag and the array pointer are
+    // written together; from here the variant owns the array and releases it
+    // when it is dropped.
+    unsafe {
+        let inner = &mut *variant.Anonymous.Anonymous;
+        inner.vt = VARENUM(VT_ARRAY.0 | VT_BSTR.0);
+        inner.Anonymous.parray = array;
+    }
+    for (index, item) in items.iter().enumerate() {
+        let position = i32::try_from(index)
+            .map_err(|_| Error::new(ErrorCode::Limit, "an array parameter has too many items"))?;
+        let text = BSTR::from(item.as_str());
+        // SAFETY: `array` is a live one-dimensional array of strings, the
+        // index is inside its bounds and `text` is a valid `BSTR`; the call
+        // copies the string.
+        unsafe { SafeArrayPutElement(array, &raw const position, text.as_ptr().cast::<c_void>()) }
+            .map_err(|error| com_error("SafeArrayPutElement", &error))?;
+    }
+    Ok(variant)
 }
 
 fn input_parameters(
@@ -661,6 +801,7 @@ fn input_parameters(
                 Ok(small) => VARIANT::from(small),
                 Err(_) => VARIANT::from(*number),
             },
+            Argument::TextList(items) => text_list_variant(items)?,
         };
         // SAFETY: `wide` is a null-terminated UTF-16 string and `value` a
         // valid variant; both outlive the call and `Put` copies the value.

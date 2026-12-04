@@ -1,0 +1,53 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/cases/strip_quotes.toml
+# Responsibility:   Cases of the quote processing after /C and /K (spec/cmd.md section 2.2).
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+table = "strip_quotes"
+target = 40
+source = "hand-written"
+windows_build = ""
+
+[[case]]
+id = "sq-001"
+input = "\"app dir\\run.exe\" /x"
+s_flag = false
+files = ["app dir\\run.exe"]
+expected = "\"app dir\\run.exe\" /x"
+
+[[case]]
+id = "sq-002"
+input = "\"echo a\""
+s_flag = false
+expected = "echo a"
+
+[[case]]
+id = "sq-003"
+input = "\"app dir\\run.exe\" /x"
+s_flag = true
+files = ["app dir\\run.exe"]
+expected = "app dir\\run.exe /x"
+
+[[case]]
+id = "sq-004"
+input = "echo a"
+s_flag = false
+expected = "echo a"
+
+[[case]]
+id = "sq-005"
+input = "\"echo a\" \"b\""
+s_flag = false
+expected = "echo a\" \"b"
+
+[[case]]
+id = "sq-006"
+input = "\"echo a\""
+s_flag = true
+expected = "echo a"

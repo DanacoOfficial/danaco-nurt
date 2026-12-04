@@ -1,0 +1,122 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/ps/t3-sources.toml
+# Responsibility:   Lists the projects of layer T3 of the PowerShell corpus.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Format
+#
+# Every project is a table in the array "project":
+#
+#   name       short name; the directory below t3/ for the recordings.
+#   repository address of the project.
+#   tag        tag or commit that is downloaded; "" until it is fixed.
+#   license    SPDX identifier reported by the repository on the date in
+#              "checked".
+#   confirmed  true when the license reported by the repository allows the
+#              use; false when it must be confirmed before the project is
+#              enabled in continuous integration.
+#   checked    date of the check.
+#   paths      directories of the project that hold the scripts.
+#
+# Projects are downloaded in continuous integration and are never copied into
+# the repository. A project with confirmed = false is not downloaded.
+
+[[project]]
+name = "psake"
+repository = "https://github.com/psake/psake"
+tag = ""
+license = "MIT"
+confirmed = true
+checked = "2026-12-03"
+paths = ["src"]
+
+[[project]]
+name = "invoke-build"
+repository = "https://github.com/nightroman/Invoke-Build"
+tag = ""
+license = "Apache-2.0"
+confirmed = true
+checked = "2026-12-03"
+paths = ["."]
+
+[[project]]
+name = "posh-git"
+repository = "https://github.com/dahlbyk/posh-git"
+tag = ""
+license = "MIT"
+confirmed = true
+checked = "2026-12-03"
+paths = ["src"]
+
+[[project]]
+name = "plaster"
+repository = "https://github.com/PowerShellOrg/Plaster"
+tag = ""
+license = "MIT"
+confirmed = true
+checked = "2026-12-03"
+paths = ["src"]
+
+[[project]]
+name = "platyps"
+repository = "https://github.com/PowerShell/platyPS"
+tag = ""
+license = "MIT"
+confirmed = true
+checked = "2026-12-03"
+paths = ["src"]
+
+[[project]]
+name = "psdepend"
+repository = "https://github.com/RamblingCookieMonster/PSDepend"
+tag = ""
+license = "MIT"
+confirmed = true
+checked = "2026-12-03"
+paths = ["PSDepend"]
+
+[[project]]
+name = "carbon"
+repository = "https://github.com/webmd-health-services/Carbon"
+tag = ""
+license = "Apache-2.0"
+confirmed = true
+checked = "2026-12-03"
+paths = ["Carbon"]
+
+[[project]]
+name = "chocolatey"
+repository = "https://github.com/chocolatey/choco"
+tag = ""
+license = "NOASSERTION"
+confirmed = false
+checked = "2026-12-03"
+paths = ["src/chocolatey.resources/helpers"]
+
+[[project]]
+name = "pester"
+repository = "https://github.com/pester/Pester"
+tag = ""
+license = "NOASSERTION"
+confirmed = false
+checked = "2026-12-03"
+paths = ["src"]
+
+[[project]]
+name = "nurt"
+repository = "https://github.com/DanacoOfficial/danaco-nurt"
+tag = ""
+license = "Apache-2.0"
+confirmed = true
+checked = "2026-12-03"
+paths = ["tools", "packaging", "integrations"]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

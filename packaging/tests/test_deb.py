@@ -6,7 +6,7 @@
 # Responsibility:   Script test_deb.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of packaging/deb/build-deb.sh and packaging/apt-repo/mkrepo.py."""
@@ -103,6 +103,37 @@ class DebBuildTest(unittest.TestCase):
             "./usr/share/doc/nurt/changelog.gz",
         ):
             self.assertIn(expected, listing)
+
+    def test_command_package_lists_the_shell_in_etc_shells(self):
+        nurt = next(p for p in self.build() if p.name.startswith("nurt_"))
+        control = self.root / "control-nurt"
+        subprocess.run(["dpkg-deb", "--control", str(nurt), str(control)], check=True)
+        postinst = (control / "postinst").read_text(encoding="utf-8")
+        postrm = (control / "postrm").read_text(encoding="utf-8")
+        self.assertIn("/usr/bin/nurt", postinst)
+        self.assertIn("add-shell", postinst)
+        self.assertIn("remove-shell", postrm)
+        self.assertTrue((control / "postinst").stat().st_mode & 0o111)
+        self.assertTrue((control / "postrm").stat().st_mode & 0o111)
+
+    def test_command_package_holds_the_interpreter_names_in_a_private_directory(self):
+        nurt = next(p for p in self.build() if p.name.startswith("nurt_"))
+        listing = self.contents(nurt)
+        self.assertIn("./usr/lib/nurt/nurt-compat", listing)
+        for name in ("sh", "bash", "pwsh", "powershell", "node", "npm", "npx"):
+            self.assertIn(f"./usr/lib/nurt/compat/bin/{name} -> /usr/bin/nurt", listing)
+        for path in ("./usr/bin/sh", "./usr/bin/bash", "./usr/bin/node", "./bin/sh"):
+            self.assertNotIn(path, listing)
+
+    def test_maintainer_scripts_register_and_unregister_the_names(self):
+        nurt = next(p for p in self.build() if p.name.startswith("nurt_"))
+        control = self.root / "control-compat"
+        subprocess.run(["dpkg-deb", "--control", str(nurt), str(control)], check=True)
+        postinst = (control / "postinst").read_text(encoding="utf-8")
+        prerm = (control / "prerm").read_text(encoding="utf-8")
+        self.assertIn("/usr/lib/nurt/nurt-compat register", postinst)
+        self.assertIn("/usr/lib/nurt/nurt-compat unregister", prerm)
+        self.assertTrue((control / "prerm").stat().st_mode & 0o111)
 
     def test_library_packages_use_multiarch_directories(self):
         packages = {p.name.split("_")[0]: p for p in self.build(arch="arm64")}

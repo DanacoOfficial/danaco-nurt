@@ -6,7 +6,7 @@
 // Responsibility:   The `jobs` command: state, output and result of background jobs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `jobs` command: state, output and result of background jobs.
@@ -23,7 +23,7 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 
 use super::args::{count, duration, flag, pattern, word};
 use crate::iface::{Components, DedupeMode, OutputView, ShowMode};
-use crate::jobs::{JobStore, Until, duration_value};
+use crate::jobs::{DISOWNED_SESSION, JobStore, Until, duration_value};
 
 /// The `jobs` command.
 pub(crate) struct Jobs {
@@ -55,6 +55,8 @@ impl StageImpl for Jobs {
 
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         view(args)?;
+        let selection = selection(args)?;
+        reject_list_with_view(args, &selection)?;
         state_filter(args)?;
         flag(args, "all_sessions")?;
         let until = until(args)?;
@@ -81,7 +83,13 @@ impl ReadStage for Jobs {
         let store = JobStore::open(ctx, &self.components)?;
         let session = session_scope(args, ctx)?;
         let own = ctx.options().session.as_deref();
-        let Some(id) = word(args, "id")? else {
+        let selection = selection(args)?;
+        reject_list_with_view(args, &selection)?;
+        let single = match &selection {
+            Selection::One(id) => Some(id.as_str()),
+            Selection::All | Selection::Many(_) => None,
+        };
+        let Some(id) = single else {
             let wanted = state_filter(args)?;
             let until = until(args)?;
             check_wait_condition(args, until)?;
@@ -90,6 +98,7 @@ impl ReadStage for Jobs {
                 .into_iter()
                 .filter(|job| in_scope(session.as_deref(), job.session.as_deref()))
                 .collect();
+            let jobs = restrict(jobs, &selection)?;
             let max_wait = ctx.config().run.max_wait.as_std();
             let Some((until, requested)) = condition(args, until, max_wait)? else {
                 let records: Vec<Record> = jobs
@@ -155,6 +164,90 @@ impl ReadStage for Jobs {
     }
 }
 
+/// Jobs named by the parameter `id`: none, one identifier or a list of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Selection {
+    /// `id` is not given: every job of the scope.
+    All,
+    /// `id` names one job.
+    One(String),
+    /// `id` is a list: only these jobs, all of which must exist.
+    Many(Vec<String>),
+}
+
+/// Reads the parameter `id`, which is a text or a list of text.
+fn selection(args: &BoundArgs) -> Result<Selection> {
+    match args.value("id") {
+        None | Some(Value::Null) => Ok(Selection::All),
+        Some(Value::Enum(text) | Value::Text(text)) => Ok(Selection::One(text.clone())),
+        Some(Value::List(items)) => {
+            let mut ids = Vec::with_capacity(items.len());
+            for item in items {
+                match item {
+                    Value::Enum(text) | Value::Text(text) => ids.push(text.clone()),
+                    other => {
+                        return Err(Error::new(
+                            ErrorCode::Type,
+                            format!(
+                                "`jobs` expects text for each identifier of `id`, not {}",
+                                other.type_name()
+                            ),
+                        ));
+                    }
+                }
+            }
+            if ids.is_empty() {
+                return Err(Error::new(
+                    ErrorCode::InvalidValue,
+                    "`jobs` needs at least one identifier in the list `id`",
+                ));
+            }
+            Ok(Selection::Many(ids))
+        }
+        Some(other) => Err(Error::new(
+            ErrorCode::Type,
+            format!(
+                "`jobs` expects text or a list of text for `id`, not {}",
+                other.type_name()
+            ),
+        )),
+    }
+}
+
+/// A list of identifiers returns the records of those jobs, so the views of
+/// one job do not apply to it.
+fn reject_list_with_view(args: &BoundArgs, selection: &Selection) -> Result<()> {
+    if matches!(selection, Selection::Many(_)) && view(args)? != View::Status {
+        return Err(Error::new(
+            ErrorCode::InvalidValue,
+            "`view` of output or result reads one job; give one identifier in `id`, or remove `view`",
+        )
+        .with_fix("jobs \"j1\" view: result"));
+    }
+    Ok(())
+}
+
+/// Keeps the jobs named by a list in `id`; a name that is not among `jobs`
+/// fails the call.
+fn restrict(jobs: Vec<Job>, selection: &Selection) -> Result<Vec<Job>> {
+    let Selection::Many(ids) = selection else {
+        return Ok(jobs);
+    };
+    if let Some(unknown) = ids.iter().find(|id| !jobs.iter().any(|job| &job.id == *id)) {
+        return Err(Error::new(
+            ErrorCode::UnknownJob,
+            format!(
+                "job `{unknown}` is unknown or belongs to another session; pass `all_sessions: true` to include the jobs of other sessions"
+            ),
+        )
+        .with_found(unknown.as_str()));
+    }
+    Ok(jobs
+        .into_iter()
+        .filter(|job| ids.contains(&job.id))
+        .collect())
+}
+
 /// Waiting condition of a call without `id`: `None` for a plain list.
 ///
 /// A positive `wait` without `until` waits for one job to end; `until`
@@ -186,6 +279,7 @@ fn wait_header(
     let word = match until {
         Until::AnyFinished => "any_finished",
         Until::AllFinished => "all_finished",
+        Until::AnyFailed => "any_failed",
         Until::Output => "output",
     };
     // A job whose output matched can still run, so the jobs of the result are
@@ -232,10 +326,11 @@ fn until(args: &BoundArgs) -> Result<Option<Until>> {
         None => Ok(None),
         Some("any_finished") => Ok(Some(Until::AnyFinished)),
         Some("all_finished") => Ok(Some(Until::AllFinished)),
+        Some("any_failed") => Ok(Some(Until::AnyFailed)),
         Some("output") => Ok(Some(Until::Output)),
         Some(other) => Err(Error::new(
             ErrorCode::InvalidValue,
-            "`jobs` accepts `any_finished`, `all_finished` or `output` for `until`",
+            "`jobs` accepts `any_finished`, `all_finished`, `any_failed` or `output` for `until`",
         )
         .with_found(other)),
     }
@@ -264,7 +359,9 @@ fn check_wait_condition(args: &BoundArgs, until: Option<Until>) -> Result<()> {
 /// The output files of a job that another session started are not named:
 /// a report of the session `own` points only to the files of its own jobs.
 fn job_record(mut job: Job, own: Option<&str>) -> Record {
-    if own.is_some_and(|session| job.session.as_deref() != Some(session)) {
+    if own.is_some_and(|session| {
+        job.session.as_deref() != Some(session) && job.session.as_deref() != Some(DISOWNED_SESSION)
+    }) {
         job.output_file = None;
         job.stdout_file = None;
         job.stderr_file = None;
@@ -288,9 +385,10 @@ fn session_scope(args: &BoundArgs, ctx: &ExecCtx) -> Result<Option<String>> {
     Ok(ctx.options().session.clone())
 }
 
-/// Whether a job started by `owner` is shown in the session `scope`.
+/// Whether a job started by `owner` is shown in the session `scope`. A job
+/// detached with `disown` belongs to every session.
 fn in_scope(scope: Option<&str>, owner: Option<&str>) -> bool {
-    scope.is_none_or(|session| owner == Some(session))
+    scope.is_none_or(|session| owner == Some(session) || owner == Some(DISOWNED_SESSION))
 }
 
 /// Error for a job of another session: it is not shown without
@@ -460,6 +558,55 @@ mod tests {
         assert_eq!(descriptor.command, "jobs");
         assert!(descriptor.source);
         assert_eq!(descriptor.input, InputKinds::None);
+    }
+
+    fn texts(items: &[&str]) -> Value {
+        Value::List(
+            items
+                .iter()
+                .map(|item| Value::Text((*item).to_owned()))
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn the_selection_is_all_one_job_or_a_list_of_jobs() {
+        assert_eq!(selection(&bound(Vec::new())).unwrap(), Selection::All);
+        assert_eq!(
+            selection(&bound(vec![("id", Value::Text("j3".to_owned()))])).unwrap(),
+            Selection::One("j3".to_owned())
+        );
+        assert_eq!(
+            selection(&bound(vec![("id", texts(&["j1", "j2"]))])).unwrap(),
+            Selection::Many(vec!["j1".to_owned(), "j2".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_bad_selection_is_refused() {
+        let empty = selection(&bound(vec![("id", texts(&[]))])).unwrap_err();
+        assert_eq!(empty.code(), ErrorCode::InvalidValue);
+        let number = selection(&bound(vec![("id", Value::Int(3))])).unwrap_err();
+        assert_eq!(number.code(), ErrorCode::Type);
+        let element =
+            selection(&bound(vec![("id", Value::List(vec![Value::Int(1)]))])).unwrap_err();
+        assert_eq!(element.code(), ErrorCode::Type);
+    }
+
+    #[test]
+    fn a_list_of_jobs_has_no_output_or_result_view() {
+        let many = Selection::Many(vec!["j1".to_owned()]);
+        let output = bound(vec![("view", word("output"))]);
+        let error = reject_list_with_view(&output, &many).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert!(reject_list_with_view(&bound(Vec::new()), &many).is_ok());
+        assert!(reject_list_with_view(&output, &Selection::One("j1".to_owned())).is_ok());
+    }
+
+    #[test]
+    fn the_until_condition_accepts_any_failed() {
+        let args = bound(vec![("until", word("any_failed"))]);
+        assert_eq!(until(&args).unwrap(), Some(Until::AnyFailed));
     }
 }
 

@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::model::semantics
-// Responsibility:   Meaning of a name that several members of one map or element share.
+// Responsibility:   Rules of formats for resolving key paths and comparing values.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::value::Value;

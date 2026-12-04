@@ -1,0 +1,36 @@
+#!/bin/sh
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           packaging/deb/shell-postrm
+# Responsibility:   Removes the shells of the package nurt-shell from /etc/shells.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Removes the lines that shell-postinst added when the package is removed or
+# purged. An upgrade keeps them.
+
+set -e
+
+case $1 in
+    remove | purge)
+        for shell in /bin/sh /bin/bash /bin/rbash /usr/bin/sh /usr/bin/bash /usr/bin/rbash; do
+            if command -v remove-shell >/dev/null 2>&1; then
+                remove-shell "$shell"
+            elif [ -f /etc/shells ]; then
+                grep -vx "$shell" /etc/shells >/etc/shells.nurt-new || true
+                cat /etc/shells.nurt-new >/etc/shells
+                rm -f /etc/shells.nurt-new
+            fi
+        done
+        ;;
+esac
+
+exit 0
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

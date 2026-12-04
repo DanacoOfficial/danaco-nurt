@@ -6,7 +6,7 @@
 // Responsibility:   `create`: files, directories, links and junctions, and entries with a unique name in a temporary directory.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `create`: files, directories, links and junctions, and entries with a
@@ -147,7 +147,6 @@ impl EffectStage for Create {
     }
 }
 
-/// Kind of the new entry.
 /// Adds the elevated form of the call to a privilege error of a device node,
 /// which only an administrator can create; the routing of `privilege` is the
 /// engine's.
@@ -160,6 +159,7 @@ fn elevation_hint(error: Error, args: &BoundArgs) -> Error {
     error.with_next_step("repeat the call with `privilege: elevated`: a device node needs the rights of an administrator")
 }
 
+/// Kind of the new entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     File,

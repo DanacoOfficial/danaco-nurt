@@ -6,7 +6,7 @@
 // Responsibility:   Registry of the coverage cases: every case is one test function, tied to the rows of the coverage table it exercises.
 // Dependencies:     Rows, Variant
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry of the coverage cases: every case is one test function, tied to
@@ -211,6 +211,8 @@ coverage_cases! {
     hash_changes_nothing => Table(&[("hash", None)]), Plain, procedure::round_trip;
     convert_is_undone_and_redone => Table(&[("convert", None)]), Plain, procedure::round_trip;
     evaluate_changes_nothing => Table(&[("evaluate", None)]), Plain, procedure::round_trip;
+    eval_changes_nothing => Table(&[("eval", None)]), Plain, procedure::round_trip;
+    ask_changes_nothing => Table(&[("ask", None)]), Plain, procedure::round_trip;
     group_changes_nothing => Table(&[("group", None)]), Plain, procedure::round_trip;
     summarize_changes_nothing => Table(&[("summarize", None)]), Plain, procedure::round_trip;
     distinct_changes_nothing => Table(&[("distinct", None)]), Plain, procedure::round_trip;
@@ -327,9 +329,15 @@ coverage_cases! {
     disks_changes_nothing => Table(&[("disks", None)]), Plain, procedure::round_trip;
     host_changes_nothing => Table(&[("host", None)]), Plain, procedure::round_trip;
     environment_changes_nothing => Table(&[("environment", None)]), Plain, procedure::round_trip;
+    environment_set_is_undone_and_redone => Table(&[("environment.set", None)]), Plain, procedure::round_trip;
+    environment_unset_is_undone_and_redone => Table(&[("environment.unset", None)]), Plain, procedure::round_trip;
     open_files_changes_nothing => Table(&[("open_files", None)]), Plain, procedure::round_trip;
     accounts_changes_nothing => Table(&[("accounts", None)]), Plain, procedure::round_trip;
     sleep_changes_nothing => Table(&[("sleep", None)]), Plain, procedure::round_trip;
+    signals_changes_nothing => Table(&[("signals", None)]), Plain, procedure::round_trip;
+    limits_changes_nothing => Table(&[("limits", None)]), Plain, procedure::round_trip;
+    stdin_changes_nothing => Table(&[("stdin", None)]), Plain, procedure::round_trip;
+    watch_changes_nothing => Table(&[("watch", None)]), Plain, procedure::round_trip;
     suspend_is_marked_irreversible => Table(&[("suspend", None)]), Plain, procedure::round_trip;
     resume_is_marked_irreversible => Table(&[("resume", None)]), Plain, procedure::round_trip;
     logs_changes_nothing => Table(&[("logs", None)]), Plain, procedure::round_trip;
@@ -354,6 +362,8 @@ coverage_cases! {
     network_ping_changes_nothing => Table(&[("network.ping", None)]), Plain, procedure::round_trip;
     network_resolve_changes_nothing => Table(&[("network.resolve", None)]), Plain, procedure::round_trip;
     network_interfaces_changes_nothing => Table(&[("network.interfaces", None)]), Plain, procedure::round_trip;
+    http_serve_is_marked_irreversible => Table(&[("http.serve", None)]), Plain, procedure::round_trip;
+    ws_connect_is_marked_irreversible => Table(&[("ws.connect", None)]), Plain, procedure::round_trip;
     schedule_create_is_undone_and_redone => Table(&[("schedule.create", None)]), Plain, procedure::round_trip;
     schedule_create_run_now_is_undone_and_redone => Table(&[("schedule.create", Some("run_now"))]), Plain, procedure::round_trip;
     schedule_list_changes_nothing => Table(&[("schedule.list", None)]), Plain, procedure::round_trip;
@@ -420,6 +430,37 @@ coverage_cases! {
     power_cancel_is_marked_irreversible => Table(&[("power.cancel", None)]), Plain, procedure::round_trip;
     disks_partition_is_marked_irreversible => Table(&[("disks.partition", None)]), Plain, procedure::round_trip;
     disks_format_is_marked_irreversible => Table(&[("disks.format", None)]), Plain, procedure::round_trip;
+    directory_find_changes_nothing => Table(&[("directory.find", None)]), Plain, procedure::round_trip;
+    directory_create_is_undone_through_the_journal => Table(&[("directory.create", None)]), Plain, procedure::round_trip;
+    directory_modify_is_undone_through_the_journal => Table(&[("directory.modify", None)]), Plain, procedure::round_trip;
+    directory_remove_is_marked_irreversible => Table(&[("directory.remove", None)]), Plain, procedure::round_trip;
+    directory_member_is_undone_through_the_journal => Table(&[("directory.member", None)]), Plain, procedure::round_trip;
+    directory_password_is_marked_irreversible => Table(&[("directory.password", None)]), Plain, procedure::round_trip;
+    directory_account_is_undone_through_the_journal => Table(&[("directory.account", None)]), Plain, procedure::round_trip;
+    vm_list_changes_nothing => Table(&[("vm.list", None)]), Plain, procedure::round_trip;
+    vm_power_is_undone_through_the_journal => Table(&[("vm.power", None)]), Plain, procedure::round_trip;
+    vm_checkpoint_is_undone_through_the_journal => Table(&[("vm.checkpoint", None)]), Plain, procedure::round_trip;
+    vm_create_is_undone_through_the_journal => Table(&[("vm.create", None)]), Plain, procedure::round_trip;
+    vm_modify_is_undone_through_the_journal => Table(&[("vm.modify", None)]), Plain, procedure::round_trip;
+    vm_remove_is_marked_irreversible => Table(&[("vm.remove", None)]), Plain, procedure::round_trip;
+    iis_list_changes_nothing => Table(&[("iis.list", None)]), Plain, procedure::round_trip;
+    iis_site_is_undone_through_the_journal => Table(&[("iis.site", None)]), Plain, procedure::round_trip;
+    iis_pool_is_undone_through_the_journal => Table(&[("iis.pool", None)]), Plain, procedure::round_trip;
+    iis_binding_is_undone_through_the_journal => Table(&[("iis.binding", None)]), Plain, procedure::round_trip;
+    iis_app_is_undone_through_the_journal => Table(&[("iis.app", None)]), Plain, procedure::round_trip;
+    iis_state_is_undone_through_the_journal => Table(&[("iis.state", None)]), Plain, procedure::round_trip;
+    remote_run_is_marked_irreversible => Table(&[("remote.run", None)]), Plain, procedure::round_trip;
+    remote_exec_is_marked_irreversible => Table(&[("remote.exec", None)]), Plain, procedure::round_trip;
+    defender_status_changes_nothing => Table(&[("defender.status", None)]), Plain, procedure::round_trip;
+    defender_scan_is_marked_irreversible => Table(&[("defender.scan", None)]), Plain, procedure::round_trip;
+    defender_update_is_marked_irreversible => Table(&[("defender.update", None)]), Plain, procedure::round_trip;
+    defender_exclusion_is_undone_through_the_journal => Table(&[("defender.exclusion", None)]), Plain, procedure::round_trip;
+    net_tcp_is_marked_irreversible => Table(&[("net.tcp", None)]), Plain, procedure::round_trip;
+    net_udp_is_marked_irreversible => Table(&[("net.udp", None)]), Plain, procedure::round_trip;
+    signal_is_marked_irreversible => Table(&[("signal", None)]), Plain, procedure::round_trip;
+    renice_is_marked_irreversible => Table(&[("renice", None)]), Plain, procedure::round_trip;
+    disown_is_marked_irreversible => Table(&[("disown", None)]), Plain, procedure::round_trip;
+    exec_is_marked_irreversible => Table(&[("exec", None)]), Plain, procedure::round_trip;
     save_to_new_file_is_undone_and_redone => Common("save_to"), Plain, journal_rows::save_to_new_file_is_undone_and_redone;
     save_to_existing_file_is_undone_and_redone => Common("save_to"), Plain, journal_rows::save_to_existing_file_is_undone_and_redone;
     save_to_of_changing_command_joins_its_entry => Common("save_to"), Plain, journal_rows::save_to_of_changing_command_joins_its_entry;

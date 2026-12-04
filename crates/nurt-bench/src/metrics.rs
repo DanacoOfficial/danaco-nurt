@@ -6,7 +6,7 @@
 // Responsibility:   Measures of one run, derived from its log.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Measures of one run, derived from its log.
@@ -165,17 +165,22 @@ fn launched_word(segment: &str) -> Option<&str> {
 /// ```
 /// use nurt_bench::metrics::nurt_uses_script;
 ///
-/// assert!(nurt_uses_script(r#"run "python3" args: ["fix.py"]"#));
+/// assert!(nurt_uses_script(r#"run ["python3", "fix.py"] cwd: "/task""#));
 /// assert!(!nurt_uses_script(r#"replace "a" "b" in: ["run.py"]"#));
 /// ```
 #[must_use]
 pub fn nurt_uses_script(program: &str) -> bool {
     let tokens: Vec<&str> = words(program).collect();
-    tokens.windows(2).any(|pair| {
-        pair[0] == "run" && {
-            let name = word_name(pair[1]);
-            INTERPRETERS.contains(&name) || SHELLS.contains(&name)
-        }
+    tokens.iter().enumerate().any(|(index, token)| {
+        *token == "run"
+            && tokens[index + 1..]
+                .iter()
+                .copied()
+                .find(|word| *word != "[")
+                .is_some_and(|word| {
+                    let name = word_name(word);
+                    INTERPRETERS.contains(&name) || SHELLS.contains(&name)
+                })
     })
 }
 
@@ -376,7 +381,13 @@ mod tests {
         assert!(shell_uses_script("sudo perl -e 1"));
         assert!(shell_uses_script("ls | xargs -n1 python3 check.py"));
         assert!(shell_uses_script("cd src && nohup ruby run.rb"));
-        assert!(nurt_uses_script("run \"bash\" args: [\"-c\", \"ls\"]"));
+        assert!(nurt_uses_script(
+            "run [\"bash\", \"-c\", \"ls\"] cwd: \"/task\""
+        ));
+        assert!(nurt_uses_script("run [ \"python3\", \"fix.py\" ]"));
+        assert!(nurt_uses_script(
+            "find \".\" |> count\nrun [\"sh\", \"-c\", \"ls\"] cwd: \"/task\""
+        ));
     }
 
     #[test]
@@ -386,7 +397,10 @@ mod tests {
         assert!(!shell_uses_script("env FOO=1 ls python"));
         assert!(!shell_uses_script("sudo"));
         assert!(!shell_uses_script("xargs grep python"));
-        assert!(!nurt_uses_script("run \"cargo\" args: [\"test\"]"));
+        assert!(!nurt_uses_script(
+            "run [\"cargo\", \"test\"] cwd: \"/task\""
+        ));
+        assert!(!nurt_uses_script("run"));
     }
 
     #[test]

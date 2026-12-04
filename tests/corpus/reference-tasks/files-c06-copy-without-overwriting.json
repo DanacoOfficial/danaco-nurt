@@ -1,0 +1,13 @@
+{
+  "id": "files-c06-copy-without-overwriting",
+  "category": "files",
+  "description": "Copy without overwriting. Copy a directory and keep the files that already exist in the target.",
+  "expected": "/home/user/backup/photos",
+  "bash": [
+    "rsync -a --ignore-existing /home/user/photos/ /home/user/backup/photos/"
+  ],
+  "nurt": [
+    "copy \"/home/user/photos\" to: \"/home/user/backup/photos\" on_conflict: skip"
+  ],
+  "source": "docs/cookbook/files-and-directories.md: Copy without overwriting"
+}

@@ -6,7 +6,7 @@
 // Responsibility:   The `code.edit` stage: a change of a definition named by its symbol.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.edit` stage: a change of a definition named by its symbol.
@@ -1109,13 +1109,26 @@ fn leading_start(text: &str, byte: usize) -> usize {
     while start > 0 {
         let before = previous_line_start(text, start);
         let line = text[before..start].trim();
-        if line.starts_with("#[") || line.starts_with('@') || line.starts_with("///") {
+        if line.starts_with("#[") || is_decorator(line) || line.starts_with("///") {
             start = before;
         } else {
             break;
         }
     }
     start
+}
+
+/// Whether a line is a decorator or an annotation: `@name` or `@name(...)`.
+/// A line such as `@count = 0` of Ruby is not one.
+fn is_decorator(line: &str) -> bool {
+    let Some(rest) = line.strip_prefix('@') else {
+        return false;
+    };
+    let after = rest.trim_start_matches(|c: char| c.is_alphanumeric() || c == '_' || c == '.');
+    let name_length = rest.len() - after.len();
+    name_length > 0
+        && !rest.starts_with(|c: char| c.is_ascii_digit())
+        && (after.is_empty() || after.starts_with('('))
 }
 
 fn previous_line_start(text: &str, start: usize) -> usize {
@@ -1273,6 +1286,19 @@ mod tests {
             &text[leading_start(text, at)..],
             "#[test]\n/// doc\nfn b() {}\n"
         );
+    }
+
+    #[test]
+    fn a_statement_that_starts_with_an_at_sign_is_not_a_decorator() {
+        assert!(is_decorator("@property"));
+        assert!(is_decorator("@app.route(\"/\")"));
+        assert!(is_decorator("@Override"));
+        assert!(!is_decorator("@count = 0"));
+        assert!(!is_decorator("@@total"));
+        assert!(!is_decorator("@"));
+        let text = "@count = 0\ndef run; end\n";
+        let at = text.find("def").unwrap();
+        assert_eq!(&text[leading_start(text, at)..], "def run; end\n");
     }
 
     #[test]

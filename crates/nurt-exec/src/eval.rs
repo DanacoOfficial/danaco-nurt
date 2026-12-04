@@ -6,7 +6,7 @@
 // Responsibility:   Binding of bound arguments to the expression evaluator.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of bound arguments to the expression evaluator.
@@ -15,16 +15,18 @@ use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use nurt_contracts::bound::{BoundExpr, BoundMapEntry, BoundStage};
-use nurt_contracts::env::Clock;
+use nurt_contracts::env::{Clock, Host};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Follow, FsErrorKind};
 use nurt_contracts::stage::{ArgValue, BoundArgs, ExecCtx, ExprEvaluator};
 use nurt_contracts::value::{Fields, Record, Value};
-use nurt_types::{ClockEnv, Evaluator, RandomSource};
+use nurt_types::{ClockEnv, Evaluator, RandomSource, RunFacts};
+
+use crate::facts::ExecFacts;
 
 /// Functions whose value differs between calls with the same arguments; an
 /// argument that calls one is evaluated per record.
-const PER_RECORD_FUNCTIONS: [&str; 2] = ["random", "uuid"];
+const PER_RECORD_FUNCTIONS: [&str; 3] = ["random", "uuid", "elapsed"];
 
 /// Evaluator of the expressions of bound arguments over the evaluator of the
 /// language, with the named results of the execution.
@@ -64,6 +66,7 @@ pub struct ExprBinding {
     evaluator: Evaluator,
     random: RandomSource,
     names: RwLock<Arc<Fields>>,
+    facts: RwLock<Option<Arc<dyn RunFacts>>>,
 }
 
 impl ExprBinding {
@@ -84,7 +87,20 @@ impl ExprBinding {
             evaluator: Evaluator::new(),
             random,
             names: RwLock::new(Arc::new(Fields::new())),
+            facts: RwLock::new(None),
         }
+    }
+
+    /// Gives the expressions of the binding the facts about the running
+    /// program, which `pid()`, `parent_pid()`, `hostname()`, `elapsed()` and
+    /// `env(name)` read.
+    pub fn set_facts(&self, facts: Arc<dyn RunFacts>) {
+        *self.facts.write().unwrap_or_else(PoisonError::into_inner) = Some(facts);
+    }
+
+    /// Starts the facts of an execution that reads `host` and `clock`.
+    pub(crate) fn start_facts(&self, host: Arc<dyn Host>, clock: Arc<dyn Clock>) {
+        self.set_facts(Arc::new(ExecFacts::start(host, clock)));
     }
 
     /// A binding for another thread: the same names, its own random source.
@@ -92,7 +108,15 @@ impl ExprBinding {
     pub fn forked(&self) -> Self {
         let fork = Self::new();
         *fork.names.write().unwrap_or_else(PoisonError::into_inner) = self.names();
+        *fork.facts.write().unwrap_or_else(PoisonError::into_inner) = self.current_facts();
         fork
+    }
+
+    fn current_facts(&self) -> Option<Arc<dyn RunFacts>> {
+        self.facts
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// Named results defined so far, by name without `@`.
@@ -107,8 +131,6 @@ impl ExprBinding {
         self.names().get(name).cloned()
     }
 
-    /// Stores the snapshot of a named result; a later definition of the same
-    /// name replaces it.
     /// Replaces every name, returning the names that were defined: a
     /// function sees its parameters and nothing of its caller.
     pub fn replace_names(&self, names: Fields) -> Arc<Fields> {
@@ -122,7 +144,30 @@ impl ExprBinding {
         *self.names.write().unwrap_or_else(PoisonError::into_inner) = names;
     }
 
-    /// Defines a name for the value, replacing a name of the same spelling.
+    /// Ends a block: restores the names that were defined before it, with
+    /// the values they hold now, and drops the names the block defined.
+    ///
+    /// A `let` of a name that is already defined outside the block therefore
+    /// replaces that name for the rest of the program, which is what a
+    /// counter or a sum in a loop needs. `except` is a name that is
+    /// restored to its earlier value or dropped, such as the variable of an
+    /// `each`.
+    pub fn restore_scope(&self, outer: Arc<Fields>, except: Option<&str>) {
+        let mut current = self.names.write().unwrap_or_else(PoisonError::into_inner);
+        let mut restored = (*outer).clone();
+        for (name, value) in &mut restored {
+            if except == Some(name.as_str()) {
+                continue;
+            }
+            if let Some(now) = current.get(name.as_str()) {
+                *value = now.clone();
+            }
+        }
+        *current = Arc::new(restored);
+    }
+
+    /// Stores the snapshot of a named result; a later definition of the same
+    /// name replaces it.
     pub fn define(&self, name: impl Into<String>, value: Value) {
         let mut names = self.names.write().unwrap_or_else(PoisonError::into_inner);
         Arc::make_mut(&mut names).insert(name.into(), value);
@@ -141,7 +186,10 @@ impl ExprBinding {
         clock: &dyn Clock,
     ) -> Result<Value> {
         let names = self.names();
-        let env = ClockEnv::new(clock, &self.random).with_names(&names);
+        let facts = self.current_facts();
+        let env = ClockEnv::new(clock, &self.random)
+            .with_names(&names)
+            .with_facts(facts.as_deref());
         self.evaluator.eval(expr, record, &env)
     }
 
@@ -165,6 +213,15 @@ impl ExprBinding {
                 BoundExpr::Null => ArgValue::Absent,
                 BoundExpr::Sub { p } => ArgValue::Pipeline(p.clone()),
                 expr if is_per_record(expr) => ArgValue::Expr(expr.clone()),
+                // `evaluate @name` of a named result that holds one value is
+                // that value, as the operand of an operator is.
+                BoundExpr::Ref(reference)
+                    if stage.name == "evaluate" && reference.fields.is_empty() =>
+                {
+                    ArgValue::Value(nurt_types::single_value(
+                        self.evaluate(&arg.value, None, clock)?,
+                    ))
+                }
                 expr => ArgValue::Value(self.evaluate(expr, None, clock)?),
             };
             args.insert(arg.name.clone(), value, arg.default);
@@ -367,6 +424,8 @@ mod tests {
             args,
         };
         assert!(is_per_record(&call("uuid", Vec::new())));
+        assert!(is_per_record(&call("elapsed", Vec::new())));
+        assert!(!is_per_record(&call("pid", Vec::new())));
         assert!(is_per_record(&call("lower", vec![field("name")])));
         assert!(!is_per_record(&call(
             "lower",
@@ -426,6 +485,28 @@ mod tests {
         assert_eq!(args.get("label"), Some(&ArgValue::Absent));
         assert!(args.is_defaulted("label"));
         assert!(args.pipeline("check").is_some());
+    }
+
+    #[test]
+    fn the_facts_of_the_program_reach_the_expressions_and_the_forks() {
+        let binding = ExprBinding::with_seed(1);
+        let clock = VirtualClock::new();
+        let expr = BoundExpr::Call {
+            function: "hostname".to_owned(),
+            args: Vec::new(),
+        };
+        let without = binding.evaluate(&expr, None, &clock).err();
+        assert_eq!(
+            without.map(|error| error.code()),
+            Some(ErrorCode::Unsupported)
+        );
+        binding.set_facts(Arc::new(nurt_types::FixedFacts::new(9, "host-9")));
+        let expected = Value::Text("host-9".to_owned());
+        assert_eq!(binding.evaluate(&expr, None, &clock).unwrap(), expected);
+        assert_eq!(
+            binding.forked().evaluate(&expr, None, &clock).unwrap(),
+            expected
+        );
     }
 
     #[test]

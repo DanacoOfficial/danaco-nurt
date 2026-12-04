@@ -1,0 +1,238 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           catalog/hyperv.toml
+# Responsibility:   Configuration or catalog data of catalog/hyperv.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+format = "nurt-catalog/1"
+group = "hyperv"
+summary = "Hyper-V virtual machines, checkpoints, virtual hard disks and switches through WMI, without the PowerShell module."
+
+[[command]]
+name = "vm.list"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["cim_object"]
+summary = "List Hyper-V virtual machines, switches, checkpoints, memory, processors, disks and network adapters."
+os = ["windows"]
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+summary = "Name or wildcard pattern; for the kinds of a machine, the machine by name or GUID."
+
+[[command.param]]
+name = "kind"
+type = "enum(machine|switch|checkpoint|memory|processor|disk|adapter)"
+default = "machine"
+values = ["machine", "switch", "checkpoint", "memory", "processor", "disk", "adapter"]
+summary = "What to list."
+
+[[command.param]]
+name = "properties"
+type = "list<text>"
+summary = "Properties to return; the usual ones when omitted."
+
+[[command]]
+name = "vm.power"
+category = "change"
+reversibility = "reversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Start, stop, save, pause, resume or reset a virtual machine and wait for the new state."
+os = ["windows"]
+reversibility_note = "`undo` makes the opposite change: stop after start, start after stop or save, resume after pause. A reset discards the memory of the machine and cannot be undone; a saved state that a stop discards is lost."
+effects = [
+  { action = "reset", effect = "external", reversibility = "irreversible", note = "Applies when action is reset." },
+]
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name or GUID of the machine."
+
+[[command.param]]
+name = "action"
+type = "enum(start|stop|save|pause|resume|reset)"
+position = 2
+required = true
+values = ["start", "stop", "save", "pause", "resume", "reset"]
+summary = "The change of the power state."
+
+[[command.param]]
+name = "force"
+type = "bool"
+default = "false"
+summary = "Turn the machine off without asking the guest to shut down."
+
+[[command.param]]
+name = "wait"
+type = "duration"
+default = "2m"
+waits = true
+summary = "Time to wait for the machine to reach the new state."
+
+[[command]]
+name = "vm.checkpoint"
+category = "change"
+reversibility = "reversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Take, apply or remove a checkpoint of a virtual machine."
+os = ["windows"]
+reversibility_note = "`undo` removes a checkpoint that was taken. Applying a checkpoint discards the changes made since it was taken and removing one merges it into the disks; neither can be undone."
+effects = [
+  { action = "apply", effect = "external", reversibility = "irreversible", note = "Applies when action is apply." },
+  { action = "remove", effect = "external", reversibility = "irreversible", note = "Applies when action is remove." },
+]
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name or GUID of the machine."
+
+[[command.param]]
+name = "action"
+type = "enum(create|apply|remove)"
+default = "create"
+values = ["create", "apply", "remove"]
+summary = "Take a checkpoint, return the machine to one, or delete one."
+
+[[command.param]]
+name = "checkpoint"
+type = "text"
+position = 2
+summary = "Name or InstanceID of the checkpoint to apply or remove; the name of the new checkpoint for create."
+
+[[command]]
+name = "vm.create"
+category = "change"
+reversibility = "reversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Define a virtual machine or create a virtual hard disk."
+os = ["windows"]
+reversibility_note = "`undo` removes the machine that was defined, or the file of the disk that was created."
+
+[[command.param]]
+name = "kind"
+type = "enum(machine|disk)"
+position = 1
+required = true
+values = ["machine", "disk"]
+summary = "What to create."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 2
+summary = "Name of the new machine; required for a machine."
+
+[[command.param]]
+name = "generation"
+type = "int"
+default = "2"
+summary = "Generation of the machine: 1 or 2."
+
+[[command.param]]
+name = "memory"
+type = "size"
+summary = "Startup memory of the machine in whole mebibytes; 1gib when omitted."
+
+[[command.param]]
+name = "processors"
+type = "int"
+default = "1"
+summary = "Number of virtual processors."
+
+[[command.param]]
+name = "path"
+type = "text"
+summary = "Full path of the virtual hard disk, ending in .vhd or .vhdx; required for a disk."
+
+[[command.param]]
+name = "size"
+type = "size"
+summary = "Maximum size of the virtual hard disk; required for a disk."
+
+[[command.param]]
+name = "dynamic"
+type = "bool"
+default = "true"
+summary = "Create a dynamically expanding disk; a fixed disk when false."
+
+[[command]]
+name = "vm.modify"
+category = "change"
+reversibility = "reversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Change the name, the startup memory or the number of processors of a virtual machine."
+os = ["windows"]
+reversibility_note = "`undo` writes the previous name, memory and number of processors."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name or GUID of the machine."
+
+[[command.param]]
+name = "new_name"
+type = "text"
+summary = "New name of the machine."
+
+[[command.param]]
+name = "memory"
+type = "size"
+summary = "New startup memory in whole mebibytes."
+
+[[command.param]]
+name = "processors"
+type = "int"
+summary = "New number of virtual processors."
+
+[[command]]
+name = "vm.remove"
+category = "change"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Destroy the definition of a virtual machine; the files of its disks stay."
+os = ["windows"]
+reversibility_note = "Irreversible: the definition of the machine, its checkpoints and its settings are lost. The preview names the machine and its state; the virtual hard disks are not deleted."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name or GUID of the machine."
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -6,7 +6,7 @@
 // Responsibility:   Native administration commands: accounts, groups, mounts, kernel parameters and modules, power and disks.
 // Dependencies:     inverse, nurt_contracts, stage, tool
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native administration commands: accounts, groups, mounts, kernel
@@ -28,6 +28,13 @@
 //! the firewall, network and clock commands record `state` changes of the
 //! targets `firewall:<rule>`, `route:<destination>`, `dns:<interface>`,
 //! `clock:timezone` and `clock:ntp`, and [`undo`] derives their inverses.
+//!
+//! On Linux the kernel parameters, the mounts, the kernel modules, the routes,
+//! DNS, the time zone, network time, the clock and the power commands go
+//! through system calls, netlink and D-Bus first; the program
+//! of the system is the fallback, marked in the report with the note
+//! `native_fallback` (`fallback: program`). Accounts, groups, partitions, file
+//! systems, the firewall and the package managers use the programs.
 //!
 //! Every command reads the state it changes, plans the programs that change
 //! it, and reports the state before and after as the `before` and `after` of
@@ -53,19 +60,22 @@ mod tool;
 pub mod undo;
 
 mod accounts;
-mod args;
+pub(crate) mod args;
 mod disks;
 mod groups;
 mod inverse;
 mod kernel;
 mod mounts;
+mod native;
+#[cfg(test)]
+mod native_tests;
 mod power;
-mod stage;
-mod sys;
+pub(crate) mod stage;
+pub(crate) mod sys;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod testsys;
+pub(crate) mod testsys;
 
 pub use inverse::{Inverse, inverse};
 pub use stage::AdminCommand;

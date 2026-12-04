@@ -6,7 +6,7 @@
 // Responsibility:   Systemd units and lingering over D-Bus, without `systemctl` or `loginctl`.
 // Dependencies:     nurt_contracts, serde_json, zbus
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! systemd units and lingering over D-Bus, without `systemctl` or
@@ -353,15 +353,28 @@ fn manager_user_unit_dir(unit_path: &[String]) -> Option<PathBuf> {
 }
 
 /// `ExecStart=` value: the program quoted when needed, then `service run`.
+///
+/// systemd replaces `%` specifiers and `$` variables in the value, also inside
+/// quotes, so both are doubled; a line break is written as an escape so that
+/// the path cannot end the line.
 fn exec_start(executable: &Path) -> String {
-    let text = executable.display().to_string().replace('%', "%%");
+    let text = executable
+        .display()
+        .to_string()
+        .replace('%', "%%")
+        .replace('$', "$$");
     let plain = text
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "/._-+".contains(c));
     let program = if plain {
         text
     } else {
-        format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+        format!(
+            "\"{}\"",
+            text.replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace('\n', "\\n")
+        )
     };
     format!("{program} service run")
 }
@@ -372,7 +385,8 @@ fn environment_line(name: &str, value: &str) -> String {
     let assignment = format!("{name}={value}")
         .replace('\\', "\\\\")
         .replace('"', "\\\"")
-        .replace('%', "%%");
+        .replace('%', "%%")
+        .replace('\n', "\\n");
     format!("Environment=\"{assignment}\"\n")
 }
 
@@ -700,6 +714,14 @@ mod tests {
         assert_eq!(
             exec_start(Path::new("/opt/100%/nurt")),
             "\"/opt/100%%/nurt\" service run"
+        );
+        assert_eq!(
+            exec_start(Path::new("/opt/$bin/nurt")),
+            "\"/opt/$$bin/nurt\" service run"
+        );
+        assert_eq!(
+            exec_start(Path::new("/opt/a\nb/nurt")),
+            "\"/opt/a\\nb/nurt\" service run"
         );
     }
 

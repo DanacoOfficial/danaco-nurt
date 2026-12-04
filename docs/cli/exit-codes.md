@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Exit codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Exit codes
@@ -22,6 +22,8 @@ The exit code of `nurt` follows the status of the report of the program and the 
 | 4 | timeout | The program exceeded its time limit (`E_TIMEOUT`). | `NURT_E_TIMEOUT` |
 | 70 | internal | An internal error (`E_INTERNAL` or `E_INTERNAL_CORRECTION`). | `NURT_E_INTERNAL` |
 | 130 | cancelled | The program was cancelled (`E_CANCELLED`). | `NURT_E_CANCELLED` |
+
+A report of a program that ended with `exit N` takes the code `N` (0 to 255; the member `exit` of the report), and a report whose `exec` record has an exit code other than 0 takes that code when it carries no error (1 when the code does not fit the range 1 to 255), so that a script of the calling system sees the failure of the program that `nurt` ran. The cleanups of `on_exit` and `on_signal` run before the process ends and do not change the code.
 
 A report with the status `partial`, `rolled_back` or `failed` takes the code of its error; without an error the code is 1. A report with the status `ok`, `planned` or `running` that carries an error, for example `E_ASSERT` of a check that failed in stage 5a after the effect was applied, takes the code of that error too (1 for `E_ASSERT`), so that a script does not go on after it. A journal problem that does not interrupt the operation is not an error of the report (it is listed as `journal_error` in `irreversible`) and leaves the code 0. An engine that cannot be opened, for example because of an invalid configuration, takes the code of its error.
 

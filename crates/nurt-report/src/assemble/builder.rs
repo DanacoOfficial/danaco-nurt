@@ -6,7 +6,7 @@
 // Responsibility:   Builder of `nurt-report/1` reports.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Builder of `nurt-report/1` reports.
@@ -332,6 +332,20 @@ impl<'c> ReportBuilder<'c> {
             self.report.parts_total = Some(total);
         }
         self.report.parts = parts;
+        self
+    }
+
+    /// Sets the exit code of the process that an `exit` statement asked for.
+    #[must_use]
+    pub fn exit(mut self, code: u8) -> Self {
+        self.report.exit = Some(code);
+        self
+    }
+
+    /// Sets the lines of the trace of the execution.
+    #[must_use]
+    pub fn trace(mut self, lines: Vec<String>) -> Self {
+        self.report.trace = lines;
         self
     }
 

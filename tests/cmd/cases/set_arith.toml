@@ -1,0 +1,82 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/cases/set_arith.toml
+# Responsibility:   Cases of the arithmetic of set /a (spec/cmd.md section 4.3).
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+table = "set_arith"
+target = 150
+source = "hand-written"
+windows_build = ""
+
+[[case]]
+id = "ar-001"
+expr = "x=7*6"
+env_out = { x = "42" }
+
+[[case]]
+id = "ar-002"
+expr = "1/0"
+stderr = "Division by zero error.\r\n"
+errorlevel = "nonzero"
+
+[[case]]
+id = "ar-003"
+expr = "x=10/3"
+env_out = { x = "3" }
+
+[[case]]
+id = "ar-004"
+expr = "x=-7/2"
+env_out = { x = "-3" }
+
+[[case]]
+id = "ar-005"
+expr = "x=7%%3"
+env_out = { x = "1" }
+
+[[case]]
+id = "ar-006"
+expr = "x=0x1F"
+env_out = { x = "31" }
+
+[[case]]
+id = "ar-007"
+expr = "x=010"
+env_out = { x = "8" }
+
+[[case]]
+id = "ar-008"
+expr = "\"x=1<<4\""
+env_out = { x = "16" }
+
+[[case]]
+id = "ar-009"
+expr = "x=2147483647+1"
+env_out = { x = "-2147483648" }
+
+[[case]]
+id = "ar-010"
+expr = "a+=3"
+env_in = { a = "5" }
+env_out = { a = "8" }
+
+[[case]]
+id = "ar-011"
+expr = "x=(1+2)*3"
+env_out = { x = "9" }
+
+[[case]]
+id = "ar-012"
+expr = "x=y+1"
+env_out = { x = "1" }
+
+[[case]]
+id = "ar-013"
+expr = "x=5,y=6"
+env_out = { x = "5", y = "6" }

@@ -6,14 +6,14 @@
 // Responsibility:   `mount` and `unmount`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `mount` and `unmount`.
 //!
 //! | System | Read | Change |
 //! |---|---|---|
-//! | Linux | `findmnt` | `mount`, `umount`; `persistent: true` edits `/etc/fstab` |
+//! | Linux | `/proc/self/mountinfo`, then `findmnt` | `fsopen(2)` and `mount(2)`, `umount2(2)`, then `mount`, `umount`; `persistent: true` edits `/etc/fstab` |
 //! | macOS | `mount` | `mount`, `umount` |
 //! | Windows | `mountvol` | `mountvol` (drive letters and folder mounts; always persistent) |
 //!
@@ -27,7 +27,8 @@ use nurt_contracts::journal::FileOp;
 use nurt_contracts::stage::BoundArgs;
 use serde::{Deserialize, Serialize};
 
-use super::sys::{Call, Sys};
+use super::native::{MountRequest, NativeOp};
+use super::sys::{Call, Sys, attempt};
 use super::{Plan, StateChange, args};
 
 /// File that lists the mounts made at boot on Linux.
@@ -131,7 +132,12 @@ fn mount(sys: &dyn Sys, args: &BoundArgs, mount_point: &str, persistent: bool) -
                 call.args.extend(["-o".to_owned(), options.join(",")]);
             }
             call.args.extend([device.clone(), mount_point.to_owned()]);
-            call
+            call.with_native(NativeOp::Mount(MountRequest {
+                source: device.clone(),
+                target: mount_point.to_owned(),
+                fstype: fstype.clone(),
+                options: options.clone(),
+            }))
         }
     };
     let mut files = Vec::new();
@@ -161,7 +167,9 @@ fn unmount(sys: &dyn Sys, mount_point: &str, persistent: bool) -> Result<Plan> {
     };
     let call = match sys.os() {
         Os::Windows => Call::new("mountvol", [mount_point, "/D"]),
-        _ => Call::new("umount", [mount_point]),
+        _ => Call::new("umount", [mount_point]).with_native(NativeOp::Unmount {
+            target: mount_point.to_owned(),
+        }),
     };
     let mut files = Vec::new();
     let mut recorded = before.clone();
@@ -282,6 +290,11 @@ pub(crate) fn read(sys: &dyn Sys, mount_point: &str) -> Result<Option<MountState
             Ok(parse_mount_list(&output.stdout, mount_point))
         }
         _ => {
+            if let Some(state) = attempt(sys, &target(mount_point), |native| {
+                native.mount_state(mount_point)
+            })? {
+                return Ok(state);
+            }
             let output = sys.run(&Call::new(
                 "findmnt",
                 ["-n", "-r", "-o", "SOURCE,FSTYPE,OPTIONS", "-M", mount_point],

@@ -122,6 +122,10 @@
         "type": "BOOLEAN",
         "description": "Script mode: several pipelines, each its own operation. Default: `false`."
       },
+      "trace": {
+        "type": "BOOLEAN",
+        "description": "Write the trace of the execution into the member trace of the report. Default: `false`."
+      },
       "privilege": {
         "enum": [
           "account",

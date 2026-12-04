@@ -6,7 +6,7 @@
 // Responsibility:   Repeated attempts of `run` after a transient failure.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repeated attempts of `run` after a transient failure.
@@ -172,6 +172,7 @@ mod tests {
             usage: crate::iface::ResourceUsage::default(),
             suspended_total: Duration::ZERO,
             stdin_closed_early: false,
+            prompt: None,
         }
     }
 

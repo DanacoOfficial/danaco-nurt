@@ -6,7 +6,7 @@
 // Responsibility:   HTTP client shared by the commands of the `network` group.
 // Dependencies:     address, base64, body, gate, nurt_contracts, proxy, resolve, retry, ureq, url
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! HTTP client shared by the commands of the `network` group.
@@ -572,7 +572,7 @@ impl HttpClient {
         let body = ResponseBody::new(
             source,
             ctx,
-            target.as_str().to_owned(),
+            target.display_url(),
             self.settings.progress_step,
         );
         Exchange { head, body }

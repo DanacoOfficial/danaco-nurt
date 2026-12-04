@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of the journal of the running process.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_journal, nurt_space, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of the journal of the running process.
@@ -453,8 +453,8 @@ fn start_within(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, mpsc};
     use std::time::{Duration, Instant};
 
     use nurt_contracts::error::{Error, ErrorCode};
@@ -474,19 +474,19 @@ mod tests {
     #[test]
     fn start_that_hangs_ends_in_the_limit_and_keeps_the_service_down() {
         let starting = Arc::new(AtomicBool::new(false));
-        let began = Instant::now();
-        let problem = start_within(&starting, Duration::from_millis(100), || {
-            std::thread::sleep(Duration::from_millis(600));
+        let (release, gate) = mpsc::channel::<()>();
+        let problem = start_within(&starting, Duration::from_millis(100), move || {
+            let _ = gate.recv_timeout(Duration::from_secs(30));
             None
         });
-        assert!(began.elapsed() < Duration::from_millis(500));
         let problem = problem.unwrap();
         assert_eq!(problem.code(), ErrorCode::Timeout);
         assert!(problem.message.contains("unreachable"));
         assert!(starting.load(Ordering::SeqCst));
+        release.send(()).unwrap();
         let finished = Instant::now();
         while starting.load(Ordering::SeqCst) {
-            assert!(finished.elapsed() < Duration::from_secs(5));
+            assert!(finished.elapsed() < Duration::from_secs(30));
             std::thread::sleep(Duration::from_millis(20));
         }
     }

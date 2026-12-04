@@ -6,7 +6,7 @@
 // Responsibility:   Pure text operations of the installation: PATH lists, Windows Terminal settings, PowerShell profile blocks, configuration file, versions.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text operations of the installation.
@@ -50,6 +50,25 @@ pub(crate) fn path_add(current: &str, entry: &str) -> Option<String> {
         entry.to_string()
     } else {
         format!("{trimmed};{entry}")
+    })
+}
+
+/// Returns the list with the entry at the start, or `None` when it is the first entry already.
+/// An earlier occurrence of the entry is removed, so that the entry is in the list once.
+pub(crate) fn path_add_front(current: &str, entry: &str) -> Option<String> {
+    let wanted = normal(entry);
+    let items: Vec<&str> = current.split(';').filter(|item| !item.is_empty()).collect();
+    if items.first().is_some_and(|item| normal(item) == wanted) {
+        return None;
+    }
+    let rest: Vec<&str> = items
+        .into_iter()
+        .filter(|item| normal(item) != wanted)
+        .collect();
+    Some(if rest.is_empty() {
+        entry.to_string()
+    } else {
+        format!("{entry};{}", rest.join(";"))
     })
 }
 
@@ -480,6 +499,28 @@ mod tests {
         assert_eq!(path_add("C:\\a;C:\\N\\BIN\\", "c:\\n\\bin"), None);
         assert_eq!(path_add("", "C:\\n").as_deref(), Some("C:\\n"));
         assert_eq!(path_add("C:\\a;", "C:\\n").as_deref(), Some("C:\\a;C:\\n"));
+    }
+
+    #[test]
+    fn path_add_front_puts_the_entry_first_once() {
+        assert_eq!(
+            path_add_front("C:\\a;C:\\b", "C:\\n\\bin").as_deref(),
+            Some("C:\\n\\bin;C:\\a;C:\\b")
+        );
+        assert_eq!(path_add_front("C:\\N\\BIN\\;C:\\a", "c:\\n\\bin"), None);
+        assert_eq!(
+            path_add_front("C:\\a;C:\\n\\bin;C:\\b", "C:\\n\\bin").as_deref(),
+            Some("C:\\n\\bin;C:\\a;C:\\b")
+        );
+        assert_eq!(path_add_front("", "C:\\n").as_deref(), Some("C:\\n"));
+        assert_eq!(
+            path_add_front("C:\\a;", "C:\\n").as_deref(),
+            Some("C:\\n;C:\\a")
+        );
+        assert_eq!(
+            path_add_front("%SystemRoot%\\system32;C:\\a", "C:\\n").as_deref(),
+            Some("C:\\n;%SystemRoot%\\system32;C:\\a")
+        );
     }
 
     #[test]

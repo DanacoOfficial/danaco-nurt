@@ -18,7 +18,7 @@ network.route_add <destination> [name: value]...
 
 ## Opis {#description}
 
-`network.route_add` dodaje trasę do tablicy tras: `ip route add` w systemie Linux, `route add` w systemie macOS i `New-NetRoute` w systemie Windows. `destination` jest siecią w postaci CIDR, adresem hosta albo `default`. Trasa wymaga `gateway` lub `interface`. Gdy tablica już zawiera trasę o tym samym celu, następnym przeskoku, interfejsie i metryce, nic nie jest zmieniane, a raport podaje `unchanged`. Cofnięcie (`undo`) usuwa trasę poleceniem `network.route_remove`.
+`network.route_add` dodaje trasę do tablicy tras: `RTM_NEWROUTE` rtnetlink w systemie Linux (`ip route add`, gdy netlink jest niedostępny, z notą `native_fallback`), `route add` w systemie macOS i `netsh interface ipv4|ipv6 add route` w systemie Windows. `destination` jest siecią w postaci CIDR, adresem hosta albo `default`. Trasa wymaga `gateway` lub `interface`. Gdy tablica już zawiera trasę o tym samym celu, następnym przeskoku, interfejsie i metryce, nic nie jest zmieniane, a raport podaje `unchanged`. Cofnięcie (`undo`) usuwa trasę poleceniem `network.route_remove`.
 
 Trasy i DNS są odczytywane przed zmianą. Raport zawiera stan przed zmianą i po niej (`via=<gateway> dev=<interface> metric=<n>` dla trasy, `servers=<list>;search=<list>` dla DNS), a `undo` go przywraca.
 
@@ -46,7 +46,7 @@ Trasy i DNS są odczytywane przed zmianą. Raport zawiera stan przed zmianą i p
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` usuwa trasę; trasa, która już istniała, pozostaje nietknięta. |
-| External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `powershell`; Trasy i DNS są odczytywane i zmieniane za pomocą ip, route, netstat, resolvectl i networksetup oraz, w systemie Windows, za pomocą poleceń cmdlet NetTCPIP i DnsClient programu PowerShell. |
+| External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `netsh`, `reg`, `ipconfig`; W systemie Linux trasy obsługuje rtnetlink, a DNS usługa systemd-resolved na magistrali systemowej, z programami ip i resolvectl jako ścieżką zapasową; w pozostałych systemach trasy i DNS są odczytywane i zmieniane za pomocą route, netstat i networksetup, a w systemie Windows za pomocą netsh, z listą domen wyszukiwania DNS w rejestrze (reg) i pamięcią podręczną resolwera opróżnianą przez ipconfig. |
 
 ## Przykłady {#examples}
 

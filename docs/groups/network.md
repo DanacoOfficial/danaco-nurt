@@ -1,6 +1,6 @@
 ---
 group: network
-summary: HTTP requests, downloads, name resolution, ping and network interfaces.
+summary: HTTP requests and server, WebSocket, downloads, name resolution, ping, network interfaces and sockets.
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -10,16 +10,18 @@ summary: HTTP requests, downloads, name resolution, ping and network interfaces.
 <!-- Responsibility:   Documents Group network. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Group network
 
 ## Scope
 
-The group sends HTTP requests, downloads files, resolves DNS names, measures
-round-trip times and lists the network interfaces of the host. All commands
-are part of Danaco Nurt; none of them starts a program.
+The group sends HTTP requests, serves HTTP, HTTPS and WebSocket, connects to
+WebSocket servers, downloads files, resolves DNS names, measures round-trip
+times, lists the network interfaces of the host and exchanges bytes over TCP
+and UDP sockets. All commands are part of Danaco Nurt; none of them starts a
+program.
 
 | Task | Command | Group |
 |---|---|---|
@@ -29,8 +31,9 @@ are part of Danaco Nurt; none of them starts a program.
 | Check which hosts a program contacts | `nurt_check` | all groups |
 
 The check of a program (`nurt_check`) lists the network targets of
-`http.request` and `http.download` before the program runs, so an embedding
-application can apply its own rules.
+`http.request`, `http.download`, `http.serve`, `ws.connect`, `net.tcp` and
+`net.udp` before the program runs, so an embedding application can apply its own
+rules.
 
 ## Commands
 
@@ -41,6 +44,10 @@ application can apply its own rules.
 | `network.ping` | source | none to `ping_result` | read | [network.ping](../commands/network.ping.md) |
 | `network.resolve` | source | none to `dns_record` | read | [network.resolve](../commands/network.resolve.md) |
 | `network.interfaces` | source | none to `network_interface` | read | [network.interfaces](../commands/network.interfaces.md) |
+| `http.serve` | change | none to `map` | irreversible | [http.serve](../commands/http.serve.md) |
+| `ws.connect` | change | none to `map` | irreversible | [ws.connect](../commands/ws.connect.md) |
+| `net.tcp` | change | none to `map` | external, irreversible | [net.tcp](../commands/net.tcp.md) |
+| `net.udp` | change | none to `map` | external, irreversible | [net.udp](../commands/net.udp.md) |
 
 ## Records
 
@@ -51,6 +58,7 @@ application can apply its own rules.
 | `dns_record` | `name`, `type`, `value`, `ttl` |
 | `network_interface` | `name`, `addresses`, `up` |
 | `effect` | `status`, `kind` |
+| `map` of `net.tcp` and `net.udp` | `protocol`, `peer`, `local`, `sent`, `received`, `data`, `utf8`, `truncated`, `timed_out`, `elapsed` |
 
 Round-trip times of `ping_result` (`rtt_min`, `rtt_avg`, `rtt_max`,
 `rtt_stddev`) are in milliseconds. `loss` is a percentage.
@@ -87,20 +95,44 @@ and the command fails with `E_HASH_MISMATCH`. The file write goes through the
 operation journal, so `undo` removes the downloaded file or restores the file
 that it replaced.
 
+## HTTP server and WebSocket
+
+`http.serve` answers requests with files below `root` and with pipelines of
+the call: the pipeline `handler` receives each request as a `map` record
+(`method`, `path`, `query`, `headers`, `body`, `json`, `remote`) and returns the
+response as a record with `status`, `body`, `json`, `file`, `headers`,
+`content_type` or `location`. A request that no pipeline answers gets `404`,
+and `filter` on `path` and `method` is the route table. The pipeline
+`websocket` answers the events of one WebSocket path, and `cert` and `key`
+switch the server to HTTPS. Sizes, connections, requests per address and the
+time of a request and of a handler are limited, and the server ends cleanly
+when the execution is cancelled, after `duration` or after `max_requests`
+responses.
+
+`ws.connect` is the client: it connects to a `ws://` or `wss://` address, sends
+the messages of `send`, waits for `receive` messages and returns each as a
+record.
+
+Both commands are listed among the irreversible effects, because what they
+send cannot be taken back.
+
 ## Platform differences
 
 | Command | Linux | macOS | Windows |
 |---|---|---|---|
 | `http.request`, `http.download` | identical behavior | identical behavior | identical behavior |
+| `http.serve`, `ws.connect` | identical behavior | identical behavior | identical behavior |
 | `network.ping` | ICMP echo through the system | ICMP echo through the system | ICMP echo through the system API |
 | `network.resolve` | resolver of the system, or the host in `server` | same | same |
 | `network.interfaces` | interfaces of the system | interfaces of the system | adapters of the system |
+| `net.tcp`, `net.udp` | identical behavior | identical behavior | identical behavior |
 
 The commands report these errors:
 
 | Code | Meaning |
 |---|---|
-| `E_NETWORK` | Name resolution, connection, TLS, proxy, redirect or protocol failure. |
+| `E_NETWORK` | Name resolution, connection, TLS, proxy, redirect, WebSocket handshake or protocol failure. |
+| `E_IN_USE` | The address of `http.serve` is used by another program. |
 | `E_HASH_MISMATCH` | The digest of a download differs from `hash`. |
 | `E_TIMEOUT` | The `timeout` of the command or of the program elapsed. |
 | `E_CANCELLED` | The execution was cancelled. |
@@ -163,6 +195,18 @@ List the interfaces that are up:
 
 ```nurt example
 network.interfaces |> filter up |> select name addresses
+```
+
+Serve a directory on the loopback address for ten minutes:
+
+```nurt example
+http.serve 8080 root: "/home/user/www" duration: 10m
+```
+
+Send a message to a WebSocket server and wait for one answer:
+
+```nurt example
+ws.connect "ws://localhost:8080/ws" send: "hello" receive: 1
 ```
 
 ## Related

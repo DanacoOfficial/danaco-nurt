@@ -6,7 +6,7 @@
 // Responsibility:   Pipeline executor of Danaco Nurt.
 // Dependencies:     env, eval, events, executor, nurt_plan, outcome, parallel, runner
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pipeline executor of Danaco Nurt.
@@ -47,6 +47,7 @@ mod env;
 mod eval;
 mod events;
 mod executor;
+mod facts;
 mod flow;
 mod grouped;
 mod guard;
@@ -56,6 +57,7 @@ mod preflight;
 mod runner;
 mod space;
 pub mod stages;
+mod substitute;
 mod zones;
 
 pub use approval::{APPROVAL_ENV, ApprovalPolicy};
@@ -63,7 +65,9 @@ pub use env::ExecEnv;
 pub use eval::{ExprBinding, is_per_record};
 pub use events::SequencedEvents;
 pub use executor::Executor;
-pub use outcome::{ChangeFacts, EffectReport, OperationOutcome, Outcome, ResultData, StepTiming};
+pub use outcome::{
+    ChangeFacts, EffectReport, OperationOutcome, Outcome, ResultData, StepTiming, TraceEntry,
+};
 pub use parallel::{BATCH_PER_THREAD, ordered_filter_map};
 pub use runner::SubpipelineRunner;
 pub use zones::ProjectRoots;

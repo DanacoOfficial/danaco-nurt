@@ -6,7 +6,7 @@
 // Responsibility:   Largest integer that a literal may denote, `2^53 - 1`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::ops::Range;
@@ -173,6 +173,12 @@ pub enum TokenKind {
     Duration,
     /// `|>`.
     PipeGt,
+    /// `&&`, the connector of a chain that runs the next statement after a
+    /// success.
+    AndAnd,
+    /// `||`, the connector of a chain that runs the next statement after a
+    /// failure.
+    OrOr,
     /// `==`.
     EqEq,
     /// `!=`.
@@ -195,6 +201,10 @@ pub enum TokenKind {
     Minus,
     /// `*`.
     Star,
+    /// `**`, the power.
+    StarStar,
+    /// `%`, the remainder.
+    Percent,
     /// `/` as division; see [`LexContext`].
     Slash,
     /// `=`.
@@ -226,7 +236,7 @@ pub enum TokenKind {
     /// Line break that ends a statement: `\n` or `\r\n`. Consecutive line
     /// breaks, blank lines and comment lines produce one token, which covers
     /// the first line break. No token is produced inside brackets, after
-    /// `|>`, `=` or `,`, at the start of the input or when the next
+    /// `|>`, `&&`, `||`, `=` or `,`, at the start of the input or when the next
     /// non-blank, non-comment line starts with `|>`.
     Nl,
     /// End of the input; an empty range at the end of the text.
@@ -270,10 +280,6 @@ pub enum ForeignKind {
     Dollar,
     /// `;`.
     Semicolon,
-    /// `&&`.
-    AndAnd,
-    /// `||`.
-    OrOr,
     /// `&` not followed by `&`.
     Amp,
     /// `` ` ``.

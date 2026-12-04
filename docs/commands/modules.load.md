@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents modules.load. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # modules.load
@@ -25,7 +25,7 @@ modules.load <name> [name: value]...
 
 ## Description
 
-`modules.load` loads a kernel module with `modprobe` on Linux; `params` are passed as `name=value`. A module that is already loaded is `unchanged`. `lsmod` decides; `-` and `_` are the same character in the name of a module.
+`modules.load` loads a kernel module on Linux with `finit_module(2)` after the modules it needs, in the order of `modules.dep`; `params` are passed as `name=value`. A module that the configuration of `modprobe` names (`install`, `remove`, `softdep`, `alias`, `options`), an alias and a system without `modules.dep` go to `modprobe` and the report carries the note `native_fallback`. A module that is already loaded is `unchanged`. `/proc/modules` (`lsmod` on the fallback path) decides; `-` and `_` are the same character in the name of a module.
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
@@ -54,7 +54,7 @@ Rights: the command accepts `privilege`; write `privilege: elevated` when the ac
 | Implementation | `system_program` |
 | Reversibility conditions | Undo unloads the module. |
 | Operating systems | `linux` |
-| External use | `system_program`: `modprobe`, `lsmod`; Modules are listed with lsmod and loaded with modprobe. |
+| External use | `system_program`: `modprobe`, `lsmod`; On Linux modules are listed from /proc/modules and loaded with finit_module(2), with lsmod and modprobe as the fallback for modules that the configuration of modprobe names. |
 
 ## Examples
 

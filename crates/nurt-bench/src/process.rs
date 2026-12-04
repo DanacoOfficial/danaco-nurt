@@ -6,7 +6,7 @@
 // Responsibility:   Child processes with a time limit and captured output.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Child processes with a time limit and captured output.
@@ -177,7 +177,16 @@ fn wait(child: &mut Child, timeout: Duration) -> Result<(Option<i32>, bool)> {
 /// Kills a child together with its process group (Unix) or its process
 /// tree (Windows).
 pub fn kill_tree(child: &mut Child) {
-    let pid = child.id().to_string();
+    if !kill_tree_by_id(child.id()) {
+        let _ = child.kill();
+    }
+}
+
+/// Kills the process group (Unix) or the process tree (Windows) that the
+/// child with the given identifier leads. Returns whether the kill command
+/// succeeded.
+pub fn kill_tree_by_id(id: u32) -> bool {
+    let pid = id.to_string();
     #[cfg(unix)]
     let killer = Command::new("kill")
         .args(["-KILL", &format!("-{pid}")])
@@ -193,9 +202,7 @@ pub fn kill_tree(child: &mut Child) {
     #[cfg(not(any(unix, windows)))]
     let killer: std::io::Result<std::process::ExitStatus> =
         Err(std::io::ErrorKind::Unsupported.into());
-    if !killer.is_ok_and(|status| status.success()) {
-        let _ = child.kill();
-    }
+    killer.is_ok_and(|status| status.success())
 }
 
 fn spawn_reader(mut source: impl Read + Send + 'static) -> Receiver<Vec<u8>> {

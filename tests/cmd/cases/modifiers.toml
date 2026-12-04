@@ -1,0 +1,74 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/cases/modifiers.toml
+# Responsibility:   Cases of the path modifiers %~ (spec/cmd.md section 4.4).
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+table = "modifiers"
+target = 120
+source = "hand-written"
+windows_build = ""
+
+[[case]]
+id = "md-001"
+template = "[%~dp1][%~n1][%~x1]"
+args = ["\"C:\\dir one\\file.name.txt\""]
+expected = "[C:\\dir one\\][file.name][.txt]"
+
+[[case]]
+id = "md-002"
+template = "[%~f1]"
+args = ["C:\\a\\b.txt"]
+expected = "[C:\\a\\b.txt]"
+
+[[case]]
+id = "md-003"
+template = "[%~1]"
+args = ["\"quoted arg\""]
+expected = "[quoted arg]"
+
+[[case]]
+id = "md-004"
+template = "[%1]"
+args = ["\"quoted arg\""]
+expected = "[\"quoted arg\"]"
+
+[[case]]
+id = "md-005"
+template = "[%~nx1]"
+args = ["C:\\dir\\name.ext"]
+expected = "[name.ext]"
+
+[[case]]
+id = "md-006"
+template = "[%~d1]"
+args = ["C:\\dir\\name.ext"]
+expected = "[C:]"
+
+[[case]]
+id = "md-007"
+template = "[%~p1]"
+args = ["C:\\dir\\name.ext"]
+expected = "[\\dir\\]"
+
+[[case]]
+id = "md-008"
+template = "[%~x1]"
+args = ["C:\\dir\\name"]
+expected = "[]"
+
+[[case]]
+id = "md-009"
+template = "[%~n0]"
+expected = "[t]"
+
+[[case]]
+id = "md-010"
+template = "[%%~ni]"
+for_variable = { name = "i", value = "C:\\x\\y.txt" }
+expected = "[y]"

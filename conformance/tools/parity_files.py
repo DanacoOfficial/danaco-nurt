@@ -6,7 +6,7 @@
 # Responsibility:   Script parity_files.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Parity scenarios of the file tools: reading, searching, finding, writing and editing.
@@ -686,10 +686,10 @@ def edit_scenarios() -> Collection:
     c.add("convert-encoding", "Converts Windows-1250 to UTF-8.", tree({"l.txt": "Žilina\n".encode("cp1250")}),
           'convert "l.txt" encoding: "utf-8"', report={"status": "ok"}, after=tree({"l.txt": "Žilina\n"}))
     c.add("patch", "Applies a unified difference.", tree({"a.txt": "one\ntwo\n"}),
-          'patch "--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n" root: "."',
+          'patch "--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n" root: "." strip: 1',
           report={"status": "ok", "kind": "patch"}, after=tree({"a.txt": "one\nTWO\n"}))
     c.add("patch-rejected", "A hunk that does not apply changes nothing.", tree({"a.txt": "one\nthree\n"}),
-          'patch "--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n" root: "."',
+          'patch "--- a/a.txt\\n+++ b/a.txt\\n@@ -1,2 +1,2 @@\\n one\\n-two\\n+TWO\\n" root: "." strip: 1',
           report={"status": "failed", "error": {"code": "E_PATCH_REJECTED"}})
     return c
 

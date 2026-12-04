@@ -6,7 +6,7 @@
 // Responsibility:   `archive.extract`: extracts an archive into a directory.
 // Dependencies:     nurt_archive, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `archive.extract`: extracts an archive into a directory.
@@ -152,7 +152,8 @@ impl Settings {
             .with_found(strip.to_string())
         })?;
         let preserve_permissions = flag(args, PRESERVE_PERMISSIONS, true)?;
-        let stated = matches!(args.value(PRESERVE_PERMISSIONS), Some(Value::Bool(true)));
+        let stated = args.is_given(PRESERVE_PERMISSIONS)
+            && matches!(args.value(PRESERVE_PERMISSIONS), Some(Value::Bool(true)));
         Ok(Self {
             on_conflict,
             preserve_permissions,
@@ -1086,6 +1087,19 @@ mod tests {
             assert_eq!(settings.file_mode(None), DEFAULT_FILE_MODE);
             assert_eq!(settings.dir_mode(None), DEFAULT_DIR_MODE);
         }
+    }
+
+    #[test]
+    fn a_default_of_the_binder_does_not_ask_for_set_id_bits() {
+        let defaulted = BoundArgs::new(COMMAND).with(
+            PRESERVE_PERMISSIONS,
+            ArgValue::Value(Value::Bool(true)),
+            true,
+        );
+        let settings = Settings::read(&defaulted, true).unwrap();
+        assert!(settings.preserve_permissions);
+        assert!(!settings.keep_set_id);
+        assert_eq!(settings.file_mode(Some(0o106_755)), 0o755);
     }
 
     #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Productions of the variant A grammar: statements, stages, arguments, expressions, sub-pipelines, spans, nesting and metadata.
 // Dependencies:     nurt_contracts, parse_a_support, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Productions of the variant A grammar: statements, stages, arguments,
@@ -475,7 +475,7 @@ fn literals_keep_their_written_kind() {
 fn spans_follow_the_specification_example() {
     let json = json_a("ports state: listen |> filter port == 8080");
     let expected: Value = serde_json::from_str(
-        r#"{"nurt": "1.1", "program": {"statements": [{"t": "pipeline",
+        r#"{"nurt": "1.2", "program": {"statements": [{"t": "pipeline",
           "head": {"t": "stage", "name": "ports", "args": [
             {"name": "state", "value": {"t": "ident", "v": "listen", "span": [1, 14, 1, 20]}, "span": [1, 7, 1, 20]}],
             "span": [1, 1, 1, 20]},

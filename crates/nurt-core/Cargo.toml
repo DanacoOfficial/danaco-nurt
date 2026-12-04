@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-core/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -28,6 +28,9 @@ workspace = true
 # Language front end answering from `nurt-bound/1` files, for tests of the
 # interfaces built on the engine.
 fixtures = []
+# Native extension libraries: the engine registers the commands of the native
+# extensions that `ext.native = true` allows.
+native = ["nurt-ext/native"]
 
 [dependencies]
 nurt-contracts = { workspace = true }
@@ -52,6 +55,8 @@ nurt-syslog = { workspace = true }
 nurt-git = { workspace = true }
 nurt-git-ops = { workspace = true }
 nurt-sys = { workspace = true }
+nurt-directory = { workspace = true }
+nurt-remote = { workspace = true }
 nurt-net = { workspace = true }
 nurt-sched = { workspace = true }
 nurt-programs = { workspace = true }

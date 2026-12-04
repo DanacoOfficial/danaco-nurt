@@ -6,7 +6,7 @@
 // Responsibility:   Fixtures of the `sql` tests.
 // Dependencies:     nurt_contracts, rusqlite
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixtures of the `sql` tests: an execution context, bound arguments,
@@ -280,7 +280,7 @@ pub(crate) fn contents(files: &[PathBuf]) -> Vec<Option<Vec<u8>>> {
 pub(crate) fn sqlite3() -> Option<PathBuf> {
     let search = std::env::var_os("PATH")?;
     std::env::split_paths(&search)
-        .map(|dir| dir.join("sqlite3"))
+        .flat_map(|dir| [dir.join("sqlite3"), dir.join("sqlite3.exe")])
         .find(|candidate| candidate.is_file())
 }
 

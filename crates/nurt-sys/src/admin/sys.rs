@@ -6,7 +6,7 @@
 // Responsibility:   The system seen by the administration commands: programs that read and change it, files that describe it, the clock and the operating system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The system seen by the administration commands: programs that read and
@@ -16,21 +16,25 @@
 //! the same code against the real system, against the process host of the
 //! engine and against the in-memory system of the tests.
 
+use std::sync::Arc;
+
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
+use nurt_contracts::report::NotableEntry;
 use nurt_contracts::services::{ProgramInput, ProgramOutcome, ProgramSpec};
 use nurt_contracts::stage::ExecCtx;
+
+use super::native::{self, NativeAdmin, NativeOp, NativeResult, NoNative, hints};
 
 /// Bytes of standard error kept in the message of a failed program.
 const STDERR_TAIL: usize = 400;
 
 /// Texts of standard error that mean the account lacks rights, in lower case.
 ///
-/// `permissiondenied` and `windows system error 5,` are the error category and
-/// the error identifier that Windows PowerShell prints in every display
-/// language; `odmowa dost` is the start of the Polish text of the Windows
-/// error 5, cut before the first letter outside ASCII.
-const DENIED: [&str; 10] = [
+/// `odmowa dost` is the start of the Polish text of the Windows error 5, cut
+/// before the first letter outside ASCII; `reg`, `netsh`, `net` and `sc` print
+/// the text of the system language.
+const DENIED: [&str; 8] = [
     "permission denied",
     "operation not permitted",
     "must be root",
@@ -38,8 +42,6 @@ const DENIED: [&str; 10] = [
     "only root",
     "access is denied",
     "requires elevation",
-    "permissiondenied",
-    "windows system error 5,",
     "odmowa dost",
 ];
 
@@ -55,6 +57,9 @@ pub(crate) struct Call {
     /// Text written to standard input, for values that must not appear in
     /// the arguments.
     pub stdin: Option<String>,
+    /// The native operation that does what the program does; the program is
+    /// the fallback when the system has no such interface.
+    pub native: Option<NativeOp>,
 }
 
 impl Call {
@@ -69,7 +74,15 @@ impl Call {
             args: args.into_iter().map(Into::into).collect(),
             env: Vec::new(),
             stdin: None,
+            native: None,
         }
+    }
+
+    /// The call with the native operation that runs before the program.
+    #[must_use]
+    pub(crate) fn with_native(mut self, op: NativeOp) -> Self {
+        self.native = Some(op);
+        self
     }
 
     /// The call with the text `stdin` as its input.
@@ -81,6 +94,10 @@ impl Call {
 
     /// The call with one more variable.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn with_env(mut self, name: &str, value: &str) -> Self {
         self.env.push((name.to_owned(), value.to_owned()));
         self
@@ -139,6 +156,14 @@ pub(crate) trait Sys {
     /// Nanoseconds since the Unix epoch.
     fn now_nanos(&self) -> i128;
 
+    /// The native interfaces of the system; none by default.
+    fn native(&self) -> &dyn NativeAdmin {
+        &NoNative
+    }
+
+    /// Records a note for the report of the command.
+    fn note(&self, _entry: NotableEntry) {}
+
     /// Stops the operation when it was cancelled.
     ///
     /// # Errors
@@ -157,11 +182,66 @@ pub(crate) trait Sys {
 /// `E_STAGE_FAILED` with the end of its standard error for any other failure.
 pub(crate) fn run_ok(sys: &dyn Sys, call: &Call) -> Result<Output> {
     sys.checkpoint()?;
+    if let Some(op) = &call.native
+        && perform_native(sys, op)?
+    {
+        return Ok(Output {
+            code: Some(0),
+            ..Output::default()
+        });
+    }
     let output = sys.run(call)?;
     if output.ok() {
         return Ok(output);
     }
     Err(failure(call, &output))
+}
+
+/// Performs `op` through the native interface of `sys`; `false` when the
+/// system has none and the program has to run.
+///
+/// # Errors
+///
+/// `E_PERMISSION` when the interface refuses for lack of rights, otherwise
+/// the error of the operation.
+fn perform_native(sys: &dyn Sys, op: &NativeOp) -> Result<bool> {
+    let applies = sys.os() == Os::Linux
+        || (sys.os() == Os::Windows
+            && matches!(op, NativeOp::ClockSet(_) | NativeOp::PasswordSet { .. }));
+    if !applies {
+        return Ok(false);
+    }
+    let outcome = sys.native().perform(op);
+    let done = native::settle(
+        &op.target(),
+        outcome,
+        |message| Error::new(ErrorCode::Permission, message),
+        |entry| sys.note(entry),
+    )?;
+    Ok(done.is_some())
+}
+
+/// Asks the native interface of `sys` for a read of `target`; `None` when
+/// the system has none and the program has to answer.
+///
+/// # Errors
+///
+/// `E_PERMISSION` when the interface refuses for lack of rights, otherwise
+/// the error of the read.
+pub(crate) fn attempt<T>(
+    sys: &dyn Sys,
+    target: &str,
+    ask: impl FnOnce(&dyn NativeAdmin) -> NativeResult<T>,
+) -> Result<Option<T>> {
+    if !matches!(sys.os(), Os::Linux | Os::Windows) {
+        return Ok(None);
+    }
+    native::settle(
+        target,
+        ask(sys.native()),
+        |message| Error::new(ErrorCode::Permission, message),
+        |entry| sys.note(entry),
+    )
 }
 
 /// Error of a program that did not end with code 0.
@@ -189,12 +269,16 @@ pub(crate) fn failure(call: &Call, output: &Output) -> Error {
 /// context, files through the standard library.
 pub(crate) struct CtxSys<'a> {
     ctx: &'a ExecCtx,
+    native: Arc<dyn NativeAdmin>,
 }
 
 impl<'a> CtxSys<'a> {
     /// The system of `ctx`.
     pub(crate) fn new(ctx: &'a ExecCtx) -> Self {
-        Self { ctx }
+        Self {
+            ctx,
+            native: native::backend(ctx),
+        }
     }
 }
 
@@ -231,7 +315,15 @@ impl Sys for CtxSys<'_> {
         if let Some(text) = &call.stdin {
             spec.stdin = ProgramInput::Bytes(text.clone().into_bytes());
         }
-        let outcome = process.run_program(&spec, self.ctx.cancel())?;
+        let outcome = process
+            .run_program(&spec, self.ctx.cancel())
+            .map_err(|error| {
+                if hints::is_missing(&error) {
+                    hints::missing_program_here(&call.program)
+                } else {
+                    error
+                }
+            })?;
         if outcome.cancelled || outcome.timed_out {
             self.ctx.checkpoint()?;
         }
@@ -248,6 +340,14 @@ impl Sys for CtxSys<'_> {
 
     fn checkpoint(&self) -> Result<()> {
         self.ctx.checkpoint()
+    }
+
+    fn native(&self) -> &dyn NativeAdmin {
+        self.native.as_ref()
+    }
+
+    fn note(&self, entry: NotableEntry) {
+        self.ctx.note(entry);
     }
 }
 

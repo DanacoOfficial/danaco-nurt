@@ -6,7 +6,7 @@
 // Responsibility:   Public entry points: command stages, the process host service and tool runs for the test and analysis commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Public entry points: command stages, the process host service and tool
@@ -25,12 +25,14 @@ use nurt_contracts::value::Record;
 
 use crate::iface::{Components, RunHost};
 
-/// Stages of the commands `run`, `jobs`, `stop`, `retry`, `suspend`,
-/// `resume` and `remove` on job records.
+/// Stages of the commands `run`, `exec`, `jobs`, `stop`, `signal`,
+/// `signals`, `renice`, `disown`, `retry`, `suspend`, `resume`, `remove`,
+/// `session` and `limits`.
 pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     let mut stages = crate::stage::run::stages();
     stages.extend(crate::stage::jobs::stages());
     stages.extend(crate::stage::session::stages());
+    stages.extend(crate::stage::limits::stages());
     stages
 }
 

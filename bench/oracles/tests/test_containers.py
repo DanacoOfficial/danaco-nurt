@@ -6,7 +6,7 @@
 # Responsibility:   Script test_containers.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the container files of the benchmark: pinned bases and verified downloads."""
@@ -40,6 +40,10 @@ class ContainerFilesTest(unittest.TestCase):
         for argument in re.findall(r"(?m)^ARG (\w+_SHA256)=(\S+)$", text):
             self.assertRegex(argument[1], r"^[0-9a-f]{64}$", argument[0])
         self.assertEqual(len(re.findall(r"(?m)^ARG \w+_SHA256=", text)), 3)
+
+    def test_windows_executables_are_copied_to_a_path_with_a_space_in_json_form(self):
+        text = self.read("windows/Containerfile")
+        self.assertRegex(text, r'(?m)^COPY \["nurt\.exe", "nurt-bench\.exe", "C:/Program Files/Danaco Nurt/"\]$')
 
 
 if __name__ == "__main__":

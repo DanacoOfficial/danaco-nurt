@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents power.cancel. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # power.cancel
@@ -25,7 +25,7 @@ power.cancel
 
 ## Description
 
-`power.cancel` cancels a scheduled restart or shutdown with `shutdown -c` on Linux, `shutdown /a` on Windows and by stopping `shutdown` on macOS. On Linux the schedule is read from `/run/systemd/shutdown/scheduled`; without one the command reports `unchanged`. A cancelled schedule is not restored by `undo`.
+`power.cancel` cancels a scheduled restart or shutdown with `CancelScheduledShutdown` of systemd-logind on Linux (`shutdown -c` when the bus does not answer, with the note `native_fallback`), `shutdown /a` on Windows and by stopping `shutdown` on macOS. On Linux the schedule is read from `/run/systemd/shutdown/scheduled`; without one the command reports `unchanged`. A cancelled schedule is not restored by `undo`.
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
@@ -50,7 +50,7 @@ The command has no parameters.
 | Reversibility | `irreversible` |
 | Implementation | `system_program` |
 | Reversibility conditions | A cancelled schedule is not restored. |
-| External use | `system_program`: `shutdown`, `pkill`; The schedule is cancelled with shutdown -c on Linux, shutdown /a on Windows and by stopping shutdown on macOS. |
+| External use | `system_program`: `shutdown`, `pkill`; On Linux the schedule is cancelled through systemd-logind, with shutdown -c as the fallback; Windows uses shutdown /a and macOS stops shutdown. |
 
 ## Examples
 

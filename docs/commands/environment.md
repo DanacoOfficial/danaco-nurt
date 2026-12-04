@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents environment. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # environment
@@ -58,10 +58,10 @@ applies to the program being started only and does not change the result of
 
 Linux and macOS have no persistent variables outside profile files, so
 `scope: user` and `scope: machine` fail there with `E_OS_ONLY`. Persistent
-variables are changed with `write` and `replace`: on Windows by writing the
-registry value, which also notifies running programs with
-`WM_SETTINGCHANGE`; on Linux and macOS by editing a profile file such as
-`~/.profile` or `~/.zshenv`.
+variables are changed with `environment.set` and `environment.unset`: on
+Windows the registry value, which also notifies running programs with
+`WM_SETTINGCHANGE`; on Linux and macOS a line of a profile file such as
+`~/.profile` or `~/.zshenv`, or of `/etc/environment`.
 
 ## Parameters
 
@@ -110,17 +110,17 @@ List the persistent variables of the account on Windows:
 environment scope: user
 ```
 
-Set a persistent variable of the account on Windows:
+Set a persistent variable of the account:
 
 ```nurt example
-write "registry:/HKCU/Environment/EDITOR" "code" mode: overwrite value_type: string
+environment.set "EDITOR" "code"
 ```
 
 ## Errors
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_OS_ONLY` | `scope: user` or `scope: machine` outside Windows. | Use `scope: process`, or edit a profile file with `write` or `replace`. |
+| `E_OS_ONLY` | `scope: user` or `scope: machine` outside Windows. | Use `scope: process`, or change the variable with `environment.set`. |
 | `E_REGEX` | `name` is an invalid pattern. | Correct the pattern. |
 | `E_TYPE` | `name` is neither text nor a pattern, or `scope` is not a listed value. | Pass a name, a pattern or one of the listed scopes. |
 | `E_PRIVILEGE` | The registry key of the scope cannot be read. | Run the console with an account that can read the key. |
@@ -128,7 +128,7 @@ write "registry:/HKCU/Environment/EDITOR" "code" mode: overwrite value_type: str
 
 ## Related
 
-`host`, `write`, `replace`, `list`.
+`host`, `environment.set`, `environment.unset`, `session`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

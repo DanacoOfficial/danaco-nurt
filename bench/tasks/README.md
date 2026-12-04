@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt-bench tasks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-bench tasks
@@ -196,9 +196,10 @@ File matchers (all listed conditions must hold):
 Answer matchers: `contains`, `not_contains`, `regex` (arrays) and
 `case_sensitive` (default `true`). The final answer is the last message of
 the model; for reference solutions, the standard output of the script.
-Before `contains` and `not_contains` are tested, every `\` in the answer
-and in the expected texts is replaced with `/`, so that Windows paths
-satisfy matchers written with `/`.
+Before `contains`, `not_contains` and `regex` are tested, every `\` in the
+answer is replaced with `/`, and in the expected texts of `contains` and
+`not_contains` as well, so that Windows paths satisfy matchers written with
+`/`.
 
 ### `forbidden`
 

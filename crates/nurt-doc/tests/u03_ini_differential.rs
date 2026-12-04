@@ -6,7 +6,7 @@
 // Responsibility:   Differential tests of the INI and property readers.
 // Dependencies:     ini, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differential tests of the INI and property readers: Git configuration
@@ -134,7 +134,7 @@ fn gitconfig_profile_reads_the_recorded_git_output() {
 fn installed_git() -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path)
-        .map(|dir| dir.join("git"))
+        .flat_map(|dir| [dir.join("git"), dir.join("git.exe")])
         .find(|candidate| candidate.is_file())
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   Lexical correction rules.
 // Dependencies:     front, rules
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lexical correction rules.
@@ -69,6 +69,17 @@ pub trait CatalogView {
     /// Whether the command accepts a positional argument of the given shape at
     /// the given position, counted from 0.
     fn can_take_argument(&self, command: &str, position: usize, shape: ArgumentShape) -> bool;
+
+    /// Whether `name` names a program of the system, found in the search path
+    /// of the environment (on Windows with the extensions of `PATHEXT`).
+    ///
+    /// A line that starts with the name of such a program, and not with the
+    /// name of a command, runs the program as `run ["name", ...]`. The default
+    /// is no program, so a view without access to the system never turns a
+    /// line into a program run.
+    fn is_program(&self, _name: &str) -> bool {
+        false
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

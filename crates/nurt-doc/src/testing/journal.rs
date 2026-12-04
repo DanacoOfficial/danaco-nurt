@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::testing::journal
-// Responsibility:   Operation committed to a [`MemoryJournal`].
+// Responsibility:   In-memory files and operation journal for tests of commands that change documents.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::BTreeMap;

@@ -1,0 +1,433 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/units/strip-quotes.toml
+# Responsibility:   Case table of the quote rule of cmd /C and cmd /K.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Every case has an id, the text after the switch `cmdline`, the flag `s_flag`
+# (the switch /S is present), the list `executables` of the names that count as
+# executable files (compared without regard to case) and the expected line.
+# The expected values are written by hand from the rule printed by cmd /? and
+# are replaced by recorded values when the reference recording is available.
+
+[[case]]
+id = "plain-command"
+cmdline = 'dir'
+s_flag = false
+executables = []
+expected = 'dir'
+
+[[case]]
+id = "empty-line"
+cmdline = ''
+s_flag = false
+executables = []
+expected = ''
+
+[[case]]
+id = "blank-line"
+cmdline = '   '
+s_flag = false
+executables = []
+expected = '   '
+
+[[case]]
+id = "unquoted-with-arguments"
+cmdline = 'dir /b *.txt'
+s_flag = false
+executables = []
+expected = 'dir /b *.txt'
+
+[[case]]
+id = "quoted-executable-with-arguments-is-kept"
+cmdline = '"C:\Program Files\App\run.exe" /x'
+s_flag = false
+executables = ['C:\Program Files\App\run.exe']
+expected = '"C:\Program Files\App\run.exe" /x'
+
+[[case]]
+id = "quoted-not-executable-is-stripped"
+cmdline = '"C:\Program Files\App\run.exe" /x'
+s_flag = false
+executables = []
+expected = 'C:\Program Files\App\run.exe /x'
+
+[[case]]
+id = "quoted-executable-with-s-flag-is-stripped"
+cmdline = '"C:\Program Files\App\run.exe" /x'
+s_flag = true
+executables = ['C:\Program Files\App\run.exe']
+expected = 'C:\Program Files\App\run.exe /x'
+
+[[case]]
+id = "quoted-without-space-inside-is-stripped"
+cmdline = '"C:\bin\run.exe" /x'
+s_flag = false
+executables = ['C:\bin\run.exe']
+expected = 'C:\bin\run.exe /x'
+
+[[case]]
+id = "quoted-program-and-quoted-argument"
+cmdline = '"C:\Program Files\App\run.exe" "a b"'
+s_flag = false
+executables = ['C:\Program Files\App\run.exe']
+expected = 'C:\Program Files\App\run.exe" "a b'
+
+[[case]]
+id = "two-quoted-words"
+cmdline = '"a b" "c d"'
+s_flag = false
+executables = ['a b']
+expected = 'a b" "c d'
+
+[[case]]
+id = "single-leading-quote"
+cmdline = '"abc'
+s_flag = false
+executables = []
+expected = 'abc'
+
+[[case]]
+id = "line-of-one-quote"
+cmdline = '"'
+s_flag = false
+executables = []
+expected = ''
+
+[[case]]
+id = "adjacent-quotes"
+cmdline = '""'
+s_flag = false
+executables = []
+expected = ''
+
+[[case]]
+id = "adjacent-quotes-then-word"
+cmdline = '"" foo'
+s_flag = false
+executables = []
+expected = ' foo'
+
+[[case]]
+id = "adjacent-quotes-then-quoted-word"
+cmdline = '"" "foo"'
+s_flag = false
+executables = []
+expected = '" "foo'
+
+[[case]]
+id = "quote-in-argument-only"
+cmdline = 'echo "a b"'
+s_flag = false
+executables = []
+expected = 'echo "a b"'
+
+[[case]]
+id = "quotes-in-two-arguments"
+cmdline = 'echo "a b" "c d"'
+s_flag = false
+executables = []
+expected = 'echo "a b" "c d"'
+
+[[case]]
+id = "quote-in-path-argument"
+cmdline = 'dir "C:\Program Files"'
+s_flag = false
+executables = []
+expected = 'dir "C:\Program Files"'
+
+[[case]]
+id = "quote-at-end-only"
+cmdline = 'foo"'
+s_flag = false
+executables = []
+expected = 'foo"'
+
+[[case]]
+id = "quote-after-text-is-not-a-leading-quote"
+cmdline = 'x"a b"'
+s_flag = false
+executables = ['a b']
+expected = 'x"a b"'
+
+[[case]]
+id = "special-ampersand-inside"
+cmdline = '"a b&c"'
+s_flag = false
+executables = ['a b&c']
+expected = 'a b&c'
+
+[[case]]
+id = "special-less-than-inside"
+cmdline = '"a b<c"'
+s_flag = false
+executables = ['a b<c']
+expected = 'a b<c'
+
+[[case]]
+id = "special-greater-than-inside"
+cmdline = '"a b>c"'
+s_flag = false
+executables = ['a b>c']
+expected = 'a b>c'
+
+[[case]]
+id = "special-pipe-inside"
+cmdline = '"a b|c"'
+s_flag = false
+executables = ['a b|c']
+expected = 'a b|c'
+
+[[case]]
+id = "special-caret-inside"
+cmdline = '"a b^c"'
+s_flag = false
+executables = ['a b^c']
+expected = 'a b^c'
+
+[[case]]
+id = "special-open-parenthesis-inside"
+cmdline = '"a b(c"'
+s_flag = false
+executables = ['a b(c']
+expected = 'a b(c'
+
+[[case]]
+id = "special-close-parenthesis-inside"
+cmdline = '"a b)c"'
+s_flag = false
+executables = ['a b)c']
+expected = 'a b)c'
+
+[[case]]
+id = "special-at-sign-inside"
+cmdline = '"a b@c"'
+s_flag = false
+executables = ['a b@c']
+expected = 'a b@c'
+
+[[case]]
+id = "quoted-command-not-executable"
+cmdline = '"echo hi"'
+s_flag = false
+executables = []
+expected = 'echo hi'
+
+[[case]]
+id = "quoted-command-listed-as-executable"
+cmdline = '"echo hi"'
+s_flag = false
+executables = ['echo hi']
+expected = '"echo hi"'
+
+[[case]]
+id = "executable-name-is-compared-without-case"
+cmdline = '"MY PROG.EXE" a'
+s_flag = false
+executables = ['my prog.exe']
+expected = '"MY PROG.EXE" a'
+
+[[case]]
+id = "tab-counts-as-white-space-inside"
+cmdline = "\"my\tprog\" a"
+s_flag = false
+executables = ["my\tprog"]
+expected = "\"my\tprog\" a"
+
+[[case]]
+id = "leading-spaces-then-kept"
+cmdline = '  "a b" arg'
+s_flag = false
+executables = ['a b']
+expected = '  "a b" arg'
+
+[[case]]
+id = "leading-spaces-then-stripped"
+cmdline = '  "a b" arg'
+s_flag = false
+executables = []
+expected = '  a b arg'
+
+[[case]]
+id = "leading-spaces-then-text"
+cmdline = '  echo "x"'
+s_flag = false
+executables = []
+expected = '  echo "x"'
+
+[[case]]
+id = "leading-tab-then-stripped"
+cmdline = "\t\"a b\" arg"
+s_flag = false
+executables = []
+expected = "\ta b arg"
+
+[[case]]
+id = "leading-spaces-then-single-quote"
+cmdline = '  "abc'
+s_flag = false
+executables = []
+expected = '  abc'
+
+[[case]]
+id = "s-flag-without-leading-quote"
+cmdline = 'echo "a b"'
+s_flag = true
+executables = []
+expected = 'echo "a b"'
+
+[[case]]
+id = "s-flag-nested-quotes"
+cmdline = '"echo "a b""'
+s_flag = true
+executables = []
+expected = 'echo "a b"'
+
+[[case]]
+id = "nested-quotes-without-s-flag"
+cmdline = '"echo "a b""'
+s_flag = false
+executables = []
+expected = 'echo "a b"'
+
+[[case]]
+id = "text-after-last-quote-is-kept"
+cmdline = '"a" b "c" d'
+s_flag = false
+executables = []
+expected = 'a" b "c d'
+
+[[case]]
+id = "quoted-word-then-switch"
+cmdline = '"prog" /x'
+s_flag = false
+executables = ['prog']
+expected = 'prog /x'
+
+[[case]]
+id = "quoted-word-only"
+cmdline = '"prog"'
+s_flag = false
+executables = []
+expected = 'prog'
+
+[[case]]
+id = "quoted-path-only-is-kept"
+cmdline = '"C:\Program Files\x.exe"'
+s_flag = false
+executables = ['C:\Program Files\x.exe']
+expected = '"C:\Program Files\x.exe"'
+
+[[case]]
+id = "quoted-path-only-not-executable"
+cmdline = '"C:\Program Files\x.exe"'
+s_flag = false
+executables = []
+expected = 'C:\Program Files\x.exe'
+
+[[case]]
+id = "quoted-path-only-with-s-flag"
+cmdline = '"C:\Program Files\x.exe"'
+s_flag = true
+executables = ['C:\Program Files\x.exe']
+expected = 'C:\Program Files\x.exe'
+
+[[case]]
+id = "unicode-inside-is-kept"
+cmdline = "\"\u0142 a\" arg"
+s_flag = false
+executables = ["\u0142 a"]
+expected = "\"\u0142 a\" arg"
+
+[[case]]
+id = "unicode-inside-is-stripped"
+cmdline = "\"\u0142 a\" arg"
+s_flag = false
+executables = []
+expected = "\u0142 a arg"
+
+[[case]]
+id = "operator-outside-quotes-is-kept"
+cmdline = '"a b" & echo x'
+s_flag = false
+executables = ['a b']
+expected = '"a b" & echo x'
+
+[[case]]
+id = "operator-outside-quotes-is-stripped"
+cmdline = '"a b" & echo x'
+s_flag = false
+executables = []
+expected = 'a b & echo x'
+
+[[case]]
+id = "three-quotes"
+cmdline = '"a" "b'
+s_flag = false
+executables = []
+expected = 'a" b'
+
+[[case]]
+id = "trailing-spaces-after-quote"
+cmdline = '"a b"   '
+s_flag = false
+executables = []
+expected = 'a b   '
+
+[[case]]
+id = "double-space-inside"
+cmdline = '"a  b" x'
+s_flag = false
+executables = ['a  b']
+expected = '"a  b" x'
+
+[[case]]
+id = "trailing-space-inside-name"
+cmdline = '"a b " x'
+s_flag = false
+executables = ['a b ']
+expected = '"a b " x'
+
+[[case]]
+id = "only-a-space-inside-listed"
+cmdline = '" " x'
+s_flag = false
+executables = [' ']
+expected = '" " x'
+
+[[case]]
+id = "only-a-space-inside-not-listed"
+cmdline = '" " x'
+s_flag = false
+executables = []
+expected = '  x'
+
+[[case]]
+id = "s-flag-empty-line"
+cmdline = ''
+s_flag = true
+executables = []
+expected = ''
+
+[[case]]
+id = "s-flag-quoted-word"
+cmdline = '"prog" /x'
+s_flag = true
+executables = ['prog']
+expected = 'prog /x'
+
+[[case]]
+id = "s-flag-two-quoted-words"
+cmdline = '"a b" "c d"'
+s_flag = true
+executables = []
+expected = 'a b" "c d'
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

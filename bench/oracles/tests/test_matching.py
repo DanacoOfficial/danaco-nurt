@@ -6,7 +6,7 @@
 # Responsibility:   Script test_matching.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of path patterns, text form classification and snapshots."""
@@ -92,7 +92,7 @@ class TextFormTests(unittest.TestCase):
         self.assertEqual(encoding_of(b"plain"), "utf-8")
         self.assertEqual(encoding_of(ACCENTED.encode("utf-8")), "utf-8")
         self.assertEqual(encoding_of(codecs.BOM_UTF8 + b"x"), "utf-8-bom")
-        self.assertEqual(encoding_of(ACCENTED.encode("utf-16")), "utf-16le")
+        self.assertEqual(encoding_of(codecs.BOM_UTF16_LE + ACCENTED.encode("utf-16-le")), "utf-16le")
         self.assertEqual(encoding_of(codecs.BOM_UTF16_BE + "x".encode("utf-16-be")), "utf-16be")
         self.assertEqual(encoding_of(ACCENTED.encode("cp1252")), "8bit")
 

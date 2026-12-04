@@ -6,7 +6,7 @@
 // Responsibility:   Corpus of invocations with the expected resolution.
 // Dependencies:     Expect
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Corpus of invocations with the expected resolution: a subcommand is chosen
@@ -39,6 +39,7 @@ const CORPUS: &[(&[&str], Expect)] = &[
     // Every subcommand by its exact name.
     (&["exec"], Sub("exec")),
     (&["script"], Sub("script")),
+    (&["test"], Sub("test")),
     (&["repl"], Sub("repl")),
     (&["check"], Sub("check")),
     (&["fmt"], Sub("fmt")),
@@ -56,8 +57,27 @@ const CORPUS: &[(&[&str], Expect)] = &[
     (&["service"], Sub("service")),
     (&["journal"], Sub("journal")),
     (&["ext"], Sub("ext")),
+    (&["sh"], Sub("sh")),
+    (&["bash"], Sub("bash")),
+    (&["cmd"], Sub("cmd")),
+    (&["pwsh"], Sub("pwsh")),
+    (&["node"], Sub("node")),
+    (&["npm"], Sub("npm")),
+    (&["npx"], Sub("npx")),
     (&["doctor"], Sub("doctor")),
     (&["version"], Sub("version")),
+    // Interpreters take every argument, including the options of a subcommand.
+    (&["sh", "-c", "echo hi"], Sub("sh")),
+    (&["bash", "--help"], Sub("bash")),
+    (&["cmd", "/c", "dir"], Sub("cmd")),
+    (&["pwsh", "-Command", "Get-Date"], Sub("pwsh")),
+    (&["node", "-e", "1"], Sub("node")),
+    (&["npm", "run", "build"], Sub("npm")),
+    (&["npx", "prettier", "--check", "."], Sub("npx")),
+    // Only the exact lower case names are interpreters.
+    (&["powershell"], Program),
+    (&["BASH"], Program),
+    (&["dash"], Program),
     // Subcommands with arguments.
     (&["exec", "find \"/srv\""], Sub("exec")),
     (&["exec", "--preview", "remove \"/tmp/a\""], Sub("exec")),
@@ -65,6 +85,7 @@ const CORPUS: &[(&[&str], Expect)] = &[
     (&["exec", "check"], Sub("exec")),
     (&["script", "build.nurt"], Sub("script")),
     (&["script", "build.nurt", "--preview"], Sub("script")),
+    (&["test", "tests", "--filter", "copy"], Sub("test")),
     (&["check", "-e", "find \"/srv\""], Sub("check")),
     (&["check", "build.nurt"], Sub("check")),
     (&["fmt", "build.nurt", "--variant", "b"], Sub("fmt")),

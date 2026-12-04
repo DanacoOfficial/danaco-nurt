@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/src/Danaco.Nurt/Rpc/ProcessBackend.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;
@@ -252,15 +252,27 @@ internal sealed class ProcessBackend : IBackend
                 return existing;
             }
 
-            _connection?.Close(TimeSpan.Zero);
-            _connection = null;
+            Interlocked.Exchange(ref _connection, null)?.Close(TimeSpan.Zero);
             RpcConnection started = await RpcConnection.OpenAsync(_executable, _options, cancellationToken).ConfigureAwait(false);
             Volatile.Write(ref _connection, started);
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                Interlocked.Exchange(ref _connection, null)?.Close(TimeSpan.Zero);
+                throw new ObjectDisposedException(typeof(ProcessBackend).FullName);
+            }
+
             return started;
         }
         finally
         {
-            _connectLock.Release();
+            try
+            {
+                _connectLock.Release();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The backend was disposed while this call held the lock; nothing waits for it any more.
+            }
         }
     }
 }

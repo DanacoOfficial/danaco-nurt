@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/fakeserver_test.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -230,11 +230,17 @@ func (s *fakeServer) run(req fakeRequest, program string, stop <-chan struct{}) 
 	case "garbage":
 		_ = s.w.Write([]byte("this is not json"))
 	case "sleep":
+		stopped := response(report("rolled_back", "run"), "stopped")
 		select {
 		case <-stop:
+			s.send(map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{
+				"code":    appErrorFirst - int(StatusCancelled),
+				"message": "the request was cancelled",
+				"data":    map[string]any{"status": StatusCancelled.String(), "response": stopped},
+			}})
 		case <-time.After(fakeSleepLimit):
+			s.reply(req.ID, response(report("rolled_back", "run"), "stopped"))
 		}
-		s.reply(req.ID, response(report("rolled_back", "run"), "stopped"))
 	case "events":
 		if s.events {
 			for i, t := range []string{"exec.started", "job.output", EventFinished} {

@@ -6,7 +6,7 @@
 # Responsibility:   Tests of the setup wizard step of tools/release/build-release.sh: arguments, modes, version check, signing order and checksums.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the Windows setup wizard step of tools/release/build-release.sh.
@@ -35,6 +35,10 @@ ROOT = support.PACKAGING.parent
 SCRIPT = ROOT / "tools" / "release" / "build-release.sh"
 SETUP_MANIFEST = ROOT / "packaging" / "windows-installer" / "Cargo.toml"
 WINDOWS_TARGETS = ("x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc")
+CERTIFICATE_DIRECTORY = ROOT / "packaging" / "release"
+CERTIFICATE_AUTHORITY = CERTIFICATE_DIRECTORY / "danaco-root-ca.pem"
+SIGNER_CERTIFICATE = CERTIFICATE_DIRECTORY / "danaco-nurt-codesign.pem"
+LEGACY_CERTIFICATE = CERTIFICATE_DIRECTORY / "danaco-nurt-codesign-0.1.1-0.1.5.pem"
 PASSWORD = "stand-in-password-4c1f"
 
 CARGO = r"""#!/bin/bash
@@ -69,7 +73,10 @@ if [ "$1" = xwin ]; then
   exit 0
 fi
 printf 'program-elf' > "$target_dir/$target/release/nurt"
-printf 'library-so' > "$target_dir/$target/release/libnurt_ffi.so"
+case "$target" in
+  *-linux-musl) printf 'library-static' > "$target_dir/$target/release/libnurt_ffi.a" ;;
+  *) printf 'library-so' > "$target_dir/$target/release/libnurt_ffi.so" ;;
+esac
 exit 0
 """
 
@@ -77,7 +84,27 @@ RUSTC = """#!/bin/bash
 echo "host: riscv64gc-unknown-linux-gnu"
 """
 
+ALL_TARGETS = (
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+)
+
 RUSTUP = """#!/bin/bash
+case "$*" in
+  "target list --installed")
+    for target in %s; do
+      case " ${STUB_MISSING_TARGETS:-} " in *" $target "*) ;; *) echo "$target" ;; esac
+    done ;;
+  "show active-toolchain") echo "stable-x86_64-unknown-linux-gnu (default)" ;;
+esac
+exit 0
+""" % " ".join(ALL_TARGETS)
+
+SUCCEEDING_TOOL = """#!/bin/bash
 exit 0
 """
 
@@ -123,6 +150,14 @@ case "$command" in
   verify)
     if ! grep -q '^AUTHENTICODE-SIGNATURE$' "$input"; then echo "No signature found"; exit 1; fi
     if [ -n "${STUB_UNTRUSTED:-}" ]; then echo "Signature verification: failed"; echo "Verify error: self-signed certificate"; exit 1; fi
+    subject="Danaco Holding Group Sp. z o.o."
+    issuer="Danaco Holding Group Root CA"
+    if [ -n "${STUB_WRONG_SIGNER:-}" ]; then subject="Danaco Nurt"; fi
+    if [ -n "${STUB_WRONG_ISSUER:-}" ]; then issuer="Danaco Nurt"; fi
+    echo "Signer's certificate:"
+    printf '    Signer #0:\n'
+    printf '        Subject: /C=PL/O=Danaco Holding Group Sp. z o.o./CN=%s/emailAddress=support@danaco-group.pl\n' "$subject"
+    printf '        Issuer : /C=PL/O=Danaco Holding Group Sp. z o.o./CN=%s/emailAddress=support@danaco-group.pl\n' "$issuer"
     echo "Signature verification: ok"
     exit 0 ;;
 esac
@@ -264,6 +299,11 @@ class PipelineTest(unittest.TestCase):
             ("nurt-docgen", DOCGEN),
             ("curl", CURL),
             ("osslsigncode", OSSLSIGNCODE),
+            ("zig", SUCCEEDING_TOOL),
+            ("cargo-xwin", SUCCEEDING_TOOL),
+            ("llvm-objcopy", SUCCEEDING_TOOL),
+            ("llvm-rc", SUCCEEDING_TOOL),
+            ("clang", SUCCEEDING_TOOL),
         ):
             path = self.stubs / name
             path.write_text(text, encoding="utf-8")
@@ -285,12 +325,24 @@ class PipelineTest(unittest.TestCase):
             "SOURCE_DATE_EPOCH": "1700000000",
             "NURT_RELEASE_MUSL": "0",
             "NURT_RELEASE_AARCH64": "0",
+            "NURT_MSVC_CLANG": str(self.stubs / "clang"),
             "STUB_LOG": str(self.log),
             "STUB_DIR": str(self.stubs),
         }
 
     def build(self, *arguments, **extra):
-        env = {**self.env, **{key: str(value) for key, value in extra.items()}}
+        """Run the script. A release (--sign or --codesign) builds every target, so the
+        variables that leave targets out are removed from its environment; a value
+        of None removes a variable."""
+        env = dict(self.env)
+        if "--sign" in arguments or "--codesign" in arguments:
+            env.pop("NURT_RELEASE_MUSL")
+            env.pop("NURT_RELEASE_AARCH64")
+        for key, value in extra.items():
+            if value is None:
+                env.pop(key, None)
+            else:
+                env[key] = str(value)
         return subprocess.run(
             ["bash", str(SCRIPT), self.version, str(self.out), *arguments],
             capture_output=True,
@@ -423,7 +475,7 @@ class PipelineTest(unittest.TestCase):
             self.assertNotIn("-pass ", command)
 
     def test_the_password_is_never_printed_or_passed(self):
-        done = self.build("--codesign", str(self.key), str(self.password), STUB_UNTRUSTED="1")
+        done = self.build("--codesign", str(self.key), str(self.password))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertNotIn(PASSWORD, done.stdout + done.stderr)
         self.assertNotIn(PASSWORD, self.log.read_text())
@@ -446,10 +498,53 @@ class PipelineTest(unittest.TestCase):
         probes = [line for line in self.lines() if line.startswith("curl ")]
         self.assertEqual(len(probes), 3)
 
-    def test_an_untrusted_chain_is_a_warning(self):
+    def test_an_untrusted_chain_stops_the_release(self):
         done = self.build("--codesign", str(self.key), str(self.password), STUB_UNTRUSTED="1")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("chain is not trusted", done.stderr)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("does not verify against", done.stderr)
+        self.assertFalse((self.out / "checksums.txt").exists())
+
+    def test_a_signer_other_than_the_company_stops_the_release(self):
+        done = self.build("--codesign", str(self.key), str(self.password), STUB_WRONG_SIGNER="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("is not CN=Danaco Holding Group Sp. z o.o.", done.stderr)
+        self.assertFalse((self.out / "checksums.txt").exists())
+
+    def test_a_chain_that_does_not_end_at_the_danaco_authority_stops_the_release(self):
+        done = self.build("--codesign", str(self.key), str(self.password), STUB_WRONG_ISSUER="1")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("does not end at CN=Danaco Holding Group Root CA", done.stderr)
+        self.assertFalse((self.out / "checksums.txt").exists())
+
+    def test_the_verification_names_the_danaco_authority(self):
+        self.assertEqual(self.build("--codesign", str(self.key), str(self.password)).returncode, 0)
+        verifications = [line for line in self.lines() if line.startswith("osslsigncode verify")]
+        self.assertEqual(len(verifications), 2 * len(WINDOWS_TARGETS))
+        for line in verifications:
+            self.assertIn(f"-CAfile {CERTIFICATE_AUTHORITY}", line)
+
+    def test_the_repository_certificates_form_the_danaco_chain(self):
+        openssl = shutil.which("openssl")
+        if openssl is None:
+            self.skipTest("openssl is not installed")
+        done = subprocess.run(
+            [openssl, "verify", "-CAfile", str(CERTIFICATE_AUTHORITY), str(SIGNER_CERTIFICATE)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        subject = subprocess.run(
+            [openssl, "x509", "-in", str(SIGNER_CERTIFICATE), "-noout", "-subject", "-nameopt", "RFC2253"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertIn("CN=Danaco Holding Group Sp. z o.o.", subject.stdout)
+
+    def test_the_certificate_of_the_releases_up_to_0_1_5_is_kept(self):
+        self.assertTrue(LEGACY_CERTIFICATE.is_file())
+        self.assertNotEqual(LEGACY_CERTIFICATE.read_bytes(), SIGNER_CERTIFICATE.read_bytes())
 
     def test_a_file_without_a_signature_stops_the_release(self):
         done = self.build("--codesign", str(self.key), str(self.password), STUB_SIGN_NOOP="1")
@@ -469,6 +564,94 @@ class PipelineTest(unittest.TestCase):
             self.assertTrue(self.read_program(target).endswith(b"AUTHENTICODE-SIGNATURE\n"))
             self.assertFalse((self.out / self.setup_name(target)).exists())
         self.assertEqual(len([line for line in self.lines() if line.startswith("osslsigncode sign")]), len(WINDOWS_TARGETS))
+
+    def built_targets(self):
+        found = []
+        for line in self.lines():
+            match = re.search(r"--target (\S+) -p nurt-cli", line)
+            if line.startswith(("cargo build", "cargo xwin build")) and match:
+                found.append(match.group(1))
+        return sorted(found)
+
+    def test_a_release_builds_every_target(self):
+        done = self.build("--codesign", str(self.key), str(self.password))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        for target in ALL_TARGETS:
+            with self.subTest(target=target):
+                suffix = "zip" if "windows" in target else "tar.gz"
+                self.assertTrue((self.out / f"nurt-{self.version}-{target}.{suffix}").is_file())
+                self.assertTrue((self.out / f"nurt-lib-{self.version}-{target}.{suffix}").is_file())
+        self.assertEqual(self.built_targets(), sorted(ALL_TARGETS))
+        self.assertNotIn("skipped target", done.stderr)
+
+    def test_a_release_stops_at_once_when_targets_are_not_installed(self):
+        missing = "x86_64-unknown-linux-musl aarch64-pc-windows-msvc"
+        done = self.build("--codesign", str(self.key), str(self.password), STUB_MISSING_TARGETS=missing)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("the build cannot start", done.stderr)
+        self.assertIn("x86_64-unknown-linux-musl aarch64-pc-windows-msvc", done.stderr)
+        self.assertIn("rustup target add x86_64-unknown-linux-musl aarch64-pc-windows-msvc", done.stderr)
+        self.assertIn("RUSTUP_HOME", done.stderr)
+        self.assertFalse(self.built_targets())
+        self.assertFalse([line for line in self.lines() if line.startswith("cargo")])
+        self.assertFalse(self.out.exists())
+
+    def test_a_release_stops_when_zig_is_missing(self):
+        done = self.build("--codesign", str(self.key), str(self.password), ZIG=self.dir / "no-zig")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("zig is not installed", done.stderr)
+        self.assertFalse([line for line in self.lines() if line.startswith("cargo")])
+
+    def test_a_release_stops_when_cargo_xwin_is_missing(self):
+        (self.stubs / "cargo-xwin").unlink()
+        if shutil.which("cargo-xwin", path=self.env["PATH"]):
+            self.skipTest("cargo-xwin is installed in the system directories")
+        done = self.build("--codesign", str(self.key), str(self.password))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("cargo-xwin is not installed", done.stderr)
+        self.assertIn("cargo install cargo-xwin", done.stderr)
+        self.assertFalse([line for line in self.lines() if line.startswith("cargo")])
+
+    def test_every_problem_is_listed_in_one_run(self):
+        (self.stubs / "cargo-xwin").unlink()
+        if shutil.which("cargo-xwin", path=self.env["PATH"]):
+            self.skipTest("cargo-xwin is installed in the system directories")
+        done = self.build(
+            "--codesign", str(self.key), str(self.password),
+            STUB_MISSING_TARGETS="aarch64-unknown-linux-gnu", ZIG=self.dir / "no-zig",
+        )
+        self.assertEqual(done.returncode, 1)
+        for text in ("aarch64-unknown-linux-gnu", "zig is not installed", "cargo-xwin is not installed"):
+            self.assertIn(text, done.stderr)
+
+    def test_a_release_does_not_accept_options_that_leave_targets_out(self):
+        for arguments, extra, text in (
+            (("--codesign", str(self.key), str(self.password), "--no-windows"), {}, "builds the Windows targets"),
+            (("--codesign", str(self.key), str(self.password)), {"NURT_RELEASE_MUSL": 0}, "builds the musl target"),
+            (("--codesign", str(self.key), str(self.password)), {"NURT_RELEASE_AARCH64": 0}, "builds the aarch64 Linux targets"),
+        ):
+            with self.subTest(arguments=arguments, extra=extra):
+                done = self.build(*arguments, **extra)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(text, done.stderr)
+                self.assertFalse(self.out.exists())
+
+    def test_a_build_without_signing_names_the_targets_it_skips(self):
+        done = self.build(
+            NURT_RELEASE_MUSL="auto",
+            NURT_RELEASE_AARCH64="auto",
+            STUB_MISSING_TARGETS="x86_64-unknown-linux-musl aarch64-unknown-linux-gnu",
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("skipped target: x86_64-unknown-linux-musl", done.stderr)
+        self.assertIn("skipped target: aarch64-unknown-linux-gnu and aarch64-unknown-linux-musl", done.stderr)
+        self.assertNotIn("x86_64-unknown-linux-musl", "".join(self.built_targets()))
+
+    def test_a_build_that_asks_for_a_target_checks_it_before_the_build(self):
+        done = self.build(NURT_RELEASE_MUSL="1", STUB_MISSING_TARGETS="x86_64-unknown-linux-musl")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("rustup target add x86_64-unknown-linux-musl", done.stderr)
+        self.assertFalse([line for line in self.lines() if line.startswith("cargo")])
 
     def test_without_codesign_nothing_is_signed(self):
         self.assertEqual(self.build().returncode, 0)

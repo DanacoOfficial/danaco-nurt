@@ -1,0 +1,65 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/nurt-node-bindings/Cargo.toml
+# Responsibility:   Package manifest of the native bindings and the event loop of the Node layer.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+[package]
+name = "nurt-node-bindings"
+description = "Native bindings, event loop and thread pool of the Node.js compatibility layer of Danaco Nurt."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nurt-js = { path = "../nurt-js", version = "0.1.6" }
+nurt-node-lib = { path = "../nurt-node-lib", version = "0.1.6" }
+libc = { workspace = true }
+mio = { version = "1.2.5", default-features = false, features = ["os-poll", "os-ext", "net"] }
+thiserror = { workspace = true }
+nurt-contracts = { workspace = true }
+nurt-fs = { workspace = true }
+notify = { workspace = true }
+url = { workspace = true, features = ["expose_internals"] }
+md-5 = { workspace = true }
+sha1 = { workspace = true }
+sha2 = { workspace = true }
+getrandom = { workspace = true }
+flate2 = { workspace = true }
+crc32fast = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+nurt-testkit = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.3.18"
+
+[target.'cfg(windows)'.dependencies]
+ctrlc = { workspace = true }
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Console",
+  "Win32_System_ProcessStatus",
+  "Win32_System_Registry",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+] }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -4,9 +4,9 @@
 //
 // Module:           nurt-core::inverse
 // Responsibility:   Inverse operations of changes outside the file system.
-// Dependencies:     nurt_contracts, nurt_sys, serde
+// Dependencies:     nurt_contracts, nurt_directory, nurt_sys, serde
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Inverse operations of changes outside the file system.
@@ -31,6 +31,10 @@
 //! | `enable`, `disable` | start type before | the opposite command |
 //! | `restart` | none | irreversible |
 //! | `accounts.*`, `groups.*`, `mount`, `unmount`, `sysctl.set`, `modules.*`, `power.*`, `disks.*` | states before and after of the account, group, mount point, parameter or module | the inverse of `nurt_sys::admin::inverse` |
+//! | `defender.exclusion` | the state of the exclusion before and after | the program of `nurt_sys::defender::undo::derive`; `defender.scan` and `defender.update` are irreversible |
+//! | `vm.power`, `vm.checkpoint`, `vm.create`, `vm.modify` | states before and after of the machine, the checkpoint or the disk | the program of `nurt_sys::hyperv::undo::derive`; `vm.remove`, a reset, the application and the removal of a checkpoint are irreversible |
+//! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app`, `iis.state` | states before and after of the site, the pool, the binding or the application | the program of `nurt_sys::iis::undo::derive` for `start` and `stop`; a change of `applicationHost.config` is undone by the journal, which restores the file; a recycle is irreversible |
+//! | `directory.create`, `directory.modify`, `directory.member`, `directory.account` | states before and after of the object, the membership or the account, and the connection in the marker | the program of `nurt_directory::undo::derive`; `directory.remove`, `directory.password` and an unlock are irreversible |
 
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Write};
@@ -41,7 +45,11 @@ use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::envelope::{Request, Response};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Report, ReportStatus};
 use nurt_contracts::stage::{CancelToken, EventSink};
+use nurt_directory::undo as directory;
 use nurt_sys::admin::undo as admin;
+use nurt_sys::defender::undo as defender;
+use nurt_sys::hyperv::undo as hyperv;
+use nurt_sys::iis::undo as iis;
 use serde::{Deserialize, Serialize};
 
 use crate::elevated::entry_id;
@@ -90,22 +98,39 @@ fn repository_offers(manager: &str, package: &str, version: &str) -> bool {
         }
         _ => return false,
     };
+    listing_of(program, &args).is_some_and(|listing| lists_version(&listing, version))
+}
+
+/// Time that a package manager has to list the versions of a package.
+const LISTING_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// What `program` writes to its standard output. A program that does not
+/// finish within [`LISTING_WAIT`] is killed and reaped, so that a hung package
+/// manager does not outlive the call; `None` for a program that cannot start
+/// or does not answer in time.
+fn listing_of(program: &str, args: &[&str]) -> Option<String> {
+    let mut child = std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let Some(mut stdout) = child.stdout.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return None;
+    };
     let (sender, receiver) = std::sync::mpsc::channel();
-    let program = program.to_owned();
-    let args: Vec<String> = args.into_iter().map(str::to_owned).collect();
     std::thread::spawn(move || {
-        let output = std::process::Command::new(program)
-            .args(args)
-            .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .output();
-        let _ = sender.send(output);
+        let mut bytes = Vec::new();
+        let _ = std::io::Read::read_to_end(&mut stdout, &mut bytes);
+        let _ = sender.send(bytes);
     });
-    receiver
-        .recv_timeout(std::time::Duration::from_secs(10))
-        .ok()
-        .and_then(Result::ok)
-        .is_some_and(|output| lists_version(&String::from_utf8_lossy(&output.stdout), version))
+    let listing = receiver.recv_timeout(LISTING_WAIT).ok();
+    let _ = child.kill();
+    let _ = child.wait();
+    listing.map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// File of the inverse operations in the state directory.
@@ -224,6 +249,10 @@ pub fn derive_with(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -
         "start" | "stop" | "enable" | "disable" => derive_services(report),
         "restart" => Derived::Irreversible("a restart has no inverse".to_owned()),
         kind if admin::handles(kind) => derive_admin(report),
+        kind if directory::handles(kind) => derive_directory(report),
+        kind if defender::handles(kind) => derive_defender(report),
+        kind if hyperv::handles(kind) => derive_hyperv(report),
+        kind if iis::handles(kind) => derive_iis(report),
         _ => derive_administration(report),
     }
 }
@@ -261,12 +290,61 @@ fn derive_admin(report: &Report) -> Derived {
     }
 }
 
+/// Inverse of a directory command, derived by `nurt-directory` from the
+/// recorded states and the connection of the marker.
+fn derive_directory(report: &Report) -> Derived {
+    match directory::derive(&report.kind, &report.changes, &report.irreversible) {
+        Some(directory::Undo::Programs(programs)) if !programs.is_empty() => {
+            Derived::Programs(programs)
+        }
+        Some(directory::Undo::Irreversible(reason)) => Derived::Irreversible(reason),
+        _ => Derived::None,
+    }
+}
+
+/// Inverse of a Defender command: the opposite change of an exclusion; a
+/// scan and an update of the signatures are irreversible.
+fn derive_defender(report: &Report) -> Derived {
+    match defender::derive(&report.kind, &report.changes) {
+        Some(admin::Undo::Programs(programs)) if !programs.is_empty() => {
+            Derived::Programs(programs)
+        }
+        Some(admin::Undo::Irreversible(reason)) => Derived::Irreversible(reason),
+        _ => Derived::None,
+    }
+}
+
+/// Inverse of a Hyper-V command, derived by `nurt-sys` from the recorded
+/// states of the machine, the checkpoint or the disk.
+fn derive_hyperv(report: &Report) -> Derived {
+    match hyperv::derive(&report.kind, &report.changes) {
+        Some(admin::Undo::Programs(programs)) if !programs.is_empty() => {
+            Derived::Programs(programs)
+        }
+        Some(admin::Undo::Irreversible(reason)) => Derived::Irreversible(reason),
+        _ => Derived::None,
+    }
+}
+
+/// Inverse of an IIS command: the program of `iis.state`; a change of the
+/// configuration is undone by the journal, which restores the file.
+fn derive_iis(report: &Report) -> Derived {
+    match iis::derive(&report.kind, &report.changes) {
+        Some(admin::Undo::Programs(programs)) if !programs.is_empty() => {
+            Derived::Programs(programs)
+        }
+        Some(admin::Undo::Irreversible(reason)) => Derived::Irreversible(reason),
+        _ => Derived::None,
+    }
+}
+
 /// Whether `marker` is dropped from the report when the inverse is kept.
 fn is_inverse_marker(marker: &IrreversibleEntry) -> bool {
     matches!(
         marker.reason,
         Irreversible::PackageChanged | Irreversible::ServiceChanged
     ) || admin::is_marker(marker)
+        || nurt_directory::link::is_marker(marker)
 }
 
 fn derive_packages(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -> Derived {
@@ -616,6 +694,12 @@ mod tests {
         assert!(lists_version(choco, "1.6"));
         assert!(!lists_version(choco, "1.7"));
         assert!(!lists_version("", "1.7"));
+    }
+
+    #[test]
+    fn a_program_that_cannot_start_lists_no_version() {
+        assert_eq!(listing_of("nurt-no-such-package-manager", &["list"]), None);
+        assert!(!repository_offers("zypper", "jq", "1.7"));
     }
 
     #[test]

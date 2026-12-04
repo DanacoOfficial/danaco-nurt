@@ -6,7 +6,7 @@
 // Responsibility:   File system snapshot `nurt-fs-snapshot/1`.
 // Dependencies:     base64, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system snapshot `nurt-fs-snapshot/1`.
@@ -761,12 +761,12 @@ mod tests {
     fn names_that_are_not_utf8_stay_distinct() {
         use std::os::unix::ffi::OsStrExt as _;
         let root = tempfile::tempdir().unwrap();
-        for name in [&b"a\xff"[..], &b"a\xfe"[..], "ż.txt".as_bytes()] {
+        for name in [&b"a\xff"[..], &b"a\xfe"[..], "\u{17c}.txt".as_bytes()] {
             fs::write(root.path().join(std::ffi::OsStr::from_bytes(name)), "x").unwrap();
         }
         let captured = Snapshot::capture(root.path(), false, false).unwrap();
         let paths: Vec<&str> = captured.entries.iter().map(|e| e.path.as_str()).collect();
-        assert_eq!(paths, vec!["a\u{FFFD}fe", "a\u{FFFD}ff", "ż.txt"]);
+        assert_eq!(paths, vec!["a\u{FFFD}fe", "a\u{FFFD}ff", "\u{17c}.txt"]);
     }
 
     #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Go cover profiles.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Go cover profiles.
@@ -22,7 +22,7 @@ use super::{FileData, Tally, normalize_path};
 
 /// Block of a profile: `file:start.col,end.col statements count`.
 static BLOCK: LazyLock<Option<Regex>> =
-    LazyLock::new(|| Regex::new(r"^(.+):(\d+)\.\d+,(\d+)\.\d+ (\d+) (\d+)$").ok());
+    LazyLock::new(|| Regex::new(r"^(.+):(\d+)\.(\d+),(\d+)\.(\d+) (\d+) (\d+)$").ok());
 
 /// Module path of the project, followed by `/`, or an empty text.
 fn module_prefix(dir: &Path) -> String {
@@ -59,8 +59,13 @@ pub(crate) fn parse(text: &str, dir: &Path) -> Result<Vec<FileData>, String> {
         let Some(captures) = block.captures(line.trim()) else {
             continue;
         };
-        let key = format!("{}:{}-{}", &captures[1], &captures[2], &captures[3]);
-        let count: u64 = captures[5].parse().unwrap_or(0);
+        // Blocks that share their lines but not their columns are distinct
+        // statements, so the key holds the whole position.
+        let key = format!(
+            "{}:{}.{},{}.{}",
+            &captures[1], &captures[2], &captures[3], &captures[4], &captures[5]
+        );
+        let count: u64 = captures[7].parse().unwrap_or(0);
         match blocks.get_mut(&key) {
             Some(known) => known.count = known.count.max(count),
             None => {
@@ -75,8 +80,8 @@ pub(crate) fn parse(text: &str, dir: &Path) -> Result<Vec<FileData>, String> {
                     Block {
                         file,
                         start: captures[2].parse().unwrap_or(0),
-                        end: captures[3].parse().unwrap_or(0),
-                        statements: captures[4].parse().unwrap_or(0),
+                        end: captures[4].parse().unwrap_or(0),
+                        statements: captures[6].parse().unwrap_or(0),
                         count,
                     },
                 );

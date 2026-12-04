@@ -6,7 +6,7 @@
 # Responsibility:   Script test_conformance.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Runner of the binding cases ``conformance/bindings/*.json`` (``nurt-binding-cases/1``).
@@ -66,6 +66,8 @@ def load_cases() -> List[Dict[str, Any]]:
 
 def pointer_get(document: Any, pointer: str) -> Tuple[bool, Any]:
     """Resolve a JSON pointer; returns whether it exists and its value."""
+    if pointer and not pointer.startswith("/"):
+        return False, None
     target = document
     for raw in pointer.split("/")[1:]:
         part = raw.replace("~1", "/").replace("~0", "~")
@@ -357,6 +359,7 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(pointer_get(document, "/a~1b/~0"), (True, 1))
         self.assertEqual(pointer_get(document, "/value/1"), (False, None))
         self.assertEqual(pointer_get(document, ""), (True, document))
+        self.assertEqual(pointer_get(document, "value"), (False, None))
 
     def test_placeholders_take_values_of_earlier_steps(self) -> None:
         placeholders = Placeholders("/home/user/case")

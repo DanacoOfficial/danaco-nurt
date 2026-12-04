@@ -1,0 +1,63 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/cases/escapes.toml
+# Responsibility:   Cases of the escape character ^ and of the characters % and ! (spec/cmd.md sections 3.3 to 3.5).
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+table = "escapes"
+target = 80
+source = "hand-written"
+windows_build = ""
+
+[[case]]
+id = "es-001"
+line = "echo a^&b"
+stdout = "a&b\r\n"
+
+[[case]]
+id = "es-002"
+line = "echo hi^!"
+delayed = true
+stdout = "hi!\r\n"
+
+[[case]]
+id = "es-003"
+line = "echo 100%%"
+stdout = "100%\r\n"
+
+[[case]]
+id = "es-004"
+line = "echo \"a&b\""
+stdout = "\"a&b\"\r\n"
+
+[[case]]
+id = "es-005"
+line = "echo a^^b"
+stdout = "a^b\r\n"
+
+[[case]]
+id = "es-006"
+line = "echo %%x%%"
+stdout = "%x%\r\n"
+
+[[case]]
+id = "es-007"
+line = "echo ^<a^>"
+stdout = "<a>\r\n"
+
+[[case]]
+id = "es-008"
+line = "echo !x!"
+delayed = true
+env_in = { x = "1" }
+stdout = "1\r\n"
+
+[[case]]
+id = "es-009"
+line = "echo hi!"
+stdout = "hi!\r\n"

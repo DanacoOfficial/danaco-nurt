@@ -1,0 +1,115 @@
+#!/bin/sh
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           packaging/common/nurt-compat
+# Responsibility:   Registers and unregisters the names of the compatibility interpreters of nurt in the system of a Linux package.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Registers the names sh, bash, pwsh, powershell, node, npm and npx for the
+# package of nurt.
+#
+#   nurt-compat register | unregister
+#
+# The package holds symbolic links with those names to nurt in
+# $LIBDIR/compat/bin (default /usr/lib/nurt/compat/bin). `register` makes the
+# names reachable under $BINDIR (default /usr/bin) without taking the place of
+# a real program:
+#
+#   - a name that is a file, or a link that the alternatives of the system do
+#     not manage, is left as it is;
+#   - a name that is absent, or that is managed by update-alternatives or
+#     alternatives, is registered as an alternative with priority 10, lower
+#     than the packages of the distribution; where the system has neither
+#     tool, an absent name becomes a symbolic link.
+#
+# `unregister` removes what `register` made and nothing else. Running
+# `register` again later gives the names to nurt after the program of the
+# distribution is removed.
+#
+# Environment (for tests): NURT_COMPAT_LIBDIR, NURT_COMPAT_BINDIR,
+# NURT_COMPAT_ALTERNATIVES (name of the alternatives tool, or "none").
+
+set -eu
+
+libdir=${NURT_COMPAT_LIBDIR:-/usr/lib/nurt}
+bindir=${NURT_COMPAT_BINDIR:-/usr/bin}
+names="sh bash pwsh powershell node npm npx"
+priority=10
+
+alternatives=${NURT_COMPAT_ALTERNATIVES:-}
+if [ -z "$alternatives" ]; then
+    for candidate in update-alternatives alternatives; do
+        if command -v "$candidate" >/dev/null 2>&1; then
+            alternatives=$candidate
+            break
+        fi
+    done
+fi
+if [ "$alternatives" = none ]; then
+    alternatives=
+fi
+
+register_name() {
+    name=$1
+    target=$libdir/compat/bin/$name
+    link=$bindir/$name
+    if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+        return 0
+    fi
+    if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
+        return 0
+    fi
+    managed=0
+    if [ -L "$link" ]; then
+        case $(readlink "$link") in
+            */alternatives/"$name") managed=1 ;;
+        esac
+    fi
+    absent=0
+    if [ ! -e "$link" ] && [ ! -L "$link" ]; then
+        absent=1
+    fi
+    if [ "$absent" -eq 0 ] && [ "$managed" -eq 0 ]; then
+        return 0
+    fi
+    if [ -n "$alternatives" ]; then
+        "$alternatives" --install "$link" "$name" "$target" "$priority" >/dev/null 2>&1 ||
+            printf 'nurt-compat: cannot register %s\n' "$name" >&2
+    elif [ "$absent" -eq 1 ]; then
+        ln -s "$target" "$link" || printf 'nurt-compat: cannot link %s\n' "$name" >&2
+    fi
+}
+
+unregister_name() {
+    name=$1
+    target=$libdir/compat/bin/$name
+    link=$bindir/$name
+    if [ -n "$alternatives" ]; then
+        "$alternatives" --remove "$name" "$target" >/dev/null 2>&1 || true
+    fi
+    if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
+        rm -f "$link"
+    fi
+}
+
+case ${1:-} in
+    register)
+        for name in $names; do register_name "$name"; done
+        ;;
+    unregister)
+        for name in $names; do unregister_name "$name"; done
+        ;;
+    *)
+        printf 'usage: nurt-compat register | unregister\n' >&2
+        exit 2
+        ;;
+esac
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

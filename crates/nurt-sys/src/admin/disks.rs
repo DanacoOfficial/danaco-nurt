@@ -6,7 +6,7 @@
 // Responsibility:   `disks.partition` and `disks.format`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `disks.partition` and `disks.format`.
@@ -15,7 +15,7 @@
 //! |---|---|---|---|
 //! | Linux | `lsblk`, `parted -m` | `parted mkpart`, `rm`, `resizepart` | `mkfs.<type>` |
 //! | macOS | `diskutil` | `diskutil addPartition`, `eraseVolume`, `resizeVolume` | `diskutil eraseVolume` |
-//! | Windows | `Get-Partition` | `New-Partition`, `Remove-Partition`, `Resize-Partition` | `Format-Volume` |
+//! | Windows | | `diskpart` (create and delete) | `format` |
 //!
 //! Both commands are irreversible. Their preview lists the device, its
 //! partitions, file systems, mount points and the size of the data that the
@@ -287,22 +287,22 @@ fn windows_partition(
         ));
     }
     let script = match action {
-        "create" => format!(
-            "New-Partition -DiskNumber {device} {} -AssignDriveLetter | Out-Null",
-            size.map_or_else(
-                || "-UseMaximumSize".to_owned(),
-                |size| format!("-Size {size}")
-            )
-        ),
+        "create" => {
+            let size = size.map_or_else(String::new, |size| {
+                format!(" size={}", size.div_ceil(1_048_576).max(1))
+            });
+            format!("select disk {device}\ncreate partition primary{size}\nassign\nexit\n")
+        }
         "delete" => format!(
-            "Remove-Partition -DiskNumber {device} -PartitionNumber {} -Confirm:$false",
+            "select disk {device}\nselect partition {}\ndelete partition override\nexit\n",
             number.unwrap_or(0)
         ),
-        "resize" => format!(
-            "Resize-Partition -DiskNumber {device} -PartitionNumber {} -Size {}",
-            number.unwrap_or(0),
-            size.unwrap_or(0)
-        ),
+        "resize" => {
+            return Err(Error::new(
+                ErrorCode::Unsupported,
+                "`disks.partition` resizes a partition on Linux and macOS only; on Windows `diskpart` grows or shrinks by an amount, which needs the current size: create a partition of the size that you need instead",
+            ));
+        }
         other => {
             return Err(Error::new(
                 ErrorCode::InvalidValue,
@@ -310,10 +310,7 @@ fn windows_partition(
             ));
         }
     };
-    Ok(Call::new(
-        "powershell",
-        ["-NoProfile", "-NonInteractive", "-Command", &script],
-    ))
+    Ok(Call::new("diskpart", Vec::<String>::new()).with_stdin(script))
 }
 
 fn format(sys: &dyn Sys, args: &BoundArgs, device: &str) -> Result<Plan> {
@@ -424,20 +421,19 @@ fn windows_format(device: &str, fs: &str, label: Option<&str>) -> Result<Call> {
             ));
         }
     };
-    let mut script =
-        format!("Format-Volume -DriveLetter {letter} -FileSystem {kind} -Confirm:$false");
+    let mut call = Call::new(
+        "format",
+        [
+            format!("{letter}:"),
+            format!("/FS:{kind}"),
+            "/Q".to_owned(),
+            "/Y".to_owned(),
+        ],
+    );
     if let Some(label) = label {
-        script.push_str(" -NewFileSystemLabel $env:NURT_LABEL");
-        return Ok(Call::new(
-            "powershell",
-            ["-NoProfile", "-NonInteractive", "-Command", &script],
-        )
-        .with_env("NURT_LABEL", label));
+        call.args.push(format!("/V:{label}"));
     }
-    Ok(Call::new(
-        "powershell",
-        ["-NoProfile", "-NonInteractive", "-Command", &script],
-    ))
+    Ok(call)
 }
 
 fn in_use(path: &str, mount: &str) -> Error {

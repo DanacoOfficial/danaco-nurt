@@ -6,7 +6,7 @@
 // Responsibility:   Fixtures of the `query` and `set` tests.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixtures of the `query` and `set` tests.
@@ -332,7 +332,7 @@ pub(crate) fn query(
     query_all(fixture, args, input).into_iter().collect()
 }
 
-/// Items of a source form `query` on `file`.
+/// Items that `query` returns for `expression` on `file`.
 pub(crate) fn query_file(fixture: &Fixture, file: &str, expression: &str) -> Result<Vec<Item>> {
     let args = args(
         "query",
