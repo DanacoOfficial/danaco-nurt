@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The corrections of PowerShell translate the compound assignments
+  `$x += v`, `-=`, `*=`, `/=` and `%=` into `let x = evaluate @x + v` and the
+  other operators, `-like` and `-notlike` into an anchored pattern that
+  ignores case, and `-split` before its operand into
+  `split(trim(@text), /\s+/)`.
 - The crate `nurt-ps-bcl` emulates the network, cryptography, XML and process
   types that PowerShell scripts use: `System.Net.WebClient`,
   `System.Net.Http.HttpClient` with its messages and content, `Dns`,

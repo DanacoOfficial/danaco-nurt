@@ -11,7 +11,7 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- Responsibility:   Documents powershell-migration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # powershell-migration
@@ -136,6 +136,9 @@ A script translates statement by statement. The cmdlets of a statement are trans
 | `'{0}/{1}' -f $a, $b` | `"{@a}/{@b}"`; other placeholders stay a call of `format` |
 | `$s -replace 're', 'x'` | `regex_replace(@s, /re/i, "x")` |
 | `$s -split ','`, `$l -join '-'` | `split(@s, ",")`, `join(@l, "-")` |
+| `-like '*.txt'`, `-notlike` | `~ /^.*\.txt$/i`, `!~ …` (the wildcard pattern becomes an anchored pattern that ignores case) |
+| `$i += 2`, `-=`, `*=`, `/=`, `%=` | `let i = evaluate @i + 2` and the other operators; `%=` is `mod(@i, …)` |
+| `-split $text` | `split(trim(@text), /\s+/)` |
 | `$s.Length`, `.ToUpper()`, `.ToLower()`, `.Trim()` | `len(@s)`, `upper(@s)`, `lower(@s)`, `trim(@s)` |
 | `.Substring(a, b)`, `.Replace(a, b)`, `.IndexOf(x)` | `substring(@s, a, b)`, `replace_text(@s, a, b)`, `index_of(@s, x)` |
 | `.StartsWith(x)`, `.EndsWith(x)`, `.Contains(x)` | `starts_with(@s, x)`, `ends_with(@s, x)`, `contains(@s, x)` |
