@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the operations of the fs binding on a temporary directory, with and without the journal.
 // Dependencies:     nurt_node_bindings, nurt_fs, nurt_testkit, tempfile
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the operations behind `internalBinding('fs')`.

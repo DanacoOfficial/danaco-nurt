@@ -7,7 +7,7 @@
 # Responsibility:   Lists the shells of the package nurt-shell in /etc/shells.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.6, 2026-12-03
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Lists /bin/sh, /bin/bash, /bin/rbash and the same names below /usr/bin in

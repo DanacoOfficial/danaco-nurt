@@ -6,7 +6,7 @@
 // Responsibility:   The host: runtime, environment, event loop, main script and the exit sequence.
 // Dependencies:     std, nurt_js, nurt_node_bindings, crate::options, crate::exit_code, crate::version
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The host of the node personality.

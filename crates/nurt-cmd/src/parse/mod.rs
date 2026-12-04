@@ -6,7 +6,7 @@
 // Responsibility:   Phase 2 of cmd.exe: special characters, blocks and redirections into a syntax tree.
 // Dependencies:     ast, lexer, parser
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Phase 2 of `cmd.exe`: special characters, blocks and redirections into a

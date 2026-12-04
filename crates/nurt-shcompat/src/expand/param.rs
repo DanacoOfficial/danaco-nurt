@@ -6,7 +6,7 @@
 // Responsibility:   Parameter expansion: every form of `$name` and `${...}`.
 // Dependencies:     ansic, ast, expand, pattern, prompt, state, vars
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameter expansion: every form of `$name` and `${...}`.

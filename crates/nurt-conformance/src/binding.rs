@@ -6,7 +6,7 @@
 // Responsibility:   Binding cases `nurt-binding-cases/1`.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding cases `nurt-binding-cases/1`.

@@ -6,7 +6,7 @@
 # Responsibility:   Prepares the run of one corpus case and writes its golden file from the output of cmd.exe.
 # Dependencies:     Windows PowerShell 5.1, cmd.exe
 # Author:           Danaco Official
-# Version:          0.1.6, 2026-12-03
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 <#
