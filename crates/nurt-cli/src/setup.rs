@@ -30,7 +30,6 @@
 //! A second run changes nothing that is already right.
 
 use crate::app::{CliError, Io};
-use crate::exit;
 
 /// Root of the command logs; the same path as
 /// `nurt_journal::volumes::location::LINUX_LOG_ROOT`.
@@ -71,8 +70,9 @@ mod platform {
 
     use super::{
         CliError, Io, LOCAL_TYPES, LOG_ROOT, SKIPPED_MOUNTS, SYSTEM_STATE, SYSTEM_TRASH_ROOT,
-        VOLUME_TRASH_NAME, exit,
+        VOLUME_TRASH_NAME,
     };
+    use crate::exit;
 
     /// Mode of a root: the administrator writes, every account passes.
     const ROOT_MODE: u32 = 0o711;
