@@ -6,7 +6,7 @@
 // Responsibility:   The arguments of the IIS commands, their plans and the records of `iis.list`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The arguments of the IIS commands, their plans and the records of
@@ -474,7 +474,7 @@ fn config_path(sys: &dyn Sys, given: Option<&str>) -> Result<String> {
     if sys.os() != Os::Windows {
         return Err(Error::new(
             ErrorCode::OsOnly,
-            "IIS is a component of Windows; name another file with `config`, or run the command on the host through `ssh` or `remote`",
+            "IIS is a component of Windows; name another file with `config`, or run the command on the host through `remote.run` or `remote.exec`",
         )
         .with_detail("os", serde_json::json!(["windows"])));
     }
@@ -736,7 +736,7 @@ fn plan_state(sys: &dyn Sys, action: StateAction, kind: StateKind, name: &str) -
     if sys.os() != Os::Windows {
         return Err(Error::new(
             ErrorCode::OsOnly,
-            "`iis.state` runs appcmd.exe and needs Windows; run it on the host through `ssh` or `remote`",
+            "`iis.state` runs appcmd.exe and needs Windows; run it on the host through `remote.run` or `remote.exec`",
         )
         .with_detail("os", serde_json::json!(["windows"])));
     }

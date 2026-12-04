@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents iis.state. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis.state
@@ -91,7 +91,7 @@ iis.state stop "ApiPool" kind: pool
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_OS_ONLY` | The system is not Windows. | Run the command on the host through `ssh` or `remote`. |
+| `E_OS_ONLY` | The system is not Windows. | Run the command on the host through `remote.run` or `remote.exec`. |
 | `E_NOT_FOUND` | No site or pool has the name. | Check with `iis.list`. |
 | `E_INVALID_VALUE` | A site is to be recycled, or the pool to recycle is not started. | Use `kind: pool`; start the pool first. |
 | `E_PERMISSION` | The user may not manage IIS. | Run with `privilege: elevated`. |

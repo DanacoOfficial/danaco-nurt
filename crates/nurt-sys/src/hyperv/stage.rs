@@ -6,7 +6,7 @@
 // Responsibility:   The stages of the Hyper-V commands: the static check, the preview and the execution.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages of the Hyper-V commands: the static check, the preview and the
@@ -309,7 +309,7 @@ fn check_command(command: &str, args: &BoundArgs) -> Result<()> {
 fn os_only() -> Error {
     Error::new(
         ErrorCode::OsOnly,
-        "the Hyper-V commands are available only on Windows; use `ssh` or `remote` to reach a Windows host",
+        "the Hyper-V commands are available only on Windows; use `remote.run` or `remote.exec` to reach a Windows host",
     )
     .with_detail("os", serde_json::json!(["windows"]))
 }

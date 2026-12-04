@@ -86,7 +86,7 @@ vm.list kind: switch
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_OS_ONLY` | System nie jest Windows. | Uruchom polecenie na hoście przez `ssh` lub `remote`. |
+| `E_OS_ONLY` | System nie jest Windows. | Uruchom polecenie na hoście przez `remote.run` lub `remote.exec`. |
 | `E_MISSING_PARAM` | Rodzaj dotyczący maszyny nie ma `name`. | Wskaż maszynę. |
 | `E_NOT_FOUND` | Żadna maszyna nie ma tej nazwy albo rola Hyper-V nie jest zainstalowana. | Sprawdź nazwę za pomocą `vm.list`; włącz rolę Hyper-V. |
 | `E_INVALID_VALUE` | Nazwa pasuje do kilku maszyn. | Użyj GUID. |

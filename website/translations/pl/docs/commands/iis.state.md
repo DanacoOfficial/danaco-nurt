@@ -84,7 +84,7 @@ iis.state stop "ApiPool" kind: pool
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_OS_ONLY` | System nie jest Windows. | Uruchom polecenie na hoście przez `ssh` lub `remote`. |
+| `E_OS_ONLY` | System nie jest Windows. | Uruchom polecenie na hoście przez `remote.run` lub `remote.exec`. |
 | `E_NOT_FOUND` | Żadna witryna ani pula nie ma tej nazwy. | Sprawdź za pomocą `iis.list`. |
 | `E_INVALID_VALUE` | Recyklowana ma być witryna albo pula do recyklingu nie jest uruchomiona. | Użyj `kind: pool`; najpierw uruchom pulę. |
 | `E_PERMISSION` | Użytkownik nie może zarządzać IIS. | Uruchom z `privilege: elevated`. |
