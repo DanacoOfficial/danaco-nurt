@@ -1740,7 +1740,7 @@ summary = "Program and arguments; the first element is the program. A list of su
 [[command.param]]
 name = "line"
 type = "text"
-summary = "Programs, pipes and redirections written as one text and run without a shell: `git log | grep fix | wc -l`. Words are split at white space, '…' and \"…\" quote, | separates programs, > >> 2> 2>&1 < redirect; nothing is expanded, and a character that a shell would expand ($ ` ; & ( ) * ? [ ] { } ~) is an error unless quoted with '…'."
+summary = "Programs, pipes and redirections written as one text and run without a shell: `git log | grep fix | wc -l`. Words are split at white space, '…' and \"…\" quote, | separates programs, > >> 2> 2>&1 < redirect; nothing is expanded, and a character that a shell would expand (`` $ ` ; & ( ) * ? [ ] { } ~ ``) is an error unless quoted with '…'."
 
 [[command.param]]
 name = "cwd"

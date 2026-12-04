@@ -1,13 +1,13 @@
 ---
 title: Features
-description: A survey of what Danaco Nurt can do, grouped by what it works on, from files and text to version control, system administration and scheduling.
+description: "What Danaco Nurt can do, grouped by what it works on: files and text, version control, system administration, scheduling and the scripts of other shells."
 section: product
 order: 2
 eyebrow: Product
 lead: What Danaco Nurt can do, grouped by the thing it works on, with the command groups that cover each area.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [product/commands, product/journal-and-undo, product/language, product/ai-agents]
-keywords: [features, commands, files, git, processes, administration, scheduling]
+keywords: [features, commands, files, git, processes, administration, scheduling, cmd, PowerShell, Node.js]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -30,7 +30,7 @@ The sections below follow the thing a command works on. Programs for each area a
 
 ### Files and directories
 
-`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create` and `attributes` read and change files, directories, links and attributes. Paths can carry the provider prefixes `registry:`, `env:` and `archive:`; the file commands accept `registry:` paths on Windows. Every change goes through the journal, so it can be undone. Since 0.1.1, `create` also makes named pipes (`type: fifo`) and device nodes (`type: device`, with `privilege: elevated`) on Linux and macOS, and `undo` removes them.
+`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create` and `attributes` read and change files, directories, links and attributes. Paths can carry the provider prefixes `registry:`, `env:` and `archive:`; the file commands accept `registry:` paths on Windows. Every change goes through the journal, so it can be undone; `erase` removes files permanently to free disk space. The root of a file system, the home directory of every account, the system directories and a link to any of them are protected: `remove`, `erase`, `move`, `rename` and `copy` refuse them. Since 0.1.1, `create` also makes named pipes (`type: fifo`) and device nodes (`type: device`, with `privilege: elevated`) on Linux and macOS, and `undo` removes them.
 
 ### Text
 
@@ -60,7 +60,7 @@ set "/home/user/app/deploy.yaml" key: "#1:spec.replicas" value: 3
 
 ### Source code
 
-Thirteen `code.*` commands list symbols and outlines, find definitions and references, report diagnostics and rename symbols by syntax. The implementation of such a command is a language server or the built-in syntax analysis; a fallback from the server to the analysis is reported as `semantic_fallback`. Eight commands of the `verify` group wrap test frameworks and analyzers (`test.run`, `analyze.check` and others). See [refactoring](/docs/guides/refactoring/).
+Fifteen `code.*` commands list symbols and outlines, find definitions and references, report diagnostics, rename symbols by syntax, and read and replace a definition by the name of its symbol (`code.read`, `code.edit`). The implementation of such a command is a language server or the built-in syntax analysis; a fallback from the server to the analysis is reported as `semantic_fallback`. Nine commands of the `verify` group wrap test frameworks and analyzers (`test.run`, `analyze.check` and others); `project.check` formats, builds, lints and tests a project in one call and returns one verdict. See [refactoring](/docs/guides/refactoring/).
 
 ```nurt
 code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "newName"
@@ -68,7 +68,7 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 ### Version control
 
-The [git group](/docs/groups/git/) has 22 commands that read and change repositories inside the program: `git.status`, `git.diff`, `git.commit`, `git.rebase`, `git.push` and others. The program implements repository access, credentials and SSH itself; repository hooks and filter drivers run under the rules of `run`. A change of the working tree is one journal operation. A push or fetch that updates remote references is marked irreversible. Since 0.1.1, OpenPGP signatures of commits and tags are made by GnuPG, and SSH signatures are made in the process.
+The [git group](/docs/groups/git/) has 23 commands that read and change repositories inside the program: `git.status`, `git.diff`, `git.commit`, `git.rebase`, `git.resolve`, `git.push` and others. The program implements repository access, credentials and SSH itself; repository hooks and filter drivers run under the rules of `run`. A change of the working tree is one journal operation. A push or fetch that updates remote references is marked irreversible. Since 0.1.1, OpenPGP signatures of commits and tags are made by GnuPG, and SSH signatures are made in the process.
 
 ### Archives
 
@@ -76,19 +76,19 @@ The [git group](/docs/groups/git/) has 22 commands that read and change reposito
 
 ### Network
 
-The [network group](/docs/groups/network/) has `http.request`, `http.download`, `network.ping`, `network.resolve` and `network.interfaces`. A download writes a file and can be undone; a request with `post`, `put`, `patch` or `delete` is listed as irreversible in the report.
+The [network group](/docs/groups/network/) has `http.request`, `http.download`, `http.serve`, `ws.connect`, `net.tcp`, `net.udp`, `network.ping`, `network.resolve` and `network.interfaces`. `http.serve` serves HTTP, HTTPS and WebSocket from a program, `ws.connect` is a WebSocket client, and `net.tcp` and `net.udp` exchange bytes over TCP and UDP without a shell. A download writes a file and can be undone; a request with `post`, `put`, `patch` or `delete` is listed as irreversible in the report.
 
 ### Processes
 
-`run` starts a program without a shell and continues it as a background job after `wait`. `jobs`, `retry` and `stop` manage jobs; `processes`, `ports`, `open_files`, `suspend` and `resume` inspect and control the system. Since 0.1.1 the response of `run` is short by default, and `next` returns the rest from the kept output. See [running programs](/docs/guides/running-programs/) and the [system group](/docs/groups/system/).
+`run` starts a program without a shell and continues it as a background job after `wait`. It connects programs by pipes, redirects their output to files, gives them descriptors above 2 and substitutes processes, all without a shell, and `run line:` reads a command line with pipes and redirections. `jobs`, `retry` and `stop` manage jobs; `processes`, `ports`, `open_files`, `suspend`, `resume`, `signal`, `renice`, `disown` and `limits` inspect and control processes; `exec` replaces the process of the command line by a program. `session` keeps the base directory, the environment and a virtual environment between calls. Since 0.1.1 the response of `run` is short by default, and `next` returns the rest from the kept output. See [running programs](/docs/guides/running-programs/) and the [system group](/docs/groups/system/).
 
 ### System administration
 
-The [administration group](/docs/groups/administration/) has 34 commands. Services (`services`, `start`, `restart`, `enable`, `disable`) and Windows CIM objects (`windows.cim`, with method calls through `invoke`) are joined, since 0.1.1, by accounts, groups, mounts, kernel parameters and modules, power, disks, the firewall, routes, DNS and the clock. The registry provider and `windows.cim` work on Windows. Each command that changes the system reads the state it changes, reports `unchanged` when nothing is to do, records the state before and after, and accepts `privilege` (`account`, `elevated` or `auto`) with the backends `sudo`, `doas` and `run0`. The [package group](/docs/groups/package/) lists, searches, installs, removes and upgrades packages through `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` or `scoop`. `host`, `disks`, `environment`, `accounts` and `logs` report the state of the computer. The page [journal and undo](/product/journal-and-undo/) lists the changes that `undo` reverses; the other effects appear under `irreversible` in the [effect report](/product/effect-reports/).
+The [administration group](/docs/groups/administration/) has 34 commands. Services (`services`, `start`, `restart`, `enable`, `disable`) and Windows CIM objects (`windows.cim`, with method calls through `invoke`) are joined, since 0.1.1, by accounts, groups, mounts, kernel parameters and modules, power, disks, the firewall, routes, DNS and the clock. The registry provider and `windows.cim` work on Windows. Each command that changes the system reads the state it changes, reports `unchanged` when nothing is to do, records the state before and after, and accepts `privilege` (`account`, `elevated` or `auto`) with the backends `sudo`, `doas` and `run0`. The [package group](/docs/groups/package/) lists, searches, installs, removes and upgrades packages through `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` or `scoop`. `host`, `disks`, `environment`, `accounts` and `logs` report the state of the computer, and `environment.set` and `environment.unset` change the persistent variables of the account and of the machine. The page [journal and undo](/product/journal-and-undo/) lists the changes that `undo` reverses; the other effects appear under `irreversible` in the [effect report](/product/effect-reports/).
 
 ### Directory administration
 
-The [directory group](/docs/commands/directory.find/) has 7 commands for Active Directory and other LDAP servers on Linux, macOS and Windows: `directory.find`, `directory.create`, `directory.modify`, `directory.remove`, `directory.member`, `directory.password` and `directory.account`. They replace the `Get-AD*`, `New-AD*`, `Set-AD*`, `Remove-AD*`, `Add-ADGroupMember`, `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`, `Disable-ADAccount`, `Unlock-ADAccount` and `Search-ADAccount` cmdlets of PowerShell. The connection is LDAP over TLS with a simple bind, Kerberos (SSPI on Windows) or NTLM; a password is sent only over TLS. Creating an object, changing its attributes, name or container, and changing the members of a group or the state of an account are undone by `undo`; a removal and a password reset are named as irreversible in the preview.
+The [directory group](/docs/commands/directory.find/) has 7 commands for Active Directory and other LDAP servers on Linux, macOS and Windows: `directory.find`, `directory.create`, `directory.modify`, `directory.remove`, `directory.member`, `directory.password` and `directory.account`. They replace the `Get-AD*`, `New-AD*`, `Set-AD*`, `Remove-AD*`, `Add-ADGroupMember`, `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`, `Disable-ADAccount`, `Unlock-ADAccount` and `Search-ADAccount` cmdlets of PowerShell. The connection is LDAP over TLS with a simple bind, or Kerberos (SSPI on Windows); a password is sent only over TLS. Creating an object, changing its attributes, name or container, and changing the members of a group or the state of an account are undone by `undo`; a removal and a password reset are named as irreversible in the preview.
 
 ### Hyper-V administration
 
@@ -98,6 +98,10 @@ The [hyperv group](/docs/commands/vm.list/) has 6 commands for Hyper-V on a Wind
 
 The [iis group](/docs/commands/iis.list/) has 6 commands for Internet Information Services: `iis.list`, `iis.site`, `iis.pool`, `iis.binding`, `iis.app` and `iis.state`. They replace the `Get-Website`, `New-Website`, `Remove-Website`, `New-WebAppPool`, `Remove-WebAppPool`, `New-WebBinding`, `Remove-WebBinding`, `New-WebApplication`, `New-WebVirtualDirectory`, `Start-Website`, `Stop-Website`, `Start-WebAppPool`, `Stop-WebAppPool` and `Restart-WebAppPool` cmdlets of PowerShell. The commands edit `applicationHost.config` at the place of the change and keep the rest of the text; the file goes through the journal, so `undo` restores it, and the parameter `config` lets them run on a copy of the configuration on any system. Starting, stopping and recycling run `appcmd.exe`; a recycle is named as irreversible in the preview.
 
+### Microsoft Defender
+
+The [defender group](/docs/commands/defender.status/) manages Microsoft Defender through the WMI provider `root\Microsoft\Windows\Defender`, without the PowerShell module: `defender.status` reads the state, the settings, the threats and the detections, `defender.scan` runs a quick, full or custom scan, `defender.update` updates the signatures and `defender.exclusion` adds or removes an excluded path, extension or process, which `undo` reverses.
+
 ### Remote execution
 
 The [remote group](/docs/commands/remote.run/) has 2 commands: `remote.run` runs a program of the language on another host and returns its records, and `remote.exec` runs a command line of the host. The transport is the `ssh` program of the system, or WinRM over HTTPS with NTLM or Basic authentication; neither needs PowerShell. The remote engine journals its own changes, so a call is named as irreversible in the preview, and `dry` makes the remote engine only preview the program.
@@ -106,6 +110,25 @@ The [remote group](/docs/commands/remote.run/) has 2 commands: `remote.run` runs
 
 The [schedule group](/docs/groups/schedule/) has seven commands. One syntax replaces cron, systemd timers, launchd jobs and the Windows Task Scheduler; the action of a schedule is a program of the language, executed by the background service `nurt-service`. Each run is an ordinary operation with an entry in the journal.
 
+## Scripts of other shells and runtimes
+
+The same executable runs the scripts and programs written for other shells and runtimes. It takes the role of a program by the name under which it starts, by the variable `NURT_PERSONALITY` or by a subcommand of `nurt`. The file changes of `cmd`, `pwsh` and of the npm commands that change a project go to the journal of Nurt, and those of `node` when `NURT_NODE_JOURNAL=on`.
+
+| Name | What runs | Documentation |
+|---|---|---|
+| `cmd`, `cmd.exe` | batch files and command lines with the rules of `cmd.exe` | [Batch files](/docs/guide/cmd/) |
+| `pwsh`, `powershell` | scripts, modules and calls of the PowerShell 7.5 language, without PowerShell and .NET | [PowerShell guide](/docs/guides/powershell-migration/) |
+| `node`, `nodejs` | JavaScript programs with the API of Node.js on an embedded engine, CommonJS and ES modules, TypeScript files | [Node.js programs](/docs/guide/node/) |
+| `npm`, `npx` | the packages of the npm registry, installed and run without Node.js | [Packages](/docs/guide/npm/) |
+| `sh`, `bash` | what `sshd`, `scp`, `rsync`, `git`, `make` and `npm` send to a shell, and a login shell | [Login shell](/docs/guides/login-shell/) |
+
+```sh
+pwsh -File script.ps1 -Name x -Count 3
+nurt undo
+```
+
+The file changes of the script are one entry of the journal, and `nurt undo` takes them back.
+
 ## Around the commands
 
 | Capability | Where it is described |
@@ -113,11 +136,16 @@ The [schedule group](/docs/groups/schedule/) has seven commands. One syntax repl
 | Checking a program without running it (`nurt check`, `preview: true`) | [The language](/product/language/) |
 | Conditions, loops, functions, `steps` and script parameters (since 0.1.1) | [The language](/product/language/) |
 | A report of the effects of every run | [Effect reports](/product/effect-reports/) |
-| Reviewing, undoing and redoing changes | [Journal and undo](/product/journal-and-undo/) |
+| Reviewing, undoing and redoing changes, of one operation, a task or a whole session | [Journal and undo](/product/journal-and-undo/) |
+| Programs kept under a name (`recipe`) and steps checked as one transaction (`verify`) | [The language](/product/language/) |
+| A session with a base directory, marks, net changes, a summary and the undo of the whole session (since 0.1.5) | [`session`](/docs/commands/session/), [Journal and undo](/product/journal-and-undo/) |
+| Programs kept under a name and run again (since 0.1.5) | [`recipe`](/docs/commands/recipe/) |
+| Formatting, building, linting and testing a project in one call, and a `verify` over several steps (since 0.1.5) | [`project.check`](/docs/commands/project.check/), [`verify`](/docs/commands/verify/) |
+| Approval of large changes and of changes outside the project (since 0.1.5) | [Nurt for AI agents](/product/ai-agents/) |
 | Use by programs: `nurt serve`, `nurt mcp`, `nurt lsp` and the C interface | [Nurt for AI agents](/product/ai-agents/) |
 | Translating Bash and PowerShell scripts (`nurt migrate`) | [Migration](/product/migration/) |
 
-Release 0.1.2 runs on Linux, Windows and macOS. On macOS the journal is active for the paths of the data volume, `max_memory` measures the resident memory, and a program whose process group has ended is suspended, resumed and stopped without an error. The [platforms](/product/platforms/) page lists the differences between the systems.
+Release 0.1.7 runs on Linux, Windows and macOS. On macOS the journal is active for the paths of the data volume since 0.1.2, `max_memory` measures the resident memory, and a program whose process group has ended is suspended, resumed and stopped without an error. The [platforms](/product/platforms/) page lists the differences between the systems.
 
 ## Where to go next
 

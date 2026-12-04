@@ -1,13 +1,13 @@
 ---
 title: Możliwości
-description: "Przegląd tego, co potrafi Danaco Nurt, pogrupowany według obiektu pracy: od plików i tekstu po kontrolę wersji, administrację systemem i harmonogramy."
+description: "Co potrafi Danaco Nurt, według obiektu pracy: pliki i tekst, kontrola wersji, administracja systemem, harmonogramy i skrypty innych powłok."
 section: product
 order: 2
 eyebrow: Produkt
 lead: Co potrafi Danaco Nurt, pogrupowane według tego, na czym polecenia pracują, wraz z grupami poleceń obejmującymi każdy obszar.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [product/commands, product/journal-and-undo, product/language, product/ai-agents]
-keywords: [możliwości, polecenia, pliki, git, procesy, administracja, harmonogramy]
+keywords: [możliwości, polecenia, pliki, git, procesy, administracja, harmonogramy, cmd, PowerShell, Node.js]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -30,7 +30,7 @@ Poniższe sekcje idą za obiektem, na którym pracuje polecenie. Programy dla ka
 
 ### Pliki i katalogi
 
-`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create` i `attributes` odczytują i zmieniają pliki, katalogi, dowiązania i atrybuty. Ścieżki przyjmują przedrostki dostawców `registry:`, `env:` i `archive:`; polecenia plikowe przyjmują ścieżki `registry:` w systemie Windows. Każda zmiana przechodzi przez dziennik, więc można ją cofnąć. Od wersji 0.1.1 `create` tworzy też potoki nazwane (`type: fifo`) i pliki urządzeń (`type: device`, z `privilege: elevated`) w Linuksie i macOS, a `undo` je usuwa.
+`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create` i `attributes` odczytują i zmieniają pliki, katalogi, dowiązania i atrybuty. Ścieżki przyjmują przedrostki dostawców `registry:`, `env:` i `archive:`; polecenia plikowe przyjmują ścieżki `registry:` w systemie Windows. Każda zmiana przechodzi przez dziennik, więc można ją cofnąć; `erase` usuwa pliki trwale, aby szybko zwolnić miejsce na dysku. Korzeń systemu plików, katalog domowy każdego konta, katalogi systemowe i dowiązanie do każdego z nich są chronione: `remove`, `erase`, `move`, `rename` i `copy` odmawiają działania na nich. Od wersji 0.1.1 `create` tworzy też potoki nazwane (`type: fifo`) i pliki urządzeń (`type: device`, z `privilege: elevated`) w Linuksie i macOS, a `undo` je usuwa.
 
 ### Tekst
 
@@ -60,7 +60,7 @@ set "/home/user/app/deploy.yaml" key: "#1:spec.replicas" value: 3
 
 ### Kod źródłowy
 
-Trzynaście poleceń `code.*` wypisuje symbole i konspekty, znajduje definicje i odwołania, zgłasza diagnostykę i zmienia nazwy symboli na podstawie składni. Implementacją takiego polecenia jest serwer języka albo wbudowana analiza składni; przejście z serwera na analizę jest zgłaszane jako `semantic_fallback`. Osiem poleceń grupy `verify` opakowuje szkielety testowe i analizatory (`test.run`, `analyze.check` i inne). Zobacz [refaktoryzację](/pl/docs/guides/refactoring/).
+Piętnaście poleceń `code.*` wypisuje symbole i konspekty, znajduje definicje i odwołania, zgłasza diagnostykę, zmienia nazwy symboli na podstawie składni oraz odczytuje i zastępuje definicję według nazwy symbolu (`code.read`, `code.edit`). Implementacją takiego polecenia jest serwer języka albo wbudowana analiza składni; przejście z serwera na analizę jest zgłaszane jako `semantic_fallback`. Dziewięć poleceń grupy `verify` opakowuje szkielety testowe i analizatory (`test.run`, `analyze.check` i inne); `project.check` formatuje, buduje, sprawdza i testuje projekt w jednym wywołaniu i zwraca jeden werdykt. Zobacz [refaktoryzację](/pl/docs/guides/refactoring/).
 
 ```nurt
 code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "newName"
@@ -68,7 +68,7 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 ### Kontrola wersji
 
-[Grupa git](/pl/docs/groups/git/) ma 22 polecenia, które odczytują i zmieniają repozytoria wewnątrz programu: `git.status`, `git.diff`, `git.commit`, `git.rebase`, `git.push` i inne. Program sam obsługuje dostęp do repozytorium, poświadczenia i SSH; hooki repozytorium i sterowniki filtrów działają na zasadach polecenia `run`. Zmiana drzewa roboczego jest jedną operacją dziennika. Wypchnięcie lub pobranie, które aktualizuje odwołania zdalne, jest oznaczane jako nieodwracalne. Od wersji 0.1.1 podpisy OpenPGP commitów i tagów wykonuje GnuPG, a podpisy SSH są wykonywane w procesie programu.
+[Grupa git](/pl/docs/groups/git/) ma 23 polecenia, które odczytują i zmieniają repozytoria wewnątrz programu: `git.status`, `git.diff`, `git.commit`, `git.rebase`, `git.resolve`, `git.push` i inne. Program sam obsługuje dostęp do repozytorium, poświadczenia i SSH; hooki repozytorium i sterowniki filtrów działają na zasadach polecenia `run`. Zmiana drzewa roboczego jest jedną operacją dziennika. Wypchnięcie lub pobranie, które aktualizuje odwołania zdalne, jest oznaczane jako nieodwracalne. Od wersji 0.1.1 podpisy OpenPGP commitów i tagów wykonuje GnuPG, a podpisy SSH są wykonywane w procesie programu.
 
 ### Archiwa
 
@@ -76,19 +76,19 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 ### Sieć
 
-[Grupa network](/pl/docs/groups/network/) ma `http.request`, `http.download`, `network.ping`, `network.resolve` i `network.interfaces`. Pobranie zapisuje plik i można je cofnąć; żądanie z `post`, `put`, `patch` lub `delete` jest w raporcie wymienione jako nieodwracalne.
+[Grupa network](/pl/docs/groups/network/) ma `http.request`, `http.download`, `http.serve`, `ws.connect`, `net.tcp`, `net.udp`, `network.ping`, `network.resolve` i `network.interfaces`. `http.serve` obsługuje z programu HTTP, HTTPS i WebSocket, `ws.connect` jest klientem WebSocket, a `net.tcp` i `net.udp` przesyłają bajty przez TCP i UDP bez powłoki. Pobranie zapisuje plik i można je cofnąć; żądanie z `post`, `put`, `patch` lub `delete` jest w raporcie wymienione jako nieodwracalne.
 
 ### Procesy
 
-`run` uruchamia program bez powłoki i po `wait` kontynuuje go jako zadanie w tle. `jobs`, `retry` i `stop` zarządzają zadaniami; `processes`, `ports`, `open_files`, `suspend` i `resume` badają system i sterują nim. Od wersji 0.1.1 odpowiedź `run` jest domyślnie krótka, a `next` zwraca resztę z zachowanego wyjścia. Zobacz [uruchamianie programów](/pl/docs/guides/running-programs/) i [grupę system](/pl/docs/groups/system/).
+`run` uruchamia program bez powłoki i po `wait` kontynuuje go jako zadanie w tle. Łączy programy potokami, przekierowuje ich wyjście do plików, przekazuje im deskryptory powyżej 2 i podstawia procesy, wszystko bez powłoki, a `run line:` czyta wiersz poleceń z potokami i przekierowaniami. `jobs`, `retry` i `stop` zarządzają zadaniami; `processes`, `ports`, `open_files`, `suspend`, `resume`, `signal`, `renice`, `disown` i `limits` badają procesy i sterują nimi; `exec` zastępuje proces wiersza poleceń programem. `session` zachowuje między wywołaniami katalog bazowy, środowisko i środowisko wirtualne. Od wersji 0.1.1 odpowiedź `run` jest domyślnie krótka, a `next` zwraca resztę z zachowanego wyjścia. Zobacz [uruchamianie programów](/pl/docs/guides/running-programs/) i [grupę system](/pl/docs/groups/system/).
 
 ### Administracja systemem
 
-[Grupa administration](/pl/docs/groups/administration/) ma 34 polecenia. Do usług (`services`, `start`, `restart`, `enable`, `disable`) i obiektów CIM systemu Windows (`windows.cim`, z wywołaniami metod przez `invoke`) od wersji 0.1.1 dołączają konta, grupy, montowania, parametry i moduły jądra, zasilanie, dyski, zapora, trasy, DNS i zegar. Dostawca rejestru i `windows.cim` działają w systemie Windows. Każde polecenie zmieniające system odczytuje stan, który zmienia, zgłasza `unchanged`, gdy nie ma nic do zrobienia, zapisuje stan przed zmianą i po niej oraz przyjmuje `privilege` (`account`, `elevated` lub `auto`) z backendami `sudo`, `doas` i `run0`. [Grupa package](/pl/docs/groups/package/) wypisuje, wyszukuje, instaluje, usuwa i aktualizuje pakiety przez `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` lub `scoop`. `host`, `disks`, `environment`, `accounts` i `logs` zgłaszają stan komputera. Strona [dziennik i cofanie](/pl/product/journal-and-undo/) wymienia zmiany, które cofa `undo`; pozostałe skutki trafiają do `irreversible` w [raporcie skutków](/pl/product/effect-reports/).
+[Grupa administration](/pl/docs/groups/administration/) ma 34 polecenia. Do usług (`services`, `start`, `restart`, `enable`, `disable`) i obiektów CIM systemu Windows (`windows.cim`, z wywołaniami metod przez `invoke`) od wersji 0.1.1 dołączają konta, grupy, montowania, parametry i moduły jądra, zasilanie, dyski, zapora, trasy, DNS i zegar. Dostawca rejestru i `windows.cim` działają w systemie Windows. Każde polecenie zmieniające system odczytuje stan, który zmienia, zgłasza `unchanged`, gdy nie ma nic do zrobienia, zapisuje stan przed zmianą i po niej oraz przyjmuje `privilege` (`account`, `elevated` lub `auto`) z backendami `sudo`, `doas` i `run0`. [Grupa package](/pl/docs/groups/package/) wypisuje, wyszukuje, instaluje, usuwa i aktualizuje pakiety przez `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` lub `scoop`. `host`, `disks`, `environment`, `accounts` i `logs` zgłaszają stan komputera, a `environment.set` i `environment.unset` zmieniają trwałe zmienne konta i komputera. Strona [dziennik i cofanie](/pl/product/journal-and-undo/) wymienia zmiany, które cofa `undo`; pozostałe skutki trafiają do `irreversible` w [raporcie skutków](/pl/product/effect-reports/).
 
 ### Administracja katalogiem
 
-[Grupa directory](/pl/docs/commands/directory.find/) ma 7 poleceń dla Active Directory i innych serwerów LDAP w systemach Linux, macOS i Windows: `directory.find`, `directory.create`, `directory.modify`, `directory.remove`, `directory.member`, `directory.password` i `directory.account`. Zastępują one cmdlety PowerShell `Get-AD*`, `New-AD*`, `Set-AD*`, `Remove-AD*`, `Add-ADGroupMember`, `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`, `Disable-ADAccount`, `Unlock-ADAccount` i `Search-ADAccount`. Połączenie to LDAP przez TLS z prostym wiązaniem, Kerberos (SSPI w systemie Windows) lub NTLM; hasło jest wysyłane tylko przez TLS. Utworzenie obiektu, zmianę jego atrybutów, nazwy lub kontenera oraz zmianę członków grupy lub stanu konta cofa `undo`; usunięcie i reset hasła są w podglądzie nazwane nieodwracalnymi.
+[Grupa directory](/pl/docs/commands/directory.find/) ma 7 poleceń dla Active Directory i innych serwerów LDAP w systemach Linux, macOS i Windows: `directory.find`, `directory.create`, `directory.modify`, `directory.remove`, `directory.member`, `directory.password` i `directory.account`. Zastępują one cmdlety PowerShell `Get-AD*`, `New-AD*`, `Set-AD*`, `Remove-AD*`, `Add-ADGroupMember`, `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`, `Disable-ADAccount`, `Unlock-ADAccount` i `Search-ADAccount`. Połączenie to LDAP przez TLS z prostym wiązaniem albo Kerberos (SSPI w systemie Windows); hasło jest wysyłane tylko przez TLS. Utworzenie obiektu, zmianę jego atrybutów, nazwy lub kontenera oraz zmianę członków grupy lub stanu konta cofa `undo`; usunięcie i reset hasła są w podglądzie nazwane nieodwracalnymi.
 
 ### Administracja Hyper-V
 
@@ -98,6 +98,10 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 [Grupa iis](/pl/docs/commands/iis.list/) ma 6 poleceń dla Internet Information Services: `iis.list`, `iis.site`, `iis.pool`, `iis.binding`, `iis.app` i `iis.state`. Zastępują one cmdlety PowerShell `Get-Website`, `New-Website`, `Remove-Website`, `New-WebAppPool`, `Remove-WebAppPool`, `New-WebBinding`, `Remove-WebBinding`, `New-WebApplication`, `New-WebVirtualDirectory`, `Start-Website`, `Stop-Website`, `Start-WebAppPool`, `Stop-WebAppPool` i `Restart-WebAppPool`. Polecenia edytują `applicationHost.config` w miejscu zmiany i pozostawiają resztę tekstu; plik przechodzi przez dziennik, więc `undo` go przywraca, a parametr `config` pozwala uruchomić je na kopii konfiguracji w dowolnym systemie. Uruchamianie, zatrzymywanie i recykling wykonuje `appcmd.exe`; recykling jest w podglądzie nazwany nieodwracalnym.
 
+### Microsoft Defender
+
+[Grupa defender](/pl/docs/commands/defender.status/) zarządza programem Microsoft Defender przez dostawcę WMI `root\Microsoft\Windows\Defender`, bez modułu PowerShell: `defender.status` odczytuje stan, ustawienia, zagrożenia i wykrycia, `defender.scan` uruchamia skanowanie szybkie, pełne lub niestandardowe, `defender.update` aktualizuje sygnatury, a `defender.exclusion` dodaje lub usuwa wykluczoną ścieżkę, rozszerzenie lub proces, co `undo` odwraca.
+
 ### Zdalne uruchamianie
 
 [Grupa remote](/pl/docs/commands/remote.run/) ma 2 polecenia: `remote.run` uruchamia program języka na innym hoście i zwraca jego rekordy, a `remote.exec` uruchamia wiersz poleceń hosta. Transportem jest program `ssh` systemu albo WinRM przez HTTPS z uwierzytelnieniem NTLM lub Basic; żaden nie wymaga PowerShell. Zdalny silnik zapisuje własne zmiany w dzienniku, więc wywołanie jest w podglądzie nazwane nieodwracalnym, a `dry` sprawia, że zdalny silnik tylko robi podgląd programu.
@@ -106,6 +110,25 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 [Grupa schedule](/pl/docs/groups/schedule/) ma siedem poleceń. Jedna składnia zastępuje cron, timery systemd, zadania launchd i Harmonogram zadań systemu Windows; akcją harmonogramu jest program języka, wykonywany przez usługę w tle `nurt-service`. Każde uruchomienie jest zwykłą operacją z wpisem w dzienniku.
 
+## Skrypty innych powłok i środowisk uruchomieniowych
+
+Ten sam plik wykonywalny uruchamia skrypty i programy napisane dla innych powłok i środowisk uruchomieniowych. Przyjmuje rolę programu według nazwy, pod którą zostaje uruchomiony, zmiennej `NURT_PERSONALITY` albo podpolecenia `nurt`. Zmiany plików wykonane przez `cmd`, `pwsh` i polecenia npm zmieniające projekt trafiają do dziennika Nurt, a zmiany `node` wtedy, gdy `NURT_NODE_JOURNAL=on`.
+
+| Nazwa | Co uruchamia | Dokumentacja |
+|---|---|---|
+| `cmd`, `cmd.exe` | pliki wsadowe i wiersze poleceń według reguł `cmd.exe` | [Pliki wsadowe](/pl/docs/guide/cmd/) |
+| `pwsh`, `powershell` | skrypty, moduły i wywołania języka PowerShell 7.5, bez PowerShella i .NET | [Przewodnik PowerShell](/pl/docs/guides/powershell-migration/) |
+| `node`, `nodejs` | programy JavaScript z API Node.js na wbudowanym silniku, moduły CommonJS i ES, pliki TypeScript | [Programy Node.js](/pl/docs/guide/node/) |
+| `npm`, `npx` | pakiety rejestru npm, instalowane i uruchamiane bez Node.js | [Pakiety](/pl/docs/guide/npm/) |
+| `sh`, `bash` | to, co `sshd`, `scp`, `rsync`, `git`, `make` i `npm` przekazują powłoce, oraz powłoka logowania | [Powłoka logowania](/pl/docs/guides/login-shell/) |
+
+```sh
+pwsh -File script.ps1 -Name x -Count 3
+nurt undo
+```
+
+Każda zmiana skryptu jest zapisywana w dzienniku, więc `nurt undo` przywraca to, co skrypt zmienił, a `-WhatIf` oblicza skutek bez wprowadzania zmian.
+
 ## Wokół poleceń
 
 | Możliwość | Gdzie jest opisana |
@@ -113,11 +136,16 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 | Sprawdzanie programu bez uruchamiania (`nurt check`, `preview: true`) | [Język](/pl/product/language/) |
 | Warunki, pętle, funkcje, `steps` i parametry skryptu (od wersji 0.1.1) | [Język](/pl/product/language/) |
 | Raport skutków każdego uruchomienia | [Raporty skutków](/pl/product/effect-reports/) |
-| Przeglądanie, cofanie i ponawianie zmian | [Dziennik i cofanie](/pl/product/journal-and-undo/) |
+| Przeglądanie, cofanie i ponawianie zmian jednej operacji, zadania lub całej sesji | [Dziennik i cofanie](/pl/product/journal-and-undo/) |
+| Programy zachowane pod nazwą (`recipe`) i kroki sprawdzane jako jedna transakcja (`verify`) | [Język](/pl/product/language/) |
+| Sesja z katalogiem bazowym, znacznikami, wypadkowymi zmianami, podsumowaniem i cofnięciem całej sesji (od wersji 0.1.5) | [`session`](/pl/docs/commands/session/), [Dziennik i cofanie](/pl/product/journal-and-undo/) |
+| Programy zapisane pod nazwą i uruchamiane ponownie (od wersji 0.1.5) | [`recipe`](/pl/docs/commands/recipe/) |
+| Formatowanie, budowa, lint i testy projektu w jednym wywołaniu oraz `verify` obejmujące kilka kroków (od wersji 0.1.5) | [`project.check`](/pl/docs/commands/project.check/), [`verify`](/pl/docs/commands/verify/) |
+| Zatwierdzanie dużych zmian i zmian poza projektem (od wersji 0.1.5) | [Nurt dla agentów AI](/pl/product/ai-agents/) |
 | Użycie przez programy: `nurt serve`, `nurt mcp`, `nurt lsp` i interfejs C | [Nurt dla agentów AI](/pl/product/ai-agents/) |
 | Tłumaczenie skryptów Bash i PowerShell (`nurt migrate`) | [Migracja](/pl/product/migration/) |
 
-Wydanie 0.1.2 działa w Linuksie, Windows i macOS. W macOS dziennik jest aktywny dla ścieżek woluminu danych, `max_memory` mierzy pamięć rezydentną, a program, którego grupa procesów się zakończyła, jest wstrzymywany, wznawiany i zatrzymywany bez błędu. Strona o [platformach](/pl/product/platforms/) wymienia różnice między systemami.
+Wydanie 0.1.7 działa w Linuksie, Windows i macOS. W macOS dziennik jest aktywny dla ścieżek woluminu danych od wersji 0.1.2, `max_memory` mierzy pamięć rezydentną, a program, którego grupa procesów się zakończyła, jest wstrzymywany, wznawiany i zatrzymywany bez błędu. Strona o [platformach](/pl/product/platforms/) wymienia różnice między systemami.
 
 ## Dokąd dalej
 

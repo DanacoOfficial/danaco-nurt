@@ -1,11 +1,11 @@
 ---
 title: Effect reports
-description: What the effect report of a Danaco Nurt run contains, its text, JSON and Markdown forms, where the schema is published, how to read its fields and how it relates to the journal.
+description: "The effect report of a Danaco Nurt run: its text, JSON and Markdown forms, the published schema, how to read its fields and how it links to the journal."
 section: product
 order: 6
 eyebrow: Product
 lead: Each run returns a description of its effect, not only the fact that something ran, in a format a program can read.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [product/journal-and-undo, product/language, product/ai-agents, architecture/protocols]
 keywords: [report, effect, json, markdown, schema, run, output, continuation]
 ---
@@ -31,11 +31,10 @@ The call parameter `format` selects the form of the rendered result.
 | `markdown` | headings, pipe tables and fenced blocks for differences |
 | `compact` | one record per line, without headings |
 
-Text, JSON and Markdown are the forms for readers and programs. The text form of a replacement looks like this; the [report output reference](/docs/reference/report-output/) documents every form:
+Text, JSON and Markdown are the forms for readers and programs. The first line of a text result is the verdict, `OK`, `ERROR` or `DECISION`, followed by the command, the effect in short, the codes of the warnings, the number of the operation for `undo` and the next step. The text form of a replacement looks like this; the [report output reference](/docs/reference/report-output/) documents every form:
 
 ```text
-op 18  replace  ok
-targets 3 files · replacements 7 · lines +7 −7 · 41.2kib → 41.3kib
+OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18 · next: cursor c_5d2e
   /srv/app/src/a.go    3 repl  1.1kib → 1.1kib    1a2b3c4d → 9f8e7d6c
 diff (3 hunks)
   /srv/app/src/a.go:12
@@ -43,7 +42,6 @@ diff (3 hunks)
     + func newName(x int) {
 notable
   ! many_per_file  /srv/app/src/c/d.go  2  many replacements in one file
-next cursor c_5d2e
 ```
 
 Headings and labels of the text, Markdown and compact forms are keywords and stay English whatever the parameter `language` is.

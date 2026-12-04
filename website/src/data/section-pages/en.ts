@@ -171,15 +171,13 @@ export const sectionPagesEn: SectionPagesContent = {
       table: {
         columns: ['Check', 'What it verifies', 'Result'],
         rows: [
-          ['Workspace tests', 'the behaviour of the crates, unit and integration level', '13,965 passed (version 0.1.1, Linux, 27 November 2026)'],
-          ['Windows 11 tests', 'the same suite on Windows', '13,455 passed, none failed (version 0.1.1)'],
-          ['Differential tests against git', 'the `git.*` commands produce the state that `git` produces, and their undo restores the initial state', '775 of 775 agree (version 0.1.1)'],
-          ['Conformance of the bindings', 'Go, Node, .NET, Java and Python call the engine as the specification states', 'the bindings pass; Python 136 of 136 (version 0.1.1)'],
-          ['Clean-system scenarios', 'the release archives work on a minimal Debian 13', '19 scenarios passed; `gnu` and `musl` archives pass (version 0.1.1)'],
+          ['Workspace tests', 'the behaviour of the crates, unit and integration level', '20,102 passed (version 0.1.7, Linux, 4 December 2026)'],
+          ['Differential tests against git', 'the `git.*` commands produce the state that `git` produces, and their undo restores the initial state', '775 of 775 agree (version 0.1.7)'],
+          ['Clean-system scenarios', 'the release archives work on a minimal Debian 13', '19 scenarios passed with the `gnu` archive (version 0.1.7)'],
           ['Line coverage', 'the share of lines that the tests execute', 'the job requires 80 percent for the workspace and 90 percent for six critical crates'],
-          ['Lint and format', 'formatting, compiler and clippy warnings', '`fmt` and `clippy -D warnings` clean on Linux and Windows (version 0.1.1)'],
-          ['Dependency policy', 'licences, bans, sources and advisories', '`cargo deny` without errors; `cargo audit` exit code 0 (version 0.1.1)'],
-          ['Packaging tests', 'installers, packages and manifests', '174 of 174 (version 0.1.1)'],
+          ['Lint and format', 'formatting, compiler and clippy warnings', '`fmt` and `clippy -D warnings` clean on Linux (version 0.1.7)'],
+          ['Dependency policy', 'licences, bans, sources and advisories', 'passed, no findings (version 0.1.7)'],
+          ['Packaging tests', 'installers, packages and manifests', '42 tests of the release scripts passed (version 0.1.7)'],
         ],
       },
     },
@@ -187,9 +185,9 @@ export const sectionPagesEn: SectionPagesContent = {
       eyebrow: 'Seven areas',
       title: 'Where each kind of evidence is described',
       cells: [
-        { slug: 'testing', icon: 'flask-conical', title: 'Testing', note: 'The suites, the platforms, the privileged and volume tests, aarch64 and the scenarios on release archives.' },
+        { slug: 'testing', icon: 'flask-conical', title: 'Testing', note: 'The suites, the platforms, the acceptance on clean systems, the special volumes and the scenarios on release archives.' },
         { slug: 'conformance', icon: 'check-check', title: 'Conformance', note: 'The comparison with git, the specification, the conformance suite of the bindings and the compatibility program.' },
-        { slug: 'performance', icon: 'gauge', title: 'Performance', note: 'Measured changes of 0.1.2 and 0.1.1, the limits that tests enforce and the scale tests.' },
+        { slug: 'performance', icon: 'gauge', title: 'Performance', note: 'Search, replace and journal cost, the limits that tests enforce and the scale tests.' },
         { slug: 'reliability', icon: 'hard-drive', title: 'Reliability', note: 'What the journal guarantees after a crash and on a full disk, and which effects are marked irreversible.' },
         { slug: 'security', icon: 'shield-check', title: 'Security', note: 'The security model, the policy of privilege, how a vulnerability is reported and the checks in continuous integration.' },
         { slug: 'supply-chain', icon: 'package-check', title: 'Supply chain and releases', note: 'The dependency policy, how archives are built, checksummed and signed, and how to verify them.' },
@@ -302,18 +300,18 @@ export const sectionPagesEn: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Current release',
-      title: 'Version 0.1.2',
-      version: '0.1.2',
-      date: '28 November 2026',
-      text: 'A setup wizard for Windows, search and replace with a regular expression in time proportional to the matches, a static check that accepts every valid literal and a journal that is active on the data volume of macOS.',
+      title: 'Version 0.1.7',
+      version: '0.1.7',
+      date: '4 December 2026',
+      text: 'One executable runs batch files as cmd, PowerShell scripts as pwsh, JavaScript programs as node and npm packages as npm and npx, and stands in for sh and bash; the groups directory, defender, iis, hyperv and remote join the catalog.',
       actions: [
         { label: 'Releases', path: '/project/releases/' },
         { label: 'Current state', path: '/project/status/' },
       ],
       timeline: [
-        { label: '2026-11-28', title: 'Version 0.1.2', text: 'The setup wizard for Windows, faster search and replace, the journal on the data volume of macOS.' },
-        { label: '2026-11-27', title: 'Version 0.1.1', text: 'Control constructs, administration commands, privilege elevation, the command next and a faster journal for many small files.' },
-        { label: '2026-11-22', title: 'Version 0.1.0', text: 'The first release: the engine, the language, the command catalog, the journal, the command line program, the Model Context Protocol server, the language server and the C interface.' },
+        { label: '2026-12-04', title: 'Version 0.1.7', text: 'The interpreters cmd, pwsh, node, npm and npx, nurt as sh and bash, and five new command groups.' },
+        { label: '2026-12-03', title: 'Version 0.1.6', text: 'Fixes: protected paths, approvals, comparisons of types, the undo of a changed file and help in Polish.' },
+        { label: '2026-11-30', title: 'Version 0.1.5', text: 'The commands erase, session, recipe and project.check, a verify over several steps, approval of risky changes and the verdict in the first line.' },
       ],
     },
     numbers: { eyebrow: 'The repository', title: 'What the project consists of' },
@@ -322,7 +320,7 @@ export const sectionPagesEn: SectionPagesContent = {
       title: 'Three operating systems, one executable each',
       lead: 'nurt on Linux and macOS, nurt.exe on Windows. The executable has no run-time dependencies beyond the system itself.',
       table: {
-        columns: ['System', 'Architectures', 'Archives of release 0.1.2'],
+        columns: ['System', 'Architectures', 'Archives of release 0.1.7'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc and static musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, as an archive and as a setup wizard'],

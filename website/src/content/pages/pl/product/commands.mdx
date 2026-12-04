@@ -5,7 +5,7 @@ section: product
 order: 5
 eyebrow: Produkt
 lead: Jeden katalog definiuje każde polecenie, a wiązanie, pomoc, opis dla modelu, strony referencyjne i zestaw zgodności czytają go wszystkie.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [product/features, product/language, architecture/engine, quality/conformance]
 keywords: [katalog, polecenia, grupy, sygnatury, typy, walidacja]
 ---
@@ -42,28 +42,32 @@ Zmiany wykonane przez polecenie są zapisywane w [dzienniku](/pl/product/journal
 
 ## Polecenia rdzenia i opcjonalne grupy
 
-34 polecenia rdzenia są zawsze opisywane modelowi. Obejmują pliki (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create`, `attributes`), tekst (`search`, `replace`, `insert`, `edit`), rekordy (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), kontrole (`assert`, `verify`), programy (`run`, `jobs`, `stop`, `retry`), dziennik (`history`, `undo`, `redo`), kontynuację skróconej odpowiedzi (`next`) oraz `help`. Pozostałe polecenia należą do opcjonalnych grup, opisywanych na żądanie.
+37 poleceń rdzenia jest zawsze opisywanych modelowi. Obejmują pliki (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), tekst (`search`, `replace`, `insert`, `edit`), rekordy (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), kontrole (`assert`, `verify`), programy (`run`, `jobs`, `stop`, `retry`, `recipe`), dziennik (`history`, `undo`, `redo`), stan sesji (`session`), kontynuację skróconej odpowiedzi (`next`) oraz `help`. Pozostałe polecenia należą do opcjonalnych grup, opisywanych na żądanie.
 
 | Grupa | Polecenia | Obejmuje | Dokumentacja |
 |---|---|---|---|
-| core | 34 | pliki, tekst, rekordy, programy, dziennik i pomoc | [strony poleceń](/pl/docs/commands/) |
+| core | 37 | pliki, tekst, rekordy, programy, dziennik i pomoc | [strony poleceń](/pl/docs/commands/) |
 | documents | 3 | dokumenty strukturalne według klucza i bazy SQLite | [`set`](/pl/docs/commands/set/) |
-| text | 11 | różnice, łatki, skróty, kodowania, wyrażenia i operacje na rekordach | [`diff`](/pl/docs/commands/diff/) |
-| code | 13 | symbole, definicje, odwołania, diagnostyka, zmiana nazw, profil repozytorium | [`code.symbols`](/pl/docs/commands/code.symbols/) |
+| text | 13 | różnice, łatki, skróty, kodowania, wyrażenia i operacje na rekordach | [`diff`](/pl/docs/commands/diff/) |
+| code | 15 | symbole, definicje, odwołania, diagnostyka, zmiana nazw, profil repozytorium | [`code.symbols`](/pl/docs/commands/code.symbols/) |
 | notebook | 10 | komórki notatników Jupyter | [`notebook.cells`](/pl/docs/commands/notebook.cells/) |
-| git | 22 | repozytoria Git | [grupa git](/pl/docs/groups/git/) |
+| git | 23 | repozytoria Git | [grupa git](/pl/docs/groups/git/) |
 | archive | 5 | archiwa i kompresja | [`archive.list`](/pl/docs/commands/archive.list/) |
-| system | 11 | procesy, porty, dyski, host, środowisko, dzienniki systemowe, zawieszanie | [grupa system](/pl/docs/groups/system/) |
+| system | 21 | procesy, porty, dyski, host, środowisko, dzienniki systemowe, sygnały, priorytety, limity, zawieszanie | [grupa system](/pl/docs/groups/system/) |
 | administration | 34 | usługi, konta, grupy, montowania, parametry jądra, zasilanie, dyski, dostawca rejestru, CIM, zapora sieciowa, trasy, DNS i zegar | [grupa administration](/pl/docs/groups/administration/) |
 | directory | 7 | użytkownicy, grupy, komputery i jednostki organizacyjne w Active Directory i LDAP | [`directory.find`](/pl/docs/commands/directory.find/) |
+| defender | 4 | Microsoft Defender: stan, skanowanie, aktualizacja sygnatur i wykluczenia | [`defender.status`](/pl/docs/commands/defender.status/) |
 | package | 5 | systemowe menedżery pakietów | [grupa package](/pl/docs/groups/package/) |
-| network | 5 | żądania HTTP, pobieranie, rozpoznawanie nazw, ping, interfejsy | [grupa network](/pl/docs/groups/network/) |
+| network | 9 | żądania HTTP i serwer, WebSocket, pobieranie, rozpoznawanie nazw, ping, interfejsy, gniazda | [grupa network](/pl/docs/groups/network/) |
 | schedule | 7 | harmonogramy potoków | [grupa schedule](/pl/docs/groups/schedule/) |
-| journal | 5 | dziennik: miejsce, limity, stan, przypięte wpisy, czyszczenie | [`journal.status`](/pl/docs/commands/journal.status/) |
+| journal | 8 | dziennik: miejsce, limity, stan, przypięte wpisy, czyszczenie; zmiany, znaczniki i podsumowanie sesji | [`journal.status`](/pl/docs/commands/journal.status/) |
+| iis | 6 | Internet Information Services: witryny, pule aplikacji, powiązania, aplikacje, katalogi wirtualne | [`iis.list`](/pl/docs/commands/iis.list/) |
+| hyperv | 6 | maszyny wirtualne Hyper-V, punkty kontrolne, wirtualne dyski twarde i przełączniki | [`vm.list`](/pl/docs/commands/vm.list/) |
+| remote | 2 | programy uruchamiane na innym hoście przez ssh albo WinRM | [`remote.exec`](/pl/docs/commands/remote.exec/) |
 | program | 4 | zainstalowane programy: wyszukiwanie, opisy | [grupa program](/pl/docs/groups/program/) |
-| verify | 8 | testy i analiza kodu przez typowane opakowania | [`test.run`](/pl/docs/commands/test.run/) |
+| verify | 9 | testy i analiza kodu przez typowane opakowania, kontrola całego projektu | [`test.run`](/pl/docs/commands/test.run/) |
 
-Strony grup opisują zakres, rekordy, różnice między platformami i odwracalność; pozostałe grupy są opisane na stronach ich poleceń. Grupa administration ma od wersji 0.1.1 34 polecenia, a grupa directory od wersji 0.1.6 siedem poleceń.
+Strony grup opisują zakres, rekordy, różnice między platformami i odwracalność; pozostałe grupy są opisane na stronach ich poleceń. Grupa administration ma od wersji 0.1.1 34 polecenia, a grupy directory, defender, iis, hyperv i remote doszły w wersji 0.1.7.
 
 ## Jak zbudowana jest strona polecenia
 

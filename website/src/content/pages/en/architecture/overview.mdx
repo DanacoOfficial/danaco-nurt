@@ -5,7 +5,7 @@ section: architecture
 order: 1
 eyebrow: Architecture
 lead: The engine is a Rust library. The command line program, the Model Context Protocol server, the language server and the C interface are entry points to that one engine.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [architecture/engine, architecture/crates, architecture/c-interface]
 keywords: [architecture, crates, layers, repository, engine]
 ---
@@ -16,7 +16,7 @@ keywords: [architecture, crates, layers, repository, engine]
 
 ## The shape of the system
 
-Danaco Nurt is a Cargo workspace. The manifest declares version 0.1.2, edition 2024, the minimum Rust version 1.98 and the license Apache-2.0, and every directory of `crates/` is a member. The workspace lint `unsafe_code` is set to `deny`. A crate that calls operating system interfaces opts out (`nurt-fs` does so at the head of its `lib.rs`), and every `unsafe` block carries a `// SAFETY:` comment; `nurt-types`, for example, forbids unsafe code outright. The workspace lints also require documentation of every public item, report a `pub` item that `lib.rs` does not expose, and flag `unwrap`, `expect`, `panic`, `dbg!`, `todo!` and direct printing in library code.
+Danaco Nurt is a Cargo workspace. The manifest declares version 0.1.7, edition 2024, the minimum Rust version 1.98 and the license Apache-2.0, and every directory of `crates/` is a member. The workspace lint `unsafe_code` is set to `deny`. A crate that calls operating system interfaces, a foreign library or the JavaScript engine allows it for the crate, the module or the function that makes the call (`nurt-fs` does so at the head of its `lib.rs`); `nurt-types`, for example, forbids unsafe code outright. The workspace lints also require documentation of every public item, report a `pub` item that `lib.rs` does not expose, and flag `unwrap`, `expect`, `panic`, `dbg!`, `todo!` and direct printing in library code.
 
 <Stats>
   <Fact id="crates" />
@@ -34,7 +34,8 @@ The table names the crates of each functional layer. The crate `nurt-contracts` 
 | Language front end | lexer, parsers of the three notation variants, canonical printer, notation correction, help, migration of shell scripts | `nurt-syntax`, `nurt-correct`, `nurt-help`, `nurt-migrate` |
 | Catalog, checker and planner | command registry, binding of syntax trees to the catalog, execution planning | `nurt-catalog`, `nurt-bind`, `nurt-plan` |
 | Executor | streaming pipeline executor and record stages | `nurt-exec` |
-| Command implementations | files, text, archives, notebooks, documents, source code, tests and analysis, programs and jobs, version control, system, network, schedules, installed programs, extensions | `nurt-files`, `nurt-text`, `nurt-archive`, `nurt-notebook`, `nurt-doc`, `nurt-code`, `nurt-lspclient`, `nurt-verify`, `nurt-proc`, `nurt-git`, `nurt-git-ops`, `nurt-git-transport`, `nurt-sys`, `nurt-syslog`, `nurt-net`, `nurt-sched`, `nurt-programs`, `nurt-ext` |
+| Command implementations | files, text, archives, notebooks, documents, source code, tests and analysis, programs and jobs, version control, system, network, schedules, installed programs, extensions | `nurt-files`, `nurt-text`, `nurt-archive`, `nurt-notebook`, `nurt-doc`, `nurt-code`, `nurt-lspclient`, `nurt-verify`, `nurt-proc`, `nurt-git`, `nurt-git-ops`, `nurt-git-transport`, `nurt-sys`, `nurt-syslog`, `nurt-net`, `nurt-sched`, `nurt-programs`, `nurt-ext`, `nurt-directory`, `nurt-remote` |
+| Interpreters of other shells and runtimes | `sh` and `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx` under their own names, the selection of the interpreter by the program name | `nurt-interp-host`, `nurt-shcompat`, `nurt-cmd`, `nurt-ps`, `nurt-ps-syntax`, `nurt-ps-runtime`, `nurt-ps-bcl`, `nurt-ps-modules`, `nurt-ps-cmdlets`, `nurt-ps-pester`, `nurt-nodehost`, `nurt-node-bindings`, `nurt-node-lib`, `nurt-node-resolve`, `nurt-node-typescript`, `nurt-js`, `nurt-npm` |
 | Journal and file system | operation journal, free space for the journal, platform file system layer | `nurt-journal`, `nurt-space`, `nurt-fs` |
 | Report | effect report model and renderers | `nurt-report` |
 | Engine and service | engine facade, background service | `nurt-core`, `nurt-service` |
@@ -43,7 +44,7 @@ The table names the crates of each functional layer. The crate `nurt-contracts` 
 | Language server | diagnostics, completion and formatting of `.nurt` files | `nurt-langserver` |
 | C interface and bindings | the C ABI and the Node.js addon; the other bindings are in `bindings/` | `nurt-ffi`, `nurt-node` |
 
-The support and tool crates are `nurt-testkit`, `nurt-conformance`, `nurt-bench`, `nurt-git-difftest`, `nurt-crashfs`, `nurt-docgen` and the two vendored crates `jaq-json` and `nurt-pdf-extract`. The [crates](/architecture/crates/) page lists every crate with its description.
+The support and tool crates are `nurt-testkit`, `nurt-conformance`, `nurt-bench`, `nurt-git-difftest`, `nurt-crashfs`, `nurt-docgen`, `nurt-js-test262` and the two vendored crates `jaq-json` and `nurt-pdf-extract`. The [crates](/architecture/crates/) page lists every crate with its description.
 
 ## Rules of the dependency graph
 

@@ -1,11 +1,11 @@
 ---
 title: Skrzynki
-description: Każda skrzynka przestrzeni roboczej Danaco Nurt w jednej tabeli, pogrupowana według warstwy budowania, z opisem z manifestu i oznaczeniem dołączonych skrzynek zewnętrznych.
+description: "Każda skrzynka przestrzeni roboczej Danaco Nurt w jednej tabeli, według warstwy budowania, z opisem i oznaczeniem dołączonych skrzynek zewnętrznych."
 section: architecture
 order: 3
 eyebrow: Architektura
 lead: Przestrzeń robocza jest podzielona na skrzynki według warstw i obszarów, a dozwolone zależności między nimi są danymi sprawdzanymi testem.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [architecture/overview, architecture/engine, architecture/dependencies]
 keywords: [skrzynki, przestrzeń robocza, warstwy, dołączone kopie, jaq-json, pdf-extract]
 ---
@@ -22,9 +22,9 @@ keywords: [skrzynki, przestrzeń robocza, warstwy, dołączone kopie, jaq-json, 
 
 Poniższe tabele wymieniają każdy katalog w `crates/`. Opis skrzynki pochodzi z pola `description` jej `Cargo.toml`, w tłumaczeniu i bez nazwy produktu tam, gdzie pole ją powtarza; każda skrzynka przestrzeni roboczej ma takie pole, a jego treść mówi, jaką rolę skrzynka pełni w systemie. Grupowanie odpowiada warstwie budowania przypisanej skrzynce w `tables/crate-graph.toml`. Skrzynka zależy tylko od skrzynek tej samej lub niższej warstwy, a test `workspace_graph.rs` ze skrzynki `nurt-contracts` kończy się niepowodzeniem, gdy manifest łamie tę regułę, deklaruje zależność, której tabela nie dopuszcza, albo nie ma wpisu w tabeli. Widok funkcjonalny tych samych skrzynek jest na stronie [przegląd](/pl/architecture/overview/).
 
-Każda skrzynka dziedziczy z manifestu przestrzeni roboczej edycję 2024, minimalną wersję Rust 1.98, licencję Apache-2.0 i tabelę lintów. Linty zabraniają `unsafe_code`, więc bloki `unsafe`, każdy z komentarzem `// SAFETY:`, zawierają tylko skrzynki, które z definicji wywołują interfejsy systemu operacyjnego: `nurt-ffi`, `nurt-fs`, `nurt-sys` i `nurt-interp-host`. Linty oznaczają też element `pub`, do którego nie dochodzi `lib.rs`, a skrzynki biblioteczne dokumentują każdy element publiczny.
+Każda skrzynka dziedziczy z manifestu przestrzeni roboczej edycję 2024, minimalną wersję Rust 1.98, licencję Apache-2.0 i tabelę lintów. Linty zabraniają `unsafe_code`. Skrzynka, która wywołuje interfejs systemu operacyjnego, bibliotekę zewnętrzną albo silnik JavaScript, zezwala na nie dla skrzynki, modułu albo funkcji wykonującej wywołanie; w wersji 0.1.7 są to `nurt-cmd`, `nurt-doc`, `nurt-ext`, `nurt-ffi`, `nurt-fs`, `nurt-interp-host`, `nurt-js`, `nurt-net`, `nurt-node-bindings`, `nurt-proc`, `nurt-programs`, `nurt-service`, `nurt-shcompat`, `nurt-sys` i `nurt-syslog`. Linty oznaczają też element `pub`, do którego nie dochodzi `lib.rs`, a skrzynki biblioteczne dokumentują każdy element publiczny.
 
-Skrzynki przestrzeni roboczej przejmują z manifestu przestrzeni roboczej wersję 0.1.2 i `publish = false`. Dwie dołączone skrzynki zewnętrzne zachowują wersje swoich źródeł: 2.0.3 dla `jaq-json` i 0.12.1 dla `nurt-pdf-extract`.
+Skrzynki przestrzeni roboczej przejmują z manifestu przestrzeni roboczej wersję 0.1.7 i `publish = false`. Dwie dołączone skrzynki zewnętrzne zachowują wersje swoich źródeł: 2.0.3 dla `jaq-json` i 0.12.1 dla `nurt-pdf-extract`.
 
 Warstwy mają następujące role. Warstwa kontraktu, `nurt-contracts`, zawiera typy, cechy i schematy wspólne dla każdej skrzynki. Warstwa fundamentu zawiera wartości języka i rejestr poleceń. Warstwa bazy zawiera warstwę systemu plików, składnię i wsparcie testów. Warstwa biblioteczna zawiera usługi wielokrotnego użytku, takie jak dziennik, raport, planista oraz biblioteki tekstu, dokumentów, kodu i procesów. Warstwa komponentów zawiera polecenia, wiązanie, wykonanie i punkty rozszerzeń. Warstwa hosta łączy wszystkie komponenty w fasadę silnika i usługę w tle. Warstwa interfejsu zawiera punkty wejścia: interfejs C, wiersz poleceń i serwer Model Context Protocol. Warstwa narzędzi zawiera zestaw zgodności i test wydajności. Skrzynka wsparcia testów `nurt-testkit` jest też zależnością deweloperską każdej skrzynki warstwy bazy i wyższych.
 
@@ -60,6 +60,17 @@ Każda skrzynka udostępnia to, co jej `lib.rs` re-eksportuje, a jej moduły wew
 | `nurt-git-transport` | Transporty, poświadczenia i podpisy dla operacji Git. |
 | `nurt-syslog` | Czytniki plików dzienników systemowych: plików dziennika systemd i dziennika ujednoliconego macOS. |
 | `jaq-json` | Wartości JSON dla jaq, z limitem długości powtarzanego napisu. **Dołączona kopia**, zobacz niżej. |
+| `nurt-cmd` | Interpreter plików wsadowych i wierszy poleceń cmd. |
+| `nurt-npm` | Osobowości npm i npx: klient rejestru, instalacja, skrypty i exec. |
+| `nurt-js` | Fasada JavaScript niezależna od silnika, z implementacją QuickJS-ng. |
+| `nurt-node-lib` | Biblioteka JavaScript Node.js, osadzona jako kod bajtowy albo tekst, z rejestrem modułów wbudowanych. |
+| `nurt-node-resolve` | Rozwiązywanie modułów warstwy zgodności z Node.js: package.json, algorytmy CommonJS i modułów ES. |
+| `nurt-node-typescript` | Usuwanie typów TypeScript z zachowaniem Node.js 26. |
+| `nurt-ps-syntax` | Lekser, parser i drzewo składni języka PowerShell 7. |
+| `nurt-ps-runtime` | Wartości, obiekty, typy, polecenia i wykonanie interpretera PowerShell 7. |
+| `nurt-ps-bcl` | Emulacja biblioteki klas bazowych .NET dla interpretera PowerShell 7. |
+| `nurt-ps-modules` | Ładowanie modułów, odczyt manifestów i polecenia cmdlet galerii interpretera PowerShell 7. |
+| `nurt-ps-pester` | Podzbiór frameworku testów Pester 5 i układ zgodności interpretera PowerShell 7. |
 | `nurt-pdf-extract` | Wyciąganie tekstu z dokumentów PDF: pdf-extract 0.12.1 autorstwa Jeffa Muizelaara, zbudowany na lopdf 0.47. **Dołączona kopia**, zobacz niżej. |
 
 ## Warstwa komponentów
@@ -84,6 +95,8 @@ Każda skrzynka udostępnia to, co jej `lib.rs` re-eksportuje, a jej moduły wew
 | `nurt-sched` | Harmonogramy, wyzwalacze i obsługa pominiętych uruchomień. |
 | `nurt-programs` | Zainstalowane programy i zewnętrzne katalogi programów. |
 | `nurt-tooldef` | Definicje narzędzia `nurt` w formatach dostawców modeli i Model Context Protocol. |
+| `nurt-directory` | Administracja katalogiem Active Directory i LDAP. |
+| `nurt-remote` | Programy uruchamiane na innym hoście przez ssh albo WinRM. |
 
 ## Warstwy hosta i interfejsu
 
@@ -96,6 +109,10 @@ Każda skrzynka udostępnia to, co jej `lib.rs` re-eksportuje, a jej moduły wew
 | `nurt-mcp` | Serwer Model Context Protocol. |
 | `nurt` | Interfejs Rust produktu: klient `nurt serve`, osadzony silnik oraz program `nurt` za cechą `cli`. Opis w jego manifeście jest opisem produktu. |
 | `nurt-node` | Dodatek Node.js do biblioteki. |
+| `nurt-node-bindings` | Wiązania natywne, pętla zdarzeń i pula wątków warstwy zgodności z Node.js. |
+| `nurt-nodehost` | Punkt wejścia osobowości node: opcje, środowisko wykonania, pętla zdarzeń i kody wyjścia. |
+| `nurt-ps-cmdlets` | Polecenia cmdlet i obiekty COM interpretera PowerShell 7, wykonywane przez silnik. |
+| `nurt-ps` | Osobowość pwsh i powershell.exe: wiersz poleceń, profil, pętla interaktywna i CLIXML wokół interpretera PowerShell 7. |
 
 ## Warstwa narzędzi
 
@@ -105,6 +122,7 @@ Każda skrzynka udostępnia to, co jej `lib.rs` re-eksportuje, a jej moduły wew
 | `nurt-bench` | Uruchamiacz, analiza statystyczna i narzędzia zbiorów danych testu wydajności. |
 | `nurt-git-difftest` | Testy różnicowe poleceń Git względem programu `git`. |
 | `nurt-docgen` | Generator witryny dokumentacji, stron podręcznika, kontroli książki kucharskiej i ściąg. |
+| `nurt-js-test262` | Uruchamianie zestawu zgodności ECMAScript test262 na silniku JavaScript. |
 
 ## Dołączone skrzynki zewnętrzne
 

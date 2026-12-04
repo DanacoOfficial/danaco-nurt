@@ -1,11 +1,11 @@
 ---
 title: Zgodność
-description: Jak Danaco Nurt 0.1.2 porównuje się z git, ze swoją specyfikacją i między wiązaniami językowymi oraz zasady programu zgodności dla innych implementacji.
+description: Jak Danaco Nurt porównuje się z git, ze swoją specyfikacją i między wiązaniami językowymi oraz zasady programu zgodności dla innych implementacji.
 section: quality
 order: 3
 eyebrow: Jakość
 lead: "Sprawdzane są cztery rodzaje zgodności: z git, ze specyfikacją, między wiązaniami a silnikiem oraz między dokumentacją a katalogiem."
-updated: 2026-11-28
+updated: 2026-12-04
 toc: true
 related: [quality/overview, quality/testing, architecture/protocols, project/status]
 keywords: [zgodność, git, difftest, specyfikacja, wiązania, compatible, docgen]
@@ -26,7 +26,7 @@ Skrzynka `nurt-git-difftest` porównuje polecenia `git.*` z programem `git`. Dla
 
 Scenariusz to jeden plik `scenarios/<grupa>/<nazwa>.toml` z repozytorium korpusu, poleceniami przygotowania, plikami do zapisania, stałym zegarem, platformami oraz argumentami i oczekiwanym kodem wyjścia obu stron. Repozytorium zawiera 775 scenariuszy. Grupy mają nazwy poleceń: `apply`, `blame`, `branch`, `checkpoint`, `clone`, `commit`, `diff`, `fetch`, `log`, `merge`, `open`, `pull`, `push`, `rebase`, `reset`, `restore`, `review`, `show`, `sign`, `ssh`, `stage`, `stash`, `status`, `switch`, `tag` i `worktree`; grupy `common` i `conflicts` zawierają scenariusze uruchamiacza. Scenariusze obejmują transporty `http` i `ssh` z serwerem testowym, konflikty oraz duże repozytoria korpusu. Przebieg kończy wiersz `scenarios: <n> total, <n> passed, <n> git side only, <n> skipped, <n> failed, <n> invalid`, a każde niepowodzenie wymienia różniące się klucze z wartościami obu stron.
 
-Wszystkie 775 scenariuszy jest zgodnych z `git` (wersja 0.1.1, Linux, 27 listopada 2026). Uruchamiacz zapisuje globalną konfigurację `git` z `gc.auto = 0` i `maintenance.auto = false` dla obu stron, aby konserwacja, którą `git` uruchamia po commicie, nie tworzyła plików blokad i paczek podczas kopiowania lub odczytu repozytorium. Testy wymagają `git` w wersji 2.43 lub nowszej. Testy różnicowe `nurt-files` porównują w ten sam sposób polecenia plikowe na Linuksie z programami systemu.
+Przebieg wersji 0.1.7 zakończył się wierszem `scenarios: 775 total, 775 passed, 0 git side only, 0 skipped, 0 failed, 0 invalid` (Linux, 4 grudnia 2026). Uruchamiacz zapisuje globalną konfigurację `git` z `gc.auto = 0` i `maintenance.auto = false` dla obu stron, aby konserwacja, którą `git` uruchamia po commicie, nie tworzyła plików blokad i paczek podczas kopiowania lub odczytu repozytorium. Testy wymagają `git` w wersji 2.43 lub nowszej. Testy różnicowe `nurt-files` porównują w ten sam sposób polecenia plikowe na Linuksie z programami systemu.
 
 ## Specyfikacja
 
@@ -59,11 +59,10 @@ Przypadek jest `mandatory` albo `optional:<feature>`. Przypadek opcjonalny dzia�
 
 `conformance/bindings/api.json` (format `nurt-binding-cases/1`) zawiera 23 przypadki z 30 krokami, które każde wiązanie dla Go, Node, .NET, Java i Pythona uruchamia względem serwera. Przepływy wiązań budują `nurt-conformance` i startują jego serwer `fake-serve`, który odpowiada z zapisanych przypadków; wiązania z nim przechodzą.
 
-Z programem `nurt` z archiwum `v0.1.1` wiązania uruchomiono następująco (wersja 0.1.1, Linux, 27 listopada 2026): Go z detektorem wyścigów, Node 120 z 120, .NET 105 zaliczonych, Java 101 z 101. Wiązanie Pythona zaliczyło 136 z 136 (wersja 0.1.1, 27 listopada 2026).
 
 ## Dokumentacja względem katalogu
 
-`nurt-docgen check` weryfikuje dokumentację względem katalogu poleceń. Wymaga strony dla każdego polecenia i braku stron bez polecenia, porównuje liczby podane w `docs/` z katalogiem oraz przepuszcza każdy przykładowy program przez kontrolę statyczną, która wiąże nazwy, parametry, wartości wyliczeń i rodzaje rekordów. Kontrolą jest test `documentation_passes_all_checks` przestrzeni roboczej (`crates/nurt-docgen/tests/repository.rs`), który zakończył się kodem wyjścia 0 (wersja 0.1.1, 27 listopada 2026).
+`nurt-docgen check` weryfikuje dokumentację względem katalogu poleceń. Wymaga strony dla każdego polecenia i braku stron bez polecenia, porównuje liczby podane w `docs/` z katalogiem oraz przepuszcza każdy przykładowy program przez kontrolę statyczną, która wiąże nazwy, parametry, wartości wyliczeń i rodzaje rekordów. Kontrolą jest test `documentation_passes_all_checks` przestrzeni roboczej (`crates/nurt-docgen/tests/repository.rs`), który został zaliczony (wersja 0.1.7, Linux, 4 grudnia 2026).
 
 ## Program zgodności
 

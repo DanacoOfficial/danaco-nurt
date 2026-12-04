@@ -1,11 +1,11 @@
 ---
 title: Przegląd
-description: Kontrole Danaco Nurt 0.1.2 - testy na trzech systemach, porównanie z git, zgodność pięciu wiązań, scenariusze na czystym systemie, polityka zależności i podpisane wydania.
+description: "Jak sprawdza się Danaco Nurt: testy na trzech systemach, porównanie z git, zgodność pięciu wiązań, polityka zależności i podpisane wydania."
 section: quality
 order: 1
 eyebrow: Jakość
 lead: Co jest sprawdzane, w jaki sposób i z jakim wynikiem.
-updated: 2026-11-28
+updated: 2026-12-04
 toc: true
 related: [quality/testing, quality/conformance, quality/performance, project/status]
 keywords: [jakość, testy, zgodność, lint, polityka zależności, pokrycie]
@@ -24,7 +24,6 @@ Zadanie Test buduje przestrzeń roboczą z `--all-targets`, uruchamia każdy tes
 <Stats>
   <Fact id="tests" />
   <Fact id="gitComparisons" />
-  <Fact id="windowsTests" />
   <Fact id="scenarios" />
 </Stats>
 
@@ -34,20 +33,18 @@ Przestrzeń robocza ma <Fact id="crates" inline /> skrzynek, a specyfikacja <Fac
 
 | Kontrola | Co weryfikuje | Gdzie jest zdefiniowana | Wynik |
 |---|---|---|---|
-| Testy przestrzeni roboczej | zachowanie skrzynek, poziom jednostkowy i integracyjny | `ci.yml`, zadanie Test; `tests/` i `crates/*/tests` | 13 965 zaliczonych (wersja 0.1.1, Linux, 27 listopada 2026) |
-| Testy na Windows 11 | ten sam zestaw na Windows, bez testów ignorowanych | `ci.yml`, zadanie Test | 13 455 zaliczonych, żaden niezaliczony (wersja 0.1.1, Windows 11, 27 listopada 2026) |
-| Testy różnicowe względem git | polecenia `git.*` dają stan, który daje `git`, a ich cofnięcie przywraca stan początkowy | skrzynka `nurt-git-difftest` | 775 z 775 zgodnych (wersja 0.1.1, 27 listopada 2026) |
-| Zgodność wiązań | Go, Node, .NET, Java i Python wywołują silnik tak, jak opisuje specyfikacja | `conformance/bindings/api.json`, `bindings-*.yml` | wiązania przechodzą; Python 136 z 136 (wersja 0.1.1, 27 listopada 2026) |
-| Scenariusze na czystym systemie | archiwa wydania działają na minimalnym Debianie 13 | `tools/release/scenarios.sh`, `clean-linux-check.sh` | 19 scenariuszy zaliczonych; archiwa `gnu` i `musl` zaliczone (wersja 0.1.1, Debian 13, 27 listopada 2026) |
+| Testy przestrzeni roboczej | zachowanie skrzynek, poziom jednostkowy i integracyjny | `ci.yml`, zadanie Test; `tests/` i `crates/*/tests` | 20 102 zaliczonych (wersja 0.1.7, Linux, 4 grudnia 2026) |
+| Testy różnicowe względem git | polecenia `git.*` dają stan, który daje `git`, a ich cofnięcie przywraca stan początkowy | skrzynka `nurt-git-difftest` | 775 z 775 zgodnych (wersja 0.1.7, 4 grudnia 2026) |
+| Scenariusze na czystym systemie | archiwa wydania działają na minimalnym Debianie 13 | `tools/release/scenarios.sh`, `clean-linux-check.sh` | 19 scenariuszy zaliczonych z archiwum `gnu` (wersja 0.1.7, Debian 13, 4 grudnia 2026) |
 | Pokrycie wierszy | udział wierszy wykonywanych przez testy | `ci.yml`, zadanie Coverage | zadanie wymaga 80 procent dla przestrzeni roboczej i 90 procent dla sześciu skrzynek krytycznych |
-| Lint i format | formatowanie, ostrzeżenia kompilatora i clippy | `ci.yml`, zadania Format i Clippy | `fmt` i `clippy -D warnings` bez uwag na Linuksie i Windows; `cargo check` bez uwag dla obu celów macOS (wersja 0.1.1, 27 listopada 2026) |
+| Lint i format | formatowanie, ostrzeżenia kompilatora i clippy | `ci.yml`, zadania Format i Clippy | `fmt` i `clippy -D warnings` bez uwag w Linuksie (wersja 0.1.7, 4 grudnia 2026) |
 | Kontrola celów krzyżowych | skrzynka kontraktów kompiluje się dla czterech dalszych celów | `ci.yml`, zadanie Check | `cargo check -p nurt-contracts` dla aarch64 Linux, Windows MSVC i obu celów macOS |
-| Polityka zależności | licencje, zakazy, źródła i zalecenia bezpieczeństwa | `deny.toml`, `ci.yml`, zadanie Dependency policy | `cargo deny` 0.20.2 bez błędów; `cargo audit` kod wyjścia 0 (wersja 0.1.1, 27 listopada 2026) |
-| Budowa dokumentacji | rustdoc bez ostrzeżeń; strony poleceń zgodne z katalogiem; każdy przykład z dokumentacji przechodzi kontrolę | `ci.yml`, zadanie Documentation, skrzynka `nurt-docgen` | kod wyjścia 0 (wersja 0.1.1, 27 listopada 2026) |
-| Higiena repozytorium | zawartość, język, styl i nagłówki plików | `tools/ci/repo-hygiene.sh`, `hygiene.yml` | 0 trafień w 10 566 plikach (wersja 0.1.1, 27 listopada 2026) |
+| Polityka zależności | licencje, zakazy, źródła i zalecenia bezpieczeństwa | `deny.toml`, `ci.yml`, zadanie Dependency policy | zaliczona, bez ustaleń (wersja 0.1.7, 4 grudnia 2026) |
+| Budowa dokumentacji | rustdoc bez ostrzeżeń; strony poleceń zgodne z katalogiem; każdy przykład z dokumentacji przechodzi kontrolę | `ci.yml`, zadanie Documentation, skrzynka `nurt-docgen` | zaliczona (wersja 0.1.7, Linux, 4 grudnia 2026) |
+| Higiena repozytorium | zawartość, język, styl i nagłówki plików | `tools/ci/repo-hygiene.sh`, `hygiene.yml` | zaliczona (wersja 0.1.7, 4 grudnia 2026) |
 | Komunikaty commitów | tematy, treści i podpis `Signed-off-by` commitów zgodne z konwencją | `tools/ci/check-commits.sh`, `hygiene.yml` | stosowana do każdego commitu pull requestu |
-| Testy pakietów | instalatory, pakiety i manifesty | `packaging/tests`, `packaging.yml` | 174 z 174 (wersja 0.1.1, 27 listopada 2026) |
-| Benchmark zadań | zadania i wyrocznie `nurt-bench` mają poprawną postać | `bench/`, `bench-oracles.yml` | 648 zadań zweryfikowanych, 112 testów wyroczni zaliczonych (wersja 0.1.1, 27 listopada 2026) |
+| Testy pakietów | instalatory, pakiety i manifesty | `packaging/tests`, `packaging.yml` | 42 testy skryptów wydania zaliczone (wersja 0.1.7, 4 grudnia 2026) |
+| Benchmark zadań | zadania i wyrocznie `nurt-bench` mają poprawną postać | `bench/`, `bench-oracles.yml` | 648 zadań zweryfikowanych, 122 testy wyroczni zaliczone, 3 pominięte (wersja 0.1.7, 4 grudnia 2026) |
 
 ## Warstwy
 

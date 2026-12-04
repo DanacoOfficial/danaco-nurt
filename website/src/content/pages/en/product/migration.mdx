@@ -1,11 +1,11 @@
 ---
 title: Coming from bash and PowerShell
-description: "How the habits of bash and PowerShell map to Danaco Nurt: what stays the same, what differs, a table of paired commands and the cheat sheets and guides that go with it."
+description: "Danaco Nurt as an alternative to bash and PowerShell: what stays the same, what differs, a table of paired commands and the matching cheat sheets."
 section: product
 order: 9
 eyebrow: Product
 lead: A line written in the habits of bash or PowerShell is read and, where the target is safe, translated to a Nurt program.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [product/language, product/commands, product/use-cases, product/journal-and-undo]
 keywords: [bash, PowerShell, migration, cheat sheet, correction]
 ---
@@ -84,6 +84,19 @@ A program that runs in the background is written with `background: true`:
 ```nurt
 run ["npm", "run", "build"] cwd: "/home/user/app" background: true
 ```
+
+## Scripts that run unchanged
+
+A script that is not translated runs in the interpreters that the executable of Nurt contains, so a machine needs neither bash, PowerShell, .NET nor Node.js for it:
+
+| Script | Runs as | What it gets |
+|---|---|---|
+| `.ps1` scripts, modules, `pwsh -Command` and `-File` | `pwsh`, `powershell` | the PowerShell 7.5 language; file, process and service cmdlets go through the engine, `-WhatIf` is a preview and `nurt undo` reverts the script |
+| batch files `.bat` and `.cmd` | `cmd`, `cmd.exe` | the rules of `cmd.exe`, the file commands and the command lines of npm, Python, MSBuild and `vcvarsall.bat` |
+| lines sent to a shell by `sshd`, `scp`, `rsync`, `git`, `make` and `npm` | `sh`, `bash` | protocol commands with the streams of the shell, and text in bash notation |
+| JavaScript programs and npm packages | `node`, `npm`, `npx` | the API of Node.js on an embedded engine, and the packages of the npm registry |
+
+The guides on [PowerShell](/docs/guides/powershell-migration/), [batch files](/docs/guide/cmd/), the [login shell](/docs/guides/login-shell/) and [Node.js programs](/docs/guide/node/) describe each interpreter.
 
 ## The platform sides
 

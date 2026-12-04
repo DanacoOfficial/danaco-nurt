@@ -690,7 +690,7 @@ run ["bc", "-l"] coproc: "calc" close: true
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `command` | `list<text> \| list<list<text>>` | none | Program and arguments; the first element is the program. A list of such lists is a pipe of programs. With shell, one text: the line of the shell. Required unless line is given. |
-| `line` | `text` | none | Programs, pipes and redirections written as one text and run without a shell: `git log \| grep fix \| wc -l`. Words are split at white space, '…' and "…" quote, \| separates programs, > >> 2> 2>&1 < redirect; nothing is expanded, and a character that a shell would expand ($ ` ; & ( ) * ? [ ] { } ~) is an error unless quoted with '…'. |
+| `line` | `text` | none | Programs, pipes and redirections written as one text and run without a shell: `git log \| grep fix \| wc -l`. Words are split at white space, '…' and "…" quote, \| separates programs, > >> 2> 2>&1 < redirect; nothing is expanded, and a character that a shell would expand (`` $ ` ; & ( ) * ? [ ] { } ~ ``) is an error unless quoted with '…'. |
 | `cwd` | `path` | the call parameter base, otherwise the current directory of the process | Working directory of the program. |
 | `env` | `map<text>` | none | Environment variables to set. |
 | `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console or start with an empty one. |
