@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-correct/tables/bash.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.6, 2026-12-03
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-correction-table/1"
@@ -293,6 +293,7 @@ PWD = "there is no current directory; relative paths use the call parameter `bas
 OLDPWD = "there is no current directory; relative paths use the call parameter `base`"
 TMPDIR = "the temporary directory is the field `temp` of `host`"
 USER = "the account is the field `user` of `host`"
+PIPESTATUS = "the exit codes of the stages of a pipeline are the field `pipe_status` of the result of `run`: name it with `let r = run […]` and read `@r.pipe_status`; in a condition `exit_code` is the code of the last stage"
 
 [values.substitution_field]
 path_entry = "path"

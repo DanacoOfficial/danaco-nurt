@@ -6,7 +6,7 @@
 // Responsibility:   Mapping of the positional parameters of a shell script or function (`$1`, `$2`, `$@`, `shift`) to named parameters of a program.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mapping of the positional parameters of a shell script or function
@@ -314,7 +314,7 @@ impl Collector {
             let index = digit
                 .parse::<usize>()
                 .ok()
-                .filter(|n| (1..=9).contains(n))?
+                .filter(|n| *n >= 1)?
                 + self.offset;
             self.raise(index, kind);
             if default.is_some() {
@@ -511,6 +511,13 @@ mod tests {
         assert_eq!(out.params[0].name, "mode");
         assert_eq!(out.params[1].name, "arg2");
         assert!(out.text.contains("rm \"$arg2\""));
+    }
+
+    #[test]
+    fn braced_positionals_above_nine_are_parameters() {
+        let out = rewrite_positionals("echo \"${10}\" \"${1}\"");
+        assert!(out.params.iter().any(|param| param.name == "arg10"));
+        assert!(out.text.contains("$arg10"), "{}", out.text);
     }
 
     #[test]
