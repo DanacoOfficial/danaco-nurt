@@ -6,14 +6,16 @@
 // Responsibility:   Runs the scripts of tests/data/scripts and compares their output.
 // Dependencies:     nurt_ps, nurt_ps_syntax, nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Every `tests/data/scripts/*.ps1` runs in a fresh session of the whole engine
 //! (the language, the base class library and the cmdlets) and its output
 //! (what `pwsh -File` writes to standard output) must equal the text of the
 //! file with the same name and the extension `.expected`. The expected texts
-//! are the output of PowerShell 7.5 with the culture en-US.
+//! are the output of PowerShell 7.5 with the culture en-US. Where the output of
+//! PowerShell on Windows differs (`AppendLine` adds `\r\n` there), the file
+//! with the extension `.windows.expected` holds it and is used on Windows.
 
 #![allow(
     clippy::unwrap_used,
@@ -87,7 +89,12 @@ fn scripts_produce_the_expected_output() {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let expected_path = script.with_extension("expected");
+        let windows_path = script.with_extension("windows.expected");
+        let expected_path = if cfg!(windows) && windows_path.is_file() {
+            windows_path
+        } else {
+            script.with_extension("expected")
+        };
         let expected = match std::fs::read_to_string(&expected_path) {
             Ok(text) => text.replace("\r\n", "\n"),
             Err(error) => {
