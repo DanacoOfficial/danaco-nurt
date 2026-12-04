@@ -6,7 +6,7 @@
 // Responsibility:   Record of one start of a compatibility interpreter.
 // Dependencies:     os, personality
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Record of one start of a compatibility interpreter.
@@ -98,7 +98,7 @@ impl Invocation {
                 raw_command_line: self
                     .raw_command_line
                     .as_deref()
-                    .map(|raw| shift_raw(&shift_raw(raw))),
+                    .map(|raw| shift_path(&shift_raw(raw))),
             });
         }
         let personality = Personality::from_name(first)
@@ -119,6 +119,17 @@ fn shift_raw(raw: &std::ffi::OsStr) -> OsString {
 
 #[cfg(not(windows))]
 fn shift_raw(raw: &std::ffi::OsStr) -> OsString {
+    raw.to_owned()
+}
+
+/// Removes the image path, which Windows writes unquoted when the caller did.
+#[cfg(windows)]
+fn shift_path(raw: &std::ffi::OsStr) -> OsString {
+    crate::command_line::strip_first_path(raw)
+}
+
+#[cfg(not(windows))]
+fn shift_path(raw: &std::ffi::OsStr) -> OsString {
     raw.to_owned()
 }
 
