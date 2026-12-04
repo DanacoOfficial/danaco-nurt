@@ -16,7 +16,7 @@ keywords: [silnik agentów, platforma agentowa, MCP, JSON-RPC, nurt serve, sesje
 
 ## Metody integracji
 
-Twórca silnika agentów lub platformy agentowej daje modelowi narzędzie `nurt` jedną z czterech dróg. Wszystkie przyjmują żądanie `nurt-request/1` i zwracają odpowiedź `nurt-response/1` z raportem zmian `nurt-report/1`. Strona [Nurt dla agentów AI](/pl/product/ai-agents/) opisuje wywołania narzędzia, a [przewodnik integratora](/pl/docs/integrators/) jest opisem referencyjnym.
+Platforma agentowa udostępnia modelowi narzędzie `nurt` za pomocą jednej z czterech metod integracji. Każda z nich przyjmuje żądanie `nurt-request/1` i zwraca odpowiedź `nurt-response/1` z raportem zmian `nurt-report/1`. Wywołania narzędzia opisuje strona [Nurt dla agentów AI](/pl/product/ai-agents/), a pełną dokumentację referencyjną zawiera [przewodnik integratora](/pl/docs/integrators/).
 
 | Droga | Uruchomienie | Zastosowanie |
 |---|---|---|
@@ -25,36 +25,36 @@ Twórca silnika agentów lub platformy agentowej daje modelowi narzędzie `nurt`
 | Serwer JSON-RPC | `nurt serve --stdio` | silnik, który prowadzi własną pętlę agenta; jeden proces na sesję lub przestrzeń roboczą |
 | Interfejs C i powiązania | `libnurt`, `nurt.h` oraz katalog `bindings/` | krótkie wywołania bez modyfikacji w procesie hosta (`nurt_check`, `nurt_describe`, `nurt_correct`); powiązania z językami Python, TypeScript, Go, Java i .NET |
 
-Powiązania opakowują `nurt serve` i `libnurt` tym samym API. Host nadzoruje proces potomny `nurt serve`: uruchamia go ponownie po zakończeniu, a dziennik na dysku pozwala uruchomionemu ponownie silnikowi odzyskać zakończone operacje. Serwer MCP w `crates/nurt-mcp` udostępnia narzędzia `nurt`, `nurt_check` i `nurt_help`, zasoby tylko do odczytu, powiadomienia o postępie i anulowanie przez `notifications/cancelled`; negocjuje wersje protokołu `2024-11-05`, `2025-03-26`, `2025-06-18` i `2025-11-25`. Transport HTTP domyślnie nasłuchuje na `127.0.0.1` i przyjmuje token okaziciela.
+Powiązania językowe udostępniają `nurt serve` i `libnurt` za pomocą jednolitego interfejsu. Aplikacja nadrzędna nadzoruje proces potomny `nurt serve` i uruchamia go ponownie po zakończeniu, a dziennik zapisany na dysku umożliwia ponownie uruchomionemu silnikowi odtworzenie stanu zakończonych operacji. Serwer MCP w `crates/nurt-mcp` udostępnia narzędzia `nurt`, `nurt_check` i `nurt_help`, zasoby tylko do odczytu, powiadomienia o postępie i anulowanie przez `notifications/cancelled`; negocjuje wersje protokołu `2024-11-05`, `2025-03-26`, `2025-06-18` i `2025-11-25`. Transport HTTP domyślnie nasłuchuje na adresie `127.0.0.1` i obsługuje uwierzytelnianie tokenem typu bearer.
 
 ## Sesje, zdarzenia i anulowanie
 
-Pierwszym żądaniem do `nurt serve` jest `initialize`. Jego wynik wymienia protokół `nurt-rpc/1`, wersje formatów, funkcje, załadowane grupy poleceń i limity, na przykład `max_inflight` i `max_message_bytes`. Parametr wywołania `session` nazywa sesję wywołania, dziennik zapisuje sesję każdej operacji, a metoda `history` wylicza operacje.
+Pierwszym żądaniem do `nurt serve` jest `initialize`. Jego wynik zawiera wersję protokołu `nurt-rpc/1`, wersje formatów, dostępne funkcje, załadowane grupy poleceń oraz limity, na przykład `max_inflight` i `max_message_bytes`. Parametr wywołania `session` nadaje nazwę sesji, dziennik rejestruje sesję każdej operacji, a metoda `history` zwraca wykaz operacji.
 
-Gdy w `initialize` ustawiono `capabilities.events`, uruchomienie wysyła powiadomienia `nurt/event` dokumentu `nurt-event/1`: `exec.started`, `progress`, `exec.finished`, a dla zadań w tle `job.started`, `job.output`, `job.progress` i `job.finished`. Każde zdarzenie niesie typ, numer `seq` od 1 i czas. Metoda `cancel` przyjmuje `request_id` lub `job_id`; odpowiada na nią wątek czytający, więc anulowanie nigdy nie czeka w kolejce za żądaniem, które anuluje. Anulowane `run` kończy się błędem `E_CANCELLED` i zdarzeniem `exec.finished`. [Opis protokołu serve](/pl/docs/reference/serve-protocol/) wymienia metody, ramkowanie i kody błędów.
+Gdy w `initialize` ustawiono `capabilities.events`, uruchomienie wysyła powiadomienia `nurt/event` dokumentu `nurt-event/1`: `exec.started`, `progress`, `exec.finished`, a dla zadań w tle `job.started`, `job.output`, `job.progress` i `job.finished`. Każde zdarzenie zawiera typ, numer kolejny `seq` liczony od 1 oraz znacznik czasu. Metoda `cancel` przyjmuje `request_id` lub `job_id` i jest obsługiwana przez wątek odczytujący, dzięki czemu żądanie przerwania nie oczekuje w kolejce za przerywanym żądaniem. Przerwane wywołanie `run` kończy się błędem `E_CANCELLED` i zdarzeniem `exec.finished`. Metody, format ramek i kody błędów opisuje dokumentacja [protokołu serve](/pl/docs/reference/serve-protocol/).
 
 ## Obsługa dużych wyników
 
-Wynik dłuższy niż `limit` kończy się polem `report.next_cursor`, a odczyt strony nigdy nie uruchamia ponownie programu, który coś zmienia. Odpowiedź skrócona przez konsolę zawiera `continuation` i kończy się tekstem `more: next`; wywołanie `next` zwraca kolejną część bez ponownego uruchamiania programu. Zachowane części wygasają domyślnie po godzinie. Etapy zliczające `count`, `summarize` i `group` odpowiadają na pytanie o duży zbiór bez zwracania tego zbioru. [Przewodnik po dużych wynikach](/pl/docs/guides/large-results/) opisuje oba mechanizmy.
+Wynik przekraczający wartość `limit` zawiera pole `report.next_cursor`, a odczyt kolejnej strony nigdy nie powoduje ponownego wykonania programu modyfikującego. Odpowiedź skrócona przez program zawiera pole `continuation` i kończy się wskazówką `more: next`; wywołanie `next` zwraca kolejną część bez ponownego wykonania programu. Zachowane części wyniku wygasają domyślnie po godzinie. Polecenia agregujące `count`, `summarize` i `group` zwracają dane zbiorcze bez przesyłania całego zbioru. Oba mechanizmy opisuje przewodnik [obsługa dużych wyników](/pl/docs/guides/large-results/).
 
 ## Kontrola programów i uprawnienia
 
-Konsola uruchamia programy, które otrzymuje; host rozstrzyga, jakie programy agent uruchamia. Host egzekwuje politykę na danych, które konsola oblicza bez wprowadzania zmian:
+Program `nurt` wykonuje otrzymane programy, a o tym, które programy agent może wykonać, decyduje aplikacja nadrzędna. Stosuje ona własną politykę na podstawie danych wyznaczanych bez wprowadzania zmian:
 
 - `check` zwraca dokument `nurt-check/1`: najsilniejszy efekt (`read`, `local`, `external`, `process`), najsłabszą odwracalność, ścieżki, adresy sieciowe, programy zewnętrzne, grupy poleceń i zastosowane poprawki.
-- `run` z `preview: true` wylicza cele, które program zmieni, wraz z różnicami i zmianami nieodwracalnymi znanymi z góry.
+- `run` z parametrem `preview: true` wyznacza obiekty, które program zmieni, wraz z różnicami i znanymi z góry zmianami nieodwracalnymi.
 
-Host zakazuje polecenia, ogranicza katalogi lub adresy HTTP albo pyta użytkownika przed zmianą, wszystko na tych danych i przed `run`. Praca, która wymaga praw administratora, przyjmuje parametr wywołania `privilege` (`account`, `elevated` lub `auto`) oraz, w systemach Linux i macOS, `as_user`. Konsola uruchamia `sudo`, `doas` lub `run0`, wysyła drzewo składni, nigdy tekst powłoki, i nigdy nie pyta o hasło; silnik osadzający wyłącza podnoszenie uprawnień ustawieniem `privilege.allowed = false`. [Przewodnik po polityce](/pl/docs/integrators/policy/) i [przewodnik administracji](/pl/docs/guides/administration/) zawierają szczegóły.
+Na podstawie tych danych i przed wywołaniem `run` aplikacja może zablokować polecenie, ograniczyć dostępne katalogi lub adresy HTTP albo zażądać potwierdzenia użytkownika. Operacje wymagające uprawnień administratora przyjmują parametr wywołania `privilege` (`account`, `elevated` lub `auto`) oraz, w systemach Linux i macOS, `as_user`. Program korzysta z `sudo`, `doas` lub `run0`, przekazuje drzewo składni, nigdy tekst powłoki, i nigdy nie żąda podania hasła; w silniku osadzonym w aplikacji podnoszenie uprawnień wyłącza ustawienie `privilege.allowed = false`. Szczegóły opisują przewodniki [kontrola programów](/pl/docs/integrators/policy/) i [administracja](/pl/docs/guides/administration/).
 
 ## Praca wielu agentów i wykonanie zdalne
 
-Każdy odczyt zwraca `etag`, a zmiana jest stosowana tylko wtedy, gdy plik ma jeszcze odczytaną treść. Zmiana pliku, który zmodyfikowała inna sesja, kończy się błędem `E_STALE` i pozostawia plik bez zmian. `undo` cofa tylko operacje bieżącej sesji, chyba że podano `all_sessions: true`, a cofnięcie pliku zmienionego przez inną sesję zgłasza konflikt, zamiast odrzucać cudzą zmianę ([praca wielu agentów](/pl/docs/guides/multi-agent/)).
+Każdy odczyt zwraca wartość `etag`, a zmiana jest wprowadzana wyłącznie wtedy, gdy plik nadal ma odczytaną zawartość. Próba zmiany pliku zmodyfikowanego przez inną sesję kończy się błędem `E_STALE`, a plik pozostaje niezmieniony. Polecenie `undo` wycofuje wyłącznie operacje bieżącej sesji, chyba że podano `all_sessions: true`, a próba wycofania zmian pliku zmodyfikowanego przez inną sesję powoduje zgłoszenie konfliktu zamiast odrzucenia zmian tej sesji ([praca wielu agentów](/pl/docs/guides/multi-agent/)).
 
-Silnik, który uruchamia programy na innej maszynie, analizuje i sprawdza program lokalnie, a drzewo składni wysyła do `nurt serve` tam działającego. Zdalna instancja nie poprawia drzewa ponownie, więc uruchamiany jest program, który sprawdziła polityka. Połączenie i uwierzytelnienie należą do hosta ([użycie zdalne i zdarzenia](/pl/docs/integrators/remote-and-events/)).
+Aplikacja wykonująca programy na innym komputerze analizuje i weryfikuje program lokalnie, a następnie przesyła drzewo składni do procesu `nurt serve` na komputerze docelowym. Instancja zdalna nie poddaje drzewa ponownej korekcie, dzięki czemu wykonywany jest dokładnie ten program, który został zaakceptowany przez politykę. Połączenie i uwierzytelnianie zapewnia aplikacja nadrzędna ([użycie zdalne i zdarzenia](/pl/docs/integrators/remote-and-events/)).
 
 ## Przykłady integracji i instalacja
 
-Katalog `integrations/examples` zawiera minimalne pętle agentów i konfiguracje klientów, każdy z testami, które zastępują model i konsolę obiektami pozorowanymi:
+Katalog `integrations/examples` zawiera minimalne implementacje pętli agenta i konfiguracje klientów, każdą z testami, w których model i program są zastąpione obiektami zastępczymi:
 
 | Katalog | Platforma |
 |---|---|
@@ -68,4 +68,4 @@ Katalog `integrations/examples` zawiera minimalne pętle agentów i konfiguracje
 | `swe-agent` | SWE-agent |
 | `mcp` | klienci MCP |
 
-Akcja GitHub `setup-nurt` instaluje Danaco Nurt na runnerach Linux, macOS i Windows (`x64` i `arm64`), wybiera wersję przez dokładny numer lub zakres i weryfikuje sumę SHA-256 archiwum. Obrazy kontenerów `ghcr.io/danacoofficial/nurt`, `nurt-ci` i `nurt-devcontainer` są budowane dla `linux/amd64` i `linux/arm64`, a funkcja devcontainer instaluje Danaco Nurt w kontenerze programistycznym. Strona [integracje](/pl/product/integrations/) wymienia edytory i definicje CI.
+Akcja GitHub Actions `setup-nurt` instaluje Danaco Nurt w środowiskach Linux, macOS i Windows (`x64` i `arm64`), wybiera wersję na podstawie dokładnego numeru lub zakresu i weryfikuje sumę SHA-256 archiwum. Obrazy kontenerów `ghcr.io/danacoofficial/nurt`, `nurt-ci` i `nurt-devcontainer` są budowane dla `linux/amd64` i `linux/arm64`, a funkcja devcontainer instaluje Danaco Nurt w kontenerze deweloperskim. Obsługiwane edytory i definicje CI wymienia strona [Integracje](/pl/product/integrations/).

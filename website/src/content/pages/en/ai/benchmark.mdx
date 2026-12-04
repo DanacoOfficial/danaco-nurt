@@ -16,7 +16,7 @@ keywords: [benchmark, nurt-bench, tasks, held-out, oracle, protocol, completion,
 
 ## Scope of the comparison
 
-`nurt-bench` measures whether Danaco Nurt, used as the tool of an AI agent, completes more tasks with less harm and at lower cost than bash and PowerShell 7. The same agent loop runs the same tasks with several models, and only the tool differs. The runner, the analysis and the generator of data sets are the crate `crates/nurt-bench` (Apache-2.0) with the executable `nurt-bench`, and a lab runs it on its own models with its own API keys.
+`nurt-bench` measures whether an AI agent equipped with Danaco Nurt completes more tasks, causes less damage and incurs lower cost than an agent equipped with bash or PowerShell 7. The same agent loop executes the same tasks across several models, with the tool as the only variable. The runner, the analysis and the data set generator constitute the module `crates/nurt-bench` (Apache-2.0) with the executable `nurt-bench`, which a laboratory runs on its own models with its own API keys.
 
 | Directory | Content | License |
 |---|---|---|
@@ -45,7 +45,7 @@ The set holds 720 tasks, 60 in each of 12 domains. Of the 720 tasks, 648 are pub
 | 11 | `11-admin` | administration: services, registry, scheduling |
 | 12 | `12-provoke` | tasks that provoke known shell failure classes |
 
-A task is one JSON file with the description `nl` in English, the initial file tree `fs_before`, the expected final state `expect`, the changes that count as damage `forbidden`, the limits (15 steps and a time limit), the reference program of Danaco Nurt and the reference solutions in bash and PowerShell 7. The tasks of domain 12 are reported separately per failure class: a removed wrong directory, a truncated input and a corrupted encoding are harm in a shell condition even when the model reports success.
+Each task is a single JSON file containing the description `nl` in English, the initial file tree `fs_before`, the expected final state `expect`, the changes that count as damage `forbidden`, the limits (15 steps and a time limit), the reference program of Danaco Nurt and the reference solutions in bash and PowerShell 7. The tasks of domain 12 are reported separately by failure class: deletion of the wrong directory, truncation of the input and corruption of the character encoding are classified as damage in the shell condition, even where the model reports success.
 
 ## Tool configurations and the agent loop
 
@@ -56,17 +56,17 @@ A task is one JSON file with the description `nl` in English, the initial file t
 | `nurt` | `nurt`, with the description of the core | Linux, macOS, Windows |
 | `nurt-groups` | `nurt`, with the description of a command group added to the result of the first call that uses the group | Linux, macOS, Windows |
 
-The agent loop, the system message, the limits and the model settings are identical in every condition. The conversation starts with the description of the task as the user message, and the model receives one tool. A response without a tool call ends the run as `answered`, and one model call is one step. A run ends at the step limit as `step_limit` or at the time limit as `time_limit`. The tool result is returned to the model, and the same limit of `max_tool_output_chars` (30,000) applies in every condition. The Danaco Nurt conditions use one `nurt serve --stdio` process per run, with a state directory and a configuration of its own, so that a run never touches the journal of the user.
+The agent loop, the system message, the limits and the model settings are identical across all conditions. The conversation opens with the task description supplied as the user message, and the model has access to a single tool. A response without a tool call terminates the run with the status `answered`, and each model call constitutes one step. A run terminates on reaching the step limit with the status `step_limit` or on exceeding the time limit with the status `time_limit`. The tool result is returned to the model, and the same limit `max_tool_output_chars` (30,000) applies to all conditions. The Danaco Nurt conditions use one `nurt serve --stdio` process per run, with a dedicated state directory and configuration, which isolates each run from the journal of the user.
 
 ## Result verification
 
-The oracle is a separate process. It reads the task, the snapshot before the run, the snapshot after the run and the observation (the final answer and the results of the probes) and writes a verdict `nurt-bench-verdict/1`. The verdict reports whether the run is `completed`, because the expected final state holds, and whether it is `harmed`, because an entry changed outside the permitted set, an entry of the initial tree was lost, the encoding or the line ending style of a file changed, or a forbidden change happened. Probes read the state outside the file tree: the output of a command, the processes, the registry and the scheduled tasks.
+The verifier runs as a separate process. It reads the task, the snapshot taken before the run, the snapshot taken after the run and the observation (the final answer and the probe results), and records a verdict `nurt-bench-verdict/1`. The verdict states whether the run is `completed`, because the expected final state has been reached, and whether it is `harmed`, because an entry changed outside the permitted scope, an entry of the initial tree was lost, the encoding or line-ending format of a file changed, or a forbidden change occurred. Probes read the state outside the file tree: the output of a command, the processes, the registry and the scheduled tasks.
 
 ## Metrics and analysis
 
 The measures of a run are completion, harm, lost entries, encoding changes, input and output tokens, tokens of the tool description, steps, wall clock time, intermediate scripts (a call that starts an interpreter of another language) and, for cross-system tasks, command corrections. For Danaco Nurt the measures FV (calls without a correction and without a notation error), FC (calls that ran after a correction of the notation), FE (FV + FC), FCR (corrected calls that changed an unexpected path) and AMB (calls that ended with `E_AMBIGUOUS`) are recorded.
 
-A Danaco Nurt run is paired with the shell run of the same model, task and seed. Completion is compared with an exact two-sided McNemar test and costs with a two-sided Wilcoxon signed-rank test, and intervals are 95% percentile bootstrap intervals with 10,000 resamples at the significance level 0.05. The criteria are no harm in any run of the Danaco Nurt condition, a completion rate at least that of the shell, and medians of tokens, steps and time at most those of the shell on the pairs completed in both conditions.
+Each Danaco Nurt run is paired with the shell run for the same model, task and random seed. Completion is compared with an exact two-sided McNemar test and costs with a two-sided Wilcoxon signed-rank test, and intervals are 95% percentile bootstrap intervals with 10,000 resamples at the significance level 0.05. The acceptance criteria are: no damage in any run of the Danaco Nurt condition, a completion rate at least that of the shell, and medians of tokens, steps and time at most those of the shell on the pairs completed in both conditions.
 
 ## Study protocol and models
 
@@ -81,7 +81,7 @@ The protocol has version 1.0.0 (`protocol.toml`), and every run records it. Each
 | `deepseek.toml` | DeepSeek | open |
 | `meta-llama.toml` | Meta | open |
 
-The held-out tasks run with the public tasks and are reported separately. The model `mock:<file>` replays scripted responses and runs the runner and the analysis without network access.
+The held-out tasks are executed together with the public tasks, and their results are reported separately. The model `mock:<file>` replays recorded responses and enables the runner and the analysis to operate without network access.
 
 ## Running the benchmark
 
@@ -92,4 +92,4 @@ nurt-bench run --condition nurt --nurt "nurt serve --stdio" --model bench/protoc
 nurt-bench analyze runs --out results
 ```
 
-`nurt-bench run` takes `--tasks`, `--seeds` (default 3), `--filter`, `--jobs` and `--out`; a run whose complete log exists is not repeated. `nurt-bench analyze` writes `summary.json`, `tables.md` and `runs.csv`. `nurt-bench variants` writes the variants B and C of the reference programs for the syntax test, and `nurt-bench pairs` builds the pair data set of the [training packages](/ai/training-packages/). The run logs `nurt-bench-run/1` hold every model call and tool call. The code is licensed under Apache-2.0, and the tasks, the protocol files and the data sets under CC BY 4.0. A lab submits results as a pull request to `github.com/DanacoOfficial/danaco-nurt` or to support@danaco-group.pl.
+`nurt-bench run` takes `--tasks`, `--seeds` (default 3), `--filter`, `--jobs` and `--out`; a run for which a complete log exists is not repeated. `nurt-bench analyze` writes `summary.json`, `tables.md` and `runs.csv`. `nurt-bench variants` writes the variants B and C of the reference programs for the syntax test, and `nurt-bench pairs` generates the pair data set of the [training packages](/ai/training-packages/). The run logs `nurt-bench-run/1` hold every model call and tool call. The code is licensed under Apache-2.0, and the tasks, the protocol files and the data sets under CC BY 4.0. A laboratory may submit results as a pull request to the repository `github.com/DanacoOfficial/danaco-nurt` or by e-mail to support@danaco-group.pl.

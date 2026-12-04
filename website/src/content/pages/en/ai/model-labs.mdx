@@ -16,7 +16,7 @@ keywords: [model labs, training, evaluation, tool definition, error codes, held-
 
 ## The tool definition
 
-A lab that trains a model to call a tool, or evaluates how a model calls it, receives the definition of the tool `nurt` from the installed program. The command `nurt schema tool` renders it in eight formats and two languages:
+A lab that trains a model to call the tool, or evaluates how a model calls it, obtains the definition of the `nurt` tool from the installed program. The command `nurt schema tool` generates it in eight formats and two languages:
 
 ```sh
 nurt schema tool --format anthropic --language en
@@ -24,39 +24,39 @@ nurt schema tool --format openai-responses-strict --language pl --groups core,gi
 nurt schema tool --format gemini --groups all
 ```
 
-The formats are `anthropic`, `openai`, `openai-strict`, `openai-responses`, `openai-responses-strict`, `gemini`, `mcp` and `json-schema`. The option `--language` takes `en` or `pl`, and `--groups` takes `core`, `all` or a list of command groups. The output is deterministic for the same inputs, so a definition that enters a training set is reproduced exactly by the same version of the program. The tool name is `nurt` in every format, and the arguments are the same in every format: exactly one of `program`, `ast`, `cursor` and `accept`, plus the call options. The [tool definition reference](/docs/integrators/tool-definition/) lists the rules that adapt the schema to each platform.
+The formats are `anthropic`, `openai`, `openai-strict`, `openai-responses`, `openai-responses-strict`, `gemini`, `mcp` and `json-schema`. The option `--language` takes `en` or `pl`, and `--groups` takes `core`, `all` or a list of command groups. The output is deterministic for identical inputs, so a definition included in a training set is reproduced without change by the same version of the program. In every format, the tool is named `nurt` and has the same arguments: exactly one of `program`, `ast`, `cursor` or `accept`, together with the call options. The rules for adapting the schema to each platform are described on the [tool definition](/docs/integrators/tool-definition/) page.
 
 ## The language description in the tool definition
 
-The description of the tool holds the description of the language: the notation of a program, the pipeline of typed records, the commands of the core group and the rules of the corrections. A model that receives the definition receives what it needs to write a program. The core group is always present, and the description of another command group is added with `--groups` or with the text of `describe` for the group. The description exists in English and in Polish, so a lab trains and evaluates a model on either language of the instruction.
+The tool description contains a description of the language: the program notation, the pipeline of commands that process records, the core commands and the rules of automatic correction. The definition therefore provides the model with all information required to write a program. The core commands are always included, and the description of another command group is added with the `--groups` option or with the `describe` text for that group. The description is available in English and Polish, which allows a model to be trained and evaluated in both instruction languages.
 
 ## Error codes in model training
 
-Every error of the language has a stable code with the prefix `E_`, a message, the stage, the position in the program (`line`, `column`, `length`) and ready replacements of the program text in `fix`, in ranked order. `E_UNKNOWN_COMMAND` lists up to eight nearest names, `E_UNKNOWN_VALUE` lists the accepted values, and `E_AMBIGUOUS` lists ranked candidates that the next call accepts by identifier. Codes are only added within a major version, and the meaning of a code never changes. The [error specification](/docs/specification/errors/) is the list.
+Every language error has a fixed code with the prefix `E_`, a message, the step number, the location in the program (`line`, `column`, `length`) and ranked proposals for replacing the program text in the `fix` field. The error `E_UNKNOWN_COMMAND` lists up to eight closest names, `E_UNKNOWN_VALUE` lists the permitted values, and `E_AMBIGUOUS` lists ranked proposals that a subsequent call accepts by identifier. Within a major version, codes are only added, and the meaning of an existing code never changes. The complete list of codes is given in the [error specification](/docs/specification/errors/).
 
-An error of the stages `parse` and `bind` makes no changes. It describes a mistake in the program and the way to correct it, so the pair "faulty program, error object, corrected program" is a training example, and the next call of a model that reads `fix` is an evaluation of its use of feedback. The file `rejected.jsonl` of the package `pairs` keeps the programs that the engine rejected, each with its code and message.
+An error reported at the `parse` and `bind` steps makes no changes. It describes the mistake in the program and how to correct it, so that the set "faulty program, error object, corrected program" constitutes a training example, and a subsequent call by a model that uses the `fix` field allows its use of feedback to be evaluated. The file `rejected.jsonl` of the `pairs` package contains the programs rejected by the engine, each with its error code and message.
 
 ## Training packages
 
-The [training packages](/ai/training-packages/) hold 1,457 accepted pairs "input → Danaco Nurt program", the same pairs as chat conversations and as tool-call conversations, the tool definitions and a corpus of 251 documents of the documentation and the specification. The engine of release 0.1.2 validated every program of the pairs against the command catalog. The packages are split by a stable rule into a training part and a validation part.
+The [training packages](/ai/training-packages/) contain 1,457 accepted task and Danaco Nurt program pairs, the same pairs as chat conversations and as tool-call conversations, the tool definitions, and a corpus of 251 documents of the documentation and the specification. Every program was verified against the command catalog by the engine of release 0.1.2. The packages are divided into a training part and a validation part according to a fixed rule.
 
 ## The held-out task set
 
-The benchmark holds 720 tasks, and 72 of them are held out. The file `holdout.json` lists them by identifier and content hash. The pairs of the training packages are built from the 648 public tasks, so a model that trains on the pairs is evaluated on the held-out set with `nurt-bench`. The protocol runs the held-out tasks with the public tasks and reports them separately; a significant difference between the two parts indicates that the task set reached the training data. The [benchmark page](/ai/benchmark/) describes the conditions, the measures and the commands.
+The benchmark comprises 720 tasks, of which 72 belong to the held-out set. The file `holdout.json` lists them with their identifiers and content hashes. The pairs in the training packages are created exclusively from the 648 public tasks, so a model trained on the pairs can be evaluated on the held-out set with the `nurt-bench` program. The protocol runs the held-out tasks together with the public tasks and reports their results separately; a significant difference between the results of the two parts indicates contamination of the training data with the tasks. The tool configurations, metrics and commands are described on the [Task benchmark](/ai/benchmark/) page.
 
 ## Licenses
 
-The data of the training packages, the tasks and the protocol files are licensed under CC BY 4.0, and the license of the data set expressly permits use for training and for evaluating machine learning models. The attribution line is "nurt-bench pairs, Danaco Holding Group Sp. z o.o., CC BY 4.0". The code, the documentation, the tool definitions and the documentation corpus are licensed under Apache-2.0. The datasheet of the pairs states the sources, the validation and the provenance of every record.
+The data of the training packages, the tasks and the protocol files are licensed under CC BY 4.0, which explicitly permits the use of the data for training and evaluating machine learning models. The attribution line is "nurt-bench pairs, Danaco Holding Group Sp. z o.o., CC BY 4.0". The code, the documentation, the tool definitions and the documentation corpus are licensed under Apache-2.0. The datasheet of the pairs specifies the sources, the verification method and the provenance of every record.
 
 ## Interface versioning
 
-Each interface carries its own version, so a lab states the version that a model targets:
+Each interface has its own version number, which allows a lab to specify the version with which a model is compatible:
 
 | Element | Version form | Rule |
 |---|---|---|
-| Language | `language MAJOR.MINOR` | within a major version the language only grows; a deprecation is marked in `help` and the removal comes no earlier than 24 months later |
-| Syntax tree | `nurt-ast/MAJOR` | a new minor version only adds; the previous major version is accepted for 24 months |
+| Language | `language MAJOR.MINOR` | within a major version, the language is only extended; a deprecation is marked in `help`, and removal takes place no earlier than 24 months later |
+| Syntax tree | `nurt-ast/MAJOR` | a new minor version introduces only extensions; the previous major version is supported for 24 months |
 | Command catalog | `catalog_version` | new commands and optional parameters are added within a major version |
-| Report and request | `nurt: "MAJOR.MINOR"` | a minor version adds optional fields; a reader ignores unknown optional fields |
+| Report and request | `nurt: "MAJOR.MINOR"` | a minor version adds optional fields; a reading program ignores unknown optional fields |
 
-The manifest of the training packages records the release (0.1.2) and the catalog revision of the engine that checked the programs (`ad74233c7b6b`), and the definition of the tool carries the catalog version as `catalog_version` (format `json-schema`) or `_meta["pl.danaco-group/nurt-catalog"]` (format `mcp`). The pages [versioning](/docs/guide/versioning/) and [versions and compatibility](/docs/integrators/versioning/) hold the rules, and the changelog records every change between 0.x versions.
+The manifest of the training packages contains the release number (0.1.2) and the catalog revision of the engine that verified the programs (`ad74233c7b6b`), and the tool definition contains the catalog version as `catalog_version` (format `json-schema`) or `_meta["pl.danaco-group/nurt-catalog"]` (format `mcp`). The pages [versioning](/docs/guide/versioning/) and [versions and compatibility](/docs/integrators/versioning/) contain the versioning rules, and the changelog describes the changes between 0.x versions.
