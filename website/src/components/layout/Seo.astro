@@ -4,13 +4,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           website.src.components.layout.Seo
-// Responsibility:   Metadata of a page for search engines and social networks: title, description, canonical address, language alternates, Open Graph, Twitter card and structured data.
-// Dependencies:     website.config.site, website.config.seo, website.config.i18n, website.src.lib.urls
+// Responsibility:   Metadata of a page for search engines and social networks: title, description, canonical address, language alternates, Open Graph, Twitter card, the date of the last change and structured data. The title and the description are kept within the lengths that search engines show.
+// Dependencies:     website.config.site, website.config.seo, website.config.i18n, website.src.lib.urls, website.src.lib.seo
 
-import { product, site } from '../../../config/site';
+import { product, repository, site } from '../../../config/site';
 import { seo } from '../../../config/seo';
 import { localeSettings, type Locale } from '../../../config/i18n';
 import { absoluteUrl, href } from '../../lib/urls';
+import { composeTitle, fitDescription } from '../../lib/seo';
 
 interface Props {
   title: string;
@@ -23,14 +24,16 @@ interface Props {
   home?: boolean;
   breadcrumbs?: { label: string; path: string }[];
   context?: string;
+  /** The date of the last change of the page, as an ISO 8601 date. */
+  modified?: string;
 }
 
-const { title, description, locale, path, available = [locale], type = 'website', noindex = false, home = false, breadcrumbs = [], context } = Astro.props;
+const { title, description, locale, path, available = [locale], type = 'website', noindex = false, home = false, breadcrumbs = [], context, modified } = Astro.props;
 
 // The section of a page is part of its title, so that pages with the same name in different sections (Overview, Security) have distinct titles.
 const titleParts = home ? [site.name, context ?? site.tagline] : [title, context !== title ? context : undefined, site.name];
-const fullTitle = titleParts.filter(Boolean).join(seo.titleSeparator);
-const text = description ?? seo.descriptions[locale];
+const fullTitle = composeTitle(titleParts, seo.titleSeparator);
+const text = fitDescription(description ?? seo.descriptions[locale]);
 const canonical = absoluteUrl(path, locale);
 const image = `${site.url}${href(seo.socialCard)}`.replace(/(?<!:)\/{2,}/g, '/');
 const alternates = available.map((candidate) => ({ locale: candidate, htmlLang: localeSettings[candidate].htmlLang, url: absoluteUrl(path, candidate) }));
@@ -42,6 +45,7 @@ const graph: Record<string, unknown>[] = [
     '@id': `${site.companyUrl}/#organization`,
     name: site.company,
     url: site.companyUrl,
+    sameAs: ['https://github.com/DanacoOfficial'],
   },
   {
     '@type': 'WebSite',
@@ -56,12 +60,29 @@ if (home) {
   graph.push({
     '@type': 'SoftwareApplication',
     name: site.name,
+    url: `${site.url}${href('/', locale)}`,
+    downloadUrl: repository.releases,
+    sameAs: [repository.url],
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     applicationCategory: 'DeveloperApplication',
     operatingSystem: product.platforms.join(', '),
     softwareVersion: product.version,
     license: 'https://www.apache.org/licenses/LICENSE-2.0',
     description: seo.descriptions[locale],
     author: { '@type': 'Person', name: site.creator },
+    publisher: { '@id': `${site.companyUrl}/#organization` },
+  });
+}
+if (type === 'article') {
+  graph.push({
+    '@type': 'TechArticle',
+    headline: title,
+    description: text,
+    url: canonical,
+    inLanguage: localeSettings[locale].htmlLang,
+    ...(modified ? { dateModified: modified } : {}),
+    isPartOf: { '@id': `${site.url}/#website` },
     publisher: { '@id': `${site.companyUrl}/#organization` },
   });
 }
@@ -88,16 +109,17 @@ const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': grap
 {defaultAlternate && alternates.length > 1 && <link rel="alternate" hreflang="x-default" href={defaultAlternate.url} />}
 <meta property="og:site_name" content={site.name} />
 <meta property="og:type" content={type} />
-<meta property="og:title" content={home ? site.name : title} />
+<meta property="og:title" content={fullTitle} />
 <meta property="og:description" content={text} />
 <meta property="og:url" content={canonical} />
+{type === 'article' && modified && <meta property="article:modified_time" content={modified} />}
 <meta property="og:locale" content={localeSettings[locale].openGraph} />
 {alternates.filter((alternate) => alternate.locale !== locale).map((alternate) => <meta property="og:locale:alternate" content={localeSettings[alternate.locale].openGraph} />)}
 <meta property="og:image" content={image} />
 <meta property="og:image:width" content={String(seo.socialCardSize.width)} />
 <meta property="og:image:height" content={String(seo.socialCardSize.height)} />
 <meta name="twitter:card" content={seo.twitterCard} />
-<meta name="twitter:title" content={home ? site.name : title} />
+<meta name="twitter:title" content={fullTitle} />
 <meta name="twitter:description" content={text} />
 <meta name="twitter:image" content={image} />
 <script type="application/ld+json" set:html={jsonLd} />

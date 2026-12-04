@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           website.src.scripts.motion.mark-scene
-// Responsibility:   The three-dimensional mark of the home page drawn with WebGL on a transparent ground: the two chevrons extruded from the path data of the identity, in brushed metal under a studio environment. The colours are the mark colours of the current theme and follow a change of theme. The chevrons part and close again in a slow cycle (a change and its undo) and turn towards the pointer. The scene renders only while it is in view and the page is visible.
+// Responsibility:   The three-dimensional mark of the home page drawn with WebGL on a transparent ground: the two chevrons extruded from the path data of the identity, in brushed metal under a studio environment. The colours are the mark colours of the current theme and follow a change of theme. The chevrons part and close again in a slow cycle (a change and its undo) and turn towards the pointer. The scene renders only while it is in view and the page is visible. The scene is built in short portions with pauses between them and its shaders are compiled asynchronously, so that no long task blocks the page while the mark is prepared.
 // Dependencies:     three (MIT), website.src.components.brand.brand-data
 
 import {
@@ -75,11 +75,16 @@ function brushedTexture(): CanvasTexture {
   return texture;
 }
 
+/** Gives the browser a turn between two portions of the preparation of the scene. */
+function pause(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 function easeInOut(value: number): number {
   return value < 0.5 ? 4 * value * value * value : 1 - Math.pow(-2 * value + 2, 3) / 2;
 }
 
-export function startMarkScene(): void {
+export async function startMarkScene(): Promise<void> {
   const stages = Array.from(document.querySelectorAll<HTMLElement>('[data-mark-scene]'));
   for (const stage of stages) {
     const canvas = stage.querySelector<HTMLCanvasElement>('canvas');
@@ -96,10 +101,12 @@ export function startMarkScene(): void {
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
+    await pause();
 
     const scene = new Scene();
     const environment = new PMREMGenerator(renderer);
     scene.environment = environment.fromScene(new RoomEnvironment(), 0.04).texture;
+    await pause();
 
     const camera = new PerspectiveCamera(32, 1, 1, 1000);
     camera.position.set(0, 0, cameraDistance);
@@ -126,6 +133,7 @@ export function startMarkScene(): void {
     drawing.add(back, forward);
     mark.add(drawing);
     scene.add(mark);
+    await pause();
 
     // The back chevron takes the mark colour of the theme in force and the forward chevron the gold of the identity ; a dark back chevron means the light theme.
     const applyTheme = (): void => {
@@ -214,6 +222,7 @@ export function startMarkScene(): void {
     }).observe(stage);
     document.addEventListener('visibilitychange', update);
 
+    await renderer.compileAsync(scene, camera);
     renderer.render(scene, camera);
     stage.classList.add('is-live');
   }

@@ -49,6 +49,7 @@ const crumbs = [{ label: sectionTitle, path: `/${section}/` }, { label: entry.da
   locale={locale}
   path={path}
   type="article"
+  modified={entry.data.updated?.toISOString().slice(0, 10)}
   breadcrumbs={[{ label: sectionTitle, path: `/${section}/` }, { label: entry.data.title, path }]}
 >
   <PageHeader locale={locale} title={entry.data.title} lead={entry.data.lead ?? entry.data.description} eyebrow={entry.data.eyebrow ?? sectionTitle} crumbs={crumbs} updated={entry.data.updated} />

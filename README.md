@@ -18,6 +18,7 @@
 
 Danaco Nurt is a command shell and language where every change can be undone,
 built for people and AI agents. One tool for Linux, Windows and macOS.
+Website and documentation: [nurt.danaco-group.pl](https://nurt.danaco-group.pl/).
 
 `nurt` (pronounced *NOORT*) is a command shell with its own language for
 working with files, text, structured documents, source code, version control,

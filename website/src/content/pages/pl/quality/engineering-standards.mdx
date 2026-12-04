@@ -1,11 +1,11 @@
 ---
 title: Standardy inżynierskie
-description: Zasady stylu kodu, konwencja commitów, nazewnictwo i nagłówki licencyjne w repozytorium Danaco Nurt oraz kontrole, które stosują je automatycznie w CI i przed pull requestem.
+description: "Styl kodu, konwencja commitów, nazewnictwo i nagłówki licencyjne w repozytorium Danaco Nurt oraz kontrole CI, które je egzekwują przed pull requestem."
 section: quality
 order: 8
 eyebrow: Jakość
 lead: Zasady dotyczące kodu, commitów i plików w repozytorium oraz kontrole, które je stosują.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [quality/supply-chain, project/contributing, quality/testing]
 keywords: [clippy, rustfmt, conventional commits, DCO, higiena, nagłówki, CI, przegląd]
 ---
@@ -75,8 +75,8 @@ bash tools/ci/repo-hygiene.sh
 bash tools/ci/check-commits.sh origin/main..HEAD
 ```
 
-Przepływ [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/.github/workflows/ci.yml) ma zadania Format, Clippy, Test (trzy systemy operacyjne), Coverage, Documentation, Dependency policy oraz kontrolę czterech dalszych celów, a także codzienny przebieg zaplanowany. Pokrycie jest mierzone przez `cargo-llvm-cov`: co najmniej 80 procent wierszy dla przestrzeni roboczej i 90 procent dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` i `nurt-ffi`. Przebieg zaplanowany ustawia `NURT_PROPTEST_FULL=1` dla testów własności (100 000 przypadków dla większości własności). Przepływy `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` i `release` obejmują wiązania, integracje, benchmarki i pakiety.
+Przepływ [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/.github/workflows/ci.yml) ma zadania Format, Clippy, Test (trzy systemy operacyjne), Coverage, Documentation, Dependency policy oraz kontrolę czterech dalszych celów, a także codzienny przebieg zaplanowany. Pokrycie jest mierzone przez `cargo-llvm-cov`: co najmniej 80 procent wierszy dla przestrzeni roboczej i 90 procent dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` i `nurt-ffi`. Przebieg zaplanowany ustawia `NURT_PROPTEST_FULL=1` dla testów własności (100 000 przypadków dla większości własności). Przepływy `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` i `release` obejmują wiązania, integracje, benchmarki i pakiety.
 
-Przegląd: opiekun przegląda każdy pull request; commity są scalane bez zmian, więc każdy musi spełniać reguły commitów i podpisu ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/CONTRIBUTING.md)). Pull request dotyczy jednej zmiany, a zmiany widoczne dla użytkownika są zapisywane w sekcji `Unreleased` dziennika zmian.
+Przegląd: opiekun przegląda każdy pull request; commity są scalane bez zmian, więc każdy musi spełniać reguły commitów i podpisu ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/CONTRIBUTING.md)). Pull request dotyczy jednej zmiany, a zmiany widoczne dla użytkownika są zapisywane w sekcji `Unreleased` dziennika zmian.
 
 Zasady zależności i podpisywania opisuje strona [łańcuch dostaw i wydania](/pl/quality/supply-chain/), a proces — strona [współtworzenie](/pl/project/contributing/).

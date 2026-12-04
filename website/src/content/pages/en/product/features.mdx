@@ -5,7 +5,7 @@ section: product
 order: 2
 eyebrow: Product
 lead: What Danaco Nurt can do, grouped by the thing it works on, with the command groups that cover each area.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [product/commands, product/journal-and-undo, product/language, product/ai-agents]
 keywords: [features, commands, files, git, processes, administration, scheduling]
 ---
@@ -114,10 +114,14 @@ The [schedule group](/docs/groups/schedule/) has seven commands. One syntax repl
 | Conditions, loops, functions, `steps` and script parameters (since 0.1.1) | [The language](/product/language/) |
 | A report of the effects of every run | [Effect reports](/product/effect-reports/) |
 | Reviewing, undoing and redoing changes | [Journal and undo](/product/journal-and-undo/) |
+| A session with a base directory, marks, net changes, a summary and the undo of the whole session (since 0.1.5) | [`session`](/docs/commands/session/), [Journal and undo](/product/journal-and-undo/) |
+| Programs kept under a name and run again (since 0.1.5) | [`recipe`](/docs/commands/recipe/) |
+| Formatting, building, linting and testing a project in one call, and a `verify` over several steps (since 0.1.5) | [`project.check`](/docs/commands/project.check/), [`verify`](/docs/commands/verify/) |
+| Approval of large changes and of changes outside the project (since 0.1.5) | [Nurt for AI agents](/product/ai-agents/) |
 | Use by programs: `nurt serve`, `nurt mcp`, `nurt lsp` and the C interface | [Nurt for AI agents](/product/ai-agents/) |
 | Translating Bash and PowerShell scripts (`nurt migrate`) | [Migration](/product/migration/) |
 
-Release 0.1.2 runs on Linux, Windows and macOS. On macOS the journal is active for the paths of the data volume, `max_memory` measures the resident memory, and a program whose process group has ended is suspended, resumed and stopped without an error. The [platforms](/product/platforms/) page lists the differences between the systems.
+Release 0.1.6 runs on Linux, Windows and macOS. On macOS the journal is active for the paths of the data volume since 0.1.2, `max_memory` measures the resident memory, and a program whose process group has ended is suspended, resumed and stopped without an error. The [platforms](/product/platforms/) page lists the differences between the systems.
 
 ## Where to go next
 

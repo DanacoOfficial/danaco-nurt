@@ -1,11 +1,11 @@
 ---
 title: Skrzynki
-description: Każda skrzynka przestrzeni roboczej Danaco Nurt w jednej tabeli, pogrupowana według warstwy budowania, z opisem z manifestu i oznaczeniem dołączonych skrzynek zewnętrznych.
+description: "Każda skrzynka przestrzeni roboczej Danaco Nurt w jednej tabeli, według warstwy budowania, z opisem i oznaczeniem dołączonych skrzynek zewnętrznych."
 section: architecture
 order: 3
 eyebrow: Architektura
 lead: Przestrzeń robocza jest podzielona na skrzynki według warstw i obszarów, a dozwolone zależności między nimi są danymi sprawdzanymi testem.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [architecture/overview, architecture/engine, architecture/dependencies]
 keywords: [skrzynki, przestrzeń robocza, warstwy, dołączone kopie, jaq-json, pdf-extract]
 ---
@@ -24,7 +24,7 @@ Poniższe tabele wymieniają każdy katalog w `crates/`. Opis skrzynki pochodzi 
 
 Każda skrzynka dziedziczy z manifestu przestrzeni roboczej edycję 2024, minimalną wersję Rust 1.98, licencję Apache-2.0 i tabelę lintów. Linty zabraniają `unsafe_code`, więc bloki `unsafe`, każdy z komentarzem `// SAFETY:`, zawierają tylko skrzynki, które z definicji wywołują interfejsy systemu operacyjnego: `nurt-ffi`, `nurt-fs`, `nurt-sys` i `nurt-interp-host`. Linty oznaczają też element `pub`, do którego nie dochodzi `lib.rs`, a skrzynki biblioteczne dokumentują każdy element publiczny.
 
-Skrzynki przestrzeni roboczej przejmują z manifestu przestrzeni roboczej wersję 0.1.2 i `publish = false`. Dwie dołączone skrzynki zewnętrzne zachowują wersje swoich źródeł: 2.0.3 dla `jaq-json` i 0.12.1 dla `nurt-pdf-extract`.
+Skrzynki przestrzeni roboczej przejmują z manifestu przestrzeni roboczej wersję 0.1.6 i `publish = false`. Dwie dołączone skrzynki zewnętrzne zachowują wersje swoich źródeł: 2.0.3 dla `jaq-json` i 0.12.1 dla `nurt-pdf-extract`.
 
 Warstwy mają następujące role. Warstwa kontraktu, `nurt-contracts`, zawiera typy, cechy i schematy wspólne dla każdej skrzynki. Warstwa fundamentu zawiera wartości języka i rejestr poleceń. Warstwa bazy zawiera warstwę systemu plików, składnię i wsparcie testów. Warstwa biblioteczna zawiera usługi wielokrotnego użytku, takie jak dziennik, raport, planista oraz biblioteki tekstu, dokumentów, kodu i procesów. Warstwa komponentów zawiera polecenia, wiązanie, wykonanie i punkty rozszerzeń. Warstwa hosta łączy wszystkie komponenty w fasadę silnika i usługę w tle. Warstwa interfejsu zawiera punkty wejścia: interfejs C, wiersz poleceń i serwer Model Context Protocol. Warstwa narzędzi zawiera zestaw zgodności i test wydajności. Skrzynka wsparcia testów `nurt-testkit` jest też zależnością deweloperską każdej skrzynki warstwy bazy i wyższych.
 

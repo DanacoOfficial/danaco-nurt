@@ -14,9 +14,11 @@ export const seo = {
   socialCardSize: { width: 1200, height: 630 },
   themeColor: { dark: '#0B0C0E', light: '#F6F7F8' },
   twitterCard: 'summary_large_image',
+  // The key of IndexNow; the file of the same name in public/ proves that the site owns it.
+  indexNowKey: 'c42a7b5d2d4ddb6485bbd869831ac0c7',
   descriptions: {
-    en: 'Danaco Nurt is a command shell and language where every change can be undone, built for people and AI agents. One tool for Linux, Windows and macOS.',
-    pl: 'Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, stworzone dla ludzi i agentów AI. Jedno narzędzie dla Linuksa, Windows i macOS.',
+    en: 'Danaco Nurt is a command shell where every change can be undone: an alternative to bash and PowerShell for people and AI agents on Linux, Windows and macOS.',
+    pl: 'Danaco Nurt to powłoka poleceń, w której każdą zmianę można cofnąć: alternatywa dla basha i PowerShella dla ludzi i agentów AI na Linuksie, Windows i macOS.',
   } satisfies Record<Locale, string>,
   robots: {
     allow: ['/'],
