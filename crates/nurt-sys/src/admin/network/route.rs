@@ -116,7 +116,7 @@ impl Route {
             && self
                 .gateway
                 .as_ref()
-                .is_none_or(|gw| route.gateway.as_ref() == Some(gw))
+                .is_none_or(|gw| route.gateway.as_deref().map(without_zone) == Some(gw.as_str()))
             && self
                 .interface
                 .as_ref()
@@ -168,15 +168,10 @@ pub fn parse_netstat(text: &str) -> Vec<Route> {
     text.lines()
         .filter_map(|line| {
             let words: Vec<&str> = line.split_whitespace().collect();
-            if words.len() < 4
-                || !(words[0] == "default" || words[0].chars().next()?.is_ascii_digit())
-            {
+            if words.len() < 4 || !(words[0] == "default" || is_route_destination(words[0])) {
                 return None;
             }
-            let gateway = words[1]
-                .parse::<std::net::IpAddr>()
-                .ok()
-                .map(|ip| ip.to_string());
+            let gateway = netstat_gateway(words[1]);
             Some(Route {
                 destination: words[0].to_owned(),
                 gateway,
@@ -185,6 +180,73 @@ pub fn parse_netstat(text: &str) -> Vec<Route> {
             })
         })
         .collect()
+}
+
+/// Whether the first column of a `netstat -rn` line is a destination address:
+/// an IPv4 address starts with a digit, an IPv6 address holds a colon and
+/// starts with a hexadecimal digit or a colon, which no heading does.
+fn is_route_destination(word: &str) -> bool {
+    match word.chars().next() {
+        Some(first) if first.is_ascii_digit() => true,
+        Some(first) => (first.is_ascii_hexdigit() || first == ':') && word.contains(':'),
+        None => false,
+    }
+}
+
+/// Whether `text` is a destination: an address or a network, where an IPv6
+/// address may carry the zone of a link before the prefix (`fe80::%lo0/64`),
+/// as `netstat` lists it.
+fn valid_destination(text: &str) -> bool {
+    let Some((address, rest)) = text.split_once('%') else {
+        return valid_source(text);
+    };
+    let (zone, prefix) = match rest.split_once('/') {
+        Some((zone, prefix)) => (zone, Some(prefix)),
+        None => (rest, None),
+    };
+    let plain = match prefix {
+        Some(prefix) => format!("{address}/{prefix}"),
+        None => address.to_owned(),
+    };
+    address.contains(':') && valid_source(&plain) && valid_interface(zone)
+}
+
+/// Whether `text` is the address of a gateway: an IP address, or an IPv6
+/// address followed by the zone of a link (`fe80::1%en0`), as `netstat` lists
+/// it and as the undo of a removed route names it.
+fn valid_gateway(text: &str) -> bool {
+    match text.split_once('%') {
+        Some((address, zone)) => {
+            address.contains(':')
+                && valid_source(address)
+                && !address.contains('/')
+                && valid_interface(zone)
+        }
+        None => valid_source(text) && !text.contains('/'),
+    }
+}
+
+/// Address of a gateway without its zone (`fe80::1%en0` becomes `fe80::1`);
+/// a request names the address only.
+fn without_zone(gateway: &str) -> &str {
+    gateway
+        .split_once('%')
+        .map_or(gateway, |(address, _)| address)
+}
+
+/// Gateway of a `netstat -rn` line: an address, written in canonical form and
+/// followed by its zone (`fe80::1%en0`) when it has one; `None` for a link
+/// (`link#4`) or a hardware address.
+fn netstat_gateway(word: &str) -> Option<String> {
+    let (address, zone) = match word.split_once('%') {
+        Some((address, zone)) => (address, Some(zone)),
+        None => (word, None),
+    };
+    let ip = address.parse::<std::net::IpAddr>().ok()?;
+    Some(match zone {
+        Some(zone) => format!("{ip}%{zone}"),
+        None => ip.to_string(),
+    })
 }
 
 /// The names of the interfaces by index in the output of
@@ -461,7 +523,7 @@ impl RouteChange {
             Value::Text(text) => Ok(text.clone()),
             _ => args.text("destination").map(|_| String::new()),
         })?;
-        if destination != "default" && !valid_source(&destination) {
+        if destination != "default" && !valid_destination(&destination) {
             return Err(invalid(
                 "destination",
                 &destination,
@@ -470,7 +532,7 @@ impl RouteChange {
         }
         let gateway = match args.text("gateway")? {
             None => None,
-            Some(text) if valid_source(text) && !text.contains('/') => Some(text.to_owned()),
+            Some(text) if valid_gateway(text) => Some(text.to_owned()),
             Some(text) => return Err(invalid("gateway", text, "an IP address")),
         };
         let interface = match args.text("interface")? {
@@ -715,6 +777,43 @@ mod tests {
     const NETSH_INTERFACES: &str = "Idx     Met         MTU          State                Name\n---  ----------  ----------  ------------  ---------------------------\n  1          75  4294967295  connected     Loopback Pseudo-Interface 1\n 12          25        1500  connected     Ethernet 2\n";
 
     const NETSH_ROUTES: &str = "Publish  Type      Met  Prefix                    Idx  Gateway/Interface Name\n-------  --------  ---  ------------------------  ---  ------------------------\nNo       Manual    25   0.0.0.0/0                  12  203.0.113.1\nNo       System    281  10.9.0.0/16                12  Ethernet 2\nYes      Manual    30   192.0.2.0/24               12  203.0.113.9\n";
+
+    #[test]
+    fn netstat_lists_ipv6_routes_with_their_zones() {
+        let netstat = "Internet6:\nDestination                             Gateway                         Flags               Netif Expire\ndefault                                 fe80::1%en0                     UGcg                  en0\n2001:db8::/32                           fe80::1%en0                     UGSc                  en0\nfe80::%lo0/64                           link#1                          UcI                   lo0\n";
+        let routes = parse_netstat(netstat);
+        assert_eq!(routes.len(), 3);
+        assert_eq!(routes[0].gateway.as_deref(), Some("fe80::1%en0"));
+        assert_eq!(routes[1].destination, "2001:db8::/32");
+        assert_eq!(routes[2].destination, "fe80::%lo0/64");
+        assert_eq!(routes[2].gateway, None);
+        let request = Route {
+            destination: "default".to_owned(),
+            gateway: Some("fe80::1".to_owned()),
+            interface: None,
+            metric: None,
+        };
+        assert!(request.selects(&routes[0]));
+    }
+
+    #[test]
+    fn destination_may_carry_the_zone_of_an_ipv6_link() {
+        assert!(valid_destination("fe80::%lo0/64"));
+        assert!(valid_destination("10.9.0.0/16"));
+        assert!(!valid_destination("10.9.0.0%en0/16"));
+        assert!(!valid_destination("fe80::%/64"));
+        assert!(!valid_destination("fe80::%lo0/129"));
+    }
+
+    #[test]
+    fn gateway_may_carry_the_zone_of_an_ipv6_link() {
+        assert!(valid_gateway("203.0.113.1"));
+        assert!(valid_gateway("fe80::1%en0"));
+        assert!(!valid_gateway("203.0.113.1%en0"));
+        assert!(!valid_gateway("fe80::1/64"));
+        assert!(!valid_gateway("fe80::1%-x"));
+        assert!(!valid_gateway("fe80::1%"));
+    }
 
     #[test]
     fn calls_per_system() {

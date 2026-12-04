@@ -166,7 +166,7 @@ fn manager_arg(args: &BoundArgs) -> Result<Option<PackageManager>> {
 fn names_arg(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     let wrong_type = || Error::new(ErrorCode::Type, format!("`{name}` expects a list of text"));
     match args.value(name) {
-        None => Ok(Vec::new()),
+        None | Some(Value::Null) => Ok(Vec::new()),
         Some(Value::Text(text)) => Ok(vec![text.clone()]),
         Some(Value::List(items)) => items
             .iter()

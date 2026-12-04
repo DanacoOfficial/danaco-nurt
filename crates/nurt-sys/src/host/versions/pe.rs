@@ -114,8 +114,8 @@ impl<'a> Image<'a> {
     fn offset(&self, rva: usize) -> Option<usize> {
         self.sections
             .iter()
-            .find(|section| rva >= section.address && rva < section.address + section.size)
-            .map(|section| section.raw_offset + (rva - section.address))
+            .find(|section| rva >= section.address && rva - section.address < section.size)
+            .and_then(|section| section.raw_offset.checked_add(rva - section.address))
     }
 
     /// Bytes of the first version resource.
@@ -135,14 +135,16 @@ impl<'a> Image<'a> {
     /// Offset of the target of the entry with identifier `id` (or of the
     /// first entry) of the resource directory at `directory`.
     fn find_entry(&self, root: usize, directory: usize, id: Option<u32>) -> Option<usize> {
-        let named = usize::from(self.bytes.u16(directory + 12)?);
-        let ids = usize::from(self.bytes.u16(directory + 14)?);
+        let named = usize::from(self.bytes.u16(directory.checked_add(12)?)?);
+        let ids = usize::from(self.bytes.u16(directory.checked_add(14)?)?);
         (0..named + ids).find_map(|index| {
-            let entry = directory + 16 + index * 8;
+            let entry = directory.checked_add(16 + index * 8)?;
             let name = self.bytes.u32(entry)?;
-            let target = self.bytes.u32(entry + 4)?;
+            let target = self.bytes.u32(entry.checked_add(4)?)?;
             let wanted = id.is_none_or(|id| name & NAMED_ENTRY == 0 && name == id);
-            wanted.then(|| root + usize::try_from(target & !SUBDIRECTORY).ok().unwrap_or(0))
+            wanted
+                .then(|| root.checked_add(usize::try_from(target & !SUBDIRECTORY).ok()?))
+                .flatten()
         })
     }
 }

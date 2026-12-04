@@ -137,6 +137,15 @@ pub fn build(
     for text in names.iter().map(String::as_str).chain(version) {
         check_argument(text)?;
     }
+    if names.is_empty() && action != Action::Upgrade {
+        return Err(Error::new(
+            ErrorCode::MissingParam,
+            format!(
+                "`package.{}` needs `names`: give the packages to change",
+                action.as_str()
+            ),
+        ));
+    }
     let mut plan = ChangePlan::default();
     let pinned = |separator: &str| -> Vec<String> {
         names
@@ -605,6 +614,25 @@ mod tests {
         )
         .expect("plan");
         assert_eq!(plan.invocations[0].args[7..], ["libstdc++6", "g++-12"]);
+    }
+
+    #[test]
+    fn install_and_remove_need_names() {
+        for manager in [
+            PackageManager::Apt,
+            PackageManager::Winget,
+            PackageManager::Brew,
+        ] {
+            for action in [Action::Install, Action::Remove] {
+                let error = build(manager, action, &[], None).expect_err("no names");
+                assert_eq!(
+                    error.code(),
+                    ErrorCode::MissingParam,
+                    "{manager} {action:?}"
+                );
+            }
+        }
+        assert!(build(PackageManager::Winget, Action::Upgrade, &[], None).is_ok());
     }
 
     #[test]

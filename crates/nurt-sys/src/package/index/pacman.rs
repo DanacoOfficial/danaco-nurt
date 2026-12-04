@@ -65,10 +65,11 @@ fn read_database(
         if !is_descriptor {
             continue;
         }
-        let mut text = String::new();
+        let mut bytes = Vec::new();
         entry
-            .read_to_string(&mut text)
+            .read_to_end(&mut bytes)
             .map_err(|error| error.to_string())?;
+        let text = String::from_utf8_lossy(&bytes);
         if let Some(parsed) = parse_descriptor(&text, repository) {
             sink(parsed);
         }

@@ -114,11 +114,11 @@ impl FsIdentity {
         let old_gid = unsafe { libc::setfsgid(gid) };
         // SAFETY: as above.
         let old_uid = unsafe { libc::setfsuid(uid) };
+        // The calls return the previous identifier as a signed integer; an
+        // identifier above `i32::MAX` is returned as a negative number and
+        // must be restored as the same bits, not as the superuser.
         Self {
-            previous: Some((
-                u32::try_from(old_uid).unwrap_or(0),
-                u32::try_from(old_gid).unwrap_or(0),
-            )),
+            previous: Some((old_uid.cast_unsigned(), old_gid.cast_unsigned())),
         }
     }
 }
