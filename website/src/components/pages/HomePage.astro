@@ -38,7 +38,7 @@ const ui = useUi(locale);
 const content = locale === 'pl' ? homePl : homeEn;
 ---
 
-<BaseLayout title="Danaco Nurt" description={seo.descriptions[locale]} locale={locale} path="/" home={true} context={ui.siteDescription}>
+<BaseLayout title="Danaco Nurt" description={seo.descriptions[locale]} locale={locale} path="/" home={true} context={ui.seo.homeTitle}>
   <Hero locale={locale} content={content.hero} />
 
   <Section id="why" eyebrow={content.pillars.eyebrow} title={content.pillars.title}>
