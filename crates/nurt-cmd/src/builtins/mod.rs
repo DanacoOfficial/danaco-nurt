@@ -6,7 +6,7 @@
 // Responsibility:   Registry of the internal commands of the interpreter.
 // Dependencies:     interp
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The internal commands of the interpreter.
@@ -37,7 +37,9 @@ mod associations;
 mod clock;
 mod console;
 pub(crate) mod core;
+pub(crate) mod directory;
 mod echo;
+mod files;
 pub(crate) mod flow;
 mod locals;
 mod set;
@@ -72,24 +74,41 @@ pub(crate) static BUILTINS: &[(&str, Builtin)] = &[
     ("assoc", associations::assoc),
     ("break", system::break_command),
     ("call", flow::call),
+    ("cd", directory::cd),
     ("chcp", system::chcp),
+    ("chdir", directory::cd),
     ("cls", console::cls),
     ("color", console::color),
+    ("copy", files::copy),
     ("date", clock::date),
+    ("del", files::del),
+    ("dir", files::dir),
     ("echo", echo::echo),
     ("endlocal", locals::endlocal),
+    ("erase", files::del),
     ("exit", flow::exit),
     ("ftype", associations::ftype),
     ("goto", flow::goto),
+    ("md", files::md),
+    ("mkdir", files::md),
+    ("mklink", files::mklink),
+    ("move", files::move_command),
     ("path", settings::path),
     ("pause", console::pause),
+    ("popd", directory::popd),
     ("prompt", settings::prompt),
+    ("pushd", directory::pushd),
+    ("rd", files::rd),
+    ("ren", files::ren),
+    ("rename", files::ren),
+    ("rmdir", files::rd),
     ("set", set::set),
     ("setlocal", locals::setlocal),
     ("shift", flow::shift),
     ("start", start::start),
     ("time", clock::time),
     ("title", console::title),
+    ("type", files::type_command),
     ("ver", system::ver),
     ("verify", system::verify),
     ("vol", system::vol),

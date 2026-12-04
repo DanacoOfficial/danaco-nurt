@@ -6,7 +6,7 @@
 // Responsibility:   The pipe operator: two commands that run at the same time, joined by an operating-system pipe.
 // Dependencies:     interp::frame, interp::io
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The pipe operator `a | b`.
@@ -38,11 +38,12 @@ const PIPE_UNAVAILABLE: &str =
     "Insufficient system resources exist to complete the requested service.";
 
 impl Interpreter {
-    /// A copy of the interpreter for the left side of a pipe: the same
+    /// A copy of the interpreter for the left side of a pipe and the command
+    /// of `for /f`: the same
     /// environment, switches, launcher and ERRORLEVEL, with `io` as handles
     /// and a command-line frame. The copy runs on a thread with a large stack,
     /// so it does not start another one.
-    fn fork(&self, io: Io) -> Self {
+    pub(crate) fn fork(&self, io: Io) -> Self {
         let mut forked = Self::new(self.env.clone(), io);
         forked.console = self.console.clone();
         forked.extensions = self.extensions;
@@ -50,6 +51,7 @@ impl Interpreter {
         forked.echo = self.echo;
         forked.launcher = Arc::clone(&self.launcher);
         forked.for_runner = self.for_runner;
+        forked.changes = Arc::clone(&self.changes);
         forked.large_stack = true;
         forked.set_error_level(self.error_level);
         forked.frames.push(Frame::line(false, 0));

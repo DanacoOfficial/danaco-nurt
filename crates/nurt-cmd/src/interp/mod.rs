@@ -6,7 +6,7 @@
 // Responsibility:   Execution of batch files and cmd command lines: frames, operators, redirections and ERRORLEVEL.
 // Dependencies:     builtins, env, expand, limits, parse, reader
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of batch files and `cmd` command lines.
@@ -73,7 +73,7 @@ mod frame;
 mod io;
 mod pipe;
 mod redirect;
-mod render;
+pub(crate) mod render;
 mod setlocal;
 
 use std::sync::Arc;
@@ -116,16 +116,9 @@ pub(crate) enum Flow {
     Exit(i32),
 }
 
-/// Runs a `for` command. The interpreter of this change has a runner that
-/// reports the message of a malformed command; the change that implements
-/// `for` replaces the value of `Interpreter::for_runner` in
-/// [`Interpreter::new`].
+/// Runs a `for` command; the value of `Interpreter::for_runner`, which a
+/// copy of the interpreter for a pipe or `for /f` takes over.
 pub(crate) type ForRunner = fn(&mut Interpreter, &ForCommand) -> Flow;
-
-/// The runner of `for` before the loops are implemented.
-fn unsupported_for(interpreter: &mut Interpreter, _statement: &ForCommand) -> Flow {
-    interpreter.syntax_error()
-}
 
 /// The result of running a batch file or a command line.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -234,6 +227,10 @@ pub struct Interpreter {
     pub(crate) aborted: bool,
     /// The state of the system commands: the code page and `verify`.
     pub(crate) system: builtins::SystemState,
+    /// The layer through which the file commands change files.
+    pub(crate) changes: Arc<dyn crate::changes::FileChanges>,
+    /// The directories saved by `pushd`, the most recent last.
+    pub(crate) directory_stack: Vec<std::path::PathBuf>,
     large_stack: bool,
 }
 
@@ -258,9 +255,11 @@ impl Interpreter {
             echo: true,
             launcher: Arc::new(NotFoundLauncher),
             calling: false,
-            for_runner: unsupported_for,
+            for_runner: crate::for_loop::run_for,
             aborted: false,
             system: builtins::SystemState::new(),
+            changes: Arc::new(crate::changes::DirectChanges),
+            directory_stack: Vec::new(),
             large_stack: false,
         }
     }
@@ -292,6 +291,12 @@ impl Interpreter {
     /// Installs the launcher for programs and batch files.
     pub fn set_launcher(&mut self, launcher: Arc<dyn CommandLauncher>) {
         self.launcher = launcher;
+    }
+
+    /// Installs the layer through which the file commands (`del`, `copy`,
+    /// `move`, `ren`, `md`, `rd`, `mklink`) change files.
+    pub fn set_file_changes(&mut self, changes: Arc<dyn crate::changes::FileChanges>) {
+        self.changes = changes;
     }
 
     /// Sets the text that `%CMDCMDLINE%` reads.
@@ -614,7 +619,7 @@ impl Interpreter {
 
     /// Phase 5: writes the prompt and `text` when echo is on, the command
     /// does not begin with `@` and the frame displays its commands.
-    fn show_command(&mut self, command: &Command, text: &str) {
+    pub(crate) fn show_command(&mut self, command: &Command, text: &str) {
         let display = self.frames.last().is_some_and(|frame| frame.display);
         if !self.echo || !display || is_silent(command) {
             return;
