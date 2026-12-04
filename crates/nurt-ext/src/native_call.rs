@@ -454,7 +454,10 @@ impl ExtRuntime for NativeCalls {
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+// Two attributes rather than `all(test, ...)`: Clippy admits `unwrap` and
+// `panic` in helpers of tests only under a plain `cfg(test)`.
+#[cfg(test)]
+#[cfg(target_os = "linux")]
 mod tests {
     use std::path::PathBuf;
 
