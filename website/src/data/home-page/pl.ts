@@ -94,7 +94,7 @@ export const homePl: HomeContent = {
     title: 'Strona dla każdego polecenia',
     lead: 'Przewodnik, książka kucharska z gotowymi programami, opis każdego polecenia i specyfikacja języka.',
     cards: [
-      { icon: 'rocket', title: 'Przewodnik', text: 'Instalacja, pierwsze kroki, język, wiersz poleceń, raport skutków, dziennik i konfiguracja.', path: '/docs/guide/' },
+      { icon: 'rocket', title: 'Przewodnik', text: 'Instalacja, pierwsze kroki, język, wiersz poleceń, raport zmian, dziennik i konfiguracja.', path: '/docs/guide/' },
       { icon: 'book-open', title: 'Książka kucharska', text: 'Gotowe programy do typowych zadań, od edycji wielu plików po administrację.', path: '/docs/cookbook/' },
       { icon: 'terminal', title: 'Polecenia', text: 'Osobna strona dla każdego z 228 poleceń: parametry, wartości domyślne i przykłady.', path: '/docs/commands/' },
       { icon: 'library', title: 'Specyfikacja', text: 'Język, drzewo składni, katalog, raport, dziennik, błędy i konfiguracja.', path: '/docs/specification/' },

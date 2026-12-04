@@ -1,13 +1,13 @@
 ---
-title: Dla laboratoriów modeli
-description: "Co laboratorium modeli otrzymuje z Danaco Nurt: definicję narzędzia w ośmiu formatach i dwóch językach, stabilne kody błędów, paczki treningowe i zbiór testowy."
+title: "Dla laboratoriów AI"
+description: "Zasoby Danaco Nurt dla laboratoriów AI: definicja narzędzia w ośmiu formatach i dwóch językach, kody błędów, pakiety treningowe i zbiór testowy."
 section: ai
 order: 2
 eyebrow: AI
-lead: Definicja narzędzia, opis języka w niej zawarty, kody błędów z poprawkami, dane treningowe i wstrzymany zbiór oceny pochodzą z jednego repozytorium i jednego programu wykonywalnego.
+lead: "Definicja narzędzia z opisem języka, kody błędów z proponowanymi poprawkami, dane treningowe i zbiór kontrolny do oceny pochodzą z jednego repozytorium i jednego pliku wykonywalnego."
 updated: 2026-11-28
 related: [ai/overview, ai/training-packages, ai/benchmark, product/language]
-keywords: [laboratoria modeli, trenowanie, ocena, definicja narzędzia, kody błędów, zbiór wstrzymany, CC BY 4.0, wersjonowanie]
+keywords: [laboratoria modeli, trenowanie, ocena, definicja narzędzia, kody błędów, zbiór kontrolny, CC BY 4.0, wersjonowanie]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -26,29 +26,29 @@ nurt schema tool --format gemini --groups all
 
 Formaty to `anthropic`, `openai`, `openai-strict`, `openai-responses`, `openai-responses-strict`, `gemini`, `mcp` i `json-schema`. Opcja `--language` przyjmuje `en` lub `pl`, a `--groups` przyjmuje `core`, `all` albo listę grup poleceń. Wynik jest deterministyczny dla tych samych danych wejściowych, więc definicja, która trafia do zbioru treningowego, jest odtwarzana dokładnie przez tę samą wersję programu. Nazwa narzędzia to `nurt` w każdym formacie, a argumenty są takie same w każdym formacie: dokładnie jedno z pól `program`, `ast`, `cursor` i `accept` oraz opcje wywołania. [Opis definicji narzędzia](/pl/docs/integrators/tool-definition/) wymienia reguły, które dostosowują schemat do każdej platformy.
 
-## Opis języka w definicji
+## Opis języka w definicji narzędzia
 
-Opis narzędzia zawiera opis języka: notację programu, potok typowanych rekordów, polecenia grupy rdzenia i reguły poprawek. Model, który otrzymuje definicję, otrzymuje to, czego potrzebuje do napisania programu. Grupa rdzenia jest zawsze obecna, a opis innej grupy poleceń dodaje się opcją `--groups` albo tekstem `describe` dla tej grupy. Opis istnieje po angielsku i po polsku, więc laboratorium trenuje i ocenia model w obu językach instrukcji.
+Opis narzędzia zawiera opis języka: notację programu, potok poleceń przetwarzających rekordy, polecenia grupy rdzenia i reguły poprawek. Model, który otrzymuje definicję, otrzymuje to, czego potrzebuje do napisania programu. Grupa rdzenia jest zawsze obecna, a opis innej grupy poleceń dodaje się opcją `--groups` albo tekstem `describe` dla tej grupy. Opis istnieje po angielsku i po polsku, więc laboratorium trenuje i ocenia model w obu językach instrukcji.
 
-## Kody błędów jako sygnał do nauki
+## Kody błędów w procesie uczenia
 
 Każdy błąd języka ma stabilny kod z przedrostkiem `E_`, komunikat, etap, położenie w programie (`line`, `column`, `length`) i gotowe zamienniki tekstu programu w `fix`, w uszeregowanej kolejności. `E_UNKNOWN_COMMAND` wymienia do ośmiu najbliższych nazw, `E_UNKNOWN_VALUE` wymienia dopuszczalne wartości, a `E_AMBIGUOUS` wymienia uszeregowanych kandydatów, których kolejne wywołanie przyjmuje po identyfikatorze. Kody są tylko dodawane w obrębie wersji głównej, a znaczenie kodu nigdy się nie zmienia. [Specyfikacja błędów](/pl/docs/specification/errors/) jest ich listą.
 
-Błąd etapów `parse` i `bind` nie ma skutku w świecie. Opisuje pomyłkę w programie i sposób jej poprawienia, więc para „błędny program, obiekt błędu, poprawiony program” jest przykładem treningowym, a kolejne wywołanie modelu, który czyta `fix`, jest oceną wykorzystania informacji zwrotnej. Plik `rejected.jsonl` paczki `pairs` zawiera programy odrzucone przez silnik, każdy z kodem i komunikatem.
+Błąd etapów `parse` i `bind` nie wprowadza żadnych zmian. Opisuje pomyłkę w programie i sposób jej poprawienia, więc para „błędny program, obiekt błędu, poprawiony program” jest przykładem treningowym, a kolejne wywołanie modelu, który czyta `fix`, jest oceną wykorzystania informacji zwrotnej. Plik `rejected.jsonl` paczki `pairs` zawiera programy odrzucone przez silnik, każdy z kodem i komunikatem.
 
-## Paczki treningowe
+## Pakiety treningowe
 
 [Paczki treningowe](/pl/ai/training-packages/) zawierają 1457 przyjętych par „wejście → program Danaco Nurt”, te same pary jako rozmowy czatu i jako rozmowy z wywołaniami narzędzia, definicje narzędzia oraz korpus 251 dokumentów dokumentacji i specyfikacji. Silnik wydania 0.1.2 sprawdził każdy program par względem katalogu poleceń. Paczki są dzielone stałą regułą na część treningową i walidacyjną.
 
-## Zbiór zadań wstrzymanych
+## Zbiór kontrolny
 
-Benchmark zawiera 720 zadań, z których 72 są wstrzymane. Plik `holdout.json` wymienia je z identyfikatorem i skrótem treści. Pary w paczkach treningowych powstają z 648 zadań publicznych, więc model trenowany na parach jest oceniany na zbiorze wstrzymanym programem `nurt-bench`. Protokół uruchamia zadania wstrzymane razem z publicznymi i raportuje je osobno; istotna różnica między obiema częściami wskazuje, że zbiór zadań trafił do danych treningowych. [Strona benchmarku](/pl/ai/benchmark/) opisuje warunki, miary i polecenia.
+Benchmark zawiera 720 zadań, z których 72 należą do zbioru kontrolnego. Plik `holdout.json` wymienia je z identyfikatorem i skrótem treści. Pary w paczkach treningowych powstają z 648 zadań publicznych, więc model trenowany na parach jest oceniany na zbiorze kontrolnym programem `nurt-bench`. Protokół uruchamia zadania zbioru kontrolnego razem z publicznymi i raportuje je osobno; istotna różnica między obiema częściami wskazuje, że zbiór zadań trafił do danych treningowych. [Strona benchmarku](/pl/ai/benchmark/) opisuje warunki, miary i polecenia.
 
 ## Licencje
 
 Dane paczek treningowych, zadania i pliki protokołu są objęte licencją CC BY 4.0, a licencja zbioru danych wyraźnie zezwala na użycie do trenowania i oceny modeli uczenia maszynowego. Wiersz atrybucji to „nurt-bench pairs, Danaco Holding Group Sp. z o.o., CC BY 4.0”. Kod, dokumentacja, definicje narzędzia i korpus dokumentacji są objęte licencją Apache-2.0. Karta danych par podaje źródła, walidację i pochodzenie każdego rekordu.
 
-## Wersje, na które celuje wytrenowany model
+## Wersjonowanie interfejsów
 
 Każdy interfejs ma własny numer wersji, więc laboratorium podaje wersję, na którą celuje model:
 

@@ -1,10 +1,10 @@
 ---
 title: Wydania
-description: "Wydania Danaco Nurt od 0.1.0 z 22 listopada 2026 do 0.1.7 z 4 grudnia 2026, wraz z tym, co każde przyniosło, oraz sposobem weryfikacji pobranego pliku."
+description: "Historia wydań Danaco Nurt od 0.1.0 z 22 listopada 2026 do 0.1.7 z 4 grudnia 2026, z opisem zmian i weryfikacją pobranych plików."
 section: project
 order: 1
 eyebrow: Projekt
-lead: Siedem wydań między 22 listopada a 4 grudnia 2026, każde z dodatkami, zmianami i poprawkami. Wydania 0.1.4 nie było.
+lead: "Siedem wydań od 22 listopada do 4 grudnia 2026, każde z opisem nowych funkcji, zmian i poprawek. Numer wersji 0.1.4 nie został użyty."
 updated: 2026-12-04
 related: [project/status, project/versioning, quality/supply-chain]
 keywords: [wydania, dziennik zmian, archiwa, sumy kontrolne, podpis]
@@ -28,7 +28,7 @@ keywords: [wydania, dziennik zmian, archiwa, sumy kontrolne, podpis]
     {
       label: '2026-12-03',
       title: 'Wersja 0.1.6',
-      text: 'Wydanie poprawek do 0.1.5: ścieżki chronione odrzucane także przez dowiązania i przy podniesionych uprawnieniach, żaden skutek w argumencie potoku nie omija zatwierdzenia, zatwierdzanie połączeń z adresami lokalnymi, błąd typu przy porównaniu wartości różnych typów, cofnięcie z force zachowujące późniejsze zmiany innych wierszy oraz pomoc po polsku.',
+      text: 'Wydanie poprawek do 0.1.5: ścieżki chronione odrzucane także przez dowiązania i przy podniesionych uprawnieniach, żaden efekt w argumencie potoku nie omija zatwierdzenia, zatwierdzanie połączeń z adresami lokalnymi, błąd typu przy porównaniu wartości różnych typów, cofnięcie z force zachowujące późniejsze zmiany innych wierszy oraz pomoc po polsku.',
       href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md',
     },
     {
@@ -87,7 +87,7 @@ keywords: [wydania, dziennik zmian, archiwa, sumy kontrolne, podpis]
 
 **Dodano: sesja interaktywna.** Pliki startowe `profile.nurt` i `init.nurt`, aliasy, funkcje zachowywane na czas sesji, znak zachęty z formatem, tryby edycji `emacs` i `vi`, odwołania do historii znane z powłok oraz uzupełnianie argumentów innych programów ([powłoka interaktywna](/pl/docs/guides/interactive-shell/)).
 
-**Zmieniono.** Korekty nawyków bash i PowerShell tłumaczą więcej postaci na programy języka: potoki, `sed`, `tr`, `cut`, `head`, `tail` i `grep` po programie, przypisania złożone oraz zadania harmonogramu. Wiersz zaczynający się nazwą programu systemu uruchamia ten program bez powłoki.
+**Zmieniono.** Korekty konstrukcji bash i PowerShell tłumaczą więcej postaci na programy języka: potoki, `sed`, `tr`, `cut`, `head`, `tail` i `grep` po programie, przypisania złożone oraz zadania harmonogramu. Wiersz zaczynający się nazwą programu systemu uruchamia ten program bez powłoki.
 
 ## Wersja 0.1.6
 
@@ -96,13 +96,13 @@ Wydanie 0.1.6 ma datę 2026-12-03. Poprawia wydanie 0.1.5 i nie dodaje poleceń.
 **Poprawiono.**
 
 - Ścieżki chronione: `remove`, `erase`, `move`, `rename` i `copy` odrzucają korzeń systemu plików, katalog domowy każdego konta, katalogi systemowe, katalog stanu i katalogi dziennika błędem `E_INVALID_VALUE`, także z `approve` i z `privilege: elevated` oraz przez dowiązanie do takiej ścieżki. `rm -rf /`, `rm -rf ~` i podobne polecenia powłoki kończą się tym samym błędem zamiast tłumaczenia na `remove`.
-- Bezpieczeństwo: skutek w argumencie potoku, na przykład `run` w `check:` polecenia `verify`, nie omija już zatwierdzenia; jest oceniany i liczony tak jak skutek głównego potoku.
+- Bezpieczeństwo: efekt w argumencie potoku, na przykład `run` w `check:` polecenia `verify`, nie omija już zatwierdzenia; jest oceniany i liczony tak jak efekt głównego potoku.
 - [`http.request`](/pl/docs/commands/http.request/) i [`http.download`](/pl/docs/commands/http.download/) wymagają zatwierdzenia połączenia z adresem lokalnym, ocenianym po rozwiązaniu nazwy i przy każdym przekierowaniu.
 - `==` i `!=` między wartościami różnych rodzin typów dają `E_TYPE`, tak jak `<` i `>`, zamiast cichego `false` albo `true`; `summarize` odrzuca typy mieszane, a nowe funkcje `int` i `number` przekształcają tekst.
 - [`undo`](/pl/docs/commands/undo/) z `on_conflict: force` cofa w pliku tekstowym zmienionym później tylko zmiany operacji (scalanie trójstronne); `on_conflict: restore` przywraca cały plik. `undo` i `redo` pokazują różnicę przywracanej zawartości.
 - `run`, od którego zależą inne etapy, jest oczekiwany do końca, a pliki, które zmienia wewnątrz `steps`, trafiają do wpisu dziennika `steps`.
 - `help` z `language: pl` odpowiada po polsku na pytania o przewodniki, kody błędów i wyszukiwanie.
-- Wykrywanie kodowania nie odczytuje już UTF-8 z kilkoma błędnymi bajtami jako kodowania jednobajtowego; `git.review` znajduje tajne klucze i tokeny sesji AWS; poprawianie nawyków basha tłumaczy dokumenty w miejscu (here-document), `xargs`, `while read` i `grep -o | sort | uniq -c`.
+- Wykrywanie kodowania nie odczytuje już UTF-8 z kilkoma błędnymi bajtami jako kodowania jednobajtowego; `git.review` znajduje tajne klucze i tokeny sesji AWS; korekta konstrukcji bash tłumaczy dokumenty w miejscu (here-document), `xargs`, `while read` i `grep -o | sort | uniq -c`.
 
 **Platformy.** Wydanie ma archiwa dla Linuksa (glibc i musl) i Windows (MSVC), każde dla x86_64 i aarch64, oraz kreator instalacji dla Windows. Archiwum dla macOS nie jest jeszcze publikowane.
 
@@ -118,14 +118,14 @@ Wydanie 0.1.5 ma datę 2026-11-30. Wydania 0.1.4 nie było; po wersji 0.1.3 nast
 - [`project.check`](/pl/docs/commands/project.check/) formatuje, buduje, sprawdza linterem i testuje projekt w jednym wywołaniu i zwraca jeden werdykt: dwa wiersze przy powodzeniu albo nieudany krok z pierwszymi diagnostykami.
 - [`verify`](/pl/docs/commands/verify/) jako ostatnia instrukcja bloku `steps` albo skryptu sprawdza wszystkie wcześniejsze kroki jako jedną transakcję. Bez `check` uruchamia budowę, linter i testy każdego projektu, który zawiera zmieniony plik; nieudana kontrola wycofuje wszystkie zmiany z błędem `E_ROLLED_BACK`.
 - [`code.read`](/pl/docs/commands/code.read/) zwraca definicję symbolu z zakresem wierszy, a [`code.edit`](/pl/docs/commands/code.edit/) zastępuje, wstawia albo usuwa definicję wskazaną nazwą. [`git.resolve`](/pl/docs/commands/git.resolve/) rozstrzyga konflikty zatrzymanego scalania albo zmiany bazy dla całego pliku albo fragment po fragmencie.
-- Zatwierdzanie dużych i ryzykownych zmian: opcja wywołania `approve` zatwierdza zmianę, która osiąga `scope.approve_targets` albo `scope.approve_bytes`, a reguła stref ryzyka (`scope.zones`) wymaga zatwierdzenia zapisu, usunięcia albo przeniesienia poza projektem i katalogiem tymczasowym oraz skutku zewnętrznego albo nieodwracalnego, takiego jak `git.push`. Zmiana wymagająca zatwierdzenia kończy się błędem `E_APPROVAL_REQUIRED` z poprawką `fix`, która ją powtarza.
+- Zatwierdzanie dużych i ryzykownych zmian: opcja wywołania `approve` zatwierdza zmianę, która osiąga `scope.approve_targets` albo `scope.approve_bytes`, a reguła stref ryzyka (`scope.zones`) wymaga zatwierdzenia zapisu, usunięcia albo przeniesienia poza projektem i katalogiem tymczasowym oraz efektu zewnętrznego albo nieodwracalnego, takiego jak `git.push`. Zmiana wymagająca zatwierdzenia kończy się błędem `E_APPROVAL_REQUIRED` z poprawką `fix`, która ją powtarza.
 - Wolne miejsce: zmiana, która nie mieści się w wolnym miejscu woluminu, jest odrzucana przed pierwszym zapisem z błędem `E_NO_SPACE`, a uwaga `low_space` zgłasza zapis zostawiający mniej niż `space.warn_below` (domyślnie `1gib`).
 - Każda odmowa zawiera gotowy program w `fix` albo przyjmowane wartości w `expected`. Podgląd `journal.purge` zwraca plan tego, co zostanie zwolnione, i operacji, których nie będzie już można cofnąć. `find` domyślnie pomija zawartość katalogów `.git`, `.hg` i `.svn`.
 - Serwer MCP może wysyłać `job.started` i `job.finished` zadania, które trwa dłużej niż jego wywołanie (`mcp.notify_jobs`), a `jobs` zakończonego zadania zwraca werdykt, diagnostyki i koniec wyjścia.
 
 **Zmieniono.**
 
-- Pierwszym wierszem każdego wyniku tekstowego jest werdykt `OK`, `ERROR` albo `DECISION`, a po nim polecenie, skrót skutku, kody ostrzeżeń i następny krok. Postać JSON otrzymuje pole `verdict`.
+- Pierwszym wierszem każdego wyniku tekstowego jest werdykt `OK`, `ERROR` albo `DECISION`, a po nim polecenie, podsumowanie zmian, kody ostrzeżeń i następny krok. Postać JSON otrzymuje pole `verdict`.
 - Parametr `mode` polecenia [`write`](/pl/docs/commands/write/) jest opcjonalny i ma wartość domyślną `auto`: istniejący plik jest zastępowany z ostrzeżeniem `overwrote_existing` i operacją do cofnięcia w pierwszym wierszu.
 - `erase` jest poleceniem i nie jest już poprawiane na `remove`.
 - Uruchomienie silnika nie kalibruje już modelu kosztów woluminów dziennika przy każdym wywołaniu.
@@ -176,7 +176,7 @@ Wydanie 0.1.5 ma datę 2026-11-30. Wydania 0.1.4 nie było; po wersji 0.1.3 nast
 - Unix: proces z podniesionymi uprawnieniami, który zapisuje dziennik konta, wskazuje każdy wpis względem deskryptora sprawdzonego katalogu (`openat` z `O_NOFOLLOW`, `renameat`, `unlinkat`), więc katalogu dziennika nie da się podmienić na dowiązanie między sprawdzeniem a zapisem.
 - Katalog: `package.install`, `package.remove`, `package.upgrade`, `start`, `enable` i `disable` mają klasyfikację `reversible_if_preserved` z uwagą podającą warunek; `undo` przywraca je operacją odwrotną od wersji 0.1.1.
 - `nurt serve --socket <path>` jest opcją zarezerwowaną, która kończy się kodem wyjścia 3; host łączy się przez `nurt serve --stdio`.
-- Zgodność: przypadki wiązań są zgodne ze specyfikacją i z `nurt serve`; wszystkie 23 przypadki przechodzą w Pythonie i Node, a 22 w Go, i zestaw `conformance/tools/test_suite.py` przechodzi.
+- Zgodność: przypadki powiązań są zgodne ze specyfikacją i z `nurt serve`; wszystkie 23 przypadki przechodzą w Pythonie i Node, a 22 w Go, i zestaw `conformance/tools/test_suite.py` przechodzi.
 
 **Platformy.** Wydanie ma archiwa dla Linuksa (glibc i musl) i Windows (MSVC), każde dla x86_64 i aarch64, oraz kreator instalacji dla Windows. W macOS program buduje się ze źródeł; kod przechodzi `cargo check` i testy ciągłej integracji na maszynie macOS.
 
@@ -202,19 +202,19 @@ Wydanie 0.1.5 ma datę 2026-11-30. Wydania 0.1.4 nie było; po wersji 0.1.3 nast
 
 **Bezpieczeństwo.** Biblioteka Git `gix` przechodzi na generację 0.91. Nieużywane zależności zostały usunięte. Podpisy OpenPGP commitów i tagów są tworzone i sprawdzane przez GnuPG.
 
-**Poprawiono.** Przegląd kodu wersji 0.1.0 poprawił błędy w każdej skrzynce, w wiązaniach, pakowaniu i dokumentacji. Wiązania dla Pythona, Go, Node, Javy i .NET czytają odpowiedzi silnika w kształcie, w jakim je zwraca. Wykrywanie zmian znajduje plik przepisany z tym samym rozmiarem w obrębie ziarnistości znaczników czasu systemu plików i przywraca go przy cofnięciu.
+**Poprawiono.** Przegląd kodu wersji 0.1.0 poprawił błędy w każdym module, w powiązaniach, pakowaniu i dokumentacji. Powiązania dla Pythona, Go, Node, Javy i .NET czytają odpowiedzi silnika w kształcie, w jakim je zwraca. Wykrywanie zmian znajduje plik przepisany z tym samym rozmiarem w obrębie ziarnistości znaczników czasu systemu plików i przywraca go przy cofnięciu.
 
 ## Wersja 0.1.0
 
 Pierwsze wydanie z datą 2026-11-22. Dodano:
 
-- przestrzeń roboczą Cargo ze skrzynkami silnika, programu wiersza poleceń i interfejsu C;
+- przestrzeń roboczą Cargo ze modułami silnika, programu wiersza poleceń i interfejsu C;
 - katalog poleceń i dokumenty specyfikacji;
 - język z trzema wariantami składni, poprawianie programów, pomoc oraz migrację programów Bash i PowerShell;
-- silnik ze strukturalnymi raportami skutków w postaci tekstu, JSON i Markdown;
+- silnik ze strukturalnymi raportami zmian w postaci tekstu, JSON i Markdown;
 - dziennik cofania z odzyskiwaniem, limitami retencji i zapytaniami o historię;
 - program wiersza poleceń z podpoleceniami `exec`, `check`, `script`, `repl`, `serve`, `journal`, `mcp`, `lsp`, `migrate`, `service` i `ext`;
-- serwer Model Context Protocol, serwer języka, interfejs C (`libnurt`, `nurt.h`) i wiązania dla kilku języków;
+- serwer Model Context Protocol, serwer języka, interfejs C (`libnurt`, `nurt.h`) i powiązania dla kilku języków;
 - pakowanie dla Linuksa, macOS i Windows oraz podpis OpenPGP pliku `checksums.txt` i tagu wydania.
 
 ## Archiwa
@@ -242,6 +242,6 @@ sha256sum --check checksums.txt
 
 Tag każdego wydania jest podpisany tym samym kluczem (`git tag -v`), a `nurt.exe` ma podpis Authenticode. `install.sh` i `install.ps1` sprawdzają sumę SHA-256 przed instalacją; `install.sh` sprawdza także podpis `checksums.txt`, gdy otrzyma klucz publiczny w opcji `--public-key`. Pełna procedura jest w [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/SECURITY.md) i na stronie [łańcuch dostaw](/pl/quality/supply-chain/).
 
-## Gdzie publikowane są wydania
+## Kanały publikacji
 
 Wydanie jest publikowane jako wydanie GitHub repozytorium pod tagiem `v<version>`: [github.com/DanacoOfficial/danaco-nurt/releases](https://github.com/DanacoOfficial/danaco-nurt/releases). Strona [stan bieżący](/pl/project/status/) podaje wersję, systemy i interfejsy.

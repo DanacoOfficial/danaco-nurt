@@ -1,10 +1,10 @@
 ---
 title: Niezawodność
-description: "Jak dziennik Danaco Nurt zachowuje się po awarii, na pełnym dysku i na woluminach bez dziennika oraz które skutki są oznaczane jako nieodwracalne."
+description: "Niezawodność dziennika Danaco Nurt po awarii, przy zapełnionym dysku i na woluminach bez dziennika oraz oznaczanie operacji nieodwracalnych."
 section: quality
 order: 5
 eyebrow: Jakość
-lead: Co dziennik gwarantuje, gdy uruchomienie zostanie przerwane albo na dysku zabraknie miejsca, oraz jak to testowano.
+lead: "Gwarancje dziennika zmian po przerwaniu wykonania i przy braku miejsca na dysku oraz metody ich weryfikacji."
 updated: 2026-12-04
 related: [quality/testing, product/journal-and-undo, architecture/crates]
 keywords: [dziennik, awaria, odtwarzanie, nieodwracalne, miejsce na dysku, tmpfs, spool, macOS]
@@ -14,7 +14,7 @@ keywords: [dziennik, awaria, odtwarzanie, nieodwracalne, miejsce na dysku, tmpfs
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Co jest gwarantowane po awarii
+## Gwarancje po awarii
 
 Kontraktem dziennika jest specyfikacja [Dziennik i kontrakt systemu plików](/pl/docs/specification/journal/). Jej druga zasada to kolejność: poprzednia zawartość każdego celu jest zachowywana, zanim cokolwiek zostanie zmienione, więc w każdej chwili awarii poprzednia zawartość istnieje w co najmniej jednym miejscu. Odtwarzanie działa przed pierwszą transakcją procesu i przed pierwszą operacją po ponownym uruchomieniu systemu.
 
@@ -28,9 +28,9 @@ Kontraktem dziennika jest specyfikacja [Dziennik i kontrakt systemu plików](/pl
 
 Operacja na wielu celach to jeden wpis, więc awaria zostawia wszystko wykonane albo nic. Woluminy, których system plików nie ma trwałych metadanych po zapisie na dysk, mają dziennik domyślnie wyłączony.
 
-## Jak to jest testowane
+## Metody weryfikacji
 
-Skrzynka `nurt-crashfs` to uprząż testowa, a nie część dostarczanego programu. Symuluje utratę zasilania na dowolnej implementacji systemu plików, która zmienia dane. Trzyma w pamięci obraz bieżący i obraz trwały każdego woluminu, wybiera ziarnem operacje, które przetrwają awarię, tworzy zapisy urwane w połowie i udostępnia sześć profili trwałości: `posix_worst_case`, `ext4_ordered`, `xfs`, `btrfs`, `ntfs` i `apfs`. Wstrzykuje też błędy wywołań systemowych, generuje punkty awarii z ziarna i zabija proces potomny na prawdziwym systemie plików. Po odtworzeniu wyrocznia sprawdza, że poprzednia zawartość każdego celu istnieje, że drzewo jest równe stanowi sprzed albo po operacji i nigdy ich mieszaninie, że nie zostały wpisy tymczasowe i że drugie odtworzenie niczego nie zmienia.
+Moduł `nurt-crashfs` to uprząż testowa, a nie część dostarczanego programu. Symuluje utratę zasilania na dowolnej implementacji systemu plików, która zmienia dane. Trzyma w pamięci obraz bieżący i obraz trwały każdego woluminu, wybiera ziarnem operacje, które przetrwają awarię, tworzy zapisy urwane w połowie i udostępnia sześć profili trwałości: `posix_worst_case`, `ext4_ordered`, `xfs`, `btrfs`, `ntfs` i `apfs`. Wstrzykuje też błędy wywołań systemowych, generuje punkty awarii z ziarna i zabija proces potomny na prawdziwym systemie plików. Po odtworzeniu weryfikator sprawdza, że poprzednia zawartość każdego celu istnieje, że drzewo jest równe stanowi sprzed albo po operacji i nigdy ich mieszaninie, że nie zostały wpisy tymczasowe i że drugie odtworzenie niczego nie zmienia.
 
 Zestawy dziennika w `tests/d2` działają na tej uprzęży. Cel `crash` zawiera punkty awarii, wstrzykiwanie błędów, pojemność, odzyskiwanie miejsca, cofanie i przypadki skali. Cel `coverage` sprawdza tabelę `tables/journal-coverage.toml` względem katalogu poleceń i uruchamia pełny cykl cofnięcia i ponowienia dla każdego wiersza. Cel `property` uruchamia losowe sekwencje operacji, cofnięć, zmian limitów, kroków zegara i restartów względem modelu odniesienia. Cel `retention` obejmuje limity kroków, wieku i rozmiaru oraz rezerwę miejsca, a cel `volumes` działa na przygotowanych woluminach opartych na plikach i montowaniach overlay. Długie korpusy awarii liczą po 100 000 punktów awarii.
 
@@ -39,9 +39,9 @@ Zestawy dziennika w `tests/d2` działają na tej uprzęży. Cel `crash` zawiera 
   <Stat value="358" label="przypadków pokrycia, po jednym na funkcję testową" source="tests/d2/coverage, wersja 0.1.7" />
 </Stats>
 
-Z 319 wierszy 137 jest oznaczonych `full`, a 102 `no_effect`, dla poleceń bez skutku w systemie plików.
+Z 319 wierszy 137 jest oznaczonych `full`, a 102 `no_effect`, dla poleceń bez wprowadzania zmian w systemie plików.
 
-## Miejsce na dysku i pełny wolumin
+## Brak miejsca na dysku
 
 Przed zachowaniem celu kontrola przyjęcia sprawdza, że wolumin się kwalifikuje, że wolne miejsce po zapisie pozostaje co najmniej na poziomie rezerwy plus zapas i że budżet rozmiaru jest dotrzymany. W przeciwnym razie dziennik zwalnia swoje najstarsze wpisy w synchronicznym budżecie czasu; jeśli to nie wystarcza, operacja przebiega bez zachowania poprzedniej zawartości, a cel jest oznaczany jako nieodwracalny z przyczyną (`no_space_for_copy`, `too_large_for_journal`, `journal_inactive`, `network_volume` lub `removable_volume`).
 
@@ -56,11 +56,11 @@ Domyślnie `space.reserve` wynosi `15%`, ograniczone do przedziału od `5gib` do
 
 Dziennik jest domyślnie nieaktywny na woluminach sieciowych, wymiennych i opartych na pamięci, a aktywny na woluminach overlay. Na `tmpfs` cofnięcie kończy się błędem `E_JOURNAL_NOOP`.
 
-## Co jest nieodwracalne i jak jest oznaczane
+## Operacje nieodwracalne
 
 Cel bez zachowanej zawartości nosi znacznik nieodwracalności z przyczyną, a raport wymienia takie skutki osobno. Przykłady: żądanie sieciowe, `accounts.password`, natychmiastowe `power.restart`, `clock.set`, `disks.partition`, `disks.format` oraz pliki zmienione przez program uruchomiony przez `run` z `privilege: elevated`. Raporty nie podają, do kiedy operację można cofnąć ([specyfikacja raportu](/pl/docs/specification/report/)). Polecenia opisuje [Dziennik i cofanie](/pl/docs/guides/journal-undo/).
 
-## Limity uruchomienia i nietypowe ścieżki
+## Limity wykonania i nietypowe ścieżki
 
 `run.spool_max` domyślnie wynosi `1gib`. Program, który pisze bez końca, zachowuje swój początek oraz, do jednej czwartej limitu (najwyżej 64 MiB), swój koniec; reszta jest liczona, haszowana i raportowana uwagą `spool_limit`.
 

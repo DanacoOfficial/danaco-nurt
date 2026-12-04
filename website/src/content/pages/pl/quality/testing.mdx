@@ -1,10 +1,10 @@
 ---
 title: Testowanie
-description: "Jak testuje się przestrzeń roboczą Danaco Nurt: zestawy, platformy, testy z uprawnieniami i woluminami, aarch64, scenariusze na archiwach i testy pakietów."
+description: "Testowanie Danaco Nurt: zestawy testów, platformy, testy z uprawnieniami i na nietypowych woluminach, aarch64, testy archiwów i pakietów."
 section: quality
 order: 2
 eyebrow: Jakość
-lead: Zestaw testów, sposób jego uruchamiania oraz wyniki na Linuksie i na czystych systemach.
+lead: "Zestawy testów, sposób ich uruchamiania oraz wyniki w systemie Linux i na czystych instalacjach."
 updated: 2026-12-04
 toc: true
 related: [quality/overview, quality/conformance, quality/performance, project/status]
@@ -15,14 +15,14 @@ keywords: [testy, nextest, ci, root, aarch64, windows, scenariusze, pakowanie]
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Zestaw i sposób uruchamiania
+## Zestawy testów i ich uruchamianie
 
 <Stats>
   <Fact id="tests" />
   <Fact id="scenarios" />
 </Stats>
 
-Testy to testy jednostkowe wewnątrz skrzynek, testy integracyjne w `crates/*/tests` oraz wspólne zestawy w `tests/`: dziennik, korekta, wzorce powiązań i składni, korpusy danych i zapytań oraz kontrole statyczne repozytorium. Zestawy dziennika w `tests/d2` obejmują punkty awarii i wstrzykiwanie błędów, tabelę pokrycia względem katalogu poleceń, limity retencji, losowe sekwencje względem modelu odniesienia, opóźnienia i liczby operacji oraz przygotowane woluminy.
+Testy to testy jednostkowe wewnątrz modułów, testy integracyjne w `crates/*/tests` oraz wspólne zestawy w `tests/`: dziennik, korekta, wzorce powiązań i składni, korpusy danych i zapytań oraz kontrole statyczne repozytorium. Zestawy dziennika w `tests/d2` obejmują punkty awarii i wstrzykiwanie błędów, tabelę pokrycia względem katalogu poleceń, limity retencji, losowe sekwencje względem modelu odniesienia, opóźnienia i liczby operacji oraz przygotowane woluminy.
 
 Polecenia współtwórcy są w `CONTRIBUTING.md`:
 
@@ -48,7 +48,7 @@ Plik `.config/nextest.toml` uruchamia każdy plik testowy o nazwie `perf` osobno
 
 Zadanie Test uruchamia zestaw także na maszynie `macos-latest`.
 
-## Root, limity i woluminy specjalne
+## Uprawnienia root, limity i nietypowe woluminy
 
 Niektóre testy wymagają uprawnień albo przygotowanych woluminów. Są oznaczone `#[ignore]` z brakującym warunkiem jako powodem, a skrypt `tools/ci/prepare-test-volumes.sh` tworzy i montuje woluminy jako rzadkie pliki obrazów i zapisuje `volumes.env`. Test woluminu czyta swój wolumin ze zmiennej i podaje jej nazwę, gdy zmienna nie jest ustawiona:
 
@@ -67,7 +67,7 @@ Dziennik jest nieaktywny na `tmpfs`, więc testy aktywnego dziennika używają w
 
 Skrypt wydania `tools/release/build-release.sh` buduje Linux x86_64 i aarch64 z glibc i musl oraz Windows x86_64 i aarch64, każdy jako archiwum programu i archiwum biblioteki, a także kreator instalacji dla obu architektur Windows.
 
-## Archiwa wydania, scenariusze i pakowanie
+## Testy archiwów wydania i pakietów
 
 `tools/release/scenarios.sh` powtarza 22 scenariusze funkcjonalne (T01 do T21 oraz 2.11) na zbudowanym pliku wykonywalnym, każdy w osobnym pustym katalogu z własnymi `HOME`, `XDG_STATE_HOME` i `XDG_CONFIG_HOME`. Scenariusz T12 uruchamia `replace` i `undo` na 3000 plików w czasie do 60 sekund każde; scenariusze z podwyższonymi uprawnieniami T20 i T21 wymagają `sudo` na Linuksie i konsoli z podwyższonymi uprawnieniami na Windows. Z archiwum `gnu` wersji 0.1.7 zaliczono 19 scenariuszy (Debian 13, 4 grudnia 2026).
 
@@ -76,4 +76,4 @@ Skrypt wydania `tools/release/build-release.sh` buduje Linux x86_64 i aarch64 z 
 
 Testy pakietów w `packaging/tests` obejmują instalatory, pakiet Debian, manifesty i kontrole zależności, uruchamiane przez `packaging.yml`; przepływ buduje pakiety Debian i RPM, uruchamia `lintian` i instaluje pakiety w czystych kontenerach.
 
-Dalej: [zgodność](/pl/quality/conformance/) dla porównania z git i wiązań oraz [wydajność](/pl/quality/performance/) dla testów skali.
+Dalej: [zgodność](/pl/quality/conformance/) dla porównania z git i powiązań oraz [wydajność](/pl/quality/performance/) dla testów skali.

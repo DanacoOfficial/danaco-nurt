@@ -1,10 +1,10 @@
 ---
 title: Platforms and installation
-description: "The systems and architectures Danaco Nurt runs on: release archives, installers and PATH, packages, container images and the commands of each platform."
+description: "Systems and architectures supported by Danaco Nurt: release archives, installers, packages, container images and platform-specific commands."
 section: product
 order: 10
 eyebrow: Product
-lead: One executable per operating system, archives per target, two installers that verify a SHA-256 digest and package definitions for the common package managers.
+lead: "One executable per operating system, archives for every architecture, installers that verify the SHA-256 checksum, and package definitions for popular package managers."
 updated: 2026-12-04
 related: [product/overview, project/versioning, project/status, product/integrations]
 keywords: [installation, Linux, Windows, macOS, glibc, musl, packages, containers]
@@ -14,7 +14,7 @@ keywords: [installation, Linux, Windows, macOS, glibc, musl, packages, container
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## What ships
+## Release contents
 
 <Stats>
   <Fact id="platforms" />
@@ -74,11 +74,11 @@ The directory `packaging/` holds the definitions; `render.py` fills the template
 
 The same inputs and `SOURCE_DATE_EPOCH` give identical `.deb` files. The workflow `release.yml` publishes the packages, and the workflow `packaging.yml` installs them in clean containers of Debian, Ubuntu and Fedora.
 
-## Containers and CI
+## Containers and continuous integration
 
 Three images are defined in `integrations/containers`: `ghcr.io/danacoofficial/nurt` (base `scratch`, holding `nurt`, `LICENSE` and `NOTICE`), `nurt-ci` (Debian bookworm slim with `git` and `ca-certificates`) and `nurt-devcontainer` (the Dev Containers base image on bookworm with `nurt`, `git` and the recommendation of the extension `danaco.nurt`). All are built for `linux/amd64` and `linux/arm64`, and `NURT_STATE_DIR` is `/var/lib/nurt`; the journal works there on the layer of the container, and a volume mounted there keeps the journal across containers. The GitHub Action `setup-nurt` runs on Linux, macOS and Windows runners and verifies the SHA-256 digest by default; for Linux it downloads the musl archive. See [integrations](/product/integrations/).
 
-## Commands that belong to a platform
+## Platform-specific commands
 
 | Platform | Behaviour | Source |
 |---|---|---|

@@ -1,10 +1,10 @@
 ---
-title: The C interface and bindings
-description: "The libnurt library and the nurt.h header of Danaco Nurt: ABI rules, version numbers, extensions and the Go, Node.js, .NET, Java and Python bindings."
+title: "C interface and bindings"
+description: "The libnurt library and the nurt.h header: ABI rules, version numbers, extensions, and bindings for Go, Node.js, .NET, Java and Python."
 section: architecture
 order: 4
 eyebrow: Architecture
-lead: The crate nurt-ffi exports the engine through a C ABI, and the bindings call either that library or a child process that runs nurt serve.
+lead: "The nurt-ffi module exposes the engine through a C ABI, and the language bindings use either this library or a nurt serve process."
 updated: 2026-12-04
 related: [architecture/protocols, architecture/engine, product/integrations]
 keywords: [libnurt, nurt.h, ABI, bindings, extensions, wasm]
@@ -29,7 +29,7 @@ The release publishes the library in its own archive `nurt-lib-<version>-<target
 
 The exported functions fall into groups: version and information (`nurt_abi_version`, `nurt_abi_check`, `nurt_version`, `nurt_info`), the engine (`nurt_engine_open`, `nurt_engine_close`, `nurt_engine_config_get`), the language (`nurt_parse`, `nurt_print`, `nurt_correct`, `nurt_check`), execution (`nurt_run_json`, `nurt_exec_start`, `nurt_exec_wait`, `nurt_exec_cancel`, `nurt_exec_free`, `nurt_page`), descriptions and state (`nurt_catalog`, `nurt_describe`, `nurt_help`, `nurt_schema`, `nurt_history`, `nurt_space`, `nurt_session_end`), extensions (`nurt_ext_load`, `nurt_ext_list`) and memory and diagnostics (`nurt_buf_free`, `nurt_last_error`, `nurt_set_log_callback`).
 
-## The rules of the ABI
+## ABI rules
 
 - **Data.** Strings are UTF-8 with a terminating zero. Complex values are JSON in the published formats (`nurt-ast/1`, `nurt-bound/1`, `nurt-request/1`, `nurt-response/1`, `nurt-config/1`, events, errors). Results are returned in a `nurt_buf { ptr, len, cap }` released with `nurt_buf_free`. When a call fails, its output buffers stay empty.
 - **Two kinds of failure.** `nurt_status` reports only failures of the call. An error of the language (syntax, binding, assertion, stale target) returns `NURT_OK` and arrives inside the JSON result as `error` with a stable `E_*` code.
@@ -71,7 +71,7 @@ Extensions add commands, document formats and grammars without changing the prog
 
 See [the extensions reference](/docs/reference/extensions/).
 
-## The bindings
+## Language bindings
 
 The directory `bindings/` holds five bindings. Each of them has two backends: the library backend loads `libnurt` into the calling process, and the process backend starts `nurt serve --stdio` and speaks JSON-RPC 2.0 (`nurt-rpc/1`) to it. The bindings therefore relate to the engine through these two interfaces, and each of them returns the same JSON documents.
 
@@ -85,6 +85,6 @@ The directory `bindings/` holds five bindings. Each of them has two backends: th
 
 The crate `nurt-bind` belongs to the engine: it binds syntax trees to the catalog, a step of the [engine](/architecture/engine/). The Node.js addon is the crate `nurt-node`; the other bindings are packages of their own languages. The bindings share the conformance cases in `conformance/bindings`, which each binding runs against the implementation named by environment variables such as `NURT_TEST_COMMAND` (Go) and `NURT_TEST_SERVE` and `NURT_TEST_LIBRARY` (.NET). Measured results are on the [testing](/quality/testing/) page.
 
-## Next
+## See also
 
 [Protocols](/architecture/protocols/) describes the process backend, the Model Context Protocol server and the language server. For integration guidance see the [integrator guide](/docs/integrators/).

@@ -165,7 +165,7 @@ export const en = {
     hub: {
       startEyebrow: 'Start',
       startTitle: 'Install Nurt and run the first program',
-      startLead: 'One command installs a single executable. The first steps lead from the first command to the effect report and the journal.',
+      startLead: 'One command installs a single executable. The first steps lead from the first command to the change report and the journal.',
       startSteps: 'First steps',
       pages: 'pages',
       bands: {

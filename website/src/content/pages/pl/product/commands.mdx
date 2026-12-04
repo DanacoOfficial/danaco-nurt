@@ -1,10 +1,10 @@
 ---
 title: Katalog poleceń
-description: "Katalog poleceń Danaco Nurt: polecenia rdzenia i opcjonalne grupy, budowa strony polecenia oraz sposób sprawdzania nazw, parametrów i typów."
+description: "Katalog poleceń Danaco Nurt: polecenia podstawowe i grupy opcjonalne, struktura dokumentacji poleceń oraz walidacja nazw, parametrów i typów."
 section: product
 order: 5
 eyebrow: Produkt
-lead: Jeden katalog definiuje każde polecenie, a wiązanie, pomoc, opis dla modelu, strony referencyjne i zestaw zgodności czytają go wszystkie.
+lead: "Jeden katalog definiuje wszystkie polecenia. Korzystają z niego walidacja programów, pomoc, definicja narzędzia dla modeli AI, dokumentacja i testy zgodności."
 updated: 2026-12-04
 related: [product/features, product/language, architecture/engine, quality/conformance]
 keywords: [katalog, polecenia, grupy, sygnatury, typy, walidacja]
@@ -14,9 +14,9 @@ keywords: [katalog, polecenia, grupy, sygnatury, typy, walidacja]
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Czym jest katalog
+## Definicja katalogu
 
-Katalog poleceń jest jedynym źródłem sygnatur poleceń. Czytają go wiązanie, wbudowana pomoc, opis dla modelu, dokumentacja referencyjna, definicje narzędzi i zestaw zgodności, tak jak definiuje to [specyfikacja katalogu](/pl/docs/specification/catalog/). Składa się z plików TOML w formacie `nurt-catalog/1`: `core.toml` dla poleceń rdzenia, jednego pliku dla każdej opcjonalnej grupy oraz indeksu (`_index.toml`), który wymienia pliki i oczekiwaną liczbę poleceń.
+Katalog poleceń jest jedynym źródłem sygnatur poleceń. Korzystają z niego weryfikacja programów, wbudowana pomoc, opis dla modelu, dokumentacja referencyjna, definicje narzędzi i zestaw zgodności, tak jak definiuje to [specyfikacja katalogu](/pl/docs/specification/catalog/). Składa się z plików TOML w formacie `nurt-catalog/1`: `core.toml` dla poleceń rdzenia, jednego pliku dla każdej opcjonalnej grupy oraz indeksu (`_index.toml`), który wymienia pliki i oczekiwaną liczbę poleceń.
 
 <Stats>
   <Fact id="commands" />
@@ -24,7 +24,7 @@ Katalog poleceń jest jedynym źródłem sygnatur poleceń. Czytają go wiązani
   <Fact id="optionalGroups" />
 </Stats>
 
-Wpis każdego polecenia podaje jego nazwę, kategorię (`source`, `transform`, `check`, `change`, `run`, `system`, `journal` lub `help`), odwracalność (`read`, `reversible`, `reversible_if_preserved` lub `irreversible`), rodzaje rekordów wejścia i wyjścia oraz parametry z typem, pozycją, wartością domyślną i streszczeniem. Polecenie może należeć do jednego systemu operacyjnego; w innym systemie wiązanie odpowiada kodem `E_OS_ONLY`.
+Wpis każdego polecenia podaje jego nazwę, kategorię (`source`, `transform`, `check`, `change`, `run`, `system`, `journal` lub `help`), odwracalność (`read`, `reversible`, `reversible_if_preserved` lub `irreversible`), rodzaje rekordów wejścia i wyjścia oraz parametry z typem, pozycją, wartością domyślną i streszczeniem. Polecenie może należeć do jednego systemu operacyjnego; w innym systemie weryfikacja zwraca kod `E_OS_ONLY`.
 
 ```toml
 [[command]]
@@ -40,7 +40,7 @@ summary = "Set values at key paths, preserving layout."
 
 Zmiany wykonane przez polecenie są zapisywane w [dzienniku](/pl/product/journal-and-undo/) zgodnie z podaną tu odwracalnością.
 
-## Polecenia rdzenia i opcjonalne grupy
+## Polecenia podstawowe i grupy opcjonalne
 
 37 poleceń rdzenia jest zawsze opisywanych modelowi. Obejmują pliki (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), tekst (`search`, `replace`, `insert`, `edit`), rekordy (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), kontrole (`assert`, `verify`), programy (`run`, `jobs`, `stop`, `retry`, `recipe`), dziennik (`history`, `undo`, `redo`), stan sesji (`session`), kontynuację skróconej odpowiedzi (`next`) oraz `help`. Pozostałe polecenia należą do opcjonalnych grup, opisywanych na żądanie.
 
@@ -69,7 +69,7 @@ Zmiany wykonane przez polecenie są zapisywane w [dzienniku](/pl/product/journal
 
 Strony grup opisują zakres, rekordy, różnice między platformami i odwracalność; pozostałe grupy są opisane na stronach ich poleceń. Grupa administration ma od wersji 0.1.1 34 polecenia, a grupy directory, defender, iis, hyperv i remote doszły w wersji 0.1.7.
 
-## Jak zbudowana jest strona polecenia
+## Struktura strony polecenia
 
 Każde polecenie katalogu ma jedną stronę i każda strona należy do polecenia. Strona ma stałą kolejność sekcji, określoną w [konwencjach dokumentacji poleceń](/pl/docs/commands/):
 
@@ -85,7 +85,7 @@ Każde polecenie katalogu ma jedną stronę i każda strona należy do polecenia
 
 Pierwsze trzy przykłady to te, które pokazuje `help <command>`.
 
-## Jak kompilacja sprawdza strony
+## Weryfikacja dokumentacji
 
 Kompilacja dokumentacji weryfikuje, że:
 
@@ -98,9 +98,9 @@ Kompilacja dokumentacji weryfikuje, że:
 
 Zestaw testów sprawdza każdy plik `catalog/`: nazwy są poprawne i niepowtarzalne, każde wyrażenie typu daje się przeanalizować, parametr wymagany nie ma wartości domyślnej, a indeks wymienia każdy plik z właściwą liczbą poleceń, sumującą się do `total`.
 
-## Jak sprawdzane są nazwy, parametry i typy
+## Walidacja nazw, parametrów i typów
 
-Wiązanie działa przed jakimkolwiek skutkiem. Program, który nie może być poprawny, jest odrzucany kodem nazywającym problem, a błąd wymienia najbliższe nazwy lub dopuszczalne typy, więc poprawka jest częścią odpowiedzi.
+Powiązanie działa przed wprowadzeniem jakichkolwiek zmian. Program, który nie może być poprawny, jest odrzucany kodem nazywającym problem, a błąd wymienia najbliższe nazwy lub dopuszczalne typy, więc poprawka jest częścią odpowiedzi.
 
 | Kod | Problem |
 |---|---|
@@ -110,7 +110,7 @@ Wiązanie działa przed jakimkolwiek skutkiem. Program, który nie może być po
 | `E_TYPE` | wartość lub strumień rekordów ma typ, którego to miejsce nie przyjmuje |
 | `E_UNKNOWN_VALUE` | wartość wyliczenia, która nie istnieje |
 
-Typy zapisuje się jako wyrażenia, takie jak `path | list<path>`, `enum(report|force|abort)` czy `stream<entry>`. Tekst w cudzysłowie jest w miejscu danego typu przekształcany na `path`, `glob`, `instant`, `key`, `size` lub `duration`. Każde związane drzewo zapisuje `catalog_rev`, czyli SHA-256 kanonicznego katalogu, więc każda zmiana polecenia, parametru lub opisu zmienia rewizję.
+Typy zapisuje się jako wyrażenia, takie jak `path | list<path>`, `enum(report|force|abort)` czy `stream<entry>`. Tekst w cudzysłowie jest w miejscu danego typu przekształcany na `path`, `glob`, `instant`, `key`, `size` lub `duration`. Każde zweryfikowane drzewo zapisuje `catalog_rev`, czyli SHA-256 kanonicznego katalogu, więc każda zmiana polecenia, parametru lub opisu zmienia rewizję.
 
 <Callout type="note" title="Wersjonowanie katalogu">
   W ramach `nurt-catalog/1` katalog rośnie o nowe polecenia, parametry opcjonalne, wartości wyliczeń i klucze. Usunięcie lub zmiana nazwy polecenia albo niezgodna zmiana typu jest zmianą wersji głównej. Zmiana między wersjami 0.x jest zapisana w dzienniku zmian.
@@ -118,10 +118,10 @@ Typy zapisuje się jako wyrażenia, takie jak `path | list<path>`, `enum(report|
 
 ## Wszystkie polecenia
 
-Poniższy indeks wymienia każde polecenie z jego streszczeniem. Każda nazwa prowadzi do strony polecenia ze składnią, parametrami, skutkami, błędami i przykładami.
+Poniższy indeks wymienia każde polecenie z jego streszczeniem. Każda nazwa prowadzi do strony polecenia ze składnią, parametrami, efektami, błędami i przykładami.
 
 <CommandCatalog locale="pl" level={3} />
 
-## Dokąd dalej
+## Zobacz także
 
 Strona o [możliwościach](/pl/product/features/) grupuje polecenia według obiektu pracy, a strona o [języku](/pl/product/language/) wyjaśnia, jak program jest sprawdzany. [Książka kucharska](/pl/docs/cookbook/) i [strony poleceń](/pl/docs/commands/) zawierają programy.

@@ -1,10 +1,10 @@
 ---
 title: Security
-description: "The security model of Danaco Nurt: reporting a vulnerability, the privilege policy, what integrators enforce, the checks in CI and the fixed advisories."
+description: "Danaco Nurt security: vulnerability reporting, privileges, requirements for integrators, CI checks and resolved vulnerabilities."
 section: quality
 order: 6
 eyebrow: Quality
-lead: What the program does to limit the effect of a mistake or a hostile program, how a vulnerability is reported and handled, and which checks protect the code and the releases.
+lead: "The mechanisms that limit the impact of errors and malicious programs, the procedure for reporting and handling vulnerabilities, and the checks that protect the code and releases."
 updated: 2026-12-04
 related: [quality/supply-chain, product/ai-agents, architecture/protocols, project/support]
 keywords: [security, vulnerability, privilege, elevation, advisories, secrets, policy]
@@ -35,7 +35,7 @@ The scope covers the `nurt` executable and `libnurt`, the Model Context Protocol
 
 Version 0.1.0 is the first release; the current release is 0.1.7. Until the first stable release, security fixes are applied to the `main` branch and published in a new release.
 
-## Properties of the shell
+## Security mechanisms
 
 The documentation lists the properties that limit the effect of a program ([Security](/docs/guide/security/)):
 
@@ -47,7 +47,7 @@ The documentation lists the properties that limit the effect of a program ([Secu
 - **Project files.** A project file cannot grant itself trust: the keys that widen trust are ignored in `.nurt.toml`.
 - **Journal.** Effects are recorded in the journal and undone with `undo`; the [reliability](/quality/reliability/) page describes the guarantees.
 
-## Privilege
+## Privileges
 
 The console does not raise privileges by itself. A call asks for the rights of the administrator with the parameter `privilege` (`account`, `elevated`, `auto`) and for another account with `as_user`. The embedding engine decides the policy, and `privilege.allowed = false` refuses `elevated` and `auto` with `E_PRIVILEGE` and the reason `disabled_by_configuration`. A project file cannot set `privilege.*`.
 
@@ -59,7 +59,7 @@ The console does not raise privileges by itself. A call asks for the rights of t
 
 Access control is that of the operating system: an account that is allowed to run `nurt` through `sudo`, `doas` or `run0` is administrator-equivalent. The elevated process runs only when its identity is the administrator or the account named by `as_user`, and writes its journal entry with the rights of the account that asked. Files changed by a program started with `run` and `privilege: elevated` are not preserved and the entry is irreversible.
 
-## Policy of integrators
+## Requirements for integrators
 
 The console runs the programs it receives; the host decides which programs an agent runs. The host enforces its policy before `run`, on data computed without any effect: `nurt check` and `run` with `preview: true` ([policy of integrators](/docs/integrators/policy/)). The document `nurt-check/1` returns the strongest effect, the weakest reversibility, the paths named by the program, the network targets, the programs to run and the command groups. Decisions are made on the corrected and bound program, never on the program text.
 
@@ -67,7 +67,7 @@ The console runs the programs it receives; the host decides which programs an ag
 
 The workspace lints set `unsafe_code = "deny"`, and `unsafe` is allowed only in the crates that call operating system interfaces, foreign libraries or the JavaScript engine, for the crate, the module or the function that makes the call. Clippy denies `unwrap_used`, `expect_used`, `panic`, `dbg_macro` and `print_stdout` in production code. The job Dependency policy runs `cargo deny` for bans, licences, sources and advisories, and the daily run of `ci.yml` evaluates new security advisories. The workflows run with read access to the repository contents, check out without persisting credentials, and pin every action to a commit hash. The hygiene check rejects home directories of real users, private network addresses and other content that does not belong in a public repository. The changelog records that a code review of 0.1.0 corrected defects in every crate.
 
-## Advisories fixed in 0.1.1
+## Vulnerabilities resolved in 0.1.1
 
 The changelog (section Security, 0.1.1, 27 November 2026) lists these changes of the dependency graph:
 

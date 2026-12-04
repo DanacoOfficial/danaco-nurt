@@ -1,13 +1,13 @@
 ---
-title: Raporty skutków
-description: "Raport skutków uruchomienia Danaco Nurt: postacie tekstowa, JSON i Markdown, opublikowany schemat, znaczenie pól i powiązanie z dziennikiem."
+title: "Raporty zmian"
+description: "Raport zmian Danaco Nurt w formacie tekstowym, JSON i Markdown: opublikowany schemat, znaczenie pól i powiązanie z dziennikiem zmian."
 section: product
 order: 6
 eyebrow: Produkt
-lead: Każde uruchomienie zwraca opis swojego skutku, a nie tylko informację, że coś się wykonało, w formacie czytelnym dla programu.
+lead: "Każde wykonanie zwraca szczegółowy opis wprowadzonych zmian w formacie przetwarzalnym automatycznie, a nie tylko status zakończenia."
 updated: 2026-12-04
 related: [product/journal-and-undo, product/language, product/ai-agents, architecture/protocols]
-keywords: [raport, skutek, json, markdown, schemat, uruchomienie, wyjście, kontynuacja]
+keywords: [raport, efekt, json, markdown, schemat, uruchomienie, wyjście, kontynuacja]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -16,11 +16,11 @@ keywords: [raport, skutek, json, markdown, schemat, uruchomienie, wyjście, kont
 
 ## Co zawiera raport
 
-Format to `nurt-report/1`. Raport pokazuje skutek, a nie tylko fakt, że coś się wykonało. Wymienia cele, zmienione i usunięte pliki z ich liczbą i łącznym rozmiarem, rozmiary i skróty przed zmianą i po niej, próbkę różnic, podsumowanie operacji masowych oraz niezwykłe skutki. Puste listy są pomijane, podobnie jak pola opcjonalne, gdy ich nie ma, więc raport zwykłego skutku pozostaje krótki.
+Format to `nurt-report/1`. Raport pokazuje zmiany, a nie tylko fakt, że coś się wykonało. Wymienia cele, zmienione i usunięte pliki z ich liczbą i łącznym rozmiarem, rozmiary i skróty przed zmianą i po niej, próbkę różnic, podsumowanie operacji masowych oraz nietypowe zmiany. Puste listy są pomijane, podobnie jak pola opcjonalne, gdy ich nie ma, więc raport zwykłego efektu pozostaje krótki.
 
 Raport zawiera numer operacji `op`, który łączy uruchomienie z jego wpisem w dzienniku (zobacz niżej). [Specyfikacja raportu](/pl/docs/specification/report/) wymienia każde pole.
 
-## Postacie raportu
+## Formaty raportu
 
 Parametr wywołania `format` wybiera postać renderowanego wyniku.
 
@@ -31,7 +31,7 @@ Parametr wywołania `format` wybiera postać renderowanego wyniku.
 | `markdown` | nagłówki, tabele z kreskami pionowymi i bloki kodu dla różnic |
 | `compact` | jeden rekord w wierszu, bez nagłówków |
 
-Tekst, JSON i Markdown to postacie dla czytelników i programów. Pierwszym wierszem wyniku tekstowego jest werdykt `OK`, `ERROR` albo `DECISION`, a po nim polecenie, krótki opis skutku, kody ostrzeżeń, numer operacji dla `undo` i następny krok. Tekstowa postać zamiany wygląda następująco; [dokumentacja referencyjna wyjścia raportu](/pl/docs/reference/report-output/) opisuje każdą postać:
+Tekst, JSON i Markdown to postacie dla czytelników i programów. Pierwszym wierszem wyniku tekstowego jest werdykt `OK`, `ERROR` albo `DECISION`, a po nim polecenie, krótki opis zmian, kody ostrzeżeń, numer operacji dla `undo` i następny krok. Tekstowa postać zamiany wygląda następująco; [dokumentacja referencyjna wyjścia raportu](/pl/docs/reference/report-output/) opisuje każdą postać:
 
 ```text
 OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18 · next: cursor c_5d2e
@@ -50,7 +50,7 @@ Nagłówki i etykiety postaci tekstowej, Markdown i compact są słowami kluczow
 
 `nurt-report/1` jest opublikowany jako `schemas/nurt-report-1.schema.json` w specyfikacji, razem ze schematami żądania i odpowiedzi. Polecenie `nurt schema report` go wypisuje. W obrębie wersji głównej 1 formaty tylko zyskują pola opcjonalne i nowe wartości wyliczeń kodów, a czytnik ignoruje pola, których nie zna. Pola oznaczone `x-nurt-volatile` (`op`, `result_file`, `next_cursor`, `timing`) różnią się między uruchomieniami tego samego programu i są pomijane przy porównywaniu raportów.
 
-## Czytanie pól
+## Znaczenie pól
 
 | Pole | Znaczenie |
 |---|---|
@@ -59,7 +59,7 @@ Nagłówki i etykiety postaci tekstowej, Markdown i compact są słowami kluczow
 | `op` | numer wpisu dziennika; nieobecny dla odczytów, podglądów i programów bez celów |
 | `targets`, `summary` | liczby plików, katalogów i bajtów; liczby utworzeń, modyfikacji, usunięć i zamian |
 | `changes` | zmienione cele na stronie, każdy z `action`, na przykład `create`, `modify`, `delete` lub `rename`; `state` oznacza zmianę poza systemem plików |
-| `notable` | niezwykłe skutki według ważności (`info`, `notice`, `warning`, `alert`); informuje i nie zatrzymuje programu |
+| `notable` | nietypowe zmiany według ważności (`info`, `notice`, `warning`, `alert`); informuje i nie zatrzymuje programu |
 | `irreversible` | skutki, których `undo` nie może odwrócić, z przyczyną, na przykład `service_changed` lub `package_changed` |
 | `error` | `code`, `message`, `at`, `fix` i `candidates` nieudanego programu |
 | `corrections`, `ran` | poprawki zastosowane w tekście programu oraz kanoniczny tekst, który został wykonany |
@@ -67,15 +67,15 @@ Nagłówki i etykiety postaci tekstowej, Markdown i compact są słowami kluczow
 | `elevated`, `backend` | obecne, gdy operacja działała z podwyższonymi uprawnieniami, oraz backend, który ją wykonał |
 | `continuation`, `next_cursor` | to, co skrócona odpowiedź pomija, oraz kursor następnej strony |
 
-Operacja od 200 celów (`report.mass_threshold`) jest operacją masową: przy szczegółowości `normal` raport pokazuje sumy, największe katalogi i rozszerzenia oraz kilka celów z początku i końca, a pełna lista pozostaje dostępna przez kursor. Sprawdzenie, które nie powiedzie się po skutku, takie jak `assert exit_code: 0` po `run`, daje status `ok` z polem `error`: skutek pozostaje.
+Operacja od 200 celów (`report.mass_threshold`) jest operacją masową: przy szczegółowości `normal` raport pokazuje sumy, największe katalogi i rozszerzenia oraz kilka celów z początku i końca, a pełna lista pozostaje dostępna przez kursor. Sprawdzenie, które nie powiedzie się po modyfikacji, takie jak `assert exit_code: 0` po `run`, daje status `ok` z polem `error`: efekt pozostaje.
 
 Szczegółowość to `quiet`, `normal` (domyślna) lub `detailed`, `limit` ustala rozmiar strony (domyślnie 50), a `save_to` zapisuje pełny wynik do pliku wskazanego przez `result_file`.
 
-## Raport a dziennik
+## Raport i dziennik zmian
 
-Raport wskazuje operację przez `op`. Stan wpisu, `available`, `partial`, `expired` lub `undone`, pokazuje `history`, a `irreversible` wymienia skutki, których `undo` nie może odwrócić. Raport `undo` i `redo` jest zwykłym raportem skutków. Zobacz [dziennik i cofanie](/pl/product/journal-and-undo/).
+Raport wskazuje operację przez `op`. Stan wpisu, `available`, `partial`, `expired` lub `undone`, pokazuje `history`, a `irreversible` wymienia zmiany, których `undo` nie może odwrócić. Raport `undo` i `redo` jest zwykłym raportem zmian. Zobacz [dziennik i cofanie](/pl/product/journal-and-undo/).
 
-## Wyjście `run` i jego kontynuacja
+## Wynik polecenia `run` i jego stronicowanie
 
 Od wersji 0.1.1 odpowiedź [`run`](/pl/docs/commands/run/) jest domyślnie krótka. Pełne wyjście jest przechowywane w pliku kolejki, a odpowiedź je kształtuje:
 
@@ -96,6 +96,6 @@ Od wersji 0.1.1 polecenie `next` i pole `continuation` zastępują dawne `read_h
   Wersja formatu to `1.0`, zapisywana jako `"nurt": "1.0"`. Format raportu ma własny numer wersji; zmiana między wersjami 0.x jest zapisana w dzienniku zmian.
 </Callout>
 
-## Dokąd dalej
+## Zobacz także
 
 Strona o [języku](/pl/product/language/) wyjaśnia, jak program jest sprawdzany, zanim powstanie raport. Dokumentacja referencyjna [wyjścia raportu](/pl/docs/reference/report-output/) wymienia każdą opcję, a [Nurt dla agentów AI](/pl/product/ai-agents/) opisuje, jak program-gospodarz czyta raporty.

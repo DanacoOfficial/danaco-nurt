@@ -1,10 +1,10 @@
 ---
-title: Dziennik i cofanie
-description: "Jak Danaco Nurt cofa polecenie: każda zmiana plików trafia do dziennika, więc ostatnie polecenie, usunięty plik albo całą sesję można cofnąć i powtórzyć."
+title: "Dziennik i wycofywanie zmian"
+description: "Wycofywanie zmian w Danaco Nurt: każda modyfikacja plików jest rejestrowana w dzienniku, dzięki czemu można wycofać polecenie, plik lub całą sesję."
 section: product
 order: 3
 eyebrow: Produkt
-lead: Każda zmiana plików jest zapisywana razem ze stanem, który ją poprzedzał, aby można ją było przejrzeć, cofnąć i zastosować ponownie.
+lead: "Każda zmiana plików jest zapisywana razem ze stanem poprzedzającym, dzięki czemu można ją przejrzeć, wycofać i zastosować ponownie."
 updated: 2026-12-04
 related: [product/effect-reports, product/commands, quality/reliability, architecture/engine]
 keywords: [dziennik, cofanie, ponawianie, historia, odtwarzanie po awarii, retencja]
@@ -14,9 +14,9 @@ keywords: [dziennik, cofanie, ponawianie, historia, odtwarzanie po awarii, reten
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Jak zapisywana jest zmiana
+## Rejestrowanie zmian
 
-Dziennik zapisuje każdą operację zmieniającą pliki, wartości dostawców lub stan repozytorium, razem z poprzednim stanem potrzebnym do cofnięcia. Jeden etap skutku jednego programu to jedna operacja z jednym numerem; odczyty i podglądy nie mają wpisu. Program z konstrukcją sterującą (`when`, `each`, `repeat`, `while`, `steps`) to jedna operacja i jeden wpis, w trybie „wszystko albo nic”. Kontraktem jest [specyfikacja dziennika](/pl/docs/specification/journal/).
+Dziennik zapisuje każdą operację zmieniającą pliki, wartości dostawców lub stan repozytorium, razem z poprzednim stanem potrzebnym do cofnięcia. Jedno polecenie modyfikujące jednego programu to jedna operacja z jednym numerem; odczyty i podglądy nie mają wpisu. Program z konstrukcją sterującą (`when`, `each`, `repeat`, `while`, `steps`) to jedna operacja i jeden wpis, w trybie „wszystko albo nic”. Kontraktem jest [specyfikacja dziennika](/pl/docs/specification/journal/).
 
 Kolejność kroków jest stała:
 
@@ -27,7 +27,7 @@ Kolejność kroków jest stała:
 
 Poprzednia zawartość jest zachowywana przez przeniesienie usuniętego wpisu do dziennika, zamianę nazw przy nadpisaniu, wykonanie klonu współdzielącego bloki albo skopiowanie bajtów. Jeśli plik zmienił się między odczytem a zapisem, operacja kończy się błędem `E_STALE` i jest wycofywana w całości. Od wersji 0.1.1 znacznik encji pliku, który został odczytany, zawiera SHA-256 zwróconych bajtów, więc wykrywane jest także przepisanie pliku przez inny program bez zmiany rozmiaru.
 
-## Przeglądanie, cofanie i ponawianie
+## Przeglądanie, wycofywanie i ponawianie zmian
 
 | Polecenie | Funkcja |
 |---|---|
@@ -61,19 +61,19 @@ Cofnięcie jest wpisem z własnym numerem i zachowuje bieżący stan tego, co pr
   `preview: true` oblicza cele operacji bez żadnej zmiany, a `assert` zatrzymuje program przed zmianą, gdy liczba celów różni się od oczekiwanej. `undo` naprawia to, co sprawdzony program mimo wszystko zrobił źle.
 </Callout>
 
-## Skutki poza systemem plików
+## Zmiany poza systemem plików
 
-Skutek poza systemem plików jest cofany, gdy silnik potrafi wyprowadzić operację odwrotną ze stanu, który zapisał. Od wersji 0.1.1 silnik wyprowadza ją dla `start` i `stop` usługi (polecenie przeciwne), dla `enable` i `disable` przy typach uruchamiania `disabled` i `automatic` oraz dla zapory, tras, DNS, kont, grup, montowań, parametrów jądra i strefy czasowej (poprzednie wartości). [Przewodnik po administracji](/pl/docs/guides/administration/) wymienia je wszystkie. Skutek bez operacji odwrotnej jest wymieniony w raporcie w polu `irreversible`, z przyczyną taką jak `service_changed`, `package_changed` lub `no_space_for_copy`.
+Efekt poza systemem plików jest cofany, gdy silnik potrafi wyprowadzić operację odwrotną ze stanu, który zapisał. Od wersji 0.1.1 silnik wyprowadza ją dla `start` i `stop` usługi (polecenie przeciwne), dla `enable` i `disable` przy typach uruchamiania `disabled` i `automatic` oraz dla zapory, tras, DNS, kont, grup, montowań, parametrów jądra i strefy czasowej (poprzednie wartości). [Przewodnik po administracji](/pl/docs/guides/administration/) wymienia je wszystkie. Efekt bez operacji odwrotnej jest wymieniony w raporcie w polu `irreversible`, z przyczyną taką jak `service_changed`, `package_changed` lub `no_space_for_copy`.
 
 Raport oznacza jako nieodwracalne między innymi:
 
-| Skutek | Dokumentacja |
+| Efekt | Dokumentacja |
 |---|---|
 | Restart usługi; zatrzymanie procesu albo zadania przez `stop` | [przewodnik po administracji](/pl/docs/guides/administration/), polecenie `stop` |
 | `clock.set`, `accounts.password`, `power.cancel`, `disks.partition`, `disks.format`, natychmiastowy restart lub wyłączenie | [grupa administration](/pl/docs/groups/administration/) |
 | Wywołanie `windows.cim`, którego metoda nie ma udokumentowanego przeciwieństwa | [`windows.cim`](/pl/docs/commands/windows.cim/) |
 | Żądanie HTTP z `post`, `put`, `patch` lub `delete` | [grupa network](/pl/docs/groups/network/) |
-| Program uruchomiony przez `run`, który pasuje do tabeli programów ze skutkami poza komputerem, na przykład `git push` | [`run`](/pl/docs/commands/run/) |
+| Program uruchomiony przez `run`, który pasuje do tabeli programów, których efekty wykraczają poza komputer, na przykład `git push` | [`run`](/pl/docs/commands/run/) |
 | `load_extension` oraz pragmy `temp_store_directory` i `data_store_directory` polecenia `sql` | podgląd [`sql`](/pl/docs/commands/sql/) |
 
 Brak miejsca na kopię w dzienniku lub nieaktywny dziennik nigdy nie powoduje niepowodzenia operacji użytkownika: operacja jest wykonywana, a cel dostaje oznaczenie z przyczyną, na przykład `no_space_for_copy`, `journal_inactive` lub `too_large_for_journal`. Usunięcie nigdy nie kasuje danych po tym, jak dziennik nie zdołał ich zachować. Od wersji 0.1.5 zmiana, której własny wynik nie mieści się w wolnym miejscu woluminu, jest odrzucana przed pierwszym zapisem z błędem `E_NO_SPACE`.
@@ -82,15 +82,15 @@ Brak miejsca na kopię w dzienniku lub nieaktywny dziennik nigdy nie powoduje ni
 
 Wpis wykonany z `privilege: elevated` jest cofany tym samym backendem: `undo N privilege: elevated`. W macOS dziennik jest aktywny dla ścieżek woluminu danych od wydania 0.1.2.
 
-## Wiele plików i awarie
+## Transakcje wieloplikowe i awarie
 
 Operacja na wielu celach to jeden wpis i jest cofana w całości. Od wersji 0.1.1 `replace` na tysiącach plików i jego `undo` działają kilka razy szybciej. Manifesty operacji z co najmniej 256 celami używają formatu w wersji 2; dzienniki zapisane przez 0.1.0 są odczytywane bez zmian.
 
 Gdy kończy się wolne miejsce, dziennik zwalnia część wpisu. Wpis przechodzi w stan `partial`, a `undo ... on_conflict: partial` przywraca to, co zachowano.
 
-W każdej chwili awarii poprzednia zawartość każdego celu istnieje w co najmniej jednym miejscu. Odtwarzanie działa przed pierwszą transakcją procesu i po restarcie komputera: wpis przygotowany, ale niezatwierdzony, jest wycofywany, a przerwane wycofanie jest dokańczane. Wpis, który nie przejdzie kontroli integralności, przyjmuje stan `corrupt` i jest naprawiany poleceniem `nurt journal salvage`. Skrzynka `nurt-crashfs` symuluje utratę zasilania i wstrzykiwane błędy oraz po odtworzeniu sprawdza, że każda operacja jest kompletna albo w pełni wycofana.
+W każdej chwili awarii poprzednia zawartość każdego celu istnieje w co najmniej jednym miejscu. Odtwarzanie działa przed pierwszą transakcją procesu i po restarcie komputera: wpis przygotowany, ale niezatwierdzony, jest wycofywany, a przerwane wycofanie jest dokańczane. Wpis, który nie przejdzie kontroli integralności, przyjmuje stan `corrupt` i jest naprawiany poleceniem `nurt journal salvage`. Moduł `nurt-crashfs` symuluje utratę zasilania i wstrzykiwane błędy oraz po odtworzeniu sprawdza, że każda operacja jest kompletna albo w pełni wycofana.
 
-## Konta, sesje i retencja
+## Konta, sesje i okres przechowywania
 
 Katalog dziennika woluminu jest wspólny dla każdego konta, które na nim pracuje, a `history`, `undo` i `redo` pokazują wpisy konta wywołującego. Zakres wybrany przez `to` obejmuje operacje bieżącej sesji, a `all_sessions` rozszerza go na pozostałe.
 
@@ -104,6 +104,6 @@ Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub bajty przechowywa
 | `journal.space` | wolne miejsce i miejsce zajęte przez dziennik, na wolumin |
 | `journal.purge` | zwalnia wpisy; nie można tego cofnąć |
 
-## Dokąd dalej
+## Zobacz także
 
-[Raport skutków](/pl/product/effect-reports/) zawiera numer operacji `op`, który łączy uruchomienie z jego wpisem. Książka kucharska ma 25 przepisów w kategorii [dziennik, cofanie i bezpieczeństwo](/pl/docs/cookbook/journal-and-undo/), a [katalog poleceń](/pl/product/commands/) wymienia grupy.
+[Raport zmian](/pl/product/effect-reports/) zawiera numer operacji `op`, który łączy uruchomienie z jego wpisem. Książka kucharska ma 25 przepisów w kategorii [dziennik, cofanie i bezpieczeństwo](/pl/docs/cookbook/journal-and-undo/), a [katalog poleceń](/pl/product/commands/) wymienia grupy.
