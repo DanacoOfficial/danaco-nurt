@@ -56,7 +56,7 @@ Moduł `nurt-report` buduje raport `nurt-report/1` i renderuje go jako tekst, JS
 
 Wywołanie żąda praw administratora parametrem `privilege` (`account`, domyślnie, `elevated` albo `auto`) oraz innego konta parametrem `as_user`. Silnik próbuje mechanizmów z `privilege.backends`: `self`, gdy proces już jest administratorem, oraz `sudo`, `doas` lub `run0`, które uruchamiają `nurt elevated-exec` i przekazują mu jedno żądanie na standardowe wejście, bez budowania tekstu dla powłoki. Wpis z podniesionymi uprawnieniami trafia do dziennika konta, które o niego poprosiło, a `undo N` przywraca go tym samym mechanizmem ([bezpieczeństwo](/pl/docs/guide/security/)).
 
-Moduł `nurt-proc` uruchamia programy bez powłoki, we własnej grupie procesów lub obiekcie zadania, z limitami czasu, bezczynności, procesora i pamięci. Inne grupy poleceń docierają do niej przez cechę usługi `ProcessHost`, która uruchamia także GnuPG dla podpisów OpenPGP.
+Moduł `nurt-proc` uruchamia programy bez powłoki, we własnej grupie procesów lub obiekcie zadania, z limitami czasu, bezczynności, procesora i pamięci. Inne grupy poleceń docierają do niego przez cechę usługi `ProcessHost`, która uruchamia także GnuPG dla podpisów OpenPGP.
 
 Anulowanie jest kooperacyjne. Jeden token jest wspólny dla wszystkich etapów wykonania, a jego pierwsza przyczyna kończy program błędem `E_CANCELLED`, `E_TIMEOUT` albo `E_LIMIT`. Anulowanie w kroku 5 cofa transakcję, a anulowanie przed krokiem 5 nie wprowadza żadnych zmian.
 
@@ -64,7 +64,7 @@ Anulowanie jest kooperacyjne. Jeden token jest wspólny dla wszystkich etapów w
 
 Przebieg, który trwa w tle po zakończeniu wiersza poleceń, jest nadzorowany przez proces, który go przeżywa. Oba wymieniają pliki w `<state>/jobs`: żądania startu w `inbox/` oraz plik zadania i katalog sterowania dla każdego zadania. Anulowanie dociera do przebiegu w postaci dopasowanej do jego postępu, a po starcie programu nadzorca kończy całe drzewo procesów naraz ([specyfikacja nadzorcy](/pl/docs/specification/supervisor/)). Usługa w tle z `nurt-service` to inny proces: obsługuje moduł harmonogramów z `nurt-sched` oraz moduł wolnego miejsca i odpowiada na gnieździe Unix, a w Windows na potoku nazwanym.
 
-Gdy polecenie jednej grupy potrzebuje innej grupy, wywołuje cechę usługi zarejestrowaną w rejestrze `Services` niesionym przez kontekst wykonania: `DocService`, `CodeService`, `ProcessHost`, `FileListService`, `GitQueryService`, `TextCodecService`, `FileHolderService` i `ReviewRuleProvider`. Usługę, której jej grupa nie dostarcza, zastępuje rozwiązanie ze [specyfikacji usług](/pl/docs/specification/services/), a raport odnotowuje to rozwiązanie.
+Gdy polecenie jednej grupy potrzebuje innej grupy, wywołuje cechę usługi zarejestrowaną w rejestrze `Services` niesionym przez kontekst wykonania: `DocService`, `CodeService`, `ProcessHost`, `FileListService`, `GitQueryService`, `TextCodecService`, `FileHolderService` i `ReviewRuleProvider`. Usługę, której nie dostarcza właściwa grupa, zastępuje rozwiązanie ze [specyfikacji usług](/pl/docs/specification/services/), a raport odnotowuje to rozwiązanie.
 
 ## Zobacz także
 
