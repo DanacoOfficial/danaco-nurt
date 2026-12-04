@@ -26,11 +26,19 @@ use nurt_contracts::report::ReportStatus;
 use nurt_core::config::ConfigSources;
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
-fn engine(state: &Path) -> Engine {
+fn engine(state: &Path, project: &Path) -> Engine {
     let frontend = LanguageFrontend::new().expect("embedded front end");
+    let scope = nurt_core::config::toml_table(
+        &format!(
+            "[scope]\nproject_roots = [{:?}]\n",
+            project.to_string_lossy()
+        ),
+        "test",
+    )
+    .expect("the scope of the test is a table");
     Engine::open(
         EngineConfig::system()
-            .with_sources(ConfigSources::isolated())
+            .with_sources(ConfigSources::isolated().with_embedded(scope))
             .with_state_dir(state)
             .with_frontend(Arc::new(frontend)),
     )
@@ -47,7 +55,7 @@ fn world() -> World {
     let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let root = temp.path().canonicalize().unwrap().join("work");
     fs::create_dir_all(&root).unwrap();
-    let engine = engine(&temp.path().join("state"));
+    let engine = engine(&temp.path().join("state"), &root);
     World {
         _temp: temp,
         root,
