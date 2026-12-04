@@ -89,6 +89,16 @@ their own version numbers, described in the specification.
   Unix.
 - The job Coverage of the CI frees the disk of the runner before the
   instrumented build, which ran out of space.
+- The Python, .NET and Go bindings send the option `trace` of the request
+  schema, and the Python types know the members `exit` and `trace` of the
+  report; the schema conformance checks of the bindings failed without them.
+- On Windows a short program on a captured pseudoconsole (`cmd /c echo`)
+  keeps its output: the pseudoconsole is closed when its screen has been
+  quiet for 200 ms, at most 2 s after the end of the program, instead of at
+  once, which dropped the last screen.
+- On Windows the wait for a list of jobs no longer drops a running job whose
+  file the supervisor replaces at that moment; the read of a job file is
+  repeated when the file is briefly missing or locked.
 
 ## [0.1.7] - 2026-12-04
 
