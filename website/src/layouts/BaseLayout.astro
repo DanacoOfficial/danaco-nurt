@@ -34,9 +34,11 @@ interface Props {
   breadcrumbs?: { label: string; path: string }[];
   searchable?: boolean;
   context?: string;
+  /** The date of the last change of the page, as an ISO 8601 date. */
+  modified?: string;
 }
 
-const { title, description, locale, path, available = [...locales], type, noindex, home, breadcrumbs, searchable = true, context } = Astro.props;
+const { title, description, locale, path, available = [...locales], type, noindex, home, breadcrumbs, searchable = true, context, modified } = Astro.props;
 const ui = useUi(locale);
 const polishHref = locale === 'en' && available.includes('pl') ? href(path, 'pl') : undefined;
 ---
@@ -56,7 +58,7 @@ const polishHref = locale === 'en' && available.includes('pl') ? href(path, 'pl'
     <meta name="theme-color" content={seo.themeColor.dark} media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content={seo.themeColor.light} media="(prefers-color-scheme: light)" />
     <meta name="generator" content="Astro" />
-    <Seo title={title} description={description} locale={locale} path={path} available={available} type={type} noindex={noindex} home={home} breadcrumbs={breadcrumbs} context={context} />
+    <Seo title={title} description={description} locale={locale} path={path} available={available} type={type} noindex={noindex} home={home} breadcrumbs={breadcrumbs} context={context} modified={modified} />
     <link rel="icon" href={withBase('/favicon.svg')} type="image/svg+xml" />
     <link rel="icon" href={withBase('/favicon.ico')} sizes="48x48" />
     <link rel="apple-touch-icon" href={withBase('/apple-touch-icon.png')} />
