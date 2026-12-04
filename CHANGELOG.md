@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The `node` personality has the binding `http_parser`, an incremental
+  HTTP/1.1 parser for requests and responses with `Content-Length`,
+  chunked and read-to-end bodies, keep-alive and upgrades, so the modules
+  `http` and `https` clients and `http.createServer` work over the TCP
+  handles. TLS is not available.
 - The `node` personality has the binding `zlib`: deflate, inflate, raw
   deflate, gzip with concatenated members, gunzip and unzip in streams and
   synchronous calls, `crc32`, `crc32c` and the constants of `zlib`. Brotli
