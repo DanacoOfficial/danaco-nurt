@@ -816,6 +816,8 @@ _ReportOptional = TypedDict(
         "timing": Timing,
         "parts": List[Part],
         "parts_total": int,
+        "exit": int,
+        "trace": List[str],
     },
     total=False,
 )
@@ -850,6 +852,7 @@ _RequestOptionsOptional = TypedDict(
         "session": str,
         "language": Literal["en", "pl"],
         "script": bool,
+        "trace": bool,
         "privilege": Literal["account", "elevated", "auto"],
         "as_user": str,
     },
@@ -944,6 +947,7 @@ REQUEST_OPTIONS: Tuple[str, ...] = (
     "session",
     "language",
     "script",
+    "trace",
     "privilege",
     "as_user",
 )

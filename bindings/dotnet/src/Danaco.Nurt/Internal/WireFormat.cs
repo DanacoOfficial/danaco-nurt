@@ -102,6 +102,7 @@ internal static class WireFormat
         Session = options?.Session ?? client.Session,
         Language = options?.Language ?? client.Language,
         Script = options?.Script,
+        Trace = options?.Trace,
         Privilege = PrivilegeName(options?.Privilege),
         AsUser = options?.AsUser,
     };

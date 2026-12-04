@@ -48,6 +48,21 @@ public sealed class WireFormatTests
     }
 
     [TestMethod]
+    public void TraceIsOmittedUnlessSetAndPreservesBothBooleanValues()
+    {
+        Request request = Request.FromProgram("x");
+        var client = new NurtClientOptions();
+
+        JsonElement omitted = Envelope(request, new RunOptions(), client).GetProperty("options");
+        JsonElement enabled = Envelope(request, new RunOptions { Trace = true }, client).GetProperty("options");
+        JsonElement disabled = Envelope(request, new RunOptions { Trace = false }, client).GetProperty("options");
+
+        Assert.IsFalse(omitted.TryGetProperty("trace", out _));
+        Assert.IsTrue(enabled.GetProperty("trace").GetBoolean());
+        Assert.IsFalse(disabled.GetProperty("trace").GetBoolean());
+    }
+
+    [TestMethod]
     public void EveryOptionIsWrittenWithItsSchemaName()
     {
         var options = new RunOptions
