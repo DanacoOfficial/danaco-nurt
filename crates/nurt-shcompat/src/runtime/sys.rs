@@ -498,10 +498,13 @@ pub(crate) fn access(path: &str, mode: i32) -> bool {
 }
 
 /// Sets the file mode creation mask and returns the previous one.
+#[allow(
+    clippy::useless_conversion,
+    reason = "`mode_t` is `u32` on Linux and `u16` on macOS"
+)]
 pub(crate) fn umask(mask: u32) -> u32 {
     // SAFETY: `umask` takes a plain number and cannot fail.
-
-    unsafe { libc::umask(mask as libc::mode_t) }
+    u32::from(unsafe { libc::umask(mask as libc::mode_t) })
 }
 
 /// Returns the file mode creation mask.
