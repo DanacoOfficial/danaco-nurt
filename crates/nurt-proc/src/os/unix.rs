@@ -656,9 +656,17 @@ impl Tree {
 
     /// Whether the main process is stopped by a signal such as `SIGTSTP`
     /// (Ctrl-Z on a terminal) or `SIGSTOP`.
+    ///
+    /// On macOS the state of the process table is read first: there `waitid`
+    /// with `WNOWAIT` did not report the stop of a program on a terminal on
+    /// the CI runners, so the tests of job control never saw it.
     pub(crate) fn has_stopped(&self) -> bool {
         if self.collected.load(Ordering::Acquire) {
             return false;
+        }
+        #[cfg(target_os = "macos")]
+        if stopped_in_process_table(self.pid) {
+            return true;
         }
         let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
         // SAFETY: `info` is a valid, writable `siginfo_t`; `WNOHANG` returns
@@ -1018,6 +1026,33 @@ fn max_rss_bytes(value: libc::c_long) -> u64 {
     } else {
         value.saturating_mul(KIBIBYTE)
     }
+}
+
+/// Whether the process `pid` is stopped, by the state that the process table
+/// of macOS gives for it (`SSTOP`). `false` when the process cannot be read.
+#[cfg(target_os = "macos")]
+fn stopped_in_process_table(pid: libc::pid_t) -> bool {
+    let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::zeroed();
+    let Ok(size) = libc::c_int::try_from(std::mem::size_of::<libc::proc_bsdinfo>()) else {
+        return false;
+    };
+    // SAFETY: `info` is writable for `size` bytes, the size of the structure
+    // that `PROC_PIDTBSDINFO` fills.
+    let written = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        )
+    };
+    if written != size {
+        return false;
+    }
+    // SAFETY: the call filled the whole structure.
+    let info = unsafe { info.assume_init() };
+    info.pbi_status == libc::SSTOP
 }
 
 #[cfg(test)]
