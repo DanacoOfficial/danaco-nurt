@@ -6,7 +6,7 @@
 // Responsibility:   Verification of SSH host keys against `known_hosts` files.
 // Dependencies:     base64, nurt_contracts, russh, sha1
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Verification of SSH host keys against `known_hosts` files.

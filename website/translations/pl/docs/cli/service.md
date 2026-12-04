@@ -28,7 +28,7 @@ nurt service status
 
 ## Opis {#description}
 
-Uprzywilejowana usługa podniesienia uprawnień (`nurt service install --elevation`, `uninstall --elevation` oraz jej wiersz w `nurt service status`) nie wchodzi w skład wydania 0.1.6; do czasu jej wydania backend podniesienia uprawnień `broker` jest zgłaszany jako `not_installed`, a wywołania z podniesionymi uprawnieniami używają `sudo`, `doas` lub `run0`.
+Uprzywilejowana usługa podniesienia uprawnień (`nurt service install --elevation`, `uninstall --elevation` oraz jej wiersz w `nurt service status`) nie wchodzi w skład wydania 0.1.7; do czasu jej wydania backend podniesienia uprawnień `broker` jest zgłaszany jako `not_installed`, a wywołania z podniesionymi uprawnieniami używają `sudo`, `doas` lub `run0`.
 
 `service` jest podpoleceniem programu `nurt`, a nie poleceniem języka potoków.
 Usługa działająca w tle hostuje moduł wolnego miejsca dziennika oraz moduł

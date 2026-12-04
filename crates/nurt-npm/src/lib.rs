@@ -80,6 +80,39 @@ npm_config_<key> variables and --<key>=<value> options.\n\n\
 npm of Danaco Nurt: no Node.js required; git dependencies, workspaces,\n\
 publish and node-gyp are not supported.\n";
 
+/// The commands that change the files of the project: `node_modules`,
+/// `package.json` and `package-lock.json`.
+pub const PROJECT_CHANGING_COMMANDS: &[&str] = &["install", "ci", "uninstall", "update", "prune"];
+
+/// The project folder of an npm invocation whose command changes the files of
+/// the project, so that the host can record the changes in a journal; `None`
+/// for npx, for a command that reads only, for `--global`, `--dry-run`,
+/// `--help` and `--version`.
+#[must_use]
+pub fn journaled_project(invocation: &Invocation) -> Option<std::path::PathBuf> {
+    if invocation.personality != Personality::Npm {
+        return None;
+    }
+    let arguments: Vec<String> = invocation
+        .args
+        .iter()
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect();
+    let line = cli::parse(&arguments);
+    let changes_project = PROJECT_CHANGING_COMMANDS.contains(&line.command.as_str())
+        && !["global", "dry-run", "help", "version"]
+            .iter()
+            .any(|flag| line.flag(flag));
+    if !changes_project {
+        return None;
+    }
+    let current = std::env::current_dir().ok()?;
+    Some(match line.option("prefix") {
+        Some(prefix) => std::path::PathBuf::from(prefix),
+        None => manifest::find_project(&current).unwrap_or(current),
+    })
+}
+
 /// Runs npm or npx for the invocation and returns the exit code.
 #[must_use]
 pub fn run(invocation: Invocation) -> i32 {

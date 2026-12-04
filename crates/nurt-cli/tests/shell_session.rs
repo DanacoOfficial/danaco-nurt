@@ -6,7 +6,7 @@
 // Responsibility:   The interactive shell: aliases, history references, startup files, prompt and edit settings.
 // Dependencies:     nurt_cli, nurt_contracts, nurt_core, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The interactive shell: aliases, history references, startup files, prompt

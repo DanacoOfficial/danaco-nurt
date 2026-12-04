@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('async_wrap') binding: the async id stack, the hook counters and the provider table.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `async_wrap` binding.

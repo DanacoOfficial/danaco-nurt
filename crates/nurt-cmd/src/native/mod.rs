@@ -6,7 +6,7 @@
 // Responsibility:   Native replacements of Windows console programs run by the batch interpreter.
 // Dependencies:     glob, text
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native replacements of Windows console programs.

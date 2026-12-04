@@ -6,7 +6,7 @@
 // Responsibility:   The table of built-in modules that build.rs generates and the lookups over it.
 // Dependencies:     crate::kind, crate::policy
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The table of built-in modules and the lookups over it.

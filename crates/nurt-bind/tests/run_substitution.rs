@@ -6,7 +6,7 @@
 // Responsibility:   Binding of a pipeline in parentheses as the value of a text or a path argument: `$(…)` of a shell.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of a pipeline in parentheses where an argument takes a text or a

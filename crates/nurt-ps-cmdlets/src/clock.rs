@@ -6,7 +6,7 @@
 // Responsibility:   Calendar arithmetic, local time offset and .NET and strftime date formatting.
 // Dependencies:     nurt_ps_runtime, jiff
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Calendar arithmetic on the ticks of [`PsDateTime`], the offset of the

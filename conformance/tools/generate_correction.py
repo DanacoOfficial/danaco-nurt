@@ -6,7 +6,7 @@
 # Responsibility:   Script generate_correction.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Generates the mutation and adversarial corpora of the correction suite.

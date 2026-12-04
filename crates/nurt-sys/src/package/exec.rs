@@ -6,7 +6,7 @@
 // Responsibility:   Package changes through the program of the manager.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Package changes through the program of the manager.

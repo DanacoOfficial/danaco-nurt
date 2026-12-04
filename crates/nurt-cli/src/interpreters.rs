@@ -137,7 +137,12 @@ fn run_node(invocation: Invocation) -> Result<i32, CliError> {
 fn run_npm(invocation: Invocation) -> Result<i32, CliError> {
     #[cfg(feature = "node")]
     {
-        Ok(nurt_npm::run(invocation))
+        let journaled = nurt_npm::journaled_project(&invocation)
+            .and_then(|project| crate::npm_journal::run_journaled(&invocation, &project));
+        match journaled {
+            Some(code) => Ok(code),
+            None => Ok(nurt_npm::run(invocation)),
+        }
     }
     #[cfg(not(feature = "node"))]
     {

@@ -6,7 +6,7 @@
 // Responsibility:   Brace expansion of the words of a command: `{a,b}`, `{1..10}`, `{1..10..2}` and `{a..e}`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Brace expansion of the words of a command: `{a,b}`, `{1..10}`,

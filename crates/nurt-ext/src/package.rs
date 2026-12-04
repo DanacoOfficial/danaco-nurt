@@ -6,7 +6,7 @@
 // Responsibility:   Packages of extensions: sources, registry index, digests, signatures, archives and the lock file.
 // Dependencies:     flate2, hex, nurt_contracts, semver, serde, sha2, ssh_key, tar, toml
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Packages of extensions.

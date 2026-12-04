@@ -6,7 +6,7 @@
 // Responsibility:   Completion of the arguments of other programs: declared rules, sources of words and the flags read from `--help`.
 // Dependencies:     prompt
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Completion of the arguments of other programs.

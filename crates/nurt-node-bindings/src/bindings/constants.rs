@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('constants') binding: os, fs, trace and internal constants of the platform.
 // Dependencies:     nurt_js, libc, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `constants` binding.
@@ -120,14 +120,14 @@ fn trace_table() -> Table {
 
 #[cfg(unix)]
 fn dlopen_table() -> Table {
-    #[allow(unused_mut, reason = "RTLD_DEEPBIND exists on Linux only")]
+    #[allow(unused_mut, reason = "RTLD_DEEPBIND exists with glibc only")]
     let mut table: Table = vec![
         ("RTLD_LAZY", i64::from(libc::RTLD_LAZY)),
         ("RTLD_NOW", i64::from(libc::RTLD_NOW)),
         ("RTLD_GLOBAL", i64::from(libc::RTLD_GLOBAL)),
         ("RTLD_LOCAL", i64::from(libc::RTLD_LOCAL)),
     ];
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
     table.push(("RTLD_DEEPBIND", i64::from(libc::RTLD_DEEPBIND)));
     table
 }

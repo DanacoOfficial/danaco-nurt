@@ -6,7 +6,7 @@
 // Responsibility:   Connections of the server: accepting, reading requests, static files, WebSocket sessions and the hand-over of work to the event loop.
 // Dependencies:     rustls, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connections of the server: accepting, reading requests, static files,

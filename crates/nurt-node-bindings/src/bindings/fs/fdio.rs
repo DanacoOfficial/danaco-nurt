@@ -6,7 +6,7 @@
 // Responsibility:   Descriptor level input and output of the fs binding (open, read, write, fstat and relatives).
 // Dependencies:     std, libc (Unix)
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Descriptor level input and output.
@@ -258,7 +258,7 @@ mod imp {
         let mut spec: libc::timespec = unsafe { std::mem::zeroed() };
         let whole = seconds.floor();
         let nanos = ((seconds - whole) * 1e9).round().clamp(0.0, 999_999_999.0);
-        spec.tv_sec = whole as libc::time_t;
+        spec.tv_sec = whole as _;
         spec.tv_nsec = nanos as _;
         spec
     }

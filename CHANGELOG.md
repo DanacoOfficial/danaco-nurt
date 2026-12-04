@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,8 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.7] - 2026-12-04
 
 ### Added
 
@@ -76,7 +78,11 @@ their own version numbers, described in the specification.
   (shims `.cmd` and `.ps1` on Windows), lifecycle scripts run with the
   variables of npm and with `node` on `PATH` when no Node.js is installed;
   `.npmrc`, scoped registries and tokens are read. Git dependencies,
-  workspaces, `publish` and `node-gyp` are not supported.
+  workspaces, `publish` and `node-gyp` are not supported. `install`, `ci`,
+  `uninstall`, `update` and `prune` of a project run as one program `run` of
+  Nurt with the project folder watched, so their changes are one operation of
+  the journal and one `nurt undo` reverses the whole command, unless
+  `NURT_NPM_JOURNAL=off`.
 - `List[T].ConvertAll` of the PowerShell interpreter returns a list of the
   converted items.
 - The group `defender` manages Microsoft Defender through the provider
@@ -1194,6 +1200,24 @@ their own version numbers, described in the specification.
   runs the sequence of Node: the per-context scripts, the `process` object,
   `realm.js`, `bootstrap/node.js`, the web globals, the thread and
   process-state switches, and `process.env`.
+
+### Known issues
+
+- The `node` personality is a preview in this release. The host runs its own
+  bootstrap of the loaders and not yet the bootstrap of Node.js described
+  above (`realm.js` and `bootstrap/node.js`), so `require` and `import` of a
+  built-in module (`fs`, `path`, `util`, `events`, `http`, `child_process` and
+  the others, except `timers`) end with `ERR_BUILTIN_UNAVAILABLE`, and
+  `Buffer` and `URL` are not globals. Programs that use the language, timers,
+  `process`, `-e`, `-p` and modules of their own (CommonJS and ES modules with
+  the resolution of `package.json`) run. The full bootstrap is planned for
+  release 0.1.8. The `npm` and `npx` personalities do not depend on it:
+  `install`, `ci`, `run` and `exec` work without Node.js.
+- The executable of Linux (x86_64, glibc) is 32,914,688 bytes larger than the
+  one of release 0.1.5 (160,134,200 bytes), mainly through the JavaScript
+  engine and the embedded library of Node.js.
+- No macOS archive is published yet.
+- No workflow runs the unit tests of the setup wizard for Windows.
 
 ## [0.1.6] - 2026-12-03
 
@@ -2886,7 +2910,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.3...v0.1.5
 [0.1.3]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.2...v0.1.3
