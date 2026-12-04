@@ -34,6 +34,7 @@
 
 #![deny(missing_docs)]
 
+pub mod changes;
 pub mod encoding;
 pub mod env;
 pub mod expand;
