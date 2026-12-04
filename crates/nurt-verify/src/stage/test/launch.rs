@@ -6,7 +6,7 @@
 // Responsibility:   Preparation and start of a test run, shared by `test.run` and `test.failed`.
 // Dependencies:     nurt_contracts, nurt_proc, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preparation and start of a test run, shared by `test.run` and
@@ -201,9 +201,19 @@ fn lookup(ctx: &ExecCtx, dir: &Path) -> impl Fn(&str) -> Option<String> {
     let search = ctx.host().env_var("PATH");
     let dir = dir.to_path_buf();
     move |name: &str| {
-        let local = dir.join("node_modules").join(".bin").join(name);
-        if local.is_file() {
-            return Some(local.to_string_lossy().into_owned());
+        let bin = dir.join("node_modules").join(".bin");
+        // On Windows the file without a suffix is the shell script of the
+        // package, which the system cannot start; its `.cmd` file is.
+        let suffixes: &[&str] = if cfg!(windows) {
+            &[".cmd", ".exe", ".bat", ""]
+        } else {
+            &[""]
+        };
+        for suffix in suffixes {
+            let local = bin.join(format!("{name}{suffix}"));
+            if local.is_file() {
+                return Some(local.to_string_lossy().into_owned());
+            }
         }
         let found = search.as_ref().is_some_and(|paths| {
             std::env::split_paths(paths).any(|entry| entry.join(name).is_file())

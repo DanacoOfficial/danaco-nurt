@@ -6,7 +6,7 @@
 // Responsibility:   Well-formedness conformance of XML reading.
 // Dependencies:     nurt_contracts, u08_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Well-formedness conformance of XML reading.
@@ -86,7 +86,6 @@ fn repository_cases() -> Vec<Case> {
         .collect()
 }
 
-/// Describes a misclassified case, or returns `None` for a correct one.
 /// Tests of the catalog of Namespaces in XML 1.0 that expect a namespace
 /// error. The parser leaves a name with an undeclared prefix or an invalid
 /// qualified name without a namespace instead of failing, so that documents
@@ -117,6 +116,7 @@ const NAMESPACE_LENIENT: [&str; 20] = [
     "rmt-ns10-044",
 ];
 
+/// Describes a misclassified case, or returns `None` for a correct one.
 fn misclassified(id: &str, wf: bool, result: &Result<()>) -> Option<String> {
     if NAMESPACE_LENIENT.contains(&id) {
         return result

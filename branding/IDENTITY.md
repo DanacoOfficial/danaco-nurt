@@ -6,7 +6,7 @@
 <!-- Responsibility:   Specification of the production identity of Danaco Nurt: decisions, values, rules of use, inventory of the branding folder. -->
 <!-- Dependencies:     the files of the branding folder. -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Danaco Nurt: production identity 1.0.0
@@ -21,7 +21,7 @@ Date 2026-11-26. The idea and the silhouette of the mark are unchanged: two chev
 | Stroke : stream | 11 : 5 nominal, 5.9 clear (unequal along the band) | 11 : 5.5, equal along the whole band | The stream is half of the stroke and has one width everywhere; at 16 px the 5.9 clearance measured 1.34 px. |
 | Cuts of the arms | x = 45.5, tips 5.0 units apart | x = 49.7, tips interlock by 3.4 units | No vertical line divides the figure; a plain pair `<>` is always divided by one. This is the detail that weakens the association with brackets. |
 | Tones | the former silver and gold: 1.24 : 1 | silver #DDE1E6, gold #C9A15A: 1.83 : 1 | The pair keeps a lightness difference in grey (1.91 : 1 against 1.27 : 1). |
-| Drawings for small sizes | one drawing for 16 to 32 px | three drawings: 16, 24 and 32 px, aligned to the pixel grid | Stream 2.0 px, stroke 3.0 to 4.0 px; the channel stays open at every size. |
+| Drawings for small sizes | one drawing for 16 to 32 px | three drawings: 16, 24 and 32 px, aligned to the pixel grid | Stream 1.5 to 2.0 px, stroke 3.0 to 4.0 px; the channel stays open at every size. |
 | Typeface of the name | letters drawn on the mark grid (stock typeface in the mono variant: JetBrains Mono) | Geist 400 / 700 (SIL OFL), own spacing per pair, bevels on N, r, t | Compared with seven other typefaces on one sheet; Geist has flat cut terminals that take the cuts of the mark and a monospaced companion for the terminal. |
 | Layouts | horizontal, stacked, mark | horizontal, vertical, compact, mark, wordmark | Each in nine colour variants, ten with the screen metal (the wordmark has no metal variant). |
 | Grounds | graphite and light | seven grounds with a measured matrix of allowed pairings | Contrast measured, not assumed. |
@@ -67,8 +67,8 @@ Geometry stays identical for both chevrons (the turn is exact); the compensation
 
 | Drawing | Used at | Stroke | Stream (clearance) | Cuts | Notes |
 |---|---|---|---|---|---|
-| S16 | 16 to 23 px | 3.00 px | 2.00 px | x = 42 and 54 | 6 units per pixel; faces of the cuts on pixel edges; no interlock (a fraction of a pixel would blur); square ends, outer apex rounded with half of the stroke, inner apex sharp |
-| S24 | 24 to 31 px | 3.50 px | 2.11 px | x = 44 and 52 | 4 units per pixel; faces of the cuts on pixel edges; no interlock (a fraction of a pixel would blur); square ends, outer apex rounded with half of the stroke, inner apex sharp |
+| S16 | 16 to 23 px | 3.00 px | 1.50 px | x = 42 and 54 | 6 units per pixel; faces of the cuts on pixel edges; no interlock (a fraction of a pixel would blur); square ends, outer apex rounded with half of the stroke, inner apex sharp |
+| S24 | 24 to 31 px | 3.50 px | 1.75 px | x = 44 and 52 | 4 units per pixel; faces of the cuts on pixel edges; no interlock (a fraction of a pixel would blur); square ends, outer apex rounded with half of the stroke, inner apex sharp |
 | S32 | 32 to 47 px | 4.00 px | 2.00 px | x = 48 and 48 | 3 units per pixel; faces of the cuts on pixel edges; no interlock (a fraction of a pixel would blur); square ends, outer apex rounded with half of the stroke, inner apex sharp |
 | Main | from 48 px | 5.50 px at 48 px | 2.75 px at 48 px | x = 49.7 and 46.3 | rounded corners |
 

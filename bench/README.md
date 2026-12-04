@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt-bench. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-bench
@@ -23,6 +23,8 @@ only the tool differs.
 | [`fixtures/`](fixtures/) | shared initial file trees | CC BY 4.0 |
 | [`protocol/`](protocol/) | protocol, system message, tool definitions, model configurations, schemas, container images | CC BY 4.0 |
 | [`data/`](data/) | pair data set "task → Danaco Nurt program" | CC BY 4.0 |
+| [`suites/`](suites/) | timing suites that compare JavaScript engines, Node.js layers and package managers (`nurt-bench suite`) | Apache-2.0 |
+| [`engines/`](engines/) | programs that run a JavaScript file with an engine, for the timing suites | Apache-2.0 |
 
 The runner, the analysis and the data set generator are the crate
 `crates/nurt-bench` (Apache-2.0), with the executable `nurt-bench`.

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or workflow definition of .github/workflows/hygiene.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.6, 2026-12-03
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: Repository hygiene
@@ -78,7 +78,9 @@ jobs:
         run: |
           # The scripts under tests/d1/migrate and tests/d5/code are inputs of the
           # migration and symbol tests and contain faulty shell code on purpose.
-          git ls-files -z '*.sh' ':!tests/d1/migrate' ':!tests/d5/code' | xargs -0 --no-run-if-empty shellcheck --shell=bash
+          # The scripts under tests/corpus/scripts are frozen copies of public
+          # scripts and of the scripts of this repository, kept unchanged.
+          git ls-files -z '*.sh' ':!tests/d1/migrate' ':!tests/d5/code' ':!tests/corpus/scripts' | xargs -0 --no-run-if-empty shellcheck --shell=bash
 
   workflows:
     name: Workflow files

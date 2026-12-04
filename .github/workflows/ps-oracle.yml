@@ -1,0 +1,69 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/ps-oracle.yml
+# Responsibility:   Configuration or workflow definition of .github/workflows/ps-oracle.yml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: ps-oracle
+
+on:
+  # The recordings are made on request. The runners provide a preinstalled
+  # PowerShell, so no installation step is needed.
+  workflow_dispatch:
+    inputs:
+      path:
+        description: "Scripts or directories below the repository root to record"
+        required: false
+        default: "tests/ps/t2"
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: record (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Show the PowerShell version
+        shell: pwsh
+        run: $PSVersionTable | Format-Table -AutoSize | Out-String
+      - name: Record the output of the scripts
+        shell: pwsh
+        env:
+          RECORD_PATH: ${{ inputs.path }}
+        run: >-
+          ./tools/ps-oracle/record-output.ps1
+          -Path $env:RECORD_PATH
+          -Root $env:RECORD_PATH
+          -OutputDirectory "${{ runner.temp }}/recordings"
+          -Platform auto
+          -Verbose
+      - name: Count the types used by the scripts
+        shell: pwsh
+        env:
+          RECORD_PATH: ${{ inputs.path }}
+        run: >-
+          ./tools/ps-usage/scan.ps1
+          -Path $env:RECORD_PATH
+          -OutputFile "${{ runner.temp }}/recordings/usage.json"
+      - name: Keep the recordings
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ps-oracle-${{ runner.os }}
+          path: ${{ runner.temp }}/recordings
+          if-no-files-found: error
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

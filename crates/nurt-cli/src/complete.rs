@@ -6,7 +6,7 @@
 // Responsibility:   Vocabulary of the interactive session: completion and highlighting of a program line.
 // Dependencies:     nurt_core, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Vocabulary of the interactive session: completion and highlighting of a
@@ -23,7 +23,24 @@ use serde_json::Value as Json;
 const PIPE: &str = "|>";
 
 /// Words that the interactive session itself understands.
-pub const BUILTINS: &[&str] = &["exit", "quit", "help", "jobs", "bg", "fg", "kill"];
+pub const BUILTINS: &[&str] = &[
+    "exit",
+    "quit",
+    "help",
+    "jobs",
+    "bg",
+    "fg",
+    "kill",
+    "alias",
+    "unalias",
+    "prompt",
+    "edit_mode",
+    "bind",
+    "source",
+    "shell_history",
+    "fc",
+    "complete",
+];
 
 /// A command and the names of its parameters.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,6 +64,40 @@ pub enum TokenKind {
     Space,
     /// Any other word.
     Word,
+}
+
+/// The stage of a program line that the cursor is in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StageContext {
+    /// Byte offset at which the word under the cursor starts.
+    pub start: usize,
+    /// The words of the stage before the word under the cursor, the first
+    /// word being the command or the program.
+    pub words: Vec<String>,
+    /// The part of the word under the cursor before the cursor.
+    pub prefix: String,
+}
+
+/// Reads the stage of `line` that the cursor at byte `pos` is in.
+#[must_use]
+pub fn stage_context(line: &str, pos: usize) -> StageContext {
+    let pos = floor_boundary(line, pos);
+    let head = &line[..pos];
+    let after_space = head
+        .char_indices()
+        .rev()
+        .find(|(_, c)| c.is_whitespace())
+        .map_or(0, |(index, c)| index + c.len_utf8());
+    let stage_start = head.rfind(PIPE).map_or(0, |index| index + PIPE.len());
+    let start = after_space.max(stage_start);
+    StageContext {
+        start,
+        words: head[stage_start..start]
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect(),
+        prefix: head[start..].to_owned(),
+    }
 }
 
 /// Names that complete a program line.
@@ -139,6 +190,14 @@ impl Vocabulary {
                 .filter_map(|group| engine.describe(group, None).ok()),
         );
         Self::from_documents(&documents)
+    }
+
+    /// Whether a stage that starts with `name` is a command of the catalog
+    /// or a word of the session, so that its arguments complete from the
+    /// catalog and not from the rules of a program.
+    #[must_use]
+    pub fn owns(&self, name: &str) -> bool {
+        self.knows(name) || BUILTINS.contains(&name)
     }
 
     fn command(&self, name: &str) -> Option<&CommandInfo> {

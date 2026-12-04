@@ -36,12 +36,12 @@ statements 18: translated 4, assumption 3, impossible 9, error 2
 20:1 impossible: E_ONE_EFFECT (rule)
   source: cleanup() { rm -rf /tmp/app; }
   problem: the statement contains two operations
-21:1 impossible: E_UNCORRECTABLE (eval)
+21:1 impossible: E_UNCORRECTABLE (rule)
   source: eval "$EXTRA_STEPS"
-  problem: evaluation of text as code has no equivalent
-22:1 impossible: E_UNCORRECTABLE (source)
+  problem: no translation rule for `eval`
+22:1 impossible: E_UNCORRECTABLE (rule)
   source: source /etc/app/env.sh
-  problem: loading a script into the current shell has no equivalent; run executes a script
+  problem: no translation rule for `source`
 24:1 translated: B39, B19
   source: cat > /srv/app/out/VERSION <<EOF
           1.4.2
@@ -63,6 +63,6 @@ statements 18: translated 4, assumption 3, impossible 9, error 2
   problem: the statement contains two operations
 31:1 error: E_SYNTAX (syntax)
   source: rm "/srv/app/out/unterminated
-  problem: the script has a syntax error at 31:30; correct the script or run it unchanged
-fallback: run ["bash", "bash-mixed.sh"]
+  problem: the script has a syntax error at 31:30; correct the script and migrate it again
+untranslated: lines 6, 14, 16, 20, 21, 22, 27, 28, 29, 30, 31
 base: "/srv/app"

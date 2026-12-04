@@ -6,7 +6,7 @@
 // Responsibility:   Clock and host of the process that loaded the library.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Clock and host of the process that loaded the library.
@@ -155,7 +155,10 @@ fn uptime() -> Option<Duration> {
 
 fn parse_uptime(text: &str) -> Option<Duration> {
     let seconds: f64 = text.split_whitespace().next()?.parse().ok()?;
-    (seconds.is_finite() && seconds >= 0.0).then(|| Duration::from_secs_f64(seconds))
+    if seconds < 0.0 {
+        return None;
+    }
+    Duration::try_from_secs_f64(seconds).ok()
 }
 
 fn read_trimmed(path: &str) -> Option<String> {
@@ -184,6 +187,8 @@ mod tests {
         assert_eq!(parse_uptime(""), None);
         assert_eq!(parse_uptime("-1.0 2.0"), None);
         assert_eq!(parse_uptime("inf 1"), None);
+        assert_eq!(parse_uptime("nan 1"), None);
+        assert_eq!(parse_uptime("1e300 1"), None);
         assert_eq!(parse_uptime("soon"), None);
     }
 

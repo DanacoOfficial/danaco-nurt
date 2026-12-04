@@ -6,7 +6,7 @@
 // Responsibility:   The `git.worktree` command.
 // Dependencies:     gix, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.worktree` command.
@@ -49,7 +49,7 @@ use crate::checkpoint::snapshot::{Blobs, ignored_paths, index_entries, snapshot_
 use crate::checkpoint::support::{
     Filters, TreeEntry, TxPlan, check_expected_state, committer, content_hash, display_path, feed,
     finish_token, flatten_tree, open_repo, problem, quote, ref_content, reflog_line, repo_error,
-    serialize_index, worktree_path,
+    serialize_index, verify_checkout_paths, worktree_path,
 };
 use crate::checkpoint::{CreatePlan, CreateRequest, plan_create};
 use crate::refs_tx::LogAllRefUpdates;
@@ -425,6 +425,9 @@ fn declare_branch(
 /// index that records them with their file system state.
 fn checkout(repo: &gix::Repository, tree: ObjectId, root: &Path) -> Result<gix::index::State> {
     let entries = flatten_tree(repo, tree)?;
+    // A tree that holds `a` and `a/b` would write `a/b` through the link or
+    // the file `a` that was written first.
+    verify_checkout_paths(&entries)?;
     let attributes = repo
         .index_from_tree(&tree)
         .map_err(|err| repo_error("read the attributes of the tree", err))?;

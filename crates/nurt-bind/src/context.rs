@@ -6,7 +6,7 @@
 // Responsibility:   Context of a binding call.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Context of a binding call.
@@ -16,6 +16,31 @@ use nurt_contracts::spec::Os;
 
 /// Correction tables revision recorded when no correction was applied.
 pub const UNCORRECTED_REV: &str = "none";
+
+/// Where binding looks for the programs of the system, which a line may name
+/// instead of a command (`make test -j4`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum Programs {
+    /// The search path of the environment of the process: the entries of
+    /// `PATH`, on Windows with the extensions of `PATHEXT`.
+    #[default]
+    SearchPath,
+    /// Exactly these names, without a look at the file system, so that a
+    /// program text corrects the same way on every machine.
+    Named(Vec<String>),
+}
+
+impl Programs {
+    /// Whether `name` is a program of the system.
+    #[must_use]
+    pub fn contains(&self, name: &str) -> bool {
+        match self {
+            Self::SearchPath => crate::programs::in_environment(name),
+            Self::Named(names) => names.iter().any(|known| known == name),
+        }
+    }
+}
 
 /// Facts outside the program that binding depends on.
 ///
@@ -55,6 +80,8 @@ pub struct BindContext {
     /// Revision of the correction tables applied before binding, recorded as
     /// `corr_rev`.
     pub corr_rev: String,
+    /// The programs of the system that a line may name instead of a command.
+    pub programs: Programs,
 }
 
 impl BindContext {
@@ -69,6 +96,7 @@ impl BindContext {
             lets: Vec::new(),
             local_tz: TimeZone::UTC,
             corr_rev: UNCORRECTED_REV.to_owned(),
+            programs: Programs::default(),
         }
     }
 
@@ -112,6 +140,13 @@ impl BindContext {
         self.corr_rev = corr_rev.into();
         self
     }
+
+    /// Sets where the programs of the system are looked up.
+    #[must_use]
+    pub fn with_programs(mut self, programs: Programs) -> Self {
+        self.programs = programs;
+        self
+    }
 }
 
 /// Returns the operating system family the library was built for.
@@ -137,6 +172,15 @@ mod tests {
         assert!(context.base.is_none());
         assert!(context.home.is_none());
         assert_eq!(context.corr_rev, UNCORRECTED_REV);
+    }
+
+    #[test]
+    fn named_programs_are_looked_up_without_the_file_system() {
+        let programs = Programs::Named(vec!["make".to_owned()]);
+        assert!(programs.contains("make"));
+        assert!(!programs.contains("cargo"));
+        let context = BindContext::new(Os::Linux).with_programs(programs.clone());
+        assert_eq!(context.programs, programs);
     }
 
     #[test]

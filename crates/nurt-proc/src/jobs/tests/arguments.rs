@@ -6,7 +6,7 @@
 // Responsibility:   Arguments and static checks of the job commands, and the values the commands pass on to output capture and to the running process.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Arguments and static checks of the job commands, and the values the
@@ -194,7 +194,7 @@ fn jobs_waits_only_with_a_positive_wait() {
 
 #[test]
 fn stop_checks_its_signal_and_grace_time() {
-    let unknown = BoundArgs::new("stop").with("signal", word("usr1"), false);
+    let unknown = BoundArgs::new("stop").with("signal", word("bogus"), false);
     assert_eq!(
         check("stop", &unknown).unwrap_err().code,
         ErrorCode::InvalidValue

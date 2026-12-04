@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Stage interface. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Interfejs etapu {#stage-interface}
@@ -143,10 +143,22 @@ uruchamiane.
 ## 7. Etapy po skutku {#7-stages-after-the-effect}
 
 Etapy dozwolone po skutku (`assert`, `filter`, `select`, `first`, `last`, `skip`,
-`count`, `sort`, `group`) są etapami odczytu wykonywanymi w kroku 5a na rekordach
-skutku. Nigdy nie zmieniają świata. Nieudany `assert` w kroku 5a zgłasza
-`E_ASSERT` z krokiem `5a` obok pełnego raportu skutku; skutek nie jest
-wycofywany. Wycofuje tylko `verify` (krok 6).
+`count`, `sort`, `group`, `lines`, `parse`, `split`) są etapami odczytu wykonywanymi
+w kroku 5a na rekordach skutku. Nigdy nie zmieniają świata. Nieudany `assert` w
+kroku 5a zgłasza `E_ASSERT` z krokiem `5a` obok pełnego raportu skutku; skutek nie
+jest wycofywany. Wycofuje tylko `verify` (krok 6). `lines` przyjmuje rekord `exec`
+zakończonego uruchomienia i czyta plik jego standardowego wyjścia (`stdout_file`, a
+przy połączonych strumieniach `output_file`).
+
+Potok programów jest jednym etapem skutku. Jego krok planu rozwiązuje każdy program i
+przekierowania; jego krok wykonania uruchamia wszystkie programy, zanim zaczeka na
+pierwszy. Standardowe wyjście każdego programu trafia na standardowe wejście
+następnego przez ograniczony kanał, więc wolny odbiorca zatrzymuje nadawcę, a pamięć
+konsoli nie zależy od rozmiaru strumienia; żaden plik nie przechowuje strumienia.
+Pliki `stdout`, `stderr` i `tee` są celami wykrywania zmian uruchomienia: ich
+poprzednia zawartość jest zachowywana przed startem pierwszego programu, a wpis
+dziennika ją przywraca. Rekordem skutku jest jeden `exec`, który wymienia każdy program
+w `stages`, a ich statusy w `pipe_status`.
 
 `verify`, które kończy blok `steps` albo skrypt, jest krokiem 6 całego bloku.
 Wykonawca zatwierdza jedyny wpis bloku, uruchamia sprawdzenie na jego skutku i,
@@ -274,6 +286,49 @@ Interfejs jest synchroniczny. Każdy interfejs można bezpiecznie współdzieli�
 między wątkami; strumienie rekordów można przenosić między wątkami. Etap może
 używać do `limits.threads` wątków do pracy równoległej i musi wytwarzać swoje
 rekordy w deterministycznej kolejności, niezależnie od harmonogramowania.
+
+## 13. Etapy serwerowe {#13-server-stages}
+
+Etap serwerowy jest etapem skutku, który nie wraca, dopóki nie zostanie
+zatrzymany: `http.serve` wiąże adres, przyjmuje połączenia i odpowiada na
+żądania, z ustawionym `waits` w informacji statycznej i skutkiem
+nieodwracalnym rodzaju `network` w planie. Obowiązują go następujące reguły.
+
+**Model zdarzeń.** Etap uruchamia pętlę obsługi żądań w wątku, który go
+stosuje. Pętla pobiera z kolejki po jednej jednostce pracy: żądanie HTTP albo
+zdarzenie WebSocket (`open`, `text`, `binary`, `close`). Dla każdej jednostki
+uruchamia argument potokowy wywołania przypisany do niej (`handler` dla żądań,
+`websocket` dla zdarzeń punktu końcowego WebSocket), z jednostką jako jedynym
+rekordem wejściowym, przez `ExecCtx::pipelines`, i zamienia rekordy zwrócone
+przez potok na odpowiedź. Potoki jednego wywołania nigdy więc nie działają
+równocześnie i zawsze widzą kontekst wykonania. `on_listen` działa raz, przed
+pierwszą jednostką, z rekordem związanego adresu.
+
+**Połączenia.** Odczyt, zapis i przesyłanie plików odbywają się w wątkach
+połączeń, które tylko parsują i zapisują bajty oraz przekazują pracę pętli.
+Liczbę wątków połączeń ogranicza parametr `max_connections`, a nie
+`limits.threads`, ponieważ czekają na sieć i nie obliczają. Wątek połączenia
+nigdy nie uruchamia potoku.
+
+**Limity.** Każde oczekiwanie i każdy rozmiar ma limit, który wywołanie może
+ustawić: nagłówek żądania (32 kilobajty i 100 nagłówków), treść (`max_body`),
+odpowiedź trzymana w pamięci (`max_response`), wiadomość WebSocket
+(`max_message`), jednocześnie obsługiwane połączenia (`max_connections`),
+żądania jednego adresu na minutę (`rate_limit`), czas odczytu żądania i zapisu
+odpowiedzi (`request_timeout`) oraz czas, przez jaki potok może działać dla
+jednej jednostki (`handler_timeout`). Żądanie ponad limit dostaje odpowiedź ze
+statusem limitu (413, 429, 431, 503 lub 504) i nigdy nie dociera do potoku.
+
+**Zatrzymanie.** Etap zatrzymuje się, gdy wykonanie zostanie anulowane
+(kończy się wtedy błędem anulowania), gdy minie `duration` albo gdy zostanie
+zapisanych `max_requests` odpowiedzi. Następnie odmawia nowych połączeń, kończy
+jednostki z kolejki przez najwyżej pięć sekund, zamyka pozostałe połączenia i
+zwraca jeden rekord `map` z licznikami swojej pracy i powodem zatrzymania. Żaden
+wątek nie przeżywa wywołania.
+
+**Błąd potoku.** Potok, który kończy się błędem, odpowiada na swoją jednostkę
+statusem 500, a gdy zabrakło mu czasu 504, a komunikat błędu trafia do
+zdarzenia dziennika wywołania, nigdy do klienta. Serwer działa dalej.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

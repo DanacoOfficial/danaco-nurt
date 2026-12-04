@@ -9,7 +9,7 @@ title: Nurt for bash users
 <!-- Responsibility:   Documents Nurt for bash users. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Nurt for bash users
 
@@ -46,6 +46,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B17 | `sed -n '10,20p' /home/user/app/a.go` | `read "/home/user/app/a.go" lines: 10..20` | corrected automatically |
 | B37b | `sha256sum /home/user/app/a.tar.gz` | `hash "/home/user/app/a.tar.gz"` | corrected automatically |
 | B37c | `diff /home/user/a.txt /home/user/b.txt` | `diff "/home/user/a.txt" "/home/user/b.txt"` | corrected automatically |
+| B37d | `du -h /home/user/app` | `list "/home/user/app" depth: 1 type: directory view: sizes` | corrected automatically |
 
 ## Writing text
 
@@ -66,19 +67,32 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 |---|---|---|---|
 | B35a | `ps aux` | `processes` | corrected automatically |
 | B35b | `df -h` | `disks` | corrected automatically |
+| B35f | `df -h /home/user` | `disks "/home/user"` | corrected automatically |
 | B35c | `ss -ltnp` | `ports protocol: tcp` | corrected automatically |
 | B35d | `printenv` | `environment` | corrected automatically |
 | B35e | `which git` | `program.find "git"` | corrected automatically |
 | B36 | `kill -9 4132` | `processes pid: 4132 \|> stop signal: kill` | corrected automatically |
+| B36b | `kill -USR1 4132` | `processes pid: 4132 \|> signal usr1` | corrected automatically: the program goes on after the signal; stop would end it after grace |
+| B36c | `kill -l` | `signals` | corrected automatically |
+| B36d | `killall -HUP nginx` | `processes name: "nginx" \|> stop signal: hangup` | corrected automatically |
+| B36e | `renice -n 10 -p 4132` | `processes pid: 4132 \|> renice 10` | corrected automatically |
+| B36f | `ulimit -n 4096` | `session max_open_files: 4096` | corrected automatically: the limit applies to every program of the session |
+| B36g | `umask 022` | `session umask: "022"` | corrected automatically |
+| B36h | `wait` | `jobs wait: 1h until: all_finished` | corrected automatically: the wait ends after the time given, at most run.max_wait |
+| B36i | `disown` | `jobs state: running \|> disown` | corrected automatically |
 
 ## Running programs
 
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
-| B29 | `npm run build &` | `run ["npm", "run", "build"] cwd: "/home/user/app" background: true` | error without fix: `&` is not part of the language; write the program with background: true and the directory as cwd |
-| B30 | `timeout 60 make test` | `run ["make", "test"] cwd: "/home/user/app" timeout: 60s` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
+| B29 | `npm run build &` | `run ["npm", "run", "build"] background: true` | corrected automatically: `&` becomes background: true; the program runs in the directory of the call |
+| B30 | `timeout 60 make test` | `run ["make", "test"] timeout: 1m` | corrected automatically: the limit becomes timeout:; the program runs in the directory of the call |
+| B30b | `nohup make test` | `run ["make", "test"] background: true` | corrected automatically: nohup becomes background: true, a job of a supervisor process that survives the console; the program runs in the directory of the call |
 | B20 | `cd /home/user/app && make` | `run ["make"] cwd: "/home/user/app"` | corrected automatically: only a change to an absolute directory in the same line is converted |
-| B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
+| B31 | `CI=1 npm test` | `run ["npm", "test"] env: {"CI": "1"}` | corrected automatically: the assignment becomes env:; the program runs in the directory of the call |
+| B60 | `make test -j4` | `run ["make", "test", "-j4"]` | corrected automatically: a program of the system needs neither run nor a list; the words keep the quoting of the shell |
+| B60b | `^find /home/user/app -name build` | `run ["find", "/home/user/app", "-name", "build"]` | corrected automatically: a program of the system runs as written, in the same call; the prefix ^ runs the program although Nurt has a command of that name |
+| B61 | `grep --null-data error /home/user/app/a.log` | `run ["grep", "--null-data", "error", "/home/user/app/a.log"]` | corrected automatically: a flag that has no equivalent in Nurt does not stop the call: the program runs as written, without a shell, and the report says fallback: run |
 | B20b | `export FOO=bar` | `session env: {"FOO": "bar"}` | corrected automatically: alone in the line the variable stays for the programs of the session; before a program in the same line it becomes the parameter env of run |
 
 ## Network
@@ -107,11 +121,42 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
 | B41 | `while read line; do gzip "$line"; done < /home/user/app/files.txt` | `each (lines "/home/user/app/files.txt") as line {     compress @line.text keep: false }` | corrected automatically: the loop is `each (lines "/home/user/app/files.txt") as line { compress @line.text keep: false }`: a `read` loop with `done < file` or `cat file \|` before it is an `each` over the lines, and the line is the field text |
-| B41b | `tail -f /home/user/app/a.log` | `run ["tail", "-f", "/home/user/app/a.log"] background: true` | error without fix: Nurt 0.1.6 has no command that follows a file; run the program as a job and read it with `jobs` |
+| B41b | `tail -f /home/user/app/a.log` | `run ["tail", "-f", "/home/user/app/a.log"] background: true` | error without fix: Nurt 0.1.7 has no command that follows a file; run the program as a job and read it with `jobs` |
 | B26b | `echo "version: $(cat /home/user/app/VERSION)"` | `let version = read "/home/user/app/VERSION"` | error without fix: the result of a program is not substituted inside text; bind it with `let` and pass `@version` |
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | error with fix: two changing commands are not run in one program; the fix is one call per change, this is the first |
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | error without fix: there are no variables in text; write the directory |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | corrected automatically: the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user |
+| B50a | `for ((i=1; i<=9; i+=2)); do mkdir -p /home/user/out; done` | `each 1..9 as i step: 2 {     create "/home/user/out" type: directory }` | corrected automatically |
+| B50b | `while read line; do mkdir -p /home/user/out; done < /home/user/list.txt` | `each (lines "/home/user/list.txt") as line {     create "/home/user/out" type: directory }` | corrected automatically |
+| B50c | `read -p "Name: " name` | `let name = ask "Name: "` | corrected automatically: the answer is the record of the question; $name becomes @name.value |
+| B50d | `select c in red green; do mkdir -p /home/user/out; break; done` | `repeat until: false {     let c = ask "#? " choices: ["red", "green"]     create "/home/user/out" type: directory     break }` | corrected automatically |
+
+## Programs of the system
+
+| Rule | Bash | Nurt | Result |
+|---|---|---|---|
+| B62 | `jq -r .name /home/user/app/a.json` | `run ["jq", "-r", ".name", "/home/user/app/a.json"]` | corrected automatically: a program that Nurt has no command for runs as written, without a shell; every flag is passed to the program |
+| B62b | `docker ps -a` | `run ["docker", "ps", "-a"]` | corrected automatically |
+| B24 | `make test \| tail -20` | `run ["make", "test"] tail: 20` | corrected automatically: head, tail and grep after a program are the parameters head, tail and filter of run |
+| B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | corrected automatically: a program with a command of Nurt is replaced by it |
+| B63b | `journalctl -u nginx -n 50` | `logs unit: "nginx" limit: 50` | corrected automatically |
+| B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | corrected automatically: xz removes the source file unless -k is given |
+| B63d | `cut -d, -f1,3 /home/user/app/a.csv` | `lines "/home/user/app/a.csv" \|> split "," names: ["f1", "f2", "f3"] \|> select cells.f1 cells.f3` | corrected automatically: cut with a delimiter of one character and a list of columns is split and select; characters, bytes and open ranges run as the program |
+
+## Text
+
+| Rule | Bash | Nurt | Result |
+|---|---|---|---|
+| B17b | `cat /home/user/app/a.log \| sed -n '2,4p'` | `lines "/home/user/app/a.log" \|> filter no >= 2 and no <= 4` | corrected automatically: sed after a command that gives lines is a stage; s/a/b/g is replace, d and p with addresses are filters |
+| B16b | `cat /home/user/app/a.log \| sed 's/foo/bar/g'` | `lines "/home/user/app/a.log" \|> replace /foo/ "bar"` | corrected automatically: without g sed replaces the first match of every line, so the pattern is anchored to the first match of a line |
+| B63e | `cat /home/user/app/a.txt \| tr -d '\r'` | `lines "/home/user/app/a.txt" \|> replace /[\r]/ ""` | corrected automatically: tr after a command that gives lines is a stage: -d, -s and single characters are replace |
+| B63f | `cat /home/user/app/a.txt \| tr a-z A-Z` | `lines "/home/user/app/a.txt" \|> select text: upper(text)` | corrected automatically: tr a-z A-Z and tr [:lower:] [:upper:] are upper(text), and the reverse is lower(text); upper and lower also change letters outside a-z |
+
+## Files
+
+| Rule | Bash | Nurt | Result |
+|---|---|---|---|
+| B14b | `find /home/user/app -type f -empty` | `find "/home/user/app" type: file \|> filter size == 0b` | corrected automatically: -empty is translated for files only |
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

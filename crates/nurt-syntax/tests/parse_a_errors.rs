@@ -6,7 +6,7 @@
 // Responsibility:   Errors of the variant A parser: code, position, problem and ready corrections.
 // Dependencies:     nurt_contracts, parse_a_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of the variant A parser: code, position, problem and ready
@@ -87,6 +87,34 @@ fn rejects_keywords_where_a_command_or_a_name_must_stand() {
     assert_syntax("\"abc\"", "expected_statement", 1, 1);
     assert_syntax("git. status", "unexpected_token", 1, 6);
     assert_syntax("git.in", "unexpected_token", 1, 5);
+}
+
+#[test]
+fn a_value_that_is_the_whole_line_comes_with_the_evaluate_fix() {
+    for (text, fix) in [
+        ("5", "evaluate 5"),
+        ("\"abc\"", "evaluate \"abc\""),
+        ("10mb", "evaluate 10mb"),
+        ("true", "evaluate true"),
+        ("null  # nothing", "evaluate null  # nothing"),
+        ("find \"/a\"\n3000", "find \"/a\"\nevaluate 3000"),
+    ] {
+        let error = assert_syntax(
+            text,
+            "expected_statement",
+            if text.starts_with("find") { 2 } else { 1 },
+            1,
+        );
+        assert_eq!(error.fix, [fix], "{text:?}");
+    }
+}
+
+#[test]
+fn a_value_that_starts_a_longer_line_has_no_fix() {
+    for text in ["5 foo", "\"abc\" |> count", "3000 + 1"] {
+        let error = assert_syntax(text, "expected_statement", 1, 1);
+        assert!(error.fix.is_empty(), "{text:?}");
+    }
 }
 
 #[test]

@@ -314,6 +314,23 @@
           ],
           "format": "uint64",
           "minimum": 0
+        },
+        "exit": {
+          "description": "Exit code of the process `nurt` that the program asked for with\n`exit N`; absent when the program did not end with `exit`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "trace": {
+          "description": "Lines of the trace of the execution, in the order of the execution;\npresent only when the call gave `trace` or the program holds a block\n`with trace: true`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -3032,6 +3049,16 @@
           "description": "The free space of the volume of a target falls below the threshold\n`space.warn_below` after the write; `path` names the first target on\nthe volume and `detail` the numbers.",
           "type": "string",
           "const": "low_space"
+        },
+        {
+          "description": "An administration command ran the program of the system because the\nnative interface (system call, netlink or D-Bus) is not available on\nthis system; `path` names the target and `detail` is\n`fallback: program` with the reason.",
+          "type": "string",
+          "const": "native_fallback"
+        },
+        {
+          "description": "A run used a shell: the parameter `shell`, or a call of `bash -c`,\n`sh -c`, `pwsh -Command` or `cmd /C`. The form is kept for\ncompatibility; `detail` names the program of Nurt that replaces it\nwhen the translation of the line has one.",
+          "type": "string",
+          "const": "deprecated_shell"
         }
       ]
     },
@@ -3602,6 +3629,11 @@
           "description": "The action is not allowed in the current state of the job, for\nexample resuming a job that is not suspended.",
           "type": "string",
           "const": "E_JOB_STATE"
+        },
+        {
+          "description": "A program needs a terminal or an answer that the call did not give: a\nknown interactive program run without a terminal, or the question of a\nprogram on a captured terminal that no `answers` entry matches. `fix`\nholds the non-interactive form of the command or the call with the\nanswer.",
+          "type": "string",
+          "const": "E_INTERACTIVE"
         },
         {
           "description": "The test framework of the project was not recognised.",

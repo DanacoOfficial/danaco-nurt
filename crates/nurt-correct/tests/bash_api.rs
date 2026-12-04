@@ -6,7 +6,7 @@
 // Responsibility:   Interface of the bash translation: detection, the POSIX lexer, script mode, assumptions and the translation table as data.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface of the bash translation: detection, the POSIX lexer, script
@@ -36,7 +36,7 @@ fn detection_separates_habits_from_nurt_programs() {
     assert!(detect("awk '{print $1}' /a"));
     assert!(!detect("find \"/a\" glob: \"*.go\""));
     assert!(!detect("cat /a/b"));
-    assert!(!detect("make && make install"));
+    assert!(detect("make && make install"));
     assert!(!detect("echo 'unterminated"));
 }
 
@@ -63,13 +63,13 @@ fn lexer_reports_operators_redirections_and_here_documents() {
 #[test]
 fn live_translation_ignores_nurt_programs_and_hides_errors() {
     assert!(translate("remove \"/srv/app/build\"").is_none());
-    assert!(translate("for ((i = 0; i < 3; i++)); do rm /srv/a; done").is_none());
+    assert!(translate("usermod -aG docker,wheel deploy").is_none());
     let error = translate_with(
-        "for ((i = 0; i < 3; i++)); do rm /srv/a; done",
+        "usermod -aG docker,wheel deploy",
         &TranslateContext::default(),
     )
     .expect("a bash habit")
-    .expect_err("an arithmetic loop is never translated");
+    .expect_err("two groups at once have no translation");
     assert_eq!(error.code(), ErrorCode::Uncorrectable);
 }
 
@@ -180,21 +180,17 @@ fn script_mode_applies_probable_translations_with_alternatives() {
 }
 
 #[test]
-fn working_directory_is_offered_from_base_and_never_chosen() {
+fn a_program_runs_where_the_call_runs() {
     let context = TranslateContext {
         base: Some("/srv/app"),
         lets: &[],
         functions: &[],
         mode: Mode::Script,
     };
-    let error = translate_with("go build ./...", &context)
+    let translation = translate_with("go build ./...", &context)
         .expect("a script")
-        .expect_err("no working directory");
-    assert_eq!(error.code(), ErrorCode::Uncorrectable);
-    assert_eq!(
-        error.data().fix,
-        vec!["run [\"go\", \"build\", \"./...\"] cwd: \"/srv/app\"".to_owned()]
-    );
+        .expect("a translation");
+    assert_eq!(translation.text(), "run [\"go\", \"build\", \"./...\"]");
 }
 
 #[test]
@@ -350,8 +346,14 @@ fn flags_and_operands_outside_the_entry_are_uncorrectable() {
         ("rm *.tmp", "E_PATH_RELATIVE"),
         ("tail -n +5 /srv/a.txt", "E_UNCORRECTABLE"),
         ("tail -n 5 /srv/a.txt", "read \"/srv/a.txt\" last: 5"),
-        ("rm -f /srv/{a,b}.tmp", "E_UNCORRECTABLE"),
-        ("rm -f /srv/a{1..3}.tmp", "E_UNCORRECTABLE"),
+        (
+            "rm -f /srv/{a,b}.tmp",
+            "remove \"/srv/a.tmp\" \"/srv/b.tmp\"",
+        ),
+        (
+            "rm -f /srv/a{1..3}.tmp",
+            "remove \"/srv/a1.tmp\" \"/srv/a2.tmp\" \"/srv/a3.tmp\"",
+        ),
         ("rm -f '/srv/{a,b}.tmp'", "remove \"/srv/{a,b}.tmp\""),
         ("curl -H 'X' https://a.example.com/x", "E_UNCORRECTABLE"),
         ("service nginx > /dev/null", "E_UNCORRECTABLE"),
@@ -415,6 +417,41 @@ fn text_without_a_file_is_evaluated_and_unsupported_formats_are_uncorrectable() 
         ("printf '%d' 5 > /srv/a.txt", "E_UNCORRECTABLE"),
         ("printf 'a' b > /srv/a.txt", "E_UNCORRECTABLE"),
     ]);
+}
+
+#[test]
+fn du_without_summary_lists_the_sizes_of_the_subdirectories() {
+    let text = |input: &str| {
+        translate_with(input, &SCRIPT)
+            .expect("a bash habit")
+            .expect("a translation")
+            .text()
+    };
+    assert_eq!(
+        text("du -h /srv/app"),
+        "list \"/srv/app\" depth: 1 type: directory view: sizes"
+    );
+    assert_eq!(
+        text("du /srv/app"),
+        "list \"/srv/app\" depth: 1 type: directory view: sizes"
+    );
+    assert_eq!(
+        text("du -sh /srv/app"),
+        "find \"/srv/app\"\n|> summarize size"
+    );
+}
+
+#[test]
+fn df_with_a_path_is_disks_of_that_path() {
+    let text = |input: &str| {
+        translate_with(input, &SCRIPT)
+            .expect("a bash habit")
+            .expect("a translation")
+            .text()
+    };
+    assert_eq!(text("df -h"), "disks");
+    assert_eq!(text("df -h /home/user"), "disks \"/home/user\"");
+    assert_eq!(text("df /srv/app"), "disks \"/srv/app\"");
 }
 
 #[test]
@@ -518,7 +555,7 @@ fn substitutions_of_several_or_changing_commands_are_uncorrectable() {
 #[test]
 fn entries_reach_commands_through_xargs_tee_and_at() {
     assert_reactions(&[
-        ("find /srv -name '*.tmp' | xargs -n 1 rm", "E_UNCORRECTABLE"),
+        ("find /srv -name '*.tmp' | xargs -n 1 rm", "E_AMBIGUOUS"),
         ("find /srv -name '*.tmp' | xargs mv", "E_UNCORRECTABLE"),
         ("cat /srv/a.txt | xargs rm -f", "E_UNCORRECTABLE"),
         ("find /srv -name '*.tmp' | xargs", "E_UNCORRECTABLE"),
@@ -577,6 +614,7 @@ fn find_predicates_outside_the_table_are_uncorrectable() {
         ("find /srv -name", "E_UNCORRECTABLE"),
         ("find /srv -exec rm {}", "E_UNCORRECTABLE"),
         ("find /srv -exec rm \\;", "E_UNCORRECTABLE"),
+        ("find /srv -exec cp {} /backup \\;", "E_UNCORRECTABLE"),
         ("find /srv -name 'a/b'", "E_UNCORRECTABLE"),
         ("find /srv -type q", "E_UNCORRECTABLE"),
         (

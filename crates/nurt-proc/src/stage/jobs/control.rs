@@ -6,7 +6,7 @@
 // Responsibility:   The `stop`, `suspend` and `resume` commands on job records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `stop`, `suspend` and `resume` commands on job records.
@@ -18,7 +18,7 @@
 use std::str::FromStr;
 use std::time::Duration;
 
-use nurt_contracts::error::{Error, ErrorCode, Result};
+use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::journal::MutationTx;
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus, Job, JobState, Signal};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
@@ -26,11 +26,12 @@ use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
     StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,
 };
-use nurt_contracts::value::{Record, RecordKind};
+use nurt_contracts::value::{Record, RecordKind, Value};
 
 use super::args::{duration, input_jobs, word};
 use crate::iface::Components;
-use crate::jobs::{Action, JobStore, check_action};
+use crate::jobs::{Action, JobStore, check_action, is_live};
+use crate::signals::SignalSpec;
 
 /// Time between the termination request and killing, by default.
 pub(super) const DEFAULT_GRACE: Duration = Duration::from_secs(5);
@@ -88,15 +89,57 @@ impl Control {
         Self { kind, components }
     }
 
-    pub(super) fn signal(args: &BoundArgs) -> Result<Signal> {
-        let name = word(args, "signal")?.unwrap_or("terminate");
-        Signal::from_str(name).map_err(|_| {
-            Error::new(
-                ErrorCode::InvalidValue,
-                "`stop` accepts `terminate`, `kill`, `interrupt` or `hangup` for `signal`",
-            )
-            .with_found(name)
-        })
+    /// Signal that `stop` sends first: `terminate` without the argument; a
+    /// name or a number of the system otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_TYPE` for a value that is no name or number and with
+    /// `E_INVALID_VALUE` for a signal the system does not have.
+    pub(super) fn signal(args: &BoundArgs) -> Result<StopSignal> {
+        let spec = match args.value("signal") {
+            None | Some(Value::Null) => return Ok(StopSignal::Standard(Signal::Terminate)),
+            Some(Value::Int(number)) => SignalSpec::parse(&number.to_string())?,
+            Some(_) => {
+                let name = word(args, "signal")?.unwrap_or("terminate");
+                match Signal::from_str(name) {
+                    Ok(
+                        signal @ (Signal::Terminate
+                        | Signal::Kill
+                        | Signal::Interrupt
+                        | Signal::Hangup),
+                    ) => return Ok(StopSignal::Standard(signal)),
+                    _ => SignalSpec::parse(name)?,
+                }
+            }
+        };
+        Ok(StopSignal::of(spec))
+    }
+}
+
+/// Signal that `stop` sends first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum StopSignal {
+    /// `terminate`, `kill`, `interrupt` or `hangup`: the signals that end a
+    /// process by default and that Windows maps to the end of the process.
+    Standard(Signal),
+    /// Any other signal. The program may handle it and go on, so `stop` waits
+    /// for `grace` and then kills it.
+    Other(SignalSpec),
+}
+
+impl StopSignal {
+    fn of(spec: SignalSpec) -> Self {
+        let standard = [
+            ("TERM", Signal::Terminate),
+            ("KILL", Signal::Kill),
+            ("INT", Signal::Interrupt),
+            ("HUP", Signal::Hangup),
+        ];
+        standard
+            .iter()
+            .find(|(name, _)| spec.is_named(name))
+            .map_or(Self::Other(spec), |(_, signal)| Self::Standard(*signal))
     }
 }
 
@@ -173,7 +216,7 @@ impl EffectStage for Control {
         for id in &ids {
             let before = store.get(id)?.record.state;
             let acted = match self.kind {
-                Kind::Stop => store.stop(id, signal, grace),
+                Kind::Stop => stop_job(ctx, &store, id, signal, grace),
                 Kind::Suspend => store.suspend(id),
                 Kind::Resume => store.resume(id),
             };
@@ -194,6 +237,48 @@ impl EffectStage for Control {
         Ok(outcome)
     }
 }
+
+/// Stops job `id`. The signals that end a process go through the supervisor
+/// of the job; any other signal is sent first, and the job that still runs
+/// after `grace` is killed.
+fn stop_job(
+    ctx: &ExecCtx,
+    store: &JobStore<'_>,
+    id: &str,
+    signal: StopSignal,
+    grace: Duration,
+) -> Result<Job> {
+    let spec = match signal {
+        StopSignal::Standard(signal) => return store.stop(id, signal, grace),
+        StopSignal::Other(spec) => spec,
+    };
+    store.signal(id, spec)?;
+    let deadline = ctx.clock().monotonic().saturating_add(grace);
+    loop {
+        let file = store.get(id)?;
+        if !is_live(file.record.state) {
+            return Ok(store.record(&file));
+        }
+        if file.record.state == JobState::Suspended && !spec.is_named("STOP") {
+            store.resume(id).ok();
+        }
+        let now = ctx.clock().monotonic();
+        if now >= deadline {
+            break;
+        }
+        ctx.sleep(JOB_POLL.min(deadline.saturating_sub(now)))?;
+    }
+    match store.stop(id, Signal::Kill, Duration::ZERO) {
+        Err(error) if error.code() == ErrorCode::JobState => {
+            let file = store.get(id)?;
+            Ok(store.record(&file))
+        }
+        other => other,
+    }
+}
+
+/// Interval between two readings of the state of a job that is ending.
+const JOB_POLL: Duration = Duration::from_millis(20);
 
 /// Change of the state of a job, which counts the job as a target of the
 /// command in the report.
@@ -232,7 +317,7 @@ mod tests {
 
     use super::*;
 
-    fn signal_of(name: Option<&str>) -> Result<Signal> {
+    fn signal_of(name: Option<&str>) -> Result<StopSignal> {
         let mut args = BoundArgs::new("stop");
         if let Some(name) = name {
             args.insert(
@@ -246,12 +331,41 @@ mod tests {
 
     #[test]
     fn the_signal_defaults_to_terminate_and_must_have_a_known_name() {
-        assert_eq!(signal_of(None).unwrap(), Signal::Terminate);
-        assert_eq!(signal_of(Some("kill")).unwrap(), Signal::Kill);
-        assert_eq!(signal_of(Some("interrupt")).unwrap(), Signal::Interrupt);
-        assert_eq!(signal_of(Some("hangup")).unwrap(), Signal::Hangup);
+        let standard = |signal| StopSignal::Standard(signal);
+        assert_eq!(signal_of(None).unwrap(), standard(Signal::Terminate));
+        assert_eq!(signal_of(Some("kill")).unwrap(), standard(Signal::Kill));
+        assert_eq!(
+            signal_of(Some("interrupt")).unwrap(),
+            standard(Signal::Interrupt)
+        );
+        assert_eq!(signal_of(Some("hangup")).unwrap(), standard(Signal::Hangup));
+        assert_eq!(
+            signal_of(Some("term")).unwrap(),
+            standard(Signal::Terminate)
+        );
+        assert_eq!(
+            signal_of(Some("SIGINT")).unwrap(),
+            standard(Signal::Interrupt)
+        );
         let error = signal_of(Some("bogus")).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
+    }
+
+    #[test]
+    fn any_other_signal_of_the_system_is_accepted_by_name_or_number() {
+        let usr1 = SignalSpec::parse("USR1").unwrap();
+        assert_eq!(signal_of(Some("usr1")).unwrap(), StopSignal::Other(usr1));
+        assert_eq!(signal_of(Some("SIGUSR1")).unwrap(), StopSignal::Other(usr1));
+        assert_eq!(
+            signal_of(Some("quit")).unwrap(),
+            StopSignal::Other(SignalSpec::parse("QUIT").unwrap())
+        );
+        let mut args = BoundArgs::new("stop");
+        args.insert("signal", ArgValue::Value(Value::Int(9)), false);
+        assert_eq!(
+            Control::signal(&args).unwrap(),
+            StopSignal::Standard(Signal::Kill)
+        );
     }
 
     #[test]

@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents sysctl.set. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sysctl.set
@@ -25,7 +25,7 @@ sysctl.set <key> <value> [name: value]...
 
 ## Description
 
-`sysctl.set` sets a kernel parameter with `sysctl -w` on Linux and macOS. The current value is read with `sysctl -n` and recorded; a parameter that already has the value is `unchanged`. With `persistent: true` on Linux the line `key = value` is written to `/etc/sysctl.d/90-nurt.conf` through the journal.
+`sysctl.set` sets a kernel parameter: on Linux through the file of the parameter below `/proc/sys`, and with `sysctl -w` on macOS and when `/proc/sys` is not available (the report then carries the note `native_fallback` with `fallback: program`). The current value is read the same way (`sysctl -n` on the fallback path) and recorded; a parameter that already has the value is `unchanged`. With `persistent: true` on Linux the line `key = value` is written to `/etc/sysctl.d/90-nurt.conf` through the journal.
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
@@ -55,7 +55,7 @@ Rights: the command accepts `privilege`; write `privilege: elevated` when the ac
 | Implementation | `system_program` |
 | Reversibility conditions | Undo sets the recorded value; the file is restored by the journal. |
 | Operating systems | `linux`, `macos` |
-| External use | `system_program`: `sysctl`; Parameters are read and set with sysctl. |
+| External use | `system_program`: `sysctl`; On Linux parameters are read and set through the files below /proc/sys, with sysctl as the fallback; macOS uses sysctl. |
 
 ## Examples
 

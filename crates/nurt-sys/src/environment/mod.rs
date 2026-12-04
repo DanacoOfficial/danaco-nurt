@@ -6,7 +6,7 @@
 // Responsibility:   Environment variables: the `environment` command.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environment variables: the `environment` command.
@@ -20,10 +20,12 @@
 //! the invalid bytes replaced by U+FFFD and one `encoding_changed` note per
 //! variable.
 //!
-//! Persistent variables are changed by writing the registry value, for
-//! example `write "registry:/HKCU/Environment/NAME" "value" type: string`; on
-//! Linux and macOS by editing profile files with `write` or `replace`.
+//! Persistent variables are changed by `environment.set` and
+//! `environment.unset` ([`EnvironmentChange`]): a registry value on Windows,
+//! a line of a profile file or of `/etc/environment` on Linux and of
+//! `~/.zshenv` on macOS, through the journal, so `undo` restores them.
 
+mod change;
 #[cfg(any(windows, test))]
 mod persistent;
 #[cfg(test)]
@@ -43,6 +45,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, Value};
 use regex::{Regex, RegexBuilder};
 
+pub use self::change::EnvironmentChange;
 use crate::registry::broadcast::{MACHINE_ENVIRONMENT, USER_ENVIRONMENT};
 
 /// Name of the command.
@@ -176,8 +179,8 @@ fn require_os(scope: EnvironmentScope, os: Os) -> Result<()> {
     Err(Error::new(
         ErrorCode::OsOnly,
         format!(
-            "scope `{scope}` exists only on windows; persistent variables on this system are \
-             set in profile files, changed with `write` or `replace`"
+            "scope `{scope}` is read on windows only; persistent variables on this system are \
+             set in profile files with `environment.set`"
         ),
     )
     .with_fix("environment scope: process")

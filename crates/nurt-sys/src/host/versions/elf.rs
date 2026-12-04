@@ -6,7 +6,7 @@
 // Responsibility:   Package metadata note of ELF files.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Package metadata note of ELF files.
@@ -121,26 +121,26 @@ fn note_version(section: &[u8], big: bool) -> Option<String> {
     } else {
         Bytes::little(section)
     };
-    let mut at = 0;
-    while at + 12 <= section.len() {
+    let mut at: usize = 0;
+    while at.checked_add(12).is_some_and(|end| end <= section.len()) {
         let name_size = notes.index32(at)?;
         let desc_size = notes.index32(at + 4)?;
         let kind = notes.u32(at + 8)?;
-        let name_at = at + 12;
-        let desc_at = name_at + align4(name_size);
+        let name_at = at.checked_add(12)?;
+        let desc_at = name_at.checked_add(align4(name_size))?;
         if kind == NOTE_TYPE && notes.slice(name_at, name_size)? == NOTE_NAME {
             let desc = notes.slice(desc_at, desc_size)?;
             let text = std::str::from_utf8(desc).ok()?.trim_end_matches('\0');
             let metadata: PackageMetadata = serde_json::from_str(text).ok()?;
             return metadata.version.filter(|version| !version.is_empty());
         }
-        at = desc_at + align4(desc_size);
+        at = desc_at.checked_add(align4(desc_size))?;
     }
     None
 }
 
 const fn align4(size: usize) -> usize {
-    (size + 3) & !3
+    size.saturating_add(3) & !3
 }
 
 #[cfg(test)]
@@ -212,6 +212,17 @@ mod tests {
         let mut file = elf_with_notes(&note(b"GNU\0", 3, &[0; 20]));
         file[0x28..0x30].copy_from_slice(&(u64::MAX - 16).to_le_bytes());
         assert_eq!(package_version(&file), None);
+    }
+
+    #[test]
+    fn host_versions_elf_note_sizes_at_the_end_of_the_address_space() {
+        let mut oversized = Vec::new();
+        oversized.extend_from_slice(&u32::MAX.to_le_bytes());
+        oversized.extend_from_slice(&u32::MAX.to_le_bytes());
+        oversized.extend_from_slice(&0_u32.to_le_bytes());
+        oversized.extend_from_slice(&[0; 16]);
+        assert_eq!(note_version(&oversized, false), None);
+        assert_eq!(align4(usize::MAX), usize::MAX & !3);
     }
 }
 

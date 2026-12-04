@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/event.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -15,6 +15,7 @@ import (
 	"context"
 	"encoding/json"
 	"iter"
+	"strings"
 	"sync"
 )
 
@@ -28,11 +29,11 @@ type Event struct {
 	Type string `json:"t"`
 	// Seq orders the events of one execution.
 	Seq uint64 `json:"seq"`
-	// Time is the time of the event: RFC 3339 text from nurt serve, or the
-	// decimal nanoseconds since the Unix epoch that libnurt reports.
+	// Time is the time of the event as RFC 3339 text; a numeric time is kept
+	// as its decimal digits.
 	Time string `json:"time,omitempty"`
 	// JobID identifies the background job the event belongs to, if any; it
-	// is the member id of the job events.
+	// is the member id of the events job.*, or the member job_id.
 	JobID string `json:"job_id,omitempty"`
 
 	// Raw is the complete event as JSON.
@@ -40,7 +41,7 @@ type Event struct {
 }
 
 // UnmarshalJSON decodes an event whose time is text or a number and whose
-// job identifier is the member id or job_id.
+// job identifier is the member job_id or, for the events job.*, the member id.
 func (ev *Event) UnmarshalJSON(data []byte) error {
 	var wire struct {
 		Type  string          `json:"t"`
@@ -53,7 +54,7 @@ func (ev *Event) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*ev = Event{Type: wire.Type, Seq: wire.Seq, Time: scalarText(wire.Time), JobID: scalarText(wire.JobID)}
-	if ev.JobID == "" {
+	if ev.JobID == "" && strings.HasPrefix(wire.Type, "job.") {
 		ev.JobID = scalarText(wire.ID)
 	}
 	return nil

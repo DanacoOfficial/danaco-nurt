@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the journal coverage table `tables/journal-coverage.toml`.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the journal coverage table `tables/journal-coverage.toml`: the
@@ -41,6 +41,11 @@ const GROUPS: &[&str] = &[
     "archive",
     "system",
     "administration",
+    "directory",
+    "defender",
+    "hyperv",
+    "iis",
+    "remote",
     "package",
     "network",
     "schedule",

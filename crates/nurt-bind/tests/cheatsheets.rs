@@ -6,7 +6,7 @@
 // Responsibility:   The cheat sheets for bash and PowerShell users, checked against the correction pipeline that `nurt <program>` runs.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -31,7 +31,7 @@ use std::fmt::Write as _;
 use std::fs;
 
 use bind_support::{catalog, workspace};
-use nurt_bind::{BindContext, bind, bind_with_correction};
+use nurt_bind::{BindContext, Programs, bind, bind_with_correction};
 use nurt_contracts::config::Config;
 use nurt_contracts::error::Error;
 use nurt_contracts::kinds::SyntaxVariant;
@@ -58,7 +58,11 @@ enum Actual {
     /// The habit runs as this canonical text.
     Corrected(String),
     /// The habit fails with this code and these ready programs.
-    Failed { code: String, programs: Vec<String> },
+    Failed {
+        code: String,
+        programs: Vec<String>,
+        message: String,
+    },
 }
 
 fn programs_of(error: &Error) -> Vec<String> {
@@ -75,10 +79,20 @@ fn programs_of(error: &Error) -> Vec<String> {
         .collect()
 }
 
+/// Programs of the system that the sheets assume. The list is fixed, so that
+/// a sheet reads the same on a machine that has other programs installed.
+const SHEET_PROGRAMS: [&str; 2] = ["make", "grep"];
+
 fn context(os: Os, base: &str) -> BindContext {
     BindContext::new(os)
         .with_base(base)
         .with_corr_rev(load_embedded().unwrap().corr_rev())
+        .with_programs(Programs::Named(
+            SHEET_PROGRAMS
+                .iter()
+                .map(|name| (*name).to_owned())
+                .collect(),
+        ))
 }
 
 fn run(habit: &str, os: Os, base: &str) -> Actual {
@@ -96,6 +110,7 @@ fn run(habit: &str, os: Os, base: &str) -> Actual {
         Err(error) => Actual::Failed {
             code: error.code().to_string(),
             programs: programs_of(&error),
+            message: error.data().message.clone(),
         },
     }
 }

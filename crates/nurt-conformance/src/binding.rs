@@ -6,7 +6,7 @@
 // Responsibility:   Binding cases `nurt-binding-cases/1`.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding cases `nurt-binding-cases/1`.
@@ -409,7 +409,7 @@ fn engine_description(raw: &mut Value) {
 /// Syntax tree `nurt-ast/1` without statements, the neutral value of the
 /// member `ast` of the result of `correct`.
 fn empty_tree() -> Value {
-    json!({"nurt": "1.1", "program": {"statements": []}})
+    json!({"nurt": nurt_contracts::ast::AST_VERSION, "program": {"statements": []}})
 }
 
 /// Value of a member that an expectation requires without naming a value:
@@ -567,13 +567,13 @@ mod tests {
             corrected.answer("correct", View::Object),
             Answer::Result(json!({
                 "ran": "count",
-                "ast": {"nurt": "1.1", "program": {"statements": []}}
+                "ast": {"nurt": "1.2", "program": {"statements": []}}
             }))
         );
         let uncorrected: BindingExpect = serde_json::from_value(json!({"outcome": "ok"})).unwrap();
         assert_eq!(
             uncorrected.answer("correct", View::Object),
-            Answer::Result(json!({"ast": {"nurt": "1.1", "program": {"statements": []}}}))
+            Answer::Result(json!({"ast": {"nurt": "1.2", "program": {"statements": []}}}))
         );
         let described: BindingExpect =
             serde_json::from_value(json!({"outcome": "ok", "fields": {"/value": "Danaco Nurt"}}))

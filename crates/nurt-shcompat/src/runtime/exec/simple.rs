@@ -1,0 +1,486 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-shcompat::runtime::exec::simple
+// Responsibility:   Execution of simple commands: assignments, functions, builtins and programs.
+// Dependencies:     builtins, expand, shell, sys
+// Author:           Danaco Official
+// Version:          0.1.7, 2026-12-04
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! Execution of simple commands: assignments, functions, builtins and programs.
+
+use std::collections::BTreeMap;
+use std::os::unix::process::CommandExt;
+use std::process::Command as Process;
+
+use crate::ast::{AssignValue, Assignment, Redirect, SimpleCommand};
+use crate::expand::{
+    assign_array, assign_element, assign_scalar, expand_array_elements, expand_word, expand_words,
+    quote_for_reuse,
+};
+use crate::flow::Flow;
+use crate::parser::parse_quoted_text;
+use crate::runtime::builtins;
+use crate::runtime::shell::Shell;
+use crate::runtime::sys::{self, Disposition, Fork};
+use crate::vars::Variable;
+
+/// The path that a shell searches when `PATH` is unset.
+const DEFAULT_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
+/// An assignment whose value is expanded.
+#[derive(Debug, Clone)]
+pub(crate) struct EvalAssign {
+    pub(crate) name: String,
+    pub(crate) index: Option<String>,
+    pub(crate) append: bool,
+    pub(crate) value: EvalValue,
+}
+
+/// The expanded value of an assignment.
+#[derive(Debug, Clone)]
+pub(crate) enum EvalValue {
+    Scalar(String),
+    Array(Vec<(Option<String>, String)>),
+}
+
+/// The result of the search for a program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Lookup {
+    /// The program is at this path.
+    Found(String),
+    /// No such program.
+    NotFound,
+    /// A file of that name exists but cannot be run.
+    NotExecutable(String),
+}
+
+enum FileClass {
+    Executable,
+    Plain,
+    Absent,
+}
+
+fn classify(path: &str) -> FileClass {
+    match std::fs::metadata(path) {
+        Ok(metadata) if metadata.is_file() => {
+            if sys::access(path, 1) {
+                FileClass::Executable
+            } else {
+                FileClass::Plain
+            }
+        }
+        Ok(_) | Err(_) => FileClass::Absent,
+    }
+}
+
+fn is_safe_for_trace(word: &str) -> bool {
+    !word.is_empty()
+        && word.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(
+                    c,
+                    '%' | '+' | ',' | '-' | '.' | '/' | ':' | '=' | '@' | '_' | '^' | '~'
+                )
+        })
+}
+
+fn trace_word(word: &str) -> String {
+    if word.is_empty() {
+        "''".to_owned()
+    } else if is_safe_for_trace(word) {
+        word.to_owned()
+    } else {
+        quote_for_reuse(word)
+    }
+}
+
+impl Shell {
+    /// Runs a simple command.
+    pub(crate) fn run_simple(&mut self, command: &SimpleCommand) -> Flow<i32> {
+        self.state.line = command.line;
+        self.last_substitution_status = None;
+        self.run_debug_trap()?;
+        let words = expand_words(self, &command.words)?;
+        if words.is_empty() {
+            let result = self.run_assignment_statement(command);
+            self.close_process_substitutions();
+            return result;
+        }
+        let mut assignments = Vec::with_capacity(command.assignments.len());
+        for assignment in &command.assignments {
+            assignments.push(self.evaluate_assignment(assignment)?);
+        }
+        self.trace_command(&words, &assignments);
+        let result = self.dispatch(&words, &assignments, &command.redirects, true);
+        self.close_process_substitutions();
+        if result.is_ok() {
+            self.state.last_argument = words.last().cloned().unwrap_or_default();
+        }
+        result
+    }
+
+    fn run_assignment_statement(&mut self, command: &SimpleCommand) -> Flow<i32> {
+        let mut undo = Vec::new();
+        if !command.redirects.is_empty() && !self.apply_redirects(&command.redirects, &mut undo)? {
+            self.restore_redirects(undo);
+            return Ok(1);
+        }
+        let mut status = 0;
+        for assignment in &command.assignments {
+            let evaluated = self.evaluate_assignment(assignment)?;
+            if self.state.options.xtrace {
+                self.trace_command(&[], std::slice::from_ref(&evaluated));
+            }
+            if !self.perform_assignment(&evaluated)? {
+                status = 1;
+                break;
+            }
+        }
+        self.restore_redirects(undo);
+        if status == 0 {
+            status = self.last_substitution_status.unwrap_or(0);
+        }
+        Ok(status)
+    }
+
+    /// Expands the value of an assignment.
+    pub(crate) fn evaluate_assignment(&mut self, assignment: &Assignment) -> Flow<EvalAssign> {
+        let index = match &assignment.index {
+            Some(word) => Some(expand_word(self, word)?),
+            None => None,
+        };
+        let value = match &assignment.value {
+            AssignValue::Scalar(word) => EvalValue::Scalar(expand_word(self, word)?),
+            AssignValue::Array(elements) => {
+                EvalValue::Array(expand_array_elements(self, elements)?)
+            }
+        };
+        Ok(EvalAssign {
+            name: assignment.name.clone(),
+            index,
+            append: assignment.append,
+            value,
+        })
+    }
+
+    /// Stores an expanded assignment; returns `false` after an error message.
+    pub(crate) fn perform_assignment(&mut self, assignment: &EvalAssign) -> Flow<bool> {
+        match (&assignment.value, &assignment.index) {
+            (EvalValue::Scalar(value), None) => {
+                assign_scalar(self, &assignment.name, value.clone(), assignment.append)
+            }
+            (EvalValue::Scalar(value), Some(index)) => assign_element(
+                self,
+                &assignment.name,
+                index,
+                value.clone(),
+                assignment.append,
+            ),
+            (EvalValue::Array(pairs), _) => {
+                assign_array(self, &assignment.name, pairs.clone(), assignment.append)
+            }
+        }
+    }
+
+    fn trace_command(&mut self, words: &[String], assignments: &[EvalAssign]) {
+        if !self.state.options.xtrace {
+            return;
+        }
+        let ps4 = self
+            .state
+            .vars
+            .get_scalar("PS4")
+            .unwrap_or_else(|| "+ ".to_owned());
+        self.state.options.xtrace = false;
+        let expanded = match parse_quoted_text(&ps4, self.state.dialect) {
+            Ok(word) => expand_word(self, &word).unwrap_or(ps4),
+            Err(_) => ps4,
+        };
+        self.state.options.xtrace = true;
+        let mut prefix = String::new();
+        if let Some(first) = expanded.chars().next() {
+            for _ in 0..=self.indirection {
+                prefix.push(first);
+            }
+            prefix.push_str(&expanded[first.len_utf8()..]);
+        }
+        let mut parts: Vec<String> = assignments
+            .iter()
+            .map(|assignment| match &assignment.value {
+                EvalValue::Scalar(value) => format!("{}={}", assignment.name, trace_word(value)),
+                EvalValue::Array(_) => format!("{}=(...)", assignment.name),
+            })
+            .collect();
+        parts.extend(words.iter().map(|word| trace_word(word)));
+        self.err_text(&format!("{prefix}{}\n", parts.join(" ")));
+    }
+
+    fn apply_temporary_assignments(
+        &mut self,
+        assignments: &[EvalAssign],
+    ) -> Flow<Vec<(String, Option<Variable>)>> {
+        let mut saved = Vec::new();
+        for assignment in assignments {
+            saved.push((
+                assignment.name.clone(),
+                self.state.vars.snapshot(&assignment.name),
+            ));
+            if self.perform_assignment(assignment)? {
+                self.state.vars.attributes_mut(&assignment.name).exported = true;
+            }
+        }
+        Ok(saved)
+    }
+
+    fn restore_temporary_assignments(&mut self, saved: Vec<(String, Option<Variable>)>) {
+        for (name, variable) in saved.into_iter().rev() {
+            self.state.vars.restore(&name, variable);
+        }
+    }
+
+    /// Runs the command that `words` name: a function, a builtin or a program.
+    ///
+    /// With `allow_function` unset, functions are not considered, as for
+    /// `command`.
+    pub(crate) fn dispatch(
+        &mut self,
+        words: &[String],
+        assignments: &[EvalAssign],
+        redirects: &[Redirect],
+        allow_function: bool,
+    ) -> Flow<i32> {
+        let name = words[0].as_str();
+        let function = if allow_function {
+            self.functions.get(name).cloned()
+        } else {
+            None
+        };
+        let builtin = if function.is_none() && !self.disabled_builtins.contains(name) {
+            builtins::lookup(name, self.state.dialect)
+        } else {
+            None
+        };
+        if function.is_none() && builtin.is_none() {
+            return self.run_external(words, assignments, redirects);
+        }
+        let mut undo = Vec::new();
+        if !self.apply_redirects(redirects, &mut undo)? {
+            self.restore_redirects(undo);
+            return Ok(1);
+        }
+        let special = builtin.as_ref().is_some_and(|b| b.special);
+        let persist = special && self.state.options.posix;
+        let saved = self.apply_temporary_assignments(assignments);
+        let saved = match saved {
+            Ok(saved) => saved,
+            Err(interrupt) => {
+                self.restore_redirects(undo);
+                return Err(interrupt);
+            }
+        };
+        let result = if let Some(body) = &function {
+            self.call_function(name, body, words[1..].to_vec())
+        } else if let Some(found) = &builtin {
+            (found.run)(self, name, &words[1..])
+        } else {
+            Ok(127)
+        };
+        if !persist {
+            self.restore_temporary_assignments(saved);
+        }
+        let permanent = name == "exec" && words.len() == 1 && builtin.is_some();
+        if permanent {
+            self.keep_redirects(undo);
+        } else {
+            self.restore_redirects(undo);
+        }
+        result
+    }
+
+    /// Searches the program `name` in `PATH`.
+    pub(crate) fn find_command(&mut self, name: &str, use_hash: bool) -> Lookup {
+        if name.contains('/') {
+            return match classify(name) {
+                FileClass::Executable => Lookup::Found(name.to_owned()),
+                FileClass::Plain => Lookup::NotExecutable(name.to_owned()),
+                FileClass::Absent => {
+                    if std::path::Path::new(name).exists() {
+                        Lookup::NotExecutable(name.to_owned())
+                    } else {
+                        Lookup::NotFound
+                    }
+                }
+            };
+        }
+        if use_hash && let Some(path) = self.hashed.get(name).cloned() {
+            if matches!(classify(&path), FileClass::Executable) {
+                return Lookup::Found(path);
+            }
+            self.hashed.remove(name);
+        }
+        let search = self
+            .state
+            .vars
+            .get_scalar("PATH")
+            .unwrap_or_else(|| DEFAULT_PATH.to_owned());
+        let mut denied = None;
+        for directory in search.split(':') {
+            let directory = if directory.is_empty() { "." } else { directory };
+            let candidate = format!("{directory}/{name}");
+            match classify(&candidate) {
+                FileClass::Executable => {
+                    if self.state.options.hashall {
+                        self.hashed.insert(name.to_owned(), candidate.clone());
+                    }
+                    return Lookup::Found(candidate);
+                }
+                FileClass::Plain => denied = Some(candidate),
+                FileClass::Absent => {}
+            }
+        }
+        match denied {
+            Some(path) => Lookup::NotExecutable(path),
+            None => Lookup::NotFound,
+        }
+    }
+
+    fn run_external(
+        &mut self,
+        words: &[String],
+        assignments: &[EvalAssign],
+        redirects: &[Redirect],
+    ) -> Flow<i32> {
+        let name = words[0].as_str();
+        let path = match self.find_command(name, true) {
+            Lookup::Found(path) => path,
+            Lookup::NotFound => {
+                self.error(&format!("{name}: command not found"));
+                return Ok(127);
+            }
+            Lookup::NotExecutable(path) => {
+                if std::path::Path::new(&path).is_dir() {
+                    self.error(&format!("{path}: Is a directory"));
+                } else {
+                    self.error(&format!("{path}: Permission denied"));
+                }
+                return Ok(126);
+            }
+        };
+        let mut environment: BTreeMap<String, String> =
+            self.state.vars.exported().into_iter().collect();
+        for assignment in assignments {
+            if let EvalValue::Scalar(value) = &assignment.value
+                && assignment.index.is_none()
+            {
+                environment.insert(assignment.name.clone(), value.clone());
+            }
+        }
+        for function in &self.exported_functions {
+            if let Some(source) = self.function_sources.get(function) {
+                environment.insert(format!("BASH_FUNC_{function}%%"), format!("() {source}"));
+            }
+        }
+        match sys::fork() {
+            Ok(Fork::Child) => {
+                let mut undo = Vec::new();
+                match self.apply_redirects(redirects, &mut undo) {
+                    Ok(true) => self.keep_redirects(undo),
+                    Ok(false) | Err(_) => sys::exit_now(1),
+                }
+                if self.state.options.monitor {
+                    let _ = sys::setpgid(0, 0);
+                }
+                if self.state.options.interactive {
+                    for signal in [
+                        libc::SIGINT,
+                        libc::SIGQUIT,
+                        libc::SIGTSTP,
+                        libc::SIGTTIN,
+                        libc::SIGTTOU,
+                    ] {
+                        let ignored_by_trap = self
+                            .traps
+                            .get(&crate::runtime::shell::TrapKey::Signal(signal))
+                            .is_some_and(String::is_empty);
+                        if !ignored_by_trap {
+                            let _ = sys::set_signal(signal, Disposition::Default);
+                        }
+                    }
+                }
+                let _ = sys::set_signal(libc::SIGPIPE, Disposition::Default);
+                let error = Process::new(&path)
+                    .arg0(name)
+                    .args(&words[1..])
+                    .env_clear()
+                    .envs(&environment)
+                    .exec();
+                let status = self.exec_failure(&path, &error, &words[1..]);
+                sys::exit_now(status)
+            }
+            Ok(Fork::Parent(pid)) => {
+                if self.state.options.monitor {
+                    let _ = sys::setpgid(pid, pid);
+                    self.give_terminal(pid);
+                    let text = words.join(" ");
+                    let waited = self.wait_foreground_job(pid, &[pid], &text);
+                    self.reclaim_terminal();
+                    Ok(waited?.first().copied().unwrap_or(0))
+                } else {
+                    self.wait_foreground(pid)
+                }
+            }
+            Err(error) => {
+                self.error(&format!("fork: {error}"));
+                Ok(126)
+            }
+        }
+    }
+
+    /// Handles the failure of `exec` in a forked child and returns the status
+    /// with which the child ends.
+    fn exec_failure(&mut self, path: &str, error: &std::io::Error, args: &[String]) -> i32 {
+        if error.raw_os_error() == Some(libc::ENOEXEC)
+            && let Ok(bytes) = std::fs::read(path)
+        {
+            let head = &bytes[..bytes.len().min(256)];
+            if !head.contains(&0) {
+                let text = String::from_utf8_lossy(&bytes).into_owned();
+                self.enter_subshell();
+                self.state.positional = args.to_vec();
+                self.state.arg0 = path.to_owned();
+                self.source_names = vec![path.to_owned()];
+                let result = self.run_script_text(&text, true);
+                let status = self.interrupt_status(result);
+                return self.run_exit_trap().unwrap_or(status);
+            }
+        }
+        let message = super::redirect::os_message(error);
+        self.error(&format!("{path}: {message}"));
+        if error.kind() == std::io::ErrorKind::NotFound {
+            127
+        } else {
+            126
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_safe_for_trace, trace_word};
+
+    #[test]
+    fn quotes_trace_words_only_when_needed() {
+        assert_eq!(trace_word("ls"), "ls");
+        assert_eq!(trace_word("a b"), "'a b'");
+        assert_eq!(trace_word(""), "''");
+        assert!(is_safe_for_trace("/usr/bin/x-1.2"));
+        assert!(!is_safe_for_trace("a;b"));
+    }
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

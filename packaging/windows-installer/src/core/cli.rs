@@ -6,7 +6,7 @@
 // Responsibility:   Command line of the setup program: parsing of the arguments of the silent mode and of the internal switches.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command line of the setup program.
@@ -48,6 +48,10 @@ pub(crate) struct Cli {
     pub(crate) terminal_default: bool,
     /// Tab completion in PowerShell.
     pub(crate) completions: bool,
+    /// No interpreter names, no `ComSpec` and no file types.
+    pub(crate) no_interpreters: bool,
+    /// Replaces `cmd.exe` through Image File Execution Options (all users).
+    pub(crate) replace_cmd: bool,
     /// No first configuration.
     pub(crate) no_config: bool,
     /// Removes the configuration of the user when undoing.
@@ -88,6 +92,8 @@ Usage: setup [/S] [options]\n\
   --terminal-profile        add the Windows Terminal profile\n\
   --terminal-default        make the profile the default of Windows Terminal\n\
   --completions             tab completion in PowerShell\n\
+  --no-interpreters         no cmd.exe, pwsh.exe, node.exe and the other names, no ComSpec\n\
+  --replace-cmd             replace cmd.exe through IFEO (all users only; off by default)\n\
   --no-config               do not write nurt.toml\n\
   --version <X.Y.Z>         version to install; the setup carries exactly one\n\
   --no-animation            open the wizard without the splash\n\
@@ -137,6 +143,8 @@ pub(crate) fn parse(arguments: &[String]) -> Result<Cli, String> {
             "--terminal-profile" => cli.terminal_profile = true,
             "--terminal-default" => cli.terminal_default = true,
             "--completions" => cli.completions = true,
+            "--no-interpreters" => cli.no_interpreters = true,
+            "--replace-cmd" => cli.replace_cmd = true,
             "--no-config" => cli.no_config = true,
             "--remove-config" => cli.remove_config = true,
             "--version" => {
@@ -190,6 +198,8 @@ pub(crate) fn options_of(cli: &Cli, base: Options) -> Options {
         completions: cli.completions || base.completions,
         write_config: !cli.no_config && base.write_config,
         config: base.config,
+        interpreters: !cli.no_interpreters && base.interpreters,
+        replace_cmd: cli.replace_cmd || base.replace_cmd,
     }
 }
 
@@ -252,6 +262,19 @@ mod tests {
         assert!(cli.silent && cli.no_path && cli.desktop);
         assert_eq!(cli.scope, Some(Scope::Machine));
         assert_eq!(cli.dir.as_deref(), Some("C:\\Program Files\\Nurt\\bin"));
+    }
+
+    #[test]
+    fn interpreter_switches_change_the_options() {
+        let defaults = options_of(&Cli::default(), Options::default());
+        assert!(defaults.interpreters && !defaults.replace_cmd);
+        let cli = parse(&args(&["/S", "--no-interpreters", "--replace-cmd"])).unwrap_or_default();
+        assert!(cli.no_interpreters && cli.replace_cmd);
+        let options = options_of(&cli, Options::default());
+        assert!(!options.interpreters && options.replace_cmd);
+        assert!(!options.replaces_cmd());
+        let cli = parse(&args(&["--scope", "machine", "--replace-cmd"])).unwrap_or_default();
+        assert!(options_of(&cli, Options::default()).replaces_cmd());
     }
 
     #[test]

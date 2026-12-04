@@ -6,7 +6,7 @@
 // Responsibility:   Command line of the conformance suite of Danaco Nurt.
 // Dependencies:     clap
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command line of the conformance suite of Danaco Nurt.
@@ -164,7 +164,7 @@ fn run(args: RunArgs) -> Result<ExitCode, Error> {
         .iter()
         .map(|name| {
             Kind::from_name(name).ok_or_else(|| {
-                Error::Invalid(format!("unknown kind {name:?}; use golden, bind, error, exec, journal, correction or parity"))
+                Error::Invalid(format!("unknown kind {name:?}; use golden, bind, error, exec, journal, correction, parity or binding"))
             })
         })
         .collect::<Result<Vec<_>, _>>()?;

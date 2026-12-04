@@ -6,7 +6,7 @@
 // Responsibility:   Firewalld backend: ports and rich rules of a zone, runtime and permanent.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! firewalld backend: ports and rich rules of a zone, runtime and permanent.
@@ -121,9 +121,14 @@ pub(crate) fn parse_rich_rule(text: &str, zone: &str) -> Option<Rule> {
         _ => return None,
     };
     let (from, to) = super::model::parse_ports(quoted_after(text, "port")?).ok()?;
-    let source = match text.find("source address=") {
-        Some(_) => Some(quoted_after(text, "address")?.to_owned()),
-        None => None,
+    let source = if text.contains("source address=") {
+        Some(quoted_after(text, "address")?.to_owned())
+    } else if text.contains("source ") {
+        // `source not address=…` or a source of another kind: the rule does
+        // not select the sources of a plain rule.
+        return None;
+    } else {
+        None
     };
     Some(Rule {
         verdict,
@@ -260,6 +265,12 @@ mod tests {
         assert_eq!(parse_rich_rule(&rich_rule(&rule), "public"), Some(rule));
         let any = Rule::parse_key("deny tcp 23 in any public").unwrap();
         assert_eq!(parse_rich_rule(&rich_rule(&any), "public"), Some(any));
+    }
+
+    #[test]
+    fn rich_rule_with_a_negated_source_is_not_a_plain_rule() {
+        let text = "rule family=\"ipv4\" source NOT address=\"10.0.0.0/8\" port port=\"22\" protocol=\"tcp\" accept";
+        assert_eq!(parse_rich_rule(text, "public"), None);
     }
 
     #[test]

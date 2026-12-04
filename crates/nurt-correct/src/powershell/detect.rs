@@ -6,7 +6,7 @@
 // Responsibility:   Recognition of statements written in PowerShell notation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recognition of statements written in PowerShell notation.
@@ -37,6 +37,9 @@ use super::table::{Cmdlet, PowerShellTable};
 /// followed by one letter is a POSIX flag.
 const MIN_PARAMETER_LEN: usize = 2;
 
+/// Type of PowerShell whose method `Exit` ends the console process.
+const ENVIRONMENT_TYPE: &str = "Environment";
+
 /// Drive of PowerShell that holds the environment variables, `env:`.
 const ENVIRONMENT_DRIVE: &str = "env";
 
@@ -46,7 +49,7 @@ pub(crate) fn is_habit(table: &PowerShellTable, script: &Script) -> bool {
         .statements
         .iter()
         .any(|statement| match &statement.kind {
-            StatementKind::Assign { .. } => true,
+            StatementKind::Assign { .. } | StatementKind::AssignMember { .. } => true,
             StatementKind::Pipeline(pipeline) => pipeline_is_habit(table, pipeline),
         })
 }
@@ -79,6 +82,7 @@ fn expression_is_habit(table: &PowerShellTable, value: &Value) -> bool {
         ValueKind::Paren(script) => is_habit(table, script),
         ValueKind::Member { base, .. } => expression_is_habit(table, base),
         ValueKind::Binary { left, .. } => expression_is_habit(table, left),
+        ValueKind::Type(name) => name.eq_ignore_ascii_case(ENVIRONMENT_TYPE),
         _ => false,
     }
 }

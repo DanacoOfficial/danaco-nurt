@@ -6,7 +6,7 @@
 // Responsibility:   Planning of the control constructs.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of the control constructs: the plan keeps the structure, every
@@ -127,6 +127,7 @@ fn only_the_operations_at_the_top_are_numbered() {
         name: "f".to_owned(),
         parallel: None,
         atomic: true,
+        step: None,
         body: vec![remove(), BoundStatement::Break(BoundJump { span: None })],
         span: None,
     });
@@ -142,6 +143,7 @@ fn a_call_inherits_the_effect_of_its_function() {
     let define = BoundStatement::Define(nurt_contracts::bound::BoundDefine {
         name: "clean".to_owned(),
         params: Vec::new(),
+        returns: None,
         body: vec![remove()],
         span: None,
     });

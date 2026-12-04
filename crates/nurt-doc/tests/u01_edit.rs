@@ -6,7 +6,7 @@
 // Responsibility:   Byte edits, offset maps, line diffs and the scope, meaning and identity guards.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Byte edits, offset maps, line diffs and the scope, meaning and identity
@@ -53,9 +53,9 @@ impl FormatSemantics for Untyped {
     }
 }
 
-/// Splitting step of the deterministic diff cases.
+/// Multiplier of the linear congruential generator of the diff cases.
 const LCG_MULTIPLIER: u64 = 6_364_136_223_846_793_005;
-/// Increment of the deterministic diff cases.
+/// Increment of the linear congruential generator of the diff cases.
 const LCG_INCREMENT: u64 = 1_442_695_040_888_963_407;
 /// Number of deterministic diff cases.
 const DIFF_CASES: usize = 300;

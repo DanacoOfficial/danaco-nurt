@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of key paths to rows and cells.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of key paths to rows and cells.
@@ -83,7 +83,11 @@ pub(crate) fn resolve(
         ));
     }
     if matches!(first, KeySegment::Recursive) {
-        return Ok(descendants(table));
+        let found = descendants(table);
+        return match rest.first() {
+            Some(segment) => recursive_cells(table, key, found, segment),
+            None => Ok(found),
+        };
     }
     let rows = select_rows(table, tree, key, first, access)?;
     let Some(column) = rest.first() else {
@@ -246,6 +250,57 @@ fn descendants(table: &Table) -> Vec<Target> {
     targets
 }
 
+/// The cells among `found` that the segment after `**` selects: the cells of
+/// the named column, of the column at an index (counted from the end of the
+/// row when negative), or every cell.
+///
+/// # Errors
+///
+/// Returns `E_KEY_NOT_FOUND` for a column name the header does not have and
+/// `E_KEY_CONFLICT` for a segment that does not select a cell.
+fn recursive_cells(
+    table: &Table,
+    key: &KeyPath,
+    found: Vec<Target>,
+    segment: &KeySegment,
+) -> Result<Vec<Target>, Error> {
+    enum Wanted {
+        Column(usize),
+        FromEnd(usize),
+        Any,
+    }
+    let wanted = match segment {
+        KeySegment::Key(name) => Wanted::Column(column_by_name(table, key, name)?),
+        KeySegment::Index(index) if *index >= 0 => {
+            Wanted::Column(usize::try_from(*index).unwrap_or(usize::MAX))
+        }
+        KeySegment::Index(index) => {
+            Wanted::FromEnd(usize::try_from(index.unsigned_abs()).unwrap_or(usize::MAX))
+        }
+        KeySegment::Wildcard => Wanted::Any,
+        _ => {
+            return Err(errors::key_shape(
+                key,
+                "the segment after ** selects a cell; write .name, [0] or [*]",
+            ));
+        }
+    };
+    Ok(found
+        .into_iter()
+        .filter(|target| match *target {
+            Target::Cell { row, column } => match wanted {
+                Wanted::Any => true,
+                Wanted::Column(wanted) => column == wanted,
+                Wanted::FromEnd(back) => {
+                    let width = table.rows()[row].fields.len().max(header_width(table));
+                    width.checked_sub(back) == Some(column)
+                }
+            },
+            _ => false,
+        })
+        .collect())
+}
+
 /// Canonical key of a resolved node.
 ///
 /// A cell is named by its column when the header names it once, by index
@@ -345,6 +400,21 @@ mod tests {
                 Target::Cell { row: 1, column: 1 },
             ]
         );
+    }
+
+    #[test]
+    fn a_segment_after_the_recursive_one_selects_the_cells_of_a_column() {
+        let document = document("id,name\n1,ann\n2,bob\n", true);
+        let names = [
+            Target::Cell { row: 0, column: 1 },
+            Target::Cell { row: 1, column: 1 },
+        ];
+        assert_eq!(targets(&document, "**.name", Access::Read).unwrap(), names);
+        assert_eq!(targets(&document, "**[-1]", Access::Read).unwrap(), names);
+        assert_eq!(targets(&document, "**[1]", Access::Read).unwrap(), names);
+        assert_eq!(targets(&document, "**[*]", Access::Read).unwrap().len(), 4);
+        let error = targets(&document, "**.missing", Access::Read).unwrap_err();
+        assert_eq!(code(&error), "E_KEY_NOT_FOUND");
     }
 
     #[test]

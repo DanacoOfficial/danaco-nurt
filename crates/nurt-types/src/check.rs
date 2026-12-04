@@ -6,7 +6,7 @@
 // Responsibility:   Errors of expressions that no record can avoid.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of expressions that no record can avoid.
@@ -187,6 +187,9 @@ pub fn function_error(function: &str, args: &[Operand<'_>], tz: &TimeZone) -> Op
         .err()
         .filter(|error| !with_field || matches!(error.code, ErrorCode::Type | ErrorCode::Arity))
         .filter(|error| error.code != ErrorCode::UnknownName)
+        // The check runs without the facts of a running program (`pid`,
+        // `hostname`, `env`); their values are known only when it runs.
+        .filter(|error| error.code != ErrorCode::Unsupported)
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

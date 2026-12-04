@@ -6,7 +6,7 @@
 # Responsibility:   Script archive_members.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Checks the members of an archive in the final state.
@@ -95,8 +95,10 @@ def normalize_name(name: str, prefix: str) -> str:
     name = name.replace("\\", "/")
     while name.startswith("./"):
         name = name[2:]
-    if prefix and name.startswith(prefix):
-        name = name[len(prefix) :]
+    if prefix:
+        directory = prefix if prefix.endswith("/") else prefix + "/"
+        if name.startswith(directory):
+            name = name[len(directory) :]
     return name.lstrip("/")
 
 
@@ -126,7 +128,7 @@ def check(
         return {"completed": False, "failures": [f"{path}: not a readable {kind} archive: {error}"]}
     expected: Mapping[str, str | None] = params["members"]
     if kind == "gz":
-        text = next(iter(expected.values()))
+        text = next(iter(expected.values()), None)
         if text is not None and raw[""] != text.encode("utf-8"):
             return {"completed": False, "failures": [f"{path}: decompressed content differs"]}
         return {"completed": True, "failures": []}

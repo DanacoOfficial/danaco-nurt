@@ -6,7 +6,7 @@
 // Responsibility:   Tokens of the lexical table, line breaks, comments, positions and checkpoints.
 // Dependencies:     TokenKind, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tokens of the lexical table, line breaks, comments, positions and
@@ -541,8 +541,6 @@ fn rejects_shell_operators_with_fixes() {
         ("a -> b", "pipe", vec!["|>"]),
         ("$HOME", "variable", vec![]),
         ("a; b", "separator", vec![]),
-        ("a && b", "shell_operator", vec![]),
-        ("a || b", "shell_operator", vec![]),
         ("a & b", "shell_operator", vec![]),
         ("`a`", "shell_operator", vec![]),
         ("a >> b", "redirect", vec![]),

@@ -39,5 +39,5 @@
       ]
     }
   ],
-  "fallback": "run [\"bash\", \"b29-background.sh\"]"
+  "untranslated": "lines 5, 6"
 }

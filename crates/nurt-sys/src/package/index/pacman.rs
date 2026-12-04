@@ -6,7 +6,7 @@
 // Responsibility:   Sync databases of pacman (`<DBPath>/sync/<repository>.db`).
 // Dependencies:     nurt_programs
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sync databases of pacman (`<DBPath>/sync/<repository>.db`).
@@ -65,10 +65,11 @@ fn read_database(
         if !is_descriptor {
             continue;
         }
-        let mut text = String::new();
+        let mut bytes = Vec::new();
         entry
-            .read_to_string(&mut text)
+            .read_to_end(&mut bytes)
             .map_err(|error| error.to_string())?;
+        let text = String::from_utf8_lossy(&bytes);
         if let Some(parsed) = parse_descriptor(&text, repository) {
             sink(parsed);
         }

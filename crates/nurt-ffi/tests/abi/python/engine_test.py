@@ -6,7 +6,7 @@
 # Responsibility:   Script engine_test.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Interface test of libnurt through ctypes, against the engine of nurt-core
@@ -260,6 +260,7 @@ def test_open(lib):
     check(status == ARG, "relative state directory")
     status, _ = open_engine(lib, b"[1]")
     check(status == ARG, "configuration that is not an object")
+    os.remove(blocker)
 
 
 def main():

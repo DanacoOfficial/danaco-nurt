@@ -6,7 +6,7 @@
 // Responsibility:   Entries of a volume journal as seen by reclaim for space.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entries of a volume journal as seen by reclaim for space.
@@ -335,7 +335,7 @@ pub(crate) fn held_items(ctx: &JournalCtx, volume: &VolumeId, op: OpId) -> Resul
 
 /// Tombstone of an entry from its manifest.
 fn tombstone(manifest: &Manifest, reason: ExpiryReason) -> Tombstone {
-    let mut irreversible: Vec<_> = manifest
+    let irreversible: Vec<_> = manifest
         .irreversible
         .iter()
         .map(|entry| entry.reason)
@@ -346,7 +346,13 @@ fn tombstone(manifest: &Manifest, reason: ExpiryReason) -> Tombstone {
                 .filter_map(|target| target.irreversible),
         )
         .collect();
-    irreversible.dedup();
+    let mut distinct = Vec::with_capacity(irreversible.len());
+    for reason in irreversible {
+        if !distinct.contains(&reason) {
+            distinct.push(reason);
+        }
+    }
+    let irreversible = distinct;
     Tombstone {
         op: manifest.op,
         time: manifest.time,
@@ -501,6 +507,35 @@ pub(crate) fn finish_release(ctx: &JournalCtx, volume: &VolumeId, op: OpId) -> R
         Err(error) => return Err(error.into()),
     }
     Ok(ctx.fs.sync_dir(&scope, &journal.layout.pending_dir()?)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use nurt_contracts::report::Irreversible;
+
+    use super::*;
+    use crate::manifest::tests::sample;
+
+    #[test]
+    fn a_tombstone_lists_every_irreversible_reason_once() {
+        let mut manifest = sample();
+        let target = manifest.targets[0].clone();
+        manifest.targets.clear();
+        for reason in [
+            Irreversible::Network,
+            Irreversible::Database,
+            Irreversible::Network,
+        ] {
+            let mut next = target.clone();
+            next.irreversible = Some(reason);
+            manifest.targets.push(next);
+        }
+        let tomb = tombstone(&manifest, ExpiryReason::Ops);
+        assert_eq!(
+            tomb.irreversible,
+            vec![Irreversible::Network, Irreversible::Database]
+        );
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

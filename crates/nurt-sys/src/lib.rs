@@ -6,7 +6,7 @@
 // Responsibility:   System inspection and administration for Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! System inspection and administration for Danaco Nurt.
@@ -25,10 +25,13 @@ pub mod admin;
 pub mod cim;
 mod common;
 pub mod console;
+pub mod defender;
 pub mod disks;
 pub mod environment;
 pub mod error_mode;
 pub mod host;
+pub mod hyperv;
+pub mod iis;
 pub mod open_files;
 pub mod package;
 pub mod ports;
@@ -36,6 +39,8 @@ pub mod processes;
 pub mod registry;
 pub mod services;
 pub mod sleep;
+pub mod stdin;
+pub mod watch;
 
 use std::sync::Arc;
 
@@ -73,15 +78,19 @@ use nurt_contracts::stage::{StageImpl, StageRegistrar};
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
-    let system: [Arc<dyn StageImpl>; 8] = [
+    let system: [Arc<dyn StageImpl>; 12] = [
         Arc::new(processes::Processes::new()),
         Arc::new(ports::Ports::new()),
         Arc::new(disks::Disks::new()),
         Arc::new(host::HostStage::new()),
         Arc::new(environment::EnvironmentStage::new()),
+        Arc::new(environment::EnvironmentChange::set()),
+        Arc::new(environment::EnvironmentChange::unset()),
         Arc::new(open_files::OpenFilesStage::new()),
         Arc::new(accounts::AccountsStage::new()),
         Arc::new(sleep::Sleep::new()),
+        Arc::new(watch::Watch::new()),
+        Arc::new(stdin::Stdin::new()),
     ];
     let packages = Arc::new(package::PackageEnv::system());
     system
@@ -89,6 +98,9 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
         .chain(services::stages())
         .chain(admin::stages())
         .chain([Arc::new(cim::WindowsCim::new()) as Arc<dyn StageImpl>])
+        .chain(defender::stages())
+        .chain(hyperv::stages())
+        .chain(iis::stages())
         .chain(package::stages(&packages))
         .try_for_each(|stage| registrar.register(stage))
 }
@@ -101,9 +113,19 @@ mod tests {
     use nurt_contracts::stage::StageImpl;
 
     /// Catalog files whose commands the crate implements.
-    const CATALOG_FILES: [&str; 3] = ["system.toml", "administration.toml", "package.toml"];
-    /// Commands of [`CATALOG_FILES`] implemented by other crates.
-    const FOREIGN_COMMANDS: [&str; 3] = ["logs", "suspend", "resume"];
+    const CATALOG_FILES: [&str; 6] = [
+        "system.toml",
+        "administration.toml",
+        "package.toml",
+        "defender.toml",
+        "hyperv.toml",
+        "iis.toml",
+    ];
+    /// Commands of [`CATALOG_FILES`] implemented by other crates: the signals,
+    /// priorities, limits and jobs of processes belong to the program host.
+    const FOREIGN_COMMANDS: [&str; 9] = [
+        "logs", "suspend", "resume", "signal", "signals", "renice", "disown", "exec", "limits",
+    ];
 
     /// Names of the `[[command]]` tables of [`CATALOG_FILES`] without
     /// [`FOREIGN_COMMANDS`].

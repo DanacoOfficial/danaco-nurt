@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the coverage report readers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the coverage report readers.
@@ -110,6 +110,13 @@ fn go_profile_counts_statements_once_per_block() {
     let files = coverage.files.unwrap();
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].path.as_str(), "sum.go");
+}
+
+#[test]
+fn go_profile_blocks_on_the_same_lines_with_other_columns_are_distinct() {
+    let text = "mode: set\na.go:3.2,5.10 1 1\na.go:3.20,5.30 1 0\n";
+    let coverage = parse(text, CoverageFormat::Go, Path::new("/p")).unwrap();
+    assert!((coverage.lines_pct - 50.0).abs() < f64::EPSILON);
 }
 
 #[test]

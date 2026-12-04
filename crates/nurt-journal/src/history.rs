@@ -6,7 +6,7 @@
 // Responsibility:   Journal entries as seen by `history`, `undo`, `redo` and `journal.pin`.
 // Dependencies:     nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal entries as seen by `history`, `undo`, `redo` and `journal.pin`.
@@ -222,7 +222,13 @@ impl JournalEntry {
         let mut indexes: Vec<TargetIndex> = items.iter().map(|item| item.target.index).collect();
         indexes.sort_unstable();
         indexes.dedup();
-        let bytes = items.iter().map(|item| changed_bytes(&item.target)).sum();
+        // A rename across volumes has one record per volume for one target.
+        let mut counted = BTreeSet::new();
+        let bytes = items
+            .iter()
+            .filter(|item| counted.insert(item.target.index))
+            .map(|item| changed_bytes(&item.target))
+            .sum();
         Some(Self {
             op: first.op,
             time: first.time,
@@ -790,7 +796,11 @@ fn action_counts(items: &[EntryItem]) -> String {
         "written externally",
     ];
     let mut counts = [0_u64; LABELS.len()];
+    let mut counted = BTreeSet::new();
     for item in items {
+        if !counted.insert(item.target.index) {
+            continue;
+        }
         let slot = match item.target.action {
             TargetAction::Create | TargetAction::CreateTree => 0,
             TargetAction::Append => 2,
@@ -849,6 +859,32 @@ mod tests {
 
     fn query() -> HistoryQuery {
         HistoryQuery::default()
+    }
+
+    #[test]
+    fn a_rename_across_volumes_counts_once_in_bytes_and_summary() {
+        use nurt_contracts::journal::TargetAction;
+
+        use super::{JournalEntry, summary};
+        use crate::manifest::tests::sample;
+        use crate::manifest::{Items, StateRecord, TargetRole};
+
+        let mut manifest = sample();
+        let mut source = manifest.targets[0].clone();
+        source.action = TargetAction::Rename {
+            to: abs("/mnt/b/file"),
+            replace: false,
+        };
+        source.role = TargetRole::Source;
+        let mut destination = source.clone();
+        destination.role = TargetRole::Destination;
+        manifest.targets = vec![source, destination];
+        let state = StateRecord::new(EntryState::Committed);
+        let entry = JournalEntry::from_parts(&[(manifest, state, Items::default())]).unwrap();
+        assert_eq!(entry.items.len(), 2);
+        assert_eq!(entry.files, 1);
+        assert_eq!(entry.bytes, 1131);
+        assert_eq!(summary(&entry), "1 renamed");
     }
 
     #[test]

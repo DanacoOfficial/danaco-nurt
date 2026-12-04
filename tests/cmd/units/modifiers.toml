@@ -1,0 +1,1088 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/units/modifiers.toml
+# Responsibility:   Cases of the modifiers %~f %~d %~p %~n %~x %~s %~a %~t %~z and %~$VAR: of arguments.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Table of cases for the percent expansion of batch file lines, read by
+# crates/nurt-cmd/tests/expansion.rs. Every case is a [[case]] table:
+#
+#   id        unique name of the case
+#   input     the line before expansion
+#   args      arguments of the batch frame; args[0] is %0, args[1] is %1, ...
+#             (%* is the arguments from args[1] on, joined by one space)
+#   cwd       current directory, default 'C:\work'
+#   env       variables, a table of name = value
+#   drives    current directory of other drives, a table of letter = directory
+#   files     files and directories of the in-memory tree, an array of tables
+#             with path, size (bytes), attributes (letters a r h s d) and
+#             time ("YYYY-MM-DD hh:mm"), and short (the 8.3 form of the path)
+#   expected  the line after expansion in a batch file, extensions enabled
+#
+# Strings are TOML literal strings, so that backslashes are written as they
+# are. The expected values follow cmd.exe of Windows 11. The attribute string
+# of %~a has the nine positions drahscotl.
+
+# Quotes: %~1 removes the surrounding double quotes.
+
+[[case]]
+id = "quote-01"
+input = '%~1'
+args = ['x.bat', '"a b"']
+expected = 'a b'
+
+[[case]]
+id = "quote-02"
+input = '%~1'
+args = ['x.bat', 'plain']
+expected = 'plain'
+
+[[case]]
+id = "quote-03"
+input = '%~1'
+args = ['x.bat', '"quoted"']
+expected = 'quoted'
+
+[[case]]
+id = "quote-04"
+input = '%~1'
+args = ['x.bat', '"only start']
+expected = 'only start'
+
+[[case]]
+id = "quote-05"
+input = '%~1'
+args = ['x.bat', 'only end"']
+expected = 'only end'
+
+[[case]]
+id = "quote-06"
+input = '[%~1]'
+args = ['x.bat']
+expected = '[]'
+
+[[case]]
+id = "quote-07"
+input = '%~2'
+args = ['x.bat', 'a', '"b c"']
+expected = 'b c'
+
+[[case]]
+id = "quote-08"
+input = '[%~1]'
+args = ['x.bat', '"q"']
+expected = '[q]'
+
+[[case]]
+id = "quote-09"
+input = '[%~9]'
+args = ['x.bat', 'one']
+expected = '[]'
+
+[[case]]
+id = "quote-10"
+input = '%~0'
+args = ['"C:\bat\run.bat"']
+expected = 'C:\bat\run.bat'
+
+# f: the fully qualified path.
+
+[[case]]
+id = "full-01"
+input = '%~f1'
+args = ['x.bat', 'file.txt']
+expected = 'C:\work\file.txt'
+
+[[case]]
+id = "full-02"
+input = '%~f1'
+args = ['x.bat', 'sub\file.txt']
+expected = 'C:\work\sub\file.txt'
+
+[[case]]
+id = "full-03"
+input = '%~f1'
+args = ['x.bat', '..\up.txt']
+expected = 'C:\up.txt'
+
+[[case]]
+id = "full-04"
+input = '%~f1'
+args = ['x.bat', '.\a.txt']
+expected = 'C:\work\a.txt'
+
+[[case]]
+id = "full-05"
+input = '%~f1'
+args = ['x.bat', 'C:\abs\a.txt']
+expected = 'C:\abs\a.txt'
+
+[[case]]
+id = "full-06"
+input = '%~f1'
+args = ['x.bat', 'c:\abs\a.txt']
+expected = 'c:\abs\a.txt'
+
+[[case]]
+id = "full-07"
+input = '%~f1'
+args = ['x.bat', 'C:\a\b\..\c.txt']
+expected = 'C:\a\c.txt'
+
+[[case]]
+id = "full-08"
+input = '%~f1'
+args = ['x.bat', 'C:\a\.\b.txt']
+expected = 'C:\a\b.txt'
+
+[[case]]
+id = "full-09"
+input = '%~f1'
+args = ['x.bat', 'C:/a/b.txt']
+expected = 'C:\a\b.txt'
+
+[[case]]
+id = "full-10"
+input = '%~f1'
+args = ['x.bat', '\root.txt']
+expected = 'C:\root.txt'
+
+[[case]]
+id = "full-11"
+input = '%~f1'
+args = ['x.bat', 'D:rel.txt']
+expected = 'D:\rel.txt'
+
+[[case]]
+id = "full-12"
+input = '%~f1'
+args = ['x.bat', 'D:rel.txt']
+drives = { D = 'D:\data' }
+expected = 'D:\data\rel.txt'
+
+[[case]]
+id = "full-13"
+input = '%~f1'
+args = ['x.bat', 'C:\a\..\..\..\x.txt']
+expected = 'C:\x.txt'
+
+[[case]]
+id = "full-14"
+input = '%~f1'
+args = ['x.bat', 'C:\dir\']
+expected = 'C:\dir\'
+
+[[case]]
+id = "full-15"
+input = '%~f1'
+args = ['x.bat', 'C:\dir\.']
+expected = 'C:\dir'
+
+[[case]]
+id = "full-16"
+input = '%~f1'
+args = ['x.bat', 'C:\dir\sub\..']
+expected = 'C:\dir'
+
+[[case]]
+id = "full-17"
+input = '%~f1'
+args = ['x.bat', '"C:\Program Files\app\x.exe"']
+expected = 'C:\Program Files\app\x.exe'
+
+[[case]]
+id = "full-18"
+input = '%~f1'
+args = ['x.bat', '\\server\share\dir\f.txt']
+expected = '\\server\share\dir\f.txt'
+
+[[case]]
+id = "full-19"
+input = '%~f1'
+args = ['x.bat', '\\server\share\a\..\f.txt']
+expected = '\\server\share\f.txt'
+
+[[case]]
+id = "full-20"
+input = '%~f1'
+args = ['x.bat', 'C:\a\\b.txt']
+expected = 'C:\a\b.txt'
+
+[[case]]
+id = "full-21"
+input = '%~f1'
+args = ['x.bat', 'x.txt']
+cwd = 'C:\'
+expected = 'C:\x.txt'
+
+[[case]]
+id = "full-22"
+input = '%~f1'
+args = ['x.bat', '..']
+cwd = 'C:\work\sub'
+expected = 'C:\work'
+
+[[case]]
+id = "full-23"
+input = '%~f1'
+args = ['x.bat', '..\..']
+expected = 'C:\'
+
+[[case]]
+id = "full-24"
+input = '%~f1'
+args = ['x.bat', '.']
+expected = 'C:\work'
+
+[[case]]
+id = "full-25"
+input = '%~F1'
+args = ['x.bat', 'upper.txt']
+expected = 'C:\work\upper.txt'
+
+# d: the drive.
+
+[[case]]
+id = "drive-01"
+input = '%~d1'
+args = ['x.bat', 'C:\dir\f.txt']
+expected = 'C:'
+
+[[case]]
+id = "drive-02"
+input = '%~d1'
+args = ['x.bat', 'file.txt']
+expected = 'C:'
+
+[[case]]
+id = "drive-03"
+input = '%~d1'
+args = ['x.bat', 'D:\x\f']
+expected = 'D:'
+
+[[case]]
+id = "drive-04"
+input = '%~d1'
+args = ['x.bat', '\\server\share\f.txt']
+expected = '\\server\share'
+
+[[case]]
+id = "drive-05"
+input = '%~d0'
+args = ['C:\bat\run.bat']
+expected = 'C:'
+
+[[case]]
+id = "drive-06"
+input = '%~d1'
+args = ['x.bat', 'd:rel']
+expected = 'd:'
+
+[[case]]
+id = "drive-07"
+input = '%~d1'
+args = ['x.bat', 'file.txt']
+cwd = 'E:\data'
+expected = 'E:'
+
+# p: the directory with the leading and the trailing backslash.
+
+[[case]]
+id = "path-01"
+input = '%~p1'
+args = ['x.bat', 'C:\dir\sub\f.txt']
+expected = '\dir\sub\'
+
+[[case]]
+id = "path-02"
+input = '%~p1'
+args = ['x.bat', 'f.txt']
+expected = '\work\'
+
+[[case]]
+id = "path-03"
+input = '%~p1'
+args = ['x.bat', 'sub\f.txt']
+expected = '\work\sub\'
+
+[[case]]
+id = "path-04"
+input = '%~p1'
+args = ['x.bat', 'C:\f.txt']
+expected = '\'
+
+[[case]]
+id = "path-05"
+input = '%~p1'
+args = ['x.bat', 'C:\dir\sub']
+expected = '\dir\'
+
+[[case]]
+id = "path-06"
+input = '%~p1'
+args = ['x.bat', 'C:\dir\sub\']
+expected = '\dir\sub\'
+
+[[case]]
+id = "path-07"
+input = '%~p1'
+args = ['x.bat', '\\server\share\a\b.txt']
+expected = '\a\'
+
+[[case]]
+id = "path-08"
+input = '%~p0'
+args = ['C:\bat\x.bat']
+expected = '\bat\'
+
+[[case]]
+id = "path-09"
+input = '%~p1'
+args = ['x.bat', '..\f.txt']
+cwd = 'C:\work\sub'
+expected = '\work\'
+
+# n: the file name without the extension.
+
+[[case]]
+id = "name-01"
+input = '%~n1'
+args = ['x.bat', 'C:\dir\file.txt']
+expected = 'file'
+
+[[case]]
+id = "name-02"
+input = '%~n1'
+args = ['x.bat', 'file.tar.gz']
+expected = 'file.tar'
+
+[[case]]
+id = "name-03"
+input = '%~n1'
+args = ['x.bat', 'noext']
+expected = 'noext'
+
+[[case]]
+id = "name-04"
+input = '[%~n1]'
+args = ['x.bat', 'C:\dir\.gitignore']
+expected = '[]'
+
+[[case]]
+id = "name-05"
+input = '[%~n1]'
+args = ['x.bat', 'C:\dir\']
+expected = '[]'
+
+[[case]]
+id = "name-06"
+input = '%~n1'
+args = ['x.bat', 'C:\dir\sub']
+expected = 'sub'
+
+[[case]]
+id = "name-07"
+input = '%~n0'
+args = ['C:\x\build.cmd']
+expected = 'build'
+
+[[case]]
+id = "name-08"
+input = '%~n1'
+args = ['x.bat', 'a.b.c.d']
+expected = 'a.b.c'
+
+[[case]]
+id = "name-09"
+input = '%~n1'
+args = ['x.bat', '"C:\my dir\my file.txt"']
+expected = 'my file'
+
+# x: the extension with the dot.
+
+[[case]]
+id = "ext-01"
+input = '%~x1'
+args = ['x.bat', 'C:\dir\file.txt']
+expected = '.txt'
+
+[[case]]
+id = "ext-02"
+input = '%~x1'
+args = ['x.bat', 'file.tar.gz']
+expected = '.gz'
+
+[[case]]
+id = "ext-03"
+input = '[%~x1]'
+args = ['x.bat', 'noext']
+expected = '[]'
+
+[[case]]
+id = "ext-04"
+input = '%~x1'
+args = ['x.bat', '.gitignore']
+expected = '.gitignore'
+
+[[case]]
+id = "ext-05"
+input = '%~x1'
+args = ['x.bat', 'C:\dir\.hidden.cfg']
+expected = '.cfg'
+
+[[case]]
+id = "ext-06"
+input = '[%~x1]'
+args = ['x.bat', 'C:\dir.d\file']
+expected = '[]'
+
+[[case]]
+id = "ext-07"
+input = '[%~x1]'
+args = ['x.bat', 'C:\dir\sub.d\']
+expected = '[]'
+
+[[case]]
+id = "ext-08"
+input = '%~x0'
+args = ['run.BAT']
+expected = '.BAT'
+
+[[case]]
+id = "ext-09"
+input = '%~x1'
+args = ['x.bat', 'C:\dir\file.name.with.dots.txt']
+expected = '.txt'
+
+# Combinations of the path modifiers.
+
+[[case]]
+id = "combo-01"
+input = '%~dp1'
+args = ['x.bat', 'C:\dir\f.txt']
+expected = 'C:\dir\'
+
+[[case]]
+id = "combo-02"
+input = '%~dp1'
+args = ['x.bat', 'f.txt']
+expected = 'C:\work\'
+
+[[case]]
+id = "combo-03"
+input = '%~dpn1'
+args = ['x.bat', 'C:\dir\f.txt']
+expected = 'C:\dir\f'
+
+[[case]]
+id = "combo-04"
+input = '%~dpnx1'
+args = ['x.bat', 'C:\dir\f.txt']
+expected = 'C:\dir\f.txt'
+
+[[case]]
+id = "combo-05"
+input = '%~nx1'
+args = ['x.bat', 'C:\dir\f.txt']
+expected = 'f.txt'
+
+[[case]]
+id = "combo-06"
+input = '%~nx1'
+args = ['x.bat', 'f.txt']
+expected = 'f.txt'
+
+[[case]]
+id = "combo-07"
+input = '%~dpnx0'
+args = ['C:\bat\run.bat']
+expected = 'C:\bat\run.bat'
+
+[[case]]
+id = "combo-08"
+input = '%~dp0'
+args = ['run.bat']
+expected = 'C:\work\'
+
+[[case]]
+id = "combo-09"
+input = '%~dp0'
+args = ['"C:\Program Files\x\run.bat"']
+expected = 'C:\Program Files\x\'
+
+[[case]]
+id = "combo-10"
+input = '%~dp0..\lib'
+args = ['C:\bat\run.bat']
+expected = 'C:\bat\..\lib'
+
+[[case]]
+id = "combo-11"
+input = '%~dpn0.log'
+args = ['C:\bat\run.bat']
+expected = 'C:\bat\run.log'
+
+[[case]]
+id = "combo-12"
+input = '%~xn1'
+args = ['x.bat', 'C:\a\f.txt']
+expected = 'f.txt'
+
+[[case]]
+id = "combo-13"
+input = '%~pd1'
+args = ['x.bat', 'C:\dir\f.txt']
+expected = 'C:\dir\'
+
+[[case]]
+id = "combo-14"
+input = '%~nx1'
+args = ['x.bat', 'a.b.c']
+expected = 'a.b.c'
+
+[[case]]
+id = "combo-15"
+input = '%~dpx1'
+args = ['x.bat', 'C:\d\f.txt']
+expected = 'C:\d\.txt'
+
+[[case]]
+id = "combo-16"
+input = '%~dn1'
+args = ['x.bat', 'C:\d\f.txt']
+expected = 'C:f'
+
+[[case]]
+id = "combo-17"
+input = '%~DP0'
+args = ['C:\bat\run.bat']
+expected = 'C:\bat\'
+
+[[case]]
+id = "combo-18"
+input = '%~Dp1'
+args = ['x.bat', 'C:\d\f.txt']
+expected = 'C:\d\'
+
+[[case]]
+id = "combo-19"
+input = '%~dp1%~nx1'
+args = ['x.bat', 'C:\d\f.txt']
+expected = 'C:\d\f.txt'
+
+[[case]]
+id = "combo-20"
+input = '%~dp1'
+args = ['x.bat', '"C:\My Dir\sub dir\f.txt"']
+expected = 'C:\My Dir\sub dir\'
+
+[[case]]
+id = "combo-21"
+input = '%~nx1'
+args = ['x.bat', '\\srv\sh\a\b.txt']
+expected = 'b.txt'
+
+[[case]]
+id = "combo-22"
+input = '%~dp1'
+args = ['x.bat', '\\srv\sh\a\b.txt']
+expected = '\\srv\sh\a\'
+
+[[case]]
+id = "combo-23"
+input = '%~dpnx1'
+args = ['x.bat', '..\sibling\g.txt']
+cwd = 'C:\work\sub'
+expected = 'C:\work\sibling\g.txt'
+
+[[case]]
+id = "combo-24"
+input = '%~dpnx1'
+args = ['x.bat', 'C:\a\b\..\c\h.txt']
+expected = 'C:\a\c\h.txt'
+
+# Several references in one line, and references that are not expanded.
+
+[[case]]
+id = "text-01"
+input = 'call "%~dp0lib.cmd" %~1'
+args = ['C:\bat\run.bat', 'x y']
+expected = 'call "C:\bat\lib.cmd" x y'
+
+[[case]]
+id = "text-02"
+input = 'copy "%~f1" "%~dp1backup\%~nx1"'
+args = ['x.bat', 'C:\data\a.txt']
+expected = 'copy "C:\data\a.txt" "C:\data\backup\a.txt"'
+
+[[case]]
+id = "text-03"
+input = '%~n1.%~x1'
+args = ['x.bat', 'C:\d\a.txt']
+expected = 'a..txt'
+
+[[case]]
+id = "text-04"
+input = '%1 %~1 "%~1"'
+args = ['x.bat', '"a b"']
+expected = '"a b" a b "a b"'
+
+[[case]]
+id = "text-05"
+input = '%~dp0%~nx0'
+args = ['C:\bat\run.bat']
+expected = 'C:\bat\run.bat'
+
+[[case]]
+id = "text-06"
+input = '%0 %~0 %~nx0'
+args = ['.\run.bat']
+expected = '.\run.bat .\run.bat run.bat'
+
+[[case]]
+id = "text-07"
+input = '%%~dp0'
+args = ['C:\bat\run.bat']
+expected = '%~dp0'
+
+[[case]]
+id = "text-08"
+input = 'for %%i in (a) do echo %%~fi'
+expected = 'for %i in (a) do echo %~fi'
+
+[[case]]
+id = "text-09"
+input = '%~n1=%~n2'
+args = ['x.bat', 'a.txt', 'b.txt']
+expected = 'a=b'
+
+[[case]]
+id = "text-10"
+input = 'set "here=%~dp0"'
+args = ['C:\bat\run.bat']
+expected = 'set "here=C:\bat\"'
+
+# s: short names.
+
+[[case]]
+id = "short-01"
+input = '%~s1'
+args = ['x.bat', 'C:\Program Files\app\a.txt']
+files = [{ path = 'C:\Program Files\app\a.txt', size = 1, attributes = "a", short = 'C:\PROGRA~1\app\a.txt' }]
+expected = 'C:\PROGRA~1\app\a.txt'
+
+[[case]]
+id = "short-02"
+input = '%~sdp1'
+args = ['x.bat', 'C:\Program Files\app\a.txt']
+files = [{ path = 'C:\Program Files\app\a.txt', size = 1, attributes = "a", short = 'C:\PROGRA~1\app\a.txt' }]
+expected = 'C:\PROGRA~1\app\'
+
+[[case]]
+id = "short-03"
+input = '%~snx1'
+args = ['x.bat', 'C:\Program Files\app\a.txt']
+files = [{ path = 'C:\Program Files\app\a.txt', size = 1, attributes = "a", short = 'C:\PROGRA~1\app\a.txt' }]
+expected = 'a.txt'
+
+[[case]]
+id = "short-04"
+input = '%~s1'
+args = ['x.bat', 'C:\data\long name.txt']
+files = [{ path = 'C:\data\long name.txt', size = 1, attributes = "a" }]
+expected = 'C:\data\long name.txt'
+
+[[case]]
+id = "short-05"
+input = '%~s1'
+args = ['x.bat', 'missing.txt']
+expected = 'C:\work\missing.txt'
+
+[[case]]
+id = "short-06"
+input = '%~sn1'
+args = ['x.bat', 'C:\Long Folder\Long File.txt']
+files = [{ path = 'C:\Long Folder\Long File.txt', size = 1, attributes = "a", short = 'C:\LONGFO~1\LONGFI~1.TXT' }]
+expected = 'LONGFI~1'
+
+# a: attributes.
+
+[[case]]
+id = "attr-01"
+input = '%~a1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "a" }]
+expected = '--a------'
+
+[[case]]
+id = "attr-02"
+input = '%~a1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "ra" }]
+expected = '-ra------'
+
+[[case]]
+id = "attr-03"
+input = '%~a1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "r" }]
+expected = '-r-------'
+
+[[case]]
+id = "attr-04"
+input = '%~a1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "ah" }]
+expected = '--ah-----'
+
+[[case]]
+id = "attr-05"
+input = '%~a1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "ahs" }]
+expected = '--ahs----'
+
+[[case]]
+id = "attr-06"
+input = '%~a1'
+args = ['x.bat', 'folder']
+files = [{ path = 'C:\work\folder', attributes = "d" }]
+expected = 'd--------'
+
+[[case]]
+id = "attr-07"
+input = '%~a1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1 }]
+expected = '---------'
+
+[[case]]
+id = "attr-08"
+input = '[%~a1]'
+args = ['x.bat', 'missing.txt']
+expected = '[]'
+
+[[case]]
+id = "attr-09"
+input = '%~a1'
+args = ['x.bat', '"C:\my dir\f.txt"']
+files = [{ path = 'C:\my dir\f.txt', size = 1, attributes = "ar" }]
+expected = '-ra------'
+
+[[case]]
+id = "attr-10"
+input = 'attrib=%~a1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "a" }]
+expected = 'attrib=--a------'
+
+[[case]]
+id = "attr-11"
+input = '%~a1'
+args = ['x.bat', 'folder\']
+files = [{ path = 'C:\work\folder', attributes = "d" }]
+expected = 'd--------'
+
+# t: modification time.
+
+[[case]]
+id = "time-01"
+input = '%~t1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "a", time = "2026-12-03 10:30" }]
+expected = '12/03/2026 10:30 AM'
+
+[[case]]
+id = "time-02"
+input = '%~t1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "a", time = "2026-12-03 15:45" }]
+expected = '12/03/2026 03:45 PM'
+
+[[case]]
+id = "time-03"
+input = '%~t1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "a", time = "2026-01-05 00:05" }]
+expected = '01/05/2026 12:05 AM'
+
+[[case]]
+id = "time-04"
+input = '%~t1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "a", time = "2026-07-09 12:00" }]
+expected = '07/09/2026 12:00 PM'
+
+[[case]]
+id = "time-05"
+input = '%~t1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "a", time = "2025-11-30 23:59" }]
+expected = '11/30/2025 11:59 PM'
+
+[[case]]
+id = "time-06"
+input = '[%~t1]'
+args = ['x.bat', 'missing.txt']
+expected = '[]'
+
+[[case]]
+id = "time-07"
+input = '%~t1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1, attributes = "a", time = "2026-03-04 09:07" }]
+expected = '03/04/2026 09:07 AM'
+
+[[case]]
+id = "time-08"
+input = '%~t1'
+args = ['x.bat', 'folder']
+files = [{ path = 'C:\work\folder', attributes = "d", time = "2024-02-29 18:20" }]
+expected = '02/29/2024 06:20 PM'
+
+# z: size in bytes.
+
+[[case]]
+id = "size-01"
+input = '%~z1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 0, attributes = "a" }]
+expected = '0'
+
+[[case]]
+id = "size-02"
+input = '%~z1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1234, attributes = "a" }]
+expected = '1234'
+
+[[case]]
+id = "size-03"
+input = '%~z1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 4294967296, attributes = "a" }]
+expected = '4294967296'
+
+[[case]]
+id = "size-04"
+input = '[%~z1]'
+args = ['x.bat', 'missing.txt']
+expected = '[]'
+
+[[case]]
+id = "size-05"
+input = '%~z1 bytes'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 12, attributes = "a" }]
+expected = '12 bytes'
+
+[[case]]
+id = "size-06"
+input = '%~z1'
+args = ['x.bat', 'folder']
+files = [{ path = 'C:\work\folder', attributes = "d" }]
+expected = '0'
+
+[[case]]
+id = "size-07"
+input = 'if %~z1 GTR 100 echo big'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 500, attributes = "a" }]
+expected = 'if 500 GTR 100 echo big'
+
+[[case]]
+id = "size-08"
+input = '%~z0'
+args = ['C:\bat\run.bat']
+files = [{ path = 'C:\bat\run.bat', size = 77, attributes = "a" }]
+expected = '77'
+
+# Attributes, time and size together: attributes, time, size, then the path.
+
+[[case]]
+id = "facts-01"
+input = '%~ta1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1234, attributes = "a", time = "2026-12-03 10:30" }]
+expected = '--a------ 12/03/2026 10:30 AM'
+
+[[case]]
+id = "facts-02"
+input = '%~tz1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1234, attributes = "a", time = "2026-12-03 10:30" }]
+expected = '12/03/2026 10:30 AM 1234'
+
+[[case]]
+id = "facts-03"
+input = '%~zta1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1234, attributes = "a", time = "2026-12-03 10:30" }]
+expected = '--a------ 12/03/2026 10:30 AM 1234'
+
+[[case]]
+id = "facts-04"
+input = '%~ftza1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 1234, attributes = "a", time = "2026-12-03 10:30" }]
+expected = '--a------ 12/03/2026 10:30 AM 1234 C:\work\f.txt'
+
+[[case]]
+id = "facts-05"
+input = '%~az1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 9, attributes = "ar" }]
+expected = '-ra------ 9'
+
+[[case]]
+id = "facts-06"
+input = '%~dpnxa1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 9, attributes = "a" }]
+expected = '--a------ C:\work\f.txt'
+
+[[case]]
+id = "facts-07"
+input = '%~nxz1'
+args = ['x.bat', 'f.txt']
+files = [{ path = 'C:\work\f.txt', size = 9, attributes = "a" }]
+expected = '9 f.txt'
+
+# $VAR: searches the directories of a variable.
+
+[[case]]
+id = "search-01"
+input = '%~$PATH:1'
+args = ['x.bat', 'tool.exe']
+env = { PATH = 'C:\bin;C:\tools' }
+files = [{ path = 'C:\tools\tool.exe', size = 1, attributes = "a" }]
+expected = 'C:\tools\tool.exe'
+
+[[case]]
+id = "search-02"
+input = '[%~$PATH:1]'
+args = ['x.bat', 'tool.exe']
+env = { PATH = 'C:\bin;C:\tools' }
+expected = '[]'
+
+[[case]]
+id = "search-03"
+input = '%~$PATH:1'
+args = ['x.bat', 'tool.exe']
+env = { PATH = 'C:\bin;C:\tools' }
+files = [
+    { path = 'C:\bin\tool.exe', size = 1, attributes = "a" },
+    { path = 'C:\tools\tool.exe', size = 1, attributes = "a" },
+]
+expected = 'C:\bin\tool.exe'
+
+[[case]]
+id = "search-04"
+input = '%~dp$PATH:1'
+args = ['x.bat', 'tool.exe']
+env = { PATH = 'C:\bin;C:\tools' }
+files = [{ path = 'C:\tools\tool.exe', size = 1, attributes = "a" }]
+expected = 'C:\tools\'
+
+[[case]]
+id = "search-05"
+input = '%~nx$PATH:1'
+args = ['x.bat', 'tool.exe']
+env = { PATH = 'C:\bin;C:\tools' }
+files = [{ path = 'C:\tools\tool.exe', size = 1, attributes = "a" }]
+expected = 'tool.exe'
+
+[[case]]
+id = "search-06"
+input = '[%~$PATH:1]'
+args = ['x.bat', 'tool.exe']
+files = [{ path = 'C:\tools\tool.exe', size = 1, attributes = "a" }]
+expected = '[]'
+
+[[case]]
+id = "search-07"
+input = '%~$LIB:1'
+args = ['x.bat', 'util.lib']
+env = { LIB = 'D:\one;D:\two' }
+files = [{ path = 'D:\two\util.lib', size = 1, attributes = "a" }]
+expected = 'D:\two\util.lib'
+
+[[case]]
+id = "search-08"
+input = '%~$PATH:1'
+args = ['x.bat', 'tool.exe']
+env = { PATH = 'C:\bin\;C:\tools\' }
+files = [{ path = 'C:\tools\tool.exe', size = 1, attributes = "a" }]
+expected = 'C:\tools\tool.exe'
+
+[[case]]
+id = "search-09"
+input = '%~$PATH:1'
+args = ['x.bat', 'tool.exe']
+env = { PATH = '"C:\my tools";C:\bin' }
+files = [{ path = 'C:\my tools\tool.exe', size = 1, attributes = "a" }]
+expected = 'C:\my tools\tool.exe'
+
+[[case]]
+id = "search-10"
+input = '%~$PATH:1'
+args = ['x.bat', 'tool.exe']
+env = { PATH = ';;C:\bin;' }
+files = [{ path = 'C:\bin\tool.exe', size = 1, attributes = "a" }]
+expected = 'C:\bin\tool.exe'
+
+[[case]]
+id = "search-11"
+input = '%~z$PATH:1'
+args = ['x.bat', 'tool.exe']
+env = { PATH = 'C:\bin' }
+files = [{ path = 'C:\bin\tool.exe', size = 4096, attributes = "a" }]
+expected = '4096'
+
+[[case]]
+id = "search-12"
+input = '%~$path:1'
+args = ['x.bat', 'tool.exe']
+env = { Path = 'C:\bin' }
+files = [{ path = 'C:\bin\tool.exe', size = 1, attributes = "a" }]
+expected = 'C:\bin\tool.exe'
+
+[[case]]
+id = "search-13"
+input = '%~f$PATH:1'
+args = ['x.bat', 'tool.exe']
+env = { PATH = 'C:\bin' }
+files = [{ path = 'C:\bin\tool.exe', size = 1, attributes = "a" }]
+expected = 'C:\bin\tool.exe'
+
+[[case]]
+id = "search-14"
+input = '%~$PATH:1'
+args = ['x.bat', 'sub\tool.exe']
+env = { PATH = 'C:\bin' }
+files = [{ path = 'C:\bin\sub\tool.exe', size = 1, attributes = "a" }]
+expected = 'C:\bin\sub\tool.exe'
+
+[[case]]
+id = "search-15"
+input = '%~n$PATH:1'
+args = ['x.bat', 'tool.exe']
+env = { PATH = 'C:\bin' }
+files = [{ path = 'C:\bin\tool.exe', size = 1, attributes = "a" }]
+expected = 'tool'
+
+[[case]]
+id = "search-16"
+input = '[%~$PATH:1]'
+args = ['x.bat']
+env = { PATH = 'C:\bin' }
+expected = '[]'
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or workflow definition of bindings/dotnet/ci/workflow.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: dotnet-binding
@@ -189,6 +189,10 @@ jobs:
               osx-*)
                 copy_first "$unpacked" "artifacts/native/$rid/nurt" nurt
                 copy_first "$libunpacked" "artifacts/native/$rid/libnurt.dylib" libnurt.dylib libnurt.1.dylib
+                ;;
+              linux-musl-*)
+                # The library archive of a musl target holds only the static libnurt.a.
+                copy_first "$unpacked" "artifacts/native/$rid/nurt" nurt
                 ;;
               *)
                 copy_first "$unpacked" "artifacts/native/$rid/nurt" nurt

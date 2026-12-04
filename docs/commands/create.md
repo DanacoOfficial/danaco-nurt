@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents create. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # create
@@ -69,7 +69,7 @@ junction is the alternative for directories.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `type` | `enum(file\|directory\|link\|junction\|fifo\|device)` | required | Kind of entry; there is no default. fifo (named pipe) and device (device node) exist on Linux and macOS; a device needs privilege elevated. |
+| `type` | `enum(file\|directory\|link\|junction\|fifo\|device)` | required | Kind of entry; there is no default. fifo (named pipe) and device (device node) exist on Linux and macOS; a device node needs elevated privilege. |
 | `path` | `list<path>` | none | Paths to create; with temporary, the directory of the new entry. |
 | `target` | `text` | none | Target of a link or junction. |
 | `hard` | `bool` | `false` | Create a hard link instead of a symbolic link. |

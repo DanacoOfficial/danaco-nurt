@@ -6,7 +6,7 @@
 // Responsibility:   Cost of edits that touch every member of a large JSON or JSONC document.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cost of edits that touch every member of a large JSON or JSONC document.
@@ -50,8 +50,8 @@ fn open(id: &DocFormatId, text: &str) -> nurt_doc::registry::OpenDocument {
         .unwrap()
 }
 
-/// The fastest of [`RUNS`] runs of `edit` on a document made by `build(size)`;
-/// building and opening the document are not timed.
+/// The fastest of [`RUNS`] runs of `edit` on a text made by `build(size)`;
+/// building the text is not timed, opening the document and the edit are.
 fn fastest(
     size: usize,
     build: &dyn Fn(usize) -> String,

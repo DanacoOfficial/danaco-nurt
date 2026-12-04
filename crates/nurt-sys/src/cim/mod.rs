@@ -6,7 +6,7 @@
 // Responsibility:   The `windows.cim` command: instances of CIM classes read through WMI.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `windows.cim` command: instances of CIM classes read through WMI.
@@ -24,8 +24,8 @@
 mod convert;
 #[cfg(any(windows, test))]
 mod datetime;
-mod invoke;
-mod wql;
+pub(crate) mod invoke;
+pub(crate) mod wql;
 
 #[cfg(windows)]
 mod com;
@@ -267,6 +267,70 @@ fn call_method(
     _ctx: &ExecCtx,
 ) -> Result<Vec<invoke::Called>> {
     Err(os_only())
+}
+
+/// Instances of `class` in `namespace` that meet `condition`, read for the
+/// commands of this crate that manage a part of the system through WMI.
+///
+/// # Errors
+///
+/// The errors of a query of `windows.cim`.
+#[cfg(windows)]
+pub(crate) fn read_instances(
+    namespace: &str,
+    class: &str,
+    condition: Option<&str>,
+    properties: &[String],
+    take: Option<u64>,
+    ctx: &ExecCtx,
+) -> Result<Vec<nurt_contracts::record::CimObject>> {
+    let query = CimQuery::new(class, condition, namespace, properties)?;
+    let (_, max) = read_budget(ctx);
+    com::query(&query, ctx, take, max)
+}
+
+/// Objects of `result_class` that are associated with the object at
+/// `source` through `association`.
+///
+/// # Errors
+///
+/// The errors of a query of `windows.cim`.
+#[cfg(windows)]
+pub(crate) fn read_associated(
+    namespace: &str,
+    source: &str,
+    association: &str,
+    result_class: &str,
+    ctx: &ExecCtx,
+) -> Result<Vec<nurt_contracts::record::CimObject>> {
+    let query = CimQuery::associated(source, association, result_class, namespace)?;
+    let (_, max) = read_budget(ctx);
+    com::query(&query, ctx, None, max)
+}
+
+/// Calls `method` on the instances of `class` that meet `condition`, or on
+/// the class when there is no condition. A method that starts a job returns
+/// after the job has ended.
+///
+/// # Errors
+///
+/// The errors of a call of `windows.cim`, and `E_STAGE_FAILED` when a job
+/// ends without success.
+#[cfg(windows)]
+pub(crate) fn call_methods(
+    namespace: &str,
+    class: &str,
+    condition: Option<&str>,
+    method: &str,
+    arguments: Vec<(String, invoke::Argument)>,
+    ctx: &ExecCtx,
+) -> Result<Vec<invoke::Called>> {
+    let query = CimQuery::new(class, condition, namespace, &[])?;
+    let invocation = invoke::Invocation {
+        method: method.to_owned(),
+        arguments,
+    };
+    com::invoke(&query, &invocation, ctx)
 }
 
 impl EffectStage for WindowsCim {

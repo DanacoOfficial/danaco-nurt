@@ -6,7 +6,7 @@
 # Responsibility:   Script journal_cases.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.6, 2026-12-03
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Journal cases: undo of every row of the coverage table, and the semantics of undo and redo.
@@ -88,6 +88,13 @@ PENDING_ROWS = {
                      "does not yet pass to a case of the journal, and the file of the account lies outside the "
                      "directory of the case",
     "recipe-run": "the effects are those of the program of the recipe, which the rows of its own commands cover",
+    "http.serve": "the command listens on a port of the host until it is stopped and its effects are the answers "
+                  "to clients, which the suite cannot establish or restore; the unit tests of the command run "
+                  "clients against the server",
+    "stdin": "the standard input of the suite belongs to the protocol of the runner, and the command refuses a "
+             "process whose input carries a protocol",
+    "ws.connect": "the command needs a WebSocket server and the suite has the fixture of an HTTP server only; the "
+                  "unit tests of the command run a WebSocket server",
 }
 """Coverage rows without a case, with the precondition the suite cannot yet establish."""
 

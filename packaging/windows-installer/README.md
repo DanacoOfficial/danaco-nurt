@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the setup wizard of Danaco Nurt for Windows: steps, files, switches, journal, build, signing and limits. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Setup wizard for Windows
@@ -52,7 +52,7 @@ Screens, the log of the installation and the dialogs are operated by keyboard (T
 | Welcome | The requirements: Windows build, architecture, free space, presence of the embedded archive. A failed requirement blocks the step and states that nothing was changed. |
 | Licence | The full text of `LICENSE` and `NOTICE` from the archive. The button Next is enabled after the text is scrolled to the end; there is no checkbox. |
 | Location | Scope ("Only for me": `%LOCALAPPDATA%\Programs\Nurt\bin`; "For all users of this PC": `%ProgramFiles%\Nurt\bin`) and the folder of `nurt.exe`, with a folder picker. The folder is checked for a full path, for writability and for free space; for all users it must lie inside `%ProgramFiles%`. |
-| Options | Integration: add to `PATH`, the offline documentation (HTML; off by default in the wizard), Start menu shortcuts, desktop shortcut, Quick Launch shortcut, Windows Terminal profile (optionally the default profile), tab completion in PowerShell. First configuration: language, color and syntax variant of the written `nurt.toml`. |
+| Options | Integration: add to `PATH`, the offline documentation (HTML; off by default in the wizard), Start menu shortcuts, desktop shortcut, Quick Launch shortcut, Windows Terminal profile (optionally the default profile), tab completion in PowerShell, the interpreter names ("Run cmd, PowerShell, Node.js, sh and bash with nurt", on by default) and "Replace cmd.exe (IFEO)" (off by default, for all users only). First configuration: language, color and syntax variant of the written `nurt.toml`. |
 | Review | The list of journal entries that the installation will write, in order. |
 | Install | Six stages with progress: verify the SHA-256 sum of the embedded archive, extract, copy files, register and update `PATH`, create shortcuts and profiles, write the journal. Details are shown on request as a log in the form of a `nurt` session. An error or Cancel undoes every change made so far. |
 | Finish | Two checkboxes: open a terminal and start nurt; show the documentation (available when the documentation was installed). Close applies them. |
@@ -78,6 +78,8 @@ Both `--name value` and `--name=value` are accepted. Switch names are not case s
 | `--terminal-profile` | Add the Windows Terminal profile. |
 | `--terminal-default` | Make the profile the default profile of Windows Terminal (implies `--terminal-profile`). |
 | `--completions` | Tab completion in PowerShell. |
+| `--no-interpreters` | No `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` next to `nurt.exe`, no `ComSpec`, no file types, and `PATH` gets the folder at its end as before. |
+| `--replace-cmd` | Replace `cmd.exe` through Image File Execution Options. Effective only with `--scope machine` and without `--no-interpreters`; otherwise the setup warns and ignores it. |
 | `--no-config` | Do not write `nurt.toml`. |
 | `--version <X.Y.Z>` | Version that the caller expects. The setup carries exactly one version; another value ends with exit code 2. |
 | `--no-animation` | Open the wizard without the splash. |
@@ -102,11 +104,11 @@ The switches `--elevated`, `--resume <file>`, `--worker <file> --job-sha256 <sum
 Examples:
 
 ```text
-nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path --version 0.1.6
-nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S --repair
-nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S --undo --remove-config
+nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path --version 0.1.7
+nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S --repair
+nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S --undo --remove-config
 ```
 
 ## What an installation writes
@@ -144,11 +146,13 @@ Every line has the fields `n` (number of the entry, 0 for `begin`), `t` (UTC tim
 
 | `op` | Fields | Meaning | Undo |
 |---|---|---|---|
-| `begin` | `format`, `version`, `target`, `bin`, `root`, `options` | Start of a run. `options` holds every choice of the user: `scope`, `dir`, `path`, `docs`, `start_menu`, `terminal_profile`, `terminal_default`, `desktop`, `quick_launch`, `completions`, `write_config` and `config` (`language`, `color`, `syntax`). | none |
+| `begin` | `format`, `version`, `target`, `bin`, `root`, `options` | Start of a run. `options` holds every choice of the user: `scope`, `dir`, `path`, `docs`, `start_menu`, `terminal_profile`, `terminal_default`, `desktop`, `quick_launch`, `completions`, `write_config`, `config` (`language`, `color`, `syntax`), `interpreters` and `replace_cmd`. | none |
 | `create_dirs` | `paths` | Folders that the run created, parents first. | removes the folders that are empty, last first |
 | `write_files` | `dir`, `files` | Files written below `dir`. Each file has `path` (relative to `dir`), `sha256`, `size` and `replaced` (a file of an earlier installation was replaced). | removes the files; a rollback puts a replaced file back from its `.setup-bak` copy |
 | `registry` | `scope`, `keys` | Keys written (`Uninstall\DanacoNurt`, `App Paths\nurt.exe`). Each key has `key` and `previous` (`existed` and `values`, each value with `name`, `kind` (registry type number) and `data` (hexadecimal bytes)). | rollback restores `previous`; Undo deletes the keys |
-| `set_path` | `scope`, `entry`, `previous` | The folder `entry` was added to `PATH`; `previous` is the value before, or `null`. | removes the entry, or restores `previous` on rollback |
+| `interpreter_names` | `dir`, `files` | `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` below `dir`, hard links to `nurt.exe` (copies where the volume cannot link). Each file has `path`, `sha256` (of `nurt.exe`), `size` and `replaced`. | removes the files; a rollback puts a replaced file back |
+| `registry_values` | `scope`, `values` | Values written with the text `written`: `ComSpec` of the environment, the default values of the commands `batfile`, `cmdfile` and `Microsoft.PowerShellScript.1\Shell\0`, or the `Debugger` values of `cmd.exe` (both views of the registry). Each value has `key`, `name`, `written`, `previous` (the value before, with `name`, `kind` and `data`, or `null`) and `created` (the topmost key that the run created, or `null`). | puts `previous` back, or deletes the value and the keys in `created`; a value whose text is no longer `written` stays |
+| `set_path` | `scope`, `entry`, `previous` | The folder `entry` was added to `PATH`, at the start when the interpreter names are installed; `previous` is the value before, or `null`. | removes the entry, or restores `previous` on rollback |
 | `shortcuts` | `paths`, `dir_created` | `.lnk` files that the run created; `dir_created` is a Start menu folder that did not exist. | removes the files and the folder |
 | `terminal_fragment` | `path`, `dir_created` | The fragment of Windows Terminal with the profile. | removes the file and a folder that the run created |
 | `terminal_default` | `files` | The profile became the default profile. Each file has `path` of `settings.json` and `previous` (the default profile before, or `null`). | puts the previous default profile back |
@@ -159,7 +163,7 @@ Every line has the fields `n` (number of the entry, 0 for `begin`), `t` (UTC tim
 Example (paths shortened by line breaks only in this document; each entry is one line in the file):
 
 ```text
-{"n":0,"t":"2026-11-28T09:14:02Z","op":"begin","format":"nurt-setup-journal/1","version":"0.1.6","target":"x86_64-pc-windows-msvc","bin":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","root":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","options":{"scope":"user","dir":"","path":true,"docs":true,"start_menu":true,"terminal_profile":false,"terminal_default":false,"desktop":false,"quick_launch":false,"completions":false,"write_config":true,"config":{"language":"en","color":"auto","syntax":"a"}}}
+{"n":0,"t":"2026-11-28T09:14:02Z","op":"begin","format":"nurt-setup-journal/1","version":"0.1.7","target":"x86_64-pc-windows-msvc","bin":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","root":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","options":{"scope":"user","dir":"","path":true,"docs":true,"start_menu":true,"terminal_profile":false,"terminal_default":false,"desktop":false,"quick_launch":false,"completions":false,"write_config":true,"config":{"language":"en","color":"auto","syntax":"a"}}}
 {"n":1,"t":"2026-11-28T09:14:02Z","op":"create_dirs","paths":["C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin"]}
 {"n":2,"t":"2026-11-28T09:14:03Z","op":"write_files","dir":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","files":[{"path":"nurt.exe","sha256":"<64 hexadecimal digits>","size":7898112,"replaced":false}]}
 {"n":3,"t":"2026-11-28T09:14:04Z","op":"registry","scope":"user","keys":[{"key":"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DanacoNurt","previous":{"existed":false,"values":[]}},{"key":"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\nurt.exe","previous":{"existed":false,"values":[]}}]}
@@ -206,21 +210,21 @@ cargo xwin clippy --manifest-path packaging/windows-installer/Cargo.toml --targe
 
 ## Signing and verification
 
-`tools/release/build-release.sh <version> <output-dir> --codesign <p12-file> <password-file>` signs with Authenticode through `osslsigncode`: SHA-256 digest, the name "Danaco Nurt", the address of the project, and an RFC 3161 time stamp when a time stamp server answers. `nurt.exe` is signed before it is packed, so the archive that the wizard embeds contains a signed program; the wizard is signed after it is built. No file of the output directory changes after `checksums.txt` is computed. The public certificate is `packaging/release/danaco-nurt-codesign.pem`. The certificate is self-signed: Windows reports a publisher that is not in its trusted list until the certificate is imported into the store "Trusted Publishers" and "Trusted Root Certification Authorities" of the machine.
+`tools/release/build-release.sh <version> <output-dir> --codesign <p12-file> <password-file>` signs with Authenticode through `osslsigncode`: SHA-256 digest, the name "Danaco Nurt", the address of the project, and an RFC 3161 time stamp when a time stamp server answers. `nurt.exe` is signed before it is packed, so the archive that the wizard embeds contains a signed program; the wizard is signed after it is built. No file of the output directory changes after `checksums.txt` is computed. The public certificate of the signer is `packaging/release/danaco-nurt-codesign.pem` (`CN=Danaco Holding Group Sp. z o.o.`, valid to 2029-12-03). It is issued by the certification authority of the company, `packaging/release/danaco-root-ca.pem` (`CN=Danaco Holding Group Root CA`, valid to 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`). After every signature the script runs `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` and stops the release when the signature does not verify, when the signer is not `CN=Danaco Holding Group Sp. z o.o.` or when the chain does not end at the Danaco authority. Windows trusts the signature after the authority is installed: as administrator run `copy danaco-root-ca.pem danaco-root-ca.cer` and `certutil -addstore Root danaco-root-ca.cer`, or import the file into "Trusted Root Certification Authorities"; compare the SHA-256 value with `certutil -hashfile danaco-root-ca.pem SHA256` first.
 
 Verification on Windows:
 
 ```text
-Get-AuthenticodeSignature .\nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+Get-AuthenticodeSignature .\nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 ```
 
-`Status` is `Valid` when the certificate is trusted and `UnknownError` or `NotTrusted` with a self-signed certificate that is not imported; the signer subject is `CN=Danaco Nurt`. Verification on Linux:
+`Status` is `Valid` when the Danaco authority is installed and `UnknownError` or `NotTrusted` when it is not; the signer subject is `CN=Danaco Holding Group Sp. z o.o.`. Verification on Linux:
 
 ```text
-osslsigncode verify -CAfile packaging/release/danaco-nurt-codesign.pem -in nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe
+osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe
 ```
 
-The command exits with 0 when the signature, the digest and the chain to the given certificate are valid. The SHA-256 sums of the setup files are in `checksums.txt` of the release, which is signed with GnuPG (`checksums.txt.asc`).
+The command exits with 0 when the signature, the digest and the chain to the given authority are valid. The files of the releases 0.1.1 to 0.1.5 are signed with the self-signed certificate `CN=Danaco Nurt`, kept as `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`; verify them with that file as `-CAfile`. The SHA-256 sums of the setup files are in `checksums.txt` of the release, which is signed with GnuPG (`checksums.txt.asc`).
 
 ## Tests
 

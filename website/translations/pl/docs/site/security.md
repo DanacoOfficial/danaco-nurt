@@ -10,7 +10,7 @@ order: 12
 <!-- Responsibility:   Documents Security. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Bezpieczeństwo {#security}
 
@@ -43,6 +43,29 @@ Wywołanie może zażądać uprawnień administratora parametrem wywołania `pri
 Kolejność i zestaw backendów pochodzą z `privilege.backends`. Kontrola dostępu jest tą z systemu operacyjnego: konto, które może uruchamiać `nurt` przez `sudo`, `doas` lub `run0`, jest równoważne administratorowi, tak jak w przypadku tych programów. Podniesiony proces odmawia działania, jeśli jego tożsamość nie jest administratorem (lub kontem wskazanym przez `as_user`), zapisuje swój wpis dziennika w dzienniku konta, które o to poprosiło, z uprawnieniami tego konta (w Linuksie przez tożsamość systemu plików wątku, w macOS przez deskryptory, które są sprawdzane i przekazywane kontu przez `fchown` przed zapisem czegokolwiek; w Windows jest to to samo konto), i zwraca raport, który zawiera `elevated: true` oraz `backend`.
 
 Właściwości istotne dla polityki uprawnień programu hosta zwraca `nurt check`; zobacz [Integracja](integration.md).
+
+## Kod natywny i wywołania funkcji obcych {#native-code-and-foreign-function-calls}
+
+Język nie ma polecenia, które ładuje bibliotekę i wywołuje jej funkcję, ani parametru, który wskazuje bibliotekę w programie. Powody wynikają z właściwości powłoki opisanych wyżej:
+
+| Właściwość | Co zrobiłoby wywołanie dowolnej funkcji C |
+|---|---|
+| Sprawdzenie przed skutkiem | Katalog typuje każdy parametr, ale nic nie może sprawdzić sygnatury funkcji C względem jej biblioteki: błędny argument jest błędem pamięci silnika, a nie kodem błędu. |
+| Raport | Skutek wywołania obcego jest nieznany silnikowi, więc raport nie mógłby wskazać jego celów. |
+| Dziennik | Funkcja obca zapisuje do pamięci, plików i urządzeń, których dziennik nie widzi, więc nic nie dałoby się cofnąć. |
+| Pliki projektu | Program albo plik projektu wybierałby kod uruchamiany w procesie silnika, a to uprawnienie, którego plik projektu nie może sam sobie nadać. |
+| Brak powłoki | Proces silnika, który trzyma dziennik i sesję, uruchamiałby kod, którego nie może ograniczyć. |
+
+Najbliższe formy zachowujące te właściwości, od najbezpieczniejszej:
+
+| Forma | Izolacja | Zgłaszane jako |
+|---|---|---|
+| Rozszerzenie WebAssembly | Piaskownica; pliki wyłącznie przez wywołania hosta, w granicach `permissions`; zapisy przez dziennik. | Polecenia rozszerzenia z planowanymi zmianami. |
+| `run` z programem opakowującym bibliotekę | Osobny proces z limitami (`timeout`, `max_memory`) i wykrywaniem zmienianych plików. | Rekord `exec` i znalezione zmiany. |
+| Biblioteka rozszerzenia natywnego ze stałym punktem wejścia `nurt_ext_run` | Proces silnika; dozwolone tylko z `ext.native = true`. | Polecenia rozszerzenia; polecenia z `writes` są odrzucane. |
+| Rozszerzenie natywne z zadeklarowanym wiązaniem funkcji (`[stage.call]`) | Proces silnika; dozwolone tylko z `ext.native = true` i w kompilacji z funkcją `native`. | Polecenie będące skutkiem zewnętrznym, którego nie można cofnąć: raport wymienia je wśród skutków nieodwracalnych, a reguła stref i limity zatwierdzania go dotyczą. |
+
+Wiązanie deklaruje konto, które instaluje rozszerzenie, w manifeście `nurt-ext.toml`, i obejmuje stały zestaw typów: liczby całkowite, `bool`, `f64`, tekst przekazywany jako `const char *` albo jako wskaźnik i długość oraz wynik będący jednym z nich albo tekstem należącym do biblioteki. Nie ma struktur, funkcji zwrotnych, funkcji o zmiennej liczbie argumentów ani buforów wyjściowych. Sygnatura jest deklaracją konta: funkcja, która jej nie ma, jest wadą rozszerzenia, jak w każdym rozszerzeniu natywnym, dlatego forma jest domyślnie wyłączona, a każde wywołanie jest zgłaszane jako skutek nieodwracalny. Reguły wiązania opisuje [Rozszerzenia](../reference/extensions.md).
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

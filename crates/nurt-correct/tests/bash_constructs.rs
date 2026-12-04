@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the translation of every row of section 11 of the language brief from the bash form.
 // Dependencies:     nurt-correct, nurt-syntax, nurt-contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of the bash forms of the language 1.1 and of the
@@ -103,6 +103,24 @@ fn conditions_translate() {
         (
             "case \"$1\" in\n  rel-*) mkdir -p /srv/rel;;\nesac",
             "params {\n    arg1: text\n}\nwhen @arg1 ~ /^rel-.*$/ {\n    create \"/srv/rel\" type: directory\n}",
+        ),
+    ]);
+}
+
+#[test]
+fn shell_variables_of_a_run_are_read_in_conditions() {
+    check(&[
+        (
+            "if [ $? -ne 0 ]; then rm /srv/a; fi",
+            "when exit_code != 0 {\n    remove \"/srv/a\" on_missing: error\n}",
+        ),
+        (
+            "if [ \"$?\" -eq 0 ]; then rm /srv/a; fi",
+            "when exit_code == 0 {\n    remove \"/srv/a\" on_missing: error\n}",
+        ),
+        (
+            "if [ $SECONDS -gt 60 ]; then rm /srv/a; fi",
+            "when to_int(elapsed() / 1s) > 60 {\n    remove \"/srv/a\" on_missing: error\n}",
         ),
     ]);
 }
@@ -507,10 +525,9 @@ fn a_single_call_translates_constructs_and_administration_programs() {
 
 #[test]
 fn forms_that_depend_on_the_shell_have_no_translation() {
+    // Subshells, arithmetic loops and chains have forms of the language
+    // since 0.1.7; these still have none.
     for input in [
-        "(cd /srv && make)",
-        "for ((i = 0; i < 3; i++)); do rm /srv/a; done",
-        "ls /srv/a || mkdir -p /srv/a",
         "usermod -aG docker,wheel deploy",
         "sysctl -w net.ipv4.ip_forward=1 vm.swappiness=10",
     ] {

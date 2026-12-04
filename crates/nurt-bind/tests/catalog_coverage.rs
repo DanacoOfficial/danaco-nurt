@@ -6,7 +6,7 @@
 // Responsibility:   Every command of the catalog binds with sample values of its required parameters, and every parameter is accepted by a form of its command.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -26,7 +26,7 @@ use nurt_contracts::spec::{FormSpec, IoSpec, Os, ParamType, ScalarType, StageSpe
 use nurt_correct::policy::is_effecting;
 
 /// Number of commands of the reference catalog.
-const COMMANDS: usize = 187;
+const COMMANDS: usize = 228;
 
 /// Field names tried, in order, where a parameter names a record field.
 const FIELDS: [&str; 6] = ["name", "path", "text", "pid", "id", "port"];

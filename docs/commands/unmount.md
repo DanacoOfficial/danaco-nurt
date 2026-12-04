@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents unmount. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # unmount
@@ -25,7 +25,7 @@ unmount <target> [name: value]...
 
 ## Description
 
-`unmount` unmounts a mount point with `umount` on Linux and macOS and `mountvol /D` on Windows. The device, the type and the options are read first. With `persistent: true` on Linux the line of the mount point is removed from `/etc/fstab` through the journal.
+`unmount` unmounts a mount point with `umount2(2)` on Linux (the program `umount` when the call is not available, with the note `native_fallback`), with `umount` on macOS and with `mountvol /D` on Windows. The mount is read from `/proc/self/mountinfo` on Linux. The device, the type and the options are read first. With `persistent: true` on Linux the line of the mount point is removed from `/etc/fstab` through the journal.
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
@@ -53,7 +53,7 @@ Rights: the command accepts `privilege`; write `privilege: elevated` when the ac
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `system_program` |
 | Reversibility conditions | Undo mounts the recorded device with its type and options. |
-| External use | `system_program`: `umount`, `mountvol`; Unmounts use umount on Linux and macOS and mountvol on Windows. |
+| External use | `system_program`: `umount`, `mountvol`; On Linux unmounts go through umount2(2), with umount as the fallback; macOS uses umount and Windows mountvol. |
 
 ## Examples
 

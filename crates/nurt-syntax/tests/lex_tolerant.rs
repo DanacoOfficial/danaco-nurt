@@ -6,7 +6,7 @@
 // Responsibility:   Foreign tokens of the tolerant mode.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Foreign tokens of the tolerant mode.
@@ -107,9 +107,9 @@ fn keeps_flags_and_shell_operators() {
             (TokenKind::Ident, "x"),
             (foreign(ForeignKind::Semicolon), ";"),
             (TokenKind::Ident, "a"),
-            (foreign(ForeignKind::AndAnd), "&&"),
+            (TokenKind::AndAnd, "&&"),
             (TokenKind::Ident, "b"),
-            (foreign(ForeignKind::OrOr), "||"),
+            (TokenKind::OrOr, "||"),
             (TokenKind::Ident, "c"),
             (foreign(ForeignKind::Amp), "&"),
             (foreign(ForeignKind::Backtick), "`"),

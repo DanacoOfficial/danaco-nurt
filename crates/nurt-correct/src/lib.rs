@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic notation correction of Danaco Nurt programs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic notation correction of Danaco Nurt programs.
@@ -27,6 +27,7 @@ pub mod normalize;
 pub mod policy;
 pub mod powershell;
 pub mod record;
+pub mod shellrc;
 pub mod tables;
 pub mod types;
 pub mod values;

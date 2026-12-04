@@ -6,7 +6,7 @@
 // Responsibility:   `write`: text, bytes or records written to one file, or a batch of files written in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `write`: text, bytes or records written to one file, or a batch of files
@@ -689,7 +689,11 @@ fn parse_file_mode(text: &str) -> Result<u32> {
     let digits = trimmed.strip_prefix(OCTAL_PREFIX).unwrap_or(trimmed);
     u32::from_str_radix(digits, OCTAL_RADIX)
         .ok()
-        .filter(|mode| !digits.is_empty() && *mode <= PERMISSION_BITS)
+        .filter(|mode| {
+            !digits.is_empty()
+                && digits.bytes().all(|byte| byte.is_ascii_digit())
+                && *mode <= PERMISSION_BITS
+        })
         .ok_or_else(|| {
             Error::new(
                 ErrorCode::InvalidValue,
@@ -3257,6 +3261,19 @@ mod tests {
         );
         assert_eq!(read(&test, "/data/a.bin"), b"abc");
         assert!(test.journal().calls().is_empty());
+    }
+
+    #[test]
+    fn file_mode_accepts_only_octal_digits() {
+        assert_eq!(parse_file_mode("0644").unwrap(), 0o644);
+        assert_eq!(parse_file_mode("0o755").unwrap(), 0o755);
+        for text in ["+644", "-644", "", "0o", "888", "10000"] {
+            assert_eq!(
+                parse_file_mode(text).unwrap_err().code(),
+                ErrorCode::InvalidValue,
+                "{text}"
+            );
+        }
     }
 }
 

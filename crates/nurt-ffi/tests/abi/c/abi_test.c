@@ -6,7 +6,7 @@
 // Responsibility:   Source file crates/nurt-ffi/tests/abi/c/abi_test.c.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 /*
@@ -290,7 +290,7 @@ static void test_run_json(void) {
     nurt_buf out = {0};
     CHECK(nurt_run_json(e, READ, &out) == NURT_OK, "read request");
     CHECK(contains(&out, "\"matched\":148"), "read response holds the records");
-    CHECK(out.ptr[out.len] == 0, "response is NUL-terminated");
+    CHECK(out.ptr != NULL && out.ptr[out.len] == 0, "response is NUL-terminated");
     nurt_buf_free(&out);
     CHECK(nurt_run_json(e, SYNTAX_ERROR, &out) == NURT_OK, "language error keeps NURT_OK");
     CHECK(contains(&out, "\"E_SYNTAX\""), "syntax error in the response");
@@ -337,8 +337,8 @@ static void test_events(void) {
     CHECK(nurt_exec_wait(x, NURT_WAIT_FOREVER, &out) == NURT_OK, "wait for completion");
     nurt_exec_free(x);
     CHECK(events.count == 5, "five events");
-    CHECK(strcmp(events.types[0], "exec.started") == 0, "first event is exec.started");
-    CHECK(strcmp(events.types[events.count - 1], "exec.finished") == 0, "last event is exec.finished");
+    CHECK(events.count > 0 && strcmp(events.types[0], "exec.started") == 0, "first event is exec.started");
+    CHECK(events.count > 0 && strcmp(events.types[events.count - 1], "exec.finished") == 0, "last event is exec.finished");
     for (i = 0; i < events.count; i++) {
         CHECK(events.seq[i] == i + 1, "seq increases from 1");
     }
@@ -354,7 +354,7 @@ static void test_events(void) {
     CHECK(nurt_exec_wait(x, 0, &out) == NURT_E_CANCELLED, "same result after completion");
     nurt_buf_free(&out);
     nurt_exec_free(x);
-    CHECK(strcmp(events.types[events.count - 1], "exec.finished") == 0, "cancelled execution ends with exec.finished");
+    CHECK(events.count > 0 && strcmp(events.types[events.count - 1], "exec.finished") == 0, "cancelled execution ends with exec.finished");
     nurt_engine_close(e);
 }
 

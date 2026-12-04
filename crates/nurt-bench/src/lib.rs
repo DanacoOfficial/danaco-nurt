@@ -6,7 +6,7 @@
 // Responsibility:   Runner, statistical analysis and data set tools of the Danaco Nurt benchmark.
 // Dependencies:     condition, error
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runner, statistical analysis and data set tools of the Danaco Nurt
@@ -26,6 +26,8 @@
 //! | [`oracle`] | evaluation of a run by the oracle of the task set |
 //! | [`metrics`], [`stats`], [`analyze`] | measures of a run, statistical tests and result tables |
 //! | [`variants`], [`dataset`] | syntax variants of reference programs and the pair data set |
+//! | [`replacement`] | measures M1 to M3 of the replacement of bash and PowerShell by Nurt (`shell-replacement`) |
+//! | [`suite`] | timing suites that compare JavaScript engines, Node.js layers and package managers |
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
@@ -41,11 +43,13 @@ pub mod oracle;
 pub mod probe;
 pub mod process;
 pub mod protocol;
+pub mod replacement;
 pub mod rpc;
 pub mod runlog;
 pub mod runner;
 pub mod snapshot;
 pub mod stats;
+pub mod suite;
 pub mod task;
 pub mod tool;
 pub mod variants;

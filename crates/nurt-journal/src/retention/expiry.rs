@@ -6,7 +6,7 @@
 // Responsibility:   Expiry passes and removal order.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expiry passes and removal order.
@@ -923,6 +923,20 @@ pub(crate) fn budget_admission(
     op_size: u64,
     limits: &EffectiveRetention,
 ) -> BudgetAdmission {
+    budget_admission_for(entries, extra, op_size, limits, None)
+}
+
+/// As [`budget_admission`], expiring only the entries of `account` and the
+/// entries without an account, as the passes of retention do: the journal
+/// directory of a volume is shared by every account, and the bytes of all of
+/// them count against the budget.
+pub(crate) fn budget_admission_for(
+    entries: &[EntryFacts],
+    extra: u64,
+    op_size: u64,
+    limits: &EffectiveRetention,
+    account: Option<&str>,
+) -> BudgetAdmission {
     if let ByteLimit::Bytes(limit) = limits.max_op_size.value
         && op_size > limit.bytes()
     {
@@ -953,7 +967,7 @@ pub(crate) fn budget_admission(
         if held.saturating_add(extra) <= budget {
             break;
         }
-        if removable(parts) {
+        if removable(parts) && is_own(parts, account) {
             held = held.saturating_sub(parts.iter().map(|part| part.bytes_held).sum());
             victims.push(*op);
         }
@@ -1007,7 +1021,8 @@ pub(crate) fn admit_size(
     }
     let store = CtxStore(ctx);
     let entries = store.entries(mount)?;
-    let admission = budget_admission(&entries, extra, op_size, limits);
+    let account = store.account_id();
+    let admission = budget_admission_for(&entries, extra, op_size, limits, account.as_deref());
     if let BudgetAdmission::Fits { victims } = &admission
         && !victims.is_empty()
     {
@@ -1971,6 +1986,22 @@ mod tests {
                 size: GIB + 1,
                 limit: GIB
             })
+        );
+    }
+
+    #[test]
+    fn admission_never_expires_the_entries_of_another_account() {
+        let limits = effective(json!({ "max_size": "4gib" }));
+        let mut foreign = sized(1, "/home", GIB);
+        foreign.account = Some("b".to_owned());
+        let mut own = sized(2, "/home", GIB);
+        own.account = Some("a".to_owned());
+        let entries = [foreign, own, sized(3, "/home", GIB), sized(4, "/home", GIB)];
+        assert_eq!(
+            budget_admission_for(&entries, 2 * GIB, 2 * GIB, &limits, Some("a")),
+            BudgetAdmission::Fits {
+                victims: vec![OpId(2), OpId(3)]
+            }
         );
     }
 

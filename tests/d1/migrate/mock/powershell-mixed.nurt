@@ -1,7 +1,7 @@
 # Source: powershell-mixed.ps1 (powershell)
 # Statements run in order; the first error stops the script.
 # Statements: 13; translated: 3; with assumptions: 2; impossible: 8; errors: 0.
-# Untranslated statements run unchanged with: run ["pwsh", "powershell-mixed.ps1"]
+# Untranslated statements: lines 5, 6, 9, 10, 11, 12, 16, 17; each is described below with its problem.
 # Relative paths require the invocation parameter base: "C:\\proj"
 
 # Removes large Go sources and copies the result.
@@ -24,13 +24,13 @@ copy "C:/proj/a.txt" to: "C:/backup"
 evaluate "copied"
 
 # untranslated: E_UNCORRECTABLE: foreach ($f in $files) { Remove-Item $f.FullName }
-#   problem: loops have no equivalent; a pattern or a pipeline over records replaces a loop
+#   problem: no translation rule for `foreach`
 # untranslated: E_UNCORRECTABLE: function Get-Size { param($p) (Get-Item $p).Length }
-#   problem: definitions of functions and types have no equivalent
+#   problem: no translation rule for `function`
 # untranslated: E_UNCORRECTABLE: Invoke-Expression "Get-Date"
-#   problem: evaluation of text as code has no equivalent
+#   problem: no translation rule for `Invoke-Expression`
 # untranslated: E_UNCORRECTABLE: . .\settings.ps1
-#   problem: loading a script into the current shell has no equivalent; run executes a script
+#   problem: no translation rule for `.`
 
 # Starts the version control status
 # check in the project directory.
@@ -39,4 +39,4 @@ evaluate "copied"
 #   fix: run ["git", "status", "--short"] wait: forever
 #   fix: run ["git", "status --short"] wait: forever
 # untranslated: E_UNCORRECTABLE: exit 1
-#   problem: flow control statements have no equivalent
+#   problem: no translation rule for `exit`

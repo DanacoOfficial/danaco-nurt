@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/node/test/conformance.test.mjs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Runs the language-neutral cases of conformance/bindings/ against a server.
@@ -87,6 +87,9 @@ function pointerGet(document, pointer) {
   let target = document;
   if (pointer === "") {
     return { found: true, value: target };
+  }
+  if (!pointer.startsWith("/")) {
+    return { found: false };
   }
   for (const raw of pointer.split("/").slice(1)) {
     const part = raw.replaceAll("~1", "/").replaceAll("~0", "~");
@@ -384,6 +387,7 @@ describe("runner of the binding cases", () => {
     assert.equal(pointerGet(document, "/value/1").found, false);
     assert.equal(pointerGet(document, "/value/-1").found, false);
     assert.equal(pointerGet(document, "/missing").found, false);
+    assert.equal(pointerGet(document, "value").found, false);
     assert.deepEqual(pointerGet(document, ""), { found: true, value: document });
   });
 

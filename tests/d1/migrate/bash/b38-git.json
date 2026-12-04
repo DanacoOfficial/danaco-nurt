@@ -50,5 +50,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"bash\", \"b38-git.sh\"]"
+  "untranslated": "line 7"
 }

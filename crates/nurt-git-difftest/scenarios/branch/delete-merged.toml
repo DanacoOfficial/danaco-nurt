@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 id = "branch/delete-merged"
 description = "Delete a branch whose commit is reachable from HEAD; the reference and its log are removed."
 corpus = "linear-small"

@@ -6,7 +6,7 @@
 // Responsibility:   Statements of a PowerShell script read with `tree-sitter-powershell`.
 // Dependencies:     tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statements of a PowerShell script read with `tree-sitter-powershell`.
@@ -29,11 +29,20 @@ const DIRECTORY_COMMANDS: &[&str] = &[
 /// Parameters of the location commands that name the target, in lower case.
 const DIRECTORY_PARAMETERS: &[&str] = &["-path", "-literalpath"];
 
-/// Commands and aliases that evaluate text as code, in lower case.
-const EVAL_COMMANDS: &[&str] = &["invoke-expression", "iex"];
-
-/// Invocation operator that runs a script in the current scope.
-const DOT_SOURCE: &str = ".";
+/// Statements of the control of the program. They are submitted as one
+/// statement to the translation, which reads their structure.
+const CONTROL_NODES: &[&str] = &[
+    "foreach_statement",
+    "for_statement",
+    "while_statement",
+    "do_statement",
+    "if_statement",
+    "switch_statement",
+    "function_statement",
+    "try_statement",
+    "trap_statement",
+    "flow_control_statement",
+];
 
 pub(super) fn segment(builder: &mut Builder<'_>, root: Node<'_>) {
     let mut cursor = root.walk();
@@ -102,12 +111,30 @@ fn block_comment(inner: &str) -> Vec<String> {
 }
 
 fn analyze(builder: &Builder<'_>, node: Node<'_>) -> Analysis {
+    let source = builder.source();
+    // The grammar misreads some valid control statements, such as a function
+    // whose `param(...)` is followed by a command on the same line; the
+    // translator reads them with its own parser and reports a real error.
+    if node.is_error() && starts_with_control_keyword(node_text(source, node)) {
+        return Analysis::Statement(Statement {
+            parts: vec![builder.part(node)],
+            joins: Vec::new(),
+        });
+    }
     if node.is_error() {
         return builder.invalid(node);
     }
-    let source = builder.source();
-    if let Some(reason) = find_construct(node, &|node| construct(source, node), &descend) {
+    if let Some(reason) = find_construct(node, &construct, &descend) {
         return Analysis::Construct(reason);
+    }
+    // A control statement goes to the translator, whose parser reads its
+    // structure: the grammar misreads some valid bodies, such as `param(...)`
+    // followed by a command on the same line of a function.
+    if is_control(node) {
+        return Analysis::Statement(Statement {
+            parts: vec![builder.part(node)],
+            joins: Vec::new(),
+        });
     }
     if let Some(invalid) = builder.syntax_error(node, &|error| multiplier_suffix(source, error)) {
         return invalid;
@@ -142,37 +169,49 @@ fn analyze(builder: &Builder<'_>, node: Node<'_>) -> Analysis {
     Analysis::Statement(statement)
 }
 
-fn construct(source: &str, node: Node<'_>) -> Option<Reason> {
+/// Keywords that start a control statement of PowerShell.
+const CONTROL_KEYWORDS: [&str; 10] = [
+    "function", "filter", "if", "foreach", "for", "while", "do", "switch", "try", "trap",
+];
+
+/// Returns `true` when `text` starts with a keyword of [`CONTROL_KEYWORDS`]
+/// followed by a space or a bracket.
+fn starts_with_control_keyword(text: &str) -> bool {
+    let word: String = text
+        .chars()
+        .take_while(char::is_ascii_alphabetic)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    CONTROL_KEYWORDS.contains(&word.as_str())
+        && text[word.len()..].starts_with([' ', '\t', '(', '{'])
+}
+
+/// Returns `true` for a statement of the control of the program, also when the
+/// grammar wraps it in a pipeline of a single element.
+fn is_control(node: Node<'_>) -> bool {
+    if CONTROL_NODES.contains(&node.kind()) {
+        return true;
+    }
+    if node.kind() != "pipeline" || node.named_child_count() != 1 {
+        return false;
+    }
+    node.named_child(0).is_some_and(is_control)
+}
+
+/// The statements that have no translation: a class, an enumeration, a
+/// data section, a workflow and a label. The loops, the conditions, the
+/// functions, `try` and `trap`, `return` and `exit`, dot sourcing and
+/// `Invoke-Expression` are translated.
+fn construct(node: Node<'_>) -> Option<Reason> {
     match node.kind() {
-        "foreach_statement" | "for_statement" | "while_statement" | "do_statement" => {
-            Some(Reason::Loop)
-        }
-        "if_statement" | "switch_statement" => Some(Reason::Condition),
-        "function_statement" | "class_statement" | "enum_statement" => Some(Reason::Function),
-        "try_statement"
-        | "trap_statement"
-        | "data_statement"
+        "class_statement" | "enum_statement" => Some(Reason::Function),
+        "data_statement"
         | "parallel_statement"
         | "sequence_statement"
         | "inlinescript_statement" => Some(Reason::Block),
-        "flow_control_statement" | "label" => Some(Reason::Control),
-        "command" => command_construct(source, node),
+        "label" => Some(Reason::Control),
         _ => None,
     }
-}
-
-fn command_construct(source: &str, node: Node<'_>) -> Option<Reason> {
-    let mut cursor = node.walk();
-    let operator = node
-        .children(&mut cursor)
-        .find(|child| child.kind() == "command_invokation_operator");
-    if operator.is_some_and(|operator| node_text(source, operator) == DOT_SOURCE) {
-        return Some(Reason::Source);
-    }
-    let name = command_name(source, node)?;
-    EVAL_COMMANDS
-        .contains(&name.as_str())
-        .then_some(Reason::Eval)
 }
 
 /// Returns `true` for an error node that is the multiplier of a numeric

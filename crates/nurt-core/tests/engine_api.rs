@@ -6,7 +6,7 @@
 // Responsibility:   Public interface of the engine.
 // Dependencies:     nurt_contracts, nurt_sys, nurt_testkit, serde_json, tempfile
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Public interface of the engine: envelope rules and defaults, sessions,
@@ -327,6 +327,7 @@ fn defaults_follow_the_envelope_and_the_configuration() {
         script: Some(false),
         privilege: Some(nurt_contracts::envelope::Privilege::Account),
         as_user: None,
+        trace: Some(false),
     };
     assert_eq!(ctx.options(), &expected);
 }

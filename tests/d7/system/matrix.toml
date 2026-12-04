@@ -16,7 +16,7 @@
 # [[scenario]] end-to-end scenario with the tests that implement it; `gap`
 #              describes the part that no test covers yet.
 #
-# The static test `matrix_covers_all_54_commands` checks that every command
+# The static test `matrix_covers_all_68_commands` checks that every command
 # has a case on every system that runs it and an `os_only` case on every
 # other system, and that every named test exists.
 
@@ -150,6 +150,20 @@ crate = "nurt-sys"
 test = "it_environment_windows_user_scope_reads_registry"
 requires = "registry of a Windows account"
 
+[[case]]
+command = "environment.set"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-sys"
+test = "environment_set_edits_the_profile"
+
+[[case]]
+command = "environment.unset"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-sys"
+test = "environment_unset_removes_every_line_of_the_variable"
+
 # open_files
 
 [[case]]
@@ -191,6 +205,38 @@ systems = ["linux", "windows", "macos"]
 crate = "nurt-sys"
 test = "it_accounts_contains_current_user"
 requires = "account database of the running system"
+
+# stdin
+
+[[case]]
+command = "stdin"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-sys"
+test = "lines_have_a_number_and_lose_their_line_ending"
+
+[[case]]
+command = "stdin"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-sys"
+test = "the_read_stops_at_the_limit"
+
+# watch
+
+[[case]]
+command = "watch"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-sys"
+test = "a_created_file_is_reported_with_its_path_and_type"
+
+[[case]]
+command = "watch"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-sys"
+test = "a_glob_keeps_only_the_matching_names"
 
 # sleep
 
@@ -583,6 +629,64 @@ level = "native"
 systems = ["linux", "windows", "macos"]
 crate = "nurt-net"
 test = "td_02_hash_mismatch_keeps_previous_file"
+
+[[case]]
+command = "http.serve"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "the_pipelines_answer_requests_files_and_websocket_messages"
+
+[[case]]
+command = "http.serve"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "requests_over_the_rate_limit_get_429_with_retry_after"
+
+[[case]]
+command = "ws.connect"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "messages_are_sent_and_the_answers_are_returned_in_order"
+
+[[case]]
+command = "ws.connect"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "a_silent_server_ends_with_a_timeout_that_counts_the_messages"
+
+# net.tcp, net.udp
+
+[[case]]
+command = "net.tcp"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "tcp_client_sends_and_reads_one_line"
+
+[[case]]
+command = "net.tcp"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "tcp_server_reads_the_request_and_answers"
+
+[[case]]
+command = "net.udp"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "udp_client_gets_the_reply_datagram"
+
+[[case]]
+command = "net.udp"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "udp_server_answers_the_sender"
 
 # network.*
 

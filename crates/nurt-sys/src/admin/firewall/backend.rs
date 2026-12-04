@@ -6,7 +6,7 @@
 // Responsibility:   Firewall backends: the interface and the choice of the backend.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Firewall backends: the interface and the choice of the backend.
@@ -153,10 +153,14 @@ fn auto(tool: &Tool<'_>, table: &str) -> Result<Box<dyn Backend>> {
 }
 
 fn missing(program: &str) -> Error {
-    Error::new(
+    let error = Error::new(
         ErrorCode::ExternalMissing,
         format!("no firewall program found ({program})"),
-    )
+    );
+    match crate::admin::native::hints::install_fix_here("nft") {
+        Some(fix) if program.contains("nft") => error.with_fix(fix),
+        _ => error,
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

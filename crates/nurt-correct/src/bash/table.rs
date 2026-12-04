@@ -6,7 +6,7 @@
 // Responsibility:   Data of the bash translation table and of the habit word set.
 // Dependencies:     nurt_contracts, serde, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Data of the bash translation table and of the habit word set.
@@ -1027,7 +1027,7 @@ mod tests {
         let table = BashTable::embedded().unwrap();
         for rule in table.rules() {
             let number: u8 = rule.strip_prefix('B').unwrap().parse().unwrap();
-            assert!((1..=44).contains(&number), "{rule}");
+            assert!((1..=63).contains(&number), "{rule}");
         }
     }
 

@@ -6,7 +6,7 @@
 // Responsibility:   The schedule module under a test host: start and stop, control requests, remote action kinds, busy runs, stopped runs and undo of a removal.
 // Dependencies:     nurt_contracts, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The schedule module under a test host: start and stop, control requests,
@@ -369,7 +369,13 @@ fn remote_action_ack_timeout_skipped() {
     let run = harness.finished(1).remove(0);
     assert_eq!(run["state"], "skipped");
     assert_eq!(run["reason"], "action_unavailable");
-    assert_eq!(harness.events.named("schedule.fired").len(), 1);
+    let fired = harness.events.named("schedule.fired");
+    assert_eq!(fired.len(), 1);
+    let token = fired[0].data["ack_token"].as_str().unwrap().to_owned();
+    let late = harness
+        .request("schedule/ack", json!({ "token": token }))
+        .unwrap_err();
+    assert_eq!(late.code(), ErrorCode::NotFound);
 }
 
 #[test]

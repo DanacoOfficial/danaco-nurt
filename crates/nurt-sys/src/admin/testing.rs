@@ -6,12 +6,13 @@
 // Responsibility:   Doubles for the tests of the administration stages: a scripted process host, a host of a chosen system and a transaction that records markers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Doubles for the tests of the administration stages: a scripted process
 //! host, a host of a chosen system and a transaction that records markers.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -27,11 +28,14 @@ use nurt_contracts::journal::{
 use nurt_contracts::report::IrreversibleEntry;
 
 use super::System;
+use super::mounts::MountState;
+use super::native::{NativeAdmin, NativeError, NativeOp, NativeResult, NoNative};
+use super::network::{DnsState, Route};
 use nurt_contracts::services::{
     ProcessHost, ProgramOutcome, ProgramSpec, ServiceChild, ServiceSpawnSpec, Services,
 };
 use nurt_contracts::stage::{
-    ArgValue, BoundArgs, CancelToken, ExecCtx, StageData, StageInput, StageOutput,
+    ArgValue, BoundArgs, CancelToken, ExecCtx, Extensions, StageData, StageInput, StageOutput,
 };
 use nurt_contracts::value::{Record, Value};
 
@@ -199,6 +203,16 @@ impl ProcessHost for FakeProcess {
 
 /// Execution context of a host of system `os` over `process`.
 pub(crate) fn ctx(system: System, process: &Arc<FakeProcess>) -> ExecCtx {
+    context(system, process, Arc::new(NoNative))
+}
+
+/// Execution context of a Linux host over `process` whose native interface
+/// is `native`.
+pub(crate) fn ctx_with_native(process: &Arc<FakeProcess>, native: Arc<dyn NativeAdmin>) -> ExecCtx {
+    context(System::Linux, process, native)
+}
+
+fn context(system: System, process: &Arc<FakeProcess>, native: Arc<dyn NativeAdmin>) -> ExecCtx {
     let os = match system {
         System::Linux => Os::Linux,
         System::Macos => Os::Macos,
@@ -226,8 +240,11 @@ pub(crate) fn ctx(system: System, process: &Arc<FakeProcess>) -> ExecCtx {
         cpus: 1,
     });
     let process: Arc<dyn ProcessHost> = process.clone();
+    let mut extensions = Extensions::new();
+    extensions.insert::<dyn NativeAdmin>(native);
     ExecCtx::builder(Arc::new(TestClock), Arc::new(host))
         .services(Arc::new(Services::new().with_process_host(process)))
+        .extensions(extensions)
         .build()
 }
 
@@ -312,6 +329,184 @@ impl MutationTx for RecordingTx {
     }
     fn rollback(self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
         unavailable()
+    }
+}
+
+/// How the fake native interface answers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NativeMode {
+    /// Every call is served from memory.
+    Serving,
+    /// There is no interface: every call is unavailable.
+    Unavailable,
+    /// Reads are served and every change is refused for lack of rights.
+    Denied,
+}
+
+/// A native interface that answers from memory and records what it performed.
+pub(crate) struct FakeNative {
+    /// How the interface answers.
+    pub(crate) mode: Mutex<NativeMode>,
+    /// The operations performed, in order.
+    pub(crate) performed: Mutex<Vec<NativeOp>>,
+    /// Kernel parameters.
+    pub(crate) sysctl: Mutex<BTreeMap<String, String>>,
+    /// Mounts by mount point.
+    pub(crate) mounts: Mutex<BTreeMap<String, MountState>>,
+    /// Loaded modules.
+    pub(crate) modules: Mutex<BTreeSet<String>>,
+    /// The routing table.
+    pub(crate) routes: Mutex<Vec<Route>>,
+    /// DNS of every interface.
+    pub(crate) dns: Mutex<DnsState>,
+    /// Whether systemd-resolved is there.
+    pub(crate) resolver: bool,
+    /// The time zone.
+    pub(crate) timezone: Mutex<String>,
+    /// Whether network time is on.
+    pub(crate) ntp: Mutex<bool>,
+}
+
+impl FakeNative {
+    /// An interface in `mode` with the state of a small Linux host.
+    pub(crate) fn new(mode: NativeMode) -> Arc<Self> {
+        let mut sysctl = BTreeMap::new();
+        sysctl.insert("vm.swappiness".to_owned(), "60".to_owned());
+        Arc::new(Self {
+            mode: Mutex::new(mode),
+            performed: Mutex::new(Vec::new()),
+            sysctl: Mutex::new(sysctl),
+            mounts: Mutex::new(BTreeMap::new()),
+            modules: Mutex::new(BTreeSet::from(["loop".to_owned()])),
+            routes: Mutex::new(vec![Route {
+                destination: "default".to_owned(),
+                gateway: Some("203.0.113.1".to_owned()),
+                interface: Some("eth0".to_owned()),
+                metric: Some(100),
+            }]),
+            dns: Mutex::new(DnsState::default()),
+            resolver: true,
+            timezone: Mutex::new("Europe/Warsaw".to_owned()),
+            ntp: Mutex::new(true),
+        })
+    }
+
+    /// The operations performed so far.
+    pub(crate) fn operations(&self) -> Vec<NativeOp> {
+        self.performed.lock().expect("performed").clone()
+    }
+
+    fn mode(&self) -> NativeMode {
+        *self.mode.lock().expect("mode")
+    }
+
+    fn read_gate(&self) -> NativeResult<()> {
+        if self.mode() == NativeMode::Unavailable {
+            return Err(NativeError::unavailable("the fake interface is off"));
+        }
+        Ok(())
+    }
+
+    fn apply(&self, op: &NativeOp) {
+        match op {
+            NativeOp::SysctlWrite { key, value } => {
+                self.sysctl
+                    .lock()
+                    .expect("sysctl")
+                    .insert(key.clone(), value.clone());
+            }
+            NativeOp::Mount(request) => {
+                self.mounts.lock().expect("mounts").insert(
+                    request.target.clone(),
+                    MountState {
+                        device: request.source.clone(),
+                        fstype: request.fstype.clone(),
+                        options: request.options.clone(),
+                        persistent: false,
+                    },
+                );
+            }
+            NativeOp::Unmount { target } => {
+                self.mounts.lock().expect("mounts").remove(target);
+            }
+            NativeOp::ModuleLoad { name, .. } => {
+                self.modules.lock().expect("modules").insert(name.clone());
+            }
+            NativeOp::ModuleUnload { name } => {
+                self.modules.lock().expect("modules").remove(name);
+            }
+            NativeOp::RouteAdd(route) => self.routes.lock().expect("routes").push(route.clone()),
+            NativeOp::RouteRemove(route) => self
+                .routes
+                .lock()
+                .expect("routes")
+                .retain(|known| known.destination != route.destination),
+            NativeOp::DnsServers { servers, .. } => {
+                self.dns.lock().expect("dns").servers = servers.clone();
+            }
+            NativeOp::DnsDomains { search, .. } => {
+                self.dns.lock().expect("dns").search = search.clone();
+            }
+            NativeOp::TimezoneSet(zone) => *self.timezone.lock().expect("timezone") = zone.clone(),
+            NativeOp::NtpSet(on) => *self.ntp.lock().expect("ntp") = *on,
+            NativeOp::Power(_)
+            | NativeOp::PowerCancel
+            | NativeOp::ClockSet(_)
+            | NativeOp::PasswordSet { .. } => {}
+        }
+    }
+}
+
+impl NativeAdmin for FakeNative {
+    fn sysctl_read(&self, key: &str) -> NativeResult<Option<String>> {
+        self.read_gate()?;
+        Ok(self.sysctl.lock().expect("sysctl").get(key).cloned())
+    }
+
+    fn mount_state(&self, target: &str) -> NativeResult<Option<MountState>> {
+        self.read_gate()?;
+        Ok(self.mounts.lock().expect("mounts").get(target).cloned())
+    }
+
+    fn module_loaded(&self, name: &str) -> NativeResult<bool> {
+        self.read_gate()?;
+        Ok(self.modules.lock().expect("modules").contains(name))
+    }
+
+    fn routes(&self, _v6: bool) -> NativeResult<Vec<Route>> {
+        self.read_gate()?;
+        Ok(self.routes.lock().expect("routes").clone())
+    }
+
+    fn resolver_available(&self) -> bool {
+        self.resolver && self.mode() != NativeMode::Unavailable
+    }
+
+    fn dns_state(&self, _interface: &str) -> NativeResult<DnsState> {
+        self.read_gate()?;
+        Ok(self.dns.lock().expect("dns").clone())
+    }
+
+    fn timezone(&self) -> NativeResult<String> {
+        self.read_gate()?;
+        Ok(self.timezone.lock().expect("timezone").clone())
+    }
+
+    fn ntp(&self) -> NativeResult<bool> {
+        self.read_gate()?;
+        Ok(*self.ntp.lock().expect("ntp"))
+    }
+
+    fn perform(&self, op: &NativeOp) -> NativeResult<()> {
+        match self.mode() {
+            NativeMode::Unavailable => Err(NativeError::unavailable("the fake interface is off")),
+            NativeMode::Denied => Err(NativeError::denied("the fake interface refuses changes")),
+            NativeMode::Serving => {
+                self.performed.lock().expect("performed").push(op.clone());
+                self.apply(op);
+                Ok(())
+            }
+        }
     }
 }
 

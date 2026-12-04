@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::value::quote
-// Responsibility:   Characters that start a YAML indicator and cannot start a plain scalar.
+// Responsibility:   Typing of YAML plain scalars and the quoting rules of YAML, INI and environment files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::config::YamlVersion;

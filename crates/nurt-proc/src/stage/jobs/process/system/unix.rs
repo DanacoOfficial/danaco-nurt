@@ -6,7 +6,7 @@
 // Responsibility:   Processes of Unix systems.
 // Dependencies:     libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Processes of Unix systems.
@@ -23,6 +23,9 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::Signal;
 
 use super::{Condition, same_start};
+use crate::iface::{IoPriority, Priority};
+use crate::os::unix_priority::{IoTarget, niceness_of, priority_error, set_io_priority};
+use crate::signals::SignalSpec;
 
 #[cfg(target_os = "linux")]
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
@@ -105,6 +108,76 @@ impl Handle {
     /// account may not signal the process and `E_IO` for another failure.
     pub(crate) fn signal(&self, signal: Signal) -> Result<()> {
         self.send(number(signal)?)
+    }
+
+    /// Sends `spec` to the process, or to every process of its process group
+    /// when `group` is set; the number 0 only checks that the process can be
+    /// signalled. The group of this program is refused, so that a signal for a
+    /// process never reaches the program that sends it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Handle::signal`], and `E_INVALID_VALUE` for the group of this
+    /// program.
+    pub(crate) fn send_spec(&self, spec: SignalSpec, group: bool) -> Result<()> {
+        if !group {
+            return self.send(spec.number());
+        }
+        if self.condition() == Condition::Ended {
+            return Ok(());
+        }
+        // SAFETY: `getpgid` takes a process identifier and has no other
+        // precondition.
+        let target = unsafe { libc::getpgid(self.pid) };
+        if target < 0 {
+            return delivered(false, self.pid);
+        }
+        // SAFETY: `getpgrp` takes no arguments.
+        if target == unsafe { libc::getpgrp() } {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                format!(
+                    "process {} belongs to the process group of this program; signal the process alone",
+                    self.pid
+                ),
+            )
+            .with_found(self.pid.to_string()));
+        }
+        // SAFETY: a negative identifier addresses the process group `target`.
+        let status = unsafe { libc::kill(-target, spec.number()) };
+        delivered(status == 0, self.pid)
+    }
+
+    /// Changes the scheduling priority and the input and output priority of
+    /// the process (`setpriority`, `ioprio_set`).
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_PERMISSION` when the account may not give the priority, a
+    /// lower niceness than the current one needs the privilege, with
+    /// `E_OS_ONLY` for an input and output priority outside Linux and with
+    /// `E_IO` otherwise.
+    pub(crate) fn set_priority(
+        &self,
+        priority: Option<Priority>,
+        io_priority: Option<IoPriority>,
+    ) -> Result<()> {
+        if let Some(niceness) = priority.map(|priority| niceness_of(priority).unwrap_or(0)) {
+            // SAFETY: `setpriority` takes the kind of the target, a process
+            // identifier that was checked against the start time of the
+            // process, and a niceness.
+            let status = unsafe {
+                libc::setpriority(libc::PRIO_PROCESS, self.pid.cast_unsigned(), niceness)
+            };
+            if status != 0 {
+                return Err(priority_error(&io::Error::last_os_error()));
+            }
+        }
+        if let Some(io_priority) = io_priority {
+            set_io_priority(IoTarget::Process, self.pid, io_priority)
+                .map_err(|error| priority_error(&error))?;
+        }
+        Ok(())
     }
 
     /// Suspends the process until it is resumed.

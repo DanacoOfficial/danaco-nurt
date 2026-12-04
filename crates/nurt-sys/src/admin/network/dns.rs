@@ -6,14 +6,15 @@
 // Responsibility:   DNS servers and search domains: `network.dns_set`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! DNS servers and search domains: `network.dns_set`.
 //!
 //! systemd-resolved (`resolvectl`) is used when it runs; otherwise the file
 //! `/etc/resolv.conf` is rewritten through the journal, so the journal
-//! restores it. macOS uses `networksetup`, Windows the DnsClient cmdlets.
+//! restores it. macOS uses `networksetup`; Windows uses `netsh` for the servers
+//! and the registry value `SearchList` for the search domains.
 //! An empty list of `servers` returns the interface to automatic servers.
 
 use crate::admin::System;
@@ -32,6 +33,7 @@ use nurt_contracts::value::Value;
 
 use super::valid_interface;
 use crate::admin::effects::{effect_record, marker, state_change, unchanged};
+use crate::admin::native::NativeOp;
 use crate::admin::{Call, Tool};
 
 /// Prefix of the target of a DNS change.
@@ -136,7 +138,7 @@ pub enum DnsBackendKind {
     ResolvConf,
     /// `networksetup` of macOS.
     Networksetup,
-    /// DnsClient cmdlets of Windows.
+    /// `netsh` and the registry of Windows.
     Windows,
 }
 
@@ -158,10 +160,11 @@ fn detect(tool: &Tool<'_>) -> DnsBackendKind {
         System::Macos => DnsBackendKind::Networksetup,
         System::Windows => DnsBackendKind::Windows,
         System::Linux => {
-            if tool.available("resolvectl")
-                && tool
-                    .run(&Call::new("resolvectl", &["status", "--no-pager"]))
-                    .is_ok_and(|output| output.success())
+            if tool.resolver_available()
+                || (tool.available("resolvectl")
+                    && tool
+                        .run(&Call::new("resolvectl", &["status", "--no-pager"]))
+                        .is_ok_and(|output| output.success()))
             {
                 DnsBackendKind::Resolved
             } else {
@@ -172,9 +175,9 @@ fn detect(tool: &Tool<'_>) -> DnsBackendKind {
 }
 
 fn default_interface(tool: &Tool<'_>) -> Result<String> {
-    let output = tool.ok(&Call::new("ip", &["-j", "route", "show", "default"]))?;
-    super::route::parse_ip_json(&output.stdout)?
+    super::route::read_routes(tool, false)?
         .into_iter()
+        .filter(|route| route.destination == "default")
         .find_map(|route| route.interface)
         .ok_or_else(|| {
             Error::new(
@@ -192,31 +195,52 @@ fn after_colon(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn lines_of(text: &str) -> Vec<String> {
-    text.lines()
-        .map(str::trim)
-        .filter(|line| {
-            !line.is_empty() && line.parse::<IpAddr>().is_ok()
-                || line.contains('.') && !line.contains(' ')
-        })
+/// The addresses in the output of `netsh interface ip show dnsservers`: every
+/// word that is an IP address. The labels of the output are in the display
+/// language of the system, the addresses are not.
+fn addresses_in(text: &str) -> Vec<String> {
+    text.split_whitespace()
+        .filter(|word| word.parse::<IpAddr>().is_ok())
         .map(str::to_owned)
         .collect()
 }
 
-fn ps_list(items: &[String]) -> String {
-    format!(
-        "@({})",
-        items
-            .iter()
-            .map(|item| format!("'{item}'"))
-            .collect::<Vec<_>>()
-            .join(",")
-    )
+/// The search list in the output of `reg query ... /v SearchList`.
+fn search_list_in(text: &str) -> Vec<String> {
+    let Some(line) = text.lines().find(|line| line.contains("REG_SZ")) else {
+        return Vec::new();
+    };
+    let value = line
+        .split_once("REG_SZ")
+        .map_or("", |(_, value)| value.trim());
+    value
+        .split([',', ' '])
+        .map(str::trim)
+        .filter(|domain| !domain.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Registry key that holds the search list of the DNS client.
+const TCPIP_KEY: &str = "HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters";
+
+/// The family of an address for `netsh interface ipv4` and `ipv6`.
+fn family(address: &str) -> &'static str {
+    if address.contains(':') {
+        "ipv6"
+    } else {
+        "ipv4"
+    }
 }
 
 fn read_state(tool: &Tool<'_>, kind: DnsBackendKind, interface: &str) -> Result<DnsState> {
     match kind {
         DnsBackendKind::Resolved => {
+            if let Some(state) = tool.attempt(&format!("{DNS_PREFIX}{interface}"), |native| {
+                native.dns_state(interface)
+            })? {
+                return Ok(state);
+            }
             let servers = tool.ok(&Call::new("resolvectl", &["dns", interface]))?;
             let search = tool.ok(&Call::new("resolvectl", &["domain", interface]))?;
             Ok(DnsState {
@@ -251,21 +275,29 @@ fn read_state(tool: &Tool<'_>, kind: DnsBackendKind, interface: &str) -> Result<
             })
         }
         DnsBackendKind::Windows => {
-            let servers = tool.ok(&Call::powershell(&format!(
-                "Get-DnsClientServerAddress -InterfaceAlias '{interface}' -AddressFamily IPv4 | Select-Object -ExpandProperty ServerAddresses"
-            )))?;
-            let search = tool.ok(&Call::powershell(
-                "(Get-DnsClientGlobalSetting).SuffixSearchList",
-            ))?;
+            let mut servers = Vec::new();
+            for family in ["ipv4", "ipv6"] {
+                let name = format!("name={interface}");
+                let output = tool.ok(&Call::owned(
+                    "netsh",
+                    vec![
+                        "interface".to_owned(),
+                        family.to_owned(),
+                        "show".to_owned(),
+                        "dnsservers".to_owned(),
+                        name,
+                    ],
+                ))?;
+                servers.extend(addresses_in(&output.stdout));
+            }
+            let search = tool.run(&Call::new("reg", &["query", TCPIP_KEY, "/v", "SearchList"]))?;
             Ok(DnsState {
-                servers: lines_of(&servers.stdout),
-                search: search
-                    .stdout
-                    .lines()
-                    .map(str::trim)
-                    .filter(|line| !line.is_empty())
-                    .map(str::to_owned)
-                    .collect(),
+                servers,
+                search: if search.success() {
+                    search_list_in(&search.stdout)
+                } else {
+                    Vec::new()
+                },
             })
         }
     }
@@ -283,17 +315,26 @@ pub(crate) fn set_calls(
     let mut calls = Vec::new();
     match kind {
         DnsBackendKind::Resolved => {
+            let servers_op = NativeOp::DnsServers {
+                interface: interface.to_owned(),
+                servers: servers.to_vec(),
+            };
             if servers.is_empty() {
-                calls.push(Call::new("resolvectl", &["revert", interface]));
+                calls.push(Call::new("resolvectl", &["revert", interface]).with_native(servers_op));
             } else {
                 let mut args = vec!["dns".to_owned(), interface.to_owned()];
                 args.extend(servers.iter().cloned());
-                calls.push(Call::owned("resolvectl", args));
+                calls.push(Call::owned("resolvectl", args).with_native(servers_op));
             }
             if let Some(search) = search {
                 let mut args = vec!["domain".to_owned(), interface.to_owned()];
                 args.extend(search.iter().cloned());
-                calls.push(Call::owned("resolvectl", args));
+                calls.push(
+                    Call::owned("resolvectl", args).with_native(NativeOp::DnsDomains {
+                        interface: interface.to_owned(),
+                        search: search.to_vec(),
+                    }),
+                );
             }
         }
         DnsBackendKind::Networksetup => {
@@ -315,22 +356,72 @@ pub(crate) fn set_calls(
             }
         }
         DnsBackendKind::Windows => {
-            let script = if servers.is_empty() {
-                format!(
-                    "Set-DnsClientServerAddress -InterfaceAlias '{interface}' -ResetServerAddresses"
-                )
-            } else {
-                format!(
-                    "Set-DnsClientServerAddress -InterfaceAlias '{interface}' -ServerAddresses {}",
-                    ps_list(servers)
-                )
+            let netsh = |family: &str, verb: &str, rest: Vec<String>| {
+                let mut args = vec![
+                    "interface".to_owned(),
+                    family.to_owned(),
+                    verb.to_owned(),
+                    "dnsservers".to_owned(),
+                    format!("name={interface}"),
+                ];
+                args.extend(rest);
+                Call::owned("netsh", args)
             };
-            calls.push(Call::powershell(&script));
+            if servers.is_empty() {
+                for family in ["ipv4", "ipv6"] {
+                    calls.push(netsh(family, "set", vec!["source=dhcp".to_owned()]));
+                }
+            } else {
+                for family in ["ipv4", "ipv6"] {
+                    let chosen: Vec<&String> = servers
+                        .iter()
+                        .filter(|server| self::family(server) == family)
+                        .collect();
+                    for (position, server) in chosen.iter().enumerate() {
+                        let call = if position == 0 {
+                            netsh(
+                                family,
+                                "set",
+                                vec![
+                                    "source=static".to_owned(),
+                                    format!("address={server}"),
+                                    "validate=no".to_owned(),
+                                ],
+                            )
+                        } else {
+                            netsh(
+                                family,
+                                "add",
+                                vec![
+                                    format!("address={server}"),
+                                    format!("index={}", position + 1),
+                                    "validate=no".to_owned(),
+                                ],
+                            )
+                        };
+                        calls.push(call);
+                    }
+                    if chosen.is_empty() {
+                        calls.push(netsh(family, "set", vec!["source=dhcp".to_owned()]));
+                    }
+                }
+            }
             if let Some(search) = search {
-                calls.push(Call::powershell(&format!(
-                    "Set-DnsClientGlobalSetting -SuffixSearchList {}",
-                    ps_list(search)
-                )));
+                calls.push(Call::owned(
+                    "reg",
+                    vec![
+                        "add".to_owned(),
+                        TCPIP_KEY.to_owned(),
+                        "/v".to_owned(),
+                        "SearchList".to_owned(),
+                        "/t".to_owned(),
+                        "REG_SZ".to_owned(),
+                        "/d".to_owned(),
+                        search.join(","),
+                        "/f".to_owned(),
+                    ],
+                ));
+                calls.push(Call::new("ipconfig", &["/flushdns"]));
             }
         }
         DnsBackendKind::ResolvConf => {}
@@ -446,7 +537,7 @@ impl StageImpl for DnsSet {
         let program = match System::of(ctx.host().info().os) {
             System::Linux => "resolvectl",
             System::Macos => "networksetup",
-            System::Windows => "powershell",
+            System::Windows => "netsh",
         };
         info.programs.push(ExternalProgram {
             program: program.to_owned(),
@@ -598,7 +689,7 @@ impl EffectStage for DnsSet {
                         &before.servers,
                         Some(&before.search),
                     ) {
-                        let _ = tool.run(&restore);
+                        let _ = tool.ok(&restore);
                     }
                     return Err(error.with_effect_applied(false));
                 }
@@ -688,11 +779,46 @@ mod tests {
             set_calls(DnsBackendKind::Resolved, "eth0", &[], None)[0].line(),
             "resolvectl revert eth0"
         );
-        assert!(
-            set_calls(DnsBackendKind::Windows, "Ethernet", &[], None)[0]
-                .line()
-                .ends_with("-ResetServerAddresses")
+        let reset = set_calls(DnsBackendKind::Windows, "Ethernet", &[], None);
+        assert_eq!(
+            reset[0].line(),
+            "netsh interface ipv4 set dnsservers name=Ethernet source=dhcp"
         );
+        assert_eq!(
+            reset[1].line(),
+            "netsh interface ipv6 set dnsservers name=Ethernet source=dhcp"
+        );
+        let servers = vec![
+            "1.1.1.1".to_owned(),
+            "8.8.8.8".to_owned(),
+            "2606:4700::1111".to_owned(),
+        ];
+        let search = vec!["example.org".to_owned(), "corp.example".to_owned()];
+        let set: Vec<String> =
+            set_calls(DnsBackendKind::Windows, "Ethernet", &servers, Some(&search))
+                .iter()
+                .map(Call::line)
+                .collect();
+        assert_eq!(
+            set,
+            [
+                "netsh interface ipv4 set dnsservers name=Ethernet source=static address=1.1.1.1 validate=no",
+                "netsh interface ipv4 add dnsservers name=Ethernet address=8.8.8.8 index=2 validate=no",
+                "netsh interface ipv6 set dnsservers name=Ethernet source=static address=2606:4700::1111 validate=no",
+                "reg add HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters /v SearchList /t REG_SZ /d example.org,corp.example /f",
+                "ipconfig /flushdns",
+            ]
+        );
+    }
+
+    #[test]
+    fn reads_the_addresses_and_the_search_list_of_windows() {
+        let netsh = "Configuration for interface \"Ethernet\"\n    Statically Configured DNS Servers:    1.1.1.1\n                                          8.8.8.8\n    Register with which suffix:           Primary only\n";
+        assert_eq!(addresses_in(netsh), ["1.1.1.1", "8.8.8.8"]);
+        assert!(addresses_in("There are no DNS servers").is_empty());
+        let registry = "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\r\n    SearchList    REG_SZ    example.org,corp.example\r\n";
+        assert_eq!(search_list_in(registry), ["example.org", "corp.example"]);
+        assert!(search_list_in("").is_empty());
     }
 
     fn resolved() -> std::sync::Arc<FakeProcess> {

@@ -1,4 +1,4 @@
-translated without error: 218 of 250
+translated without error: 222 of 250
 translated	Get-ChildItem C:\proj	list "C:/proj" hidden: false
 translated	Get-ChildItem -Path C:\Users\dev\Documents	list "C:/Users/dev/Documents" hidden: false
 translated	gci C:\Windows\Temp	list "C:/Windows/Temp" hidden: false
@@ -23,7 +23,7 @@ translated	gc C:\proj\config.json	read "C:/proj/config.json"
 translated	cat C:\proj\notes.txt	read "C:/proj/notes.txt"
 translated	type C:\Windows\System32\drivers\etc\hosts	read "C:/Windows/System32/drivers/etc/hosts"
 translated	Get-Content C:\logs\app.log -Head 20	read "C:/logs/app.log" lines: ..20
-failed	Get-Content -Path C:\logs\app.log -Wait	E_UNCORRECTABLE: -Wait of Get-Content has no Nurt translation; translated parameters: -Path, -LiteralPath, -Tail, -TotalCount, -Raw, -Encoding (unknown_parameter)
+failed	Get-Content -Path C:\logs\app.log -Wait	E_UNCORRECTABLE: no command follows a file; read the end again with read last: N, or run the program that writes it with run and its parameter tail (follow_file)
 translated	Get-Content C:\proj\data.csv -TotalCount 5	read "C:/proj/data.csv" lines: ..5
 translated	Get-Content -Raw C:\proj\template.html	read "C:/proj/template.html"
 translated	Set-Content -Path C:\proj\VERSION -Value "1.4.2"	write "C:/proj/VERSION" "1.4.2\n" mode: overwrite
@@ -205,7 +205,7 @@ failed	cd C:\Users\dev	E_UNCORRECTABLE: no current directory; paths are absolute
 failed	Get-Location	E_UNCORRECTABLE: no current directory; paths are absolute or relative to the call parameter base (no_current_directory)
 failed	Push-Location C:\temp	E_UNCORRECTABLE: no current directory; paths are absolute or relative to the call parameter base (no_current_directory)
 translated	$env:PATH	environment name: "PATH"
-failed	$env:JAVA_HOME = "C:\tools\jdk"	E_UNCORRECTABLE: scoped and environment variables are not set; give environment variables to a program with run env: (variable_scope)
+translated	$env:JAVA_HOME = "C:\tools\jdk"	session env: {"JAVA_HOME": r"C:\tools\jdk"}
 failed	Get-ChildItem Env:	E_UNCORRECTABLE: environment variables are read with environment (environment_drive)
 translated	$files = Get-ChildItem C:\proj -Recurse -Filter *.cs	let files = find "C:/proj" glob: "**/*.cs" type: any hidden: false
 translated	$procs = Get-Process	let procs = processes
@@ -243,9 +243,9 @@ translated	Get-Volume	disks
 translated	Get-Disk	disks
 translated	Get-ScheduledTask	windows.cim "MSFT_ScheduledTask" namespace: "Root/Microsoft/Windows/TaskScheduler"
 translated	Get-ScheduledTask -TaskName Backup	windows.cim "MSFT_ScheduledTask" where: "TaskName = 'Backup'" namespace: "Root/Microsoft/Windows/TaskScheduler"
-failed	Start-ScheduledTask -TaskName Backup	E_UNCORRECTABLE: tasks of the system scheduler are started by the schtasks program; run it with run (system_task)
-failed	Invoke-Expression "Get-Process"	E_UNCORRECTABLE: evaluation of text as code has no equivalent
+translated	Start-ScheduledTask -TaskName Backup	schedule.run "Backup"
+translated	Invoke-Expression "Get-Process"	processes
 failed	& C:\tools\app.exe --version	E_UNCORRECTABLE: the working directory of the program is not given; write `Start-Process -WorkingDirectory <absolute path>` or give the call parameter base (working_directory)
 failed	Invoke-Command -ScriptBlock { Get-Process }	E_UNCORRECTABLE: remote execution belongs to the host that sends the program to the other device; write the program itself (remote_execution)
-failed	foreach ($f in Get-ChildItem C:\logs) { Remove-Item $f.FullName }	E_UNCORRECTABLE: loops have no equivalent; a pattern or a pipeline over records replaces a loop
-failed	if (Test-Path C:\a.txt) { Remove-Item C:\a.txt }	E_UNCORRECTABLE: conditional statements have no equivalent; assert checks a precondition
+failed	foreach ($f in Get-ChildItem C:\logs) { Remove-Item $f.FullName }	E_UNCORRECTABLE: text with variables or subexpressions is not expanded; write the text itself (expanded_text)
+translated	if (Test-Path C:\a.txt) { Remove-Item C:\a.txt }	when exists("C:/a.txt") {     remove "C:/a.txt" }

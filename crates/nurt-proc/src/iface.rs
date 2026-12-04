@@ -6,7 +6,7 @@
 // Responsibility:   Interfaces between process control, output capture, change detection and job management.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interfaces between process control, output capture, change detection and
@@ -19,12 +19,14 @@
 //! Each part depends on the others only through the types in this module.
 
 use std::ffi::OsString;
+use std::fmt;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use nurt_contracts::env::WallTime;
-use nurt_contracts::error::Result;
+use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::MutationTx;
 use nurt_contracts::record::{
     Change, ExecDiagnostics, ExecShown, Job, KilledBy, Launcher, LimitHit, Preimage, Progress,
@@ -32,6 +34,9 @@ use nurt_contracts::record::{
 };
 use nurt_contracts::report::NotableEntry;
 use nurt_contracts::stage::{CancelToken, ExecCtx, OutputStream};
+use serde::{Deserialize, Serialize};
+
+use crate::signals::SignalSpec;
 
 /// Standard input of a started program.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -43,10 +48,71 @@ pub(crate) enum StdinSource {
     Bytes(Vec<u8>),
     /// The content of a file, opened as the input handle.
     File(PathBuf),
+    /// Chunks that another thread sends while the program runs; the end of
+    /// the channel is the end of the input.
+    Feed(Feed),
+}
+
+/// Receiving end of the input of a program that is written while it runs.
+///
+/// The chunks come from a bounded channel, so a program that does not read
+/// its input stops the sender: the backpressure of a pipe.
+#[derive(Clone)]
+pub(crate) struct Feed(Arc<Mutex<Option<Receiver<Vec<u8>>>>>);
+
+impl Feed {
+    /// Feed that delivers the chunks of `receiver`.
+    pub(crate) fn new(receiver: Receiver<Vec<u8>>) -> Self {
+        Self(Arc::new(Mutex::new(Some(receiver))))
+    }
+
+    /// Takes the receiving end; the first caller gets it, later callers get
+    /// `None`.
+    pub(crate) fn take(&self) -> Option<Receiver<Vec<u8>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+impl PartialEq for Feed {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for Feed {}
+
+impl fmt::Debug for Feed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Feed")
+    }
+}
+
+/// Answer to a prompt of a program on a captured terminal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Answer {
+    /// Regular expression, with its flags as an inline group, that selects
+    /// the output the answer belongs to.
+    pub(crate) prompt: String,
+    /// Text written to the program, without the line end.
+    pub(crate) text: String,
+}
+
+/// Terminal given to a started program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum TerminalUse {
+    /// No terminal: pipes, or an empty input.
+    #[default]
+    None,
+    /// A pseudoterminal whose output the console captures and whose input is
+    /// the text of `stdin`.
+    Capture,
+    /// A pseudoterminal connected to the terminal of the user.
+    Attach,
 }
 
 /// Scheduling priority of a started program.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum Priority {
     /// Below normal.
     Low,
@@ -55,8 +121,78 @@ pub(crate) enum Priority {
     Normal,
     /// Above normal; falls back to normal without the privilege.
     High,
-    /// Unix niceness from 0 to 19.
-    Nice(u8),
+    /// Unix niceness from -20 to 19; a negative value needs the privilege
+    /// and falls back to normal without it. On Windows the value selects the
+    /// nearest priority class.
+    Nice(i8),
+}
+
+impl Priority {
+    /// Priority named `low`, `normal` or `high`.
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "low" => Some(Self::Low),
+            "normal" => Some(Self::Normal),
+            "high" => Some(Self::High),
+            _ => None,
+        }
+    }
+
+    /// Priority of a niceness from -20 to 19.
+    pub(crate) fn from_niceness(niceness: i64) -> Option<Self> {
+        i8::try_from(niceness)
+            .ok()
+            .filter(|value| (-20..=19).contains(value))
+            .map(Self::Nice)
+    }
+}
+
+impl IoPriority {
+    /// Priority named `idle`, `low`, `normal` or `high`.
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "idle" => Some(Self::Idle),
+            "low" => Some(Self::Low),
+            "normal" => Some(Self::Normal),
+            "high" => Some(Self::High),
+            _ => None,
+        }
+    }
+}
+
+/// Limits that the system applies to the program itself, in the way of
+/// `ulimit` and `umask`. A value of `None` keeps what the program inherits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct ResourceLimits {
+    /// File mode creation mask.
+    pub(crate) umask: Option<u32>,
+    /// Number of open files (`RLIMIT_NOFILE`).
+    pub(crate) max_open_files: Option<u64>,
+    /// Number of processes: of the account on Unix systems
+    /// (`RLIMIT_NPROC`), of the job object on Windows.
+    pub(crate) max_processes: Option<u64>,
+    /// Size of a file the program writes, in bytes (`RLIMIT_FSIZE`).
+    pub(crate) max_file_size: Option<u64>,
+    /// Size of the stack, in bytes (`RLIMIT_STACK`).
+    pub(crate) max_stack: Option<u64>,
+    /// No core file is written (`RLIMIT_CORE` of 0).
+    pub(crate) no_core_dump: bool,
+    /// Priority of the input and output of the program; Linux only.
+    pub(crate) io_priority: Option<IoPriority>,
+}
+
+/// Priority of the disk input and output of a program, as `ionice` gives it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum IoPriority {
+    /// Only when no other program uses the disk (`ionice -c 3`).
+    Idle,
+    /// Best effort, lowest level (`ionice -c 2 -n 7`).
+    Low,
+    /// Best effort, middle level (`ionice -c 2 -n 4`).
+    Normal,
+    /// Best effort, highest level (`ionice -c 2 -n 0`).
+    High,
 }
 
 /// Limits applied to the whole process tree of a run.
@@ -74,6 +210,34 @@ pub(crate) struct ProcessLimits {
     pub(crate) max_memory: Option<u64>,
     /// Scheduling priority.
     pub(crate) priority: Priority,
+    /// Limits of the system on the program.
+    pub(crate) rlimits: ResourceLimits,
+}
+
+/// How a file is opened as a descriptor of a started program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DescriptorAccess {
+    /// Read only, as `3<file`.
+    Read,
+    /// Write; the file is created and emptied, as `3>file`.
+    Write,
+    /// Write at the end; the file is created, as `3>>file`.
+    Append,
+    /// Read and write; the file is created and keeps its content, as
+    /// `3<>file`.
+    ReadWrite,
+}
+
+/// A file that the started program receives as a descriptor above 2.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct ExtraDescriptor {
+    /// Number of the descriptor in the program, at least 3.
+    pub(crate) number: u32,
+    /// Absolute path of the file.
+    pub(crate) path: PathBuf,
+    /// How the file is opened.
+    pub(crate) access: DescriptorAccess,
 }
 
 /// Fully resolved request to start one program.
@@ -99,6 +263,23 @@ pub(crate) struct SpawnRequest {
     pub(crate) merge_stderr: bool,
     /// Limits of the process tree.
     pub(crate) limits: ProcessLimits,
+    /// Terminal of the program.
+    pub(crate) terminal: TerminalUse,
+    /// Answers to the prompts of a program on a captured terminal.
+    pub(crate) answers: Vec<Answer>,
+    /// Files the program receives as descriptors above 2.
+    pub(crate) descriptors: Vec<ExtraDescriptor>,
+}
+
+impl SpawnRequest {
+    /// Command line of the program as the table of terminal jobs shows it.
+    pub(crate) fn title(&self) -> String {
+        std::iter::once(self.program.as_os_str())
+            .chain(self.args.iter().map(OsString::as_os_str))
+            .map(|part| part.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
 }
 
 /// Processor and memory use of a process tree.
@@ -132,6 +313,9 @@ pub(crate) struct ProcessEnd {
     /// The program closed its standard input before all given input was
     /// written.
     pub(crate) stdin_closed_early: bool,
+    /// Prompt of a program on a captured terminal that no answer matched; the
+    /// console ended the program when it waited for the input.
+    pub(crate) prompt: Option<String>,
 }
 
 /// Receiver of the output of a started program.
@@ -146,6 +330,15 @@ pub(crate) trait OutputSink: Send + Sync {
     /// Process control compares the value only with the previous one, so
     /// the clock of the sink does not have to be the clock of the caller.
     fn last_activity(&self) -> Option<Duration>;
+
+    /// Whether the receiver of the output ended before the program did, so
+    /// that a failed [`OutputSink::write`] is the end of a pipe and not an
+    /// error: process control then stops reading and closes the stream, and
+    /// the program is cut off from its output like a program whose pipe has
+    /// no reader.
+    fn consumer_gone(&self) -> bool {
+        false
+    }
 }
 
 /// Started program and its process tree.
@@ -163,11 +356,53 @@ pub(crate) trait RunningProcess: Send {
     /// Requests termination, then stops the whole tree after `grace`.
     fn stop(&mut self, signal: Signal, grace: Duration) -> Result<ProcessEnd>;
 
+    /// Sends `signal` to the whole tree and leaves the program running. The
+    /// default fails: only the trees of the operating system can be signalled.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_UNSUPPORTED` by default, with `E_PERMISSION` or `E_IO`
+    /// when the system refuses the signal.
+    fn send_signal(&mut self, signal: SignalSpec) -> Result<()> {
+        Err(Error::new(
+            ErrorCode::Unsupported,
+            format!("this process cannot be sent the signal {}", signal.name()),
+        ))
+    }
+
+    /// Changes the scheduling priority and the input and output priority of
+    /// the whole tree; `None` keeps the current one. The default fails: only
+    /// the trees of the operating system have a priority.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_UNSUPPORTED` by default, with `E_PERMISSION` when the
+    /// account may not give the priority and with `E_OS_ONLY` for an input and
+    /// output priority outside Linux.
+    fn set_priority(
+        &mut self,
+        _priority: Option<Priority>,
+        _io_priority: Option<IoPriority>,
+    ) -> Result<()> {
+        Err(Error::new(
+            ErrorCode::Unsupported,
+            "the priority of this process cannot be changed",
+        ))
+    }
+
     /// Suspends the whole tree.
     fn suspend(&mut self) -> Result<()>;
 
     /// Resumes the whole tree.
     fn resume(&mut self) -> Result<()>;
+
+    /// A change of the stop state of a program on a terminal that no command
+    /// of the console caused: `Some(true)` when the program stopped itself
+    /// (Ctrl-Z), `Some(false)` when it continues. `None` when nothing changed
+    /// or the program has no terminal of the user.
+    fn terminal_stop(&mut self) -> Option<bool> {
+        None
+    }
 }
 
 /// Starts programs.

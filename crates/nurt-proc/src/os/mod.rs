@@ -6,7 +6,7 @@
 // Responsibility:   Process control calls of the operating system.
 // Dependencies:     nurt_contracts, target, unix, windows
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process control calls of the operating system.
@@ -41,13 +41,24 @@ mod unix;
 mod windows;
 
 #[cfg(unix)]
+pub(crate) mod unix_priority {
+    //! Priority calls of Unix systems shared by the tree and the commands on
+    //! single processes.
+
+    pub(crate) use super::unix::{IoTarget, niceness_of, priority_error, set_io_priority};
+}
+#[cfg(unix)]
 pub(crate) use target::Target;
 #[cfg(all(test, unix))]
 pub(crate) use target::start_time;
 #[cfg(unix)]
 pub(crate) use unix::Tree;
+#[cfg(unix)]
+pub(crate) use unix::replace_process;
 #[cfg(windows)]
-pub(crate) use windows::{ServiceJob, Target, Tree};
+pub(crate) use windows::{
+    ServiceJob, Target, Tree, io_priority_unavailable, priority_class, run_replacement,
+};
 
 /// Largest difference between the start time of a `process` record and the
 /// start time the system reports now for the same process. The systems derive
@@ -122,6 +133,9 @@ pub(crate) struct Streams {
     pub(crate) stdout: Box<dyn Read + Send>,
     /// Standard error when the streams are separate.
     pub(crate) stderr: Option<Box<dyn Read + Send>>,
+    /// Pseudoterminal of a program attached to the terminal of the user; its
+    /// pump replaces the threads that read the streams.
+    pub(crate) device: Option<crate::terminal::Device>,
 }
 
 /// Error of a start that failed before the program ran.

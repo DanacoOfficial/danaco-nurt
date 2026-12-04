@@ -6,7 +6,7 @@
 // Responsibility:   Test program for the process tests of `nurt-proc`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test program for the process tests of `nurt-proc`.
@@ -19,6 +19,7 @@ use std::process::ExitCode;
 mod control;
 mod jobs;
 mod output;
+mod pipe;
 mod spawn;
 mod track;
 
@@ -28,7 +29,14 @@ const UNKNOWN_MODE: u8 = 64;
 /// Handler of the modes of one test area.
 type AreaHandler = fn(&str, &[String]) -> Option<ExitCode>;
 
-const AREAS: [AreaHandler; 5] = [spawn::run, control::run, output::run, jobs::run, track::run];
+const AREAS: [AreaHandler; 6] = [
+    spawn::run,
+    control::run,
+    output::run,
+    jobs::run,
+    track::run,
+    pipe::run,
+];
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);

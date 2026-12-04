@@ -6,7 +6,7 @@
 // Responsibility:   Values, records, units and ranges of the Danaco Nurt language.
 // Dependencies:     access, arith, builtins, check, coerce, compare, display, env, eval, nurt_contracts, units
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values, records, units and ranges of the Danaco Nurt language.
@@ -25,8 +25,8 @@
 //! | order | [`compare`], [`equal`], [`comparable`], [`OrderedValue`] |
 //! | conversions | [`ValueType`], [`converts_implicitly`], [`coerce`], [`coerce_in`] |
 //! | arithmetic | [`add`], [`sub`], [`mul`], [`div`], [`neg`] |
-//! | fields | [`get_field`], [`get_path`], [`field_names`] |
-//! | evaluation | [`Evaluator`], [`EvalEnv`], [`ClockEnv`], [`FixedEnv`], [`RandomSource`], [`FUNCTIONS`] |
+//! | fields | [`get_field`], [`get_path`], [`field_names`], [`single_value`] |
+//! | evaluation | [`Evaluator`], [`EvalEnv`], [`ClockEnv`], [`FixedEnv`], [`RunFacts`], [`FixedFacts`], [`RandomSource`], [`FUNCTIONS`] |
 //!
 //! # Expressions
 //!
@@ -93,14 +93,14 @@ mod path;
 mod pattern;
 mod units;
 
-pub use access::{field_names, get_field, get_path};
+pub use access::{field_names, get_field, get_path, single_value};
 pub use arith::{add, div, mul, neg, sub};
 pub use builtins::FUNCTIONS;
 pub use check::{Operand, function_error, operation_error};
 pub use coerce::{ValueType, coerce, coerce_in, converts_implicitly};
 pub use compare::{OrderedValue, comparable, compare, equal};
 pub use display::display_short;
-pub use env::{ClockEnv, EvalEnv, FixedEnv, RandomSource, instant_from_wall};
+pub use env::{ClockEnv, EvalEnv, FixedEnv, FixedFacts, RandomSource, RunFacts, instant_from_wall};
 pub use eval::Evaluator;
 pub use units::{
     display_duration, display_instant, display_size, format_duration, format_size, parse_duration,

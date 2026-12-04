@@ -6,7 +6,7 @@
 // Responsibility:   On-disk layout of a volume journal.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! On-disk layout of a volume journal.
@@ -181,7 +181,8 @@ pub fn parse_staged_name(name: &str) -> Option<(OpId, TargetIndex)> {
     if !digits(op) || !digits(index) {
         return None;
     }
-    Some((OpId(op.parse().ok()?), TargetIndex(index.parse().ok()?)))
+    let parsed = (OpId(op.parse().ok()?), TargetIndex(index.parse().ok()?));
+    (staged_name(parsed.0, parsed.1) == name).then_some(parsed)
 }
 
 /// Role of a preserved data file within the preservation of one target.
@@ -808,6 +809,8 @@ mod tests {
             ".nurt-tmp--1",
             ".nurt-tmp-a-1",
             "x.nurt-tmp-1-1",
+            ".nurt-tmp-012-0",
+            ".nurt-tmp-12-00",
         ] {
             assert_eq!(parse_staged_name(name), None, "{name}");
         }

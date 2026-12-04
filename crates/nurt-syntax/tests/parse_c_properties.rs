@@ -6,7 +6,7 @@
 // Responsibility:   Properties of the variant C parser over arbitrary input: it never panics, and every tree it accepts names every stage argument.
 // Dependencies:     nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Properties of the variant C parser over arbitrary input: it never panics,
@@ -113,7 +113,11 @@ fn assert_named(pipeline: &Pipeline) {
     };
     for stage in head.into_iter().chain(&pipeline.stages) {
         for argument in &stage.args {
-            assert!(argument.name.is_some(), "positional argument in {stage:?}");
+            // The value of `let x = EXPRESSION` is held as `evaluate EXPRESSION`.
+            assert!(
+                argument.name.is_some() || stage.name == "evaluate",
+                "positional argument in {stage:?}"
+            );
             if let Expr::Sub { p, .. } = &argument.value {
                 assert_named(p);
             }

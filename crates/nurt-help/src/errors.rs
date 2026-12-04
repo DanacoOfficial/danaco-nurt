@@ -6,7 +6,7 @@
 // Responsibility:   Meanings and fixes of the error codes, and the help reference attached to an error.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Meanings and fixes of the error codes, and the help reference attached
@@ -406,6 +406,11 @@ pub const NOTES: &[ErrorNote] = &[
         ErrorCode::JobState,
         "the action is not allowed in the current state of the job",
         "check the state with jobs",
+    ),
+    note(
+        ErrorCode::Interactive,
+        "the program needs a terminal or an answer that the call did not give",
+        "give terminal: true and answers:, or use the non-interactive form of the command",
     ),
     note(
         ErrorCode::TestNoFramework,

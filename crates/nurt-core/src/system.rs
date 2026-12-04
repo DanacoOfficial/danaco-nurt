@@ -6,7 +6,7 @@
 // Responsibility:   Clock and host of the running process, read from the operating system.
 // Dependencies:     nurt_contracts, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Clock and host of the running process, read from the operating system.
@@ -115,16 +115,24 @@ impl Clock for SystemClock {
     }
 
     fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
-        let deadline = Instant::now() + duration;
+        // A duration that the clock cannot represent as a point in time has no
+        // deadline: the sleep then ends only by cancellation.
+        let deadline = Instant::now().checked_add(duration);
         loop {
             if cancel.is_cancelled() {
                 return Err(cancel.reason().unwrap_or(CancelReason::Requested));
             }
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                return Ok(());
-            }
-            std::thread::sleep(remaining.min(SLEEP_SLICE));
+            let slice = match deadline {
+                Some(deadline) => {
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    if remaining.is_zero() {
+                        return Ok(());
+                    }
+                    remaining.min(SLEEP_SLICE)
+                }
+                None => SLEEP_SLICE,
+            };
+            std::thread::sleep(slice);
         }
     }
 }
@@ -253,6 +261,15 @@ mod tests {
         let cancel = CancelToken::new();
         cancel.cancel(CancelReason::Requested);
         let result = clock.sleep(Duration::from_secs(30), &cancel);
+        assert_eq!(result, Err(CancelReason::Requested));
+    }
+
+    #[test]
+    fn sleep_of_an_unrepresentable_duration_ends_by_cancellation() {
+        let clock = SystemClock::new();
+        let cancel = CancelToken::new();
+        cancel.cancel(CancelReason::Requested);
+        let result = clock.sleep(Duration::MAX, &cancel);
         assert_eq!(result, Err(CancelReason::Requested));
     }
 

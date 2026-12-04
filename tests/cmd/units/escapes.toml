@@ -1,0 +1,839 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/cmd/units/escapes.toml
+# Responsibility:   Cases of the escape character ^, quotes, operators and the exclamation mark in phases 2 and 3.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Table of cases for the parser of crates/nurt-cmd, read by
+# crates/nurt-cmd/tests/parser.rs. Every case is a [[case]] table:
+#
+#   id        unique name of the case
+#   kind      "echo" (default), "ast" or "error"
+#   delayed   true when delayed expansion is on (only for kind "echo")
+#   env       variables that delayed expansion reads, a table of name = value
+#   input     the logical line after percent expansion
+#   expected  the result, by kind
+#
+# kind "echo": the input is a line of echo commands, possibly joined by
+# & && ||. The result is the text that cmd.exe prints, one printed line per
+# echo, joined by a line feed. echo prints its arguments without the first
+# blank, so the blanks that stand before an operator are printed: the line
+# "echo a & echo b" prints "a " and "b". An echo without text prints
+# "ECHO is on.". With delayed = true the text goes through delayed
+# expansion: a ^ escapes the next character and is removed, !name! is the
+# value of the variable (nothing when it is not defined) and a ! without
+# partner is removed; the step applies only to text that holds a !.
+#
+# kind "ast": the result is the text form of the tree of the line:
+#
+#   blank | label:NAME | comment:TEXT       lines without a command
+#   [NAME|ARGUMENTS]{redirections}          simple command; @ before it when
+#                                           the command is silent
+#   rem(TEXT)                               rem with the text after the word
+#   block{C ; C}{redirections}              parenthesized group
+#   (C OP C)                                OP is &, &&, || or |
+#   if{[/i ][not ]CONDITION}(C)else(C)      else( ) only when present;
+#                                           CONDITION is a==b, a OP b with
+#                                           OP in equ neq lss leq gtr geq,
+#                                           exist X, defined X, errorlevel X
+#                                           or cmdextversion X
+#   for{KIND %V in SET}(C)                  KIND is items, dirs, numeric,
+#                                           recurse[:ROOT] or lines[:OPTIONS]
+#   redirection                             {H>T} write, {H>>T} append,
+#                                           {H<T} read, {H>&N} {H<&N}
+#                                           duplicate, {H>&-} close
+#
+# kind "error": the result is the message of cmd.exe for a line that is not
+# valid.
+#
+# Strings are TOML literal strings where possible. The expected values
+# follow cmd.exe of Windows 11.
+
+# The escape character before the operators and other special characters.
+
+[[case]]
+id = "esc-001"
+input = 'echo a^&b'
+expected = 'a&b'
+
+[[case]]
+id = "esc-002"
+input = 'echo a^|b'
+expected = 'a|b'
+
+[[case]]
+id = "esc-003"
+input = 'echo a^<b'
+expected = 'a<b'
+
+[[case]]
+id = "esc-004"
+input = 'echo a^>b'
+expected = 'a>b'
+
+[[case]]
+id = "esc-005"
+input = 'echo a^>^>b'
+expected = 'a>>b'
+
+[[case]]
+id = "esc-006"
+input = 'echo ^(a^)'
+expected = '(a)'
+
+[[case]]
+id = "esc-007"
+input = 'echo a^^b'
+expected = 'a^b'
+
+[[case]]
+id = "esc-008"
+input = 'echo ^^'
+expected = '^'
+
+[[case]]
+id = "esc-009"
+input = 'echo ^^^^'
+expected = '^^'
+
+[[case]]
+id = "esc-010"
+input = 'echo a^^^&b'
+expected = 'a^&b'
+
+[[case]]
+id = "esc-011"
+input = 'echo ^&^&'
+expected = '&&'
+
+[[case]]
+id = "esc-012"
+input = 'echo a ^& b'
+expected = 'a & b'
+
+[[case]]
+id = "esc-013"
+input = 'echo a^ b'
+expected = 'a b'
+
+[[case]]
+id = "esc-014"
+input = 'echo ^a'
+expected = 'a'
+
+[[case]]
+id = "esc-015"
+input = 'echo a^b^c'
+expected = 'abc'
+
+[[case]]
+id = "esc-016"
+input = 'echo ^"a^"'
+expected = '"a"'
+
+[[case]]
+id = "esc-017"
+input = 'echo ^"'
+expected = '"'
+
+[[case]]
+id = "esc-018"
+input = 'echo a^'
+expected = 'a'
+
+[[case]]
+id = "esc-019"
+input = 'echo a^^'
+expected = 'a^'
+
+[[case]]
+id = "esc-020"
+input = 'echo ^^^'
+expected = '^'
+
+[[case]]
+id = "esc-021"
+input = 'echo 1^>nul'
+expected = '1>nul'
+
+[[case]]
+id = "esc-022"
+input = 'echo a^&echo b'
+expected = 'a&echo b'
+
+[[case]]
+id = "esc-023"
+input = 'echo (a)'
+expected = '(a)'
+
+[[case]]
+id = "esc-024"
+input = 'echo ^('
+expected = '('
+
+[[case]]
+id = "esc-025"
+input = 'echo ^)'
+expected = ')'
+
+[[case]]
+id = "esc-026"
+input = 'echo a^,b'
+expected = 'a,b'
+
+[[case]]
+id = "esc-027"
+input = 'echo a^;b'
+expected = 'a;b'
+
+[[case]]
+id = "esc-028"
+input = 'echo a^=b'
+expected = 'a=b'
+
+[[case]]
+id = "esc-029"
+input = 'echo a^\b'
+expected = 'a\b'
+
+[[case]]
+id = "esc-030"
+input = 'echo ^^&'
+expected = '^'
+
+[[case]]
+id = "esc-031"
+input = 'echo a^<^>b'
+expected = 'a<>b'
+
+[[case]]
+id = "esc-032"
+input = 'echo ^|^|'
+expected = '||'
+
+[[case]]
+id = "esc-033"
+input = 'echo ^^^^^^'
+expected = '^^^'
+
+[[case]]
+id = "esc-034"
+input = 'echo a^^^^b'
+expected = 'a^^b'
+
+[[case]]
+id = "esc-035"
+input = 'echo ^^a^^'
+expected = '^a^'
+
+# The operators & && || and the commands they join.
+
+[[case]]
+id = "op-001"
+input = 'echo a&echo b'
+expected = "a\nb"
+
+[[case]]
+id = "op-002"
+input = 'echo a & echo b'
+expected = "a \nb"
+
+[[case]]
+id = "op-003"
+input = 'echo a && echo b'
+expected = "a \nb"
+
+[[case]]
+id = "op-004"
+input = 'echo a || echo b'
+expected = 'a '
+
+[[case]]
+id = "op-005"
+input = 'echo a & echo b & echo c'
+expected = "a \nb \nc"
+
+[[case]]
+id = "op-006"
+input = 'echo a && echo b || echo c'
+expected = "a \nb "
+
+[[case]]
+id = "op-007"
+input = 'echo a || echo b && echo c'
+expected = "a \nc"
+
+[[case]]
+id = "op-008"
+input = 'echo a & echo b && echo c'
+expected = "a \nb \nc"
+
+[[case]]
+id = "op-009"
+input = 'echo a ^& echo b & echo c'
+expected = "a & echo b \nc"
+
+[[case]]
+id = "op-010"
+input = '@echo a'
+expected = 'a'
+
+[[case]]
+id = "op-011"
+input = '@@echo a'
+expected = 'a'
+
+[[case]]
+id = "op-012"
+input = 'echo a & @echo b'
+expected = "a \nb"
+
+[[case]]
+id = "op-013"
+input = 'rem x & echo y'
+expected = ''
+
+[[case]]
+id = "op-014"
+input = 'echo a & rem b & echo c'
+expected = 'a '
+
+# Double quotes switch the special characters off.
+
+[[case]]
+id = "quote-001"
+input = 'echo "a&b"'
+expected = '"a&b"'
+
+[[case]]
+id = "quote-002"
+input = 'echo "a|b"'
+expected = '"a|b"'
+
+[[case]]
+id = "quote-003"
+input = 'echo "a<b>c"'
+expected = '"a<b>c"'
+
+[[case]]
+id = "quote-004"
+input = 'echo "a^&b"'
+expected = '"a^&b"'
+
+[[case]]
+id = "quote-005"
+input = 'echo "a^^b"'
+expected = '"a^^b"'
+
+[[case]]
+id = "quote-006"
+input = 'echo "a" ^& "b"'
+expected = '"a" & "b"'
+
+[[case]]
+id = "quote-007"
+input = 'echo "a"^&"b"'
+expected = '"a"&"b"'
+
+[[case]]
+id = "quote-008"
+input = 'echo a"&"b'
+expected = 'a"&"b'
+
+[[case]]
+id = "quote-009"
+input = 'echo a"&b'
+expected = 'a"&b'
+
+[[case]]
+id = "quote-010"
+input = 'echo "a^"'
+expected = '"a^"'
+
+[[case]]
+id = "quote-011"
+input = 'echo "a^"b"'
+expected = '"a^"b"'
+
+[[case]]
+id = "quote-012"
+input = 'echo "(a)"'
+expected = '"(a)"'
+
+[[case]]
+id = "quote-013"
+input = 'echo "" & echo b'
+expected = "\"\" \nb"
+
+[[case]]
+id = "quote-014"
+input = 'echo "a & b" & echo c'
+expected = "\"a & b\" \nc"
+
+[[case]]
+id = "quote-015"
+input = 'echo "a"b"c'
+expected = '"a"b"c'
+
+[[case]]
+id = "quote-016"
+input = 'echo "^"'
+expected = '"^"'
+
+[[case]]
+id = "quote-017"
+input = 'echo "a"'
+expected = '"a"'
+
+[[case]]
+id = "quote-018"
+input = 'echo "a" && echo "b"'
+expected = "\"a\" \n\"b\""
+
+[[case]]
+id = "quote-019"
+input = 'echo "a || b"'
+expected = '"a || b"'
+
+[[case]]
+id = "quote-020"
+input = 'echo a  b'
+expected = 'a  b'
+
+# The exclamation mark with delayed expansion off: it is an ordinary
+# character, and a doubled caret leaves a caret in the text.
+
+[[case]]
+id = "bang-001"
+input = 'echo ^!'
+expected = '!'
+
+[[case]]
+id = "bang-002"
+input = 'echo a^!b'
+expected = 'a!b'
+
+[[case]]
+id = "bang-003"
+input = 'echo a^^!b'
+expected = 'a^!b'
+
+[[case]]
+id = "bang-004"
+input = 'echo hello!'
+expected = 'hello!'
+
+[[case]]
+id = "bang-005"
+input = 'echo !x!'
+expected = '!x!'
+
+[[case]]
+id = "bang-006"
+input = 'echo ^^!'
+expected = '^!'
+
+[[case]]
+id = "bang-007"
+input = 'echo "a^!b"'
+expected = '"a^!b"'
+
+[[case]]
+id = "bang-008"
+input = 'echo ^!x^!'
+expected = '!x!'
+
+[[case]]
+id = "bang-009"
+input = 'echo !a!&echo !b!'
+expected = "!a!\n!b!"
+
+[[case]]
+id = "bang-010"
+input = 'echo a^^^!b'
+expected = 'a^!b'
+
+[[case]]
+id = "bang-011"
+input = 'echo ^^^^!x!'
+expected = '^^!x!'
+
+[[case]]
+id = "bang-012"
+input = 'echo !'
+expected = '!'
+
+[[case]]
+id = "bang-013"
+input = 'echo !!'
+expected = '!!'
+
+[[case]]
+id = "bang-014"
+input = 'echo a!b!c'
+expected = 'a!b!c'
+
+[[case]]
+id = "bang-015"
+input = 'echo "!x!"'
+expected = '"!x!"'
+
+# The exclamation mark with delayed expansion on: phase 2 leaves the caret
+# of a doubled caret in the text and phase 3 uses it to escape the !.
+
+[[case]]
+id = "delayed-001"
+delayed = true
+input = 'echo hello!'
+expected = 'hello'
+
+[[case]]
+id = "delayed-002"
+delayed = true
+input = 'echo ^^!'
+expected = '!'
+
+[[case]]
+id = "delayed-003"
+delayed = true
+input = 'echo a^!b'
+expected = 'ab'
+
+[[case]]
+id = "delayed-004"
+delayed = true
+input = 'echo a^^!b'
+expected = 'a!b'
+
+[[case]]
+id = "delayed-005"
+delayed = true
+env = { x = '1' }
+input = 'echo [!x!]'
+expected = '[1]'
+
+[[case]]
+id = "delayed-006"
+delayed = true
+input = 'echo [!y!]'
+expected = '[]'
+
+[[case]]
+id = "delayed-007"
+delayed = true
+env = { x = 'ab' }
+input = 'echo !x!!x!'
+expected = 'abab'
+
+[[case]]
+id = "delayed-008"
+delayed = true
+env = { x = '-' }
+input = 'echo a!x!b'
+expected = 'a-b'
+
+[[case]]
+id = "delayed-009"
+delayed = true
+env = { x = '1' }
+input = 'echo !x! ^& !x!'
+expected = '1 & 1'
+
+[[case]]
+id = "delayed-010"
+delayed = true
+env = { x = '2' }
+input = 'echo !x!&echo !x!'
+expected = "2\n2"
+
+[[case]]
+id = "delayed-011"
+delayed = true
+input = 'echo ^^^!x^^^!'
+expected = '!x!'
+
+[[case]]
+id = "delayed-012"
+delayed = true
+env = { x = '1' }
+input = 'echo "!x!"'
+expected = '"1"'
+
+[[case]]
+id = "delayed-013"
+delayed = true
+env = { x = 'hello' }
+input = 'echo !x!'
+expected = 'hello'
+
+[[case]]
+id = "delayed-014"
+delayed = true
+input = 'echo a!b!c'
+expected = 'ac'
+
+[[case]]
+id = "delayed-015"
+delayed = true
+env = { x = '1', y = '2' }
+input = 'echo !x! !y!'
+expected = '1 2'
+
+[[case]]
+id = "delayed-016"
+delayed = true
+input = 'echo 100^^!'
+expected = '100!'
+
+[[case]]
+id = "delayed-017"
+delayed = true
+input = 'echo wow^^!^^!'
+expected = 'wow!!'
+
+[[case]]
+id = "delayed-018"
+delayed = true
+input = 'echo a^!b^!c'
+expected = 'ac'
+
+# The text form of the tree.
+
+[[case]]
+id = "ast-001"
+kind = "ast"
+input = 'echo a>out'
+expected = '[echo| a]{1>out}'
+
+[[case]]
+id = "ast-002"
+kind = "ast"
+input = 'echo hi >nul'
+expected = '[echo| hi ]{1>nul}'
+
+[[case]]
+id = "ast-003"
+kind = "ast"
+input = 'echo hi 2>nul'
+expected = '[echo| hi ]{2>nul}'
+
+[[case]]
+id = "ast-004"
+kind = "ast"
+input = '>out echo hi'
+expected = '[echo| hi]{1>out}'
+
+[[case]]
+id = "ast-005"
+kind = "ast"
+input = '2>&1 echo x'
+expected = '[echo| x]{2>&1}'
+
+[[case]]
+id = "ast-006"
+kind = "ast"
+input = 'echo x >>log.txt'
+expected = '[echo| x ]{1>>log.txt}'
+
+[[case]]
+id = "ast-007"
+kind = "ast"
+input = 'sort <in.txt'
+expected = '[sort| ]{0<in.txt}'
+
+[[case]]
+id = "ast-008"
+kind = "ast"
+input = 'a & b'
+expected = '([a| ] & [b|])'
+
+[[case]]
+id = "ast-009"
+kind = "ast"
+input = 'a && b || c'
+expected = '(([a| ] && [b| ]) || [c|])'
+
+[[case]]
+id = "ast-010"
+kind = "ast"
+input = 'a & b | c'
+expected = '([a| ] & ([b| ] | [c|]))'
+
+[[case]]
+id = "ast-011"
+kind = "ast"
+input = 'a | b & c'
+expected = '(([a| ] | [b| ]) & [c|])'
+
+[[case]]
+id = "ast-012"
+kind = "ast"
+input = 'a & b && c'
+expected = '([a| ] & ([b| ] && [c|]))'
+
+[[case]]
+id = "ast-013"
+kind = "ast"
+input = '(a & b)'
+expected = 'block{([a| ] & [b|])}'
+
+[[case]]
+id = "ast-014"
+kind = "ast"
+input = "(\na\nb\n)"
+expected = 'block{[a|] ; [b|]}'
+
+[[case]]
+id = "ast-015"
+kind = "ast"
+input = '(a) >out'
+expected = 'block{[a|]}{1>out}'
+
+[[case]]
+id = "ast-016"
+kind = "ast"
+input = 'if a==b echo x'
+expected = 'if{a==b}([echo| x])'
+
+[[case]]
+id = "ast-017"
+kind = "ast"
+input = 'if /i not exist f echo x'
+expected = 'if{/i not exist f}([echo| x])'
+
+[[case]]
+id = "ast-018"
+kind = "ast"
+input = 'if a equ b (echo x) else (echo y)'
+expected = 'if{a equ b}(block{[echo| x]})else(block{[echo| y]})'
+
+[[case]]
+id = "ast-019"
+kind = "ast"
+input = 'if 1==1 echo a & echo b'
+expected = 'if{1==1}(([echo| a ] & [echo| b]))'
+
+[[case]]
+id = "ast-020"
+kind = "ast"
+input = 'if x==x echo a else echo b'
+expected = 'if{x==x}([echo| a else echo b])'
+
+[[case]]
+id = "ast-021"
+kind = "ast"
+input = 'for %i in (a b c) do echo %i'
+expected = 'for{items %i in a b c}([echo| %i])'
+
+[[case]]
+id = "ast-022"
+kind = "ast"
+input = 'for /f "tokens=1" %i in (f.txt) do echo %i'
+expected = 'for{lines:"tokens=1" %i in f.txt}([echo| %i])'
+
+[[case]]
+id = "ast-023"
+kind = "ast"
+input = 'for /r C:\x %i in (*.txt) do echo %i'
+expected = 'for{recurse:C:\x %i in *.txt}([echo| %i])'
+
+[[case]]
+id = "ast-024"
+kind = "ast"
+input = 'for /l %i in (1,1,3) do (echo %i)'
+expected = 'for{numeric %i in 1,1,3}(block{[echo| %i]})'
+
+[[case]]
+id = "ast-025"
+kind = "ast"
+input = 'rem hello & echo x'
+expected = 'rem( hello & echo x)'
+
+[[case]]
+id = "ast-026"
+kind = "ast"
+input = ':label'
+expected = 'label:label'
+
+[[case]]
+id = "ast-027"
+kind = "ast"
+input = ':: comment'
+expected = 'comment: comment'
+
+[[case]]
+id = "ast-028"
+kind = "ast"
+input = '@echo off'
+expected = '@[echo| off]'
+
+[[case]]
+id = "ast-029"
+kind = "ast"
+input = 'echo a^'
+expected = '[echo| a]'
+
+[[case]]
+id = "ast-030"
+kind = "ast"
+input = 'echo ^&^|^<^>'
+expected = '[echo| &|<>]'
+
+# Lines that are not valid.
+
+[[case]]
+id = "error-001"
+kind = "error"
+input = '& echo'
+expected = '& was unexpected at this time.'
+
+[[case]]
+id = "error-002"
+kind = "error"
+input = '| echo'
+expected = '| was unexpected at this time.'
+
+[[case]]
+id = "error-003"
+kind = "error"
+input = 'echo a &&'
+expected = 'The syntax of the command is incorrect.'
+
+[[case]]
+id = "error-004"
+kind = "error"
+input = '(echo a'
+expected = 'The syntax of the command is incorrect.'
+
+[[case]]
+id = "error-005"
+kind = "error"
+input = 'if a==b'
+expected = 'The syntax of the command is incorrect.'
+
+[[case]]
+id = "error-006"
+kind = "error"
+input = 'for %i in (a) do'
+expected = 'The syntax of the command is incorrect.'
+
+[[case]]
+id = "error-007"
+kind = "error"
+input = 'echo a >'
+expected = 'The syntax of the command is incorrect.'
+
+[[case]]
+id = "error-008"
+kind = "error"
+input = '(echo a))'
+expected = ') was unexpected at this time.'
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

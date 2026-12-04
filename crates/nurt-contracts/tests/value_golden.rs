@@ -6,7 +6,7 @@
 // Responsibility:   Golden files of `spec/golden/value/`.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests assert through `unwrap`, `expect` and `panic!`.
@@ -177,7 +177,7 @@ fn every_typed_kind_has_a_golden_record() {
 /// Names in `input` and `output` of the catalog that are not record kinds.
 const NOT_RECORD_KINDS: &[&str] = &[
     "none", "any", "same", "text", "int", "number", "bool", "path", "glob", "regex", "size",
-    "duration", "instant", "key", "bytes",
+    "duration", "instant", "key", "bytes", "map",
 ];
 
 #[test]

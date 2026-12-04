@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/cli-subcommands.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-cli-subcommands/1"
@@ -39,6 +39,19 @@ arguments = [
   "[--verbosity V]",
   "[--privilege P]",
   "[--as-user NAME]",
+]
+
+[[subcommand]]
+name = "test"
+description = "Run the tests of Nurt scripts and report them."
+arguments = [
+  "[--filter TEXT]",
+  "[--timeout T]",
+  "[--bail]",
+  "[--list]",
+  "[--json | --format F]",
+  "[--verbosity V]",
+  "[PATH...]",
 ]
 
 [[subcommand]]
@@ -114,7 +127,7 @@ arguments = ["<file.sh | file.ps1>"]
 [[subcommand]]
 name = "service"
 description = "Manage the background service."
-arguments = ["install | uninstall | start | stop | status | run"]
+arguments = ["install | uninstall | status | run"]
 
 [[subcommand]]
 name = "journal"
@@ -124,7 +137,42 @@ arguments = ["salvage <volume>"]
 [[subcommand]]
 name = "ext"
 description = "Manage extensions."
-arguments = ["install | remove | list"]
+arguments = ["install | update | remove | list | trust"]
+
+[[subcommand]]
+name = "sh"
+description = "Run the POSIX sh interpreter of Nurt."
+arguments = ["[arguments of sh]"]
+
+[[subcommand]]
+name = "bash"
+description = "Run the bash interpreter of Nurt."
+arguments = ["[arguments of bash]"]
+
+[[subcommand]]
+name = "cmd"
+description = "Run the cmd.exe interpreter of Nurt."
+arguments = ["[arguments of cmd]"]
+
+[[subcommand]]
+name = "pwsh"
+description = "Run the PowerShell interpreter of Nurt."
+arguments = ["[arguments of pwsh]"]
+
+[[subcommand]]
+name = "node"
+description = "Run the Node.js interpreter of Nurt."
+arguments = ["[arguments of node]"]
+
+[[subcommand]]
+name = "npm"
+description = "Run the npm package manager of Nurt."
+arguments = ["[arguments of npm]"]
+
+[[subcommand]]
+name = "npx"
+description = "Run the npx package runner of Nurt."
+arguments = ["[arguments of npx]"]
 
 [[subcommand]]
 name = "doctor"

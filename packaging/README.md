@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Packaging. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Packaging
@@ -53,7 +53,10 @@ The `Signed-By` field of `nurt.sources` restricts the key to this repository.
 | `--version VERSION` | `NURT_VERSION` | latest release |
 | `--bin-dir DIR` | `NURT_INSTALL_DIR` | `$HOME/.local/bin` |
 | `--public-key FILE\|URL` | `NURT_PUBLIC_KEY` | none |
+| `--no-interpreter-links` | `NURT_INTERPRETER_LINKS=0` | links are created |
 | | `NURT_RELEASES_URL` | `https://github.com/DanacoOfficial/danaco-nurt/releases` |
+
+Next to `nurt`, `install.sh` creates the symbolic links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to it: the executable runs the compatibility interpreter of the name it is started under, so those programs can be removed from the machine. A file of one of those names that is not a link to `nurt` stays as it is, and the script says so.
 
 `install.ps1` takes `NURT_VERSION`, `NURT_INSTALL_DIR` (default `%LOCALAPPDATA%\Programs\Nurt\bin`), `NURT_NO_PATH_UPDATE` and `NURT_RELEASES_URL` from the environment, verifies the SHA-256 digest and adds the directory to the user `PATH`.
 
@@ -77,6 +80,7 @@ The program archive of Linux and macOS contains the directory `nurt-<version>-<t
 | Path | Content | Required |
 |---|---|---|
 | `nurt` | executable | yes |
+| `sh`, `bash`, `pwsh`, `node`, `npm`, `npx` | symbolic links to `nurt`, the names of the compatibility interpreters | yes |
 | `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md` | texts | yes |
 | `man/man1/*.1` | manual pages | no |
 | `completions/nurt.bash`, `completions/_nurt`, `completions/nurt.fish` | shell completions | no |
@@ -133,8 +137,8 @@ The release directory then holds, for each Windows target:
 | Directory | Content |
 |---|---|
 | `release/` | `render.py`, the generator of versions and digests |
-| `deb/` | `build-deb.sh`, DEP-5 `copyright` |
-| `rpm/` | `nurt.spec.in` for `nurt`, `libnurt`, `libnurt-devel` |
+| `deb/` | `build-deb.sh`, DEP-5 `copyright`, `postinst` and `postrm` that list and unlist `/usr/bin/nurt` in `/etc/shells`; `build-shell-deb.sh`, `shell-postinst` and `shell-postrm` for the package `nurt-shell` that links `sh`, `bash`, `rbash` and `dash` to `nurt` and replaces the packages `bash` and `dash` |
+| `rpm/` | `nurt.spec.in` for `nurt`, `nurt-shell`, `libnurt`, `libnurt-devel`; its `%post` and `%postun` list and unlist `/usr/bin/nurt` in `/etc/shells`, and those of `nurt-shell` list and unlist `/bin/sh`, `/bin/bash` and `/bin/rbash` |
 | `apt-repo/` | `mkrepo.py`, `nurt.sources` |
 | `homebrew/` | `nurt.rb.in` (release archives), `core/nurt.rb.in` (source build) |
 | `windows-installer/` | the Windows setup wizard (Rust, egui), own `Cargo.lock`, outside the workspace |
@@ -186,7 +190,7 @@ The key is a key identifier known to the `gpg` keyring at release time. Without 
 python3 -I -m unittest discover -s packaging/tests -p 'test_*.py'
 ```
 
-The tests build the packages and run the scripts against a mock release archive. The checks that require `shellcheck`, `gpg` or `dpkg-deb` are skipped when the program is missing. `tests/container-install.sh` installs the packages in a clean container; the workflow `ci/packaging.yml` runs it on Debian, Ubuntu and Fedora.
+The tests build the packages and run the scripts against a mock release archive. The checks that require `shellcheck`, `gpg` or `dpkg-deb` are skipped when the program is missing. `tests/container-install.sh` installs the packages in a clean container and checks that `/usr/bin/nurt` is listed in `/etc/shells`; the workflow `ci/packaging.yml` runs it on Debian, Ubuntu and Fedora. `tests/login-shell-scenarios.sh` holds the scenarios of the acceptance check of `nurt` as the login shell of an account (`su -`, `ssh`, `scp`, `rsync`, `git clone` over `ssh`, a script with `#!`, the standard input, the return to bash); it runs as root on a clean Debian 13 machine and is not part of the unit tests.
 
 ## Publication workflow
 

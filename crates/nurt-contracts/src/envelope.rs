@@ -6,7 +6,7 @@
 // Responsibility:   Request envelope `nurt-request/1` and response `nurt-response/1`.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Request envelope `nurt-request/1` and response `nurt-response/1`.
@@ -309,6 +309,10 @@ pub struct RequestOptions {
     /// implies elevation for the switch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub as_user: Option<String>,
+    /// Write the trace of the execution into the report member `trace`.
+    /// Default `false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trace: Option<bool>,
 }
 
 impl RequestOptions {
@@ -378,6 +382,12 @@ impl RequestOptions {
     #[must_use]
     pub fn script(&self) -> bool {
         self.script.unwrap_or(false)
+    }
+
+    /// Effective `trace`.
+    #[must_use]
+    pub fn trace(&self) -> bool {
+        self.trace.unwrap_or(false)
     }
 
     /// Effective `privilege`; `account` when absent.

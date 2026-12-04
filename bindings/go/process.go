@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/process.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -752,6 +752,12 @@ func (x *processExec) wait(ctx context.Context) (json.RawMessage, error) {
 	}
 	res, err := x.call.Result()
 	if err != nil {
+		var rpcErr *rpc.Error
+		if errors.As(err, &rpcErr) {
+			if response, ok := cancelledResponse(rpcErr); ok {
+				return response, statusFromRPC(rpcErr)
+			}
+		}
 		return nil, x.p.mapError(ctx, err)
 	}
 	x.mu.Lock()
@@ -761,6 +767,24 @@ func (x *processExec) wait(ctx context.Context) (json.RawMessage, error) {
 		return res, newError(StatusCancelled, "execution was cancelled", nil)
 	}
 	return res, nil
+}
+
+// The server answers a cancelled run with the error -32002 (NURT_E_CANCELLED)
+// whose member data.response is the response of the cancelled execution.
+func cancelledResponse(e *rpc.Error) (json.RawMessage, bool) {
+	if e.Code != appErrorFirst-int(StatusCancelled) {
+		return nil, false
+	}
+	var data struct {
+		Response json.RawMessage `json:"response"`
+	}
+	if json.Unmarshal(e.Data, &data) != nil {
+		return nil, false
+	}
+	if !strings.HasPrefix(strings.TrimSpace(string(data.Response)), "{") {
+		return nil, false
+	}
+	return data.Response, true
 }
 
 func (x *processExec) cancel(ctx context.Context) error {

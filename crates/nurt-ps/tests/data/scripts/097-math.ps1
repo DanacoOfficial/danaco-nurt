@@ -1,0 +1,8 @@
+[math]::Max(3, 9)
+[math]::Min(-1, 4)
+[math]::Abs(-7)
+[math]::Pow(2, 10)
+[math]::Sqrt(81)
+[math]::Round(2.567, 2)
+[math]::Floor(-2.5)
+[math]::Ceiling(2.1)

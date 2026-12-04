@@ -1,0 +1,6 @@
+(1234.5).ToString('N1')
+(0.5).ToString('P0')
+(255).ToString('X4')
+(42).ToString('D5')
+(3.14159).ToString('F2')
+(1e6).ToString('#,0')

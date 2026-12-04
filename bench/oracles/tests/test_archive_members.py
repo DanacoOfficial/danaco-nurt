@@ -6,7 +6,7 @@
 # Responsibility:   Script test_archive_members.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the oracle script that checks the members of an archive."""
@@ -125,6 +125,12 @@ class ArchiveMemberTests(unittest.TestCase):
         self.assertEqual(archive_members.normalize_name("./a\\b.txt", ""), "a/b.txt")
         self.assertEqual(archive_members.normalize_name("/pkg/a", "/pkg/"), "a")
         self.assertEqual(archive_members.normalize_name("pkg/a", "pkg/"), "a")
+        self.assertEqual(archive_members.normalize_name("pkg/a", "pkg"), "a")
+        self.assertEqual(archive_members.normalize_name("pkgx/a", "pkg"), "pkgx/a")
+
+    def test_a_gz_check_without_members_does_not_raise(self) -> None:
+        result = verdict(gzip.compress(b"ab"), format="gz", members={})
+        self.assertEqual(result, {"completed": True, "failures": []})
 
 
 if __name__ == "__main__":

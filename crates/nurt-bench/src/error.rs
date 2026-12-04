@@ -6,7 +6,7 @@
 // Responsibility:   Error type of the benchmark tools.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Error type of the benchmark tools.
@@ -65,6 +65,9 @@ pub enum BenchError {
     /// The oracle could not evaluate a run.
     #[error("oracle failed: {0}")]
     Oracle(String),
+    /// A regular expression of the shell replacement measures is invalid.
+    #[error("invalid pattern: {0}")]
+    Pattern(#[from] regex::Error),
 }
 
 impl BenchError {

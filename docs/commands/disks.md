@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents disks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # disks
@@ -20,7 +20,7 @@ since: 0.1.0
 ## Synopsis
 
 ```text
-disks [name: value]...
+disks [<path>] [name: value]...
 ```
 
 ## Description
@@ -30,6 +30,12 @@ disks [name: value]...
 `cgroup2`, `devpts` and `autofs`, are not volumes and are left out. When
 several file systems are mounted on the same point, only the visible one is
 listed.
+
+`path` narrows the list to the one volume that contains the path, the
+equivalent of `df PATH`. The path must be absolute and must exist; the
+volume is the one with the longest mount point that holds the path, after
+symbolic links are resolved. `type` still applies, so a path on a volume of
+another kind gives an empty list.
 
 `type` selects volumes by kind. The kind of a volume follows the rules of the
 journal space:
@@ -66,6 +72,7 @@ of such volumes.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `type` | `enum(all\|fixed\|removable\|network)` | `all` | Kind of volume. |
+| `path` | `path` | none | Only the volume that contains this existing absolute path. |
 
 ## Input and output
 
@@ -96,6 +103,12 @@ List the removable media:
 disks type: removable
 ```
 
+Show the free space of the volume that holds a directory (`df -h /home/user`):
+
+```nurt example
+disks "/home/user" |> select mount total used free
+```
+
 List all mounted volumes:
 
 ```nurt example
@@ -107,6 +120,8 @@ disks
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_INVALID_VALUE` | `type` has a value outside the enumeration. | Use one of the listed values. |
+| `E_PATH_RELATIVE` | `path` is relative. | Give an absolute path. |
+| `E_NOT_FOUND` | `path` does not exist. | Check the path. |
 | `E_IO` | The mount table cannot be read. | Check that `/proc` is mounted. |
 
 ## Related

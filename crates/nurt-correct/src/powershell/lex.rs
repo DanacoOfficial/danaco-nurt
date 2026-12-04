@@ -6,7 +6,7 @@
 // Responsibility:   Tokenizer for the subset of PowerShell that the habit translation reads.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tokenizer for the subset of PowerShell that the habit translation reads.
@@ -503,12 +503,12 @@ impl<'a> Lexer<'a> {
 
     fn type_name(&mut self, start: usize) -> Result<(), LexError> {
         let rest = self.input.get(self.pos + 1..).unwrap_or_default();
-        let close = rest.find(']');
+        let close = closing_bracket(rest);
         let name = close.and_then(|end| rest.get(..end)).filter(|name| {
             !name.is_empty()
                 && name
                     .chars()
-                    .all(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '[' | ','))
+                    .all(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '[' | ']' | ','))
         });
         match name {
             Some(name) => {
@@ -581,6 +581,23 @@ impl<'a> Lexer<'a> {
         }
         if self.pos == start {
             return Err(self.error(LexErrorKind::UnexpectedCharacter, start));
+        }
+        // `1..5` is a range: the bounds and the operator are tokens of
+        // their own.
+        if let Some((low, high)) = text.split_once("..")
+            && let (Some(first), Some(second)) = (parse_number(low), parse_number(high))
+            && first.int.is_some()
+            && second.int.is_some()
+        {
+            let end = self.pos;
+            let low_end = start + low.len();
+            self.pos = low_end;
+            self.push(TokenKind::Number(first), start);
+            self.pos = low_end + 2;
+            self.push(TokenKind::Operator("..".to_owned()), low_end);
+            self.pos = end;
+            self.push(TokenKind::Number(second), low_end + 2);
+            return Ok(());
         }
         let kind = match text.as_str() {
             "=" => TokenKind::Assign,
@@ -880,6 +897,25 @@ fn split_scope(raw: &str) -> VarRef {
             name: raw.to_owned(),
         },
     }
+}
+
+/// Offset of the `]` that closes a type literal whose `[` precedes `text`.
+/// Brackets inside the name nest: `string[]` and `List[int]` are names.
+fn closing_bracket(text: &str) -> Option<usize> {
+    let mut depth = 1_usize;
+    for (offset, c) in text.char_indices() {
+        match c {
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(offset);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 fn is_name_char(c: char) -> bool {
@@ -1315,6 +1351,28 @@ mod tests {
         assert_eq!(
             kinds("0x-5 0x+5 0xZZ 0x"),
             vec![word("0x-5"), word("0x+5"), word("0xZZ"), word("0x")]
+        );
+    }
+
+    #[test]
+    fn type_literal_of_an_array_or_a_generic_type() {
+        assert_eq!(
+            kinds("[string[]]$x"),
+            vec![
+                TokenKind::TypeName("string[]".to_owned()),
+                TokenKind::Variable(VarRef {
+                    scope: None,
+                    name: "x".to_owned()
+                }),
+            ]
+        );
+        assert_eq!(
+            kinds("[Dictionary[string,int]]::new"),
+            vec![
+                TokenKind::TypeName("Dictionary[string,int]".to_owned()),
+                TokenKind::Operator("::".to_owned()),
+                word("new"),
+            ]
         );
     }
 

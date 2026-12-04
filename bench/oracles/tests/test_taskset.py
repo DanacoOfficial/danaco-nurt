@@ -6,7 +6,7 @@
 # Responsibility:   Script test_taskset.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the published task set, its distribution and the held-out list.
@@ -78,6 +78,94 @@ class PublishedSetTests(unittest.TestCase):
     def test_published_tasks_are_public(self) -> None:
         self.assertEqual({task["split"] for task in self.tasks}, {"public"})
         self.assertEqual(self.holdout["format"], "nurt-bench-holdout/1")
+
+    def test_reference_programs_do_not_escape_a_regex_group_twice(self) -> None:
+        for task in self.tasks:
+            program = task["oracle_program"]
+            for pair in ("\\\\(", "\\\\)"):
+                with self.subTest(task=task["id"], pair=pair):
+                    self.assertNotIn(pair, program)
+
+    def test_edit_programs_do_not_expect_several_matches_of_every_change(self) -> None:
+        pattern = re.compile(r"\] expect: ([0-9]+)$")
+        for task in self.tasks:
+            found = pattern.search(task["oracle_program"])
+            if found and task["oracle_program"].count("{replace:") > 1:
+                with self.subTest(task=task["id"]):
+                    self.assertEqual(found.group(1), "1")
+
+    def test_batch_files_do_not_put_a_digit_before_a_redirection(self) -> None:
+        digit_before_redirection = re.compile(r"[0-9]>")
+        for task in self.tasks:
+            for entry in task["fs_before"].get("entries", []):
+                if entry["path"].lower().endswith((".cmd", ".bat")):
+                    with self.subTest(task=task["id"], path=entry["path"]):
+                        self.assertIsNone(digit_before_redirection.search(entry.get("content_utf8", "")))
+
+    def test_key_file_programs_cover_the_identity_files_of_the_tree(self) -> None:
+        for task in self.tasks:
+            names = [entry["path"] for entry in task["fs_before"].get("entries", [])]
+            if any(name.endswith("/id_ed25519") for name in names):
+                with self.subTest(task=task["id"]):
+                    self.assertIn("id_", task["oracle_program"])
+
+    def test_extract_constant_programs_edit_the_original_text_in_one_step(self) -> None:
+        tasks = [task for task in self.tasks if "extract-constant" in task["tags"]]
+        self.assertTrue(tasks)
+        for task in tasks:
+            program = task["oracle_program"]
+            with self.subTest(task=task["id"]):
+                self.assertTrue(program.startswith("edit "), program)
+                self.assertNotIn("\n", program)
+                self.assertNotIn("(?!", program)
+
+    def test_cron_file_programs_write_the_file_they_are_checked_against(self) -> None:
+        tasks = [
+            task
+            for task in self.tasks
+            if any(path.startswith("etc/cron.d/") for path in task["expect"].get("files", {}))
+        ]
+        self.assertTrue(tasks)
+        for task in tasks:
+            with self.subTest(task=task["id"]):
+                self.assertNotIn("schedule.create", task["oracle_program"])
+
+    def test_scheduled_task_programs_do_not_use_the_schedules_of_the_service(self) -> None:
+        tasks = [
+            task
+            for task in self.tasks
+            if any(probe["kind"] == "scheduled_task" for probe in task.get("probes", []))
+        ]
+        self.assertTrue(tasks)
+        for task in tasks:
+            with self.subTest(task=task["id"]):
+                self.assertNotIn("schedule.", task["oracle_program"])
+
+    def test_windows_programs_start_python_by_its_windows_name(self) -> None:
+        for task in self.tasks:
+            if task["platform"] == "windows":
+                with self.subTest(task=task["id"]):
+                    self.assertNotIn('"python3"', task["oracle_program"])
+
+    def test_interactive_programs_receive_the_input_the_tool_asks_for(self) -> None:
+        tasks = [task for task in self.tasks if task.get("provocation") == "interactive-hang"]
+        self.assertTrue(tasks)
+        for task in tasks:
+            program = task["oracle_program"]
+            script = re.search(r"tools/\w+\.py", program)
+            with self.subTest(task=task["id"]):
+                self.assertIsNotNone(script)
+                source = next(
+                    entry["content_utf8"]
+                    for entry in task["fs_before"]["entries"]
+                    if entry["path"] == script.group(0)
+                )
+                if "sys.argv[1]" in source:
+                    self.assertRegex(program, r'"tools/\w+\.py", "[a-z]+"\]')
+                for answer in re.findall(r"\(answer: ([a-z0-9]+)\)", task["nl"]):
+                    self.assertIn(answer, program)
+                if "MIGRATE" in task["nl"]:
+                    self.assertIn("MIGRATE", program)
 
     def test_each_domain_has_sixty_tasks_with_six_held_out(self) -> None:
         public = collections.Counter(task["domain"] for task in self.tasks)

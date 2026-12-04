@@ -6,7 +6,7 @@
 // Responsibility:   Invocations of the command line on an engine with a front end of recorded trees and virtual components.
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Invocations of the command line on an engine with a front end of recorded
@@ -967,6 +967,25 @@ fn jobs_lists_the_background_programs_with_their_numbers() {
     assert_eq!(listed.len(), 3, "{}", outcome.out);
     assert!(outcome.out.contains("[1] cancelled"));
     assert!(listed.iter().any(|line| line.starts_with("[2] ")));
+}
+
+#[test]
+fn jobs_are_named_with_or_without_a_percent_sign_and_waited_for() {
+    let temp = tempfile::tempdir().unwrap();
+    let script = "bg find \"/srv\"\nbg find \"/srv\"\nwait %1\nfg %2\nwait\nkill %7\nexit\n";
+    let outcome = invoke(&source(&temp), &["repl"], script, Terminal::default());
+    assert_eq!(
+        outcome.out.matches("E_UNSUPPORTED").count(),
+        2,
+        "{}",
+        outcome.out
+    );
+    assert_eq!(
+        outcome.err.matches("nurt: no such job").count(),
+        1,
+        "{}",
+        outcome.err
+    );
 }
 
 #[test]

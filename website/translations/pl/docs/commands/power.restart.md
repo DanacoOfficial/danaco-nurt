@@ -18,7 +18,7 @@ power.restart [name: value]...
 
 ## Opis {#description}
 
-`power.restart` uruchamia system ponownie za pomocą `shutdown`. Bez `at` i `delay` akcja jest wykonywana natychmiast i jest nieodwracalna; raport informuje o tym przed zmianą. Z `at` (chwila, przeliczana na opóźnienie według zegara silnika) lub `delay` (zaokrąglane w górę do pełnych minut w systemach Linux i macOS) akcja jest planowana, a `power.cancel` ją cofa. Drugi harmonogram, gdy jeden już istnieje, daje w systemie Linux `E_IN_USE`. `message` jest pokazywane zalogowanym użytkownikom.
+`power.restart` uruchamia system ponownie przez `Reboot` i `ScheduleShutdown` usługi systemd-logind na magistrali systemowej w systemie Linux (`shutdown -r`, gdy magistrala nie odpowiada, z notą `native_fallback`) oraz za pomocą `shutdown` w pozostałych systemach. Bez `at` i `delay` akcja jest wykonywana natychmiast i jest nieodwracalna; raport informuje o tym przed zmianą. Z `at` (chwila, przeliczana na opóźnienie według zegara silnika) lub `delay` (zaokrąglane w górę do pełnych minut w systemach Linux i macOS) akcja jest planowana, a `power.cancel` ją cofa. Drugi harmonogram, gdy jeden już istnieje, daje w systemie Linux `E_IN_USE`. `message` jest pokazywane zalogowanym użytkownikom.
 
 Uprawnienia: polecenie przyjmuje `privilege`; wpisz `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który kończy się niepowodzeniem z braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je po podniesieniu uprawnień. Wpis z podniesionymi uprawnieniami jest cofany przez ten sam proces z podniesionymi uprawnieniami.
 
@@ -47,7 +47,7 @@ Cofnięcie (`undo`) zaplanowanej akcji uruchamia `power.cancel`; akcji natychmia
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `system_program` |
 | Warunki odwracalności | Zaplanowane ponowne uruchomienie jest cofane przez power.cancel; ponowne uruchomienie bez at lub delay jest wykonywane natychmiast i jest nieodwracalne. |
-| External use | `system_program`: `shutdown`; System jest uruchamiany ponownie za pomocą programu shutdown. |
+| External use | `system_program`: `shutdown`; W systemie Linux system jest uruchamiany ponownie przez systemd-logind na magistrali systemowej, z programem shutdown jako ścieżką zapasową; macOS i Windows używają shutdown. |
 
 ## Przykłady {#examples}
 

@@ -6,7 +6,7 @@
 // Responsibility:   Binding of the control constructs: conditions, loops, `steps`, functions and script parameters.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of the control constructs: conditions, loops, `steps`, functions
@@ -18,13 +18,14 @@
 //! arguments, and `break` and `continue` stay inside a loop.
 
 use nurt_contracts::ast::{
-    Arg, BinOp, Expr, Head, MapEntry, Pipeline, Ref, Span, Stage, Statement, UnOp, is_block_verify,
-    verified_script_head,
+    Arg, BinOp, Each, Expr, Head, MapEntry, Pipeline, Ref, Span, Stage, Statement, UnOp, With,
+    is_block_verify, verified_script_head,
 };
 use nurt_contracts::bound::{
-    BoundArg, BoundBranch, BoundCall, BoundDefine, BoundEach, BoundExpr, BoundJump, BoundLimit,
-    BoundParam, BoundParams, BoundRepeat, BoundStage, BoundStatement, BoundSteps, BoundWhen,
-    BoundWhile, Phase,
+    BoundArg, BoundBranch, BoundCall, BoundChain, BoundDefine, BoundEach, BoundExit, BoundExpr,
+    BoundHandler, BoundJump, BoundLimit, BoundOnExit, BoundOnSignal, BoundParam, BoundParams,
+    BoundRepeat, BoundReturn, BoundStage, BoundStatement, BoundSteps, BoundTry, BoundWhen,
+    BoundWhile, BoundWith, CALL_BY_NAME, Phase,
 };
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::spec::{ParamType, ScalarType};
@@ -46,6 +47,9 @@ pub(crate) struct Function {
 /// Names a construct reads without `@`: the loop variables in scope.
 const EXIT_CODE: &str = "exit_code";
 
+/// Signals that `on_signal` handles.
+const SIGNALS: [&str; 3] = ["interrupt", "terminate", "hangup"];
+
 /// What is known about the type of a bound condition.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Kind {
@@ -58,6 +62,7 @@ enum Kind {
 #[derive(Debug, Default)]
 struct LoopOptions {
     parallel: Option<u32>,
+    step: Option<u64>,
     atomic: Option<bool>,
     every_ms: Option<u64>,
     limit: Option<BoundLimit>,
@@ -72,6 +77,54 @@ fn statement_span(statement: &Statement) -> Option<Span> {
 }
 
 impl Binder<'_> {
+    /// Binds an `each` construct.
+    fn each_construct(
+        &mut self,
+        index: usize,
+        construct: &Each,
+    ) -> Result<BoundStatement, BindError> {
+        let options =
+            self.loop_options("each", &construct.options, &["parallel", "atomic", "step"])?;
+        self.last_flow = None;
+        let source = self.sequence(&construct.source)?;
+        let range = matches!(source, BoundExpr::Range { .. });
+        if let BoundExpr::Range { lo, hi } = &source
+            && (lo.is_none() || hi.is_none())
+        {
+            return Err(BindError::new(
+                ErrorCode::InvalidValue,
+                "a range that `each` visits has both bounds, as in `1..10`",
+            )
+            .at(crate::cast::expr_span(&construct.source)));
+        }
+        if options.step.is_some() && !range {
+            return Err(BindError::new(
+                ErrorCode::Arg,
+                "`step` applies to a range source such as `1..10`",
+            )
+            .at(construct.span));
+        }
+        let flow = match &construct.source {
+            Expr::Ref(reference) => self.let_flow(&reference.name),
+            _ => self.last_flow.take(),
+        };
+        let types = flow.as_ref().map(crate::fields::flow_field_types);
+        self.var_types
+            .push((construct.name.clone(), types.unwrap_or_default()));
+        let body = self.block(index, &construct.body, &[&construct.name], true);
+        self.var_types.pop();
+        let body = body?;
+        Ok(BoundStatement::Each(BoundEach {
+            source,
+            name: construct.name.clone(),
+            parallel: options.parallel,
+            atomic: options.atomic.unwrap_or(true),
+            step: options.step,
+            body,
+            span: construct.span,
+        }))
+    }
+
     /// Binds a control construct at the top of a program or in a block.
     pub(crate) fn construct(
         &mut self,
@@ -100,30 +153,7 @@ impl Binder<'_> {
                     span: construct.span,
                 }))
             }
-            Statement::Each(construct) => {
-                let options =
-                    self.loop_options("each", &construct.options, &["parallel", "atomic"])?;
-                self.last_flow = None;
-                let source = self.sequence(&construct.source)?;
-                let flow = match &construct.source {
-                    Expr::Ref(reference) => self.let_flow(&reference.name),
-                    _ => self.last_flow.take(),
-                };
-                let types = flow.as_ref().map(crate::fields::flow_field_types);
-                self.var_types
-                    .push((construct.name.clone(), types.unwrap_or_default()));
-                let body = self.block(index, &construct.body, &[&construct.name], true);
-                self.var_types.pop();
-                let body = body?;
-                Ok(BoundStatement::Each(BoundEach {
-                    source,
-                    name: construct.name.clone(),
-                    parallel: options.parallel,
-                    atomic: options.atomic.unwrap_or(true),
-                    body,
-                    span: construct.span,
-                }))
-            }
+            Statement::Each(construct) => self.each_construct(index, construct),
             Statement::Repeat(construct) => {
                 let options = self.loop_options(
                     "repeat",
@@ -182,16 +212,159 @@ impl Binder<'_> {
                 })
             }
             Statement::Steps(construct) => self.steps(index, &construct.body, construct.span),
-            Statement::Define(construct) => {
-                if self.nesting > 0 {
+            Statement::Chain(construct) => {
+                let items = self.block(index, &construct.items, &[], false)?;
+                Ok(BoundStatement::Chain(BoundChain {
+                    items,
+                    ops: construct.ops.clone(),
+                    span: construct.span,
+                }))
+            }
+            Statement::Try(construct) => {
+                let body = self.block(index, &construct.body, &[], false)?;
+                let on_error = match &construct.on_error {
+                    Some(handler) => {
+                        let names: Vec<&str> = handler.name.iter().map(String::as_str).collect();
+                        if let Some(name) = &handler.name {
+                            self.var_types.push((name.clone(), Default::default()));
+                        }
+                        let bound = self.block(index, &handler.body, &names, false);
+                        if handler.name.is_some() {
+                            self.var_types.pop();
+                        }
+                        Some(BoundHandler {
+                            name: handler.name.clone(),
+                            body: bound?,
+                            span: handler.span,
+                        })
+                    }
+                    None => None,
+                };
+                let finally = match &construct.finally {
+                    Some(body) => Some(self.block(index, body, &[], false)?),
+                    None => None,
+                };
+                Ok(BoundStatement::Try(BoundTry {
+                    body,
+                    on_error,
+                    finally,
+                    span: construct.span,
+                }))
+            }
+            Statement::OnExit(construct) => {
+                self.cleanup_position("on_exit", construct.span)?;
+                let body = self.block(index, &construct.body, &[], false)?;
+                Ok(BoundStatement::OnExit(BoundOnExit {
+                    body,
+                    span: construct.span,
+                }))
+            }
+            Statement::OnSignal(construct) => {
+                self.cleanup_position("on_signal", construct.span)?;
+                if !SIGNALS.contains(&construct.signal.as_str()) {
+                    let names: Vec<String> =
+                        SIGNALS.iter().map(|name| (*name).to_owned()).collect();
                     return Err(BindError::new(
                         ErrorCode::Arg,
-                        "`define` stands at the top of the program, not inside a block",
+                        format!(
+                            "`on_signal` handles interrupt, terminate or hangup, not `{}`",
+                            construct.signal
+                        ),
+                    )
+                    .at(construct.span)
+                    .found(construct.signal.clone())
+                    .expected(&names));
+                }
+                let body = self.block(index, &construct.body, &[], false)?;
+                Ok(BoundStatement::OnSignal(BoundOnSignal {
+                    signal: construct.signal.clone(),
+                    body,
+                    span: construct.span,
+                }))
+            }
+            Statement::Return(construct) => {
+                if !self.isolated {
+                    return Err(BindError::new(
+                        ErrorCode::Arg,
+                        "`return` is allowed only inside a function",
+                    )
+                    .at(construct.span)
+                    .help("syntax"));
+                }
+                let value = match &construct.value {
+                    Some(value) => Some(self.construct_expression(value)?),
+                    None => None,
+                };
+                Ok(BoundStatement::Return(BoundReturn {
+                    value,
+                    span: construct.span,
+                }))
+            }
+            Statement::Exit(construct) => {
+                if self.isolated {
+                    return Err(BindError::new(
+                        ErrorCode::Arg,
+                        "`exit` ends the program; end a function with `return`",
+                    )
+                    .at(construct.span)
+                    .help("syntax"));
+                }
+                let code = match &construct.code {
+                    Some(code) => {
+                        if let Expr::Int { v, .. } = code
+                            && !(0..=255).contains(v)
+                        {
+                            return Err(BindError::new(
+                                ErrorCode::Type,
+                                "an exit code is an integer from 0 to 255",
+                            )
+                            .at(crate::cast::expr_span(code))
+                            .expected(&["0..255".to_owned()]));
+                        }
+                        Some(self.construct_expression(code)?)
+                    }
+                    None => None,
+                };
+                Ok(BoundStatement::Exit(BoundExit {
+                    code,
+                    span: construct.span,
+                }))
+            }
+            Statement::With(construct) => self.with_block(index, construct),
+            Statement::Import(construct) => Err(BindError::new(
+                ErrorCode::Arg,
+                format!(
+                    "`import \"{}\"` is not resolved: the engine loads the imported file before the program is bound",
+                    construct.path
+                ),
+            )
+            .at(construct.span)
+            .help("syntax")),
+            Statement::Define(construct) => {
+                if self.nesting > 0 && !self.isolated {
+                    return Err(BindError::new(
+                        ErrorCode::Arg,
+                        "`define` stands at the top of the program or in the body of a function, not inside another block",
                     )
                     .at(construct.span)
                     .help("syntax"));
                 }
                 let params = self.declarations(&construct.params)?;
+                let returns = match &construct.returns {
+                    Some(text) => Some(
+                        ParamType::parse(text)
+                            .map_err(|error| {
+                                BindError::new(
+                                    ErrorCode::Type,
+                                    format!("`{text}` is not a type: {error}"),
+                                )
+                                .at(construct.span)
+                                .expected(&type_names())
+                            })?
+                            .to_string(),
+                    ),
+                    None => None,
+                };
                 if self.catalog.command(&construct.name).is_some() {
                     return Err(BindError::new(
                         ErrorCode::Arg,
@@ -230,6 +403,7 @@ impl Binder<'_> {
                 Ok(BoundStatement::Define(BoundDefine {
                     name: construct.name.clone(),
                     params,
+                    returns,
                     body,
                     span: construct.span,
                 }))
@@ -380,15 +554,26 @@ impl Binder<'_> {
         }
     }
 
-    /// Binds the body of a function: its parameters are its only names.
+    /// Binds the body of a function: its parameters are its only names. A
+    /// function defined in the body of another function is a closure: it
+    /// also sees the names of the enclosing function.
     fn function_body(
         &mut self,
         index: usize,
         body: &[Statement],
         params: &[BoundParam],
     ) -> Result<Vec<BoundStatement>, BindError> {
-        let lets = std::mem::take(&mut self.lets);
-        let vars = std::mem::take(&mut self.vars);
+        let closure = self.isolated;
+        let lets = if closure {
+            self.lets.clone()
+        } else {
+            std::mem::take(&mut self.lets)
+        };
+        let vars = if closure {
+            self.vars.clone()
+        } else {
+            std::mem::take(&mut self.vars)
+        };
         let loops = std::mem::take(&mut self.loops);
         let isolated = std::mem::replace(&mut self.isolated, true);
         for param in params {
@@ -515,6 +700,21 @@ impl Binder<'_> {
             BoundStatement::Repeat(construct) => self.changes(&construct.body),
             BoundStatement::While(construct) => self.changes(&construct.body),
             BoundStatement::Steps(construct) => self.changes(&construct.body),
+            BoundStatement::Chain(construct) => self.changes(&construct.items),
+            BoundStatement::Try(construct) => {
+                self.changes(&construct.body)
+                    || construct
+                        .on_error
+                        .as_ref()
+                        .is_some_and(|handler| self.changes(&handler.body))
+                    || construct
+                        .finally
+                        .as_deref()
+                        .is_some_and(|body| self.changes(body))
+            }
+            BoundStatement::OnExit(construct) => self.changes(&construct.body),
+            BoundStatement::OnSignal(construct) => self.changes(&construct.body),
+            BoundStatement::With(construct) => self.changes(&construct.body),
             _ => false,
         })
     }
@@ -619,6 +819,17 @@ impl Binder<'_> {
                         return Err(option_error("parallel", "an integer of at least 1", option));
                     }
                 }
+                "step" => {
+                    let value = integer_option(&option.value, "step")?;
+                    checked.step = Some(
+                        u64::try_from(value)
+                            .ok()
+                            .filter(|step| *step >= 1)
+                            .ok_or_else(|| {
+                                option_error("step", "an integer of at least 1", option)
+                            })?,
+                    );
+                }
                 "atomic" => match &option.value {
                     Expr::Bool { v, .. } => checked.atomic = Some(*v),
                     _ => return Err(option_error("atomic", "`true` or `false`", option)),
@@ -646,6 +857,305 @@ impl Binder<'_> {
             }
         }
         Ok(checked)
+    }
+
+    /// Refuses `on_exit` and `on_signal` anywhere but at the top of the
+    /// program: they register a cleanup that runs when the program ends.
+    fn cleanup_position(&self, word: &str, span: Option<Span>) -> Result<(), BindError> {
+        if self.nesting > 0 || self.isolated {
+            return Err(BindError::new(
+                ErrorCode::Arg,
+                format!(
+                    "`{word}` stands at the top of the program, not inside a block or a function"
+                ),
+            )
+            .at(span)
+            .help("syntax"));
+        }
+        Ok(())
+    }
+
+    /// Binds `with cwd: … env: … { … }`. The options are checked and bound
+    /// as values, then copied into every stage of the block that takes the
+    /// parameter `cwd` or `env` and does not give it, so that the block needs
+    /// no support of the executor and every stage keeps its own checks.
+    fn with_block(&mut self, index: usize, construct: &With) -> Result<BoundStatement, BindError> {
+        let mut cwd: Option<&Expr> = None;
+        let mut env: Option<&Expr> = None;
+        let mut trace: Option<bool> = None;
+        let mut seen: Vec<&str> = Vec::new();
+        for option in &construct.options {
+            let Some(name) = option.name.as_deref() else {
+                return Err(BindError::new(
+                    ErrorCode::Arg,
+                    "an option of `with` is written as `name: value`",
+                )
+                .at(option.span));
+            };
+            if seen.contains(&name) {
+                return Err(BindError::new(
+                    ErrorCode::ParamConflict,
+                    format!("the option `{name}` of `with` is written twice"),
+                )
+                .at(option.span));
+            }
+            seen.push(name);
+            match name {
+                "cwd" => cwd = Some(&option.value),
+                "env" => env = Some(&option.value),
+                "trace" => match &option.value {
+                    Expr::Bool { v, .. } => trace = Some(*v),
+                    _ => return Err(option_error("trace", "`true` or `false`", option)),
+                },
+                _ => {
+                    let known = ["cwd".to_owned(), "env".to_owned(), "trace".to_owned()];
+                    return Err(BindError::new(
+                        ErrorCode::UnknownParam,
+                        format!("`with` has no option `{name}`"),
+                    )
+                    .at(option.span)
+                    .found(name)
+                    .expected(&known));
+                }
+            }
+        }
+        if cwd.is_none() && env.is_none() && trace.is_none() {
+            return Err(BindError::new(
+                ErrorCode::MissingParam,
+                "`with` needs `cwd:`, `env:`, `trace:` or several of them",
+            )
+            .at(construct.span)
+            .expected(&[
+                "cwd: <path>".to_owned(),
+                "env: <map>".to_owned(),
+                "trace: <bool>".to_owned(),
+            ]));
+        }
+        let bound_cwd = match cwd {
+            Some(expr) => Some(self.with_value(expr, "path", "cwd")?),
+            None => None,
+        };
+        let bound_env = match env {
+            Some(expr) => Some(self.with_value(expr, "map<text>", "env")?),
+            None => None,
+        };
+        let mut body = construct.body.clone();
+        for statement in &mut body {
+            self.inject_context(statement, cwd, env);
+        }
+        let bound = self.block(index, &body, &[], false)?;
+        Ok(BoundStatement::With(BoundWith {
+            cwd: bound_cwd,
+            env: bound_env,
+            trace,
+            body: bound,
+            span: construct.span,
+        }))
+    }
+
+    /// Binds the value of an option of `with` as the parameter `param` of the
+    /// type `ty`.
+    fn with_value(&mut self, expr: &Expr, ty: &str, param: &str) -> Result<BoundExpr, BindError> {
+        let parsed = ParamType::parse(ty).map_err(|error| {
+            BindError::new(ErrorCode::Type, format!("`{ty}` is not a type: {error}"))
+        })?;
+        self.value(
+            expr,
+            &parsed,
+            Place {
+                command: "with",
+                param,
+                per_record: false,
+            },
+        )
+    }
+
+    /// Adds the options of a `with` to the stages of a statement that take
+    /// them and do not give them; nested blocks are visited, definitions of
+    /// functions are not.
+    fn inject_context(&self, statement: &mut Statement, cwd: Option<&Expr>, env: Option<&Expr>) {
+        match statement {
+            Statement::Let(binding) => self.inject_pipeline(&mut binding.value, cwd, env),
+            Statement::Pipeline(pipeline) => self.inject_pipeline(pipeline, cwd, env),
+            Statement::When(construct) => {
+                for branch in &mut construct.branches {
+                    self.inject_block(&mut branch.body, cwd, env);
+                }
+                if let Some(body) = &mut construct.otherwise {
+                    self.inject_block(body, cwd, env);
+                }
+            }
+            Statement::Each(construct) => self.inject_block(&mut construct.body, cwd, env),
+            Statement::Repeat(construct) => self.inject_block(&mut construct.body, cwd, env),
+            Statement::While(construct) => self.inject_block(&mut construct.body, cwd, env),
+            Statement::Steps(construct) => self.inject_block(&mut construct.body, cwd, env),
+            Statement::Chain(construct) => self.inject_block(&mut construct.items, cwd, env),
+            Statement::Try(construct) => {
+                self.inject_block(&mut construct.body, cwd, env);
+                if let Some(handler) = &mut construct.on_error {
+                    self.inject_block(&mut handler.body, cwd, env);
+                }
+                if let Some(body) = &mut construct.finally {
+                    self.inject_block(body, cwd, env);
+                }
+            }
+            Statement::With(construct) => self.inject_block(&mut construct.body, cwd, env),
+            _ => {}
+        }
+    }
+
+    fn inject_block(&self, body: &mut [Statement], cwd: Option<&Expr>, env: Option<&Expr>) {
+        for statement in body {
+            self.inject_context(statement, cwd, env);
+        }
+    }
+
+    fn inject_pipeline(&self, pipeline: &mut Pipeline, cwd: Option<&Expr>, env: Option<&Expr>) {
+        if let Head::Stage(stage) = &mut pipeline.head {
+            self.inject_stage(stage, cwd, env);
+        }
+        for stage in &mut pipeline.stages {
+            self.inject_stage(stage, cwd, env);
+        }
+    }
+
+    /// A stage that takes `cwd` gets the directory of the block; a stage that
+    /// takes `env` gets the variables of the block, merged with its own map
+    /// when both are written as maps, where the variables of the stage win.
+    fn inject_stage(&self, stage: &mut Stage, cwd: Option<&Expr>, env: Option<&Expr>) {
+        let Some(spec) = self.catalog.command(&stage.name) else {
+            return;
+        };
+        let given = |stage: &Stage, name: &str| {
+            stage
+                .args
+                .iter()
+                .position(|arg| arg.name.as_deref() == Some(name))
+        };
+        if let Some(directory) = cwd
+            && spec.param("cwd").is_some()
+            && given(stage, "cwd").is_none()
+        {
+            stage.args.push(Arg {
+                name: Some("cwd".to_owned()),
+                value: directory.clone(),
+                span: None,
+            });
+        }
+        if let Some(variables) = env
+            && spec.param("env").is_some()
+        {
+            match given(stage, "env") {
+                None => stage.args.push(Arg {
+                    name: Some("env".to_owned()),
+                    value: variables.clone(),
+                    span: None,
+                }),
+                Some(position) => {
+                    if let (Expr::Map { entries: outer, .. }, Expr::Map { entries: own, span }) =
+                        (variables, &stage.args[position].value)
+                    {
+                        let mut merged: Vec<MapEntry> = outer
+                            .iter()
+                            .filter(|entry| !own.iter().any(|mine| mine.k == entry.k))
+                            .cloned()
+                            .collect();
+                        merged.extend(own.iter().cloned());
+                        let value = Expr::Map {
+                            entries: merged,
+                            span: *span,
+                        };
+                        stage.args[position].value = value;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Binds `call(name, argument, …)`: a call of a function through a text
+    /// that holds its name. The name is known only when the call runs.
+    pub(crate) fn call_by_name(
+        &mut self,
+        args: &[Expr],
+        span: Option<Span>,
+    ) -> Result<BoundExpr, BindError> {
+        if args.is_empty() {
+            return Err(BindError::new(
+                ErrorCode::Arity,
+                "`call` takes the name of a function and its arguments",
+            )
+            .at(span));
+        }
+        let mut bound = Vec::with_capacity(args.len());
+        for arg in args {
+            bound.push(self.expression(arg)?);
+        }
+        Ok(BoundExpr::Call {
+            function: CALL_BY_NAME.to_owned(),
+            args: bound,
+        })
+    }
+
+    /// Binds the call of a defined function written in an expression of a
+    /// construct, as in `return @n * fact(@n - 1)`. The arguments follow the
+    /// parameters in order; a parameter without an argument takes its default
+    /// when the function is called. A function takes precedence over a
+    /// built-in function of the same name.
+    pub(crate) fn function_call(
+        &mut self,
+        name: &str,
+        args: &[Expr],
+        span: Option<Span>,
+    ) -> Result<BoundExpr, BindError> {
+        let Some(function) = self
+            .functions
+            .iter()
+            .find(|known| known.name == name)
+            .cloned()
+        else {
+            return Err(unsupported("function call"));
+        };
+        if function.changes {
+            return Err(BindError::new(
+                ErrorCode::Type,
+                format!(
+                    "`{name}` changes the world; call it as a statement, not inside an expression"
+                ),
+            )
+            .at(span));
+        }
+        if args.len() > function.params.len() {
+            return Err(BindError::new(
+                ErrorCode::Arity,
+                format!(
+                    "`{name}` takes {} argument(s), {} were given",
+                    function.params.len(),
+                    args.len()
+                ),
+            )
+            .at(span));
+        }
+        if let Some(missing) = function
+            .params
+            .iter()
+            .skip(args.len())
+            .find(|param| param.default.is_none())
+        {
+            return Err(BindError::new(
+                ErrorCode::MissingParam,
+                format!("`{name}` needs `{}: {}`", missing.name, missing.ty),
+            )
+            .at(span)
+            .expected(std::slice::from_ref(&missing.ty)));
+        }
+        let mut bound = Vec::with_capacity(args.len());
+        for arg in args {
+            bound.push(self.expression(arg)?);
+        }
+        Ok(BoundExpr::Call {
+            function: name.to_owned(),
+            args: bound,
+        })
     }
 
     /// Binds a call of a defined function, `None` when the stage names no
@@ -766,24 +1276,56 @@ impl Binder<'_> {
         pipeline: &Pipeline,
         span: Option<Span>,
     ) -> Result<BoundExpr, BindError> {
+        self.value_pipeline_of(pipeline, span, false)
+    }
+
+    /// Binds a pipeline written in parentheses where an argument takes a
+    /// text or a path: its value is the output of the pipeline. Besides a
+    /// reading pipeline it may be a `run`, whose value is its standard output.
+    pub(crate) fn output_pipeline(
+        &mut self,
+        pipeline: &Pipeline,
+        span: Option<Span>,
+    ) -> Result<BoundExpr, BindError> {
+        let value = self.value_pipeline_of(pipeline, span, true)?;
+        Ok(BoundExpr::Call {
+            function: nurt_contracts::bound::OUTPUT_OF.to_owned(),
+            args: vec![value],
+        })
+    }
+
+    fn value_pipeline_of(
+        &mut self,
+        pipeline: &Pipeline,
+        span: Option<Span>,
+        allow_run: bool,
+    ) -> Result<BoundExpr, BindError> {
         let bound = self.sub_pipeline(pipeline)?;
         let calls_changing = matches!(
             &bound.head,
             nurt_contracts::bound::BoundHead::Call(call)
                 if self.functions.iter().any(|known| known.name == call.name && known.changes)
         );
-        let unknown_action = self.stage_with_open_action(&bound);
-        let changing = calls_changing
-            || unknown_action
-            || bound
-                .head_phase()
-                .into_iter()
-                .chain(bound.stages.iter().map(|stage| stage.phase))
-                .any(Phase::is_effect);
+        let head_stage = match &bound.head {
+            nurt_contracts::bound::BoundHead::Stage(stage) => Some(stage),
+            _ => None,
+        };
+        let effects: Vec<&nurt_contracts::bound::BoundStage> = head_stage
+            .into_iter()
+            .chain(&bound.stages)
+            .filter(|stage| stage.phase.is_effect())
+            .collect();
+        let only_run = allow_run && effects.iter().all(|stage| stage.name == "run");
+        let unknown_action = !only_run && self.stage_with_open_action(&bound);
+        let changing = calls_changing || unknown_action || (!effects.is_empty() && !only_run);
         if changing {
             return Err(BindError::new(
                 ErrorCode::Type,
-                "a pipeline in an expression only reads; move the change to a statement",
+                if allow_run {
+                    "a pipeline in parentheses where a text is taken only reads or runs a program; move the change to a statement"
+                } else {
+                    "a pipeline in an expression only reads; move the change to a statement"
+                },
             )
             .at(span));
         }

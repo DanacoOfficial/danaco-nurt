@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt {#nurt}
@@ -20,11 +20,18 @@ nurt [OPTIONS] <program>
 nurt <subcommand> [arguments]
 nurt <subcommand> -h | --help
 nurt -V | --version | -h | --help
+nurt -c <program> [name: value ...]
+nurt [-l | --login] [-i]
+nurt - | nurt <file.nurt> [name: value | flag ...]
 ```
 
 Pierwszy argument wybiera podpolecenie tylko wtedy, gdy jest dokładnie równy nazwie podpolecenia. Każdy inny pierwszy argument rozpoczyna program języka, a wszystkie argumenty są łączone pojedynczymi spacjami w tekst programu. `nurt exec` jest zawsze jednoznaczne. Nazwy rozróżniają wielkość liter; argument w cudzysłowie lub z otaczającym białym znakiem jest programem.
 
 Bez argumentów plik wykonywalny uruchamia sesję interaktywną.
+
+Pierwszy argument będący `-c`, `-l`, `--login`, `-i`, `--posix`, `-` albo grupą liter `l`, `i` i `c` po jednym myślniku (`-lc`) wywołuje plik wykonywalny jako powłokę; zob. [Wejście powłoki](#shell-entry). Pierwszy argument będący istniejącym plikiem z rozszerzeniem `.nurt` uruchamia ten plik, a pozostałe argumenty są jego parametrami, tak jak w `nurt run`, więc plik wykonywalny zaczynający się od `#!/usr/bin/env nurt` działa, gdy uruchamia go jądro.
+
+Plik wykonywalny jest także interpreterem zgodności dla `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` i `npx`; zob. [Interpretery zgodności](#compatibility-interpreters). Gdy uruchamia się pod jedną z tych nazw albo gdy zmienna `NURT_PERSONALITY` ma jedną z nich za wartość, uruchamia ten interpreter zamiast języka. Nazwy `sh`, `dash`, `ash` i `bash` uruchamiają interpreter, gdy kompilacja go zawiera (funkcja `sh`); kompilacja bez niego odpowiada na nie wejściem powłoki opisanym wyżej.
 
 Powłoka usuwa własne cudzysłowy, zanim uruchomi program, więc tekst języka wymaga cudzysłowów, które dotrą do programu. W PowerShellu napisz `nurt find '"C:/logs"'`. Windows PowerShell 5.1 usuwa też wewnętrzne cudzysłowy argumentu programu; tam zapisz je z ukośnikiem odwrotnym, `nurt find '\"C:/logs\"'`, albo umieść program w pliku i uruchom go przez `nurt run` lub `nurt script`. Teksty języka przyjmują `/` jako separator ścieżek w każdym systemie, bez znaków ucieczki.
 
@@ -34,15 +41,31 @@ Powłoka usuwa własne cudzysłowy, zanim uruchomi program, więc tekst języka 
 | `--version` | flaga | | Wypisz wersję wraz z danymi kompilacji, prawami autorskimi i licencją. |
 | `-h`, `--help` | flaga | | Wypisz sposób użycia. Jako pierwszy argument po nazwie podpolecenia wypisuje sposób użycia tego podpolecenia i kończy działanie z kodem wyjścia 0, bez jego uruchamiania. |
 
-Opcje programu (`--variant`, `--preview`, `--approve`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) są przyjmowane przed pierwszym słowem programu, więc `nurt --preview remove ...` jest równoważne `nurt exec --preview remove ...`. Słowa po pierwszym słowie programu należą do programu. Język nie ma opcji z myślnikiem.
+Opcje programu (`--variant`, `--preview`, `--approve`, `--trace`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) są przyjmowane przed pierwszym słowem programu, więc `nurt --preview remove ...` jest równoważne `nurt exec --preview remove ...`. Słowa po pierwszym słowie programu należą do programu. Język nie ma opcji z myślnikiem.
 
 ## Wyjście i kolor {#output-and-colour}
 
 Wynik jest zapisywany na standardowe wyjście w żądanym formacie. Błędy wiersza poleceń są zapisywane na standardowe wyjście błędów. Błąd języka w `check`, `fmt`, `ast` i `schema` jest zapisywany na standardowe wyjście błędów jako tekst, z wyjątkiem jawnego `--format json` lub `--json`: wtedy jest to dokument JSON na standardowym wyjściu (`{"error": {...}}` oraz `{"diagnostics": [], "error": {...}}` dla `check`, jak w `docs/reference/c-abi.md`), standardowe wyjście błędów pozostaje puste, a kod wyjścia jest taki, jaki błąd ma w postaci tekstowej. Błędy niebędące błędami języka, takie jak nieprawidłowa opcja lub nieczytelny plik, są zawsze zapisywane na standardowe wyjście błędów jako tekst. Kolory podlegają `output.color` (`NURT_COLOR`): przy `auto` kolorowany jest tylko terminal, a zmienna `NO_COLOR` wyłącza kolory. Baner sesji interaktywnej jest zapisywany tylko na terminal interaktywny.
 
+## Interpretery zgodności {#compatibility-interpreters}
+
+Po zainstalowaniu Nurt programy `bash`, `sh`, `pwsh`, `cmd` i `node` można usunąć z maszyny: Nurt wykonuje skrypty i polecenia napisane dla nich. Jeden plik wykonywalny zawiera wszystkie interpretery; interpreter jest osobowością procesu. Osobowość jest wybierana w tej kolejności:
+
+1. Pierwszy argument, gdy proces startuje jako `nurt`, a argument jest dokładnie równy `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` lub `npx`: `nurt bash -c "echo hi"` jest równoznaczne z `bash -c "echo hi"`.
+2. Zmienna `NURT_PERSONALITY`, gdy jej wartość jest równa jednej z nazw `nurt`, `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` lub `npx`. Wartość pusta lub nieznana jest pomijana. Zmienna ma pierwszeństwo przed nazwą pliku; Nurt usuwa ją z własnego środowiska, więc programy uruchamiane przez interpreter jej nie dziedziczą.
+3. Nazwa pliku argv[0] bez katalogu i bez rozszerzenia, małymi literami: `sh`, `dash` i `ash` wybierają `sh`; `bash` wybiera `bash`; `cmd` wybiera `cmd`; `pwsh`, `powershell` i `pwsh-preview` wybierają `pwsh`; `node` i `nodejs` wybierają `node`; `npm` i `npx` wybierają siebie. Każda inna nazwa, w tym `nurt`, wybiera język. Nazwa jest porównywana z `\` i `/` jako separatorami oraz bez rozróżniania wielkości liter, więc `C:\Windows\System32\CMD.EXE` wybiera `cmd`.
+
+Kod wyjścia procesu jest kodem wyjścia interpretera (`ERRORLEVEL`, `$LASTEXITCODE`, `process.exitCode`, `$?`), bez odwzorowania na kody Nurt. W systemie Windows interpreter otrzymuje także surowy wiersz polecenia procesu (`GetCommandLineW` bez nazwy programu), więc `cmd` i `pwsh` widzą cudzysłowy tak, jak zapisał je wywołujący.
+
+Instalatory rejestrują te nazwy. Archiwa Linux i macOS zawierają dowiązania `sh`, `bash`, `pwsh`, `node`, `npm` i `npx` do `nurt`; instalator Windows tworzy w katalogu Nurt pliki `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` i `bash.exe` (dowiązania twarde albo kopie, gdy katalog leży na innym woluminie), dopisuje katalog na początek `PATH` maszyny i ustawia `ComSpec`. Zob. [Instalacja](../site/installation.md).
+
+`run` korzysta z tych samych interpreterów jako rozwiązania zastępczego: `run ["bash", "-c", "echo hi"]` uruchamia program `bash` z `PATH`, a gdy `PATH` go nie ma, plik wykonywalny Nurt z `NURT_PERSONALITY=bash`. To samo dotyczy `sh`, `cmd`, `pwsh`, `powershell` (interpreter `pwsh`), `node`, `npm` i `npx`. Przy `NURT_PREFER_INTERNAL=1` w środowisku programu kolejność jest odwrócona: interpreter Nurt jest uruchamiany nawet wtedy, gdy `PATH` ma ten program. Nazwa z katalogiem (`./sh`, `/usr/bin/bash`) zawsze uruchamia wskazany plik. Szczegóły opisuje dokumentacja polecenia `run`.
+
+W systemie Windows istnieje też ukryte wejście `nurt cmd-ifeo <image> [arguments]`: wartość debuggera z opcji instalatora „Zastąp cmd.exe (IFEO)” sprawia, że Windows uruchamia je zamiast `cmd.exe`; uruchamia ono interpreter `cmd` z `[arguments]`, bez ścieżki obrazu.
+
 ## Funkcje kompilacji {#build-features}
 
-Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `journal` są implementowane przez opcjonalne komponenty. Każdy komponent jest dołączany przez funkcję Cargo skrzynki `nurt-cli`; kompilacja domyślna dołącza je wszystkie (funkcje domyślne `nurt-cli`); kompilacja z `--no-default-features` nie dołącza żadnego. Podpolecenie, którego komponent nie wchodzi w skład kompilacji, zapisuje na standardowe wyjście błędów `nurt: <subcommand> is not available in this build` i kończy działanie z kodem wyjścia 3. `nurt doctor` wymienia te podpolecenia wraz z funkcją, której każde z nich potrzebuje.
+Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `journal` oraz interpretery zgodności są implementowane przez opcjonalne komponenty. Każdy komponent jest dołączany przez funkcję Cargo skrzynki `nurt-cli`; kompilacja domyślna dołącza je wszystkie (funkcje domyślne `nurt-cli`); kompilacja z `--no-default-features` nie dołącza żadnego. Podpolecenie, którego komponent nie wchodzi w skład kompilacji, zapisuje na standardowe wyjście błędów `nurt: <subcommand> is not available in this build` i kończy działanie z kodem wyjścia 3. `nurt doctor` wymienia te podpolecenia wraz z funkcją, której każde z nich potrzebuje.
 
 | Funkcja | Dołącza | Podpolecenie |
 |---|---|---|
@@ -52,7 +75,40 @@ Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `journal` są implementowane p
 | `migrate` | `nurt-migrate` | `migrate` |
 | `service` | `nurt-service` | `service` |
 | `journal` | `nurt-journal` | `journal salvage` |
+| `sh` | `nurt-shcompat` | `sh`, `bash` |
+| `cmd` | `nurt-cmd` | `cmd` |
+| `pwsh` | `nurt-ps` | `pwsh` |
+| `node` | `nurt-nodehost`, `nurt-npm` | `node`, `npm`, `npx` |
 | `stub` | `nurt-ffi` z zarejestrowanymi odpowiedziami | `serve` (tylko do testów) |
+| `native` | ładowanie bibliotek natywnych rozszerzeń, domyślnie wyłączone | brak; polecenia rozszerzeń zainstalowanych z `ext.native = true` |
+
+## Wejście powłoki {#shell-entry}
+
+Inne programy (`login`, `su -`, `sshd`, `make`, `npm`, haki `git`, edytory) wywołują powłokę konta z opcjami `-c`, `-l` i podobnymi. `nurt` je przyjmuje.
+
+| Wywołanie | Znaczenie |
+|---|---|
+| `nurt -c <program> [name: value ...]` | Wykonuje jeden program i kończy działanie. Ścieżki względne są rozwiązywane względem katalogu procesu (parametr wywołania `base`). Argumenty po programie są wartościami `params` programu. |
+| `nurt -l`, `nurt --login` | Powłoka logowania. Na terminalu sesja wczytuje `profile.nurt` systemu i konta przed plikami startowymi. |
+| `nurt -i` | Sesja interaktywna, także gdy wejście nie jest terminalem. |
+| `nurt -` | Czyta program ze standardowego wejścia i wykonuje go tak jak `nurt script -`. Bez terminala i bez argumentów plik wykonywalny robi to samo. |
+| `nurt --posix` | Oznacza plik wykonywalny jako zastępnik powłoki systemu: plik niebędący programem języka jest tekstem powłoki. |
+
+Opcje można grupować (`-lc`). Nazwa, pod którą uruchomiono plik wykonywalny, również wybiera tryb: nazwa zaczynająca się od `-` (`-nurt`, czyli nazwa, jaką `login`, `su -` i `sshd` nadają powłoce konta) dodaje `--login`, a nazwa `sh`, `bash`, `dash` lub `ash` dodaje `--posix`. Jest to wyjątek od reguły, że język nie ma opcji z myślnikiem: opcje powłoki są przyjmowane wyłącznie jako pierwsze argumenty.
+
+`-c` wykonuje wiersz w tej kolejności. Polecenie protokołu (`git-upload-pack`, `git-receive-pack`, `git-upload-archive`, `scp -t`, `scp -f`, `rsync --server`, `sftp-server`) uruchamia swój program ze standardowymi strumieniami powłoki. Wiersz, który silnik przyjmuje, czyli program języka albo tekst w notacji bash tłumaczony przez korektę, jest wykonywany i raportowany. Proste polecenie, którego silnik nie zna, uruchamia swój program bez powłoki ze standardowymi strumieniami. Pozostały tekst powłoki kończy się błędem `E_SHCOMPAT_PENDING`, dopóki interpreter zgodności nie zostanie podłączony; żaden krok nie uruchamia `/bin/sh`. Przewodnik `login-shell` opisuje ustawienie konta, pliki profilu, pakiety wpisujące `nurt` do `/etc/shells`, powrót do bash i scenariusze kontroli odbiorczej.
+
+Kod wyjścia: kod programu, który się wykonał; dla programu języka zob. `exit-codes.md`.
+
+`cd`, `export`, `unset`, `alias`, `unalias` i `source` zmieniają stan sesji. Z nazwą sesji (`session.id`, zmienna `NURT_SESSION`) zmiany są zachowywane między wywołaniami `-c`: katalog bazowy, zmienne, aliasy i funkcje są zapisywane w pliku konta w katalogu stanu (`shell-sessions/<nazwa>.json`, odczyt tylko dla konta) i wczytywane przez następne wywołanie, które rozwiązuje ścieżki względne względem katalogu ustawionego przez `cd` oraz uruchamia programy startowane bez silnika w tym katalogu i z tymi zmiennymi. Sesja nieużywana przez `session.ttl` (24 godziny) jest zapominana. Bez nazwy sesji wywołanie kończy się uwagą `the change lasts only for this call`.
+
+Przykład:
+
+```
+nurt -c 'cd /srv/app && ls'
+nurt -lc 'list "/etc" depth: 1'
+ssh ann@host 'git-upload-pack /srv/repo.git'
+```
 
 ## `exec` {#exec}
 
@@ -61,7 +117,7 @@ Uruchamia program podany jako argumenty.
 Składnia:
 
 ```
-nurt exec [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--limit N]
+nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N]
           [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
 ```
 
@@ -70,6 +126,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--lim
 | `--variant` | `a`, `b`, `c` | skonfigurowany wariant | Notacja tekstu programu. |
 | `--preview` | flaga | wyłączone | Oblicz skutek bez jego zastosowania. |
 | `--approve` | flaga | wyłączone | Zatwierdź zmianę, która w całym programie osiąga `scope.approve_targets` lub `scope.approve_bytes`; bez tego zwracany jest plan i błąd `E_APPROVAL_REQUIRED`. Ustawia opcję wywołania `approve: true`; polecenie `erase` jej nie podlega i potwierdza się samo błędem `E_CONFIRM`. |
+| `--trace` | flaga | wyłączone | Zapisz w wyniku ślad wykonania: wiersz dla każdej instrukcji, gałęzi i iteracji, z numerem wiersza programu (`spec/report.md`, sekcja 2.3). Ustawia opcję wywołania `trace: true`; odpowiednik `set -x` i `Set-PSDebug -Trace 1`. |
 | `--json` | flaga | wyłączone | To samo co `--format json`. |
 | `--format` | `text`, `json`, `markdown`, `compact` | `text` | Format wyniku. |
 | `--limit` | liczba całkowita od 1 do 5000 | 50 | Rekordy na stronę. |
@@ -93,7 +150,7 @@ nurt exec --preview remove "/tmp/build/old.log"
 Uruchamia plik programu z wartościami jego parametrów. Plik jest jednym programem: dozwolonych jest kilka instrukcji, `when`, pętle, `steps` i funkcje; kilka potoków, które zmieniają, zapisuje się za pomocą `steps`. Pierwszy wiersz zaczynający się od `#!` jest ignorowany.
 
 ```text
-nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--limit N] [--verbosity V]
+nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V]
 nurt run <file> --help
 ```
 
@@ -127,7 +184,7 @@ Uruchamia plik skryptu. Każdy potok pliku jest osobną operacją. Pierwszy wier
 Składnia:
 
 ```
-nurt script <file | -> [--preview] [--approve] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
+nurt script <file | -> [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
 ```
 
 Plik `-` jest standardowym wejściem. Opcje są takie same jak w `exec`.
@@ -138,6 +195,38 @@ Przykład:
 
 ```
 nurt script clean.nurt --preview
+```
+
+## `test` {#test}
+
+Uruchamia testy skryptów Nurt i raportuje ich wynik: odpowiednik `node --test`, Pester i bats. Testem jest każda funkcja `define test_NAME() { … }` bez parametrów w pliku. Plik bez takiej funkcji jest jednym testem, który przechodzi, gdy program kończy się bez błędu.
+
+Składnia:
+
+```
+nurt test [--filter TEXT] [--timeout T] [--bail] [--list] [--json | --format F] [--verbosity V] [PATH...]
+```
+
+| Opcja | Typ | Domyślnie | Znaczenie |
+|---|---|---|---|
+| `PATH` | plik lub katalog | `.` | Plik jest brany bez zmian. Katalog jest przeszukiwany na dowolnej głębokości w poszukiwaniu plików o nazwie `*.test.nurt`, w kolejności ich nazw; katalogi zaczynające się od `.` oraz katalogi `node_modules` i `target` są pomijane. |
+| `--filter` | tekst | brak | Uruchamia tylko testy, których nazwa `FILE::test_NAME` zawiera ten tekst. |
+| `--timeout` | czas trwania | `120s` | Limit czasu jednego testu, jak opcja wywołania `timeout`. |
+| `--bail` | flaga | wyłączona | Zatrzymuje po pierwszym nieudanym teście. |
+| `--list` | flaga | wyłączona | Wypisuje nazwy testów i nie uruchamia żadnego. |
+| `--json`, `--format` | | `text` | `json` zapisuje jeden dokument z licznikami i każdym testem. |
+| `--verbosity` | `quiet`, `normal`, `detailed` | `normal` | `detailed` wypisuje także testy zaliczone. |
+
+Test działa jako program swojego pliku z wywołaniem funkcji na końcu, tak jak `nurt run` uruchamia plik, więc treść zmieniająca więcej niż jedną rzecz jest blokiem `steps`. Każdy test ma piaskownicę: nowy katalog jest opcją wywołania `base`, więc ścieżka względna testu prowadzi do niego; sesja testu jest cofana przez `undo session: true`, a katalog jest usuwany po zakończeniu testu, niezależnie od wyniku. Asercjami są etapy `assert` i `verify`: test kończy się niepowodzeniem z błędem pierwszej asercji, która nie zachodzi, a raport podaje jego kod i komunikat.
+
+Wynik: tekst wypisuje każdy nieudany test z jego błędem i kończy się wierszem `tests: P passed, F failed (N total, T ms)`; format `json` zawiera `passed`, `failed`, `total`, `elapsed_ms` i `tests`, czyli listę z `name`, `status` (`passed` lub `failed`), `elapsed_ms` oraz, dla nieudanego testu, `error`.
+
+Kody wyjścia: 0, gdy każdy test przeszedł, 1, gdy test się nie powiódł albo nie znaleziono testu, 2 dla błędnej opcji.
+
+Przykład:
+
+```
+nurt test tests --filter rotate
 ```
 
 ## `repl` {#repl}
@@ -156,15 +245,29 @@ Na terminalu sesja oferuje historię przechowywaną w katalogu stanu, uzupełnia
 |---|---|
 | `help [topic]` | Pokaż wprowadzenie lub temat. |
 | `bg <program>` | Uruchom program w tle jako numerowane zadanie. |
-| `jobs` | Wymień zadania. |
-| `fg [id]` | Poczekaj na zadanie i pokaż jego wynik; najnowsze zadanie bez `id`. |
-| `kill [id]` | Anuluj zadanie; najnowsze zadanie bez `id`. |
+| `bg [id]` | Pozwól zatrzymanemu programowi na terminalu działać bez terminala; bez `id` bieżące zadanie. |
+| `jobs` | Wymień zadania: uruchomione przez `bg` i programy na terminalu, wraz z ich stanem (`running`, `stopped`, `done`). |
+| `fg [id]` | Poczekaj na zadanie i pokaż jego wynik; najnowsze zadanie bez `id`. Zatrzymany program na terminalu odzyskuje terminal i jest kontynuowany; bieżącym zadaniem jest najnowsze zatrzymane. |
+| `wait [id]` | Poczekaj na zadanie albo, bez `id`, na każde zadanie sesji i pokaż wyniki. |
+| `kill [id]` | Anuluj zadanie albo poproś program na terminalu o zakończenie; najnowsze zadanie bez `id`. |
+
+Zadanie jest wskazywane numerem, z poprzedzającym `%` lub bez niego: `fg %1` to `fg 1`.
 | `cd [directory]` | Ustaw katalog jako katalog bazowy sesji; bez katalogu wypisz katalog bazowy. |
+| `alias NAME = "text"`, `unalias NAME`, `alias` | Zdefiniuj, usuń i wypisz aliasy pierwszego słowa etapu. |
+| `prompt "format"`, `prompt right "format"`, `prompt function`, `prompt default` | Ustaw lewy i prawy znak zachęty; format używa `{dir}`, `{git}`, `{code}`, `{time}`, `{user}`, `{host}` i kolorów. |
+| `edit_mode emacs\|vi`, `bind "key" action` | Wybierz tryb edycji i przypisz klawisze. |
+| `source "file"` | Wykonaj instrukcje pliku; plik inny niż `.nurt`, taki jak `~/.bashrc`, jest tłumaczony. |
+| `shell_history [count]`, `fc ...` | Wypisz wiersze sesji; edytuj je, wypisuj i powtarzaj. |
+| `complete ...` | Zadeklaruj, zaimportuj i wypisz uzupełnianie argumentów innych programów. |
 | `exit`, `quit` | Zakończ sesję. |
+
+Sesja interaktywna wczytuje przed pierwszym znakiem zachęty `init.nurt` systemu i konta, rozwija odwołania `!!`, `!$`, `!n`, `!prefix` i `^old^new` do wcześniejszych wierszy oraz edytuje instrukcję wielowierszową jako całość. Wiersz w notacji bash albo PowerShell, który konfiguruje powłokę (`alias ll='ls -l'`, `PS1=...`, `set -o vi`, `Set-Alias`), jest tłumaczony na te słowa, a tłumaczenie jest wypisywane. Przewodnik `interactive-shell` opisuje plik startowy, znak zachęty, przypisania klawiszy, historię i uzupełnianie.
 
 Na terminalu sesja ma katalog bazowy: katalog, z którego uruchomiono program. Znak zachęty go pokazuje, `nurt /srv/app>`, a każdy program wpisany w sesji jest uruchamiany z nim jako parametrem wywołania `base`, więc ścieżka względna, taka jak `list "."` lub `read "src/main.rs"`, jest rozwiązywana względem niego. Tekst odpowiedzi nie wymienia tych rozwiązań jako poprawek; jego rekordy podają ścieżki bezwzględne. `cd` go zmienia; katalog względny jest brany poniżej bieżącego, a `.` i `..` są rozwiązywane. Katalog bazowy jest wyłącznie stanem sesji: język nie ma katalogu bieżącego, dziennik zapisuje ścieżki bezwzględne, a wywołanie poza sesją (`nurt 'list "."'`, skrypt, serwer MCP) nadal wymaga ścieżki bezwzględnej lub `base`. Wejście niebędące terminalem nie ma katalogu bazowego, dopóki `cd` go nie ustawi.
 
 Ctrl-C w trakcie działania programu anuluje go i wraca do znaku zachęty; program zgłasza `E_CANCELLED`, a sesja trwa dalej. Ctrl-C przy znaku zachęty odrzuca wiersz; Ctrl-D kończy sesję. Kodem wyjścia jest kod ostatnio uruchomionego programu.
+
+Program, który wymaga terminala (edytor, taki jak `vim`, pager, taki jak `less` lub `man`, `top`, `ssh` bez polecenia, `sudo` pytające o hasło, `git commit` bez komunikatu, `git rebase -i`, `python` lub `mysql` bez skryptu), otrzymuje terminal użytkownika, jak opisano w `run`, bez parametru. Dopóki działa, Ctrl-C i pozostałe klawisze trafiają do programu, a nie do sesji, a do programu dociera też zmiana rozmiaru okna. Ctrl-Z zatrzymuje program i wraca do znaku zachęty, który zgłasza `[1]+ Stopped  vim notes`; `jobs` wymienia go jako `stopped`, `fg` oddaje mu terminal i kontynuuje go, a `bg` kontynuuje go bez terminala. Terminal wraca do stanu sprzed programu, także po zatrzymaniu programu pełnoekranowego. W systemie Windows sesja wstrzymuje procesy programu po Ctrl-Z, co daje ten sam skutek. Program uruchomiony przez `bg <program>` nie ma terminala.
 
 Przykład:
 
@@ -359,7 +462,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parametr | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
 | `--stdio` | flaga | brak | Obsługuje jednego klienta na standardowym wejściu i wyjściu. |
-| `--socket <path>` | ścieżka | brak | Zarezerwowane dla transportu przez gniazdo lokalne. Opcja jest rozpoznawana i w wydaniu 0.1.6 kończy działanie z kodem wyjścia 3; należy łączyć się przez `--stdio`. |
+| `--socket <path>` | ścieżka | brak | Zarezerwowane dla transportu przez gniazdo lokalne. Opcja jest rozpoznawana i w wydaniu 0.1.7 kończy działanie z kodem wyjścia 3; należy łączyć się przez `--stdio`. |
 | `--framing` | `ndjson` lub `content-length` | `ndjson` | Ramkowanie komunikatów. |
 | `--stub <directory>` | ścieżka | brak | Odpowiada na żądania z zarejestrowanych przypadków zamiast z silnika. Wymaga funkcji `stub`; bez niej polecenie kończy działanie z kodem wyjścia 3. |
 
@@ -417,6 +520,8 @@ Składnia:
 nurt migrate <file.sh | file.ps1>
 ```
 
+Instrukcja bez tłumaczenia pozostaje w programie jako komentarz z kodem błędu, problemem i poprawką. Nagłówek programu i pole `untranslated` raportu nazywają miejsca tych instrukcji (`line 7`, `lines 7, 12`). `nurt migrate` nigdy nie proponuje powłoki (`bash`, `pwsh`) jako sposobu uruchomienia tego, czego nie udało się przetłumaczyć.
+
 Bez komponentu w kompilacji polecenie kończy działanie z kodem wyjścia 3.
 
 Przykład:
@@ -463,20 +568,147 @@ nurt journal salvage /
 
 ## `ext` {#ext}
 
-Zarządza rozszerzeniami.
+Zarządza rozszerzeniami: instalacją katalogu, archiwum, adresu, repozytorium Git lub wpisu rejestru, aktualizacją pakietów z pliku blokady `.nurt.ext.lock`, usuwaniem, listowaniem oraz kluczami, które mogą podpisywać rozszerzenia. Postaci, plik blokady i weryfikację pakietów opisuje [Rozszerzenia](../reference/extensions.md).
 
 Składnia:
 
 ```
-nurt ext install | remove | list
+nurt ext install [SOURCE] [--replace] [--sha256 HEX] [--signature FILE] [--registry URL] [--no-lock]
+nurt ext update [NAME] [--registry URL]
+nurt ext remove NAME [--no-lock]
+nurt ext list [--format text|json]
+nurt ext trust KEY | FILE | --list
 ```
 
-Bez komponentu w kompilacji polecenie kończy działanie z kodem wyjścia 3.
+| Operacja | Wynik |
+|---|---|
+| `install SOURCE` | Pobiera, weryfikuje i instaluje pakiet oraz zapisuje go w `.nurt.ext.lock` bieżącego katalogu. |
+| `install` | Instaluje pakiety z pliku blokady; każde archiwum musi mieć skrót, który podaje plik blokady. |
+| `update [NAME]` | Instaluje nowsze wersje, na które pozwalają wymagania pakietów z rejestru zapisanych w pliku blokady. |
+| `remove NAME` | Usuwa rozszerzenie i jego wpis w pliku blokady. |
+| `list` | Jeden wiersz na rozszerzenie: nazwa, wersja, wersja interfejsu i polecenia. |
+| `trust` | Dodaje klucz publiczny, podany jako tekst lub plik kluczy, do `trusted-keys` albo wypisuje klucze z odciskami. |
+
+Rejestrem jest `--registry URL` albo zmienna środowiskowa `NURT_EXT_REGISTRY`. Kody wyjścia są takie jak w `exec`.
 
 Przykład:
 
 ```
-nurt ext list
+nurt ext install acme@^1.2 --registry https://example.org/ext
+```
+
+## `sh` {#sh}
+
+Uruchamia interpreter POSIX `sh` Nurt. Każdy argument po nazwie należy do interpretera, także `-h` i `--help`.
+
+Składnia:
+
+```
+nurt sh [arguments of sh]
+```
+
+Bez komponentu w kompilacji polecenie kończy działanie z kodem wyjścia 3. Kod wyjścia jest kodem wyjścia skryptu.
+
+Przykład:
+
+```
+nurt sh -c "test -d /tmp && echo yes"
+```
+
+## `bash` {#bash}
+
+Uruchamia interpreter `bash` Nurt. Każdy argument po nazwie należy do interpretera. Jest dołączany tą samą funkcją co `sh`.
+
+Składnia:
+
+```
+nurt bash [arguments of bash]
+```
+
+Przykład:
+
+```
+nurt bash ./deploy.sh --dry-run
+```
+
+## `cmd` {#cmd}
+
+Uruchamia interpreter `cmd.exe` Nurt: wiersze poleceń i pliki `.bat` oraz `.cmd`. Każdy argument po nazwie należy do interpretera.
+
+Składnia:
+
+```
+nurt cmd [arguments of cmd]
+```
+
+Przykład:
+
+```
+nurt cmd /c build.cmd release
+```
+
+## `pwsh` {#pwsh}
+
+Uruchamia interpreter PowerShell Nurt: polecenia i pliki `.ps1`. Nazwa `powershell` wybiera ten sam interpreter, gdy plik wykonywalny startuje pod tą nazwą. Każdy argument po nazwie należy do interpretera.
+
+Składnia:
+
+```
+nurt pwsh [arguments of pwsh]
+```
+
+Przykład:
+
+```
+nurt pwsh -NoProfile -Command "Get-ChildItem | Measure-Object"
+```
+
+## `node` {#node}
+
+Uruchamia interpreter JavaScript Nurt z modułami Node.js. Każdy argument po nazwie należy do interpretera.
+
+Składnia:
+
+```
+nurt node [arguments of node]
+```
+
+Przykład:
+
+```
+nurt node -e "console.log(process.version)"
+```
+
+## `npm` {#npm}
+
+Uruchamia menedżer pakietów `npm` Nurt. Każdy argument po nazwie należy do programu. Jest dołączany tą samą funkcją co `node`.
+
+Składnia:
+
+```
+nurt npm [arguments of npm]
+```
+
+Przykład:
+
+```
+nurt npm run build
+```
+
+## `npx` {#npx}
+
+Uruchamia program `npx` Nurt do uruchamiania pakietów. Każdy argument po nazwie należy do programu. Jest dołączany tą samą funkcją co `node`.
+
+Składnia:
+
+```
+nurt npx [arguments of npx]
+```
+
+Przykład:
+
+```
+nurt npx prettier --check .
 ```
 
 ## `doctor` {#doctor}

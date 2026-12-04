@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the migration of the bash constructs and administration programs of section 11 of the language brief.
 // Dependencies:     nurt-migrate, nurt-syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Migration of the bash forms of section 11 of the language brief: the
@@ -285,10 +285,10 @@ fn a_complex_firewall_rule_runs_with_the_elevated_privilege() {
 }
 
 #[test]
-fn eval_and_subshells_stay_without_translation() {
+fn forms_that_depend_on_the_shell_stay_without_translation() {
     let options = MigrateOptions::new().with_script("script.sh");
     let migration = match migrate(
-        "eval \"$CMD\"\n(cd /a && make)\nfor ((i = 0; i < 3; i++)); do echo; done\n",
+        "eval \"$CMD\"\nread -s secret\nread a b\n",
         ScriptLanguage::Bash,
         &options,
     ) {

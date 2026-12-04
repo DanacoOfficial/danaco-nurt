@@ -6,12 +6,12 @@
 # Responsibility:   Configuration or catalog data of catalog/system.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
 group = "system"
-summary = "Processes, ports, disks, host, environment, system logs and suspension of processes."
+summary = "Processes, ports, disks, host, environment, system logs, signals, priorities, limits and suspension of processes."
 
 [[command]]
 name = "processes"
@@ -92,6 +92,12 @@ default = "all"
 values = ["all", "fixed", "removable", "network"]
 summary = "Kind of volume."
 
+[[command.param]]
+name = "path"
+type = "path"
+position = 1
+summary = "Only the volume that contains this existing absolute path."
+
 [[command]]
 name = "host"
 category = "source"
@@ -137,6 +143,69 @@ type = "enum(process|user|machine)"
 default = "process"
 values = ["process", "user", "machine"]
 summary = "Variables of this process, or persistent user or machine variables on Windows."
+
+[[command]]
+name = "environment.set"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Set a persistent environment variable of the account or of the machine."
+reversibility_note = "`undo` restores the previous content of the file or the previous registry value."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name of the variable; on Linux and macOS letters, digits and `_`, not starting with a digit."
+
+[[command.param]]
+name = "value"
+type = "text"
+position = 2
+required = true
+summary = "Value of the variable."
+
+[[command.param]]
+name = "scope"
+type = "enum(user|machine)"
+default = "user"
+values = ["user", "machine"]
+summary = "The account (a registry value of Windows, a profile file of Linux and macOS) or the machine (a registry value of Windows, /etc/environment of Linux)."
+
+[[command.param]]
+name = "expand"
+type = "bool"
+default = "false"
+summary = "Windows: store the value with references to other variables, as REG_EXPAND_SZ."
+
+[[command]]
+name = "environment.unset"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Remove a persistent environment variable of the account or of the machine."
+reversibility_note = "`undo` restores the previous content of the file or the previous registry value."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+required = true
+summary = "Name of the variable."
+
+[[command.param]]
+name = "scope"
+type = "enum(user|machine)"
+default = "user"
+values = ["user", "machine"]
+summary = "The account or the machine; see environment.set."
 
 [[command]]
 name = "open_files"
@@ -196,6 +265,95 @@ required = true
 summary = "Time to wait."
 
 [[command]]
+name = "watch"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Report the changes of files and directories as they happen."
+waits = true
+
+[[command.param]]
+name = "path"
+type = "list<path>"
+position = 1
+required = true
+summary = "Files and directories to watch."
+
+[[command.param]]
+name = "events"
+type = "list<enum(create|modify|remove|rename)>"
+default = "[create, modify, remove, rename]"
+values = ["create", "modify", "remove", "rename"]
+summary = "Kinds of change to report."
+
+[[command.param]]
+name = "recursive"
+type = "bool"
+default = "true"
+summary = "Watch the directories below a directory as well."
+
+[[command.param]]
+name = "glob"
+type = "glob"
+summary = "Report only the paths whose full path or name matches the pattern."
+
+[[command.param]]
+name = "count"
+type = "int"
+default = "0"
+summary = "End after this number of records; 0 sets no limit."
+
+[[command.param]]
+name = "duration"
+type = "duration"
+summary = "End after this time; without it the command runs until the execution is cancelled."
+
+[[command.param]]
+name = "debounce"
+type = "duration"
+default = "100ms"
+summary = "Report repeated modifications of one path within this time once."
+
+[[command]]
+name = "stdin"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Read the standard input of the process as lines, text, JSON or bytes."
+waits = true
+
+[[command.param]]
+name = "as"
+type = "enum(lines|text|json|bytes)"
+default = "lines"
+values = ["lines", "text", "json", "bytes"]
+summary = "Form of the records: one record for each line, one record with the text, the items of a JSON document, or one record with the bytes."
+
+[[command.param]]
+name = "max_bytes"
+type = "size"
+default = "16mib"
+summary = "Largest input; a longer one ends the command with E_LIMIT."
+
+[[command.param]]
+name = "timeout"
+type = "duration"
+default = "30s"
+summary = "Time in which the input must end."
+
+[[command.param]]
+name = "terminal"
+type = "bool"
+default = "false"
+summary = "Read from a terminal until its end of input; without it a terminal is refused."
+
+[[command]]
 name = "suspend"
 category = "run"
 reversibility = "irreversible"
@@ -214,6 +372,181 @@ implementation = "builtin"
 input = ["job", "process"]
 output = ["effect"]
 summary = "Resume suspended jobs or processes."
+
+[[command]]
+name = "signal"
+category = "run"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["job", "process"]
+output = ["effect"]
+summary = "Send a signal, by name or number, to jobs or processes."
+
+[[command.param]]
+name = "signal"
+type = "enum(terminate|kill|interrupt|hangup|term|int|hup|quit|usr1|usr2|cont|stop|tstp|winch|alrm|pipe|chld|abrt|ill|trap|bus|fpe|segv|ttin|ttou|urg|xcpu|xfsz|vtalrm|prof|io|pwr|sys|stkflt|emt|info|break) | int | text"
+values = ["terminate", "kill", "interrupt", "hangup", "term", "int", "hup", "quit", "usr1", "usr2", "cont", "stop", "tstp", "winch", "alrm", "pipe", "chld", "abrt", "ill", "trap", "bus", "fpe", "segv", "ttin", "ttou", "urg", "xcpu", "xfsz", "vtalrm", "prof", "io", "pwr", "sys", "stkflt", "emt", "info", "break"]
+position = 1
+required = true
+summary = "Name such as usr1, SIGHUP or terminate, or a number of the system; 0 only checks that the target can be signalled."
+
+[[command.param]]
+name = "group"
+type = "bool"
+default = "false"
+summary = "Send the signal to the whole process group of a process; a job always receives it as a group."
+
+[[command]]
+name = "signals"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["any"]
+summary = "List the signals of the system with numbers, default actions and Windows equivalents."
+
+[[command.param]]
+name = "signal"
+type = "enum(terminate|kill|interrupt|hangup|term|int|hup|quit|usr1|usr2|cont|stop|tstp|winch|alrm|pipe|chld|abrt|ill|trap|bus|fpe|segv|ttin|ttou|urg|xcpu|xfsz|vtalrm|prof|io|pwr|sys|stkflt|emt|info|break) | int | text"
+values = ["terminate", "kill", "interrupt", "hangup", "term", "int", "hup", "quit", "usr1", "usr2", "cont", "stop", "tstp", "winch", "alrm", "pipe", "chld", "abrt", "ill", "trap", "bus", "fpe", "segv", "ttin", "ttou", "urg", "xcpu", "xfsz", "vtalrm", "prof", "io", "pwr", "sys", "stkflt", "emt", "info", "break"]
+position = 1
+summary = "Only this signal, given by name or number."
+
+[[command]]
+name = "renice"
+category = "run"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["job", "process"]
+output = ["effect"]
+summary = "Change the scheduling priority of running jobs or processes."
+
+[[command.param]]
+name = "priority"
+type = "enum(low|normal|high) | int"
+values = ["low", "normal", "high"]
+position = 1
+summary = "Scheduling priority: low, normal, high, or a niceness from -20 to 19; a lower niceness than the current one needs the privilege."
+
+[[command.param]]
+name = "io_priority"
+type = "enum(idle|low|normal|high)"
+values = ["idle", "low", "normal", "high"]
+summary = "Priority of the disk input and output (ionice); Linux only."
+
+[[command]]
+name = "disown"
+category = "run"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["job"]
+output = ["effect"]
+summary = "Detach jobs from their session, so that every session lists them."
+
+[[command]]
+name = "limits"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["any"]
+summary = "List the limits and the file mode creation mask that a program started by the console inherits."
+
+[[command]]
+name = "exec"
+category = "run"
+reversibility = "irreversible"
+effect = "process"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Replace the console process by a program once the program of the call has ended."
+reversibility_note = "The replacement cannot be undone. The changes of the replacing program are not detected."
+
+[[command.param]]
+name = "command"
+type = "list<text>"
+position = 1
+required = true
+summary = "Program and arguments; the first element is the program."
+
+[[command.param]]
+name = "cwd"
+type = "path"
+default_from = "base"
+default_note = "the call parameter base, otherwise the current directory of the process"
+report_default = true
+summary = "Working directory of the program."
+
+[[command.param]]
+name = "env"
+type = "map<text>"
+summary = "Environment variables to set."
+
+[[command.param]]
+name = "inherit_env"
+type = "enum(all|none)"
+default = "all"
+values = ["all", "none"]
+summary = "Inherit the environment of the console or start with an empty one."
+
+[[command.param]]
+name = "max_cpu"
+type = "duration"
+summary = "Limit of processor time (ulimit -t); a job object enforces it on Windows."
+
+[[command.param]]
+name = "max_memory"
+type = "size"
+summary = "Limit of memory (ulimit -v); a job object enforces it on Windows."
+
+[[command.param]]
+name = "priority"
+type = "enum(low|normal|high) | int"
+default = "normal"
+values = ["low", "normal", "high"]
+summary = "Scheduling priority: low, normal, high, or a niceness from -20 to 19 as nice -n gives it."
+
+[[command.param]]
+name = "umask"
+type = "text | int"
+summary = "File mode creation mask of the program in octal digits, 022 or \"022\"; Unix only."
+
+[[command.param]]
+name = "max_open_files"
+type = "int"
+summary = "Limit of open files of the program (ulimit -n); Unix only."
+
+[[command.param]]
+name = "max_processes"
+type = "int"
+summary = "Limit of processes: of the account on Unix systems (ulimit -u), of the whole tree on Windows."
+
+[[command.param]]
+name = "max_file_size"
+type = "size"
+summary = "Limit of the size of a file the program writes (ulimit -f); Unix only."
+
+[[command.param]]
+name = "max_stack"
+type = "size"
+summary = "Limit of the stack of the program (ulimit -s); Unix only."
+
+[[command.param]]
+name = "core_dump"
+type = "bool"
+summary = "false forbids core files (ulimit -c 0)."
+
+[[command.param]]
+name = "io_priority"
+type = "enum(idle|low|normal|high)"
+values = ["idle", "low", "normal", "high"]
+summary = "Priority of the disk input and output of the program (ionice); Linux only."
 
 [[command]]
 name = "logs"

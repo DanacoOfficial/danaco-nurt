@@ -4,9 +4,9 @@
 //
 // Module:           nurt-cli
 // Responsibility:   Library of the `nurt` command line interface.
-// Dependencies:     app
+// Dependencies:     app, interpreters
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Library of the `nurt` command line interface.
@@ -26,22 +26,46 @@ use std::process::ExitCode;
 pub mod app;
 pub mod args;
 pub mod banner;
+#[cfg(feature = "cmd")]
+pub mod cmd_changes;
 pub mod commands;
 pub mod complete;
 pub mod doctor;
 mod elevated;
 pub mod exit;
 pub mod integrations;
+pub mod interpreters;
+pub mod login;
+#[cfg(feature = "node")]
+pub mod npm_journal;
 pub mod output;
 pub mod params;
 pub mod repl;
+pub mod script_tests;
 pub mod serve;
+pub mod shell;
 pub mod system;
 pub mod text;
 pub mod theme;
 mod tool_definition;
 
 pub use app::{CliError, Context, EngineSource, Io, SystemEngine, Terminal, run};
+
+/// Runs the command line interface with the name under which the executable
+/// was started followed by its arguments, and returns the exit code.
+///
+/// A name that starts with `-` (the form `login`, `su -` and `sshd` give to
+/// the shell of an account) starts a login shell, and the name `sh` or `bash`
+/// makes the executable the stand-in for the shell of the system; see
+/// [`login`].
+pub fn main_with_program<I: IntoIterator<Item = OsString>>(args: I) -> ExitCode {
+    let mut args = args.into_iter();
+    let program = args
+        .next()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    main_with_args(login::entry_arguments(&program, args.collect()))
+}
 
 /// Runs the command line interface with the arguments that follow the name
 /// of the executable and returns the exit code.

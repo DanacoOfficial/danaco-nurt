@@ -6,7 +6,7 @@
 // Responsibility:   Reference updates with reflog entries, planned as journaled file changes.
 // Dependencies:     bstr, gix, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference updates with reflog entries, planned as journaled file changes.
@@ -194,12 +194,12 @@ pub fn plan_ref_edits_in(
     let mut packed_removals = Vec::new();
     for edit in edits {
         let path = ref_path(git_dir, &edit.name)?;
-        let zero = ObjectId::null(gix::hash::Kind::Sha1);
         match edit.new {
             Some(new) => {
                 let content = format!("{}\n", new.to_hex()).into_bytes();
                 plan.replace_locked(git_dir, &path, content)?;
-                let line = identity.reflog_line(edit.old.unwrap_or(zero), new, &edit.message);
+                let old = edit.old.unwrap_or_else(|| ObjectId::null(new.kind()));
+                let line = identity.reflog_line(old, new, &edit.message);
                 append_log(git_dir, &edit.name, &line, policy, plan)?;
                 if head_target.as_ref() == Some(&edit.name) {
                     append_log(head_dir, b"HEAD", &line, policy, plan)?;
@@ -540,6 +540,27 @@ mod tests {
         let error = read_ref(&git, b"refs/heads/sym").unwrap_err();
         assert_eq!(error.problem.as_deref(), Some("not_a_direct_reference"));
         assert!(validate_name(b"HEAD").is_ok());
+    }
+
+    #[test]
+    fn a_new_reference_of_a_sha256_repository_logs_a_null_id_of_the_same_width() {
+        let (_dir, git) = git_dir();
+        let new = ObjectId::from_hex("2".repeat(64).as_bytes()).unwrap();
+        let edit = RefEdit {
+            name: "refs/heads/main".into(),
+            old: None,
+            new: Some(new),
+            message: "push".to_owned(),
+        };
+        let mut plan = FilePlan::new();
+        plan_ref_edits(&git, &[edit], &identity(), LogPolicy::Standard, &mut plan).unwrap();
+        let mut tx = RecordingTx::new();
+        preserve_and_apply(&mut tx, &[&plan]).unwrap();
+        let log = std::fs::read_to_string(git.join("logs/refs/heads/main")).unwrap();
+        assert!(
+            log.starts_with(&format!("{} {new} ", "0".repeat(64))),
+            "{log}"
+        );
     }
 
     #[test]

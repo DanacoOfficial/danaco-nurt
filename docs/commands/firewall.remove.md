@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents firewall.remove. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # firewall.remove
@@ -35,7 +35,7 @@ The firewall is chosen by `backend`. With `auto` the command takes the first tha
 | `firewalld` | Linux | A rule is added to the runtime configuration and to the permanent one. Plain allow rules are ports; rules with `source` and every deny rule are rich rules. `zone` defaults to the default zone of firewalld; only incoming traffic is supported. |
 | `ufw` | Linux | Rules are added and deleted with `ufw`; `zone` is not available. |
 | `pf` | macOS | Rules live in the anchor `nurt`, which holds only rules of Nurt and is loaded as a whole with `pfctl -a nurt -f -`. The anchor takes effect when `pf.conf` refers to it with `anchor "nurt"`. `zone` is not available. |
-| `windows` | Windows | Rules are created with `New-NetFirewallRule` under the display name `nurt:<key>`; `zone` names the profile `domain`, `private` or `public`. |
+| `windows` | Windows | Rules are created with `netsh advfirewall firewall add rule` and removed with `delete rule` under the name `nurt:<key>`, and they are read from the policy in the registry; `zone` names the profile `domain`, `private` or `public`. |
 
 ## Parameters
 
@@ -65,7 +65,7 @@ The firewall is chosen by `backend`. With `auto` the command takes the first tha
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` adds the rules that were removed. |
-| External use | `system_program`: `nft`, `firewall-cmd`, `ufw`, `pfctl`, `powershell`; The rules are read and changed through nft, firewall-cmd, ufw or pfctl; on Windows through the NetSecurity cmdlets of PowerShell. |
+| External use | `system_program`: `nft`, `firewall-cmd`, `ufw`, `pfctl`, `reg`, `netsh`; The rules are read and changed through nft, firewall-cmd, ufw or pfctl; on Windows the rules are read from the policy in the registry (reg) and changed with netsh. |
 
 ## Examples
 

@@ -6,7 +6,7 @@
 // Responsibility:   Source file crates/nurt-ffi/tests/abi/c/engine_test.c.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 /*
@@ -263,6 +263,7 @@ static void test_io(void) {
     CHECK(nurt_engine_open(config, &e) == NURT_E_IO, "state directory under a file");
     CHECK(e == NULL, "no engine after a failure");
     CHECK(nurt_engine_open("{\"state\":{\"dir\":\"state\"}}", &e) == NURT_E_ARG, "relative state directory");
+    remove(blocker);
 }
 
 int main(void) {

@@ -6,7 +6,7 @@
 // Responsibility:   Processes of Windows.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Processes of Windows.
@@ -24,12 +24,18 @@ use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::Signal;
 use windows_sys::Win32::Foundation::{FILETIME, HANDLE, NTSTATUS};
+use windows_sys::Win32::System::Console::{
+    CTRL_BREAK_EVENT, CTRL_C_EVENT, GenerateConsoleCtrlEvent,
+};
 use windows_sys::Win32::System::Threading::{
     GetExitCodeProcess, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-    PROCESS_SUSPEND_RESUME, PROCESS_TERMINATE, TerminateProcess,
+    PROCESS_SET_INFORMATION, PROCESS_SUSPEND_RESUME, PROCESS_TERMINATE, SetPriorityClass,
+    TerminateProcess,
 };
 
 use super::Condition;
+use crate::iface::{IoPriority, Priority};
+use crate::signals::{Delivery, SignalSpec};
 
 #[link(name = "ntdll", kind = "raw-dylib")]
 unsafe extern "system" {
@@ -53,6 +59,7 @@ const FILETIME_UNIT_NANOSECONDS: u64 = 100;
 
 /// Process that is read and signalled.
 pub(crate) struct Handle {
+    pid: u32,
     process: OwnedHandle,
     started: Option<i64>,
 }
@@ -68,7 +75,10 @@ impl Handle {
         // SAFETY: plain call; a null result is checked below.
         let raw = unsafe {
             OpenProcess(
-                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | PROCESS_SUSPEND_RESUME,
+                PROCESS_QUERY_LIMITED_INFORMATION
+                    | PROCESS_TERMINATE
+                    | PROCESS_SUSPEND_RESUME
+                    | PROCESS_SET_INFORMATION,
                 0,
                 pid,
             )
@@ -94,7 +104,11 @@ impl Handle {
         // owns.
         let process = unsafe { OwnedHandle::from_raw_handle(raw) };
         let started = started(&process);
-        Ok(Some(Self { process, started }))
+        Ok(Some(Self {
+            pid,
+            process,
+            started,
+        }))
     }
 
     /// Start time in nanoseconds since the Unix epoch, when the system
@@ -134,6 +148,53 @@ impl Handle {
                 ),
             ));
         }
+        self.terminate()
+    }
+
+    /// Sends the signal `spec` in the form Windows has for it: a console event
+    /// to the process group whose identifier is the identifier of the process
+    /// (the group exists for a process started by `run`), the end of the
+    /// process, or the suspension or continuation of its threads. The number 0
+    /// only checks that the process can be opened. The console events always
+    /// address a process group, so `group` changes nothing here.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_UNSUPPORTED` for a signal without an equivalent and with
+    /// `E_IO` when the system refuses the request.
+    pub(crate) fn send_spec(&self, spec: SignalSpec, _group: bool) -> Result<()> {
+        if spec.is_probe() {
+            return Ok(());
+        }
+        match spec.delivery().ok_or_else(|| spec.no_equivalent())? {
+            Delivery::Terminate => self.terminate(),
+            Delivery::Suspend => self.suspend(),
+            Delivery::Resume => self.resume(),
+            event @ (Delivery::CtrlC | Delivery::CtrlBreak) => {
+                let kind = if event == Delivery::CtrlC {
+                    CTRL_C_EVENT
+                } else {
+                    CTRL_BREAK_EVENT
+                };
+                // SAFETY: plain call; a group identifier that names no group
+                // makes the call fail.
+                if unsafe { GenerateConsoleCtrlEvent(kind, self.pid) } != 0 {
+                    Ok(())
+                } else {
+                    Err(Error::new(
+                        ErrorCode::Io,
+                        format!(
+                            "cannot send the console event to process {}: {}",
+                            self.pid,
+                            io::Error::last_os_error()
+                        ),
+                    ))
+                }
+            }
+        }
+    }
+
+    fn terminate(&self) -> Result<()> {
         // SAFETY: the handle is open with the right to end the process.
         let ended = unsafe { TerminateProcess(self.process.as_raw_handle(), TERMINATED_EXIT_CODE) };
         if ended != 0 {
@@ -147,6 +208,44 @@ impl Handle {
             ErrorCode::Io,
             format!("cannot end the process: {error}"),
         ))
+    }
+
+    /// Changes the priority class of the process; the input and output
+    /// priority has no equivalent on Windows.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_OS_ONLY` for an input and output priority and with `E_IO`
+    /// when the system refuses the class.
+    pub(crate) fn set_priority(
+        &self,
+        priority: Option<Priority>,
+        io_priority: Option<IoPriority>,
+    ) -> Result<()> {
+        if io_priority.is_some() {
+            return Err(crate::os::io_priority_unavailable());
+        }
+        let Some(priority) = priority else {
+            return Ok(());
+        };
+        // SAFETY: the handle is open with `PROCESS_SET_INFORMATION` access.
+        let changed = unsafe {
+            SetPriorityClass(
+                self.process.as_raw_handle(),
+                crate::os::priority_class(priority),
+            )
+        };
+        if changed == 0 {
+            return Err(Error::new(
+                ErrorCode::Io,
+                format!(
+                    "cannot change the priority class of process {}: {}",
+                    self.pid,
+                    io::Error::last_os_error()
+                ),
+            ));
+        }
+        Ok(())
     }
 
     /// Stops every thread of the process.

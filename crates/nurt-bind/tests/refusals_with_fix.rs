@@ -6,7 +6,7 @@
 // Responsibility:   Refusals of binding that name the way forward.
 // Dependencies:     bind_support, nurt_bind, nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -89,6 +89,22 @@ fn a_text_for_an_enumeration_offers_the_bare_word() {
         "{}",
         error.fix[0]
     );
+}
+
+#[test]
+fn an_integer_for_a_duration_offers_the_seconds() {
+    let error = corrected("sleep 5").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix, ["sleep 5s"], "{error:?}");
+    assert!(corrected("sleep 5s").is_ok());
+}
+
+#[test]
+fn an_integer_for_a_size_offers_the_bytes() {
+    let error = corrected("write \"/home/user/f.bin\" size: 3000").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(error.fix[0].ends_with("size: 3kb"), "{}", error.fix[0]);
 }
 
 #[test]

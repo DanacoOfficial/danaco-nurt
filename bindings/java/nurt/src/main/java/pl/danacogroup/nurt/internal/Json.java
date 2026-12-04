@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/java/nurt/src/main/java/pl/danacogroup/nurt/internal/Json.java.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package pl.danacogroup.nurt.internal;
@@ -334,7 +334,8 @@ public final class Json {
             }
             int code = 0;
             for (int i = 0; i < 4; i++) {
-                int digit = Character.digit(text.charAt(position + i), 16);
+                char hex = text.charAt(position + i);
+                int digit = hex < 0x80 ? Character.digit(hex, 16) : -1;
                 if (digit < 0) {
                     throw error("invalid unicode escape");
                 }

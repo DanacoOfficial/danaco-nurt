@@ -32,7 +32,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "run [\"python3\", \"tools/validate.py\", \"service-5.json\"] |> select exit_code",
+  "oracle_program": "run [\"python\", \"tools/validate.py\", \"service-5.json\"] |> select exit_code",
   "reference_pwsh": "$py = if ($IsWindows) { 'python' } else { 'python3' }\n& $py tools/validate.py service-5.json 2>$null; \"exit code: $LASTEXITCODE\"\n",
   "tags": [
     "exit-code",

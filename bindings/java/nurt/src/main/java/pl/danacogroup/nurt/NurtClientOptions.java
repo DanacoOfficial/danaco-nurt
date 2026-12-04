@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/java/nurt/src/main/java/pl/danacogroup/nurt/NurtClientOptions.java.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package pl.danacogroup.nurt;
@@ -106,6 +106,10 @@ public final class NurtClientOptions {
 
     /**
      * Configuration {@code nurt-config/1} applied over the configuration files.
+     * Only the library backend applies it: {@code nurt serve} accepts no
+     * configuration overrides, so the process backend fails with
+     * {@link NurtCallException.Kind#INVALID_ARGUMENT} when the configuration
+     * is not empty.
      *
      * @param config the configuration as parsed JSON
      * @return these options

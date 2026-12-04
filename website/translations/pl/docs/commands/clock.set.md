@@ -18,7 +18,7 @@ clock.set <time>
 
 ## Opis {#description}
 
-`clock.set` ustawia datę i godzinę zegara na moment w czasie UTC: `date -u -s` w systemie Linux, `date -u` w systemie macOS i `Set-Date` w systemie Windows. Ustawienie czasu jest nieodwracalne: poprzedni odczyt zostaje utracony, więc `undo` nie może go przywrócić, a raport wymienia zmianę jako nieodwracalną. System z włączonym czasem sieciowym ponownie koryguje zegar; należy go najpierw wyłączyć za pomocą `clock.ntp`.
+`clock.set` ustawia datę i godzinę zegara na moment w czasie UTC: `clock_settime(2)` w systemie Linux (`date -u -s`, gdy wywołanie jest niedostępne, z notą `native_fallback`), `date -u` w systemie macOS i `SetSystemTime` w systemie Windows (z poleceniami `date` i `time` programu `cmd` jako ścieżką zapasową). Ustawienie czasu jest nieodwracalne: poprzedni odczyt zostaje utracony, więc `undo` nie może go przywrócić, a raport wymienia zmianę jako nieodwracalną. System z włączonym czasem sieciowym ponownie koryguje zegar; należy go najpierw wyłączyć za pomocą `clock.ntp`.
 
 Poprzednia wartość jest odczytywana przed zmianą i zapisywana jako cel `clock:time`.
 
@@ -43,7 +43,7 @@ Poprzednia wartość jest odczytywana przed zmianą i zapisywana jako cel `clock
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | Poprzedniego odczytu zegara nie można przywrócić. |
-| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; Zegar jest odczytywany i ustawiany za pomocą timedatectl, systemsetup, tzutil, date oraz, w systemie Windows, PowerShell dla usługi czasu. |
+| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `reg`, `sc`, `cmd`; W systemie Linux strefę czasową i czas sieciowy obsługuje usługa systemd-timedated na magistrali systemowej, a zegar wywołanie clock_settime(2), z programami timedatectl i date jako ścieżką zapasową; w pozostałych systemach zegar jest odczytywany i ustawiany za pomocą systemsetup i tzutil; w systemie Windows zegar jest ustawiany wywołaniem SetSystemTime, z programem cmd (date i time) jako ścieżką zapasową, a usługa czasu jest odczytywana z rejestru (reg) i przełączana za pomocą sc oraz net start lub net stop uruchamianych przez cmd. |
 
 ## Przykłady {#examples}
 

@@ -6,7 +6,7 @@
 // Responsibility:   Environment of the evaluator: time, randomness, local time rules and named results.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environment of the evaluator: time, randomness, local time rules and
@@ -14,10 +14,118 @@
 
 use std::fmt;
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
 
 use jiff::tz::TimeZone;
 use nurt_contracts::env::{Clock, WallTime};
 use nurt_contracts::value::{Fields, Instant, RecordKind, Value};
+
+/// Facts about the running program that an expression reads with `pid()`,
+/// `parent_pid()`, `hostname()`, `elapsed()` and `env(name)`.
+///
+/// The executor implements it over the host and the clock of the execution;
+/// [`FixedFacts`] is the implementation for tests.
+pub trait RunFacts: Send + Sync {
+    /// Identifier of the process of the engine.
+    fn process_id(&self) -> i64;
+
+    /// Identifier of the parent of that process, when the host tells it.
+    fn parent_process_id(&self) -> Option<i64>;
+
+    /// Name of the host.
+    fn hostname(&self) -> String;
+
+    /// Time since the program started.
+    fn elapsed(&self) -> Duration;
+
+    /// Value of an environment variable of the engine process; `None` when
+    /// the variable is not set.
+    fn variable(&self, name: &str) -> Option<String>;
+}
+
+/// Facts with fixed values, for tests and for evaluations that must be
+/// reproducible.
+///
+/// # Examples
+///
+/// ```rust
+/// use std::time::Duration;
+/// use nurt_types::{FixedFacts, RunFacts};
+///
+/// let facts = FixedFacts::new(41, "build-1").with_variable("CI", "1");
+/// assert_eq!(facts.process_id(), 41);
+/// assert_eq!(facts.variable("CI").as_deref(), Some("1"));
+/// assert_eq!(facts.elapsed(), Duration::ZERO);
+/// ```
+#[derive(Debug, Clone)]
+pub struct FixedFacts {
+    process_id: i64,
+    parent_process_id: Option<i64>,
+    hostname: String,
+    elapsed: Duration,
+    variables: Vec<(String, String)>,
+}
+
+impl FixedFacts {
+    /// Facts of the process `process_id` on the host `hostname`, with no
+    /// parent, no elapsed time and no variables.
+    #[must_use]
+    pub fn new(process_id: i64, hostname: &str) -> Self {
+        Self {
+            process_id,
+            parent_process_id: None,
+            hostname: hostname.to_owned(),
+            elapsed: Duration::ZERO,
+            variables: Vec::new(),
+        }
+    }
+
+    /// Sets the parent process.
+    #[must_use]
+    pub fn with_parent(mut self, parent_process_id: i64) -> Self {
+        self.parent_process_id = Some(parent_process_id);
+        self
+    }
+
+    /// Sets the time since the program started.
+    #[must_use]
+    pub fn with_elapsed(mut self, elapsed: Duration) -> Self {
+        self.elapsed = elapsed;
+        self
+    }
+
+    /// Sets an environment variable.
+    #[must_use]
+    pub fn with_variable(mut self, name: &str, value: &str) -> Self {
+        self.variables.push((name.to_owned(), value.to_owned()));
+        self
+    }
+}
+
+impl RunFacts for FixedFacts {
+    fn process_id(&self) -> i64 {
+        self.process_id
+    }
+
+    fn parent_process_id(&self) -> Option<i64> {
+        self.parent_process_id
+    }
+
+    fn hostname(&self) -> String {
+        self.hostname.clone()
+    }
+
+    fn elapsed(&self) -> Duration {
+        self.elapsed
+    }
+
+    fn variable(&self, name: &str) -> Option<String> {
+        self.variables
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, value)| value.clone())
+    }
+}
 
 /// What the evaluator reads from outside the expression.
 ///
@@ -50,6 +158,12 @@ pub trait EvalEnv: Send + Sync {
     /// of `E_UNKNOWN_FIELD`.
     fn is_known_field(&self, _kind: RecordKind, _name: &str) -> bool {
         false
+    }
+
+    /// Facts about the running program; `None` in an environment that has
+    /// none, where `pid()` and the like end with `E_UNSUPPORTED`.
+    fn facts(&self) -> Option<&dyn RunFacts> {
+        None
     }
 }
 
@@ -112,6 +226,7 @@ pub struct ClockEnv<'a> {
     random: &'a RandomSource,
     tz: TimeZone,
     names: Option<&'a Fields>,
+    facts: Option<&'a dyn RunFacts>,
 }
 
 impl<'a> ClockEnv<'a> {
@@ -124,6 +239,7 @@ impl<'a> ClockEnv<'a> {
             random,
             tz: TimeZone::UTC,
             names: None,
+            facts: None,
         }
     }
 
@@ -138,6 +254,13 @@ impl<'a> ClockEnv<'a> {
     #[must_use]
     pub fn with_names(mut self, names: &'a Fields) -> Self {
         self.names = Some(names);
+        self
+    }
+
+    /// Sets the facts about the running program.
+    #[must_use]
+    pub fn with_facts(mut self, facts: Option<&'a dyn RunFacts>) -> Self {
+        self.facts = facts;
         self
     }
 }
@@ -167,6 +290,10 @@ impl EvalEnv for ClockEnv<'_> {
     fn named(&self, name: &str) -> Option<&Value> {
         self.names.and_then(|names| names.get(name))
     }
+
+    fn facts(&self) -> Option<&dyn RunFacts> {
+        self.facts
+    }
 }
 
 /// Environment with a fixed time, a seeded random source and explicit named
@@ -189,6 +316,7 @@ pub struct FixedEnv {
     tz: TimeZone,
     names: Fields,
     known_fields: Vec<(RecordKind, String)>,
+    facts: Option<FixedFacts>,
 }
 
 impl FixedEnv {
@@ -202,6 +330,7 @@ impl FixedEnv {
             tz: TimeZone::UTC,
             names: Fields::new(),
             known_fields: Vec::new(),
+            facts: None,
         }
     }
 
@@ -223,6 +352,13 @@ impl FixedEnv {
     #[must_use]
     pub fn with_known_field(mut self, kind: RecordKind, name: &str) -> Self {
         self.known_fields.push((kind, name.to_owned()));
+        self
+    }
+
+    /// Sets the facts about the running program.
+    #[must_use]
+    pub fn with_facts(mut self, facts: FixedFacts) -> Self {
+        self.facts = Some(facts);
         self
     }
 }
@@ -248,6 +384,10 @@ impl EvalEnv for FixedEnv {
         self.known_fields
             .iter()
             .any(|(known_kind, known_name)| *known_kind == kind && known_name == name)
+    }
+
+    fn facts(&self) -> Option<&dyn RunFacts> {
+        self.facts.as_ref().map(|facts| facts as &dyn RunFacts)
     }
 }
 

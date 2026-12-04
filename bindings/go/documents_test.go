@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/documents_test.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -43,7 +43,8 @@ func TestEventJobIdentifierIsIDOrJobID(t *testing.T) {
 		{`{"t":"job.started","seq":2,"id":"j1"}`, "j1"},
 		{`{"t":"job.output","seq":3,"job_id":"j2"}`, "j2"},
 		{`{"t":"job.output","seq":3,"id":"j3","job_id":"j4"}`, "j4"},
-		{`{"t":"progress","seq":4,"id":7}`, "7"},
+		{`{"t":"job.progress","seq":4,"id":7}`, "7"},
+		{`{"t":"progress","seq":4,"id":"x"}`, ""},
 		{`{"t":"exec.finished","seq":5,"status":"ok","id":null}`, ""},
 	}
 	for _, c := range cases {

@@ -6,7 +6,7 @@
 // Responsibility:   The `doctor` subcommand: a table of checks of the installation.
 // Dependencies:     comfy_table, nurt_contracts, nurt_core
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `doctor` subcommand: a table of checks of the installation.
@@ -107,7 +107,14 @@ fn features(engine: &[String]) -> String {
         .filter_map(|component| component.feature)
         .chain(cfg!(feature = "mcp-http").then_some("mcp-http"))
         .chain(cfg!(feature = "stub").then_some("stub"));
-    let all: Vec<&str> = engine.iter().map(String::as_str).chain(linked).collect();
+    let mut all: Vec<&str> = engine.iter().map(String::as_str).chain(linked).collect();
+    // Several subcommands share one feature (`sh` and `bash`); name it once.
+    let mut seen: Vec<&str> = Vec::new();
+    all.retain(|feature| {
+        let first = !seen.contains(feature);
+        seen.push(feature);
+        first
+    });
     if all.is_empty() {
         "none".to_owned()
     } else {
@@ -264,6 +271,15 @@ mod tests {
             }
         }
         assert_eq!(listed.contains(&"mcp-http"), cfg!(feature = "mcp-http"));
+    }
+
+    #[test]
+    fn a_feature_shared_by_subcommands_is_named_once() {
+        let text = features(&[]);
+        let listed: Vec<&str> = text.split(", ").collect();
+        for feature in &listed {
+            assert_eq!(listed.iter().filter(|name| *name == feature).count(), 1);
+        }
     }
 
     #[test]

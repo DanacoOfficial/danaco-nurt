@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command catalog `nurt-catalog/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Command catalog `nurt-catalog/1`
@@ -273,7 +273,9 @@ than 16 levels), each with the byte offset of the problem.
 
 The kind `effect` is the effect report of a changing or running stage seen as
 a record; the stages after an effect (`assert`, `filter`, `select`, `first`,
-`last`, `skip`, `count`, `sort`, `verify`) consume it.
+`last`, `skip`, `count`, `sort`, `group`, `verify`) consume it. The kind `exec`
+is also the input of `lines`, which reads the file of the standard output of a
+finished run, and so `lines`, `parse` and `split` follow `run`.
 
 ## 5. Forms of polymorphic commands
 

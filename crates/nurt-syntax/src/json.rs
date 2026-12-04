@@ -6,7 +6,7 @@
 // Responsibility:   JSON codec of syntax trees.
 // Dependencies:     Child, nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON codec of syntax trees.
@@ -52,8 +52,8 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use nurt_contracts::ast::{
-    AST_VERSION, Arg, AstDocument, Branch, Expr, Head, KeySeg, MapEntry, Param, Pipeline, Program,
-    SURFACE_KINDS, Stage, Statement,
+    AST_VERSION, Arg, AstDocument, Branch, Expr, Handler, Head, KeySeg, MapEntry, Param, Pipeline,
+    Program, SURFACE_KINDS, Stage, Statement,
 };
 use nurt_contracts::bound::{BOUND_KINDS, BOUND_VERSION, BoundDocument};
 use serde::{Deserialize, Serialize};
@@ -434,6 +434,7 @@ enum Role {
     Entry,
     KeySeg,
     Branch,
+    Handler,
     Param,
 }
 
@@ -465,14 +466,22 @@ fn child_role(role: Role, kind: &str, member: &str) -> Option<Child> {
         (Role::Statement, "when", "branches") => Many(Role::Branch),
         (Role::Statement, "when", "otherwise")
         | (Role::Branch, _, "body")
-        | (Role::Statement, "each" | "repeat" | "while" | "steps" | "define", "body") => {
-            Many(Role::Statement)
-        }
+        | (Role::Statement, "chain", "items")
+        | (Role::Handler, _, "body")
+        | (Role::Statement, "try", "finally")
+        | (
+            Role::Statement,
+            "each" | "repeat" | "while" | "steps" | "define" | "try" | "on_exit" | "on_signal"
+            | "with",
+            "body",
+        ) => Many(Role::Statement),
+        (Role::Statement, "try", "on_error") => One(Role::Handler),
+        (Role::Statement, "return", "value") | (Role::Statement, "exit", "code") => One(Role::Expr),
         (Role::Branch, _, "cond")
         | (Role::Statement, "each", "source")
         | (Role::Statement, "while", "cond")
         | (Role::Param, _, "default") => One(Role::Expr),
-        (Role::Statement, "each" | "repeat" | "while", "options") => Many(Role::Arg),
+        (Role::Statement, "each" | "repeat" | "while" | "with", "options") => Many(Role::Arg),
         (Role::Statement, "define" | "params", "params") => Many(Role::Param),
         (Role::Expr, "spread" | "un", "x")
         | (Role::Expr, "field", "of")
@@ -602,8 +611,16 @@ fn node_members(kind: &str) -> Option<&'static [&'static str]> {
         "while" => &["t", "cond", "options", "body", "span"],
         "break" | "continue" => &["t", "span"],
         "steps" => &["t", "body", "span"],
-        "define" => &["t", "name", "params", "body", "span"],
+        "define" => &["t", "name", "params", "returns", "body", "span"],
+        "try" => &["t", "body", "on_error", "finally", "span"],
+        "on_exit" => &["t", "body", "span"],
+        "on_signal" => &["t", "signal", "body", "span"],
+        "return" => &["t", "value", "span"],
+        "exit" => &["t", "code", "span"],
+        "import" => &["t", "path", "names", "span"],
+        "with" => &["t", "options", "body", "span"],
         "params" => &["t", "params", "span"],
+        "chain" => &["t", "items", "ops", "span"],
         _ => return None,
     };
     Some(members)
@@ -618,6 +635,7 @@ fn allowed_members(role: Role, kind: &str) -> Option<&'static [&'static str]> {
         Role::Entry => Some(&["k", "v", "span"]),
         Role::KeySeg => Some(&["wild", "filter"]),
         Role::Branch => Some(&["cond", "body", "span"]),
+        Role::Handler => Some(&["name", "body", "span"]),
         Role::Param => Some(&["name", "type", "default", "span"]),
         Role::Statement if is_statement_kind(kind) => node_members(kind),
         Role::Pipeline if kind == "pipeline" => node_members(kind),
@@ -643,6 +661,14 @@ fn is_statement_kind(kind: &str) -> bool {
             | "steps"
             | "define"
             | "params"
+            | "chain"
+            | "try"
+            | "on_exit"
+            | "on_signal"
+            | "return"
+            | "exit"
+            | "import"
+            | "with"
     )
 }
 
@@ -693,6 +719,7 @@ fn check_type(value: &Value, role: Role, pointer: &str) -> Result<(), Fault> {
         Role::Entry => MapEntry::deserialize(value).map(drop),
         Role::KeySeg => KeySeg::deserialize(value).map(drop),
         Role::Branch => Branch::deserialize(value).map(drop),
+        Role::Handler => Handler::deserialize(value).map(drop),
         Role::Param => Param::deserialize(value).map(drop),
     };
     result.map_err(|error| Fault::new(pointer.to_owned(), error.to_string()))

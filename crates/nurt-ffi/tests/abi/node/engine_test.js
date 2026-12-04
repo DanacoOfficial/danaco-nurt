@@ -6,7 +6,7 @@
 // Responsibility:   Source file crates/nurt-ffi/tests/abi/node/engine_test.js.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Interface test of libnurt through a Node-API module, against the engine of
@@ -143,7 +143,8 @@ function testEvents() {
   const events = nurt.execFree(started.handle).map((event) => JSON.parse(event));
   check(events.map((event) => event.t).join(',') === 'exec.started,exec.finished', 'event types');
   check(events.map((event) => event.seq).join(',') === '1,2', 'seq increases from 1');
-  check(new Set(events.map((event) => event.request_id)).size === 1, 'one request identifier');
+  const requests = new Set(events.map((event) => event.request));
+  check(requests.size === 1 && !requests.has(undefined), 'one request identifier');
   nurt.engineClose(e);
 }
 
@@ -155,6 +156,7 @@ function testOpen() {
   const blocked = nurt.engineOpen(JSON.stringify({ state: { dir: path.join(blocker, 'state') } }), false);
   check(blocked.status === IO && blocked.handle === null, 'state directory under a file');
   check(nurt.engineOpen('{"state":{"dir":"state"}}', false).status === ARG, 'relative state directory');
+  fs.rmSync(blocker, { force: true });
 }
 
 check(nurt.abiVersion() === ABI_VERSION, 'interface version');

@@ -6,7 +6,7 @@
 // Responsibility:   Differential test of `query` filters against results recorded with `jq`.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differential test of `query` filters against results recorded with `jq`.
@@ -238,7 +238,7 @@ fn every_known_difference_still_differs_from_the_recorded_jq_result() {
 fn installed_jq() -> Option<PathBuf> {
     let search = std::env::var_os("PATH")?;
     std::env::split_paths(&search)
-        .map(|dir| dir.join("jq"))
+        .flat_map(|dir| [dir.join("jq"), dir.join("jq.exe")])
         .find(|candidate| candidate.is_file())
 }
 

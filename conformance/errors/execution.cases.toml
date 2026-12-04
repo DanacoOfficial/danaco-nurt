@@ -166,7 +166,7 @@ id = "errors/execution/unknown-job"
 kind = "error"
 code = "E_UNKNOWN_JOB"
 summary = "Stopping an unknown background job is an unknown job error."
-program = 'stop 999999'
+program = 'jobs "j999999" |> stop'
 expect = { report = { status = "failed", error = { code = "E_UNKNOWN_JOB" } } }
 fs_after = "unchanged"
 
@@ -242,4 +242,13 @@ code = "E_CONTINUATION_EXPIRED"
 summary = "`next` without a kept shortened result is an expired continuation error."
 program = 'next'
 expect = { report = { status = "failed", error = { code = "E_CONTINUATION_EXPIRED" } } }
+fs_after = "unchanged"
+
+[[case]]
+id = "errors/execution/question-without-terminal"
+kind = "error"
+code = "E_INTERACTIVE"
+summary = "A question asked in a call without a terminal is an interactive error."
+program = 'ask "Name: "'
+expect = { report = { status = "failed", error = { code = "E_INTERACTIVE" } } }
 fs_after = "unchanged"

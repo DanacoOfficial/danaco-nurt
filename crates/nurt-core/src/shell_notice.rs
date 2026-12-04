@@ -1,0 +1,234 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-core::shell_notice
+// Responsibility:   Notes of the report for a run that uses a shell, with the program of Nurt that replaces the line.
+// Dependencies:     nurt_contracts, nurt_correct
+// Author:           Danaco Official
+// Version:          0.1.7, 2026-12-04
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! Notes of the report for a run that uses a shell, with the program of Nurt
+//! that replaces the line.
+//!
+//! A run uses a shell when it has the parameter `shell`, or when its command
+//! is `bash -c`, `sh -c`, `zsh -c`, `dash -c`, `pwsh -Command`,
+//! `powershell -Command` or `cmd /C` with one line of text. The form keeps
+//! working; the report carries the note `deprecated_shell`, and its `detail`
+//! holds the program of Nurt that the correction gives for the line, when it
+//! has one, so that the caller learns the native form in the same call.
+
+use nurt_contracts::bound::{
+    BoundDocument, BoundExpr, BoundHead, BoundPipeline, BoundStage, BoundStatement,
+};
+use nurt_contracts::report::{Notable, NotableEntry};
+use nurt_correct::{bash, powershell};
+
+/// Text that starts the detail of the note.
+const DETAIL: &str = "deprecated: shell";
+
+/// The shell a line is written for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Dialect {
+    /// POSIX shell (`sh`, `bash`, `zsh`, `dash`).
+    Posix,
+    /// PowerShell (`pwsh`, `powershell`).
+    PowerShell,
+    /// The command interpreter of Windows; its lines have no translation.
+    Cmd,
+}
+
+/// Notes for every run of the program that uses a shell, in program order.
+pub(crate) fn notices(document: &BoundDocument) -> Vec<NotableEntry> {
+    let mut notes = Vec::new();
+    statements(&document.program.statements, &mut notes);
+    notes
+}
+
+fn statements(list: &[BoundStatement], notes: &mut Vec<NotableEntry>) {
+    for statement in list {
+        match statement {
+            BoundStatement::Let(binding) => pipeline(&binding.value, notes),
+            BoundStatement::Pipeline(value) => pipeline(value, notes),
+            BoundStatement::When(when) => {
+                for branch in &when.branches {
+                    statements(&branch.body, notes);
+                }
+                if let Some(otherwise) = &when.otherwise {
+                    statements(otherwise, notes);
+                }
+            }
+            BoundStatement::Each(each) => statements(&each.body, notes),
+            BoundStatement::Repeat(repeat) => statements(&repeat.body, notes),
+            BoundStatement::While(looped) => statements(&looped.body, notes),
+            BoundStatement::Steps(steps) => statements(&steps.body, notes),
+            BoundStatement::Define(define) => statements(&define.body, notes),
+            _ => {}
+        }
+    }
+}
+
+fn pipeline(value: &BoundPipeline, notes: &mut Vec<NotableEntry>) {
+    if let BoundHead::Stage(stage) = &value.head {
+        stage_note(stage, notes);
+    }
+    for stage in &value.stages {
+        stage_note(stage, notes);
+    }
+}
+
+fn stage_note(stage: &BoundStage, notes: &mut Vec<NotableEntry>) {
+    if stage.name != "run" {
+        return;
+    }
+    let Some((dialect, line)) = shell_line(stage) else {
+        return;
+    };
+    let detail = match replacement(dialect, &line) {
+        Some(program) => format!("{DETAIL}; use: {program}"),
+        None => DETAIL.to_owned(),
+    };
+    let mut note = NotableEntry::new(Notable::DeprecatedShell);
+    note.detail = Some(detail);
+    notes.push(note);
+}
+
+/// The shell and the line of a `run` that uses a shell.
+fn shell_line(stage: &BoundStage) -> Option<(Dialect, String)> {
+    let items = command_items(stage)?;
+    if let Some(shell) = argument_word(stage, "shell").filter(|word| word.as_str() != "none") {
+        let dialect = match shell.as_str() {
+            "powershell" => Dialect::PowerShell,
+            "cmd" => Dialect::Cmd,
+            _ => Dialect::Posix,
+        };
+        return match items.as_slice() {
+            [line] => Some((dialect, line.clone())),
+            _ => None,
+        };
+    }
+    explicit_shell(&items)
+}
+
+/// The shell and the line of a command that starts a shell with one line.
+fn explicit_shell(items: &[String]) -> Option<(Dialect, String)> {
+    let program = items.first()?;
+    let file = program
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(program)
+        .to_ascii_lowercase();
+    let name = file.strip_suffix(".exe").unwrap_or(&file);
+    let (dialect, flags): (Dialect, &[&str]) = match name {
+        "sh" | "bash" | "zsh" | "dash" => (Dialect::Posix, &["-c", "-lc", "-ec"]),
+        "pwsh" | "powershell" => (Dialect::PowerShell, &["-command", "-c"]),
+        "cmd" => (Dialect::Cmd, &["/c"]),
+        _ => return None,
+    };
+    let position = items.iter().position(|item| {
+        let lower = item.to_ascii_lowercase();
+        flags.contains(&lower.as_str())
+    })?;
+    let line = items.get(position + 1)?;
+    Some((dialect, line.clone()))
+}
+
+/// The texts of the constant list that is the `command` of the stage.
+fn command_items(stage: &BoundStage) -> Option<Vec<String>> {
+    let argument = stage
+        .args
+        .iter()
+        .find(|argument| argument.name == "command")?;
+    let BoundExpr::List { items } = &argument.value else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| match item {
+            BoundExpr::Text { v } => Some(v.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The word or text written for a parameter, when it is not a default.
+fn argument_word(stage: &BoundStage, name: &str) -> Option<String> {
+    let argument = stage
+        .args
+        .iter()
+        .find(|argument| argument.name == name && !argument.default)?;
+    match &argument.value {
+        BoundExpr::Enum { v } | BoundExpr::Text { v } => Some(v.clone()),
+        _ => None,
+    }
+}
+
+/// The program of Nurt that replaces the line, when the correction has one.
+fn replacement(dialect: Dialect, line: &str) -> Option<String> {
+    match dialect {
+        Dialect::Posix => {
+            let context = bash::TranslateContext {
+                mode: bash::Mode::Script,
+                ..bash::TranslateContext::default()
+            };
+            bash::translate_with(line, &context)?
+                .ok()
+                .map(|translation| translation.text())
+        }
+        Dialect::PowerShell => {
+            let context = powershell::TranslateContext {
+                mode: powershell::Mode::Script,
+                ..powershell::TranslateContext::default()
+            };
+            powershell::translate_with(line, &context)?
+                .ok()
+                .map(|translation| translation.text())
+        }
+        Dialect::Cmd => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Dialect, explicit_shell};
+
+    fn items(words: &[&str]) -> Vec<String> {
+        words.iter().map(|word| (*word).to_owned()).collect()
+    }
+
+    #[test]
+    fn posix_shells_are_recognized_with_one_line() {
+        assert_eq!(
+            explicit_shell(&items(&["bash", "-c", "make && make test"])),
+            Some((Dialect::Posix, "make && make test".to_owned()))
+        );
+        assert_eq!(
+            explicit_shell(&items(&["/bin/sh", "-c", "ls"])),
+            Some((Dialect::Posix, "ls".to_owned()))
+        );
+    }
+
+    #[test]
+    fn powershell_and_cmd_are_recognized_without_case() {
+        assert_eq!(
+            explicit_shell(&items(&["pwsh", "-NoProfile", "-Command", "Get-Date"])),
+            Some((Dialect::PowerShell, "Get-Date".to_owned()))
+        );
+        assert_eq!(
+            explicit_shell(&items(&["C:\\Windows\\System32\\cmd.exe", "/C", "dir"])),
+            Some((Dialect::Cmd, "dir".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_program_that_is_not_a_shell_is_not_recognized() {
+        assert_eq!(explicit_shell(&items(&["make", "-c", "x"])), None);
+        assert_eq!(explicit_shell(&items(&["bash", "script.sh"])), None);
+        assert_eq!(explicit_shell(&items(&["bash", "-c"])), None);
+    }
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

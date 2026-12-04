@@ -6,7 +6,7 @@
 // Responsibility:   Process group measurement through `/proc` and memory limits through a delegated cgroup v2.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process group measurement through `/proc` and memory limits through a
@@ -407,6 +407,7 @@ mod tests {
             max_cpu: None,
             max_memory: None,
             priority: crate::iface::Priority::Normal,
+            rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits);
         // SAFETY: `getpgrp` has no preconditions.
@@ -427,6 +428,7 @@ mod tests {
             max_cpu: None,
             max_memory: None,
             priority: crate::iface::Priority::Normal,
+            rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits);
         assert!(!membership.enforces_memory());

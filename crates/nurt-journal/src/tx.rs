@@ -6,7 +6,7 @@
 // Responsibility:   Mutation transaction implementation.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutation transaction implementation.
@@ -122,6 +122,10 @@ const ACCOUNT_WRITE: u32 = 0o200;
 /// File flags that the kernel sets on its own (`FS_EXTENT_FL`) and that
 /// restoring a file does not need to bring back.
 const KERNEL_FILE_FLAGS: u64 = 0x0008_0000;
+
+/// Highest bit of the number that names the staged files of a transaction
+/// without an operation number.
+const UNJOURNALED_STAGING_BIT: u64 = 1 << 63;
 
 /// Opens a transaction of a user operation.
 pub(crate) fn begin(ctx: &JournalCtx, request: BeginRequest) -> Box<dyn MutationTx + '_> {
@@ -2039,6 +2043,18 @@ impl Tx<'_> {
         }
     }
 
+    /// Number that names the staged files of the transaction. A transaction
+    /// without a journal entry has no operation number; a number taken from
+    /// its identifier, with the highest bit set so that it cannot equal the
+    /// number of an entry, keeps its staged files apart from those of other
+    /// processes that write in the same directory.
+    fn staging_op(&self) -> OpId {
+        self.op.unwrap_or_else(|| {
+            let bits = self.uuid.as_u128() & u128::from(u64::MAX >> 1);
+            OpId(u64::try_from(bits).unwrap_or_default() | UNJOURNALED_STAGING_BIT)
+        })
+    }
+
     fn staged_path(&self, position: usize) -> Result<AbsPath> {
         let target = &self.targets[position];
         let path = target.fs_path()?;
@@ -2046,10 +2062,7 @@ impl Tx<'_> {
             .parent()
             .ok_or_else(|| misuse("a root cannot be written"))?;
         parent
-            .join_name(&layout::staged_name(
-                self.op.unwrap_or(OpId(0)),
-                target.index(),
-            ))
+            .join_name(&layout::staged_name(self.staging_op(), target.index()))
             .map_err(|error| target_error(target.index(), error))
     }
 
@@ -3320,6 +3333,7 @@ impl Tx<'_> {
     fn restore_from(&mut self, mark: usize) -> std::result::Result<Vec<TargetPath>, Fault> {
         let mut failed = Vec::new();
         for position in (mark.min(self.targets.len())..self.targets.len()).rev() {
+            self.discard_staged(position);
             let target = &self.targets[position];
             let dest_changed = target.dest.as_ref().is_some_and(|d| d.moved || d.created);
             if !target.changed && !dest_changed {

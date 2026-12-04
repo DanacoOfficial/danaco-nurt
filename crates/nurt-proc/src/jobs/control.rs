@@ -6,7 +6,7 @@
 // Responsibility:   Control requests to the process that supervises a job.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control requests to the process that supervises a job.
@@ -24,7 +24,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -37,6 +37,8 @@ use super::state::{Action, check_action, is_live};
 use super::table::{
     JobTable, PROTOCOL, create_private_dir, io_error, read_json, remove_file, write_json,
 };
+use crate::iface::{IoPriority, Priority};
+use crate::signals::SignalSpec;
 
 /// Interval at which requesters look for replies.
 pub(crate) const CONTROL_POLL: Duration = Duration::from_millis(20);
@@ -64,6 +66,21 @@ pub(crate) enum ControlAction {
         /// Time before the tree is killed.
         grace: Duration,
     },
+    /// Send `signal` to the process tree and leave the job running.
+    Signal {
+        /// Signal sent, as a number of the system of the supervisor.
+        signal: SignalSpec,
+    },
+    /// Change the scheduling priority and the input and output priority of
+    /// the process tree.
+    SetPriority {
+        /// Scheduling priority; `None` keeps it.
+        priority: Option<Priority>,
+        /// Input and output priority; `None` keeps it.
+        io_priority: Option<IoPriority>,
+    },
+    /// Detach the job from its session.
+    Disown,
     /// Suspend the process tree.
     Suspend,
     /// Resume the process tree.
@@ -77,6 +94,9 @@ impl ControlAction {
     pub(crate) fn action(self) -> Action {
         match self {
             Self::Stop { .. } | Self::Cancel => Action::Stop,
+            Self::Signal { .. } => Action::Signal,
+            Self::SetPriority { .. } => Action::SetPriority,
+            Self::Disown => Action::Disown,
             Self::Suspend => Action::Suspend,
             Self::Resume => Action::Resume,
         }
@@ -211,7 +231,16 @@ pub(crate) fn withdraw(path: &Path) -> Result<bool> {
 /// # Errors
 ///
 /// Fails with `E_IO` when the request cannot be written.
+#[allow(
+    dead_code,
+    reason = "kept for the platform backends and the next stages of this module"
+)]
 pub(crate) fn post(table: &JobTable, id: &str, action: ControlAction) -> Result<()> {
+    post_request(table, id, action).map(|_| ())
+}
+
+/// Writes a request that needs no reply and returns the path of its file.
+fn post_request(table: &JobTable, id: &str, action: ControlAction) -> Result<PathBuf> {
     let dir = table.control_dir(id);
     create_private_dir(&dir)?;
     let path = dir.join(format!("{}{REQUEST_SUFFIX}", request_name()));
@@ -222,7 +251,8 @@ pub(crate) fn post(table: &JobTable, id: &str, action: ControlAction) -> Result<
             action,
         },
         true,
-    )
+    )?;
+    Ok(path)
 }
 
 /// Cancels the run of job `id` and answers with the record of the job.
@@ -230,7 +260,8 @@ pub(crate) fn post(table: &JobTable, id: &str, action: ControlAction) -> Result<
 /// Cancelling is not an event to be missed but a state of the job: the
 /// request stays until the supervising process takes it, and a job that has
 /// ended, or that was cancelled before, is not an error; the answer is its
-/// record.
+/// record. A request written while the job ends is withdrawn again, so that
+/// no request is left behind a job that nobody supervises any more.
 ///
 /// # Errors
 ///
@@ -238,10 +269,20 @@ pub(crate) fn post(table: &JobTable, id: &str, action: ControlAction) -> Result<
 /// written.
 pub(crate) fn cancel(table: &JobTable, id: &str) -> Result<Job> {
     let file = table.get(id)?;
-    if is_live(file.record.state) {
-        post(table, id, ControlAction::Cancel)?;
+    if !is_live(file.record.state) {
+        return Ok(file.record);
     }
-    Ok(file.record)
+    let path = post_request(table, id, ControlAction::Cancel)?;
+    // The job may have ended between the read above and the write of the
+    // request. The supervising process removes the requests that exist when
+    // it records the end, so a request that outlives the end is withdrawn here.
+    match table.get(id) {
+        Ok(now) if !is_live(now.record.state) => {
+            withdraw(&path)?;
+            Ok(now.record)
+        }
+        _ => Ok(file.record),
+    }
 }
 
 /// Takes the pending requests of job `id`, oldest first. A request withdrawn

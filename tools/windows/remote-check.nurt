@@ -1,0 +1,48 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/windows/remote-check.nurt
+# Responsibility:   Scenario of the check of the remote commands against a Windows host and a Linux host.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+#
+# Prepare:
+#   - a Windows host `WINHOST` with the engine `nurt` in the path, the service
+#     WinRM with an HTTPS listener and, for the part over ssh, the OpenSSH
+#     server and a key of the account that runs this script;
+#   - a Linux host `LINHOST` with the engine `nurt` and an SSH server;
+#   - the variables NURT_REMOTE_USER and NURT_REMOTE_PASSWORD for WinRM.
+#
+# Replace WINHOST and LINHOST below, then run:
+#
+#   nurt check tools/windows/remote-check.nurt
+#   nurt script tools/windows/remote-check.nurt
+#
+# The script reads and previews only; it changes nothing on the hosts.
+
+# A program of the language over WinRM: the records of the remote engine.
+remote.run "WINHOST" "host" via: winrm
+remote.run "WINHOST" "services" via: winrm |> first 3
+remote.run "WINHOST" "disks" via: winrm |> select name free
+
+# The same over ssh; the first connection takes the key of the host.
+remote.run "WINHOST" "host" accept_new_host: true
+remote.run "LINHOST" "host" accept_new_host: true
+
+# A preview on the remote engine: nothing is changed there.
+remote.run "LINHOST" "sysctl.set \"vm.swappiness\" \"10\"" dry: true
+
+# Commands of the hosts themselves.
+remote.exec "WINHOST" "hostname" via: winrm
+remote.exec "LINHOST" "uname -r"
+remote.exec "LINHOST" "exit 3" |> select exit_code
+
+# A refused login is an error that names the cause.
+remote.run "LINHOST" "host" user: "nobody-here"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

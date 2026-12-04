@@ -1,0 +1,332 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           catalog/iis.toml
+# Responsibility:   Configuration or catalog data of catalog/iis.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+format = "nurt-catalog/1"
+group = "iis"
+summary = "Internet Information Services: sites, application pools, bindings, applications, virtual directories and their state."
+
+[[command]]
+name = "iis.list"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["any"]
+summary = "List IIS sites, application pools, bindings, applications and virtual directories from applicationHost.config."
+external = { kind = "system_program", programs = ["appcmd"], note = "The configuration is read from the file; appcmd.exe is run only to read the state of a site or a pool when state is true." }
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 1
+summary = "Name or wildcard pattern of the sites or pools; of the applications or directories by path."
+
+[[command.param]]
+name = "kind"
+type = "enum(site|pool|binding|application|vdir)"
+default = "site"
+values = ["site", "pool", "binding", "application", "vdir"]
+summary = "What to list."
+
+[[command.param]]
+name = "site"
+type = "text"
+summary = "Name or wildcard pattern of the site for the kinds binding, application and vdir."
+
+[[command.param]]
+name = "state"
+type = "bool"
+default = "false"
+summary = "Add the running state of every site or pool, read through appcmd.exe; needs Windows."
+
+[[command.param]]
+name = "config"
+type = "text"
+summary = "Absolute path of the configuration file; C:/Windows/System32/inetsrv/config/applicationHost.config when omitted, which needs Windows."
+
+[[command]]
+name = "iis.site"
+category = "change"
+reversibility = "reversible_if_preserved"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Create or remove an IIS site in applicationHost.config."
+reversibility_note = "`undo` restores the configuration file from the journal. The directories of a removed site stay on disk."
+
+[[command.param]]
+name = "action"
+type = "enum(create|remove)"
+position = 1
+required = true
+values = ["create", "remove"]
+summary = "Create the site or remove it."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 2
+required = true
+summary = "Name of the site."
+
+[[command.param]]
+name = "path"
+type = "text"
+summary = "Directory of the root application of the new site; required for create."
+
+[[command.param]]
+name = "protocol"
+type = "enum(http|https)"
+default = "http"
+values = ["http", "https"]
+summary = "Protocol of the first binding."
+
+[[command.param]]
+name = "address"
+type = "text"
+default = "\"*\""
+summary = "IP address of the first binding; `*` is every address."
+
+[[command.param]]
+name = "port"
+type = "int"
+summary = "Port of the first binding; 80 for http and 443 for https when omitted."
+
+[[command.param]]
+name = "host"
+type = "text"
+default = "\"\""
+summary = "Host name of the first binding; every name when empty."
+
+[[command.param]]
+name = "pool"
+type = "text"
+summary = "Application pool of the root application; the default of the server when omitted."
+
+[[command.param]]
+name = "id"
+type = "int"
+summary = "Identifier of the site; the next free one when omitted."
+
+[[command.param]]
+name = "start"
+type = "bool"
+default = "true"
+summary = "Start the site together with the service."
+
+[[command.param]]
+name = "config"
+type = "text"
+summary = "Absolute path of the configuration file; C:/Windows/System32/inetsrv/config/applicationHost.config when omitted, which needs Windows."
+
+[[command]]
+name = "iis.pool"
+category = "change"
+reversibility = "reversible_if_preserved"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Create or remove an IIS application pool in applicationHost.config."
+reversibility_note = "`undo` restores the configuration file from the journal. A pool that an application or the defaults of the sites use is not removed."
+
+[[command.param]]
+name = "action"
+type = "enum(create|remove)"
+position = 1
+required = true
+values = ["create", "remove"]
+summary = "Create the pool or remove it."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 2
+required = true
+summary = "Name of the pool."
+
+[[command.param]]
+name = "runtime"
+type = "text"
+default = "\"v4.0\""
+summary = "Version of the .NET runtime such as v4.0, or none for no managed code."
+
+[[command.param]]
+name = "pipeline"
+type = "enum(integrated|classic)"
+default = "integrated"
+values = ["integrated", "classic"]
+summary = "Mode of the request pipeline."
+
+[[command.param]]
+name = "config"
+type = "text"
+summary = "Absolute path of the configuration file; C:/Windows/System32/inetsrv/config/applicationHost.config when omitted, which needs Windows."
+
+[[command]]
+name = "iis.binding"
+category = "change"
+reversibility = "reversible_if_preserved"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Add or remove a binding of an IIS site."
+reversibility_note = "`undo` restores the configuration file from the journal."
+
+[[command.param]]
+name = "action"
+type = "enum(add|remove)"
+position = 1
+required = true
+values = ["add", "remove"]
+summary = "Add the binding or remove it."
+
+[[command.param]]
+name = "site"
+type = "text"
+position = 2
+required = true
+summary = "Name of the site."
+
+[[command.param]]
+name = "protocol"
+type = "enum(http|https)"
+default = "http"
+values = ["http", "https"]
+summary = "Protocol of the binding."
+
+[[command.param]]
+name = "address"
+type = "text"
+default = "\"*\""
+summary = "IP address of the binding; `*` is every address."
+
+[[command.param]]
+name = "port"
+type = "int"
+summary = "Port of the binding; 80 for http and 443 for https when omitted."
+
+[[command.param]]
+name = "host"
+type = "text"
+default = "\"\""
+summary = "Host name of the binding; every name when empty."
+
+[[command.param]]
+name = "config"
+type = "text"
+summary = "Absolute path of the configuration file; C:/Windows/System32/inetsrv/config/applicationHost.config when omitted, which needs Windows."
+
+[[command]]
+name = "iis.app"
+category = "change"
+reversibility = "reversible_if_preserved"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Add or remove an application or a virtual directory of an IIS site."
+reversibility_note = "`undo` restores the configuration file from the journal. The directories on disk stay."
+
+[[command.param]]
+name = "action"
+type = "enum(add|remove)"
+position = 1
+required = true
+values = ["add", "remove"]
+summary = "Add the application or directory, or remove it."
+
+[[command.param]]
+name = "site"
+type = "text"
+position = 2
+required = true
+summary = "Name of the site."
+
+[[command.param]]
+name = "path"
+type = "text"
+position = 3
+required = true
+summary = "Path in the site, such as /api; for a directory, the path in the application."
+
+[[command.param]]
+name = "kind"
+type = "enum(application|vdir)"
+default = "application"
+values = ["application", "vdir"]
+summary = "An application or a virtual directory."
+
+[[command.param]]
+name = "physical_path"
+type = "text"
+summary = "Directory on disk; required for add."
+
+[[command.param]]
+name = "application"
+type = "text"
+default = "\"/\""
+summary = "Application that holds the virtual directory."
+
+[[command.param]]
+name = "pool"
+type = "text"
+summary = "Application pool of the new application; the default of the server when omitted."
+
+[[command.param]]
+name = "config"
+type = "text"
+summary = "Absolute path of the configuration file; C:/Windows/System32/inetsrv/config/applicationHost.config when omitted, which needs Windows."
+
+[[command]]
+name = "iis.state"
+category = "change"
+reversibility = "reversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Start or stop an IIS site or application pool, or recycle a pool."
+os = ["windows"]
+reversibility_note = "`undo` makes the opposite change: stop after start and start after stop. A recycle ends the worker processes of the pool and cannot be undone."
+external = { kind = "system_program", programs = ["appcmd"], note = "The state is read and changed through appcmd.exe of IIS." }
+effects = [
+  { action = "recycle", effect = "external", reversibility = "irreversible", note = "Applies when action is recycle." },
+]
+
+[[command.param]]
+name = "action"
+type = "enum(start|stop|recycle)"
+position = 1
+required = true
+values = ["start", "stop", "recycle"]
+summary = "Start, stop or recycle."
+
+[[command.param]]
+name = "name"
+type = "text"
+position = 2
+required = true
+summary = "Name of the site or the pool."
+
+[[command.param]]
+name = "kind"
+type = "enum(site|pool)"
+default = "site"
+values = ["site", "pool"]
+summary = "A site or an application pool; only a pool is recycled."
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

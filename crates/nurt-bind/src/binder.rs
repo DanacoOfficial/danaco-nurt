@@ -6,7 +6,7 @@
 // Responsibility:   Binding of programs, statements and pipelines.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of programs, statements and pipelines.
@@ -270,6 +270,14 @@ impl<'a> Binder<'a> {
             rewritten = copy;
             &rewritten
         };
+        let chained;
+        let pipeline = match crate::pipe::merge_chain(pipeline) {
+            Some(merged) => {
+                chained = merged;
+                &chained
+            }
+            None => pipeline,
+        };
         let mut walk = Walk::new(pipeline, let_name);
         let mut stages = Vec::new();
         let (head, mut flow) = match &pipeline.head {
@@ -488,6 +496,24 @@ impl<'a> Binder<'a> {
         })
     }
 
+    /// Returns the program with the integer written at `span` in the stage
+    /// being bound, at the top of an argument or inside a list or a map,
+    /// replaced by `replacement`, printed in variant A; `None` inside a
+    /// sub-pipeline or when no integer has that span.
+    pub(crate) fn program_replacing(
+        &self,
+        span: Option<Span>,
+        replacement: &Expr,
+    ) -> Option<String> {
+        let span = span?;
+        self.program_edited(|stage| {
+            stage
+                .args
+                .iter_mut()
+                .any(|arg| replace_integer(&mut arg.value, span, replacement))
+        })
+    }
+
     /// Prints the program after `edit` changed the stage being bound; `edit`
     /// returns `false` when it changed nothing.
     fn program_edited(&self, edit: impl FnOnce(&mut Stage) -> bool) -> Option<String> {
@@ -531,6 +557,24 @@ fn unquote(expr: &mut Expr, span: Span, value: &str) -> bool {
         Expr::Map { entries, .. } => entries
             .iter_mut()
             .any(|entry| unquote(&mut entry.v, span, value)),
+        _ => false,
+    }
+}
+
+/// Replaces the integer written at `span` in `expr` by `replacement`;
+/// `false` when `expr` holds no integer with that span.
+fn replace_integer(expr: &mut Expr, span: Span, replacement: &Expr) -> bool {
+    match expr {
+        Expr::Int { span: written, .. } if *written == Some(span) => {
+            *expr = replacement.clone();
+            true
+        }
+        Expr::List { items, .. } => items
+            .iter_mut()
+            .any(|item| replace_integer(item, span, replacement)),
+        Expr::Map { entries, .. } => entries
+            .iter_mut()
+            .any(|entry| replace_integer(&mut entry.v, span, replacement)),
         _ => false,
     }
 }

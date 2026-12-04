@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the catalog files in `catalog/`: every file parses, is consistent, agrees with the index and validates against the published schema.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the catalog files in `catalog/`: every file parses, is consistent,
@@ -26,7 +26,7 @@ use nurt_contracts::spec::{
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 187;
+const EXPECTED_TOTAL: u32 = 228;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
@@ -71,7 +71,7 @@ const CORE_COMMANDS: [&str; 37] = [
     "help",
 ];
 
-const GROUPS: [&str; 14] = [
+const GROUPS: [&str; 19] = [
     "documents",
     "text",
     "code",
@@ -80,6 +80,11 @@ const GROUPS: [&str; 14] = [
     "archive",
     "system",
     "administration",
+    "directory",
+    "defender",
+    "hyperv",
+    "iis",
+    "remote",
     "package",
     "network",
     "schedule",
@@ -162,7 +167,7 @@ fn report(issues: &[impl std::fmt::Display]) -> String {
 }
 
 #[test]
-fn index_lists_core_and_fourteen_groups() {
+fn index_lists_core_and_nineteen_groups() {
     let index = load_index();
     let issues = index.check();
     assert!(issues.is_empty(), "{}", report(&issues));

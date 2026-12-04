@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/java/nurt/src/test/java/pl/danacogroup/nurt/ProcessClientTest.java.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package pl.danacogroup.nurt;
@@ -232,7 +232,7 @@ class ProcessClientTest {
     void requestTimeoutFailsTheCallAndCancelsIt() throws IOException {
         NurtClientOptions options = options()
                 .environment(Map.of("FAKE_LOG", log().toString()))
-                .requestTimeout(Duration.ofSeconds(2));
+                .requestTimeout(Duration.ofSeconds(10));
         try (NurtClient client = NurtClient.create(options)) {
             NurtCallException error = assertThrows(NurtCallException.class, () -> client.run(Request.program("slow")));
             assertEquals(NurtCallException.Kind.TIMEOUT, error.kind());

@@ -6,7 +6,7 @@
 // Responsibility:   Test support: repositories built without the `git` program, a recording journal transaction and a process host for hooks.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support: repositories built without the `git` program, a recording
@@ -544,7 +544,8 @@ impl MutationTx for RecordingTx {
     }
 }
 
-/// Process host that runs hook scripts with `sh` and records the calls.
+/// Process host that starts programs directly, so that the shebang line of a
+/// hook script selects its interpreter, and records the calls.
 #[derive(Default)]
 pub struct ScriptHost {
     /// Programs run, with their arguments.

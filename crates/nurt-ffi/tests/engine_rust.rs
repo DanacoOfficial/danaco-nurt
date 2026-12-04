@@ -6,7 +6,7 @@
 // Responsibility:   Exported functions called through their Rust declarations on the engine of `nurt-core`, in a build without the feature `stub`.
 // Dependencies:     nurt_contracts, serde_json, tempfile
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Exported functions called through their Rust declarations on the engine
@@ -515,7 +515,7 @@ fn session_identifiers_are_checked_by_characters() {
     let engine = Open::new();
     let too_long = CString::new("s".repeat(100_000)).unwrap();
     let control = CString::new("s\u{7}1").unwrap();
-    let multi_byte = CString::new("sesja-żółw-日本").unwrap();
+    let multi_byte = CString::new("sesja-\u{17c}\u{f3}\u{142}w-\u{65e5}\u{672c}").unwrap();
     let cases = [
         (c"", NurtStatus::Arg),
         (too_long.as_c_str(), NurtStatus::Arg),

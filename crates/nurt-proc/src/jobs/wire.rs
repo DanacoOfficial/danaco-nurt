@@ -6,7 +6,7 @@
 // Responsibility:   Serialized form of run requests and run results.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Serialized form of run requests and run results.
@@ -31,9 +31,9 @@ use nurt_contracts::report::NotableEntry;
 use serde::{Deserialize, Serialize};
 
 use crate::iface::{
-    DedupeMode, OutputView, Priority, ProcessEnd, ProcessLimits, RenderedOutput, ResourceUsage,
-    RunKind, RunRequest, RunResult, ShowMode, SpawnRequest, StdinSource, TrackMode, TrackOutcome,
-    TrackSpec,
+    Answer, DedupeMode, ExtraDescriptor, Feed, IoPriority, OutputView, Priority, ProcessEnd,
+    ProcessLimits, RenderedOutput, ResourceLimits, ResourceUsage, RunKind, RunRequest, RunResult,
+    ShowMode, SpawnRequest, StdinSource, TerminalUse, TrackMode, TrackOutcome, TrackSpec,
 };
 
 /// Serialized form of a shared environment: the list of its variables.
@@ -63,6 +63,9 @@ enum StdinSourceDef {
     Null,
     Bytes(Vec<u8>),
     File(PathBuf),
+    /// A feed lives in the memory of one process and is never stored.
+    #[serde(skip)]
+    Feed(Feed),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -71,7 +74,19 @@ enum PriorityDef {
     Low,
     Normal,
     High,
-    Nice(u8),
+    Nice(i8),
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "ResourceLimits")]
+struct ResourceLimitsDef {
+    umask: Option<u32>,
+    max_open_files: Option<u64>,
+    max_processes: Option<u64>,
+    max_file_size: Option<u64>,
+    max_stack: Option<u64>,
+    no_core_dump: bool,
+    io_priority: Option<IoPriority>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -84,6 +99,53 @@ struct ProcessLimitsDef {
     max_memory: Option<u64>,
     #[serde(with = "PriorityDef")]
     priority: Priority,
+    #[serde(with = "ResourceLimitsDef", default)]
+    rlimits: ResourceLimits,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "TerminalUse", rename_all = "snake_case")]
+enum TerminalUseDef {
+    None,
+    Capture,
+    Attach,
+}
+
+/// Wire form of the answers to the questions of a program on a terminal.
+mod answers_wire {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use crate::iface::Answer;
+
+    #[derive(Serialize, Deserialize)]
+    struct Item {
+        prompt: String,
+        text: String,
+    }
+
+    pub(super) fn serialize<S: Serializer>(answers: &[Answer], out: S) -> Result<S::Ok, S::Error> {
+        let items: Vec<Item> = answers
+            .iter()
+            .map(|answer| Item {
+                prompt: answer.prompt.clone(),
+                text: answer.text.clone(),
+            })
+            .collect();
+        items.serialize(out)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        input: D,
+    ) -> Result<Vec<Answer>, D::Error> {
+        let items = Vec::<Item>::deserialize(input)?;
+        Ok(items
+            .into_iter()
+            .map(|item| Answer {
+                prompt: item.prompt,
+                text: item.text,
+            })
+            .collect())
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -101,6 +163,12 @@ struct SpawnRequestDef {
     merge_stderr: bool,
     #[serde(with = "ProcessLimitsDef")]
     limits: ProcessLimits,
+    #[serde(with = "TerminalUseDef", default)]
+    terminal: TerminalUse,
+    #[serde(with = "answers_wire", default)]
+    answers: Vec<Answer>,
+    #[serde(default)]
+    descriptors: Vec<ExtraDescriptor>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -238,6 +306,8 @@ struct ProcessEndDef {
     usage: ResourceUsage,
     suspended_total: Duration,
     stdin_closed_early: bool,
+    #[serde(default)]
+    prompt: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]

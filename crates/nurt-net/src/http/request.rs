@@ -6,7 +6,7 @@
 // Responsibility:   The `http.request` command.
 // Dependencies:     indexmap, nurt_contracts, regex, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `http.request` command.
@@ -1230,7 +1230,7 @@ fn report_failure(ctx: &ExecCtx, target: &Target, error: &Error) {
         LogLevel::Error,
         format!(
             "{}: {}: {}",
-            target.as_str(),
+            target.display_url(),
             error.code(),
             error.data().message
         ),
@@ -1667,6 +1667,26 @@ mod tests {
                 Value::Text("y=2".to_owned())
             ])
         );
+    }
+
+    #[test]
+    fn a_failure_report_never_echoes_the_credentials_of_the_address() {
+        let context = nurt_testkit::ctx::TestContext::new();
+        let ctx = context.ctx();
+        let target = Target::parse("http://user:pass@a.test/x").unwrap();
+        report_failure(&ctx, &target, &Error::new(ErrorCode::Network, "failed"));
+        let messages: Vec<String> = context
+            .events()
+            .events()
+            .iter()
+            .filter_map(|event| match event {
+                Event::Log(log) => Some(log.message.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(messages.len(), 1);
+        assert!(messages[0].starts_with("http://a.test/x: "), "{messages:?}");
+        assert!(!messages[0].contains("pass"), "{messages:?}");
     }
 
     #[test]

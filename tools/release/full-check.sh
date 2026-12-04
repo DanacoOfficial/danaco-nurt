@@ -1,0 +1,490 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/release/full-check.sh
+# Responsibility:   Runs the full check of a release branch: every check of the continuous integration, of the hygiene workflow and of the binding workflows that run after a merge into main.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+#
+# Full check of a release branch.
+#
+# The pull requests of a release are checked in seconds; the builds, the tests
+# and the workflows of the bindings run in full only after a merge into main.
+# The release branch is therefore merged into main only after this script has
+# passed on its head: a check that fails after the merge fails on main.
+#
+# The script runs the steps below in this order, each in the repository, and
+# continues after a failed step so that one run shows every failure. Each step
+# writes <out>/<step>.log; the script writes <out>/summary.txt (one line per
+# step: status, step, seconds, reason) and <out>/exit-code.txt, prints the
+# summary and exits with the code.
+#
+#   head                  commit, branch, toolchain; the working tree must be clean
+#   fmt                   cargo fmt --all --check
+#   patterns              refreshes the contract, golden, corpus, hash and tool
+#                         definition patterns and fails when anything changes
+#   clippy                cargo clippy --workspace --all-targets --locked -D warnings
+#   build                 cargo build --workspace --all-targets --locked
+#   test                  cargo test --workspace --locked --no-fail-fast
+#   doctest               cargo test --workspace --doc --locked
+#   differential          the differential tests of nurt-files (Linux)
+#   doc                   cargo doc --workspace --no-deps --locked, RUSTDOCFLAGS -D warnings
+#   docgen-repository     cargo test -p nurt-docgen --test repository
+#   deny                  cargo deny check bans licenses sources
+#   advisories            cargo deny check advisories
+#   hygiene-content       tools/ci/repo-hygiene.sh --only content
+#   hygiene-style         tools/ci/repo-hygiene.sh --only style
+#   hygiene-headers       tools/ci/repo-hygiene.sh --only headers
+#   commits               tools/ci/check-commits.sh <base>..HEAD
+#   shell-scripts         ShellCheck of every tracked shell script
+#   actionlint            actionlint of the workflow files
+#   release-tests         the tests of packaging/tests (release scripts, Windows
+#                         resources, setup, manifests)
+#   bindings-python-types bindings/python/tools/gen_types.py --check
+#   bindings-python-test  unittest of the Python binding
+#   bindings-python-mypy  mypy of the Python binding
+#   bindings-python-ruff  ruff of the Python binding
+#   bindings-node         build, tests and conformance cases of the Node.js binding
+#   bindings-go           format, vet, version, tests and conformance cases of the Go binding
+#   bindings-dotnet       version, build and tests of the .NET binding
+#   bindings-java         version and verify of the Java binding
+#   generated-files       every use of "--check" in tools, in the workflows and in
+#                         bindings/*/tools belongs to a check that this script runs
+#
+# A step is skipped, with the reason in the summary, only when a tool that it
+# needs is not installed (the skip names the tool). A skipped step is not a
+# pass: the release is merged only when the summary has no FAIL and the skips
+# are accepted by the person who merges.
+#
+# Usage:
+#
+#   tools/release/full-check.sh [--out <dir>] [--base <ref>] [--only <steps>]
+#       [--skip <steps>] [--allow-dirty] [--list]
+#
+#   --out          directory of the logs; must not exist or must be empty;
+#                  default $TMPDIR/nurt-full-check-<commit>-<time>
+#   --base         base of the range that the step commits checks;
+#                  default origin/main
+#   --only         run only the listed steps (comma-separated)
+#   --skip         run all steps except the listed ones (comma-separated)
+#   --allow-dirty  do not fail the step head on a working tree with changes
+#   --list         print the names of the steps and exit
+#
+# Environment (all optional): CARGO_TARGET_DIR, RUSTUP_HOME and RUSTUP_TOOLCHAIN
+# as for cargo; NURT_HYGIENE_PATTERNS for the patterns that the hygiene check
+# keeps outside the repository.
+#
+# Exit code: 0 no step failed, 1 at least one step failed, 2 usage error.
+
+# The step functions are called by name from the loop at the end of the script.
+# shellcheck disable=SC2329
+set -uo pipefail
+
+STEPS=(
+  head fmt patterns clippy build test doctest differential doc docgen-repository
+  deny advisories hygiene-content hygiene-style hygiene-headers commits
+  shell-scripts actionlint release-tests
+  bindings-python-types bindings-python-test bindings-python-mypy bindings-python-ruff
+  bindings-node bindings-go bindings-dotnet bindings-java
+  generated-files
+)
+
+# The scripts whose "--check" option the step generated-files knows: the Python
+# binding checks the generated types, and this script runs that check.
+KNOWN_CHECK_SCRIPTS=" gen_types.py full-check.sh "
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+usage() {
+  sed -n '/^# Usage:/,/^# Environment/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//' >&2
+  exit 2
+}
+
+out=""
+base="origin/main"
+only=""
+skip=""
+allow_dirty=0
+list=0
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --out) [ $# -ge 2 ] || usage; out="$2"; shift 2 ;;
+    --base) [ $# -ge 2 ] || usage; base="$2"; shift 2 ;;
+    --only) [ $# -ge 2 ] || usage; only="$2"; shift 2 ;;
+    --skip) [ $# -ge 2 ] || usage; skip="$2"; shift 2 ;;
+    --allow-dirty) allow_dirty=1; shift ;;
+    --list) list=1; shift ;;
+    -h | --help) usage ;;
+    *) usage ;;
+  esac
+done
+
+if [ "$list" -eq 1 ]; then
+  printf '%s\n' "${STEPS[@]}"
+  exit 0
+fi
+
+# Fails the script with the usage error when a name is not a step.
+validate_names() {
+  local name step found
+  for name in $(printf '%s' "$1" | tr ',' ' '); do
+    found=0
+    for step in "${STEPS[@]}"; do
+      if [ "$step" = "$name" ]; then found=1; fi
+    done
+    if [ "$found" -eq 0 ]; then
+      printf '[full-check] error: unknown step: %s\n' "$name" >&2
+      exit 2
+    fi
+  done
+}
+if [ -n "$only" ] && [ -n "$skip" ]; then usage; fi
+validate_names "$only"
+validate_names "$skip"
+
+selected() {
+  local name="$1"
+  if [ -n "$only" ]; then
+    case ",$only," in *",$name,"*) return 0 ;; *) return 1 ;; esac
+  fi
+  case ",$skip," in *",$name,"*) return 1 ;; *) return 0 ;; esac
+}
+
+if [ -z "$out" ]; then
+  short="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  out="${TMPDIR:-/tmp}/nurt-full-check-$short-$(date -u +%Y%m%dT%H%M%SZ)"
+fi
+if [ -e "$out" ] && [ -n "$(ls -A "$out")" ]; then
+  printf '[full-check] error: output directory is not empty: %s\n' "$out" >&2
+  exit 2
+fi
+mkdir -p "$out"
+out="$(cd "$out" && pwd)"
+
+target_dir="${CARGO_TARGET_DIR:-$root/target}"
+export CARGO_TARGET_DIR="$target_dir"
+skip_file=""
+
+# Ends a step as skipped; the argument is the reason, which names the tool.
+skip_step() {
+  printf '%s\n' "$*" >"$skip_file"
+  exit 77
+}
+
+# Ends a step as skipped when a tool is not installed. Arguments: tools.
+need() {
+  local tool
+  for tool in "$@"; do
+    command -v "$tool" >/dev/null 2>&1 || skip_step "tool not installed: $tool"
+  done
+}
+
+# Prints the version of the workspace, read from Cargo.toml.
+workspace_version() {
+  sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1
+}
+
+# Prints a fingerprint of the changes of the working tree (tracked changes and
+# the list of untracked files).
+tree_state() {
+  git status --porcelain
+  git diff | sha256sum
+}
+
+step_head() {
+  git rev-parse HEAD
+  git rev-parse --abbrev-ref HEAD
+  git log -1 --format='%an <%ae>: %s'
+  rustc -vV
+  cargo --version
+  git status --short
+  if [ -n "$(git status --porcelain)" ] && [ "$allow_dirty" -ne 1 ]; then
+    echo "the working tree has changes; commit or remove them, or pass --allow-dirty"
+    exit 1
+  fi
+}
+
+step_fmt() {
+  cargo fmt --all --check
+}
+
+step_patterns() {
+  local before after
+  before="$(tree_state)"
+  NURT_BLESS=1 cargo test --locked -p nurt-contracts
+  NURT_REGENERATE_GOLDEN=1 cargo test --locked -p nurt-bind --test bind_golden
+  NURT_REGENERATE_CORPUS=1 cargo test --locked -p nurt-correct
+  NURT_BLESS=1 cargo test --locked -p nurt-syntax --test hash_golden
+  NURT_BLESS=1 cargo test --locked -p nurt-tooldef
+  after="$(tree_state)"
+  if [ "$before" != "$after" ]; then
+    echo "the refresh of the patterns changed files; commit them or fix the cause:"
+    git status --short
+    git diff --stat
+    exit 1
+  fi
+}
+
+step_clippy() {
+  cargo clippy --workspace --all-targets --locked -- -D warnings
+}
+
+step_build() {
+  cargo build --workspace --all-targets --locked
+}
+
+step_test() {
+  # A missing C compiler or mandoc fails the tests that need it instead of
+  # skipping them, as in the continuous integration; the variables are set only
+  # when the tool exists, and the log says when it does not.
+  if command -v clang >/dev/null 2>&1; then
+    export NURT_REQUIRE_C_TOOLCHAIN=1
+  else
+    echo "clang is not installed: the tests of the C interface are not required"
+  fi
+  if command -v mandoc >/dev/null 2>&1; then
+    export NURT_REQUIRE_MANDOC=1
+  else
+    echo "mandoc is not installed: the lint of the manual pages is not required"
+  fi
+  cargo test --workspace --locked --no-fail-fast
+}
+
+step_doctest() {
+  cargo test --workspace --doc --locked
+}
+
+step_differential() {
+  [ "$(uname -s)" = "Linux" ] || skip_step "the differential tests run on Linux only"
+  cargo test -p nurt-files --features differential --locked --no-fail-fast --test 'differential_*'
+}
+
+step_doc() {
+  RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+}
+
+step_docgen_repository() {
+  cargo test --locked -p nurt-docgen --test repository
+}
+
+step_deny() {
+  cargo deny --version >/dev/null 2>&1 || skip_step "tool not installed: cargo-deny"
+  cargo deny --locked check bans licenses sources
+}
+
+step_advisories() {
+  cargo deny --version >/dev/null 2>&1 || skip_step "tool not installed: cargo-deny"
+  cargo deny --locked check advisories
+}
+
+step_hygiene_content() {
+  NURT_HYGIENE_REQUIRE_EXTERNAL=0 bash tools/ci/repo-hygiene.sh --only content
+}
+
+step_hygiene_style() {
+  bash tools/ci/repo-hygiene.sh --only style
+}
+
+step_hygiene_headers() {
+  bash tools/ci/repo-hygiene.sh --only headers
+}
+
+step_commits() {
+  git rev-parse --verify --quiet "$base^{commit}" >/dev/null \
+    || { echo "the base $base does not exist; fetch it or pass --base"; exit 1; }
+  bash tools/ci/check-commits.sh "$base..HEAD"
+}
+
+step_shell_scripts() {
+  need shellcheck
+  # The scripts under tests/d1/migrate and tests/d5/code are inputs of the
+  # migration and symbol tests and contain faulty shell code on purpose.
+  git ls-files -z '*.sh' ':!tests/d1/migrate' ':!tests/d5/code' \
+    | xargs -0 --no-run-if-empty shellcheck --shell=bash
+}
+
+step_actionlint() {
+  need actionlint
+  actionlint
+}
+
+step_release_tests() {
+  need python3
+  python3 -I -m unittest discover -s packaging/tests -p 'test_*.py' -v
+}
+
+step_bindings_python_types() {
+  need python3
+  (cd bindings/python && python3 tools/gen_types.py --check)
+}
+
+step_bindings_python_test() {
+  need python3
+  [ -x "$target_dir/debug/nurt-conformance" ] \
+    || { echo "missing $target_dir/debug/nurt-conformance; run the step build first"; exit 1; }
+  (cd bindings/python && python3 -m compileall -q src tools tests && python3 -m unittest discover -s tests -v)
+}
+
+step_bindings_python_mypy() {
+  need python3
+  python3 -m mypy --version >/dev/null 2>&1 || skip_step "tool not installed: mypy"
+  (cd bindings/python && python3 -m mypy)
+}
+
+step_bindings_python_ruff() {
+  need python3
+  python3 -m ruff --version >/dev/null 2>&1 || skip_step "tool not installed: ruff"
+  (cd bindings/python && python3 -m ruff check src tools tests)
+}
+
+step_bindings_node() {
+  need node npm
+  [ -x "$target_dir/debug/nurt-conformance" ] \
+    || { echo "missing $target_dir/debug/nurt-conformance; run the step build first"; exit 1; }
+  (
+    cd bindings/node
+    npm install --no-audit --no-fund --ignore-scripts
+    npm run build
+    npm test
+    NURT_CONFORMANCE_EXECUTABLE="$target_dir/debug/nurt-conformance" node --test test/conformance.test.mjs
+  )
+}
+
+step_bindings_go() {
+  need go
+  (
+    cd bindings/go
+    test -z "$(gofmt -l .)" || { gofmt -l .; echo "gofmt: files need formatting"; exit 1; }
+    go vet ./...
+    cmp LICENSE ../../LICENSE
+    cmp NOTICE ../../NOTICE
+    module="$(sed -n 's/^const Version = "\(.*\)"/\1/p' nurt.go)"
+    test -n "$module" && test "$module" = "$(workspace_version)" \
+      || { echo "the version of the Go module ($module) differs from the workspace"; exit 1; }
+    test -z "$(go list -m all | tail -n +2)" || { echo "the Go module has dependencies"; exit 1; }
+    go test -race -count=1 ./...
+    cargo build --locked --release -p nurt-conformance --manifest-path "$root/Cargo.toml"
+    NURT_CONFORMANCE_BINDINGS="$root/conformance/bindings" \
+      NURT_TEST_COMMAND="[\"$target_dir/release/nurt-conformance\",\"serve\",\"--stdio\"]" \
+      go test -race -count=1 -run 'TestConformanceBindings' -v .
+  )
+}
+
+step_bindings_dotnet() {
+  need dotnet
+  (
+    cd bindings/dotnet
+    package="$(sed -n 's:.*<Version Condition="[^"]*">\(.*\)</Version>.*:\1:p' Directory.Build.props)"
+    test -n "$package" && test "$package" = "$(workspace_version)" \
+      || { echo "the version of the .NET package ($package) differs from the workspace"; exit 1; }
+    dotnet build Danaco.Nurt.sln -c Release
+    dotnet test Danaco.Nurt.sln -c Release --no-build
+    (cd "$root" && cargo build --locked --release -p nurt-ffi --features stub && cargo build --locked --release -p nurt-conformance)
+    NURT_TEST_LIBRARY="$target_dir/release/libnurt_ffi.so" \
+      NURT_TEST_SERVE="$target_dir/release/nurt-conformance" \
+      NURT_TEST_SERVE_ARGS="fake-serve --cases $root/conformance" \
+      NURT_STUB_DIR="$root/crates/nurt-ffi/tests/fixtures/stub" \
+      dotnet test Danaco.Nurt.sln -c Release --logger "console;verbosity=normal"
+  )
+}
+
+step_bindings_java() {
+  need java mvn
+  (
+    cd bindings/java
+    project="$(sed -n 's:^  <version>\(.*\)</version>$:\1:p' pom.xml | head -n 1)"
+    client="$(sed -n 's/.*CLIENT_VERSION = "\(.*\)";/\1/p' nurt/src/main/java/pl/danacogroup/nurt/internal/ProcessBackend.java)"
+    test -n "$project" && test "$project" = "$(workspace_version)" && test "$project" = "$client" \
+      || { echo "the version of the Java project ($project) or of the client ($client) differs from the workspace"; exit 1; }
+    (cd "$root" && cargo build --locked --release -p nurt-ffi --features stub && cargo build --locked --release -p nurt-conformance)
+    release="$target_dir/release"
+    library=""
+    for candidate in "$release/libnurt_ffi.so" "$release/libnurt_ffi.dylib"; do
+      if [ -f "$candidate" ]; then library="$candidate"; fi
+    done
+    test -n "$library" || { echo "no library of nurt-ffi in $release"; exit 1; }
+    NURT_LIBRARY="$library" \
+      NURT_CONFORMANCE="$release/nurt-conformance" \
+      NURT_STUB_DIR="$root/crates/nurt-ffi/tests/fixtures/stub" \
+      mvn -B -ntp verify
+  )
+}
+
+step_generated_files() {
+  local hits line file text token unknown=0
+  # Uses of the option --check of a generator; the checks of checksums and of
+  # the formatter are not generators.
+  hits="$(grep -rnE --exclude='*.md' -e '--check([^[:alnum:]_-]|$)' tools .github/workflows bindings/*/tools 2>/dev/null \
+    | grep -vE 'sha256sum .*--check|fmt --all --check' || true)"
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    file="${line%%:*}"
+    text="${line#*:}"
+    text="${text#*:}"
+    token="$(printf '%s' "$text" | grep -oE '[A-Za-z0-9_./-]+\.(py|sh|mjs|cjs|js|ts|go|ps1)' | head -n 1 || true)"
+    [ -n "$token" ] || token="$file"
+    token="${token##*/}"
+    case "$KNOWN_CHECK_SCRIPTS" in
+      *" $token "*) ;;
+      *)
+        echo "unknown check of a generated file: $line"
+        unknown=1
+        ;;
+    esac
+  done <<<"$hits"
+  if [ "$unknown" -ne 0 ]; then
+    echo "add a step for the check to tools/release/full-check.sh and name its script in KNOWN_CHECK_SCRIPTS"
+    exit 1
+  fi
+  echo "every use of --check belongs to a check that this script runs"
+}
+
+summary="$out/summary.txt"
+: >"$summary"
+failed=0
+printf '[full-check] out: %s\n' "$out"
+
+for name in "${STEPS[@]}"; do
+  selected "$name" || continue
+  function_name="step_${name//-/_}"
+  log="$out/$name.log"
+  skip_file="$out/$name.skip"
+  started="$(date +%s)"
+  printf '[full-check] %s\n' "$name"
+  (
+    cd "$root" || exit 1
+    set -e
+    "$function_name"
+  ) >"$log" 2>&1
+  code=$?
+  seconds=$(($(date +%s) - started))
+  case "$code" in
+    0) printf 'PASS\t%s\t%ss\t\n' "$name" "$seconds" >>"$summary" ;;
+    77)
+      reason="$(cat "$skip_file" 2>/dev/null || echo skipped)"
+      printf 'SKIP\t%s\t%ss\t%s\n' "$name" "$seconds" "$reason" >>"$summary"
+      ;;
+    *)
+      printf 'FAIL\t%s\t%ss\texit code %s, see %s\n' "$name" "$seconds" "$code" "$log" >>"$summary"
+      failed=$((failed + 1))
+      ;;
+  esac
+  rm -f "$skip_file"
+done
+
+printf '\n'
+cat "$summary"
+if [ "$failed" -eq 0 ]; then result=0; else result=1; fi
+printf '%s\n' "$result" >"$out/exit-code.txt"
+printf '\n[full-check] %s step(s) failed; logs and summary in %s; exit code %s\n' "$failed" "$out" "$result"
+exit "$result"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

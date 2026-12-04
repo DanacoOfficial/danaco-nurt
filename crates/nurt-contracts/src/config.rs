@@ -6,7 +6,7 @@
 // Responsibility:   Configuration `nurt-config/1`: keys, defaults, levels, precedence and trust.
 // Dependencies:     indexmap, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Configuration `nurt-config/1`: keys, defaults, levels, precedence and trust.
@@ -2429,6 +2429,11 @@ pub struct SessionConfig {
     /// Key `session.ttl`: time without calls after which session settings
     /// expire. Default `24h`.
     pub ttl: DurationSetting,
+    /// Key `session.prompt`: format of the left prompt of the interactive
+    /// session, text with placeholders in braces such as `{dir}`, `{git}`,
+    /// `{code}`, `{time}`, `{user}` and `{host}`. Default none: the prompt
+    /// of the product with the base directory.
+    pub prompt: Option<String>,
 }
 
 impl Default for SessionConfig {
@@ -2436,6 +2441,7 @@ impl Default for SessionConfig {
         Self {
             id: None,
             ttl: DurationSetting::from_secs(24 * 3600),
+            prompt: None,
         }
     }
 }

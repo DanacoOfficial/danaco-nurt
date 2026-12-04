@@ -6,7 +6,7 @@
 // Responsibility:   Supervision of one started tree.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Supervision of one started tree.
@@ -25,6 +25,7 @@
 //! the run ends.
 
 use std::io::{ErrorKind, Read, Write};
+use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -35,8 +36,27 @@ use nurt_contracts::record::{KilledBy, LimitHit, Signal};
 use nurt_contracts::stage::{CancelToken, OutputStream};
 
 use super::watchdog::{Verdict, Watchdog};
-use crate::iface::{OutputSink, ProcessEnd, ProcessLimits, ResourceUsage, RunningProcess};
+use crate::iface::{
+    IoPriority, OutputSink, Priority, ProcessEnd, ProcessLimits, ResourceUsage, RunningProcess,
+};
 use crate::os::{Exit, Finished, Streams, Tree};
+use crate::signals::SignalSpec;
+use crate::terminal::{self, Attachment, Device, Prompter, PumpParts, TreeControl};
+
+impl TreeControl for Tree {
+    fn resume(&self) -> Result<()> {
+        Tree::resume(self)
+    }
+
+    #[cfg(windows)]
+    fn suspend(&self) -> Result<()> {
+        Tree::suspend(self)
+    }
+
+    fn signal(&self, signal: Signal) -> Result<()> {
+        Tree::signal(self, signal)
+    }
+}
 
 /// Size of the buffer of each output thread.
 const READ_BUFFER: usize = 64 * 1024;
@@ -100,6 +120,14 @@ impl Shared {
     }
 }
 
+/// Input written to a started program.
+pub(crate) enum Input {
+    /// The bytes, then the end of the input.
+    Bytes(Vec<u8>),
+    /// The chunks received until the channel ends, then the end of the input.
+    Feed(Receiver<Vec<u8>>),
+}
+
 /// Why the console ended a tree.
 #[derive(Debug, Clone, Copy)]
 struct Reason {
@@ -123,19 +151,62 @@ pub(crate) struct Supervised {
     peak: ResourceUsage,
     waiter_started: bool,
     end: Option<ProcessEnd>,
+    /// Connection to the terminal of the user, for an attached program.
+    attachment: Option<Arc<Attachment>>,
+    /// The program stopped itself on its terminal and was not continued.
+    terminal_stopped: bool,
+    /// Answers to the prompts of a captured terminal.
+    prompter: Option<Arc<Prompter>>,
+    /// Prompt no answer matched, when the program waited at one.
+    prompt: Option<String>,
+}
+
+/// How the supervision handles the terminal of a run.
+pub(crate) struct TerminalSetup {
+    /// Command line, for the table of terminal jobs.
+    pub(crate) title: String,
+    /// The program runs on a captured pseudoterminal.
+    pub(crate) capture: bool,
+    /// Compiled answers to the questions of the program.
+    pub(crate) answers: Vec<(regex::Regex, String)>,
 }
 
 impl Supervised {
     /// Supervises `tree` and starts the threads of its streams.
     pub(crate) fn start(
         tree: Tree,
-        streams: Streams,
+        mut streams: Streams,
         limits: &ProcessLimits,
         sink: Arc<dyn OutputSink>,
         cancel: CancelToken,
-        stdin: Option<Vec<u8>>,
+        mut stdin: Option<Input>,
+        setup: TerminalSetup,
     ) -> Result<Self> {
-        let open_streams = if streams.stderr.is_some() { 2 } else { 1 };
+        let TerminalSetup {
+            title,
+            capture,
+            answers,
+        } = setup;
+        let mut sink = sink;
+        let mut prompter = None;
+        if capture && let Some(input) = streams.stdin.take() {
+            let has_answers = !answers.is_empty();
+            let answering = Arc::new(Prompter::new(Arc::clone(&sink), answers, input));
+            if let Some(Input::Bytes(bytes)) = stdin.take() {
+                answering.send(&bytes);
+                if !has_answers {
+                    answering.close_input();
+                }
+            }
+            let as_sink: Arc<dyn OutputSink> = answering.clone();
+            sink = as_sink;
+            prompter = Some(answering);
+        }
+        let open_streams = if streams.stderr.is_some() && streams.device.is_none() {
+            2
+        } else {
+            1
+        };
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 open_streams,
@@ -160,20 +231,61 @@ impl Supervised {
             peak: ResourceUsage::default(),
             waiter_started: false,
             end: None,
+            attachment: None,
+            terminal_stopped: false,
+            prompter,
+            prompt: None,
         };
         supervised.start_waiter()?;
         supervised.waiter_started = true;
+        if let Some(device) = streams.device {
+            let input = match stdin {
+                Some(Input::Bytes(bytes)) => bytes,
+                _ => Vec::new(),
+            };
+            supervised.start_pump(device, input, title)?;
+            return Ok(supervised);
+        }
         supervised.start_reader(streams.stdout, OutputStream::Stdout)?;
         if let Some(stderr) = streams.stderr {
             supervised.start_reader(stderr, OutputStream::Stderr)?;
         }
-        if let (Some(writer), Some(bytes)) = (streams.stdin, stdin) {
+        if let (Some(writer), Some(input)) = (streams.stdin, stdin) {
             let shared = Arc::clone(&supervised.shared);
-            start_thread("nurt-proc-input", move || {
-                write_input(writer, &bytes, &shared);
+            start_thread("nurt-proc-input", move || match input {
+                Input::Bytes(bytes) => write_input(writer, &bytes, &shared),
+                Input::Feed(chunks) => write_feed(writer, &chunks, &shared),
             })?;
         }
         Ok(supervised)
+    }
+
+    /// Connects the pseudoterminal `device` to the terminal of the user. The
+    /// pump thread takes the place of the threads that read the streams.
+    fn start_pump(&mut self, device: Device, input: Vec<u8>, title: String) -> Result<()> {
+        let control: Arc<dyn TreeControl> = Arc::clone(&self.tree) as Arc<dyn TreeControl>;
+        let attachment = terminal::register(
+            self.tree.pid(),
+            title,
+            terminal::job_control_enabled(),
+            control,
+        );
+        self.attachment = Some(Arc::clone(&attachment));
+        let probe = Arc::clone(&self.tree);
+        let exit_state = Arc::clone(&self.shared);
+        let parts = PumpParts {
+            device,
+            attachment,
+            sink: Arc::clone(&self.sink),
+            input,
+            stopped: Box::new(move || probe.has_stopped()),
+            exited: Box::new(move || exit_state.lock().exited),
+        };
+        let shared = Arc::clone(&self.shared);
+        start_thread("nurt-proc-terminal", move || {
+            terminal::run_pump(parts);
+            shared.stream_closed();
+        })
     }
 
     fn start_waiter(&self) -> Result<()> {
@@ -236,6 +348,18 @@ impl Supervised {
         }
         if self.suspended_since.is_some() {
             return Ok(None);
+        }
+        if let Some(prompter) = &self.prompter {
+            let tree = &self.tree;
+            let waiting =
+                prompter.unanswered(now, || tree.sample().ok().map(|usage| usage.cpu_time));
+            if let Some(prompt) = waiting {
+                self.prompt = Some(prompt);
+                return Ok(Some(Reason {
+                    killed_by: KilledBy::Idle,
+                    limit_hit: None,
+                }));
+            }
         }
         let active = self.active(now);
         if self.next_sample.is_some_and(|due| now >= due) {
@@ -341,6 +465,9 @@ impl Supervised {
         let error = state.error.take();
         let stdin_closed_early = state.stdin_closed_early;
         drop(state);
+        if let Some(prompter) = &self.prompter {
+            prompter.close_input();
+        }
         let finished = self.tree.finish()?;
         let mut end = self.process_end(&finished, reason);
         end.stdin_closed_early = stdin_closed_early;
@@ -375,6 +502,7 @@ impl Supervised {
             },
             suspended_total: self.suspended_total,
             stdin_closed_early: false,
+            prompt: self.prompt.clone(),
         }
     }
 
@@ -440,6 +568,20 @@ impl RunningProcess for Supervised {
         }))
     }
 
+    fn send_signal(&mut self, signal: SignalSpec) -> Result<()> {
+        self.ensure_running()?;
+        self.tree.send_spec(signal)
+    }
+
+    fn set_priority(
+        &mut self,
+        priority: Option<Priority>,
+        io_priority: Option<IoPriority>,
+    ) -> Result<()> {
+        self.ensure_running()?;
+        self.tree.set_priority(priority, io_priority)
+    }
+
     fn suspend(&mut self) -> Result<()> {
         self.ensure_running()?;
         if self.suspended_since.is_some() {
@@ -463,7 +605,25 @@ impl RunningProcess for Supervised {
         }
         self.tree.resume()?;
         self.end_suspension(Instant::now());
+        if let Some(attachment) = &self.attachment {
+            attachment.note_continued();
+            self.terminal_stopped = false;
+        }
         Ok(())
+    }
+
+    fn terminal_stop(&mut self) -> Option<bool> {
+        let stopped = self.attachment.as_ref()?.is_stopped();
+        if stopped == self.terminal_stopped {
+            return None;
+        }
+        self.terminal_stopped = stopped;
+        if stopped {
+            self.suspended_since.get_or_insert_with(Instant::now);
+        } else {
+            self.end_suspension(Instant::now());
+        }
+        Some(stopped)
     }
 }
 
@@ -537,6 +697,11 @@ fn copy_output(
             Ok(0) => break,
             Ok(count) => {
                 if accepting && let Err(error) = sink.write(stream, &buffer[..count]) {
+                    if sink.consumer_gone() {
+                        // The receiver ended: closing the stream cuts the
+                        // program off from its output, as a closed pipe does.
+                        break;
+                    }
                     accepting = false;
                     shared.record_error(error);
                 }
@@ -567,6 +732,22 @@ fn write_input(mut writer: Box<dyn Write + Send>, bytes: &[u8], shared: &Shared)
         .is_err()
     {
         shared.lock().stdin_closed_early = true;
+    }
+}
+
+/// Writes the chunks of a feed until its channel ends and closes the input.
+/// A program that closes its input first is reported like one that does so
+/// with given bytes; the receiver is dropped then, which ends the sender.
+fn write_feed(mut writer: Box<dyn Write + Send>, chunks: &Receiver<Vec<u8>>, shared: &Shared) {
+    while let Ok(chunk) = chunks.recv() {
+        if writer
+            .write_all(&chunk)
+            .and_then(|()| writer.flush())
+            .is_err()
+        {
+            shared.lock().stdin_closed_early = true;
+            return;
+        }
     }
 }
 

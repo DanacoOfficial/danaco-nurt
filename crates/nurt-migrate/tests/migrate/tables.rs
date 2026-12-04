@@ -6,7 +6,7 @@
 // Responsibility:   Migration with the habit tables of the correction crate.
 // Dependencies:     nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Migration with the habit tables of the correction crate.
@@ -354,12 +354,12 @@ fn program_with_a_long_script_path_parses() {
             ScriptLanguage::Bash,
         ),
         (
-            "Remove-Item C:\\build -Recurse\nforeach ($f in $x) { $f }\n",
+            "Remove-Item C:\\build -Recurse\nInvoke-Expression $command\n",
             ScriptLanguage::PowerShell,
         ),
     ] {
         let migration = run(source, language, &script);
-        assert!(migration.report.fallback.is_some(), "{language}");
+        assert!(migration.report.untranslated.is_some(), "{language}");
         assert!(
             parse(&migration.nurt, Variant::A, &ParseOptions::default()).is_ok(),
             "{}",
@@ -369,16 +369,9 @@ fn program_with_a_long_script_path_parses() {
 }
 
 #[test]
-fn untranslated_statement_proposes_running_script_unchanged() {
-    let migration = run(
-        "for ((i = 0; i < 3; i++)); do gzip \"/srv/$i.log\"; done\n",
-        ScriptLanguage::Bash,
-        "/srv/zip.sh",
-    );
-    assert_eq!(
-        migration.report.fallback.as_deref(),
-        Some("run [\"bash\", \"/srv/zip.sh\"]")
-    );
+fn untranslated_statement_is_named_by_its_place_in_the_script() {
+    let migration = run("eval \"$CMD\"\n", ScriptLanguage::Bash, "/srv/zip.sh");
+    assert_eq!(migration.report.untranslated.as_deref(), Some("line 1"));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

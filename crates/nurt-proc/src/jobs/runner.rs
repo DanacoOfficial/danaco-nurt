@@ -6,7 +6,7 @@
 // Responsibility:   The cycle of one run, executed by a job thread.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cycle of one run, executed by a job thread.
@@ -33,7 +33,7 @@ use super::control::{self, ControlAction};
 use super::events::{self, OutputEvents};
 use super::journal::{begin, bound_program};
 use super::record::{external_effect, finish_job, started_job, tool_result, with_elapsed};
-use super::state::{Action, check_action};
+use super::state::{Action, DISOWNED_SESSION, check_action};
 use super::table::{JobFile, JobTable, PROTOCOL, io_error};
 use super::wire::{StoredInput, StoredRequest, StoredResult};
 use crate::api::{JobFinishers, ToolKind, ToolProgress};
@@ -41,6 +41,7 @@ use crate::iface::{
     Components, OutputSink, OutputStore, PreparedScan, ProcessEnd, ResourceUsage, RunKind,
     RunRequest, RunResult, RunWait, RunningProcess, StdinSource, TrackOutcome,
 };
+use crate::signals::SignalSpec;
 use crate::spawn::Platform;
 
 /// Interval at which a job thread waits for its program before it looks for
@@ -383,6 +384,9 @@ impl JobRun {
                 Ok(None) => {
                     output.pump(&self.ctx, store, false);
                     self.keep_progress(job, output);
+                    if let Some(stopped) = process.terminal_stop() {
+                        self.follow_terminal(job, stopped, store, output);
+                    }
                 }
                 Err(error) => {
                     self.log(&format!(
@@ -427,6 +431,42 @@ impl JobRun {
                 .wait
                 .is_some_and(|wait| job.begun.elapsed() >= wait)
         {
+            return;
+        }
+        self.move_to_background(job, store, output);
+    }
+
+    /// A program on a terminal stopped itself (Ctrl-Z) or continues: the job
+    /// follows. A stop returns the terminal to the caller, as the end of the
+    /// waiting time does, and leaves the program as a suspended job.
+    fn follow_terminal(
+        &self,
+        job: &mut Supervised,
+        stopped: bool,
+        store: &dyn OutputStore,
+        output: &OutputEvents,
+    ) {
+        let state = if stopped {
+            JobState::Suspended
+        } else {
+            JobState::Running
+        };
+        if let Err(error) = self.set_state(job, state) {
+            self.log(&error.message);
+        }
+        if stopped {
+            self.move_to_background(job, store, output);
+        }
+    }
+
+    /// Settles the call with the job, which goes on in the background.
+    fn move_to_background(
+        &self,
+        job: &mut Supervised,
+        store: &dyn OutputStore,
+        output: &OutputEvents,
+    ) {
+        if job.file.detached {
             return;
         }
         job.file.detached = true;
@@ -479,6 +519,20 @@ impl JobRun {
                 cancel.cancel(CancelReason::Requested);
                 return None;
             }
+            ControlAction::Signal { signal } => check_action(&self.id, state, Action::Signal)
+                .and_then(|()| self.deliver(job, process, signal)),
+            ControlAction::SetPriority {
+                priority,
+                io_priority,
+            } => check_action(&self.id, state, Action::SetPriority)
+                .and_then(|()| process.set_priority(priority, io_priority))
+                .map(|()| with_elapsed(&job.file.record, self.ctx.clock().now())),
+            ControlAction::Disown => {
+                job.file.record.session = Some(DISOWNED_SESSION.to_owned());
+                self.table
+                    .write(&job.file)
+                    .map(|()| with_elapsed(&job.file.record, self.ctx.clock().now()))
+            }
             ControlAction::Suspend => check_action(&self.id, state, Action::Suspend)
                 .and_then(|()| process.suspend())
                 .and_then(|()| self.set_state(job, JobState::Suspended)),
@@ -488,6 +542,28 @@ impl JobRun {
         };
         control::reply(&self.table, &self.id, name, result);
         None
+    }
+
+    /// Sends `signal` to the tree. `STOP` of a running job and `CONT` of a
+    /// suspended job go through the suspension of the job, so that its state
+    /// and its suspended time stay correct.
+    fn deliver(
+        &self,
+        job: &mut Supervised,
+        process: &mut dyn RunningProcess,
+        signal: SignalSpec,
+    ) -> Result<Job> {
+        let state = job.file.record.state;
+        if signal.is_named("STOP") && state == JobState::Running {
+            process.suspend()?;
+            return self.set_state(job, JobState::Suspended);
+        }
+        if signal.is_named("CONT") && state == JobState::Suspended {
+            process.resume()?;
+            return self.set_state(job, JobState::Running);
+        }
+        process.send_signal(signal)?;
+        Ok(with_elapsed(&job.file.record, self.ctx.clock().now()))
     }
 
     fn set_state(&self, job: &mut Supervised, state: JobState) -> Result<Job> {
@@ -507,6 +583,7 @@ impl JobRun {
             usage: ResourceUsage::default(),
             suspended_total: Duration::ZERO,
             stdin_closed_early: false,
+            prompt: None,
         }
     }
 
@@ -573,6 +650,7 @@ impl JobRun {
         for name in stop_requests {
             control::reply(&self.table, &self.id, &name, Ok(file.record.clone()));
         }
+        settle_late_requests(&self.table, &self.id, &file.record);
         self.waiter.settle(Ok(RunWait::Finished(Box::new(result))));
     }
 
@@ -613,10 +691,36 @@ fn after_stop(table: &JobTable, id: &str, job: &mut Supervised, name: &str, acti
     match action {
         ControlAction::Stop { .. } => job.stop_requests.push(name.to_owned()),
         ControlAction::Cancel => {}
-        ControlAction::Suspend | ControlAction::Resume => {
+        ControlAction::Signal { .. }
+        | ControlAction::SetPriority { .. }
+        | ControlAction::Disown
+        | ControlAction::Suspend
+        | ControlAction::Resume => {
             let refused = check_action(id, JobState::Stopped, action.action())
                 .map(|()| job.file.record.clone());
             control::reply(table, id, name, refused);
+        }
+    }
+}
+
+/// Removes the requests that arrived after the last poll, once the end of the
+/// job is recorded: nobody supervises the job any more. A stop is answered with
+/// the final record, a suspension or resumption is refused, a cancellation has
+/// nothing left to cancel and is dropped.
+pub(crate) fn settle_late_requests(table: &JobTable, id: &str, record: &Job) {
+    for (name, action) in control::pending(table, id) {
+        match action {
+            ControlAction::Cancel => {}
+            ControlAction::Stop { .. } => control::reply(table, id, &name, Ok(record.clone())),
+            ControlAction::Signal { .. }
+            | ControlAction::SetPriority { .. }
+            | ControlAction::Disown
+            | ControlAction::Suspend
+            | ControlAction::Resume => {
+                let refused =
+                    check_action(id, record.state, action.action()).map(|()| record.clone());
+                control::reply(table, id, &name, refused);
+            }
         }
     }
 }

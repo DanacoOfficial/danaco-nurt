@@ -6,7 +6,7 @@
 // Responsibility:   Commands of extensions as stage implementations.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands of extensions as stage implementations.
@@ -30,6 +30,7 @@ use nurt_contracts::journal::{
     Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::{Change, ChangeAction};
+use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
     RecordStream, StageData, StageDescriptor, StageImpl, StageInput, StageOutput,
@@ -180,6 +181,13 @@ impl ExtensionStage {
         &self.command
     }
 
+    /// The irreversible effect of a call of a native function.
+    fn call_irreversible(&self) -> IrreversibleEntry {
+        let mut entry = IrreversibleEntry::new(Irreversible::ExternalEffect);
+        entry.detail = Some(format!("call of a native function by {}", self.command));
+        entry
+    }
+
     fn call(
         &self,
         args: &BoundArgs,
@@ -236,11 +244,11 @@ impl StageImpl for ExtensionStage {
     }
 
     fn as_read(&self) -> Option<&dyn ReadStage> {
-        (!self.entry.writes).then_some(self as &dyn ReadStage)
+        (!self.entry.writes && self.entry.call.is_none()).then_some(self as &dyn ReadStage)
     }
 
     fn as_effect(&self) -> Option<&dyn EffectStage> {
-        self.entry.writes.then_some(self as &dyn EffectStage)
+        (self.entry.writes || self.entry.call.is_some()).then_some(self as &dyn EffectStage)
     }
 }
 
@@ -302,6 +310,11 @@ impl EffectStage for ExtensionStage {
         input: StageInput<'a>,
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
+        if self.entry.call.is_some() {
+            let mut plan = EffectPlan::new();
+            plan.irreversible.push(self.call_irreversible());
+            return Ok(plan);
+        }
         let (records, writes) = self.call(args, input, ctx)?;
         let mut plan = EffectPlan::new();
         let mut planned = Vec::with_capacity(writes.len());
@@ -320,11 +333,20 @@ impl EffectStage for ExtensionStage {
 
     fn apply<'a>(
         &'a self,
-        _args: &'a BoundArgs,
+        args: &'a BoundArgs,
         mut plan: EffectPlan,
         tx: &mut dyn MutationTx,
         ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
+        if self.entry.call.is_some() {
+            let irreversible = self.call_irreversible();
+            tx.mark_irreversible(irreversible.clone());
+            let (records, _) = self.call(args, StageInput::none(), ctx)?;
+            let mut outcome =
+                EffectOutcome::new(StageOutput::records(RecordStream::from_records(records)));
+            outcome.irreversible = vec![irreversible];
+            return Ok(outcome);
+        }
         let state = plan.take_state::<PlannedEffect>().ok_or_else(|| {
             error(
                 ErrorCode::Internal,

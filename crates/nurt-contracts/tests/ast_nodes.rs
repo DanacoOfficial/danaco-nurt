@@ -6,7 +6,7 @@
 // Responsibility:   Node by node checks of the surface tree and the bound tree: the JSON form of every expression kind, rejected members, spans and the hash form.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Node by node checks of the surface tree and the bound tree: the JSON form
@@ -66,8 +66,8 @@ fn pipeline(name: &str) -> Pipeline {
 fn format_constants_name_the_documents() {
     assert_eq!(AST_FORMAT, "nurt-ast/1");
     assert_eq!(BOUND_FORMAT, "nurt-bound/1");
-    assert_eq!(AST_VERSION, "1.1");
-    assert_eq!(BOUND_VERSION, "1.1");
+    assert_eq!(AST_VERSION, "1.2");
+    assert_eq!(BOUND_VERSION, "1.2");
     assert_eq!(AST_HASH_PREFIX, "sha256:");
     assert_eq!(AST_MEDIA_TYPE_JSON, "application/vnd.nurt.ast+json; v=1");
     assert_eq!(AST_MEDIA_TYPE_CBOR, "application/vnd.nurt.ast+cbor; v=1");
@@ -85,7 +85,7 @@ fn format_constants_name_the_documents() {
         KEYWORDS,
         ["let", "true", "false", "null", "and", "or", "not", "in"]
     );
-    assert_eq!(BOUND_KINDS.len(), 35);
+    assert_eq!(BOUND_KINDS.len(), 42);
 }
 
 #[test]

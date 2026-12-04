@@ -6,7 +6,7 @@
 // Responsibility:   Implementation of the HTTP interface of `gix-transport` on `ureq` with `rustls`.
 // Dependencies:     gix_transport, gix_utils
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Implementation of the HTTP interface of `gix-transport` on `ureq` with
@@ -915,7 +915,6 @@ mod tests {
         assert!(guard_plain_http("http://git.example.invalid/r", &[]).is_ok());
     }
 
-    /// Origin server that redirects the reference discovery to another server,
     /// Origin server that redirects the reference discovery to another server,
     /// which answers every request with the `Authorization` header it received.
     fn redirecting_origin() -> (TestServer, TestServer) {

@@ -6,7 +6,7 @@
 // Responsibility:   Surface syntax tree `nurt-ast/1`.
 // Dependencies:     flow, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Surface syntax tree `nurt-ast/1`.
@@ -60,8 +60,9 @@ use serde::{Deserialize, Serialize};
 mod flow;
 
 pub use flow::{
-    Branch, Define, Each, FLOW_KINDS, Jump, Param, Params, Repeat, Steps, When, While,
-    is_block_verify, verified_script_head,
+    Branch, Chain, ChainOp, Define, Each, Exit, FLOW_KINDS, Handler, Import, Jump, OnExit,
+    OnSignal, Param, Params, Repeat, Return, Steps, Try, When, While, With, is_block_verify,
+    verified_script_head,
 };
 
 /// Name of the surface tree format.
@@ -69,7 +70,7 @@ pub const AST_FORMAT: &str = "nurt-ast/1";
 
 /// Format version written into the member `"nurt"` of a surface tree by this
 /// version of the contract.
-pub const AST_VERSION: &str = "1.1";
+pub const AST_VERSION: &str = "1.2";
 
 /// Media type of a surface tree encoded as JSON.
 pub const AST_MEDIA_TYPE_JSON: &str = "application/vnd.nurt.ast+json; v=1";
@@ -99,10 +100,47 @@ pub const KEYWORDS: [&str; 8] = ["let", "true", "false", "null", "and", "or", "n
 /// Node kinds of the surface tree: the admissible values of the member `"t"`.
 ///
 /// A reader reports node kinds outside this list with `E_AST_VERSION`.
-pub const SURFACE_KINDS: [&str; 32] = [
-    "let", "pipeline", "stage", "ref", "text", "ident", "regex", "int", "num", "size", "dur",
-    "bool", "null", "key", "list", "map", "spread", "field", "call", "un", "bin", "range", "sub",
-    "when", "each", "repeat", "while", "break", "continue", "steps", "define", "params",
+pub const SURFACE_KINDS: [&str; 40] = [
+    "let",
+    "pipeline",
+    "stage",
+    "ref",
+    "text",
+    "ident",
+    "regex",
+    "int",
+    "num",
+    "size",
+    "dur",
+    "bool",
+    "null",
+    "key",
+    "list",
+    "map",
+    "spread",
+    "field",
+    "call",
+    "un",
+    "bin",
+    "range",
+    "sub",
+    "when",
+    "each",
+    "repeat",
+    "while",
+    "break",
+    "continue",
+    "steps",
+    "define",
+    "params",
+    "chain",
+    "try",
+    "on_exit",
+    "on_signal",
+    "return",
+    "exit",
+    "import",
+    "with",
 ];
 
 /// Free-form metadata of a tree document.
@@ -173,6 +211,49 @@ pub enum Statement {
     Define(Define),
     /// Parameters of a script, `params { … }`.
     Params(Params),
+    /// Statements joined with `&&` and `||`.
+    Chain(Chain),
+    /// Error handling, `try { … } on_error as e { … } finally { … }`.
+    Try(Try),
+    /// Cleanup at the end of the program, `on_exit { … }`.
+    OnExit(OnExit),
+    /// Cleanup on a signal, `on_signal interrupt { … }`.
+    OnSignal(OnSignal),
+    /// Ends a function with a value, `return @n`.
+    Return(Return),
+    /// Ends the program with an exit code, `exit 3`.
+    Exit(Exit),
+    /// Loads the functions of a script file, `import "/srv/lib/deploy.nurt"`.
+    Import(Import),
+    /// Block with a directory and an environment, `with cwd: "/srv/app" { … }`.
+    With(With),
+}
+
+impl Statement {
+    /// Source range of the statement, when the tree carries one.
+    #[must_use]
+    pub fn span(&self) -> Option<Span> {
+        match self {
+            Self::Let(node) => node.span,
+            Self::Pipeline(node) => node.span,
+            Self::When(node) => node.span,
+            Self::Each(node) => node.span,
+            Self::Repeat(node) => node.span,
+            Self::While(node) => node.span,
+            Self::Break(node) | Self::Continue(node) => node.span,
+            Self::Steps(node) => node.span,
+            Self::Define(node) => node.span,
+            Self::Params(node) => node.span,
+            Self::Chain(node) => node.span,
+            Self::Try(node) => node.span,
+            Self::OnExit(node) => node.span,
+            Self::OnSignal(node) => node.span,
+            Self::Return(node) => node.span,
+            Self::Exit(node) => node.span,
+            Self::Import(node) => node.span,
+            Self::With(node) => node.span,
+        }
+    }
 }
 
 /// Named result: `let recent = find … |> filter …`.

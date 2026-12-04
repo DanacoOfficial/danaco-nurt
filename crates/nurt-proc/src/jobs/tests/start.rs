@@ -6,7 +6,7 @@
 // Responsibility:   Cancellation of a call while the detached supervisor starts its run.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cancellation of a call while the detached supervisor starts its run.
@@ -271,10 +271,47 @@ fn cancelling_twice_or_after_the_end_answers_with_the_state_of_the_job() {
     assert_eq!(first.id, job.id);
     control::cancel(&table, &job.id).unwrap();
     wait_until(|| job_file(&path, &job.id).record.state == JobState::Stopped);
+    // The supervisor removes the requests that reached it after the last poll
+    // right after it records the end; wait for that before the check below.
+    wait_until(|| control::pending(&table, &job.id).is_empty());
     let ended = control::cancel(&table, &job.id).unwrap();
     assert_eq!(ended.state, JobState::Stopped);
     assert!(
         control::pending(&table, &job.id).is_empty(),
+        "a cancellation of an ended job left a request"
+    );
+}
+
+#[test]
+fn the_end_of_a_job_removes_the_requests_nobody_took() {
+    let dir = tempfile::tempdir().unwrap();
+    let table = JobTable::at(dir.path().join("jobs")).unwrap();
+    let file = sample_file(dir.path(), "j1", JobState::Stopped);
+    table.write(&file).unwrap();
+    control::post(&table, "j1", ControlAction::Cancel).unwrap();
+    control::post(&table, "j1", ControlAction::Suspend).unwrap();
+    let stop = ControlAction::Stop {
+        signal: Signal::Terminate,
+        grace: Duration::ZERO,
+    };
+    control::post(&table, "j1", stop).unwrap();
+    crate::jobs::runner::settle_late_requests(&table, "j1", &file.record);
+    assert!(
+        control::pending(&table, "j1").is_empty(),
+        "a request outlived the end of the job"
+    );
+}
+
+#[test]
+fn a_cancellation_of_an_ended_job_writes_no_request() {
+    let dir = tempfile::tempdir().unwrap();
+    let table = JobTable::at(dir.path().join("jobs")).unwrap();
+    let file = sample_file(dir.path(), "j1", JobState::Stopped);
+    table.write(&file).unwrap();
+    let answer = control::cancel(&table, "j1").unwrap();
+    assert_eq!(answer.state, JobState::Stopped);
+    assert!(
+        control::pending(&table, "j1").is_empty(),
         "a cancellation of an ended job left a request"
     );
 }

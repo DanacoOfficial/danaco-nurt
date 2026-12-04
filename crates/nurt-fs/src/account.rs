@@ -6,7 +6,7 @@
 // Responsibility:   File system of a process that runs with elevated rights and keeps the journal of an ordinary account (Unix systems).
 // Dependencies:     account_secure, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system of a process that runs with elevated rights and keeps the
@@ -114,11 +114,11 @@ impl FsIdentity {
         let old_gid = unsafe { libc::setfsgid(gid) };
         // SAFETY: as above.
         let old_uid = unsafe { libc::setfsuid(uid) };
+        // The calls return the previous identifier as a signed integer; an
+        // identifier above `i32::MAX` is returned as a negative number and
+        // must be restored as the same bits, not as the superuser.
         Self {
-            previous: Some((
-                u32::try_from(old_uid).unwrap_or(0),
-                u32::try_from(old_gid).unwrap_or(0),
-            )),
+            previous: Some((old_uid.cast_unsigned(), old_gid.cast_unsigned())),
         }
     }
 }

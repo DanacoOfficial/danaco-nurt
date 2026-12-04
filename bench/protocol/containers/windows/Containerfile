@@ -8,7 +8,7 @@
 # Responsibility:   Container image of the Windows tasks of nurt-bench.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Image of the Windows tasks of nurt-bench: PowerShell 7, Python for the
@@ -32,12 +32,14 @@ ARG GIT_SHA256=6b175d4675bfa7014ba649e3c0976da2a281d89bd9a096f1f41437f9995497a8
 
 RUN Invoke-WebRequest -Uri "https://github.com/PowerShell/PowerShell/releases/download/v$env:PWSH_VERSION/PowerShell-$env:PWSH_VERSION-win-x64.msi" -OutFile pwsh.msi; `
     if ((Get-FileHash pwsh.msi -Algorithm SHA256).Hash -ne $env:PWSH_SHA256) { throw 'pwsh.msi does not match PWSH_SHA256' }; `
-    Start-Process msiexec.exe -Wait -ArgumentList '/i', 'pwsh.msi', '/quiet', 'ADD_PATH=1'; `
+    $install = Start-Process msiexec.exe -Wait -PassThru -ArgumentList '/i', 'pwsh.msi', '/quiet', 'ADD_PATH=1'; `
+    if (@(0, 3010) -notcontains $install.ExitCode) { throw "the PowerShell installer ended with exit code $($install.ExitCode)" }; `
     Remove-Item pwsh.msi
 
 RUN Invoke-WebRequest -Uri "https://www.python.org/ftp/python/$env:PYTHON_VERSION/python-$env:PYTHON_VERSION-amd64.exe" -OutFile python.exe; `
     if ((Get-FileHash python.exe -Algorithm SHA256).Hash -ne $env:PYTHON_SHA256) { throw 'python.exe does not match PYTHON_SHA256' }; `
-    Start-Process python.exe -Wait -ArgumentList '/quiet', 'InstallAllUsers=1', 'PrependPath=1'; `
+    $install = Start-Process python.exe -Wait -PassThru -ArgumentList '/quiet', 'InstallAllUsers=1', 'PrependPath=1'; `
+    if (@(0, 3010) -notcontains $install.ExitCode) { throw "the Python installer ended with exit code $($install.ExitCode)" }; `
     Remove-Item python.exe
 
 RUN Invoke-WebRequest -Uri "https://github.com/git-for-windows/git/releases/download/v$env:GIT_VERSION.windows.1/MinGit-$env:GIT_VERSION-64-bit.zip" -OutFile git.zip; `
@@ -46,8 +48,10 @@ RUN Invoke-WebRequest -Uri "https://github.com/git-for-windows/git/releases/down
     Remove-Item git.zip; `
     [Environment]::SetEnvironmentVariable('Path', $env:Path + ';C:\MinGit\cmd', 'Machine')
 
-COPY nurt.exe nurt-bench.exe ["C:/Program Files/Danaco Nurt/"]
+COPY ["nurt.exe", "nurt-bench.exe", "C:/Program Files/Danaco Nurt/"]
 COPY bench C:/nurt-bench/bench
+
+RUN [Environment]::SetEnvironmentVariable('Path', $env:Path + ';C:\Program Files\Danaco Nurt', 'Machine')
 
 WORKDIR C:/nurt-bench
 ENTRYPOINT ["C:/Program Files/Danaco Nurt/nurt-bench.exe"]

@@ -9,7 +9,7 @@ title: Nurt for PowerShell users
 <!-- Responsibility:   Documents Nurt for PowerShell users. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Nurt for PowerShell users
 
@@ -29,6 +29,8 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 | P09 | `New-Item -ItemType Directory -Path C:\Users\user\app\out` | `create "C:/Users/user/app/out" type: directory` | corrected automatically |
 | P10 | `Rename-Item C:\Users\user\a.txt -NewName b.txt` | `rename path: "C:/Users/user/a.txt" to: "b.txt"` | corrected automatically |
 | P11 | `Test-Path C:\Users\user\a.txt` | `info "C:/Users/user/a.txt"` | corrected automatically |
+| P09b | `New-Item -ItemType SymbolicLink -Path C:\Users\user\current -Value C:/Users/user/app/v2` | `create "C:/Users/user/current" type: link target: "C:/Users/user/app/v2"` | corrected automatically: the -Value of a link is its target |
+| P19b | `Get-Content C:\Users\user\a.txt \| ForEach-Object { $_ -replace 'a', 'b' }` | `lines "C:/Users/user/a.txt" \|> replace /a/i "b"` | corrected automatically: -replace ignores case, as the flag i of the pattern does; -creplace keeps the case |
 
 ## Reading and searching text
 
@@ -44,6 +46,7 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 | Rule | PowerShell | Nurt | Result |
 |---|---|---|---|
 | P04 | `Add-Content C:\Users\user\app\.gitignore -Value dist/` | `write "C:/Users/user/app/.gitignore" "dist/\n" mode: append` | corrected automatically |
+| P04b | `Get-Process \| Tee-Object C:\Users\user\p.txt -Append` | `processes \|> write "C:/Users/user/p.txt" mode: append` | corrected automatically: Tee-Object at the end of a pipeline is Out-File; in the middle of one it has no translation |
 
 ## Registry
 
@@ -67,12 +70,17 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 | Rule | PowerShell | Nurt | Result |
 |---|---|---|---|
 | P22 | `Stop-Process -Id 8120 -Force` | `processes pid: 8120 \|> stop signal: kill` | corrected automatically |
+| P22b | `Suspend-Process -Id 8120` | `processes pid: 8120 \|> suspend` | corrected automatically |
+| P22c | `Resume-Process -Id 8120` | `processes pid: 8120 \|> resume` | corrected automatically |
+| P22d | `Get-Process -Name nginx \| Stop-Process` | `processes name: "nginx" \|> stop` | corrected automatically |
+| P22f | `[Environment]::Exit(3)` | `exit 3` | corrected automatically |
 | P23 | `Start-Process npm -ArgumentList 'test' -WorkingDirectory C:\Users\user\app -Wait` | `run ["npm", "test"] cwd: "C:/Users/user/app" wait: forever` | corrected automatically |
 | P24 | `Restart-Service nginx` | `services name: "nginx" \|> restart` | corrected automatically |
 | P31 | `$env:PATH` | `environment name: "PATH"` | corrected automatically |
 | P40 | `Get-Volume` | `disks` | corrected automatically |
 | P37 | `Get-WinEvent -LogName System -MaxEvents 50` | `logs source: "System" limit: 50` | corrected automatically |
 | P39 | `Get-CimInstance -ClassName Win32_OperatingSystem` | `windows.cim "Win32_OperatingSystem"` | corrected automatically |
+| P22g | `Wait-Process -Name nginx` | `while (processes name: "nginx" \|> count) > 0 limit: 1h {     sleep 1s }` | error with fix: no command waits for a process; the fix is the loop that checks the process list |
 
 ## Network
 
@@ -88,14 +96,25 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 |---|---|---|---|
 | P29 | `Expand-Archive -Path C:\Users\user\a.zip -DestinationPath C:\Users\user\data` | `archive.extract "C:/Users/user/a.zip" into: "C:/Users/user/data" on_conflict: error` | corrected automatically |
 
+## Control flow
+
+| Rule | PowerShell | Nurt | Result |
+|---|---|---|---|
+| P50a | `if (Test-Path C:\Users\user\app\build) { Remove-Item C:\Users\user\app\build -Recurse -Force }` | `when exists("C:/Users/user/app/build") {     remove "C:/Users/user/app/build" }` | corrected automatically |
+| P50b | `try { Remove-Item C:\Users\user\app\build -Recurse -Force } catch { exit 2 }` | `try {     remove "C:/Users/user/app/build" } on_error as e {     exit 2 }` | corrected automatically: the body is rolled back before the handler runs, which PowerShell does not do |
+| P50c | `foreach ($i in 1..3) { Remove-Item C:\Users\user\app\build -Recurse -Force }` | `each 1..3 as i {     remove "C:/Users/user/app/build" }` | corrected automatically |
+| P50d | `for ($i = 1; $i -le 9; $i += 2) { Remove-Item C:\Users\user\app\build -Recurse -Force }` | `each 1..9 as i step: 2 {     remove "C:/Users/user/app/build" }` | corrected automatically |
+
 ## Other
 
 | Rule | PowerShell | Nurt | Result |
 |---|---|---|---|
 | P26 | `Start-Sleep -Seconds 5` | `sleep 5s` | corrected automatically |
+| P43 | `Add-MpPreference -ExclusionPath C:\Users\user\build` | `defender.exclusion "C:/Users/user/build"` | corrected automatically: the cmdlets of the module Defender become the group defender: Get-MpComputerStatus, Get-MpPreference, Get-MpThreat, Start-MpScan, Update-MpSignature and Remove-MpPreference |
+| P41 | `Disable-ScheduledTask -TaskName Backup` | `schedule.pause "Backup"` | corrected automatically: a scheduled task is a schedule; Start, Unregister and Enable give schedule.run, schedule.remove and schedule.resume |
+| P41b | `schtasks /create /tn Backup /tr C:\Users\user\backup.cmd /sc daily /st 03:00` | `schedule.create "Backup" cron: "0 3 * * *" action: (run ["C:/Users/user/backup.cmd"])` | corrected automatically: schtasks /create with a daily, hourly or minute schedule becomes schedule.create; the program of /tr is split at white space |
 | P30 | `Set-Location C:\Users\user\app` | `run ["make"] cwd: "C:/Users/user/app"` | error without fix: there is no current directory; pass the directory of the next program as cwd or base |
-| P42 | `Invoke-Expression $command` | `run ["pwsh", "-Command", "Get-Date"] cwd: "C:/Users/user"` | error without fix: the language has no eval; run the program explicitly |
-
+| P42 | `Invoke-Expression $command` | `run ["git", "status"] cwd: "C:/Users/user"` | error without fix: the text is PowerShell, which is not run as a program; a text of the language is run by eval, and a text that is written out is translated |
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

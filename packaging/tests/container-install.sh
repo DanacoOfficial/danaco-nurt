@@ -7,7 +7,7 @@
 # Responsibility:   Installs the packages of a directory in the running system and checks the result.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Installs the packages of a directory in the running system and checks the
@@ -59,6 +59,10 @@ pkg-config --exists nurt || {
     exit 1
 }
 test -f /usr/include/nurt.h
+grep -qx /usr/bin/nurt /etc/shells || {
+    echo "/usr/bin/nurt is not listed in /etc/shells" >&2
+    exit 1
+}
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

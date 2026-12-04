@@ -6,7 +6,7 @@
 # Responsibility:   Script test_wheel.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Platform wheel built from the mocks and installed into a scratch directory."""
@@ -69,6 +69,17 @@ class WheelTest(unittest.TestCase):
                 mode = info.external_attr >> 16
                 if mode & 0o111:
                     (cls.site / info.filename).chmod(mode & 0o777)
+
+    def test_failed_build_leaves_no_partial_wheel(self) -> None:
+        target = HOST_TARGETS[(sys.platform, platform.machine())]
+        root = support.scratch() / "wheel-failed"
+        artifacts = root / "artifacts" / target
+        support.write_launcher(artifacts)
+        builder = load_builder()
+        builder.LICENSE_FILES = ("NO-SUCH-LICENSE-FILE",)
+        with self.assertRaises(OSError):
+            builder.build(target, artifacts, root / "dist", builder.package_version(), 0)
+        self.assertEqual(list((root / "dist").glob("*.whl")), [])
 
     def test_file_name_carries_platform_tags(self) -> None:
         self.assertRegex(self.wheel.name, r"^nurt-\d+\.\d+\.\d+-py3-none-[a-z0-9_.]+\.whl$")

@@ -71,5 +71,5 @@
       "fix": []
     }
   ],
-  "fallback": "run [\"pwsh\", \"p30-location.ps1\"]"
+  "untranslated": "lines 2, 3, 4, 5, 6"
 }

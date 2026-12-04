@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-cli/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -25,7 +25,7 @@ publish.workspace = true
 workspace = true
 
 [features]
-default = ["mcp", "lsp", "migrate", "service", "journal"]
+default = ["mcp", "lsp", "migrate", "service", "journal", "sh", "cmd", "pwsh", "node"]
 # Components of other command groups. Each feature links the crate that
 # implements one subcommand; without it the subcommand is not available.
 mcp = ["dep:nurt-mcp"]
@@ -34,9 +34,17 @@ lsp = ["dep:nurt-langserver", "dep:nurt-bind", "dep:nurt-catalog", "dep:nurt-hel
 migrate = ["dep:nurt-migrate", "dep:nurt-bind", "dep:nurt-catalog"]
 service = ["dep:nurt-service"]
 journal = ["dep:nurt-journal", "dep:nurt-fs"]
+# Compatibility interpreters. `sh` serves the names sh and bash, `node` the
+# names node, npm and npx.
+sh = ["dep:nurt-shcompat"]
+cmd = ["dep:nurt-cmd"]
+pwsh = ["dep:nurt-ps"]
+node = ["dep:nurt-nodehost", "dep:nurt-npm"]
 # Answers of the protocol server and of the C interface from recorded cases.
 stub = ["dep:nurt-ffi", "nurt-ffi/stub"]
 testkit = ["nurt-core/fixtures"]
+# Native extension libraries, off by default; `ext.native = true` allows them.
+native = ["nurt-core/native"]
 
 [[bin]]
 name = "nurt"
@@ -45,6 +53,7 @@ path = "src/main.rs"
 [dependencies]
 nurt-contracts = { workspace = true }
 nurt-core = { workspace = true }
+nurt-correct = { workspace = true }
 nurt-ffi = { workspace = true, optional = true }
 nurt-mcp = { workspace = true, optional = true }
 nurt-langserver = { workspace = true, optional = true }
@@ -55,6 +64,12 @@ nurt-fs = { workspace = true, optional = true }
 nurt-bind = { workspace = true, optional = true }
 nurt-catalog = { workspace = true, optional = true }
 nurt-help = { workspace = true, optional = true }
+nurt-interp-host = { workspace = true }
+nurt-shcompat = { workspace = true, optional = true }
+nurt-cmd = { workspace = true, optional = true }
+nurt-ps = { workspace = true, optional = true }
+nurt-nodehost = { workspace = true, optional = true }
+nurt-npm = { workspace = true, optional = true }
 nurt-ext = { workspace = true }
 nurt-tooldef = { workspace = true }
 ciborium = { workspace = true }

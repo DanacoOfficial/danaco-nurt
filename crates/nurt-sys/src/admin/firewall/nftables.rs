@@ -6,7 +6,7 @@
 // Responsibility:   Nftables backend: rules in a table of the family `inet`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! nftables backend: rules in a table of the family `inet`.
@@ -205,6 +205,15 @@ fn from_expression(rule: &Json, hook: Option<&str>) -> Option<Rule> {
         let Some(matched) = expr.get("match") else {
             continue;
         };
+        // A negated or otherwise unequal match selects other packets than the
+        // plain rule that it would read as.
+        if matched
+            .get("op")
+            .and_then(Json::as_str)
+            .is_some_and(|op| op != "==")
+        {
+            return None;
+        }
         let payload = matched.get("left").and_then(|left| left.get("payload"));
         let field = payload.and_then(|payload| payload.get("field")?.as_str());
         let proto = payload.and_then(|payload| payload.get("protocol")?.as_str());
@@ -220,7 +229,9 @@ fn from_expression(rule: &Json, hook: Option<&str>) -> Option<Rule> {
             (Some("ip" | "ip6"), Some("saddr" | "daddr")) => {
                 source = address_of(matched.get("right")?);
             }
-            _ => {}
+            // A condition that the listing does not carry (`ct state`, the
+            // interface, a set) makes the rule another rule than its ports.
+            _ => return None,
         }
     }
     let (from, to) = ports?;
@@ -359,6 +370,19 @@ mod tests {
         assert_eq!(foreign.key(), "deny udp 5000-5010 out 198.51.100.0/24 -");
         assert!(!rules[1].listed.managed);
         assert_eq!(rules[2].listed.rule, None);
+    }
+
+    #[test]
+    fn rules_with_other_conditions_are_not_read_as_plain_rules() {
+        let ruleset = r#"{"nftables":[
+          {"chain":{"family":"inet","table":"filter","name":"input","handle":1,"hook":"input"}},
+          {"rule":{"family":"inet","table":"filter","chain":"input","handle":2,"expr":[{"match":{"op":"!=","left":{"payload":{"protocol":"tcp","field":"dport"}},"right":22}},{"accept":null}]}},
+          {"rule":{"family":"inet","table":"filter","chain":"input","handle":3,"expr":[{"match":{"op":"==","left":{"meta":{"key":"iifname"}},"right":"lo"}},{"match":{"op":"==","left":{"payload":{"protocol":"tcp","field":"dport"}},"right":80}},{"accept":null}]}}
+        ]}"#;
+        let rules = parse_ruleset(ruleset).unwrap();
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[0].listed.rule, None);
+        assert_eq!(rules[1].listed.rule, None);
     }
 
     #[test]

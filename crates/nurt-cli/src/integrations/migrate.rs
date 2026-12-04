@@ -6,7 +6,7 @@
 // Responsibility:   The `migrate` subcommand: translation of a shell script into a program.
 // Dependencies:     nurt_bind, nurt_catalog, nurt_migrate
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `migrate` subcommand: translation of a shell script into a program.
@@ -59,8 +59,8 @@ pub struct Arguments {
     /// File that receives the translated program; the standard output when
     /// absent.
     pub output: Option<PathBuf>,
-    /// Script path written into the fallback program; the absolute path of
-    /// the script when absent.
+    /// Script path written in the header of the program and in the report;
+    /// the absolute path of the script when absent.
     pub script: Option<String>,
     /// Language of the script; detected from the file when absent.
     pub language: Option<ScriptLanguage>,
@@ -329,12 +329,10 @@ mod tests {
             .into_iter()
             .chain("echo \u{105}".encode_utf16().flat_map(u16::to_le_bytes))
             .collect();
-        let dir = std::env::temp_dir().join(format!("nurt-migrate-utf16-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("a.ps1");
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.ps1");
         std::fs::write(&file, bytes).unwrap();
         assert_eq!(read_script(&file).unwrap(), "echo \u{105}");
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Run host, job table, supervisor and job events.
 // Dependencies:     nurt_contracts, record, state, store
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run host, job table, supervisor and job events.
@@ -38,7 +38,7 @@ mod wire;
 mod tests;
 
 pub(crate) use record::{duration_value, end_notes, exec_record, external_effect};
-pub(crate) use state::{Action, check_action, is_live};
+pub(crate) use state::{Action, DISOWNED_SESSION, check_action, is_live};
 pub(crate) use store::{JobStore, Until, Waited};
 
 /// How runs that continue in the background are supervised, registered by

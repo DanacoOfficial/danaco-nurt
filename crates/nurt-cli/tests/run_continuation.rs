@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of the continuation of shortened results.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of the continuation of shortened results: the field
@@ -234,7 +234,7 @@ fn run_sh(home: &Path, script: &str) -> Value {
     )
 }
 
-/// A directory with `count` empty files `f1`, `f2`, …
+/// A directory with `count` files `f1`, `f2`, … holding the lines `n1`, `n2`, …
 fn files(home: &Path, count: u32) -> String {
     let dir = home.join("files");
     std::fs::create_dir_all(&dir).unwrap();
@@ -327,8 +327,8 @@ fn the_continuation_of_a_part_keeps_the_id_and_counts_what_was_given() {
     let part = nurt_page(home.path(), "next");
     let c = continuation(&part).unwrap();
     assert_eq!(c["id"], "c1");
-    assert_eq!(c["shown"], 120);
-    assert_eq!(c["remaining"], 2880);
+    assert_eq!(c["shown"], 1060);
+    assert_eq!(c["remaining"], 1940);
     let first = text(home.path(), "next");
     assert!(
         first.lines().next().unwrap().ends_with("more: next"),
@@ -395,7 +395,7 @@ fn full_returns_the_cut_lines_whole() {
 #[test]
 fn two_continuations_are_used_alternately() {
     let home = tempfile::tempdir().unwrap();
-    run_sh(home.path(), "seq 1 3000; exit 1");
+    run_sh(home.path(), "seq 1 5000; exit 1");
     let second = run_sh(home.path(), "seq 5001 8000; exit 1");
     assert_eq!(continuation(&second).unwrap()["id"], "c2");
     let first_part = nurt_page(home.path(), "next c1");
@@ -403,9 +403,9 @@ fn two_continuations_are_used_alternately() {
     let other_part = nurt_page(home.path(), "next c2");
     assert_eq!(line_texts(&other_part)[0], "5021");
     let again = nurt_page(home.path(), "next c1");
-    assert_eq!(line_texts(&again)[0], "81");
+    assert_eq!(line_texts(&again)[0], "1021");
     let again_other = nurt_page(home.path(), "next c2");
-    assert_eq!(line_texts(&again_other)[0], "5081");
+    assert_eq!(line_texts(&again_other)[0], "6021");
     let named = text(home.path(), "next c1");
     assert!(
         named.lines().next().unwrap().ends_with("more: next c1"),
@@ -710,7 +710,7 @@ fn run_continues_both_streams() {
 #[test]
 fn next_after_the_last_part_gives_remaining_zero_and_no_hint() {
     let home = tempfile::tempdir().unwrap();
-    let dir = files(home.path(), 60);
+    let dir = files(home.path(), 80);
     nurt_page(home.path(), &format!(r#"list "{dir}""#));
     let last = nurt_page(home.path(), "next");
     assert_eq!(continuation(&last).unwrap()["remaining"], 0);
@@ -739,11 +739,14 @@ fn an_expired_continuation_exits_with_the_argument_status() {
 fn a_program_with_two_runs_continues_the_first_cut_one() {
     let home = tempfile::tempdir().unwrap();
     let cwd = home.path().display();
+    // Two runs are two changes of the world: they go in one `steps` block.
     let program = format!(
-        r#"run ["sh", "-c", "seq 1 3000"] cwd: "{cwd}" |> run ["sh", "-c", "seq 5001 8000"] cwd: "{cwd}""#
+        "steps {{\n    run [\"sh\", \"-c\", \"seq 1 3000\"] cwd: \"{cwd}\"\n    run [\"sh\", \"-c\", \"seq 5001 8000\"] cwd: \"{cwd}\"\n}}"
     );
     let first = nurt(home.path(), &program);
     let again = nurt(home.path(), &program);
+    let kept = continuation(&first).expect("the first cut run continues");
+    assert_eq!(kept["unit"], "lines");
     assert_eq!(
         continuation(&first).map(|c| c["unit"].clone()),
         continuation(&again).map(|c| c["unit"].clone())
@@ -767,7 +770,7 @@ fn next_full_returns_the_text_of_the_response_even_when_the_file_changed() {
 fn next_full_of_a_utf16_file_returns_the_decoded_text() {
     let home = tempfile::tempdir().unwrap();
     let file = home.path().join("wide.txt");
-    let long = format!("zażółć{}", "ć".repeat(300));
+    let long = format!("za\u{17c}\u{f3}\u{142}\u{107}{}", "\u{107}".repeat(300));
     let mut bytes = vec![0xff, 0xfe];
     for unit in format!("short\n{long}\nend\n").encode_utf16() {
         bytes.extend_from_slice(&unit.to_le_bytes());
