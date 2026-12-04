@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of simple and compound commands, assignments and redirections.
 // Dependencies:     ast, parser, parser::word
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of simple and compound commands, assignments and redirections.

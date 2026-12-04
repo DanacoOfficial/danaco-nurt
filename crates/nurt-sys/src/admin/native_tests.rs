@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the native interfaces of the administration commands and of their fallback to the programs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the native interfaces of the administration commands and of their

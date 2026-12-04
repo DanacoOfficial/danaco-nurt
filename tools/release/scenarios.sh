@@ -7,7 +7,7 @@
 # Responsibility:   Functional scenarios of the release check.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -18,7 +18,8 @@
 # elevated console) and the scenario 2.11 (`options.base` of `nurt serve`) against a built executable. Every
 # scenario runs in its own empty directory with its own HOME, XDG_STATE_HOME
 # and XDG_CONFIG_HOME. The directories lie under $TMPDIR, so they share the
-# journal of that volume, as scenario T01 requires.
+# journal of that volume, as scenario T01 requires; a memory-backed $TMPDIR
+# (tmpfs) has no active journal and ends the script with exit code 2.
 #
 # Usage:
 #
@@ -58,6 +59,14 @@ TIMEOUT="${NURT_SCENARIO_TIMEOUT:-120}"
 FILES="${NURT_SCENARIO_FILES:-3000}"
 LIMIT="${NURT_SCENARIO_LIMIT:-60}"
 mkdir -p "${TMPDIR:-/tmp}" || exit 2
+# The journal is inactive on memory-backed volumes, so the scenarios of undo
+# need a temporary directory on a disk volume.
+case "$(stat -f -c %T "${TMPDIR:-/tmp}" 2>/dev/null)" in
+  tmpfs | ramfs)
+    echo "scenarios: ${TMPDIR:-/tmp} is a memory-backed volume where the journal is inactive; set TMPDIR to a directory on a disk volume" >&2
+    exit 2
+    ;;
+esac
 BASE="$(mktemp -d "${TMPDIR:-/tmp}/nurt-scenarios-XXXXXX")" || exit 2
 trap 'rm -rf "$BASE"' EXIT
 
@@ -269,11 +278,12 @@ scn_T12() {
 
 scn_T13() {
   n "run [\"sh\",\"-c\",\"exit 3\"] cwd: \"$PWD\""
-  [ "$RC" -eq 0 ] || fail "run of a program with exit code 3 ended with $RC, the contract is 0 with a note"
+  [ "$RC" -eq 3 ] || fail "run of a program with exit code 3 ended with $RC, the contract is the exit code of the program (docs/cli/exit-codes.md)"
   case "$OUT" in *exit_nonzero*) ;; *) fail "the note exit_nonzero is missing" ;; esac
   n "run [\"sh\",\"-c\",\"exit 3\"] cwd: \"$PWD\" |> assert exit_code: 0"
-  [ "$RC" -ne 0 ] || fail "assert exit_code: 0 did not fail for exit code 3"
-  ok "exit code 3 gives 0 with the note exit_nonzero; assert makes it an error"
+  [ "$RC" -eq 1 ] || fail "assert exit_code: 0 ended with $RC for exit code 3, the contract is 1 (E_ASSERT)"
+  case "$OUT" in *E_ASSERT*) ;; *) fail "assert exit_code: 0 did not report E_ASSERT for exit code 3" ;; esac
+  ok "exit code 3 gives 3 with the note exit_nonzero; assert makes it the error E_ASSERT"
 }
 
 scn_T14() {

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Branches and releases
@@ -154,9 +154,9 @@ PATCH version, and its merge is published as that release in the same step,
 so that `main` stays equal to the current release. The open branch
 `release-X.Y.Z` then takes `main` by a merge and continues unchanged.
 
-A published tag and a published release are not changed. A defect found
-after publication is listed under `### Known issues` of the section of the
-release in [CHANGELOG.md](../../CHANGELOG.md) until the release that fixes it.
+A published tag and a published release are not changed. The fix of a
+defect found after publication is described under `### Fixed` of the section
+of the release that contains it in [CHANGELOG.md](../../CHANGELOG.md).
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

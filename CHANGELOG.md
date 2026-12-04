@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,8 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.7] - 2026-12-04
 
 ### Added
 
@@ -34,29 +36,24 @@ their own version numbers, described in the specification.
   of passed tests.
 - The `node` personality has the binding `http_parser`, an incremental
   HTTP/1.1 parser for requests and responses with `Content-Length`,
-  chunked and read-to-end bodies, keep-alive and upgrades, so the modules
-  `http` and `https` clients and `http.createServer` work over the TCP
-  handles. TLS is not available.
+  chunked and read-to-end bodies, keep-alive and upgrades, so `http` clients and
+  `http.createServer` work over the TCP handles.
 - The `node` personality has the binding `zlib`: deflate, inflate, raw
   deflate, gzip with concatenated members, gunzip and unzip in streams and
-  synchronous calls, `crc32`, `crc32c` and the constants of `zlib`. Brotli
-  and Zstandard fail with `ERR_ZLIB_INITIALIZATION_FAILED`.
+  synchronous calls, `crc32`, `crc32c` and the constants of `zlib`.
 - The `node` personality has the stream bindings `stream_wrap`,
   `tty_wrap`, `pipe_wrap` and `tcp_wrap`, so `process.stdout`,
   `process.stdin`, `tty`, `net` sockets and servers work, the bindings
   `process_wrap` and `spawn_sync` behind `child_process` (`spawn`, `exec`,
   `spawnSync`, `execSync`; `node` starts this executable, missing shells
   start the compatibility interpreters of Nurt), `cares_wrap` for
-  `dns.lookup`, and `udp_wrap` whose datagram methods return `ENOTSUP`.
-  Reads run on a thread per stream, writes complete synchronously; named
-  pipes, Unix domain sockets, the record queries of `dns.Resolver` and IPC
-  channels are not implemented.
+  `dns.lookup`.
+  Reads run on a thread per stream, writes complete synchronously.
 - The `node` personality has the internal binding `crypto`: `createHash`,
   `crypto.hash` and `createHmac` with MD5, SHA-1 and the SHA-2 family,
   `pbkdf2`, `randomBytes`, `randomFill`, `randomUUID`, `getRandomValues`,
   `timingSafeEqual`, `createSecretKey` and the classes `KeyObject` and
-  `CryptoKey`. Ciphers, asymmetric keys, signatures, Diffie-Hellman,
-  scrypt, HKDF, primes and X.509 are not available.
+  `CryptoKey`.
 - The `node` personality has the internal bindings `buffer`,
   `string_decoder`, `url`, `url_pattern`, `encoding_binding` and `os` that
   the bootstrap of Node.js loads: the encodings, search, comparison, fill
@@ -75,8 +72,11 @@ their own version numbers, described in the specification.
   their integrity and cached, executables are linked into `node_modules/.bin`
   (shims `.cmd` and `.ps1` on Windows), lifecycle scripts run with the
   variables of npm and with `node` on `PATH` when no Node.js is installed;
-  `.npmrc`, scoped registries and tokens are read. Git dependencies,
-  workspaces, `publish` and `node-gyp` are not supported.
+  `.npmrc`, scoped registries and tokens are read. `install`, `ci`,
+  `uninstall`, `update` and `prune` of a project run as one program `run` of
+  Nurt with the project folder watched, so their changes are one operation of
+  the journal, unless `NURT_NPM_JOURNAL=off`, and `nurt undo` restores the
+  files the command changed, such as `package.json` and `package-lock.json`.
 - `List[T].ConvertAll` of the PowerShell interpreter returns a list of the
   converted items.
 - The group `defender` manages Microsoft Defender through the provider
@@ -2886,7 +2886,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.3...v0.1.5
 [0.1.3]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.2...v0.1.3

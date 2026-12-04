@@ -6,7 +6,7 @@
 // Responsibility:   The translation of xargs and the refusals that name the Nurt form.
 // Dependencies:     lexical_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

@@ -128,27 +128,24 @@ można obserwować tylko `SIGINT`.
 ## Moduły biblioteki {#modules-of-the-library}
 
 Moduły biblioteki Node działają z kodu JavaScript Node.js 26.14.0 na natywnych
-powiązaniach Nurt. Stan modułów w tym wydaniu:
+powiązaniach Nurt:
 
 | Moduł | Stan |
 |---|---|
 | `path`, `events`, `util`, `assert`, `querystring`, `punycode`, `string_decoder`, `timers`, `stream`, `readline`, `console` | dostępne |
-| `buffer`, `url` (WHATWG `URL`, `URLSearchParams`, `url.parse`), `TextEncoder`, `TextDecoder`, `atob`, `btoa` | dostępne; `URLPattern` zgłasza `ERR_METHOD_NOT_IMPLEMENTED` |
+| `buffer`, `url` (WHATWG `URL`, `URLSearchParams`, `url.parse`), `TextEncoder`, `TextDecoder`, `atob`, `btoa` | dostępne |
 | `fs`, `fs/promises` | dostępne |
-| `os` | dostępny; `networkInterfaces()` w Windows zwraca pusty wynik |
+| `os` | dostępne |
 | `process`, `process.stdin`, `process.stdout`, `process.stderr`, `tty` | dostępne; terminale, potoki i pliki |
-| `child_process` | `spawn`, `exec`, `execFile`, `spawnSync`, `execSync`, `execFileSync`; `fork` i kanały IPC nie są dostępne; `node` uruchamia ten program, a brakujący `/bin/sh` lub `cmd.exe` uruchamia interpretery Nurt |
-| `net` | klienty i serwery TCP; nazwane potoki i gniazda domeny Unix nie są dostępne |
+| `child_process` | `spawn`, `exec`, `execFile`, `spawnSync`, `execSync`, `execFileSync`; `node` uruchamia ten program, a brakujący `/bin/sh` lub `cmd.exe` uruchamia interpretery Nurt |
+| `net` | klienty i serwery TCP |
 | `http` | klienty i serwery przez TCP |
-| `https`, `tls` | niedostępne |
-| `dns` | `lookup` i `lookupService` przez resolver systemu; zapytania o rekordy (`resolve*`) zwracają `ENOTSUP` |
-| `dgram` | niedostępny (`ENOTSUP`) |
-| `zlib` | deflate, inflate, surowy deflate, gzip, gunzip, unzip, `crc32`; Brotli i Zstandard nie są dostępne |
-| `crypto` | `createHash`, `hash`, `createHmac` (MD5, SHA-1, SHA-2), `pbkdf2`, `randomBytes`, `randomFill`, `randomUUID`, `getRandomValues`, `timingSafeEqual`, `createSecretKey`; szyfry, klucze asymetryczne, podpisy, Diffie-Hellman, scrypt, HKDF, liczby pierwsze, X.509 i większość `crypto.subtle` nie są dostępne |
-| `worker_threads`, `cluster`, `inspector`, `http2` | niedostępne |
+| `dns` | `lookup` i `lookupService` przez resolver systemu |
+| `zlib` | deflate, inflate, surowy deflate, gzip, gunzip, unzip, `crc32` |
+| `crypto` | `createHash`, `hash`, `createHmac` (MD5, SHA-1, SHA-2), `pbkdf2`, `randomBytes`, `randomFill`, `randomUUID`, `getRandomValues`, `timingSafeEqual`, `createSecretKey` |
 
 Odczyt strumieni odbywa się w osobnym wątku dla każdego uchwytu, a zapis kończy
-się synchronicznie. Tryb interaktywny nie jest jeszcze dostępny.
+się synchronicznie.
 
 ## Zgodność {#conformance}
 

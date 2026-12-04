@@ -6,7 +6,7 @@
 // Responsibility:   Numeric primitives, Boolean, Char and BigInteger.
 // Dependencies:     nurt-ps-runtime, rust_decimal, num-bigint
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Int32` and the other numeric types, `System.Boolean`,

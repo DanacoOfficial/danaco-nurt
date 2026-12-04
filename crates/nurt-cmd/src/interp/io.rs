@@ -6,7 +6,7 @@
 // Responsibility:   Standard handles 0 to 9 of the interpreter as shared readers and writers.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Standard handles 0 to 9 of the interpreter.

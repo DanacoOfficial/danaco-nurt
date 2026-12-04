@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <picture>
@@ -28,16 +28,17 @@ structured report of its effects.
 
 ## Status
 
-The current version is 0.1.6; the first release was 0.1.0. The language front
+The current version is 0.1.7; the first release was 0.1.0. The language front
 end, the engine, the command catalog, the undo journal, the command line
-program, the Model Context Protocol server, the language server and the C
-interface are implemented and work together. Release 0.1.6 provides archives
+program, the Model Context Protocol server, the language server, the C
+interface and the interpreters that run batch files, PowerShell scripts,
+Node.js programs and npm packages under the names `cmd`, `pwsh`, `node`, `npm`
+and `npx` are implemented and work together. Release 0.1.7 provides archives
 for Linux (glibc and musl, x86_64 and aarch64) and Windows (MSVC, x86_64 and
-aarch64); there is no macOS archive, and macOS is built from source. The
+aarch64); macOS is built from source. The
 release is not stable: the language, the syntax tree, the command catalog, the
 report format and the library interfaces may change between 0.x versions. The
-changes of each release and the known issues are listed in the
-[changelog](CHANGELOG.md).
+changes of each release are listed in the [changelog](CHANGELOG.md).
 
 ## Design
 

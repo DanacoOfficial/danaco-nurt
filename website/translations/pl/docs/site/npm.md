@@ -83,6 +83,18 @@ Plik blokady to `package-lock.json` w wersji 3 (`npm-shrinkwrap.json` jest
 czytany, gdy istnieje); rozmieszczone drzewo zapisuje także plik
 `node_modules/.package-lock.json`.
 
+## Dziennik i cofanie
+
+`install`, `ci`, `uninstall`, `update` i `prune` projektu działają jako jeden
+program `run` Nurt z obserwowanym folderem projektu, więc zmiany
+`node_modules`, `package.json` i `package-lock.json`, razem ze skryptami cyklu
+życia, są jedną operacją dziennika, a `nurt undo` przywraca pliki zmienione
+przez polecenie, takie jak `package.json` i `package-lock.json`. Wyjście npm
+pojawia się po zakończeniu polecenia. `--global`, `--dry-run` i polecenia,
+które tylko czytają, działają bez dziennika. Zmienna
+`NURT_NPM_JOURNAL=off` wyłącza dziennik; na woluminach w pamięci, takich jak
+`tmpfs`, dziennik jest nieaktywny, a zmiany są zgłaszane jako nieodwracalne.
+
 ## Programy wykonywalne i skrypty
 
 Programy wykonywalne pakietu (`bin` albo pliki z `directories.bin`) są
@@ -149,13 +161,6 @@ komentarz; `${NAZWA}` jest zastępowane zmienną środowiska.
 | 0 | powodzenie |
 | 1 | błąd z komunikatem `npm error ...` na strumieniu błędów; `ls` z brakującymi albo niezgodnymi zależnościami; `outdated` z nieaktualnymi pakietami; `audit` z ostrzeżeniami na poziomie `audit-level` lub wyższym |
 | inny | kod wyjścia skryptu albo polecenia uruchomionego przez `run`, `test`, `exec`, `npx` |
-
-## Ograniczenia
-
-Nie są obsługiwane: zależności git (`github:user/repo`, `git+https://...`),
-przestrzenie robocze (workspaces), `publish`, `login` i natywne dodatki
-budowane przez `node-gyp`. Zależność git przerywa instalację komunikatem, który
-ją wskazuje.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

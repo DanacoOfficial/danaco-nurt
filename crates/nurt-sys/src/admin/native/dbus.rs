@@ -6,7 +6,7 @@
 // Responsibility:   DNS, time zone, network time and power through systemd-resolved, systemd-timedated and systemd-logind.
 // Dependencies:     nurt_contracts, zbus
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! DNS, time zone, network time and power through the services of systemd on

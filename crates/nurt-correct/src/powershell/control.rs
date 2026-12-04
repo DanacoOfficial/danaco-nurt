@@ -6,7 +6,7 @@
 // Responsibility:   Translation of the control statements of PowerShell: if, foreach, for, while, do, switch, try, trap, function, return, exit, dot sourcing, Import-Module and Invoke-Expression.
 // Dependencies:     lex, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of the control statements of PowerShell.

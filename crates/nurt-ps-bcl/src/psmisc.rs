@@ -6,7 +6,7 @@
 // Responsibility:   SecureString, PSCredential, NetworkCredential, WildcardPattern and the language Parser.
 // Dependencies:     nurt-ps-runtime, nurt-ps-syntax, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Types of `System.Security` and `System.Management.Automation` that

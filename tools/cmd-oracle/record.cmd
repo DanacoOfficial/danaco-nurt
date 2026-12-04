@@ -7,7 +7,7 @@ rem Module:           tools/cmd-oracle/record.cmd
 rem Responsibility:   Records the expected results of the corpus tests/cmd/corpus from the real cmd.exe.
 rem Dependencies:     cmd.exe, Windows PowerShell 5.1, tools/cmd-oracle/record.ps1
 rem Author:           Danaco Official
-rem Version:          0.1.6, 2026-12-03
+rem Version:          0.1.7, 2026-12-04
 rem License:          see the LICENSE file or https://www.danaco-group.pl
 rem
 rem Usage:   record.cmd [filter]

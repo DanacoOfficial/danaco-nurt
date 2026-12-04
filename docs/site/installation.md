@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Documents Installation. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Installation
 
@@ -24,7 +24,7 @@ The code is built and tested on the systems of the first table. The second table
 |---|---|---|---|
 | Linux | x86_64, aarch64 | glibc and musl, each x86_64 and aarch64 | continuous integration |
 | Windows | x86_64, aarch64 | MSVC, x86_64 and aarch64 | continuous integration |
-| macOS | x86_64, aarch64 | none; build from source | continuous integration on macOS runners; no archive is published for release 0.1.6, see "Known issues" of release 0.1.6 in `CHANGELOG.md` |
+| macOS | x86_64, aarch64 | none; build from source | continuous integration on macOS runners |
 
 | Target of the archive | System |
 |---|---|
@@ -89,10 +89,10 @@ Every change is recorded in the journal `setup-journal.jsonl` in the installatio
 The silent mode installs without a window:
 
 ```text
-nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Switch | Effect |

@@ -6,7 +6,7 @@
 // Responsibility:   Node by node checks of the surface tree and the bound tree: the JSON form of every expression kind, rejected members, spans and the hash form.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Node by node checks of the surface tree and the bound tree: the JSON form

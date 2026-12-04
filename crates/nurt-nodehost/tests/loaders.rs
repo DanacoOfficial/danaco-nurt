@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the module loaders: require, module, the CommonJS wrapper, ES modules, import(), import.meta, require(esm), -e, -r and --import.
 // Dependencies:     nurt_interp_host, nurt_nodehost
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the loaders of the node personality. Each test writes a small
