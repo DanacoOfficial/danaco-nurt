@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of the ScheduledTasks module on the schedule.* commands.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of the `ScheduledTasks` module on the `schedule.*` commands.
@@ -17,6 +17,8 @@
 //! `schedule.create`. The identifier of a schedule of Nurt is `s1`, `s2`, …;
 //! the name of a task is the `label` of the schedule, so the cmdlets that act
 //! on a task by name read `schedule.list` first and act on the identifier.
+//! On Windows `Get-ScheduledTask` also lists the tasks of the Task Scheduler
+//! of the system through `windows.cim` (`MSFT_ScheduledTask`).
 
 use nurt_ps_runtime::cmdlet::ConfirmImpact;
 use nurt_ps_runtime::gateway::nurt_string;
@@ -24,7 +26,7 @@ use nurt_ps_runtime::{CmdletContext, CommandRegistry, Platform, RuntimeError, Va
 
 use super::support::{
     Def, Field, Kind, Prog, add_all, change, civil_from_ticks, duration_seconds, elements, emit,
-    emit_matching, execute, f, flag, int, invalid_parameters, iso_duration, iso_time, list,
+    emit_matching, execute, f, flag, flat, int, invalid_parameters, iso_duration, iso_time, list,
     object_cim, p, property, raw, record_text, records, shape_cim, split_command_line, sw, text,
     type_names_of, value_text,
 };
@@ -46,6 +48,25 @@ const TASK_FIELDS: &[Field] = &[
     f("Actions", &["action"], Kind::Raw),
     f("Triggers", &["trigger"], Kind::Raw),
     f("Description", &["description"], Kind::Text),
+];
+
+/// The `State` of `MSFT_ScheduledTask` (enumeration `StateEnum`).
+const SYSTEM_TASK_STATES: &[(&str, &str)] = &[
+    ("0", "Unknown"),
+    ("1", "Disabled"),
+    ("2", "Queued"),
+    ("3", "Ready"),
+    ("4", "Running"),
+];
+
+/// The task of the Task Scheduler of Windows, as `windows.cim` reports it.
+const SYSTEM_TASK_FIELDS: &[Field] = &[
+    f("TaskName", &["TaskName"], Kind::Text),
+    f("TaskPath", &["TaskPath"], Kind::Text),
+    f("State", &["State"], Kind::Map(SYSTEM_TASK_STATES)),
+    f("Actions", &["Actions"], Kind::Raw),
+    f("Triggers", &["Triggers"], Kind::Raw),
+    f("Description", &["Description"], Kind::Text),
 ];
 
 const INFO_FIELDS: &[Field] = &[
@@ -213,7 +234,7 @@ fn get_scheduled_task(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         &Prog::new("schedule.list").build(),
         false,
     )?;
-    let items = records(&result)
+    let mut items: Vec<(String, Value)> = records(&result)
         .iter()
         .map(|record| {
             (
@@ -222,7 +243,26 @@ fn get_scheduled_task(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
             )
         })
         .collect();
+    if is_windows(cx) {
+        let program = Prog::new("windows.cim")
+            .pos("MSFT_ScheduledTask")
+            .str("namespace", NAMESPACE)
+            .build();
+        let system = execute(cx, "windows.cim", &program, false)?;
+        items.extend(records(&system).iter().map(|record| {
+            let shaped = flat(record);
+            (
+                record_text(&shaped, &["TaskName"]),
+                shape_cim(&shaped, SYSTEM_TASK_FIELDS, NAMESPACE, "MSFT_ScheduledTask"),
+            )
+        }));
+    }
     emit_matching(cx, &patterns, "TaskName", "MSFT_ScheduledTask", items)
+}
+
+fn is_windows(cx: &dyn CmdletContext) -> bool {
+    use nurt_ps_runtime::CallContext;
+    cx.platform() == Platform::Windows
 }
 
 fn get_scheduled_task_info(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {

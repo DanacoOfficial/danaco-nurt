@@ -23,8 +23,9 @@
 //! put into a copy of the body (phase 4 of `cmd.exe`): every `%x` and every
 //! `%~<modifiers>x` that names a variable of the loop is replaced in the text
 //! of the commands, the targets of the redirections and the operands of `if`,
-//! also in a nested `for`. A reference to a variable that has no value in
-//! this iteration (a missing token of `for /f`) stays as it is written. The
+//! also in a nested `for`. A variable of `for /f` whose token is missing in
+//! the line gets the empty text, as in `cmd.exe`, so the idiom
+//! `for /f "tokens=1,*" %%a in ("%list%") do set "list=%%b"` ends. The
 //! name of a loop variable is one character and is case sensitive.
 //!
 //! The copy runs like any command: it is displayed when echo is on and the
@@ -402,7 +403,11 @@ fn run_tokens(
         let Some(tokens) = tokenize_line(line, options) else {
             continue;
         };
-        let bindings: Bindings = names.iter().copied().zip(tokens).collect();
+        let bindings: Bindings = names
+            .iter()
+            .copied()
+            .zip(tokens.into_iter().chain(std::iter::repeat(String::new())))
+            .collect();
         let flow = iterate(interpreter, statement, &bindings);
         if flow != Flow::Next {
             return flow;
