@@ -5,7 +5,7 @@ section: product
 order: 9
 eyebrow: Produkt
 lead: Wiersz napisany według nawyków basha lub PowerShella jest odczytywany i, gdy cel jest bezpieczny, tłumaczony na program Nurt.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [product/language, product/commands, product/use-cases, product/journal-and-undo]
 keywords: [bash, PowerShell, migracja, ściągawka, poprawianie]
 ---
@@ -84,6 +84,19 @@ Program uruchamiany w tle zapisuje się z `background: true`:
 ```nurt
 run ["npm", "run", "build"] cwd: "/home/user/app" background: true
 ```
+
+## Skrypty uruchamiane bez zmian
+
+Skrypt, który nie jest tłumaczony, działa w interpreterach zawartych w pliku wykonywalnym Nurt, więc komputer nie potrzebuje do niego basha, PowerShella, .NET ani Node.js:
+
+| Skrypt | Działa jako | Co otrzymuje |
+|---|---|---|
+| skrypty `.ps1`, moduły, `pwsh -Command` i `-File` | `pwsh`, `powershell` | język PowerShell 7.5; cmdlety plików, procesów i usług przechodzą przez silnik, `-WhatIf` jest podglądem, a `nurt undo` cofa skrypt |
+| pliki wsadowe `.bat` i `.cmd` | `cmd`, `cmd.exe` | reguły `cmd.exe`, polecenia plikowe oraz wiersze poleceń npm, Pythona, MSBuild i `vcvarsall.bat` |
+| wiersze przekazywane powłoce przez `sshd`, `scp`, `rsync`, `git`, `make` i `npm` | `sh`, `bash` | polecenia protokołów ze strumieniami powłoki oraz tekst w notacji basha |
+| programy JavaScript i pakiety npm | `node`, `npm`, `npx` | API Node.js na wbudowanym silniku oraz pakiety rejestru npm |
+
+Przewodniki o [PowerShellu](/pl/docs/guides/powershell-migration/), [plikach wsadowych](/pl/docs/guide/cmd/), [powłoce logowania](/pl/docs/guides/login-shell/) i [programach Node.js](/pl/docs/guide/node/) opisują każdy interpreter.
 
 ## Strony platform
 

@@ -5,7 +5,7 @@ section: product
 order: 5
 eyebrow: Produkt
 lead: Jeden katalog definiuje każde polecenie, a wiązanie, pomoc, opis dla modelu, strony referencyjne i zestaw zgodności czytają go wszystkie.
-updated: 2026-12-03
+updated: 2026-12-04
 related: [product/features, product/language, architecture/engine, quality/conformance]
 keywords: [katalog, polecenia, grupy, sygnatury, typy, walidacja]
 ---
@@ -56,6 +56,7 @@ Zmiany wykonane przez polecenie są zapisywane w [dzienniku](/pl/product/journal
 | system | 21 | procesy, porty, dyski, host, środowisko, dzienniki systemowe, sygnały, priorytety, limity, zawieszanie | [grupa system](/pl/docs/groups/system/) |
 | administration | 34 | usługi, konta, grupy, montowania, parametry jądra, zasilanie, dyski, dostawca rejestru, CIM, zapora sieciowa, trasy, DNS i zegar | [grupa administration](/pl/docs/groups/administration/) |
 | directory | 7 | użytkownicy, grupy, komputery i jednostki organizacyjne w Active Directory i LDAP | [`directory.find`](/pl/docs/commands/directory.find/) |
+| defender | 4 | Microsoft Defender: stan, skanowanie, aktualizacja sygnatur i wykluczenia | [`defender.status`](/pl/docs/commands/defender.status/) |
 | package | 5 | systemowe menedżery pakietów | [grupa package](/pl/docs/groups/package/) |
 | network | 9 | żądania HTTP i serwer, WebSocket, pobieranie, rozpoznawanie nazw, ping, interfejsy, gniazda | [grupa network](/pl/docs/groups/network/) |
 | schedule | 7 | harmonogramy potoków | [grupa schedule](/pl/docs/groups/schedule/) |
@@ -66,7 +67,7 @@ Zmiany wykonane przez polecenie są zapisywane w [dzienniku](/pl/product/journal
 | program | 4 | zainstalowane programy: wyszukiwanie, opisy | [grupa program](/pl/docs/groups/program/) |
 | verify | 9 | testy i analiza kodu przez typowane opakowania, kontrola całego projektu | [`test.run`](/pl/docs/commands/test.run/) |
 
-Strony grup opisują zakres, rekordy, różnice między platformami i odwracalność; pozostałe grupy są opisane na stronach ich poleceń. Grupa administration ma od wersji 0.1.1 34 polecenia, a grupa directory od wersji 0.1.6 siedem poleceń.
+Strony grup opisują zakres, rekordy, różnice między platformami i odwracalność; pozostałe grupy są opisane na stronach ich poleceń. Grupa administration ma od wersji 0.1.1 34 polecenia, a grupy directory, defender, iis, hyperv i remote doszły w wersji 0.1.7.
 
 ## Jak zbudowana jest strona polecenia
 

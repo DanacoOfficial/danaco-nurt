@@ -5,7 +5,7 @@ section: quality
 order: 1
 eyebrow: Quality
 lead: What is checked, how, and with which result.
-updated: 2026-12-03
+updated: 2026-12-04
 toc: true
 related: [quality/testing, quality/conformance, quality/performance, project/status]
 keywords: [quality, tests, conformance, lint, dependency policy, coverage]
@@ -24,7 +24,6 @@ The Test job builds the workspace with `--all-targets` and runs every test with 
 <Stats>
   <Fact id="tests" />
   <Fact id="gitComparisons" />
-  <Fact id="windowsTests" />
   <Fact id="scenarios" />
 </Stats>
 
@@ -34,20 +33,18 @@ The workspace has <Fact id="crates" inline /> crates and the specification has <
 
 | Check | What it verifies | Where it is defined | Result |
 |---|---|---|---|
-| Workspace tests | the behaviour of the crates, unit and integration level | `ci.yml` job Test; `tests/` and `crates/*/tests` | 13,965 passed (version 0.1.1, Linux, 27 November 2026) |
-| Windows 11 tests | the same suite on Windows, ignored tests excluded | `ci.yml` job Test | 13,455 passed, none failed (version 0.1.1, Windows 11, 27 November 2026) |
-| Differential tests against git | the `git.*` commands produce the state that `git` produces, and their undo restores the initial state | crate `nurt-git-difftest` | 775 of 775 agree (version 0.1.1, 27 November 2026) |
-| Conformance of the bindings | Go, Node, .NET, Java and Python call the engine as the specification states | `conformance/bindings/api.json`, `bindings-*.yml` | the bindings pass; Python 136 of 136 (version 0.1.1, 27 November 2026) |
-| Scenarios on a clean system | the release archives work on a minimal Debian 13 | `tools/release/scenarios.sh`, `clean-linux-check.sh` | 19 scenarios passed; the `gnu` and `musl` archives passed (version 0.1.1, Debian 13, 27 November 2026) |
+| Workspace tests | the behaviour of the crates, unit and integration level | `ci.yml` job Test; `tests/` and `crates/*/tests` | 20,102 passed (version 0.1.7, Linux, 4 December 2026) |
+| Differential tests against git | the `git.*` commands produce the state that `git` produces, and their undo restores the initial state | crate `nurt-git-difftest` | 775 of 775 agree (version 0.1.7, 4 December 2026) |
+| Scenarios on a clean system | the release archives work on a minimal Debian 13 | `tools/release/scenarios.sh`, `clean-linux-check.sh` | 19 scenarios passed with the `gnu` archive (version 0.1.7, Debian 13, 4 December 2026) |
 | Line coverage | the share of lines that the tests execute | `ci.yml` job Coverage | the job requires 80 percent for the workspace and 90 percent for six critical crates |
-| Lint and format | formatting, compiler and clippy warnings | `ci.yml` jobs Format and Clippy | `fmt` and `clippy -D warnings` clean on Linux and Windows; `cargo check` clean for both macOS targets (version 0.1.1, 27 November 2026) |
+| Lint and format | formatting, compiler and clippy warnings | `ci.yml` jobs Format and Clippy | `fmt` and `clippy -D warnings` clean on Linux (version 0.1.7, 4 December 2026) |
 | Cross-target check | the contract crate compiles for four more targets | `ci.yml` job Check | `cargo check -p nurt-contracts` for aarch64 Linux, Windows MSVC and both macOS targets |
-| Dependency policy | licences, bans, sources and advisories | `deny.toml`, `ci.yml` job Dependency policy | `cargo deny` 0.20.2 without errors; `cargo audit` exit code 0 (version 0.1.1, 27 November 2026) |
-| Documentation build | rustdoc has no warnings; command pages agree with the catalog; every documented example passes the checker | `ci.yml` job Documentation, crate `nurt-docgen` | exit code 0 (version 0.1.1, Linux, 27 November 2026) |
-| Repository hygiene | content, language, style and file headers | `tools/ci/repo-hygiene.sh`, `hygiene.yml` | 0 findings in 10,566 files (version 0.1.1, 27 November 2026) |
+| Dependency policy | licences, bans, sources and advisories | `deny.toml`, `ci.yml` job Dependency policy | passed, no findings (version 0.1.7, 4 December 2026) |
+| Documentation build | rustdoc has no warnings; command pages agree with the catalog; every documented example passes the checker | `ci.yml` job Documentation, crate `nurt-docgen` | passed (version 0.1.7, Linux, 4 December 2026) |
+| Repository hygiene | content, language, style and file headers | `tools/ci/repo-hygiene.sh`, `hygiene.yml` | passed (version 0.1.7, 4 December 2026) |
 | Commit messages | subjects, bodies and sign-off of commits follow the convention | `tools/ci/check-commits.sh`, `hygiene.yml` | applied to every commit of a pull request |
-| Packaging tests | installers, packages and manifests | `packaging/tests`, `packaging.yml` | 174 of 174 (version 0.1.1, 27 November 2026) |
-| Benchmark of tasks | tasks and oracles of `nurt-bench` are well formed | `bench/`, `bench-oracles.yml` | 648 tasks validated, 112 oracle tests passed (version 0.1.1, 27 November 2026) |
+| Packaging tests | installers, packages and manifests | `packaging/tests`, `packaging.yml` | 42 tests of the release scripts passed (version 0.1.7, 4 December 2026) |
+| Benchmark of tasks | tasks and oracles of `nurt-bench` are well formed | `bench/`, `bench-oracles.yml` | 648 tasks validated, 122 oracle tests passed, 3 skipped (version 0.1.7, 4 December 2026) |
 
 ## The layers
 

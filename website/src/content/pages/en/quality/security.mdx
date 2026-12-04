@@ -5,7 +5,7 @@ section: quality
 order: 6
 eyebrow: Quality
 lead: What the program does to limit the effect of a mistake or a hostile program, how a vulnerability is reported and handled, and which checks protect the code and the releases.
-updated: 2026-12-03
+updated: 2026-12-04
 related: [quality/supply-chain, product/ai-agents, architecture/protocols, project/support]
 keywords: [security, vulnerability, privilege, elevation, advisories, secrets, policy]
 ---
@@ -16,7 +16,7 @@ keywords: [security, vulnerability, privilege, elevation, advisories, secrets, p
 
 ## Reporting a vulnerability
 
-Suspected vulnerabilities are reported by e-mail to `support@danaco-group.pl` with a subject that starts with `[security] nurt`, not in a public issue, pull request or discussion. Reports are accepted in English or Polish. The policy is the file [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.6/SECURITY.md); the documentation page is [Security](/docs/guide/security/).
+Suspected vulnerabilities are reported by e-mail to `support@danaco-group.pl` with a subject that starts with `[security] nurt`, not in a public issue, pull request or discussion. Reports are accepted in English or Polish. The policy is the file [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/SECURITY.md); the documentation page is [Security](/docs/guide/security/).
 
 A report names the affected version, commit or release artifact, the operating system and architecture, the issue and its impact, and steps to reproduce. The policy sets these target times:
 
@@ -33,7 +33,7 @@ The scope covers the `nurt` executable and `libnurt`, the Model Context Protocol
 
 ## Supported versions
 
-Version 0.1.0 is the first release; the current release is 0.1.6. Until the first stable release, security fixes are applied to the `main` branch and published in a new release.
+Version 0.1.0 is the first release; the current release is 0.1.7. Until the first stable release, security fixes are applied to the `main` branch and published in a new release.
 
 ## Properties of the shell
 
@@ -65,7 +65,7 @@ The console runs the programs it receives; the host decides which programs an ag
 
 ## Checks in CI
 
-The workspace lints set `unsafe_code = "deny"`, and `unsafe` is allowed only in the crates that call operating system or foreign interfaces, with a `// SAFETY:` comment on every block. Clippy denies `unwrap_used`, `expect_used`, `panic`, `dbg_macro` and `print_stdout` in production code. The job Dependency policy runs `cargo deny` for bans, licences, sources and advisories, and the daily run of `ci.yml` evaluates new security advisories. The workflows run with read access to the repository contents, check out without persisting credentials, and pin every action to a commit hash. The hygiene check rejects home directories of real users, private network addresses and other content that does not belong in a public repository. The changelog records that a code review of 0.1.0 corrected defects in every crate.
+The workspace lints set `unsafe_code = "deny"`, and `unsafe` is allowed only in the crates that call operating system interfaces, foreign libraries or the JavaScript engine, for the crate, the module or the function that makes the call. Clippy denies `unwrap_used`, `expect_used`, `panic`, `dbg_macro` and `print_stdout` in production code. The job Dependency policy runs `cargo deny` for bans, licences, sources and advisories, and the daily run of `ci.yml` evaluates new security advisories. The workflows run with read access to the repository contents, check out without persisting credentials, and pin every action to a commit hash. The hygiene check rejects home directories of real users, private network addresses and other content that does not belong in a public repository. The changelog records that a code review of 0.1.0 corrected defects in every crate.
 
 ## Advisories fixed in 0.1.1
 

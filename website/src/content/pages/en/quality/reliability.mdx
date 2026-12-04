@@ -5,7 +5,7 @@ section: quality
 order: 5
 eyebrow: Quality
 lead: What the journal guarantees when a run is interrupted or the disk is short of space, and how that is tested.
-updated: 2026-12-03
+updated: 2026-12-04
 related: [quality/testing, product/journal-and-undo, architecture/crates]
 keywords: [journal, crash, recovery, irreversible, disk space, tmpfs, spool, macOS]
 ---
@@ -35,11 +35,11 @@ The crate `nurt-crashfs` is a test harness, not part of the shipped program. It 
 The journal suites in `tests/d2` run on this harness. The target `crash` holds crash points, fault injection, capacity, reclaim, undo and scale cases. The target `coverage` checks the table `tables/journal-coverage.toml` against the command catalog and runs an undo and redo round trip for each row. The target `property` runs random sequences of operations, undos, limit changes, clock steps and restarts against a reference model. The target `retention` covers step, age and size limits and the space reserve, and the target `volumes` runs on prepared file-backed volumes and overlay mounts. The long crash corpora run 100,000 crash points each.
 
 <Stats>
-  <Stat value="278" label="rows of the coverage table" source="tables/journal-coverage.toml, version 0.1.6" />
-  <Stat value="307" label="coverage cases, one per test function" source="tests/d2/coverage, version 0.1.2" />
+  <Stat value="319" label="rows of the coverage table" source="tables/journal-coverage.toml, version 0.1.7" />
+  <Stat value="358" label="coverage cases, one per test function" source="tests/d2/coverage, version 0.1.7" />
 </Stats>
 
-Of the 265 rows, 120 are marked `full` and 87 are marked `no_effect`, for commands without an effect on the file system.
+Of the 319 rows, 137 are marked `full` and 102 are marked `no_effect`, for commands without an effect on the file system.
 
 ## Disk space and the full volume
 
@@ -66,16 +66,9 @@ A target without preserved content carries an irreversible marker with a reason,
 
 A path that is not valid Unicode is stored with its native bytes beside the display form, in reports (the field `raw_path`, Base64, in the format `json`) and in journal manifests, so that an entry leads back to the file that was changed.
 
-## Release 0.1.2 and macOS
+## The data volume of macOS
 
-On macOS the mount point of the data volume, `/System/Volumes/Data`, does not prefix the paths of the firmlinked directories. Version 0.1.2 makes the volume report the mount point that holds its paths, so the directories of the data volume qualify as journal anchors and every operation on them is journaled.
-
-## Volume tests of version 0.1.1
-
-| Check | Result |
-|---|---|
-| Volume tests on a machine of the pool (Debian 13, kernel 6.12, 27 November 2026) | 8 of 8: 7 as root, the overlay test without space as an ordinary account |
-| Removal, undo and redo of one million files, scale tests (version 0.1.1, Linux, 27 November 2026) | exit code 0; removal 24 minutes |
+On macOS the mount point of the data volume, `/System/Volumes/Data`, does not prefix the paths of the firmlinked directories. The volume reports the mount point that holds its paths, so the directories of the data volume qualify as journal anchors and every operation on them is journaled.
 
 <Stats>
   <Fact id="tests" />

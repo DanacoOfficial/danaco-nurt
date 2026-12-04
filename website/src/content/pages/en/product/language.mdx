@@ -5,7 +5,7 @@ section: product
 order: 4
 eyebrow: Product
 lead: A program is a pipeline of typed records. It is parsed, corrected and bound to the command catalog before any effect takes place.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [product/commands, product/effect-reports, product/journal-and-undo, architecture/engine]
 keywords: [language, pipeline, records, stages, control constructs, corrections, error codes, check]
 ---
@@ -76,7 +76,7 @@ The cookbook recipe [editing many files](/docs/cookbook/edit-many-files/) uses t
 
 ## Control constructs
 
-Since 0.1.1 the language has `when` with `otherwise when` and `otherwise`, the loops `each`, `repeat until` and `while` with `break` and `continue`, `steps` for several changes in one call, functions with `define`, and script parameters with `params`. The syntax tree has version 1.1; documents of version 1.0 are read unchanged.
+Since 0.1.1 the language has `when` with `otherwise when` and `otherwise`, the loops `each`, `repeat until` and `while` with `break` and `continue`, `steps` for several changes in one call, functions with `define`, and script parameters with `params`. Since 0.1.7 the language adds the chain `A && B || C` of pipelines, `try { … } on_error as e { … } finally { … }`, the cleanup declarations `on_exit { … }` and `on_signal interrupt { … }`, `return` with a value and the result type of a function (`define f(n: int): int { … }`), `exit N`, `import "lib.nurt"` and the block `with cwd: … env: … { … }`. The syntax tree has version 1.2; documents of versions 1.0 and 1.1 are read unchanged.
 
 ```nurt
 steps {

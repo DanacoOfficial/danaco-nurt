@@ -5,7 +5,7 @@ section: product
 order: 5
 eyebrow: Product
 lead: One catalog defines every command, and the binder, the help, the model description, the reference pages and the conformance suite all read it.
-updated: 2026-12-03
+updated: 2026-12-04
 related: [product/features, product/language, architecture/engine, quality/conformance]
 keywords: [catalog, commands, groups, signatures, types, validation]
 ---
@@ -56,6 +56,7 @@ The 37 core commands are always described to a model. They cover files (`list`, 
 | system | 21 | processes, ports, disks, host, environment, system logs, signals, priorities, limits, suspension | [group system](/docs/groups/system/) |
 | administration | 34 | services, accounts, groups, mounts, kernel parameters, power, disks, the registry provider, CIM, the firewall, routes, DNS and the clock | [group administration](/docs/groups/administration/) |
 | directory | 7 | users, groups, computers and organizational units in Active Directory and LDAP | [`directory.find`](/docs/commands/directory.find/) |
+| defender | 4 | Microsoft Defender: status, scans, signature updates and exclusions | [`defender.status`](/docs/commands/defender.status/) |
 | package | 5 | system package managers | [group package](/docs/groups/package/) |
 | network | 9 | HTTP requests and server, WebSocket, downloads, name resolution, ping, interfaces, sockets | [group network](/docs/groups/network/) |
 | schedule | 7 | schedules of pipelines | [group schedule](/docs/groups/schedule/) |
@@ -66,7 +67,7 @@ The 37 core commands are always described to a model. They cover files (`list`, 
 | program | 4 | installed programs: lookup, search, descriptions | [group program](/docs/groups/program/) |
 | verify | 9 | tests and code analysis through typed wrappers, the check of a whole project | [`test.run`](/docs/commands/test.run/) |
 
-The group pages describe scope, records, platform differences and reversibility; the other groups are described on the pages of their commands. The administration group holds 34 commands since 0.1.1; the directory group holds 7 commands since 0.1.6.
+The group pages describe scope, records, platform differences and reversibility; the other groups are described on the pages of their commands. The administration group holds 34 commands since 0.1.1; the groups directory, defender, iis, hyperv and remote were added in 0.1.7.
 
 ## How a command page is built
 
