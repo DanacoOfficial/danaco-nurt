@@ -124,19 +124,47 @@ impl ProgramSource<'_> {
             BoundStatement::Pipeline(pipeline) => self.mask_pipeline(pipeline),
             BoundStatement::When(construct) => {
                 for branch in &mut construct.branches {
+                    self.mask_expr(&mut branch.cond);
                     self.mask_block(&mut branch.body);
                 }
                 if let Some(body) = &mut construct.otherwise {
                     self.mask_block(body);
                 }
             }
-            BoundStatement::Each(construct) => self.mask_block(&mut construct.body),
-            BoundStatement::Repeat(construct) => self.mask_block(&mut construct.body),
-            BoundStatement::While(construct) => self.mask_block(&mut construct.body),
-            BoundStatement::Steps(construct) => self.mask_block(&mut construct.body),
+            BoundStatement::Each(construct) => {
+                self.mask_expr(&mut construct.source);
+                self.mask_block(&mut construct.body);
+            }
+            BoundStatement::Repeat(construct) => {
+                self.mask_expr(&mut construct.until);
+                self.mask_block(&mut construct.body);
+            }
+            BoundStatement::While(construct) => {
+                self.mask_expr(&mut construct.cond);
+                self.mask_block(&mut construct.body);
+            }
+            BoundStatement::Steps(construct) => {
+                self.mask_block(&mut construct.body);
+                if let Some(verify) = &mut construct.verify {
+                    *verify = self.masked(verify);
+                }
+            }
+            BoundStatement::Return(construct) => {
+                if let Some(value) = &mut construct.value {
+                    self.mask_expr(value);
+                }
+            }
             BoundStatement::Define(construct) => self.mask_block(&mut construct.body),
             BoundStatement::Chain(construct) => self.mask_block(&mut construct.items),
-            BoundStatement::With(construct) => self.mask_block(&mut construct.body),
+            BoundStatement::With(construct) => {
+                for expr in [&mut construct.cwd, &mut construct.env]
+                    .into_iter()
+                    .flatten()
+                {
+                    self.mask_expr(expr);
+                }
+                self.mask_block(&mut construct.body);
+            }
             BoundStatement::OnExit(construct) => self.mask_block(&mut construct.body),
             BoundStatement::OnSignal(construct) => self.mask_block(&mut construct.body),
             BoundStatement::Try(construct) => {
@@ -155,6 +183,26 @@ impl ProgramSource<'_> {
     fn mask_block(&self, body: &mut [BoundStatement]) {
         for statement in body {
             self.mask_statement(statement);
+        }
+    }
+
+    /// Masks the secret arguments of the pipelines that stand inside an
+    /// expression, such as the check pipeline of `verify`.
+    fn mask_expr(&self, expr: &mut BoundExpr) {
+        match expr {
+            BoundExpr::Sub { p } => self.mask_pipeline(p),
+            BoundExpr::List { items } => items.iter_mut().for_each(|item| self.mask_expr(item)),
+            BoundExpr::Map { entries } => entries
+                .iter_mut()
+                .for_each(|entry| self.mask_expr(&mut entry.v)),
+            BoundExpr::Call { args, .. } => args.iter_mut().for_each(|arg| self.mask_expr(arg)),
+            BoundExpr::Un { x, .. } | BoundExpr::Spread { x } => self.mask_expr(x),
+            BoundExpr::Bin { l, r, .. } => {
+                self.mask_expr(l);
+                self.mask_expr(r);
+            }
+            BoundExpr::Field { of: Some(base), .. } => self.mask_expr(base),
+            _ => {}
         }
     }
 
@@ -177,6 +225,9 @@ impl ProgramSource<'_> {
                     };
                 }
             }
+        }
+        for arg in &mut stage.args {
+            self.mask_expr(&mut arg.value);
         }
         stage
     }
@@ -543,6 +594,66 @@ mod tests {
             }
         );
         assert_eq!(document.catalog_rev, "cat");
+    }
+
+    #[test]
+    fn masks_secret_parameters_of_a_pipeline_inside_an_argument() {
+        let mut registry = Registry::load_embedded().unwrap();
+        let mut spec = registry.command("list").cloned().unwrap();
+        spec.name = "masked.list".to_owned();
+        spec.group.clear();
+        spec.params[0].secret = true;
+        let secret = (spec.name.clone(), spec.params[0].name.clone());
+        registry
+            .register_extension("masked", "Commands with a secret parameter.", vec![spec])
+            .unwrap();
+        let inner = BoundStage {
+            name: secret.0,
+            effect: EffectKind::External,
+            phase: Phase::Run,
+            waits: false,
+            args: vec![BoundArg::given(
+                secret.1,
+                BoundExpr::Text {
+                    v: "token".to_owned(),
+                },
+            )],
+            span: None,
+        };
+        let check = BoundExpr::Sub {
+            p: BoundPipeline {
+                head: BoundHead::Stage(inner),
+                stages: Vec::new(),
+                span: None,
+            },
+        };
+        let outer = BoundStage {
+            name: "verify".to_owned(),
+            effect: EffectKind::Read,
+            phase: Phase::Verify,
+            waits: false,
+            args: vec![BoundArg::given("check", check)],
+            span: None,
+        };
+        let source = ProgramSource {
+            registry: &registry,
+            catalog_rev: "cat",
+            corr_rev: "corr",
+            corrections: &[],
+        };
+        let masked = source.masked(&outer);
+        let BoundExpr::Sub { p } = &masked.args[0].value else {
+            panic!("pipeline argument expected");
+        };
+        let BoundHead::Stage(head) = &p.head else {
+            panic!("stage expected");
+        };
+        assert_eq!(
+            head.args[0].value,
+            BoundExpr::Text {
+                v: MASKED.to_owned()
+            }
+        );
     }
 
     #[test]

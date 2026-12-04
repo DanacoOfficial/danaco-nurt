@@ -167,7 +167,13 @@ pub(crate) fn has_compound(tokens: &[PosixToken]) -> bool {
                 at_start = false;
             }
             PosixTokenKind::Operator(
-                Operator::Semicolon | Operator::And | Operator::Or | Operator::Pipe,
+                Operator::Semicolon
+                | Operator::And
+                | Operator::Or
+                | Operator::Pipe
+                | Operator::PipeAll
+                | Operator::Background
+                | Operator::CaseEnd,
             )
             | PosixTokenKind::Newline => at_start = true,
             PosixTokenKind::Operator(Operator::OpenParen) if at_start => return true,
@@ -838,6 +844,12 @@ mod tests {
         assert!(!has_compound(&lex("rm -rf /a && mkdir /a").expect("lexes")));
         assert!(has_compound(
             &lex("cd /a && for f in x; do rm $f; done").expect("lexes")
+        ));
+        assert!(has_compound(
+            &lex("sleep 1 & for f in x; do rm $f; done").expect("lexes")
+        ));
+        assert!(has_compound(
+            &lex("ls |& while read f; do rm $f; done").expect("lexes")
         ));
     }
 }
