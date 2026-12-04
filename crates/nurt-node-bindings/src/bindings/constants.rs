@@ -120,14 +120,14 @@ fn trace_table() -> Table {
 
 #[cfg(unix)]
 fn dlopen_table() -> Table {
-    #[allow(unused_mut, reason = "RTLD_DEEPBIND exists on Linux only")]
+    #[allow(unused_mut, reason = "RTLD_DEEPBIND exists with glibc only")]
     let mut table: Table = vec![
         ("RTLD_LAZY", i64::from(libc::RTLD_LAZY)),
         ("RTLD_NOW", i64::from(libc::RTLD_NOW)),
         ("RTLD_GLOBAL", i64::from(libc::RTLD_GLOBAL)),
         ("RTLD_LOCAL", i64::from(libc::RTLD_LOCAL)),
     ];
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
     table.push(("RTLD_DEEPBIND", i64::from(libc::RTLD_DEEPBIND)));
     table
 }
