@@ -23,6 +23,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 |---|---|---|---|
 | B01 | `rm -rf /home/user/app/build` | `remove "/home/user/app/build"` | poprawiane automatycznie: rekurencja jest domyślna, a brakująca ścieżka jest pomijana |
 | B01 | `rm -f /home/user/app/{a,b}.tmp` | `remove "/home/user/app/a.tmp" "/home/user/app/b.tmp"` | poprawiane automatycznie: nawiasy klamrowe są rozwijane tak jak w powłoce; `for i in {1..10}` to `each 1..10 as i { … }` |
+| B01b | `rm -- /home/user/app/a.txt` | `remove "/home/user/app/a.txt" on_missing: error` | poprawiane automatycznie: `--` kończy opcje w `rm`, `cp`, `mv`, `mkdir`, `touch` i `cat`; słowa po nim są ścieżkami |
 | B02 | `rm /home/user/app/build/*.tmp` | `find "/home/user/app/build" glob: "*.tmp" depth: 1 hidden: false \|> remove on_missing: error` | poprawiane automatycznie: wzorzec glob jest rozwijany tak jak w bashu, bez rekurencji |
 | B03 | `mv /home/user/a.txt /home/user/archive` | `move "/home/user/a.txt" to: "/home/user/archive"` | poprawiane automatycznie |
 | B04 | `cp -r /home/user/app /home/user/backup` | `copy "/home/user/app" to: "/home/user/backup" preserve: false` | poprawiane automatycznie |
@@ -89,6 +90,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B30 | `timeout 60 make test` | `run ["make", "test"] cwd: "/home/user/app" timeout: 60s` | błąd z poprawką: nie ma katalogu bieżącego; poprawka przekazuje katalog jako cwd lub base |
 | B30b | `nohup make test` | `run ["make", "test"] cwd: "/home/user/app" background: true` | błąd z poprawką: nohup przechodzi w background: true, czyli zadanie procesu nadzorcy, które przeżywa konsolę; nie ma katalogu bieżącego, więc poprawka przekazuje katalog jako cwd lub base |
 | B20 | `cd /home/user/app && make` | `run ["make"] cwd: "/home/user/app"` | poprawiane automatycznie: konwertowana jest tylko zmiana na katalog bezwzględny w tym samym wierszu |
+| B20b | `export FOO=bar` | `session env: {"FOO": "bar"}` | poprawiane automatycznie: samo w wierszu zmienna zostaje dla programów sesji; przed programem w tym samym wierszu staje się parametrem env polecenia run |
 | B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | błąd z poprawką: nie ma katalogu bieżącego; poprawka przekazuje katalog jako cwd lub base |
 | B60 | `make test -j4` | `run ["make", "test", "-j4"]` | poprawiane automatycznie: program systemu nie wymaga ani run, ani listy; słowa zachowują cytowanie powłoki |
 | B60b | `^find /home/user/app -name build` | `run ["find", "/home/user/app", "-name", "build"]` | poprawiane automatycznie: program systemu jest uruchamiany tak, jak zapisano, w tym samym wywołaniu; przedrostek ^ uruchamia program, chociaż Nurt ma polecenie o tej nazwie |

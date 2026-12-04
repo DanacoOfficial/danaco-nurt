@@ -23,6 +23,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 |---|---|---|---|
 | B01 | `rm -rf /home/user/app/build` | `remove "/home/user/app/build"` | corrected automatically: recursion is implicit and a missing path is skipped |
 | B01 | `rm -f /home/user/app/{a,b}.tmp` | `remove "/home/user/app/a.tmp" "/home/user/app/b.tmp"` | corrected automatically: a brace expansion is expanded as the shell does; `for i in {1..10}` is `each 1..10 as i { … }` |
+| B01b | `rm -- /home/user/app/a.txt` | `remove "/home/user/app/a.txt" on_missing: error` | corrected automatically: `--` ends the options in `rm`, `cp`, `mv`, `mkdir`, `touch` and `cat`; the words after it are paths |
 | B02 | `rm /home/user/app/build/*.tmp` | `find "/home/user/app/build" glob: "*.tmp" depth: 1 hidden: false \|> remove on_missing: error` | corrected automatically: the glob is expanded as bash would, without recursion |
 | B03 | `mv /home/user/a.txt /home/user/archive` | `move "/home/user/a.txt" to: "/home/user/archive"` | corrected automatically |
 | B04 | `cp -r /home/user/app /home/user/backup` | `copy "/home/user/app" to: "/home/user/backup" preserve: false` | corrected automatically |
@@ -89,6 +90,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B30 | `timeout 60 make test` | `run ["make", "test"] cwd: "/home/user/app" timeout: 60s` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
 | B30b | `nohup make test` | `run ["make", "test"] cwd: "/home/user/app" background: true` | error with fix: nohup becomes background: true, a job of a supervisor process that survives the console; there is no current directory, so the fix passes the directory as cwd or base |
 | B20 | `cd /home/user/app && make` | `run ["make"] cwd: "/home/user/app"` | corrected automatically: only a change to an absolute directory in the same line is converted |
+| B20b | `export FOO=bar` | `session env: {"FOO": "bar"}` | corrected automatically: alone in the line the variable stays for the programs of the session; before a program in the same line it becomes the parameter env of run |
 | B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
 | B60 | `make test -j4` | `run ["make", "test", "-j4"]` | corrected automatically: a program of the system needs neither run nor a list; the words keep the quoting of the shell |
 | B60b | `^find /home/user/app -name build` | `run ["find", "/home/user/app", "-name", "build"]` | corrected automatically: a program of the system runs as written, in the same call; the prefix ^ runs the program although Nurt has a command of that name |
