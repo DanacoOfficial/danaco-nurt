@@ -1,0 +1,4 @@
+{
+  "command_line": "/c \"\"{SCRIPT}\" x64 && set VSCMD_TEST\"",
+  "platform": "any"
+}
