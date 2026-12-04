@@ -1527,7 +1527,7 @@ impl Constructs<'_> {
             return Err(self.fail(
                 session,
                 span,
-                "`while read` reads the standard input; give the file with `done < FILE`",
+                "`while read` has no input; write `each (lines \"FILE\") as line { … }` for `done < FILE`",
             ));
         };
         let read = self.read_arguments(session, &words, span)?;

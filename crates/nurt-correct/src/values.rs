@@ -26,7 +26,7 @@ use crate::tables::Tables;
 
 /// Functions of the expression language, used when the caller has no other
 /// list.
-pub const FUNCTIONS: [&str; 69] = [
+pub const FUNCTIONS: [&str; 71] = [
     "lower",
     "upper",
     "trim",
