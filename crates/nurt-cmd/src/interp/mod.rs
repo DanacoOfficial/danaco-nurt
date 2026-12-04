@@ -227,6 +227,10 @@ pub struct Interpreter {
     pub(crate) aborted: bool,
     /// The state of the system commands: the code page and `verify`.
     pub(crate) system: builtins::SystemState,
+    /// The layer through which the file commands change files.
+    pub(crate) changes: Arc<dyn crate::changes::FileChanges>,
+    /// The directories saved by `pushd`, the most recent last.
+    pub(crate) directory_stack: Vec<std::path::PathBuf>,
     large_stack: bool,
 }
 
@@ -254,6 +258,8 @@ impl Interpreter {
             for_runner: crate::for_loop::run_for,
             aborted: false,
             system: builtins::SystemState::new(),
+            changes: Arc::new(crate::changes::DirectChanges),
+            directory_stack: Vec::new(),
             large_stack: false,
         }
     }
@@ -285,6 +291,12 @@ impl Interpreter {
     /// Installs the launcher for programs and batch files.
     pub fn set_launcher(&mut self, launcher: Arc<dyn CommandLauncher>) {
         self.launcher = launcher;
+    }
+
+    /// Installs the layer through which the file commands (`del`, `copy`,
+    /// `move`, `ren`, `md`, `rd`, `mklink`) change files.
+    pub fn set_file_changes(&mut self, changes: Arc<dyn crate::changes::FileChanges>) {
+        self.changes = changes;
     }
 
     /// Sets the text that `%CMDCMDLINE%` reads.

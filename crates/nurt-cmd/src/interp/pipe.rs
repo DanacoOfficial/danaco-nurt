@@ -51,6 +51,7 @@ impl Interpreter {
         forked.echo = self.echo;
         forked.launcher = Arc::clone(&self.launcher);
         forked.for_runner = self.for_runner;
+        forked.changes = Arc::clone(&self.changes);
         forked.large_stack = true;
         forked.set_error_level(self.error_level);
         forked.frames.push(Frame::line(false, 0));
