@@ -6,7 +6,7 @@
 // Responsibility:   Test support: running PowerShell files, reading reports and judging results.
 // Dependencies:     toml
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support shared by the test crates of `nurt-ps-pester`.
@@ -67,23 +67,38 @@ pub(crate) const G1_DIRECTORIES: [&str; 3] = [
 /// Runs the PowerShell file `path` in the interpreter and returns the exit
 /// code and the text the file wrote to standard output and standard error.
 ///
-/// The function starts the program named by [`ENV_BINARY`]. The facade
-/// replaces the body with a call of the `Session` of the interpreter when
-/// that crate exists; the signature stays the same. When the variable is not
-/// set, the result is exit code `-1` and a message.
+/// The function starts the program named by [`ENV_BINARY`], or else the
+/// `nurt` executable of the same build (`cargo build -p nurt-cli` before the
+/// tests), with the arguments `pwsh -NoProfile -NonInteractive -File`. When
+/// neither exists, the result is exit code `-1` and a message.
 #[must_use]
 pub(crate) fn run_pwsh_file(path: &Path) -> (i32, String) {
     run_pwsh_file_with_env(path, &[])
+}
+
+/// The `nurt` executable of the same build as the test, in the directory of
+/// the build profile above `deps`, when cargo built it.
+fn built_executable() -> Option<PathBuf> {
+    let test = std::env::current_exe().ok()?;
+    let profile = test.parent()?.parent()?;
+    let name = if cfg!(windows) { "nurt.exe" } else { "nurt" };
+    let candidate = profile.join(name);
+    candidate.is_file().then_some(candidate)
 }
 
 /// As [`run_pwsh_file`], with additional environment variables for the run,
 /// for example `PSModulePath` to point at a directory with the module.
 #[must_use]
 pub(crate) fn run_pwsh_file_with_env(path: &Path, environment: &[(&str, &str)]) -> (i32, String) {
-    let Some(binary) = std::env::var_os(ENV_BINARY) else {
-        return (-1, format!("{ENV_BINARY} is not set"));
+    let Some(binary) = std::env::var_os(ENV_BINARY)
+        .map(PathBuf::from)
+        .or_else(built_executable)
+    else {
+        return (
+            -1,
+            format!("{ENV_BINARY} is not set and no nurt executable is built next to the tests"),
+        );
     };
-    let binary = PathBuf::from(binary);
     let stem = binary
         .file_stem()
         .map(|name| name.to_string_lossy().to_ascii_lowercase())
