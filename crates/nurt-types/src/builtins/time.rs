@@ -6,11 +6,12 @@
 // Responsibility:   Functions of time: the text of an instant in a layout and its parts in a time zone.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Functions of time: `format_time` writes an instant in a layout and
-//! `time_parts` gives its year, month, day and the rest in a time zone.
+//! Functions of time: `format_time` writes an instant in a layout,
+//! `time_parts` gives its year, month, day and the rest in a time zone, and
+//! `tz` names the zone of the evaluation.
 //!
 //! The zone is the optional last argument, an IANA name such as
 //! `"Europe/Warsaw"`; without it the zone of the evaluation applies, UTC
@@ -34,6 +35,7 @@ pub(super) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Option<Result<
     let result = match name {
         "format_time" => format_time(args, ctx),
         "time_parts" => time_parts(args, ctx),
+        "tz" => tz(args, ctx),
         _ => return None,
     };
     Some(result)
@@ -53,6 +55,19 @@ fn zone(function: &str, args: &Args, index: usize, ctx: &CallCtx<'_>) -> Result<
             })
         }
     }
+}
+
+/// `tz()`: the IANA name of the zone of the evaluation (`"UTC"` unless the
+/// environment says otherwise); a zone without an IANA name is written as
+/// its offset from UTC, such as `"+02:00"`.
+fn tz(args: &Args, ctx: &CallCtx<'_>) -> Result<Value> {
+    args.exactly("tz", 0)?;
+    let zone = ctx.env.tz();
+    let name = match zone.iana_name() {
+        Some(name) => name.to_owned(),
+        None => zone.to_offset(Timestamp::now()).to_string(),
+    };
+    Ok(Value::Text(name))
 }
 
 /// The instant of the first argument; `None` for `null`.
