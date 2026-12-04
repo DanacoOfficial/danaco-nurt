@@ -30,8 +30,8 @@ pub mod http;
 pub mod interfaces;
 pub mod ping;
 pub mod serve;
-pub mod ws_client;
 pub mod socket;
+pub mod ws_client;
 
 use std::sync::Arc;
 
@@ -54,12 +54,12 @@ use nurt_contracts::stage::{StageImpl, StageRegistrar};
 ///
 /// let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();
 /// nurt_net::register(&mut stages)?;
-/// assert_eq!(stages.len(), 7);
+/// assert_eq!(stages.len(), 9);
 /// assert_eq!(stages[0].descriptor().command, "http.request");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
-    let stages: [Arc<dyn StageImpl>; 7] = [
+    let stages: [Arc<dyn StageImpl>; 9] = [
         Arc::new(http::request::HttpRequest),
         Arc::new(http::download::Download::new()),
         Arc::new(ping::Ping::new()),

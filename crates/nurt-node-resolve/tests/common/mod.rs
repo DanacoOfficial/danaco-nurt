@@ -17,12 +17,12 @@ use std::sync::Arc;
 use nurt_node_resolve::{MemoryFs, PathStyle, ResolveError, ResolveOptions, Resolver};
 
 /// Resolver on a POSIX in-memory tree; the working directory is `/app`.
-pub fn build_resolver(build: impl FnOnce(&mut MemoryFs)) -> Resolver {
+pub(crate) fn build_resolver(build: impl FnOnce(&mut MemoryFs)) -> Resolver {
     build_resolver_with(build, |_| {})
 }
 
 /// Like [`build_resolver`], with a change of the options.
-pub fn build_resolver_with(
+pub(crate) fn build_resolver_with(
     build: impl FnOnce(&mut MemoryFs),
     tune: impl FnOnce(&mut ResolveOptions),
 ) -> Resolver {
@@ -34,7 +34,7 @@ pub fn build_resolver_with(
 }
 
 /// Resolver on a Windows in-memory tree; the working directory is `C:\app`.
-pub fn build_windows_resolver(
+pub(crate) fn build_windows_resolver(
     build: impl FnOnce(&mut MemoryFs),
     tune: impl FnOnce(&mut ResolveOptions),
 ) -> Resolver {
@@ -46,7 +46,7 @@ pub fn build_windows_resolver(
 }
 
 /// URL that an ES module resolution returns.
-pub fn esm_url(resolver: &Resolver, specifier: &str, parent: &str) -> String {
+pub(crate) fn esm_url(resolver: &Resolver, specifier: &str, parent: &str) -> String {
     resolver
         .esm_resolve(specifier, Some(parent))
         .expect("the specifier resolves")
@@ -55,7 +55,7 @@ pub fn esm_url(resolver: &Resolver, specifier: &str, parent: &str) -> String {
 }
 
 /// Error of an ES module resolution that must fail.
-pub fn esm_error(resolver: &Resolver, specifier: &str, parent: &str) -> ResolveError {
+pub(crate) fn esm_error(resolver: &Resolver, specifier: &str, parent: &str) -> ResolveError {
     resolver
         .esm_resolve(specifier, Some(parent))
         .expect_err("the specifier does not resolve")

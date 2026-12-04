@@ -26,10 +26,18 @@ pub(crate) enum CimType {
     /// `uint16`.
     Unsigned16,
     /// `uint32`.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     Unsigned32,
     /// `uint64`.
     Unsigned64,
     /// `boolean`.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     Boolean,
 }
 
@@ -67,6 +75,10 @@ pub(crate) fn unsigned64(name: &'static str, value: u64) -> Property {
 }
 
 /// A property of type `boolean`.
+#[allow(
+    dead_code,
+    reason = "kept for the platform backends and the next stages of this module"
+)]
 pub(crate) fn boolean(name: &'static str, value: bool) -> Property {
     (
         name,

@@ -156,6 +156,10 @@ fn functions_return_and_exit_translate() {
             "function Clean-Up($dir, [int]$keep = 7) { return $keep }",
             "define clean_up(dir: text, keep: int = 7) {\n    return @keep\n}",
         ),
+        (
+            "function Clean-Up { param([int]$keep = 7) return $keep }",
+            "define clean_up(keep: int = 7) {\n    return @keep\n}",
+        ),
         ("exit 3", "exit 3"),
         ("exit $LASTEXITCODE", "exit exit_code"),
     ]);

@@ -56,6 +56,7 @@ Nurt nie wie, co polecenie zmienia na zdalnym hoście, więc wywołanie jest prz
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | Nieodwracalne: Nurt nie wie, co polecenie zmienia na zdalnym hoście. |
+| External use | `system_program`: `ssh`; Przez ssh wiersz polecenia wykonuje powłoka zdalnego logowania, a przez WinRM cmd.exe. |
 
 ## Przykłady {#examples}
 

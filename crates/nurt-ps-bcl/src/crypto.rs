@@ -26,7 +26,7 @@ use md5::Md5;
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{DateTimeKind, PsArray, PsDateTime, Value, fold_case};
+use nurt_ps_runtime::value::{DateTimeKind, PsArray, PsDateTime, Value};
 use parking_lot::Mutex;
 use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha384, Sha512};
@@ -70,7 +70,8 @@ fn bytes_of<T: AsRef<[u8]>>(output: T) -> Vec<u8> {
 impl HashKind {
     /// The kind named like a .NET hash algorithm name (`SHA256`, `SHA-256`).
     pub(crate) fn from_name(name: &str) -> Option<HashKind> {
-        let folded: String = fold_case(name)
+        let folded: String = name
+            .to_ascii_lowercase()
             .chars()
             .filter(|c| *c != '-' && *c != '_')
             .collect();
@@ -1121,7 +1122,7 @@ impl TransformData {
                 state.pending = rest;
                 self.run_blocks(&mut state, 0)
             })
-        } else if state.pending.len() % BLOCK != 0 {
+        } else if !state.pending.len().is_multiple_of(BLOCK) {
             Err(crypto_error("Length of the data to decrypt is invalid."))
         } else {
             let mut out = self.run_blocks(&mut state, 0);

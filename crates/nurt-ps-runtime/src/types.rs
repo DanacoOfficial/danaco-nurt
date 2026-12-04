@@ -683,10 +683,10 @@ impl TypeRegistry {
     }
 
     fn lookup(&self, name: &str, arguments: &[TypeRef], namespaces: &[String]) -> Option<TypeRef> {
-        if arguments.is_empty() {
-            if let Some(found) = self.defined.read().get(&fold_case(name)) {
-                return Some(found.clone());
-            }
+        if arguments.is_empty()
+            && let Some(found) = self.defined.read().get(&fold_case(name))
+        {
+            return Some(found.clone());
         }
         let accelerated = self.accelerators.read().get(&fold_case(name)).cloned();
         let mut candidates: Vec<String> = Vec::new();
@@ -702,7 +702,8 @@ impl TypeRegistry {
         );
         let providers = self.providers.read();
         candidates.iter().find_map(|candidate| {
-            let full = if arguments.is_empty() {
+            // A name that already carries its arity (`List`1`) is used as is.
+            let full = if arguments.is_empty() || candidate.contains('`') {
                 candidate.clone()
             } else {
                 format!("{candidate}`{}", arguments.len())

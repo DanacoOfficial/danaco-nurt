@@ -132,6 +132,10 @@ impl Options {
     }
 
     /// Returns the names of the `shopt` options that are on.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn enabled_shopts(&self) -> Vec<String> {
         self.shopts.iter().cloned().collect()
     }

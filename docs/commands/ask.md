@@ -20,7 +20,7 @@ since: 0.1.6
 ## Synopsis
 
 ```text
-ask <prompt> [choices: <list<text>>] [default: <text>]
+ask <prompt> [name: value]...
 ```
 
 ## Description
@@ -41,7 +41,7 @@ of a free question is an empty text.
 `ask` needs a user at a terminal: the process runs in an interactive session
 (`nurt repl`, or a command line that runs from a terminal) and both its
 standard input and its standard output are terminals. A call without one, such
-as an agent, a script run from a pipe or a service, has nobody to ask, and
+as a calling program, a script run from a pipe or a service, has nobody to ask, and
 `ask` ends with `E_INTERACTIVE` before it reads anything. Its `fix` is the
 form that works without a terminal: the answer is a parameter of the script,
 declared with `params` and given on the command line (`nurt run script.nurt

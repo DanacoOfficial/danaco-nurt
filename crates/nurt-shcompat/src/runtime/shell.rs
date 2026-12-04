@@ -336,10 +336,10 @@ impl Shell {
         }
         for signal in sys::take_pending() {
             let command = self.traps.get(&TrapKey::Signal(signal)).cloned();
-            if let Some(command) = command {
-                if !command.is_empty() {
-                    self.run_trap_command(&command)?;
-                }
+            if let Some(command) = command
+                && !command.is_empty()
+            {
+                self.run_trap_command(&command)?;
             }
         }
         Ok(())

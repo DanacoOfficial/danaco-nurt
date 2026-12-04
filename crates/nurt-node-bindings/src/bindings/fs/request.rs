@@ -38,7 +38,7 @@ use crate::loop_api::{LoopCore, RequestId, WorkCompletion, WorkOutput};
 use crate::uv::UvException;
 
 /// State of the binding shared by its functions.
-pub struct FsState {
+pub(crate) struct FsState {
     /// The event loop.
     pub loop_core: Rc<dyn LoopCore>,
     /// The symbol `kUsePromises`.
@@ -57,7 +57,7 @@ pub struct FsState {
 
 /// Mode of a call.
 #[derive(Clone, Copy, Debug)]
-pub enum Mode {
+pub(crate) enum Mode {
     /// Inline, errors are thrown.
     Sync,
     /// The `FSReqCallback` that receives the result.
@@ -68,7 +68,7 @@ pub enum Mode {
 
 /// What the delivery of a reply needs besides the reply.
 #[derive(Clone, Debug, Default)]
-pub struct Post {
+pub(crate) struct Post {
     /// The stat arrays hold 64-bit integers.
     pub bigint: bool,
     /// A missing entry is not an error: the result is `undefined`.
@@ -80,18 +80,18 @@ pub struct Post {
 }
 
 /// Work of a call: runs inline or on a thread of the pool.
-pub type Job = Box<dyn FnOnce() -> OpResult<Reply> + Send + 'static>;
+pub(crate) type Job = Box<dyn FnOnce() -> OpResult<Reply> + Send + 'static>;
 
 /// State kept inside an `FSReqCallback` object: the identifier of its
 /// request while it is outstanding.
 #[derive(Default)]
-pub struct ReqState {
+pub(crate) struct ReqState {
     /// The request that was submitted for the object.
     pub request: Cell<Option<RequestId>>,
 }
 
 /// The mode that the argument `value` selects.
-pub fn mode_of(scope: &mut dyn Scope, state: &FsState, value: Value) -> Mode {
+pub(crate) fn mode_of(scope: &mut dyn Scope, state: &FsState, value: Value) -> Mode {
     match scope.kind(value) {
         ValueKind::Undefined | ValueKind::Null => Mode::Sync,
         ValueKind::Symbol => {
@@ -107,7 +107,7 @@ pub fn mode_of(scope: &mut dyn Scope, state: &FsState, value: Value) -> Mode {
 }
 
 /// The error object of a failure.
-pub fn error_value(scope: &mut dyn Scope, failure: &FsFailure) -> JsResult<Value> {
+pub(crate) fn error_value(scope: &mut dyn Scope, failure: &FsFailure) -> JsResult<Value> {
     let spec = failure.to_spec();
     scope.new_error(&spec)
 }
@@ -150,7 +150,7 @@ fn typed_from_bytes(
 }
 
 /// Copies `bytes` into the buffer `target` at `offset`.
-pub fn copy_into(scope: &mut dyn Scope, target: Value, offset: usize, bytes: &[u8]) {
+pub(crate) fn copy_into(scope: &mut dyn Scope, target: Value, offset: usize, bytes: &[u8]) {
     scope.with_bytes(target, &mut |slice: &mut [u8]| {
         if let Some(window) = slice.get_mut(offset..offset + bytes.len()) {
             window.copy_from_slice(bytes);
@@ -161,7 +161,7 @@ pub fn copy_into(scope: &mut dyn Scope, target: Value, offset: usize, bytes: &[u
 /// Turns a reply into the JavaScript value of the result. `own_arrays` is
 /// `true` in promise mode, where stat results are fresh arrays instead of the
 /// shared arrays of the binding.
-pub fn deliver(
+pub(crate) fn deliver(
     scope: &mut dyn Scope,
     state: &FsState,
     reply: Reply,
@@ -317,12 +317,12 @@ fn pending_work(job: Job) -> Box<dyn FnOnce() -> WorkOutput + Send> {
 }
 
 /// Builds the arguments of `job.ondone` from the outcome of the work.
-pub type JobFinish = fn(&mut dyn Scope, &FsState, OpResult<Reply>) -> JsResult<Vec<Value>>;
+pub(crate) type JobFinish = fn(&mut dyn Scope, &FsState, OpResult<Reply>) -> JsResult<Vec<Value>>;
 
 /// Runs the work of a job object (`ReadFileJob`, `WriteFileJob`,
 /// `CpDirJob`) on the thread pool and calls `this.ondone(...)` on the thread
 /// of the loop with the arguments that `finish` builds.
-pub fn spawn_job(
+pub(crate) fn spawn_job(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
     this: Value,
@@ -380,7 +380,7 @@ fn restore_post(scope: &mut dyn Scope, post: &Post, kept: &[(Persistent, usize)]
 }
 
 /// Runs a call in the mode that the argument `request_index` selects.
-pub fn run(
+pub(crate) fn run(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
     call: &CallInfo<'_>,
@@ -395,7 +395,7 @@ pub fn run(
 }
 
 /// Runs a call in the given mode.
-pub fn run_in_mode(
+pub(crate) fn run_in_mode(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
     mode: Mode,
@@ -426,11 +426,10 @@ pub fn run_in_mode(
                         return Ok(());
                     };
                     scope.persistent_delete(held);
-                    if let Ok(Some(data)) = scope.wrapped(request) {
-                        if let Ok(req_state) = data.downcast::<ReqState>() {
+                    if let Ok(Some(data)) = scope.wrapped(request)
+                        && let Ok(req_state) = data.downcast::<ReqState>() {
                             req_state.request.set(None);
                         }
-                    }
                     let callback = scope.get_named(request, "oncomplete")?;
                     if !scope.is_callable(callback) {
                         return Ok(());
@@ -461,11 +460,10 @@ pub fn run_in_mode(
                 },
             );
             let id = state.loop_core.submit_work(pending_work(job), completion);
-            if let Ok(Some(data)) = scope.wrapped(request) {
-                if let Ok(req_state) = data.downcast::<ReqState>() {
+            if let Ok(Some(data)) = scope.wrapped(request)
+                && let Ok(req_state) = data.downcast::<ReqState>() {
                     req_state.request.set(Some(id));
                 }
-            }
             Ok(scope.undefined())
         }
         Mode::Promise => {

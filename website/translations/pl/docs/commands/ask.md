@@ -13,7 +13,7 @@ since: 0.1.6
 ## Składnia {#synopsis}
 
 ```text
-ask <prompt> [choices: <list<text>>] [default: <text>]
+ask <prompt> [name: value]...
 ```
 
 ## Opis {#description}

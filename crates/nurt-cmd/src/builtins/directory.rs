@@ -65,10 +65,7 @@ fn change_directory(interpreter: &mut Interpreter, text: &str) -> bool {
 /// `cd`, `chdir`: prints or changes the current directory.
 pub(crate) fn cd(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -> Flow {
     let mut text = trim_blanks(invocation.arguments);
-    if let Some(rest) = text
-        .strip_prefix("/d")
-        .or_else(|| text.strip_prefix("/D"))
-    {
+    if let Some(rest) = text.strip_prefix("/d").or_else(|| text.strip_prefix("/D")) {
         text = trim_blanks(rest);
     }
     let text = unquote(text);

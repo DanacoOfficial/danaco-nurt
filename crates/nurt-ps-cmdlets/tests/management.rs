@@ -14,6 +14,22 @@
 //! language that reach the gateway (`-WhatIf` as a preview) and the objects
 //! with the properties of the .NET types.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
+#![allow(
+    unused_imports,
+    dead_code,
+    missing_docs,
+    clippy::result_large_err,
+    clippy::large_enum_variant,
+    clippy::approx_constant,
+    reason = "the tests of the PowerShell crates share fixtures and compare the full error record"
+)]
+
 use std::sync::Arc;
 
 use nurt_ps_cmdlets::providers::{ProviderKind, parse_path};

@@ -556,7 +556,9 @@ impl EncData {
             EncKind::Latin1 => bytes.iter().map(|b| char::from(*b)).collect(),
             EncKind::Utf16 { big } => {
                 let units: Vec<u16> = bytes
-                    .chunks_exact(2)
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
                     .map(|c| {
                         if big {
                             u16::from_be_bytes([c[0], c[1]])
@@ -572,7 +574,9 @@ impl EncData {
                 text
             }
             EncKind::Utf32 { big } => bytes
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .map(|c| {
                     let n = if big {
                         u32::from_be_bytes([c[0], c[1], c[2], c[3]])
@@ -590,7 +594,7 @@ impl EncData {
         match self.kind {
             EncKind::Utf8 => std::str::from_utf8(bytes).is_err(),
             EncKind::Ascii => bytes.iter().any(|b| *b >= 128),
-            EncKind::Other(e) => e.decode_without_bom_handling(bytes).2,
+            EncKind::Other(e) => e.decode_without_bom_handling(bytes).1,
             _ => false,
         }
     }
@@ -666,8 +670,8 @@ fn by_code_page(page: i64) -> Option<EncData> {
                 10000 => "macintosh",
                 _ => return None,
             };
-            encoding_rs::Encoding::for_label(label.as_bytes())
-                .map(|e| simple(EncKind::Other(e), false))
+            return encoding_rs::Encoding::for_label(label.as_bytes())
+                .map(|e| simple(EncKind::Other(e), false));
         }
     })
 }

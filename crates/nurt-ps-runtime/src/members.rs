@@ -105,14 +105,13 @@ impl MemberCollection {
     }
 
     fn name_of(item: &Value) -> Option<String> {
-        if let Value::Object(object) = item {
-            if let Some(PsMember::NoteProperty {
+        if let Value::Object(object) = item
+            && let Some(PsMember::NoteProperty {
                 value: Value::String(name),
                 ..
             }) = object.member("Name")
-            {
-                return Some(name.to_string());
-            }
+        {
+            return Some(name.to_string());
         }
         None
     }
@@ -291,10 +290,18 @@ impl NetInstance for PsObjectView {
 
     fn invoke_method(
         &self,
-        _name: &str,
-        _args: &[Value],
+        name: &str,
+        args: &[Value],
         _cx: &mut dyn CallContext,
     ) -> Result<Option<Value>, RuntimeError> {
+        // `$o.PSObject.Copy()`: a new object with the same members; the
+        // values themselves are shared, as in PowerShell.
+        if name.eq_ignore_ascii_case("copy") && args.is_empty() {
+            return Ok(Some(match &self.target {
+                Value::Object(object) => Value::Object(Arc::new(object.shallow_copy())),
+                other => other.clone(),
+            }));
+        }
         Ok(None)
     }
 }
@@ -396,10 +403,10 @@ impl Interp {
                 if let Some(member) = object.member(name) {
                     return Ok(Some(self.read_extended(object, &member)?));
                 }
-                if let Some(base) = object.base_value() {
-                    if let Some(found) = self.try_get_member(&base, name)? {
-                        return Ok(Some(found));
-                    }
+                if let Some(base) = object.base_value()
+                    && let Some(found) = self.try_get_member(&base, name)?
+                {
+                    return Ok(Some(found));
                 }
             }
             Value::Hashtable(table) => {
@@ -445,10 +452,10 @@ impl Interp {
                 Value::Object(object) => object.base_value(),
                 other => Some(other.clone()),
             };
-            if let Some(scalar) = scalar {
-                if let Some(found) = ty.get_instance_property(&scalar, name, self)? {
-                    return Ok(Some(found));
-                }
+            if let Some(scalar) = scalar
+                && let Some(found) = ty.get_instance_property(&scalar, name, self)?
+            {
+                return Ok(Some(found));
             }
         }
         let enumerable: Option<Vec<Value>> = match target {
@@ -459,41 +466,38 @@ impl Interp {
             }
             _ => None,
         };
-        match enumerable {
-            Some(items) => {
-                if lower == "count" || lower == "length" {
-                    return Ok(Some(Value::Int32(items.len() as i32)));
-                }
-                let mut results = Vec::new();
-                for item in items {
-                    if item.is_null() {
-                        continue;
-                    }
-                    if let Some(found) = self.try_get_member(&item, name)? {
-                        results.push(found);
-                    }
-                }
-                return Ok(match results.len() {
-                    0 => None,
-                    1 => results.pop(),
-                    _ => Some(Value::array(results)),
-                });
+        if let Some(items) = enumerable {
+            if lower == "count" || lower == "length" {
+                return Ok(Some(Value::Int32(items.len() as i32)));
             }
-            _ => {}
+            let mut results = Vec::new();
+            for item in items {
+                if item.is_null() {
+                    continue;
+                }
+                if let Some(found) = self.try_get_member(&item, name)? {
+                    results.push(found);
+                }
+            }
+            return Ok(match results.len() {
+                0 => None,
+                1 => results.pop(),
+                _ => Some(Value::array(results)),
+            });
         }
-        if lower == "count" || lower == "length" {
-            if !matches!(target, Value::Instance(_)) || target.type_name().is_some() {
-                let enumerated = match target {
-                    Value::Instance(instance) => {
-                        let instance = instance.clone();
-                        instance.enumerate(self)
-                    }
-                    _ => None,
-                };
-                return Ok(Some(Value::Int32(
-                    enumerated.map_or(1, |items| items.len() as i32),
-                )));
-            }
+        if (lower == "count" || lower == "length")
+            && (!matches!(target, Value::Instance(_)) || target.type_name().is_some())
+        {
+            let enumerated = match target {
+                Value::Instance(instance) => {
+                    let instance = instance.clone();
+                    instance.enumerate(self)
+                }
+                _ => None,
+            };
+            return Ok(Some(Value::Int32(
+                enumerated.map_or(1, |items| items.len() as i32),
+            )));
         }
         Ok(None)
     }
@@ -552,19 +556,19 @@ impl Interp {
                 if instance.set_property(name, value.clone(), self)? {
                     return Ok(());
                 }
-                if let Some(ty) = self.type_of(target) {
-                    if ty.set_instance_property(target, name, value, self)? {
-                        return Ok(());
-                    }
+                if let Some(ty) = self.type_of(target)
+                    && ty.set_instance_property(target, name, value, self)?
+                {
+                    return Ok(());
                 }
                 return Err(property_not_found(name, true));
             }
             _ => {}
         }
-        if let Some(ty) = self.type_of(target) {
-            if ty.set_instance_property(target, name, value, self)? {
-                return Ok(());
-            }
+        if let Some(ty) = self.type_of(target)
+            && ty.set_instance_property(target, name, value, self)?
+        {
+            return Ok(());
         }
         Err(property_not_found(name, true))
     }
@@ -574,16 +578,15 @@ impl Interp {
         if let Some(found) = ty.get_static(name, self)? {
             return Ok(found);
         }
-        if let Some(values) = ty.enum_values() {
-            if let Some((_, number)) = values
+        if let Some(values) = ty.enum_values()
+            && let Some((_, number)) = values
                 .iter()
                 .find(|(entry, _)| entry.eq_ignore_ascii_case(name))
-            {
-                return Ok(Value::Enum(crate::value::EnumValue {
-                    enum_type: ty.clone(),
-                    value: *number,
-                }));
-            }
+        {
+            return Ok(Value::Enum(crate::value::EnumValue {
+                enum_type: ty.clone(),
+                value: *number,
+            }));
         }
         if self.strict_version() >= 1 {
             return Err(Flow::from(
@@ -718,13 +721,13 @@ impl Interp {
                 Ok(Value::array(matched[start..].to_vec()))
             }
             "split" => {
-                if let Some(count) = limit {
-                    if matched.len() > count {
-                        let extra = matched.split_off(count);
-                        let mut combined = extra;
-                        combined.extend(rest);
-                        rest = combined;
-                    }
+                if let Some(count) = limit
+                    && matched.len() > count
+                {
+                    let extra = matched.split_off(count);
+                    let mut combined = extra;
+                    combined.extend(rest);
+                    rest = combined;
                 }
                 Ok(Value::array(vec![
                     Value::array(matched),
@@ -815,16 +818,16 @@ impl Interp {
                 return Ok(found);
             }
         }
-        if let Value::Hashtable(table) = target {
-            if let Some(Value::ScriptBlock(block)) = table.get(&Value::from(name)) {
-                let output = self.invoke_script_block_values(&block, None, args)?;
-                return Ok(crate::eval::value_of_output(output));
-            }
+        if let Value::Hashtable(table) = target
+            && let Some(Value::ScriptBlock(block)) = table.get(&Value::from(name))
+        {
+            let output = self.invoke_script_block_values(&block, None, args)?;
+            return Ok(crate::eval::value_of_output(output));
         }
-        if let Some(ty) = self.type_of(target) {
-            if let Some(found) = ty.invoke_instance_method(target, name, &args, self)? {
-                return Ok(found);
-            }
+        if let Some(ty) = self.type_of(target)
+            && let Some(found) = ty.invoke_instance_method(target, name, &args, self)?
+        {
+            return Ok(found);
         }
         match lower.as_str() {
             "foreach" => return self.intrinsic_foreach(target, &args),
@@ -916,14 +919,14 @@ impl Interp {
                 if let Some(found) = table.get(index) {
                     return Ok(found);
                 }
-                if table.is_ordered() {
-                    if let Some(position) = self.index_position(index) {
-                        let entries = table.entries();
-                        if let Some((_, value)) =
-                            usize::try_from(position).ok().and_then(|i| entries.get(i))
-                        {
-                            return Ok(value.clone());
-                        }
+                if table.is_ordered()
+                    && let Some(position) = self.index_position(index)
+                {
+                    let entries = table.entries();
+                    if let Some((_, value)) =
+                        usize::try_from(position).ok().and_then(|i| entries.get(i))
+                    {
+                        return Ok(value.clone());
                     }
                 }
                 Ok(Value::Null)
@@ -1068,17 +1071,17 @@ impl Interp {
                 Ok(())
             }
             Value::Hashtable(table) => {
-                if table.is_ordered() && !table.contains_key(index) {
-                    if let (Some(position), true) =
+                if table.is_ordered()
+                    && !table.contains_key(index)
+                    && let (Some(position), true) =
                         (self.index_position(index), matches!(index, Value::Int32(_)))
+                {
+                    let entries = table.entries();
+                    if let Some((key, _)) =
+                        usize::try_from(position).ok().and_then(|i| entries.get(i))
                     {
-                        let entries = table.entries();
-                        if let Some((key, _)) =
-                            usize::try_from(position).ok().and_then(|i| entries.get(i))
-                        {
-                            table.insert(key.clone(), value);
-                            return Ok(());
-                        }
+                        table.insert(key.clone(), value);
+                        return Ok(());
                     }
                 }
                 if index.is_null() {

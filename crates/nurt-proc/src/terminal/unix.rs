@@ -478,6 +478,10 @@ impl Pump {
         self.sink.finish(OutputStream::Stdout).ok();
     }
 
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn pump(&mut self, master: RawFd) {
         let mut screen = ModeTracker::default();
         let mut raw: Option<RawMode> = None;
@@ -550,8 +554,7 @@ impl Pump {
                 match count {
                     0 => user_open = false,
                     count if count > 0 => {
-                        pending.extend_from_slice(&buffer[..count.cast_unsigned()]);
-                        flush_pending(master, &mut pending);
+                        forward_keys(master, &buffer[..count.cast_unsigned()], &mut pending);
                     }
                     _ => {
                         if !matches!(
@@ -633,6 +636,53 @@ impl Pump {
 }
 
 /// Writes as much of `pending` to the program as it accepts now.
+/// Moves the keys of the user to the program.
+///
+/// The suspend key of a terminal that makes signals (`ISIG`) stops the
+/// foreground group of the program with `SIGSTOP`: the program leads a
+/// session of its own, its group is orphaned, and the kernel drops the
+/// `SIGTSTP` that the line discipline would send to such a group.
+fn forward_keys(master: RawFd, keys: &[u8], pending: &mut Vec<u8>) {
+    let suspend = suspend_key(master);
+    for &key in keys {
+        if Some(key) == suspend {
+            flush_pending(master, pending);
+            stop_foreground(master);
+        } else {
+            pending.push(key);
+        }
+    }
+    flush_pending(master, pending);
+}
+
+/// The suspend key of the pseudoterminal while it makes signals.
+fn suspend_key(master: RawFd) -> Option<u8> {
+    let mut termios = MaybeUninit::<libc::termios>::uninit();
+    // SAFETY: `termios` is writable; `tcgetattr` fills it when it succeeds.
+    if unsafe { libc::tcgetattr(master, termios.as_mut_ptr()) } != 0 {
+        return None;
+    }
+    // SAFETY: `tcgetattr` succeeded, so the structure is initialized.
+    let termios = unsafe { termios.assume_init() };
+    if termios.c_lflag & libc::ISIG == 0 {
+        return None;
+    }
+    let key = termios.c_cc[libc::VSUSP];
+    // 0 on Linux and 0xff on macOS mean that the key is disabled.
+    (key != 0 && key != 0xff).then_some(key)
+}
+
+/// Stops the foreground process group of the pseudoterminal.
+fn stop_foreground(master: RawFd) {
+    // SAFETY: `tcgetpgrp` only reads the foreground group of the terminal.
+    let group = unsafe { libc::tcgetpgrp(master) };
+    if group > 0 {
+        // SAFETY: the signal goes to the group of the program on this
+        // terminal, which this process started.
+        unsafe { libc::kill(-group, libc::SIGSTOP) };
+    }
+}
+
 fn flush_pending(master: RawFd, pending: &mut Vec<u8>) {
     while !pending.is_empty() {
         // SAFETY: `pending` is valid for reading `pending.len()` bytes.

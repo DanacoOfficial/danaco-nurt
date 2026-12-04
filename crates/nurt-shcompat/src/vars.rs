@@ -60,6 +60,10 @@ impl Value {
     }
 
     /// Returns the number of elements.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn len(&self) -> usize {
         match self {
             Self::Scalar(_) => 1,
@@ -69,6 +73,10 @@ impl Value {
     }
 
     /// Returns whether the value is an array.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) const fn is_array(&self) -> bool {
         !matches!(self, Self::Scalar(_))
     }
@@ -200,6 +208,10 @@ impl Variables {
     }
 
     /// Returns the number of function scopes.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn scope_depth(&self) -> usize {
         self.scopes.len()
     }
@@ -342,6 +354,10 @@ impl Variables {
     /// # Errors
     ///
     /// Returns the message `NAME: readonly variable` when the variable is read-only.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn append_scalar(&mut self, name: &str, text: &str) -> Result<(), String> {
         let mut current = self.get_scalar(name).unwrap_or_default();
         current.push_str(text);

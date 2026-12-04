@@ -97,7 +97,11 @@ W systemie Linux polecenia dla parametrów jądra, montowań, modułów jądra, 
 | `clock.set` | `clock_settime(2)` | `date` |
 | `power.restart`, `power.shutdown`, `power.cancel` | `org.freedesktop.login1` na magistrali systemowej | `shutdown` |
 
+## Powrót do programu {#fallback-to-the-program}
+
 Interfejs jest wykrywany przy starcie operacji. System bez niego (brak `/proc/sys`, brak magistrali systemowej, jądro bez `fsopen(2)`) nie jest błędem: polecenie uruchamia program, a raport zawiera notę `native_fallback` ze szczegółem `fallback: program` i przyczyną. Moduł wymieniony w konfiguracji `modprobe`, montowanie wymagające programu pomocniczego montowania (`mount.nfs`, `mount.cifs`, `mount.fuse`), urządzenia pętlowego, opcji propagacji albo wykrycia typu systemu plików zawsze trafiają do programu, ponieważ tę konfigurację stosuje tylko program. Odmowa samego interfejsu (brak uprawnień, wartość, której jądro nie przyjmuje) kończy polecenie tak, jak odmowa programu, błędem `E_PERMISSION` lub `E_PRIVILEGE`; program nie jest próbowany po raz drugi. Dziennik, `undo` i `preview: true` działają jak dotąd: zapisane stany i operacje odwrotne nie zależą od sposobu wykonania zmiany.
+
+## Programy, które pozostają {#programs-that-stay}
 
 Konta, grupy, partycje, systemy plików, zapora i menedżery pakietów pozostają przy programach systemu (`useradd`, `usermod`, `userdel`, `groupadd`, `groupdel`, `gpasswd`, `chpasswd`, `parted`, `mkfs.*`, `nft`, `ufw`, `firewall-cmd`, `apt-get`, `dnf`, `pacman`, `zypper`). Konta i grupy nie są edytowane bezpośrednio w `/etc/passwd`, `/etc/shadow` i `/etc/group`, ponieważ programy stosują także `login.defs`, zakresy identyfikatorów, pliki `/etc/subuid` i `/etc/subgid`, skrzynkę pocztową i pamięć podręczną `nscd` lub `sssd` oraz zakładają blokady (`lckpwdf`, `/etc/passwd.lock`), które respektuje każde inne narzędzie systemu; druga implementacja tego zachowania rozchodziłaby się z programami. Program, który nie jest zainstalowany, kończy polecenie błędem `E_EXTERNAL_MISSING`, a `fix` wskazuje sposób instalacji: `package.install "passwd" manager: apt` w Debianie i Ubuntu, pakiet odpowiedniego menedżera w Fedorze, Arch i openSUSE oraz wiersz polecenia `apk` w Alpine.
 

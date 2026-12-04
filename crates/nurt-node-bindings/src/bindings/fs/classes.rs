@@ -65,13 +65,11 @@ fn register_request_class(
     });
     let loop_core = state.loop_core.clone();
     let cancel = native_fn(move |scope, call| {
-        if let Some(data) = scope.wrapped(call.this)? {
-            if let Ok(request) = data.downcast::<ReqState>() {
-                if let Some(id) = request.request.take() {
+        if let Some(data) = scope.wrapped(call.this)?
+            && let Ok(request) = data.downcast::<ReqState>()
+                && let Some(id) = request.request.take() {
                     loop_core.cancel_request(id);
                 }
-            }
-        }
         Ok(scope.undefined())
     });
     let class = scope.new_class(

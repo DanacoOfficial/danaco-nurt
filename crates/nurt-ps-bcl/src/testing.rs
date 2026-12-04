@@ -423,7 +423,7 @@ impl CallContext for TestContext {
             Value::Bool(b) | Value::Switch(b) => *b,
             Value::String(s) => !s.is_empty(),
             Value::Array(a) => !a.is_empty(),
-            other => self.number(other).map_or(true, |n| n != 0.0),
+            other => self.number(other) != Some(0.0),
         }
     }
 

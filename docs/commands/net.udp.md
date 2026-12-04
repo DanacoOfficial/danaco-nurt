@@ -51,8 +51,8 @@ external effect, listed among the irreversible effects.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `host` | `text` | none | Host name or address to send to; with listen, the local address to bind (127.0.0.1 when absent). |
 | `port` | `int` | required | UDP port, from 1 to 65535; with listen, 0 binds any free port. |
+| `host` | `text` | none | Host name or address to send to; with listen, the local address to bind (127.0.0.1 when absent). |
 | `send` | `text \| path` | none | Bytes of the datagram: text, or the content of a file. |
 | `listen` | `bool` | `false` | Wait for one datagram and answer its sender with send, instead of sending first. |
 | `receive` | `enum(all\|line\|none)` | `all` | Whether a reply datagram is read: all and line read one datagram, none reads nothing. |

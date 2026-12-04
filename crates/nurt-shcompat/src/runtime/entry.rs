@@ -217,24 +217,24 @@ pub(crate) fn run_request(request: &Request) -> i32 {
     sys::raise_stack_limit(STACK_BYTES);
     let _ = sys::set_signal(libc::SIGPIPE, Disposition::Default);
     let shell_name = request.dialect.as_str();
-    if let Some(directory) = &request.cwd {
-        if let Err(error) = std::env::set_current_dir(directory) {
-            write_stderr(&format!(
-                "{shell_name}: {}: {}\n",
-                directory.display(),
-                os_message(&error)
-            ));
-            return 1;
-        }
+    if let Some(directory) = &request.cwd
+        && let Err(error) = std::env::set_current_dir(directory)
+    {
+        write_stderr(&format!(
+            "{shell_name}: {}: {}\n",
+            directory.display(),
+            os_message(&error)
+        ));
+        return 1;
     }
     if let Some(bytes) = &request.stdin {
         feed_standard_input(bytes);
     }
     let mut arg0 = request.arg0.clone();
-    if let Source::Script(path) = &request.source {
-        if arg0.is_empty() {
-            arg0 = path.to_string_lossy().into_owned();
-        }
+    if let Source::Script(path) = &request.source
+        && arg0.is_empty()
+    {
+        arg0 = path.to_string_lossy().into_owned();
     }
     if arg0.is_empty() {
         arg0 = shell_name.to_owned();

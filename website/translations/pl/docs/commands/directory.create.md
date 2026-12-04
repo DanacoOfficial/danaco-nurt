@@ -106,7 +106,7 @@ directory.create kind: unit name: "Sales" container: "OU=Staff,DC=corp,DC=exampl
 Podgląd utworzenia: katalog jest odczytywany, a nic nie jest zapisywane.
 
 ```nurt example
-directory.create kind: user name: "carol" preview
+directory.create kind: user name: "carol" preview: true
 ```
 
 ## Błędy {#errors}

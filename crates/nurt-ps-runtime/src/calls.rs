@@ -146,10 +146,11 @@ impl Interp {
                 "The alias '{name}' refers to itself."
             ))));
         }
-        if name.contains('\\') && !is_path_like(name) {
-            if let Some(cmdlet) = self.shared.commands.get(name) {
-                return Ok(Resolved::Cmdlet(cmdlet));
-            }
+        if name.contains('\\')
+            && !is_path_like(name)
+            && let Some(cmdlet) = self.shared.commands.get(name)
+        {
+            return Ok(Resolved::Cmdlet(cmdlet));
         }
         if is_path_like(name) {
             let resolved = self.resolve_fs_path(name);
@@ -260,29 +261,31 @@ impl Interp {
             }
         }
         let literal = !pattern.contains('*') && !pattern.contains('?');
-        if literal && wants(CommandKind::ExternalScript) {
-            if let Some(path) = self.find_in_path(pattern, true) {
-                found.push(CommandSummary {
-                    name: format!("{pattern}.ps1"),
-                    kind: CommandKind::ExternalScript,
-                    module: String::new(),
-                    definition: path.to_string_lossy().into_owned(),
-                    path: Some(path),
-                });
-            }
+        if literal
+            && wants(CommandKind::ExternalScript)
+            && let Some(path) = self.find_in_path(pattern, true)
+        {
+            found.push(CommandSummary {
+                name: format!("{pattern}.ps1"),
+                kind: CommandKind::ExternalScript,
+                module: String::new(),
+                definition: path.to_string_lossy().into_owned(),
+                path: Some(path),
+            });
         }
-        if literal && wants(CommandKind::Application) {
-            if let Some(path) = self.find_in_path(pattern, false) {
-                found.push(CommandSummary {
-                    name: path
-                        .file_name()
-                        .map_or_else(|| pattern.to_owned(), |n| n.to_string_lossy().into_owned()),
-                    kind: CommandKind::Application,
-                    module: String::new(),
-                    definition: path.to_string_lossy().into_owned(),
-                    path: Some(path),
-                });
-            }
+        if literal
+            && wants(CommandKind::Application)
+            && let Some(path) = self.find_in_path(pattern, false)
+        {
+            found.push(CommandSummary {
+                name: path
+                    .file_name()
+                    .map_or_else(|| pattern.to_owned(), |n| n.to_string_lossy().into_owned()),
+                kind: CommandKind::Application,
+                module: String::new(),
+                definition: path.to_string_lossy().into_owned(),
+                path: Some(path),
+            });
         }
         found
     }
@@ -312,24 +315,25 @@ impl Interp {
                     });
                 }
                 CommandElementAst::Expression(expression) => {
-                    if let ExpressionAst::StringConstant(constant) = expression {
-                        if constant.value == "--%" && !verbatim {
-                            verbatim = true;
-                            args.push(Arg::Value(Value::from("--%")));
-                            continue;
-                        }
+                    if let ExpressionAst::StringConstant(constant) = expression
+                        && constant.value == "--%"
+                        && !verbatim
+                    {
+                        verbatim = true;
+                        args.push(Arg::Value(Value::from("--%")));
+                        continue;
                     }
                     if verbatim {
                         let value = self.eval_expr(expression)?;
                         args.push(Arg::Value(Value::from(self.text_of(&value))));
                         continue;
                     }
-                    if let ExpressionAst::Variable(variable) = expression {
-                        if variable.splatted {
-                            let value = self.eval_expr(expression)?;
-                            self.splat_into(&mut args, value);
-                            continue;
-                        }
+                    if let ExpressionAst::Variable(variable) = expression
+                        && variable.splatted
+                    {
+                        let value = self.eval_expr(expression)?;
+                        self.splat_into(&mut args, value);
+                        continue;
                     }
                     let value = self.eval_expr(expression)?;
                     if matches!(value, Value::AutomationNull) {
@@ -430,7 +434,10 @@ impl Interp {
     }
 
     /// Builds the stage that runs the command `name`.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the call passes every part of the request as its own argument"
+    )]
     pub(crate) fn stage_for_name(
         &mut self,
         name: &str,
@@ -465,6 +472,7 @@ impl Interp {
                     file: Some(path.clone()),
                     session_state: Some(self.frame().state),
                     is_filter: false,
+                    captured: None,
                 });
                 let mut stage = self.block_stage(
                     &path.to_string_lossy(),
@@ -665,6 +673,7 @@ impl Interp {
             file: None,
             session_state: Some(self.frame().state),
             is_filter: false,
+            captured: None,
         });
         let mut sink = Collect::default();
         self.run_block_simple(&block, None, None, Vec::new(), false, &mut sink)?;
@@ -962,7 +971,7 @@ impl Sink for RouteSink<'_> {
                 let merging = ip
                     .redirects
                     .get(self.position)
-                    .is_some_and(|frame| frame.routes.iter().any(|route| *route == Route::Success));
+                    .is_some_and(|frame| frame.routes.contains(&Route::Success));
                 if merging {
                     if let Some(frame) = ip.redirects.get_mut(self.position) {
                         frame.merged.push(value);
@@ -981,10 +990,10 @@ impl RedirectStage {
         if self.frame.is_none() {
             ip.push_redirections(&self.redirections)?;
             self.frame = ip.redirects.pop();
-            if let Some(frame) = &self.frame {
-                if matches!(frame.routes[1], Route::File(_)) {
-                    self.inner.set_raw_output(true);
-                }
+            if let Some(frame) = &self.frame
+                && matches!(frame.routes[1], Route::File(_))
+            {
+                self.inner.set_raw_output(true);
             }
         }
         if let Some(frame) = self.frame.take() {
@@ -1003,10 +1012,8 @@ impl RedirectStage {
         for value in merged {
             out.emit(ip, value)?;
         }
-        if finish {
-            if let Some(frame) = self.frame.take() {
-                ip.write_redirect_files(&frame)?;
-            }
+        if finish && let Some(frame) = self.frame.take() {
+            ip.write_redirect_files(&frame)?;
         }
         Ok(())
     }
@@ -1311,11 +1318,28 @@ impl Interp {
         } else {
             None
         };
+        let scope = Scope::new(false);
+        if let Some(captured) = &block.captured {
+            let mut data = scope.data.write();
+            for (variable, value) in captured.iter() {
+                data.vars.insert(
+                    fold_case(variable),
+                    crate::interp::Variable {
+                        name: variable.clone(),
+                        cell: crate::value::new_cell(value.clone()),
+                        options: crate::interp::VarOptions::default(),
+                        constraint: None,
+                        validators: Vec::new(),
+                        description: None,
+                    },
+                );
+            }
+        }
         Ok(BlockStage {
             block: block.clone(),
             meta,
             binding,
-            scope: Scope::new(false),
+            scope,
             frame,
             dot_source,
             buffered: Vec::new(),

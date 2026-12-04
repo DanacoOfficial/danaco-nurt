@@ -1727,7 +1727,7 @@ impl<'a> Session<'a> {
     fn wait(&mut self, argument: &str, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<()> {
         let argument = argument.strip_prefix('%').unwrap_or(argument);
         if argument.is_empty() {
-            let jobs: Vec<Job> = self.jobs.drain(..).collect();
+            let jobs: Vec<Job> = std::mem::take(&mut self.jobs);
             for job in jobs {
                 self.finish(&job.handle, out)?;
             }

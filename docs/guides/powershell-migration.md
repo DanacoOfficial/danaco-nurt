@@ -69,6 +69,8 @@ External programs connected with `|`, their error stream and their output files 
 | `New-Object Net.Sockets.TcpClient("h", 80)` | `net.tcp "h" 80 receive: none`; `UdpClient` is `net.udp` |
 | `$(a)` | `run ["a"] \|> lines` |
 
+## Forms that the translator writes
+
 The translator writes these forms for a program (`& a`, `a.exe`). After records, `Tee-Object` and the redirections of the other streams (`3>` to `6>`) have no form and are refused. The TcpClient is not kept as an object: the translation is one exchange, and the text to send is given with `send:`.
 
 The files of a redirection are changes of the run: `undo` restores their previous content.
@@ -78,6 +80,8 @@ The files of a redirection are changes of the run: `undo` restores their previou
 A registry path such as `HKLM:\Software\X` becomes the path `"registry:/HKLM/Software/X"` and works in `list`, `read` and `write`. `Get-Service`, `Start-Service` and `Stop-Service` become `services name: "N"` followed by `|> start` or `|> stop`. `Get-Process` and `Stop-Process` become `processes` and `|> stop`.
 
 `Wait-Process -Name N` has no command of its own; the error gives the loop that does the same: `while (processes name: "N" |> count) > 0 limit: 1h { sleep 1s }` (for `-Id`, `processes pid: N`). `ForEach-Object -Parallel { … } -ThrottleLimit N` is `each (RECORDS) as item { … } parallel: N`; the block must be written by hand, and the error names the form.
+
+## Control of processes
 
 `Suspend-Process` and `Resume-Process` become `processes pid: N |> suspend` and `|> resume`. `Start-Process -Priority Idle` becomes `run [...] priority: low`: `Idle` and `BelowNormal` are `low`, `AboveNormal`, `High` and `RealTime` are `high`. The assignment `$p.PriorityClass = 'Idle'` of a process that already runs becomes `@p |> renice low`, where `p` is the result `$p = Get-Process ...` was translated to; the class names map as for `Start-Process`. `Get-Process -Name N | Stop-Process` becomes `processes name: "N" |> stop`, and `-Force` adds `signal: kill`. `[Environment]::Exit(N)` becomes `exit N`, which ends the program with the code N after the cleanups of `on_exit`; `exec` replaces the process by a program. A signal has no meaning on Windows, and `signal` maps the names that have an equivalent: `int` to `CTRL_C_EVENT`, `quit` and `break` to `CTRL_BREAK_EVENT`, `term`, `hup` and `kill` to `TerminateProcess`, `stop` and `cont` to the suspension and the resumption of the threads; `signals` lists them, and any other signal fails with `E_OS_ONLY` and the fix `signals`. Limits of a process on Windows are the limits of a job object: `run` takes `max_processes`, `max_cpu` and `max_memory`, and `limits` reads them.
 
@@ -101,6 +105,8 @@ A scheduled task is a schedule of Nurt (the commands of `schedule`). `Start-Sche
 
 A script translates statement by statement. The cmdlets of a statement are translated by the corrections, and the control statements around them (`if`, `foreach`, `for`, `while`, `do`, `switch`, `try`, `trap`, `function`, `return`, `exit`, dot sourcing and `Import-Module`) by the rules of this section, so `nurt migrate` needs no `run ["pwsh", …]` for them. A condition is translated from its text: variables, numbers with `KB`, `MB` and `GB`, strings, `Test-Path`, `$LASTEXITCODE`, `$?` and the operators `-eq -ne -gt -ge -lt -le -and -or -not -match -notmatch -in`; a member (`$x.Length`), a method and a command other than `Test-Path` in a condition have no translation, and the error names the part. `for` is translated for whole numbers (`for ($i = 1; $i -le 10; $i += 2)`). In a `catch`, `$_` and `$_.Exception.Message` are the variable `e` and `e.message`. Each construct is one journal entry and all or nothing, which `try`/`catch` and `$ErrorActionPreference = "Stop"` do not give.
 
+## Conditions and loops
+
 | PowerShell | Nurt |
 |---|---|
 | `if (…) { … } elseif (…) { … } else { … }` | `when … { … } otherwise when … { … } otherwise { … }` |
@@ -110,11 +116,21 @@ A script translates statement by statement. The cmdlets of a statement are trans
 | `do { … } until (…)` | `repeat until: … every: 5s limit: 2m { … }` |
 | `break`, `continue` | `break`, `continue` inside a loop |
 | `A; B; C` with changes that must stand or fall together | `steps { A  B  C }` |
+
+## Errors, cleanups and exit codes
+
+| PowerShell | Nurt |
+|---|---|
 | `try { A } catch { B } finally { C }`, `$_.Exception.Message` | `try { A } on_error as e { B } finally { C }`; `e.message`, `e.code` |
 | `trap { … }`, a `finally` that removes a lock file | `on_exit { … }`, `on_signal interrupt { … }` at the top of the program |
 | `A; if ($?) { B }`, `A; if (-not $?) { B }` | `A && B`, `A \|\| B` |
 | `return $x` in a function | `return @x`; the function declares its result type with `define F(…): int { … }` |
 | `exit 3` | `exit 3` |
+
+## Libraries, counted loops and `with` blocks
+
+| PowerShell | Nurt |
+|---|---|
 | `. .\lib.ps1`, `Import-Module .\lib.psm1` | `import "/srv/lib/lib.nurt"`; the library is the file with the extension `.nurt` that `nurt migrate` writes |
 | `Invoke-Expression 'Remove-Item C:\a -Recurse'` | the translation of the text: `remove "C:/a"`; a text built at run time is rejected, and a text of the language is run by `eval` |
 | `for ($i = 1; $i -le 10; $i += 2) { … }`, `1..10 \| ForEach-Object { … }` | `each 1..10 as i step: 2 { … }` |
@@ -137,6 +153,11 @@ A script translates statement by statement. The cmdlets of a statement are trans
 | `$s -replace 're', 'x'` | `regex_replace(@s, /re/i, "x")` |
 | `$s -split ','`, `$l -join '-'` | `split(@s, ",")`, `join(@l, "-")` |
 | `-like '*.txt'`, `-notlike` | `~ /^.*\.txt$/i`, `!~ …` (the wildcard pattern becomes an anchored pattern that ignores case) |
+
+## Text, numbers and methods
+
+| PowerShell | Nurt |
+|---|---|
 | `$i += 2`, `-=`, `*=`, `/=`, `%=` | `let i = evaluate @i + 2` and the other operators; `%=` is `mod(@i, …)` |
 | `-split $text` | `split(trim(@text), /\s+/)` |
 | `$s.Length`, `.ToUpper()`, `.ToLower()`, `.Trim()` | `len(@s)`, `upper(@s)`, `lower(@s)`, `trim(@s)` |
@@ -146,6 +167,8 @@ A script translates statement by statement. The cmdlets of a statement are trans
 | `[math]::Pow`, `Abs`, `Min`, `Max`, `Round` | `pow`, `abs`, `min`, `max`, `round` |
 | `[string]::Join(sep, list)`, `[regex]::Escape(x)` | `join(list, sep)`, `regex_escape(x)` |
 | `1..10` | `1..10` |
+
+## Environment variables and other values
 
 `$env:X = 'v'` is `session env: {"X": "v"}`: the session keeps the variable, and every later `run` of the session gets it. `$env:X = $null` and `Remove-Item Env:X` give `null` and remove it. Persistent variables of the account or of the machine (`setx`, `[Environment]::SetEnvironmentVariable`) are not translated; on Windows they are written with `write "registry:/HKCU/Environment/X"`.
 
@@ -253,6 +276,8 @@ The statements of a profile (`$PROFILE`) that configure PowerShell have a word o
 
 Nurt contains an interpreter of the PowerShell 7.5 language. It runs `.ps1` scripts, modules and `pwsh` command lines without PowerShell and without .NET, on Linux, macOS and Windows (x86_64 and aarch64). PowerShell can be uninstalled after Nurt is installed. The interpreter starts when the executable is called under the name `pwsh`, `powershell` or `pwsh-preview`, when it is called as `nurt pwsh`, or when the variable `NURT_PERSONALITY` is `pwsh`. The installation creates the name `pwsh` next to `nurt` and associates `.ps1` files on Windows. The name `powershell` behaves as PowerShell 7.5, not as Windows PowerShell 5.1. A line given to `nurt -c` is still translated to a Nurt program; a line given to `pwsh -Command` runs in the interpreter.
 
+## Calls of `pwsh`
+
 | Call | Effect |
 |---|---|
 | `pwsh -File script.ps1 -Name x -Count 3` | runs the script; the arguments are bound to its `param()` block |
@@ -267,7 +292,7 @@ Nurt contains an interpreter of the PowerShell 7.5 language. It runs `.ps1` scri
 
 The exit code is 0 on success, 1 after a terminating error or when the last statement of `-Command` sets `$?` to `$false`, N after `exit N`, and 64 for an invalid command line.
 
-### What the interpreter covers
+## What the interpreter covers
 
 | Area | Coverage |
 |---|---|
@@ -281,9 +306,11 @@ The exit code is 0 on success, 1 after a terminating error or when the last stat
 | jobs | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
 | remote execution | `Invoke-Command -ComputerName`, `New-PSSession` and `Enter-PSSession` through the native remote commands of Nurt over SSH |
 
+## The journal of a script
+
 File, process and service cmdlets run through the Nurt engine. Every change of a script is recorded in the operation journal, so `nurt undo` restores, for example, a file removed by `pwsh -Command "Remove-Item /tmp/x.txt"`, and `-WhatIf` computes the effect with `preview` without changing anything.
 
-### Limits
+## Limits
 
 | Situation | Result |
 |---|---|
@@ -296,7 +323,7 @@ File, process and service cmdlets run through the Nurt engine. Every change of a
 | an administration cmdlet whose native command is missing in the build | `E_NOT_IMPLEMENTED` with the name of the Nurt command |
 | Windows PowerShell 5.1 workflows and `Configuration` | rejected, as in PowerShell 7 |
 
-### Moving a script to a Nurt program
+## Moving a script to a Nurt program
 
 The interpreter makes migration optional. `nurt migrate script.ps1` still translates a script to a Nurt program, which gives the shorter Nurt output and the transactions of `steps`, as described in the sections above.
 

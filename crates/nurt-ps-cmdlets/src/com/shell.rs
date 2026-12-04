@@ -454,7 +454,7 @@ impl Node for WshShell {
                     5 => 4,
                     _ => 1,
                 };
-                Ok(Some(Value::Int32(i32::try_from(button).unwrap_or(1))))
+                Ok(Some(Value::Int32(button)))
             }
             "sendkeys" => Err(unsupported_member(
                 PROG_ID,

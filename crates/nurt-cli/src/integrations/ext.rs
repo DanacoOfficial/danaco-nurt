@@ -137,6 +137,9 @@ fn parse_list(args: &[String]) -> Result<Action, CliError> {
     Ok(Action::List(format.unwrap_or(ListFormat::Text)))
 }
 
+/// Operands, valued options and flags of a command line.
+type SplitWords = (Vec<String>, Vec<(String, String)>, Vec<String>);
+
 /// Splits `--name value` and `--name=value` options from operands; `flags`
 /// are the options without a value and `valued` those with one.
 fn split_words(
@@ -144,7 +147,7 @@ fn split_words(
     args: &[String],
     flags: &[&str],
     valued: &[&str],
-) -> Result<(Vec<String>, Vec<(String, String)>, Vec<String>), CliError> {
+) -> Result<SplitWords, CliError> {
     let mut operands = Vec::new();
     let mut values: Vec<(String, String)> = Vec::new();
     let mut set_flags: Vec<String> = Vec::new();

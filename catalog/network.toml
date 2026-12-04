@@ -342,7 +342,7 @@ summary = "Port to listen on, from 0 to 65535; 0 lets the system pick a free por
 [[command.param]]
 name = "host"
 type = "text"
-default = "127.0.0.1"
+default = "\"127.0.0.1\""
 summary = "Host name or address to bind; 127.0.0.1 accepts local connections only."
 
 [[command.param]]
@@ -353,7 +353,7 @@ summary = "Directory of static files, served for GET and HEAD requests."
 [[command.param]]
 name = "index"
 type = "text"
-default = "index.html"
+default = "\"index.html\""
 summary = "File served for a request of a directory."
 
 [[command.param]]
@@ -369,7 +369,7 @@ summary = "Pipeline that answers the events of the WebSocket endpoint: open, tex
 [[command.param]]
 name = "ws_path"
 type = "text"
-default = "/ws"
+default = "\"/ws\""
 summary = "Path of the WebSocket endpoint."
 
 [[command.param]]

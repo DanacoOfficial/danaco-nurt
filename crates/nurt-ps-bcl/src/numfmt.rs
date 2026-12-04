@@ -184,7 +184,7 @@ pub(crate) fn group_digits(digits: &str, separator: &str) -> String {
     let chars: Vec<char> = digits.chars().collect();
     let mut out = String::new();
     for (i, c) in chars.iter().enumerate() {
-        if i > 0 && (chars.len() - i) % 3 == 0 {
+        if i > 0 && (chars.len() - i).is_multiple_of(3) {
             out.push_str(separator);
         }
         out.push(*c);
@@ -300,10 +300,10 @@ fn default_text(num: &Num, c: &Culture) -> String {
 /// `System.FormatException` for a standard format the type does not
 /// support.
 pub(crate) fn format_num(num: &Num, fmt: &str, c: &Culture) -> Result<String, RuntimeError> {
-    if let Num::Float { value, .. } = num {
-        if value.is_nan() || value.is_infinite() {
-            return Ok(default_text(num, c));
-        }
+    if let Num::Float { value, .. } = num
+        && (value.is_nan() || value.is_infinite())
+    {
+        return Ok(default_text(num, c));
     }
     if fmt.is_empty() {
         return Ok(default_text(num, c));
@@ -893,10 +893,10 @@ pub(crate) fn parse_number(text: &str, c: &Culture, style: &Style) -> Option<Par
         neg = true;
         s = &s[1..s.len() - 1];
     }
-    if style.currency {
-        if let Some(rest) = s.strip_prefix(c.currency) {
-            s = rest;
-        }
+    if style.currency
+        && let Some(rest) = s.strip_prefix(c.currency)
+    {
+        s = rest;
     }
     if style.leading_sign && !paren {
         if let Some(rest) = s.strip_prefix('-') {
@@ -906,10 +906,10 @@ pub(crate) fn parse_number(text: &str, c: &Culture, style: &Style) -> Option<Par
             s = rest;
         }
     }
-    if style.currency {
-        if let Some(rest) = s.strip_prefix(c.currency) {
-            s = rest;
-        }
+    if style.currency
+        && let Some(rest) = s.strip_prefix(c.currency)
+    {
+        s = rest;
     }
     if style.trailing_sign && !paren {
         if let Some(rest) = s.strip_suffix('-') {

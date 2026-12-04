@@ -151,10 +151,10 @@ impl PsHost for ConsoleHost {
         if !self.stdout_terminal {
             return DEFAULT_WIDTH;
         }
-        if let Ok((columns, _)) = terminal::size() {
-            if columns > 0 {
-                return usize::from(columns);
-            }
+        if let Ok((columns, _)) = terminal::size()
+            && columns > 0
+        {
+            return usize::from(columns);
         }
         std::env::var("COLUMNS")
             .ok()

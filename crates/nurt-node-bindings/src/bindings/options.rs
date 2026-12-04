@@ -35,7 +35,7 @@
 
 use nurt_js::{CallInfo, JsResult, Scope, ScopeExt, Value};
 
-use crate::environment::{Environment, ProcessConfig};
+use crate::environment::{Environment, ProcessConfig, UnhandledRejections};
 use crate::errors;
 
 /// Type and default of an option.
@@ -272,12 +272,16 @@ pub fn current_settings(config: &ProcessConfig) -> Vec<Setting> {
         .map(|(_, spec)| default_setting(*spec))
         .collect();
     let flags = &config.flags;
-    apply(
-        &mut settings,
-        "--unhandled-rejections",
-        Some(flags.unhandled_rejections.as_str()),
-        false,
-    );
+    // The default mode reads as the empty text, as in Node.js, where
+    // `lib/internal/process/promises.js` maps it to `throw`.
+    if flags.unhandled_rejections != UnhandledRejections::Throw {
+        apply(
+            &mut settings,
+            "--unhandled-rejections",
+            Some(flags.unhandled_rejections.as_str()),
+            false,
+        );
+    }
     apply(&mut settings, "--warnings", None, flags.no_warnings);
     apply(&mut settings, "--deprecation", None, flags.no_deprecation);
     apply(

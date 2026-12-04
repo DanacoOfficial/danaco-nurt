@@ -322,11 +322,10 @@ fn typed_array_name(kind: TypedArrayKind) -> &'static str {
 }
 
 fn clone_function(scope: &mut dyn Scope) -> JsResult<Value> {
-    if let Some(holder) = scope.host_data_as::<CloneFunction>(CLONE_KEY) {
-        if let Some(function) = scope.persistent_get(holder.function) {
+    if let Some(holder) = scope.host_data_as::<CloneFunction>(CLONE_KEY)
+        && let Some(function) = scope.persistent_get(holder.function) {
             return Ok(function);
         }
-    }
     let function = scope.compile_function(
         &["value", "options", "DOMException", "classOf"],
         CLONE_SOURCE,

@@ -343,6 +343,7 @@ fn start_reader(scope: &mut dyn Scope, this: Value, state: &StreamState) -> JsRe
             target
         }
     };
+    let target_id = target.id();
     let environment = Environment::from_scope(scope)?;
     let remote = environment.loop_core().remote();
     state.reader_started.set(true);
@@ -360,7 +361,7 @@ fn start_reader(scope: &mut dyn Scope, this: Value, state: &StreamState) -> JsRe
                     Err(error) => ReadEvent::Error(uv::from_io_error(&error)),
                 };
                 let last = !matches!(event, ReadEvent::Data(_));
-                if !remote.post(Box::new(move |scope: &mut dyn Scope| post_event(scope, target, event))) {
+                if !remote.post(Box::new(move |scope: &mut dyn Scope| post_event(scope, Persistent::from_raw(target_id), event))) {
                     return;
                 }
                 if last {

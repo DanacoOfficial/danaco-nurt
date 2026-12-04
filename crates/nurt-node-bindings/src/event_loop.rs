@@ -409,10 +409,10 @@ impl EventLoop {
         let timeout = self.poll_timeout(mode);
         let mut events = Events::with_capacity(256);
         let polled = self.poll.borrow_mut().poll(&mut events, timeout);
-        if let Err(error) = polled {
-            if error.kind() != io::ErrorKind::Interrupted {
-                return Flow::Fatal(EngineError::Internal(format!("poll failed: {error}")));
-            }
+        if let Err(error) = polled
+            && error.kind() != io::ErrorKind::Interrupted
+        {
+            return Flow::Fatal(EngineError::Internal(format!("poll failed: {error}")));
         }
         self.update_time();
         let mut ready: Vec<(u64, Readiness)> = Vec::new();
@@ -525,12 +525,12 @@ impl EventLoop {
             if let Some(watch) = self.watches.borrow_mut().remove(&id) {
                 watch.stop();
             }
-            if let Some(mut handle) = removed {
-                if let Some(callback) = handle.close_callback.take() {
-                    match self.invoke(context, |scope| callback(scope)) {
-                        Flow::Continue => {}
-                        other => return other,
-                    }
+            if let Some(mut handle) = removed
+                && let Some(callback) = handle.close_callback.take()
+            {
+                match self.invoke(context, |scope| callback(scope)) {
+                    Flow::Continue => {}
+                    other => return other,
                 }
             }
         }
@@ -760,10 +760,10 @@ impl LoopCore for EventLoop {
             return false;
         }
         let removed = self.requests.borrow_mut().remove(&id.raw());
-        if let Some(mut request) = removed {
-            if let Some(completion) = request.completion.take() {
-                self.canceled.borrow_mut().push(completion);
-            }
+        if let Some(mut request) = removed
+            && let Some(completion) = request.completion.take()
+        {
+            self.canceled.borrow_mut().push(completion);
         }
         true
     }

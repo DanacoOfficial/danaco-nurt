@@ -36,8 +36,15 @@ struct Run {
     level: i32,
 }
 
-fn run_in(directory: &Path, input: &str, lines: &[&str], changes: Option<Arc<dyn FileChanges>>) -> Run {
-    let _guard = DIRECTORY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+fn run_in(
+    directory: &Path,
+    input: &str,
+    lines: &[&str],
+    changes: Option<Arc<dyn FileChanges>>,
+) -> Run {
+    let _guard = DIRECTORY
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let previous = std::env::current_dir().unwrap();
     std::env::set_current_dir(directory).unwrap();
     let mut text = lines.join("\r\n");
@@ -67,7 +74,10 @@ fn md_creates_several_levels_and_reports_an_existing_directory() {
     let root = tempfile::tempdir().unwrap();
     let outcome = run(root.path(), &["md a\\b\\c", "md a"]);
     assert!(root.path().join("a").join("b").join("c").is_dir());
-    assert_eq!(outcome.err.trim(), "A subdirectory or file a already exists.");
+    assert_eq!(
+        outcome.err.trim(),
+        "A subdirectory or file a already exists."
+    );
     assert_eq!(outcome.level, 1);
 }
 
@@ -76,7 +86,10 @@ fn copy_copies_a_file_and_counts_it() {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("a.txt"), "alpha").unwrap();
     let outcome = run(root.path(), &["copy a.txt b.txt"]);
-    assert_eq!(std::fs::read_to_string(root.path().join("b.txt")).unwrap(), "alpha");
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("b.txt")).unwrap(),
+        "alpha"
+    );
     assert_eq!(outcome.out.trim(), "1 file(s) copied.");
     assert_eq!(outcome.level, 0);
 }
@@ -87,14 +100,20 @@ fn copy_joins_files_with_plus() {
     std::fs::write(root.path().join("a.txt"), "one ").unwrap();
     std::fs::write(root.path().join("b.txt"), "two").unwrap();
     let _ = run(root.path(), &["copy a.txt+b.txt c.txt"]);
-    assert_eq!(std::fs::read_to_string(root.path().join("c.txt")).unwrap(), "one two");
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("c.txt")).unwrap(),
+        "one two"
+    );
 }
 
 #[test]
 fn copy_of_a_missing_file_fails() {
     let root = tempfile::tempdir().unwrap();
     let outcome = run(root.path(), &["copy none.txt x.txt"]);
-    assert_eq!(outcome.err.trim(), "The system cannot find the file specified.");
+    assert_eq!(
+        outcome.err.trim(),
+        "The system cannot find the file specified."
+    );
     assert_eq!(outcome.level, 1);
 }
 
@@ -136,7 +155,11 @@ fn del_of_everything_asks_first() {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("a"), "").unwrap();
     let outcome = run_in(root.path(), "n\r\n", &["@echo off", "del *"], None);
-    assert!(outcome.out.contains("Are you sure (Y/N)?"), "{}", outcome.out);
+    assert!(
+        outcome.out.contains("Are you sure (Y/N)?"),
+        "{}",
+        outcome.out
+    );
     assert!(root.path().join("a").exists());
 }
 
@@ -146,7 +169,11 @@ fn rd_removes_a_tree_with_s_and_q() {
     std::fs::create_dir_all(root.path().join("t").join("u")).unwrap();
     std::fs::write(root.path().join("t").join("u").join("f"), "").unwrap();
     let outcome = run(root.path(), &["rd t", "rd /s /q t"]);
-    assert!(outcome.err.contains("The directory is not empty."), "{}", outcome.err);
+    assert!(
+        outcome.err.contains("The directory is not empty."),
+        "{}",
+        outcome.err
+    );
     assert!(!root.path().join("t").exists());
 }
 
@@ -185,13 +212,23 @@ fn cd_pushd_and_popd_change_the_directory() {
     std::fs::create_dir(root.path().join("inner")).unwrap();
     let outcome = run(
         root.path(),
-        &["pushd inner", "cd", "popd", "cd", "cd missing", "echo %ERRORLEVEL%"],
+        &[
+            "pushd inner",
+            "cd",
+            "popd",
+            "cd",
+            "cd missing",
+            "echo %ERRORLEVEL%",
+        ],
     );
     let lines: Vec<&str> = outcome.out.lines().collect();
     assert!(lines[0].ends_with("inner"), "{lines:?}");
     assert!(!lines[1].ends_with("inner"), "{lines:?}");
     assert_eq!(lines[2], "1");
-    assert_eq!(outcome.err.trim(), "The system cannot find the path specified.");
+    assert_eq!(
+        outcome.err.trim(),
+        "The system cannot find the path specified."
+    );
 }
 
 #[cfg(unix)]
@@ -200,8 +237,14 @@ fn mklink_creates_a_symbolic_link() {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("target.txt"), "t").unwrap();
     let outcome = run(root.path(), &["mklink link.txt target.txt"]);
-    assert_eq!(outcome.out.trim(), "symbolic link created for link.txt <<===>> target.txt");
-    assert_eq!(std::fs::read_to_string(root.path().join("link.txt")).unwrap(), "t");
+    assert_eq!(
+        outcome.out.trim(),
+        "symbolic link created for link.txt <<===>> target.txt"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("link.txt")).unwrap(),
+        "t"
+    );
 }
 
 /// A layer of changes that records the calls and makes them directly.
@@ -259,15 +302,32 @@ fn every_change_goes_through_the_installed_layer() {
     let _ = run_in(
         root.path(),
         "",
-        &["@echo off", "md d", "copy a.txt d", "ren a.txt b.txt", "del b.txt", "rd /s /q d"],
+        &[
+            "@echo off",
+            "md d",
+            "copy a.txt d",
+            "ren a.txt b.txt",
+            "del b.txt",
+            "rd /s /q d",
+        ],
         Some(recording.clone()),
     );
     let calls = recording.calls.lock().unwrap().clone();
     assert_eq!(
         calls,
-        vec!["md d", "copy a.txt a.txt", "rename a.txt b.txt", "del b.txt", "rd d true"]
+        vec![
+            "md d",
+            "copy a.txt a.txt",
+            "rename a.txt b.txt",
+            "del b.txt",
+            "rd d true"
+        ]
     );
-    let left: Vec<PathBuf> = std::fs::read_dir(root.path()).unwrap().flatten().map(|e| e.path()).collect();
+    let left: Vec<PathBuf> = std::fs::read_dir(root.path())
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
     assert!(left.is_empty(), "{left:?}");
 }
 

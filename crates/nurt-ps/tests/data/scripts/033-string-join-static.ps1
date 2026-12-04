@@ -1,0 +1,5 @@
+[string]::Join('-', @('a', 'b', 'c'))
+[string]::IsNullOrEmpty('')
+[string]::IsNullOrEmpty('x')
+[string]::IsNullOrWhiteSpace('   ')
+[string]::Concat('a', 'b', 'c')

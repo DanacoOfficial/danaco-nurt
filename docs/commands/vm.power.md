@@ -66,6 +66,10 @@ The change is a change of the target `vm:<GUID>` from the state before to the st
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` makes the opposite change: stop after start, start after stop or save, resume after pause. A reset discards the memory of the machine and cannot be undone; a saved state that a stop discards is lost. |
+| Operating systems | `windows` |
+| Action | Effect | Reversibility | Note |
+|---|---|---|---|
+| `reset` | `external` | `irreversible` | Applies when action is reset. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|

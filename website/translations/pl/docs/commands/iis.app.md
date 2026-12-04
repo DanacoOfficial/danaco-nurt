@@ -37,7 +37,7 @@ Zmiana jest zmianą celu `iis:application:<site><path>` albo `iis:vdir:<site><ap
 | `path` | `text` | wymagany | Ścieżka w witrynie, na przykład /api; dla katalogu ścieżka w aplikacji. |
 | `kind` | `enum(application\|vdir)` | `application` | Aplikacja albo katalog wirtualny. |
 | `physical_path` | `text` | brak | Katalog na dysku; wymagany dla add. |
-| `application` | `text` | `/` | Aplikacja, która zawiera katalog wirtualny. |
+| `application` | `text` | `"/"` | Aplikacja, która zawiera katalog wirtualny. |
 | `pool` | `text` | brak | Pula aplikacji nowej aplikacji; domyślna pula serwera, gdy pominięta. |
 | `config` | `text` | brak | Bezwzględna ścieżka pliku konfiguracji; C:/Windows/System32/inetsrv/config/applicationHost.config, gdy pominięte, co wymaga systemu Windows. |
 

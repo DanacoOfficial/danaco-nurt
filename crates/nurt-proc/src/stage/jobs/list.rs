@@ -233,10 +233,7 @@ fn restrict(jobs: Vec<Job>, selection: &Selection) -> Result<Vec<Job>> {
     let Selection::Many(ids) = selection else {
         return Ok(jobs);
     };
-    if let Some(unknown) = ids
-        .iter()
-        .find(|id| !jobs.iter().any(|job| &job.id == *id))
-    {
+    if let Some(unknown) = ids.iter().find(|id| !jobs.iter().any(|job| &job.id == *id)) {
         return Err(Error::new(
             ErrorCode::UnknownJob,
             format!(
@@ -591,7 +588,8 @@ mod tests {
         assert_eq!(empty.code(), ErrorCode::InvalidValue);
         let number = selection(&bound(vec![("id", Value::Int(3))])).unwrap_err();
         assert_eq!(number.code(), ErrorCode::Type);
-        let element = selection(&bound(vec![("id", Value::List(vec![Value::Int(1)]))])).unwrap_err();
+        let element =
+            selection(&bound(vec![("id", Value::List(vec![Value::Int(1)]))])).unwrap_err();
         assert_eq!(element.code(), ErrorCode::Type);
     }
 

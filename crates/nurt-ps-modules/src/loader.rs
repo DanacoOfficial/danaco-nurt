@@ -463,7 +463,7 @@ impl ModuleLoader for ModuleLoaderImpl {
                     continue;
                 }
                 let mut candidates = candidates_of(&root, &entry);
-                candidates.sort_by(|left, right| right.version.cmp(&left.version));
+                candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.version));
                 found.extend(
                     candidates
                         .iter()

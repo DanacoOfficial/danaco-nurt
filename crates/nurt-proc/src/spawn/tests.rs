@@ -553,6 +553,7 @@ mod internal_interpreters {
                 max_cpu: None,
                 max_memory: None,
                 priority: crate::iface::Priority::Normal,
+                rlimits: Default::default(),
             },
             crate::iface::TerminalUse::None,
             Vec::new(),

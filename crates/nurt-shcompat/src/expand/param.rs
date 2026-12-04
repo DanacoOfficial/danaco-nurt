@@ -295,15 +295,15 @@ fn resolve(host: &mut dyn Host, exp: &ParamExp) -> Flow<PValue> {
     if target.is_empty() {
         return Ok(PValue::Unset);
     }
-    if let Some(open) = target.find('[') {
-        if let Some(inner) = target[open + 1..].strip_suffix(']') {
-            let name = &target[..open];
-            return match inner {
-                "@" => lookup(host, name, Some(&Subscript::At)),
-                "*" => lookup(host, name, Some(&Subscript::Star)),
-                text => lookup_element(host, name, text),
-            };
-        }
+    if let Some(open) = target.find('[')
+        && let Some(inner) = target[open + 1..].strip_suffix(']')
+    {
+        let name = &target[..open];
+        return match inner {
+            "@" => lookup(host, name, Some(&Subscript::At)),
+            "*" => lookup(host, name, Some(&Subscript::Star)),
+            text => lookup_element(host, name, text),
+        };
     }
     lookup(host, &target, None)
 }

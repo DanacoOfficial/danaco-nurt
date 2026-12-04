@@ -56,7 +56,10 @@ pub fn read_tarball_manifest(data: &[u8]) -> Result<Map<String, Value>, String> 
     let entries = archive.entries().map_err(|error| error.to_string())?;
     for entry in entries {
         let mut entry = entry.map_err(|error| error.to_string())?;
-        let path = entry.path().map_err(|error| error.to_string())?.into_owned();
+        let path = entry
+            .path()
+            .map_err(|error| error.to_string())?
+            .into_owned();
         let inner: PathBuf = path.components().skip(1).collect();
         if inner == Path::new("package.json") {
             let mut text = String::new();
@@ -87,7 +90,10 @@ pub fn unpack(data: &[u8], target: &Path) -> Result<(), String> {
         if !(kind.is_file() || kind.is_dir()) {
             continue;
         }
-        let path = entry.path().map_err(|error| error.to_string())?.into_owned();
+        let path = entry
+            .path()
+            .map_err(|error| error.to_string())?
+            .into_owned();
         let inner: PathBuf = path.components().skip(1).collect();
         if inner.as_os_str().is_empty()
             || inner
@@ -178,7 +184,9 @@ fn link_directory(target: &Path, link: &Path) -> std::io::Result<()> {
 #[cfg_attr(not(windows), allow(dead_code))]
 fn shebang(file: &Path) -> Option<String> {
     let mut head = [0_u8; 256];
-    let read = std::fs::File::open(file).and_then(|mut file| file.read(&mut head)).ok()?;
+    let read = std::fs::File::open(file)
+        .and_then(|mut file| file.read(&mut head))
+        .ok()?;
     let line = String::from_utf8_lossy(&head[..read]);
     let line = line.lines().next()?.strip_prefix("#!")?.trim().to_owned();
     let mut words = line.split_whitespace();
@@ -217,14 +225,28 @@ pub fn link_bin(bin_dir: &Path, command: &str, package: &Path, file: &str) -> st
         let program = shebang(&target);
         let (cmd, ps1, sh) = match program.as_deref() {
             Some(program) => (
-                format!("@ECHO off\r\nSETLOCAL\r\nIF EXIST \"%~dp0\\{program}.exe\" (\r\n  \"%~dp0\\{program}.exe\" \"%~dp0\\{relative}\" %*\r\n) ELSE (\r\n  {program} \"%~dp0\\{relative}\" %*\r\n)\r\n"),
-                format!("#!/usr/bin/env pwsh\r\n$basedir = Split-Path $MyInvocation.MyCommand.Definition -Parent\r\n& \"{program}\" \"$basedir/{}\" $args\r\nexit $LASTEXITCODE\r\n", relative.replace('\\', "/")),
-                format!("#!/bin/sh\nbasedir=$(dirname \"$(echo \"$0\" | sed -e 's,\\\\,/,g')\")\nexec {program} \"$basedir/{}\" \"$@\"\n", relative.replace('\\', "/")),
+                format!(
+                    "@ECHO off\r\nSETLOCAL\r\nIF EXIST \"%~dp0\\{program}.exe\" (\r\n  \"%~dp0\\{program}.exe\" \"%~dp0\\{relative}\" %*\r\n) ELSE (\r\n  {program} \"%~dp0\\{relative}\" %*\r\n)\r\n"
+                ),
+                format!(
+                    "#!/usr/bin/env pwsh\r\n$basedir = Split-Path $MyInvocation.MyCommand.Definition -Parent\r\n& \"{program}\" \"$basedir/{}\" $args\r\nexit $LASTEXITCODE\r\n",
+                    relative.replace('\\', "/")
+                ),
+                format!(
+                    "#!/bin/sh\nbasedir=$(dirname \"$(echo \"$0\" | sed -e 's,\\\\,/,g')\")\nexec {program} \"$basedir/{}\" \"$@\"\n",
+                    relative.replace('\\', "/")
+                ),
             ),
             None => (
                 format!("@ECHO off\r\n\"%~dp0\\{relative}\" %*\r\n"),
-                format!("#!/usr/bin/env pwsh\r\n$basedir = Split-Path $MyInvocation.MyCommand.Definition -Parent\r\n& \"$basedir/{}\" $args\r\nexit $LASTEXITCODE\r\n", relative.replace('\\', "/")),
-                format!("#!/bin/sh\nbasedir=$(dirname \"$(echo \"$0\" | sed -e 's,\\\\,/,g')\")\nexec \"$basedir/{}\" \"$@\"\n", relative.replace('\\', "/")),
+                format!(
+                    "#!/usr/bin/env pwsh\r\n$basedir = Split-Path $MyInvocation.MyCommand.Definition -Parent\r\n& \"$basedir/{}\" $args\r\nexit $LASTEXITCODE\r\n",
+                    relative.replace('\\', "/")
+                ),
+                format!(
+                    "#!/bin/sh\nbasedir=$(dirname \"$(echo \"$0\" | sed -e 's,\\\\,/,g')\")\nexec \"$basedir/{}\" \"$@\"\n",
+                    relative.replace('\\', "/")
+                ),
             ),
         };
         std::fs::write(bin_dir.join(format!("{command}.cmd")), cmd)?;
@@ -303,6 +325,10 @@ pub struct ReifyOptions<'a> {
 /// # Errors
 ///
 /// The message of the first required package that cannot be placed.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub fn reify(
     tree: &Tree,
     options: &ReifyOptions<'_>,
@@ -340,7 +366,11 @@ pub fn reify(
             continue;
         }
         let same = installed_version(&directory).as_deref() == Some(node.version.as_str())
-            && options.actual.nodes.get(location).is_some_and(|old| old.resolved == node.resolved);
+            && options
+                .actual
+                .nodes
+                .get(location)
+                .is_some_and(|old| old.resolved == node.resolved);
         if same {
             report.kept += 1;
             continue;
@@ -352,9 +382,10 @@ pub fn reify(
         match fetched {
             Ok(()) => report.added += 1,
             Err(error) if node.optional => {
-                report
-                    .warnings
-                    .push(format!("skipping optional dependency {}: {error}", node.name));
+                report.warnings.push(format!(
+                    "skipping optional dependency {}: {error}",
+                    node.name
+                ));
                 remove_path(&directory);
                 failed.push(location.clone());
             }
@@ -369,9 +400,10 @@ pub fn reify(
         let bin_dir = bin_dir_of(project, location);
         for (command, file) in package_bins(&directory, node) {
             if let Err(error) = link_bin(&bin_dir, &command, &directory, &file) {
-                report
-                    .warnings
-                    .push(format!("cannot link the executable {command} of {}: {error}", node.name));
+                report.warnings.push(format!(
+                    "cannot link the executable {command} of {}: {error}",
+                    node.name
+                ));
             }
         }
     }
@@ -382,10 +414,16 @@ pub fn reify(
             .filter(|(location, node)| {
                 !node.link
                     && (node.has_install_script()
-                        || options.actual.nodes.get(*location).is_none_or(|old| old != *node))
+                        || options
+                            .actual
+                            .nodes
+                            .get(*location)
+                            .is_none_or(|old| old != *node))
             })
             .collect();
-        order.sort_by_key(|(location, _)| std::cmp::Reverse(location.matches("node_modules/").count()));
+        order.sort_by_key(|(location, _)| {
+            std::cmp::Reverse(location.matches("node_modules/").count())
+        });
         for (location, node) in order {
             let directory = project.join(location);
             let Ok(package) = crate::manifest::Manifest::read(&directory) else {
@@ -482,14 +520,25 @@ fn scan(project: &Path, parent: &str, tree: &mut Tree) {
     for name in names {
         let location = crate::tree::child_location(parent, &name);
         let directory = project.join(&location);
-        let link = std::fs::symlink_metadata(&directory).is_ok_and(|meta| meta.file_type().is_symlink());
+        let link =
+            std::fs::symlink_metadata(&directory).is_ok_and(|meta| meta.file_type().is_symlink());
         let Ok(manifest) = crate::manifest::Manifest::read(&directory) else {
             continue;
         };
-        let meta: Map<String, Value> = ["dependencies", "optionalDependencies", "peerDependencies", "bin"]
-            .iter()
-            .filter_map(|key| manifest.data.get(*key).map(|value| ((*key).to_owned(), value.clone())))
-            .collect();
+        let meta: Map<String, Value> = [
+            "dependencies",
+            "optionalDependencies",
+            "peerDependencies",
+            "bin",
+        ]
+        .iter()
+        .filter_map(|key| {
+            manifest
+                .data
+                .get(*key)
+                .map(|value| ((*key).to_owned(), value.clone()))
+        })
+        .collect();
         tree.nodes.insert(
             location.clone(),
             Node {
@@ -523,7 +572,9 @@ mod tests {
             header.set_size(content.len() as u64);
             header.set_mode(0o644);
             header.set_cksum();
-            builder.append_data(&mut header, path, content.as_bytes()).unwrap();
+            builder
+                .append_data(&mut header, path, content.as_bytes())
+                .unwrap();
         }
         builder.into_inner().unwrap().finish().unwrap()
     }
@@ -545,7 +596,10 @@ mod tests {
     #[test]
     fn relative_paths_climb_to_the_common_folder() {
         assert_eq!(
-            relative_path(Path::new("/p/node_modules/.bin"), Path::new("/p/node_modules/x/cli.js")),
+            relative_path(
+                Path::new("/p/node_modules/.bin"),
+                Path::new("/p/node_modules/x/cli.js")
+            ),
             PathBuf::from("../x/cli.js")
         );
     }

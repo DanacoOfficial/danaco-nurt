@@ -35,6 +35,11 @@ What the commands do not do: certificates of bindings, authentication and author
 | `Get-WebApplication -Site shop` | `iis.list kind: application site: "shop"` |
 | `Get-WebVirtualDirectory -Site shop` | `iis.list kind: vdir site: "shop"` |
 | `(Get-WebsiteState -Name shop).Value` | `iis.list "shop" state: true` |
+
+## Sites, pools, bindings and applications
+
+| PowerShell | Nurt |
+|---|---|
 | `New-Website -Name shop -PhysicalPath D:\sites\shop -Port 8080 -HostHeader shop.example.com` | `iis.site create "shop" path: "D:/sites/shop" port: 8080 host: "shop.example.com"` |
 | `Remove-Website -Name shop` | `iis.site remove "shop"` |
 | `New-WebAppPool -Name ApiPool` | `iis.pool create "ApiPool"` |

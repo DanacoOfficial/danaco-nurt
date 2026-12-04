@@ -1071,7 +1071,7 @@ mod tests {
             rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits(Priority::Normal));
-        let niceness = |priority| ChildSetup::new(&limits(priority), &membership).niceness;
+        let niceness = |priority| ChildSetup::new(&limits(priority), &membership, false).niceness;
         assert_eq!(niceness(Priority::Low), Some(LOW_NICENESS));
         assert_eq!(niceness(Priority::Normal), None);
         assert_eq!(niceness(Priority::High), Some(HIGH_NICENESS));
@@ -1092,7 +1092,7 @@ mod tests {
             rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits);
-        let setup = ChildSetup::new(&limits, &membership);
+        let setup = ChildSetup::new(&limits, &membership, false);
         assert_eq!(setup.cpu_seconds, Some((1, 3)));
     }
 
@@ -1108,7 +1108,7 @@ mod tests {
             rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits);
-        let setup = ChildSetup::new(&limits, &membership);
+        let setup = ChildSetup::new(&limits, &membership, false);
         assert_eq!(setup.cpu_seconds, Some((1, 2)));
     }
 
@@ -1124,7 +1124,7 @@ mod tests {
             rlimits: Default::default(),
         };
         let membership = Membership::prepare(&limits);
-        let setup = ChildSetup::new(&limits, &membership);
+        let setup = ChildSetup::new(&limits, &membership, false);
         if membership.enforces_memory() || !cfg!(target_os = "linux") {
             assert_eq!(setup.address_space, None);
         } else {

@@ -113,7 +113,7 @@ directory.create kind: unit name: "Sales" container: "OU=Staff,DC=corp,DC=exampl
 Preview the creation: the directory is read and nothing is written.
 
 ```nurt example
-directory.create kind: user name: "carol" preview
+directory.create kind: user name: "carol" preview: true
 ```
 
 ## Errors

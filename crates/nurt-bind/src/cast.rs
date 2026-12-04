@@ -180,7 +180,10 @@ impl Binder<'_> {
         if place.per_record && is_record_expression(expr) {
             return Ok(self.expression(expr)?);
         }
-        if is_computed_from_names(expr) {
+        if is_computed_from_names(expr)
+            || self.calls_a_defined_function(expr)
+            || (takes_text(ty) && matches!(expr, Expr::Bin { .. }) && is_text_join(expr))
+        {
             return Ok(self.expression(expr)?);
         }
         match ty {
@@ -387,6 +390,13 @@ impl Binder<'_> {
             }
             _ => Err(Cast::Mismatch),
         }
+    }
+
+    /// Whether the expression is a call of a function that the program
+    /// defines: its value is known only when the call runs.
+    fn calls_a_defined_function(&self, expr: &Expr) -> bool {
+        matches!(expr, Expr::Call { function, .. }
+            if self.functions.iter().any(|known| &known.name == function))
     }
 
     fn instant(&mut self, expr: &Expr) -> CastResult {
@@ -801,6 +811,21 @@ fn takes_output(ty: &ParamType) -> bool {
 /// Whether an argument of `format` is a call of `regex_escape`.
 fn is_regex_escaped(arg: &Expr) -> bool {
     matches!(arg, Expr::Call { function, .. } if function == "regex_escape")
+}
+
+/// Whether the expression joins texts with `+`: `"evaluate " + "1 + 1"`,
+/// a text computed when the program runs.
+fn is_text_join(expr: &Expr) -> bool {
+    match expr {
+        Expr::Text { .. } => true,
+        Expr::Bin {
+            op: BinOp::Add,
+            l,
+            r,
+            ..
+        } => is_text_join(l) && is_text_join(r),
+        _ => false,
+    }
 }
 
 fn is_computed_from_names(expr: &Expr) -> bool {

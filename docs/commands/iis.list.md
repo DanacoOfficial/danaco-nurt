@@ -63,6 +63,7 @@ The file is `C:/Windows/System32/inetsrv/config/applicationHost.config`; `config
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
+| External use | `system_program`: `appcmd`; The configuration is read from the file; appcmd.exe is run only to read the state of a site or a pool when state is true. |
 
 ## Examples
 

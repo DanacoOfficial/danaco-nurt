@@ -572,6 +572,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn the_pipelines_answer_requests_files_and_websocket_messages() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("page.txt"), "static").unwrap();

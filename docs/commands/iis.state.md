@@ -56,6 +56,11 @@ The command runs only on Windows and ends with `E_OS_ONLY` elsewhere; the progra
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` makes the opposite change: stop after start and start after stop. A recycle ends the worker processes of the pool and cannot be undone. |
+| Operating systems | `windows` |
+| External use | `system_program`: `appcmd`; The state is read and changed through appcmd.exe of IIS. |
+| Action | Effect | Reversibility | Note |
+|---|---|---|---|
+| `recycle` | `external` | `irreversible` | Applies when action is recycle. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|

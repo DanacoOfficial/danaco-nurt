@@ -110,7 +110,7 @@ fn a_chain_runs_the_second_statement_after_a_success() {
 fn a_chain_runs_the_alternative_after_an_error() {
     let world = world();
     let response = world.run(&format!(
-        "remove \"{missing}\" || write \"{out}\" \"fallback\" mode: overwrite\n",
+        "remove \"{missing}\" on_missing: error || write \"{out}\" \"fallback\" mode: overwrite\n",
         missing = world.at("missing"),
         out = world.at("out"),
     ));
@@ -122,7 +122,7 @@ fn a_chain_runs_the_alternative_after_an_error() {
 fn a_chain_that_ends_with_an_error_is_rolled_back_as_a_whole() {
     let world = world();
     let response = world.run(&format!(
-        "write \"{a}\" \"1\" mode: overwrite && remove \"{missing}\"\n",
+        "write \"{a}\" \"1\" mode: overwrite && remove \"{missing}\" on_missing: error\n",
         a = world.at("a"),
         missing = world.at("missing"),
     ));
@@ -134,10 +134,13 @@ fn a_chain_that_ends_with_an_error_is_rolled_back_as_a_whole() {
 #[test]
 fn try_restores_the_block_and_runs_the_handler_with_the_error() {
     let world = world();
-    let probe = world.run(&format!("remove \"{}\"\n", world.at("missing")));
+    let probe = world.run(&format!(
+        "remove \"{}\" on_missing: error\n",
+        world.at("missing")
+    ));
     let expected = code(&probe).expect("the removal of a missing file fails");
     let response = world.run(&format!(
-        "try {{\n    write \"{a}\" \"1\" mode: overwrite\n    remove \"{missing}\"\n}} on_error as e {{\n    write \"{out}\" e.code mode: overwrite\n}}\n",
+        "try {{\n    write \"{a}\" \"1\" mode: overwrite\n    remove \"{missing}\" on_missing: error\n}} on_error as e {{\n    write \"{out}\" e.code mode: overwrite\n}}\n",
         a = world.at("a"),
         missing = world.at("missing"),
         out = world.at("out"),
@@ -160,7 +163,7 @@ fn finally_runs_after_a_block_that_succeeded_and_after_one_that_failed() {
     assert_eq!(world.read("done").as_deref(), Some("done"));
     fs::remove_file(world.root.join("done")).unwrap();
     let failed = world.run(&format!(
-        "try {{\n    remove \"{missing}\"\n}} finally {{\n    write \"{done}\" \"done\" mode: overwrite\n}}\n",
+        "try {{\n    remove \"{missing}\" on_missing: error\n}} finally {{\n    write \"{done}\" \"done\" mode: overwrite\n}}\n",
         missing = world.at("missing"),
         done = world.at("done"),
     ));
@@ -172,7 +175,7 @@ fn finally_runs_after_a_block_that_succeeded_and_after_one_that_failed() {
 fn a_cleanup_of_on_exit_runs_after_an_error_of_the_program() {
     let world = world();
     let response = world.run(&format!(
-        "on_exit {{\n    write \"{out}\" \"cleaned\" mode: overwrite\n}}\nremove \"{missing}\"\n",
+        "on_exit {{\n    write \"{out}\" \"cleaned\" mode: overwrite\n}}\nremove \"{missing}\" on_missing: error\n",
         out = world.at("out"),
         missing = world.at("missing"),
     ));

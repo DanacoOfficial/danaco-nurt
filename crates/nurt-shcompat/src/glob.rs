@@ -42,6 +42,10 @@ pub(crate) struct GlobOptions {
 ///
 /// Backslashes quote the next character. The result is empty when nothing
 /// matches; the caller decides what that means.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub(crate) fn expand(pattern: &str, options: &GlobOptions) -> Vec<String> {
     let segments = split_segments(pattern);
     let last = segments.len() - 1;

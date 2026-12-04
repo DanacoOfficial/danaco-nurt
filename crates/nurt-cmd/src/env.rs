@@ -107,7 +107,11 @@ impl DynamicVariables for SystemDynamicVariables {
             "CD" => std::env::current_dir()
                 .ok()
                 .map(|directory| directory.to_string_lossy().into_owned()),
-            "DATE" => Some(jiff::Zoned::now().strftime("%a %m/%d/%Y").to_string()),
+            "DATE" => Some(
+                jiff::ZonedDateTime::now()
+                    .strftime("%a %m/%d/%Y")
+                    .to_string(),
+            ),
             "TIME" => Some(current_time()),
             "RANDOM" => Some(self.next_random().to_string()),
             "ERRORLEVEL" => Some(self.error_level.to_string()),
@@ -122,7 +126,7 @@ impl DynamicVariables for SystemDynamicVariables {
 /// Local time in the form of `%TIME%`: `H:MM:SS.CC` with a leading space for
 /// hours below 10.
 fn current_time() -> String {
-    let now = jiff::Zoned::now();
+    let now = jiff::ZonedDateTime::now();
     format!(
         "{:>2}:{:02}:{:02}.{:02}",
         now.hour(),

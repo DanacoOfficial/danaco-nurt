@@ -80,7 +80,7 @@ directory.member "CN=all-staff,OU=Groups,DC=corp,DC=example" members: ["CN=ops,O
 Podgląd zmiany członkostwa.
 
 ```nurt example
-directory.member "ops" members: ["carol"] preview
+directory.member "ops" members: ["carol"] preview: true
 ```
 
 ## Błędy {#errors}

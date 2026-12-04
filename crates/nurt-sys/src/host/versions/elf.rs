@@ -121,7 +121,7 @@ fn note_version(section: &[u8], big: bool) -> Option<String> {
     } else {
         Bytes::little(section)
     };
-    let mut at = 0;
+    let mut at: usize = 0;
     while at.checked_add(12).is_some_and(|end| end <= section.len()) {
         let name_size = notes.index32(at)?;
         let desc_size = notes.index32(at + 4)?;

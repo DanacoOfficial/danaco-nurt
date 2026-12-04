@@ -151,7 +151,7 @@ fn only_process(handler: Handler) -> Box<dyn CmdletInstance> {
 }
 
 /// The interpreter behind a cmdlet context.
-pub(crate) fn interp_of<'a>(cx: &'a mut dyn CmdletContext) -> Result<&'a mut Interp, RuntimeError> {
+pub(crate) fn interp_of(cx: &mut dyn CmdletContext) -> Result<&mut Interp, RuntimeError> {
     CallContext::runtime_any(cx)
         .and_then(|any| any.downcast_mut::<Interp>())
         .ok_or_else(|| RuntimeError::runtime("The cmdlet runs outside of the interpreter."))
@@ -202,6 +202,30 @@ fn flow_error(flow: Flow) -> RuntimeError {
 }
 
 // ---------------------------------------------------------------- ForEach-Object
+
+/// The value of the member `name` of `item` for `ForEach-Object NAME`: the
+/// property, or the result of the method without arguments
+/// (`'a' | ForEach-Object ToUpper`); `None` when the item has neither.
+fn member_or_method(
+    ip: &mut Interp,
+    item: &Value,
+    name: &str,
+) -> Result<Option<Value>, RuntimeError> {
+    if let Some(found) = ip.try_get_member(item, name).map_err(flow_error)? {
+        return Ok(Some(found));
+    }
+    match ip.invoke_member(item, name, Vec::new()) {
+        Ok(value) => Ok(Some(value)),
+        Err(flow) => {
+            let error = flow_error(flow);
+            if error.error_id == "MethodNotFound" {
+                Ok(None)
+            } else {
+                Err(error)
+            }
+        }
+    }
+}
 
 struct ForEachObject {
     blocks: Vec<Value>,
@@ -275,14 +299,14 @@ impl CmdletInstance for ForEachObject {
             let Some(item) = item else { return Ok(()) };
             let ip = interp_of(cx)?;
             let outcome = if args.is_empty() {
-                ip.try_get_member(&item, &name).map_err(flow_error)?
+                member_or_method(ip, &item, &name)?
             } else {
                 Some(ip.invoke_member(&item, &name, args).map_err(flow_error)?)
             };
-            if let Some(value) = outcome {
-                if !matches!(value, Value::AutomationNull) {
-                    cx.write_object(value)?;
-                }
+            if let Some(value) = outcome
+                && !matches!(value, Value::AutomationNull)
+            {
+                cx.write_object(value)?;
             }
             return Ok(());
         }
@@ -291,8 +315,10 @@ impl CmdletInstance for ForEachObject {
             let name = text.to_string();
             let Some(item) = item else { return Ok(()) };
             let ip = interp_of(cx)?;
-            let found = ip.try_get_member(&item, &name).map_err(flow_error)?;
-            if let Some(value) = found {
+            let found = member_or_method(ip, &item, &name)?;
+            if let Some(value) = found
+                && !matches!(value, Value::AutomationNull)
+            {
                 cx.write_object(value)?;
             }
             return Ok(());
@@ -474,10 +500,10 @@ fn category_of(text: &str) -> ErrorCategory {
 }
 
 fn write_error_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
-    if let Some(record) = cx.bound().get("ErrorRecord").cloned() {
-        if let Some(error) = crate::errors::error_of_value(&record) {
-            return cx.write_error(error);
-        }
+    if let Some(record) = cx.bound().get("ErrorRecord").cloned()
+        && let Some(error) = crate::errors::error_of_value(&record)
+    {
+        return cx.write_error(error);
     }
     let message = match cx.bound().get("Exception").cloned() {
         Some(exception) if cx.bound().get("Message").is_none() => {
@@ -693,10 +719,11 @@ fn format_options(cx: &mut dyn CmdletContext, kind: ViewKind) -> FormatOptions {
     for spec in &specs {
         columns.push(column_from_spec(cx, spec));
     }
-    let group_by = match cx.bound().get("GroupBy").cloned() {
-        Some(spec) => Some(column_from_spec(cx, &spec)),
-        None => None,
-    };
+    let group_by = cx
+        .bound()
+        .get("GroupBy")
+        .cloned()
+        .map(|spec| column_from_spec(cx, &spec));
     FormatOptions {
         kind,
         columns,
@@ -1287,13 +1314,10 @@ fn resolve_location(cx: &mut dyn CmdletContext, text: &str) -> Result<PsLocation
 fn set_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let text = match bound_text(cx, "Path").or_else(|| bound_text(cx, "LiteralPath")) {
         Some(text) => text,
-        None => {
-            let home = cx
-                .get_variable("HOME")
-                .map(|v| cx.to_text(&v))
-                .unwrap_or_default();
-            home
-        }
+        None => cx
+            .get_variable("HOME")
+            .map(|v| cx.to_text(&v))
+            .unwrap_or_default(),
     };
     let previous = cx.session().location();
     let target = if text == "-" {
@@ -1432,7 +1456,10 @@ fn remove_psdrive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 }
 
 /// Silences the unused warning of the host stream import used by tests.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "the function keeps the stream import that the tests use"
+)]
 fn output_stream() -> HostStream {
     HostStream::Output
 }

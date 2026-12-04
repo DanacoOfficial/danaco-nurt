@@ -724,7 +724,9 @@ fn gives_bare_word(statement: &str, target: &str, context: &TokenContext<'_>) ->
 
 /// Whether a statement starts with a word that is a habit of another shell
 /// and also a Nurt command, and has an argument written as a dashed flag
-/// (`sort -u`), which Nurt has no notation for.
+/// (`sort -u`) or a list separator `;` (`select c in a b; do …`), which Nurt
+/// has no notation for, or is that word alone when the word exists only in
+/// the shell (`disown`).
 fn is_command_habit(statement: &str, context: &TokenContext<'_>) -> bool {
     let first = statement
         .split(char::is_whitespace)
@@ -743,7 +745,11 @@ fn is_command_habit(statement: &str, context: &TokenContext<'_>) -> bool {
             && matches!(dash.text(statement), "-" | "--")
             && word.kind == PieceKind::Word
     });
-    has_flag && bash::detect(statement)
+    let has_list = pieces
+        .iter()
+        .any(|piece| piece.kind == PieceKind::Punct && piece.text(statement) == ";");
+    let alone = statement.trim() == first;
+    (has_flag || has_list || alone) && bash::detect(statement)
 }
 
 /// Byte ranges of the stages of a statement: the parts between the pipes
@@ -956,25 +962,35 @@ fn translate_statement(
                 rules: translation.rules,
                 assumptions: translation.assumptions,
             })),
-            Err(error) => Err(error),
+            // A statement that both shells read (`if (Test-Path …) { … }`)
+            // and that bash does not translate is tried as PowerShell.
+            Err(error) => match powershell_habit(statement, &context) {
+                Some(Ok(habit)) => Ok(Some(habit)),
+                _ => Err(error),
+            },
         };
     }
-    if powershell::detect(statement) {
-        return match powershell::translate_with(statement, &context) {
-            Some(Ok(translation)) => Ok(Some(Habit {
-                tree: translation.tree,
-                rules: translation
-                    .rules
-                    .into_iter()
-                    .filter_map(|rule| Correction::try_from(rule).ok())
-                    .collect(),
-                assumptions: translation.assumptions,
-            })),
-            Some(Err(error)) => Err(error),
-            None => Ok(None),
-        };
-    }
-    Ok(None)
+    // The PowerShell translator itself tells a habit or a control statement
+    // (`try { … } catch { … }`) from a line of Nurt.
+    powershell_habit(statement, &context).transpose()
+}
+
+/// Translation of a statement written in PowerShell notation.
+fn powershell_habit(
+    statement: &str,
+    context: &TranslateContext<'_>,
+) -> Option<Result<Habit, Error>> {
+    powershell::translate_with(statement, context).map(|translated| {
+        translated.map(|translation| Habit {
+            tree: translation.tree,
+            rules: translation
+                .rules
+                .into_iter()
+                .filter_map(|rule| Correction::try_from(rule).ok())
+                .collect(),
+            assumptions: translation.assumptions,
+        })
+    })
 }
 
 /// Moves the position of a correction made on a statement alone to the
@@ -1299,15 +1315,17 @@ mod tests {
     }
 
     #[test]
-    fn translates_an_assignment_before_any_program_with_the_base_in_the_fix() {
+    fn translates_an_assignment_before_any_program_to_run_where_the_call_runs() {
         let syntax = syntax(Variant::A, true);
         let correction = CorrectionConfig::default();
         let tables = load_embedded().expect("embedded tables");
-        let error = front("CI=1 npm test", &syntax, &correction, &tables, &Commands)
-            .expect_err("the working directory is not known");
-        assert_eq!(error.code(), ErrorCode::Uncorrectable);
-        assert!(error.data().fix.is_empty());
-        let error = front_for_binding(
+        let translated = front("CI=1 npm test", &syntax, &correction, &tables, &Commands)
+            .expect("the program runs in the directory of the call");
+        assert_eq!(
+            translated.source,
+            "run [\"npm\", \"test\"] env: {\"CI\": \"1\"}"
+        );
+        let bound = front_for_binding(
             "CI=1 npm test",
             &syntax,
             &correction,
@@ -1315,10 +1333,11 @@ mod tests {
             &Commands,
             Some("/srv/app"),
         )
-        .expect_err("the working directory is only offered");
-        assert_eq!(
-            error.data().fix,
-            ["run [\"npm\", \"test\"] cwd: \"/srv/app\" env: {\"CI\": \"1\"}"]
+        .expect("the base of the call is not needed");
+        assert!(
+            bound.source.starts_with("run [\"npm\", \"test\"]"),
+            "{}",
+            bound.source
         );
     }
 

@@ -1100,10 +1100,11 @@ fn remove_dot_segments(path: &str) -> String {
 
 /// Resolves `relative` against an absolute `base` (RFC 3986).
 pub(crate) fn resolve_uri(base: &UriParts, relative: &str) -> Option<UriParts> {
-    if let Some(abs) = parse_uri(relative, false) {
-        if abs.absolute && !relative.starts_with('/') {
-            return Some(abs);
-        }
+    if let Some(abs) = parse_uri(relative, false)
+        && abs.absolute
+        && !relative.starts_with('/')
+    {
+        return Some(abs);
     }
     let (rel_path, rel_query, rel_fragment) = if let Some(stripped) = relative.strip_prefix("//") {
         let end = stripped.find(['/', '?', '#']).unwrap_or(stripped.len());

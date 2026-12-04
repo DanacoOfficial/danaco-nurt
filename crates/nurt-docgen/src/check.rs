@@ -728,14 +728,36 @@ impl Binder<'_> {
 }
 
 /// Words that open a control construct at the start of a statement.
-const CONSTRUCT_WORDS: [&str; 7] = [
-    "when", "each", "repeat", "while", "steps", "define", "params",
+const CONSTRUCT_WORDS: [&str; 11] = [
+    "when",
+    "each",
+    "repeat",
+    "while",
+    "steps",
+    "define",
+    "params",
+    "try",
+    "on_exit",
+    "on_signal",
+    "with",
 ];
+
+/// Whether a statement only ends the program or a function (`exit 2`,
+/// `return @x`); the checker has no pipeline to bind in it.
+fn is_exit(line: &str) -> bool {
+    ["exit", "return"].iter().any(|word| {
+        line == *word
+            || line
+                .strip_prefix(word)
+                .is_some_and(|rest| rest.starts_with(' '))
+    })
+}
 
 /// Lowers the control constructs to the pipelines they contain.
 ///
 /// The checker binds pipelines against the catalog. Headers of constructs,
-/// the declarations of `params`, closing braces, `break`, `continue` and calls
+/// the declarations of `params`, closing braces, `break`, `continue`, `exit`,
+/// `return` and calls
 /// of functions defined in the program are removed, and every name that the
 /// constructs introduce (parameters, loop variables) becomes a `let` so that
 /// the pipelines inside the blocks are checked as they are. Conditions and the
@@ -749,7 +771,7 @@ fn flatten_constructs(program: &str) -> String {
         if in_params {
             in_params = !text.starts_with('}');
             scope.declare_parameter(text);
-        } else if closes_block(text) || matches!(text, "break" | "continue") {
+        } else if closes_block(text) || matches!(text, "break" | "continue") || is_exit(text) {
         } else if let Some(word) = construct_word(text) {
             in_params = word == "params";
             scope.open(word, text);
@@ -895,7 +917,9 @@ impl ProgramChecker for CatalogChecker<'_> {
                 binder.statement(&statement);
             }
         }
-        if tokens.iter().all(|t| t.kind == Kind::Newline) {
+        // A program of only `exit 3` has no pipeline after the lowering and
+        // is still not empty; a program of only comments is.
+        if tokenize(program).0.iter().all(|t| t.kind == Kind::Newline) {
             binder.issue("E_SYNTAX", "the program is empty");
         }
         binder.issues

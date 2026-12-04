@@ -393,7 +393,7 @@ fn stage_after_the_effect_must_inspect_its_records() {
             "run",
             vec![pos(list(vec![text("make")])), named("cwd", text("/srv"))],
         ),
-        vec![stage("lines", vec![])],
+        vec![stage("search", vec![pos(regex("error"))])],
     ));
     assert_eq!(error.code(), ErrorCode::OneEffect);
     assert!(expected_names(&error).contains(&"assert".to_owned()));

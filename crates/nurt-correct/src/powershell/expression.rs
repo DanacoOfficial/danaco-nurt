@@ -58,7 +58,9 @@ impl Session<'_> {
                         [Element::Expression(inner)] => self.value_expr(inner),
                         _ => Err(self.expression_error(value)),
                     },
-                    StatementKind::Assign { .. } => Err(self.expression_error(value)),
+                    StatementKind::Assign { .. } | StatementKind::AssignMember { .. } => {
+                        Err(self.expression_error(value))
+                    }
                 },
                 _ => Err(self.expression_error(value)),
             },
@@ -289,12 +291,14 @@ impl Session<'_> {
             "-like" => node(
                 BinOp::Match,
                 left,
-                wildcard_regex(right).ok_or_else(|| fail("a wildcard pattern that is not a text"))?,
+                wildcard_regex(right)
+                    .ok_or_else(|| fail("a wildcard pattern that is not a text"))?,
             ),
             "-notlike" => node(
                 BinOp::NotMatch,
                 left,
-                wildcard_regex(right).ok_or_else(|| fail("a wildcard pattern that is not a text"))?,
+                wildcard_regex(right)
+                    .ok_or_else(|| fail("a wildcard pattern that is not a text"))?,
             ),
             super::syntax::UNARY_SPLIT => call(
                 "split",
@@ -580,8 +584,6 @@ fn pair_of(expr: Expr) -> (Expr, Option<Expr>) {
         single => (single, None),
     }
 }
-
-/// A regular expression that ignores case, from a text pattern.
 
 /// The anchored regular expression, without regard to case, of a wildcard
 /// pattern of `-like`: `*` is any run, `?` one character, `[...]` a class,

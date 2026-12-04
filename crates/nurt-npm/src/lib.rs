@@ -37,6 +37,12 @@
 //! Not supported: git dependencies, workspaces, `publish`, native addons
 //! built with `node-gyp`.
 
+#![allow(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    reason = "npm writes its results to the standard output and its messages to the standard error"
+)]
+
 pub mod cli;
 pub mod commands;
 pub mod config;
@@ -117,7 +123,11 @@ pub fn run(invocation: Invocation) -> i32 {
         "prune" => run.prune(),
         "run-script" => {
             let name = script_args.first().cloned();
-            let rest = if script_args.is_empty() { Vec::new() } else { script_args[1..].to_vec() };
+            let rest = if script_args.is_empty() {
+                Vec::new()
+            } else {
+                script_args[1..].to_vec()
+            };
             run.run_script(name.as_deref(), &rest)
         }
         "test" | "start" | "stop" | "restart" => {

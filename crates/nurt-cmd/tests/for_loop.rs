@@ -38,7 +38,9 @@ fn run(lines: &[&str]) -> (String, String) {
 }
 
 fn run_in(directory: &std::path::Path, lines: &[&str]) -> (String, String) {
-    let _guard = DIRECTORY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = DIRECTORY
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let previous = std::env::current_dir().unwrap();
     std::env::set_current_dir(directory).unwrap();
     let outcome = run(lines);
@@ -58,13 +60,21 @@ fn items_of_a_set_are_separated_by_blanks_commas_and_semicolons() {
 
 #[test]
 fn numeric_loop_counts_up_and_down() {
-    let (out, _) = run(&["@echo off", "for /l %%n in (1,2,7) do echo %%n", "for /l %%n in (3,-1,1) do echo %%n"]);
+    let (out, _) = run(&[
+        "@echo off",
+        "for /l %%n in (1,2,7) do echo %%n",
+        "for /l %%n in (3,-1,1) do echo %%n",
+    ]);
     assert_eq!(output_lines(&out), vec!["1", "3", "5", "7", "3", "2", "1"]);
 }
 
 #[test]
 fn numeric_loop_with_the_end_before_the_start_runs_no_iteration() {
-    let (out, _) = run(&["@echo off", "for /l %%n in (5,1,1) do echo %%n", "echo done"]);
+    let (out, _) = run(&[
+        "@echo off",
+        "for /l %%n in (5,1,1) do echo %%n",
+        "echo done",
+    ]);
     assert_eq!(output_lines(&out), vec!["done"]);
 }
 
@@ -107,10 +117,17 @@ fn for_f_reads_the_output_of_a_command() {
 #[test]
 fn for_f_reads_files_and_skips_lines() {
     let directory = tempfile::tempdir().unwrap();
-    std::fs::write(directory.path().join("data.txt"), "header\r\n; comment\r\na 1\r\nb 2\r\n").unwrap();
+    std::fs::write(
+        directory.path().join("data.txt"),
+        "header\r\n; comment\r\na 1\r\nb 2\r\n",
+    )
+    .unwrap();
     let (out, _) = run_in(
         directory.path(),
-        &["@echo off", "for /f \"skip=1 tokens=2\" %%v in (data.txt) do echo %%v"],
+        &[
+            "@echo off",
+            "for /f \"skip=1 tokens=2\" %%v in (data.txt) do echo %%v",
+        ],
     );
     assert_eq!(output_lines(&out), vec!["1", "2"]);
 }
@@ -120,7 +137,11 @@ fn for_f_reports_a_missing_file() {
     let directory = tempfile::tempdir().unwrap();
     let (out, err) = run_in(
         directory.path(),
-        &["@echo off", "for /f %%v in (missing.txt) do echo %%v", "echo after"],
+        &[
+            "@echo off",
+            "for /f %%v in (missing.txt) do echo %%v",
+            "echo after",
+        ],
     );
     assert_eq!(err.trim(), "The system cannot find the file missing.txt.");
     assert_eq!(output_lines(&out), vec!["after"]);
@@ -133,7 +154,10 @@ fn wildcard_items_stand_for_the_matching_files() {
         std::fs::write(directory.path().join(name), "").unwrap();
     }
     std::fs::create_dir(directory.path().join("d.txt")).unwrap();
-    let (out, _) = run_in(directory.path(), &["@echo off", "for %%f in (*.txt) do echo %%f"]);
+    let (out, _) = run_in(
+        directory.path(),
+        &["@echo off", "for %%f in (*.txt) do echo %%f"],
+    );
     assert_eq!(output_lines(&out), vec!["a.txt", "b.txt"]);
 }
 
@@ -143,7 +167,10 @@ fn for_d_matches_directories() {
     std::fs::create_dir(directory.path().join("src")).unwrap();
     std::fs::create_dir(directory.path().join("docs")).unwrap();
     std::fs::write(directory.path().join("file"), "").unwrap();
-    let (out, _) = run_in(directory.path(), &["@echo off", "for /d %%d in (*) do echo %%d"]);
+    let (out, _) = run_in(
+        directory.path(),
+        &["@echo off", "for /d %%d in (*) do echo %%d"],
+    );
     assert_eq!(output_lines(&out), vec!["docs", "src"]);
 }
 
@@ -153,19 +180,28 @@ fn for_r_visits_the_root_and_the_directories_below() {
     std::fs::create_dir(directory.path().join("sub")).unwrap();
     std::fs::write(directory.path().join("top.txt"), "").unwrap();
     std::fs::write(directory.path().join("sub").join("low.txt"), "").unwrap();
-    let (out, _) = run_in(directory.path(), &["@echo off", "for /r %%f in (*.txt) do echo %%~nxf"]);
+    let (out, _) = run_in(
+        directory.path(),
+        &["@echo off", "for /r %%f in (*.txt) do echo %%~nxf"],
+    );
     assert_eq!(output_lines(&out), vec!["top.txt", "low.txt"]);
 }
 
 #[test]
 fn modifiers_apply_to_the_loop_variable() {
-    let (out, _) = run(&["@echo off", "for %%f in (\"quoted name.txt\") do echo %%~f|%%~xf"]);
+    let (out, _) = run(&[
+        "@echo off",
+        "for %%f in (\"quoted name.txt\") do echo %%~f^|%%~xf",
+    ]);
     assert_eq!(output_lines(&out), vec!["quoted name.txt|.txt"]);
 }
 
 #[test]
 fn nested_loops_see_both_variables() {
-    let (out, _) = run(&["@echo off", "for %%a in (1 2) do for %%b in (x y) do echo %%a%%b"]);
+    let (out, _) = run(&[
+        "@echo off",
+        "for %%a in (1 2) do for %%b in (x y) do echo %%a%%b",
+    ]);
     assert_eq!(output_lines(&out), vec!["1x", "1y", "2x", "2y"]);
 }
 
@@ -187,13 +223,20 @@ fn goto_ends_the_loop() {
 fn the_body_is_displayed_with_echo_on() {
     let (out, _) = run(&["for %%i in (a) do echo %%i"]);
     let lines = output_lines(&out);
-    assert!(lines.iter().any(|line| line.ends_with("echo a")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.ends_with("echo a")),
+        "{lines:?}"
+    );
     assert!(lines.contains(&"a".to_owned()), "{lines:?}");
 }
 
 #[test]
 fn a_bad_option_string_of_for_f_is_a_syntax_error() {
-    let (out, err) = run(&["@echo off", "for /f \"tokens=0\" %%a in (\"x\") do echo %%a", "echo after"]);
+    let (out, err) = run(&[
+        "@echo off",
+        "for /f \"tokens=0\" %%a in (\"x\") do echo %%a",
+        "echo after",
+    ]);
     assert!(err.contains("was unexpected at this time."), "{err}");
     assert!(!out.contains("after"), "{out}");
 }

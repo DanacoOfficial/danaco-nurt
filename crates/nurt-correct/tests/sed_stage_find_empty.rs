@@ -91,7 +91,7 @@ fn a_stage_that_changes_files_or_reads_a_file_is_not_a_stage() {
 fn empty_files_are_the_files_of_size_zero() {
     let text = outcome("find /srv/app -type f -empty").expect("a translation");
     assert!(text.starts_with("find \"/srv/app\""), "{text}");
-    assert!(text.ends_with("|> filter size == 0"), "{text}");
+    assert!(text.ends_with("|> filter size == 0b"), "{text}");
 }
 
 #[test]

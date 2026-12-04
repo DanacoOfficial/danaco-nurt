@@ -33,6 +33,15 @@
 //! | `nurt-ps-modules` | the module loader, the manifests and the gallery cmdlets |
 
 #![forbid(unsafe_code)]
+#![allow(
+    dead_code,
+    unused_imports,
+    clippy::enum_variant_names,
+    clippy::result_large_err,
+    clippy::cognitive_complexity,
+    clippy::type_complexity,
+    reason = "the error of the PowerShell runtime carries the full error record, and the members follow the .NET API one to one; parts wait for the platforms and cmdlets that use them"
+)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 mod app;
@@ -46,6 +55,28 @@ mod repl;
 mod version;
 
 use nurt_interp_host::Invocation;
+use nurt_ps_runtime::{PsHost, SessionOptions};
+
+/// The options of a session as `pwsh` assembles it around `host`: the
+/// types of the base class library, the cmdlets, the module loader and the
+/// gateway to the Nurt engine. The caller may change them, such as the
+/// location or the environment, before `Session::new`.
+///
+/// # Examples
+///
+/// ```
+/// use nurt_ps_runtime::{BufferHost, Session};
+///
+/// let host = BufferHost::new();
+/// let mut session = Session::new(nurt_ps::session_options(Box::new(host.clone())));
+/// let parsed = nurt_ps_syntax::parse_input("1..3 | Measure-Object | ForEach-Object Count");
+/// session.execute(&parsed, Vec::new());
+/// assert_eq!(host.output_text().trim(), "3");
+/// ```
+#[must_use]
+pub fn session_options(host: Box<dyn PsHost>) -> SessionOptions {
+    assembly::options(host).0
+}
 
 /// Runs the PowerShell interpreter for one invocation and returns the exit
 /// code of the process.

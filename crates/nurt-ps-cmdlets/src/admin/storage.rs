@@ -24,8 +24,7 @@ use nurt_ps_runtime::{CmdletContext, CommandRegistry, Platform, Platforms, Runti
 
 use super::support::{
     Def, Field, Kind, Prog, add_all, as_i64, change, emit, emit_matching, execute, f, flat, int,
-    invalid_parameters, list, object_cim, p, raw, record_text, records, shape_cim, size_literal,
-    text,
+    invalid_parameters, list, p, raw, record_text, records, shape_cim, size_literal, text,
 };
 
 const NAMESPACE: &str = "root/Microsoft/Windows/Storage";
@@ -276,10 +275,10 @@ fn get_volume(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     for record in records(&result) {
         let mut shaped = record.clone();
         let mount = record_text(record, &["mount", "Path"]);
-        if let Some(object) = shaped.as_object_mut() {
-            if let Some(letter) = drive_letter(&mount) {
-                object.insert("drive_letter".to_owned(), serde_json::Value::from(letter));
-            }
+        if let Some(object) = shaped.as_object_mut()
+            && let Some(letter) = drive_letter(&mount)
+        {
+            object.insert("drive_letter".to_owned(), serde_json::Value::from(letter));
         }
         let letter = record_text(&shaped, &["drive_letter"]);
         if !letters.is_empty() && !letters.contains(&letter) {

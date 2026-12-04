@@ -36,8 +36,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use nurt_js::{
-    CallInfo, JsResult, Persistent, PropertyKey, Scope, ScopeExt, TypedArrayKind, Value, ValueKind,
-    native_fn,
+    CallInfo, ErrorKind, ErrorSpec, JsResult, Persistent, PropertyKey, Scope, ScopeExt, Thrown,
+    TypedArrayKind, Value, ValueKind, native_fn,
 };
 
 use crate::environment::Environment;
@@ -441,9 +441,14 @@ fn pop_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     if read_u32(scope, record.fields, K_CHECK)? > 0
         && read_f64(scope, ids, K_EXECUTION_ASYNC_ID) != async_id
     {
-        return Err(errors::invalid_state(&format!(
-            "async hook stack has become corrupted (actual: {}, expected: {async_id})",
-            read_f64(scope, ids, K_EXECUTION_ASYNC_ID)
+        // Node ends the process with this message; the emulation throws it
+        // as a plain `Error`, so that the script sees the same text.
+        return Err(Thrown::Error(ErrorSpec::new(
+            ErrorKind::Error,
+            format!(
+                "async hook stack has become corrupted (actual: {}, expected: {async_id})",
+                read_f64(scope, ids, K_EXECUTION_ASYNC_ID)
+            ),
         )));
     }
     let offset = length - 1;

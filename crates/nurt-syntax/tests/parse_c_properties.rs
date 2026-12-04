@@ -113,7 +113,11 @@ fn assert_named(pipeline: &Pipeline) {
     };
     for stage in head.into_iter().chain(&pipeline.stages) {
         for argument in &stage.args {
-            assert!(argument.name.is_some(), "positional argument in {stage:?}");
+            // The value of `let x = EXPRESSION` is held as `evaluate EXPRESSION`.
+            assert!(
+                argument.name.is_some() || stage.name == "evaluate",
+                "positional argument in {stage:?}"
+            );
             if let Expr::Sub { p, .. } = &argument.value {
                 assert_named(p);
             }

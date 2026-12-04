@@ -450,12 +450,9 @@ impl Socket {
     }
 
     fn send(&self, request: &[u8]) -> NativeResult<()> {
-        let kernel = libc::sockaddr_nl {
-            nl_family: libc::AF_NETLINK as libc::sa_family_t,
-            nl_pad: 0,
-            nl_pid: 0,
-            nl_groups: 0,
-        };
+        // SAFETY: a zeroed `sockaddr_nl` is valid; the family is set below.
+        let mut kernel: libc::sockaddr_nl = unsafe { std::mem::zeroed() };
+        kernel.nl_family = libc::AF_NETLINK as libc::sa_family_t;
         // SAFETY: `request` is readable for its length, `kernel` is a valid
         // `sockaddr_nl` and the length passed is its size.
         let sent = unsafe {

@@ -685,6 +685,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn variable_value_follows_strtol() {
         assert_eq!(variable_value(""), 0);
         assert_eq!(variable_value("abc"), 0);

@@ -173,7 +173,7 @@ fn absorb(report: &Report, first: bool, result: &mut GatewayResult) -> Result<()
         result.changed = report.targets.map(|targets| targets.count).unwrap_or(0);
         result.journal_id = report.op.map(|op| op.to_string());
         for entry in &report.notable {
-            let code = serde_json::to_value(&entry.code)
+            let code = serde_json::to_value(entry.code)
                 .ok()
                 .and_then(|v| v.as_str().map(str::to_owned))
                 .unwrap_or_default();

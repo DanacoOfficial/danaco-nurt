@@ -525,10 +525,9 @@ fn a_single_call_translates_constructs_and_administration_programs() {
 
 #[test]
 fn forms_that_depend_on_the_shell_have_no_translation() {
+    // Subshells, arithmetic loops and chains have forms of the language
+    // since 0.1.7; these still have none.
     for input in [
-        "(cd /srv && make)",
-        "for ((i = 0; i < 3; i++)); do rm /srv/a; done",
-        "ls /srv/a || mkdir -p /srv/a",
         "usermod -aG docker,wheel deploy",
         "sysctl -w net.ipv4.ip_forward=1 vm.swappiness=10",
     ] {

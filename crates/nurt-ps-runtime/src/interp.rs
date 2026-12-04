@@ -352,6 +352,9 @@ pub(crate) struct Interp {
     pub(crate) stacks: HashMap<String, Vec<PsLocation>>,
     pub(crate) env: IndexMap<String, String>,
     pub(crate) last_ok: bool,
+    /// Number of failures that cleared `$?` so far; an expression statement
+    /// that adds none succeeds.
+    pub(crate) failures: u64,
     pub(crate) exit_code: Option<i32>,
     pub(crate) redirects: Vec<RedirectFrame>,
     pub(crate) namespaces: Vec<String>,
@@ -370,7 +373,7 @@ impl Interp {
     pub(crate) fn frame(&self) -> &Frame {
         match self.frames.last() {
             Some(frame) => frame,
-            None => &*FALLBACK_FRAME_HOLDER,
+            None => &FALLBACK_FRAME_HOLDER,
         }
     }
 

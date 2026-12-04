@@ -81,7 +81,7 @@ pub(crate) fn integer_range(word: &Word) -> Option<(i64, i64)> {
 }
 
 fn expand_parts(parts: &[WordPart], out: &mut Vec<Vec<WordPart>>) -> Option<()> {
-    let Some((index, group)) = find_group(parts) else {
+    let Some((index, group)) = find_group(parts)? else {
         if out.len() >= MAX_WORDS {
             return None;
         }
@@ -106,35 +106,40 @@ fn expand_parts(parts: &[WordPart], out: &mut Vec<Vec<WordPart>>) -> Option<()> 
     Some(())
 }
 
-/// The first group of an unquoted literal part, with the index of the part.
-fn find_group(parts: &[WordPart]) -> Option<(usize, Group)> {
-    parts
-        .iter()
-        .enumerate()
-        .find_map(|(index, part)| match part {
-            WordPart::Literal {
-                text,
-                quoting: Quoting::None,
-            } => group_in(text).map(|group| (index, group)),
-            _ => None,
-        })
+/// The first group of an unquoted literal part, with the index of the part;
+/// `None` when a sequence gives more than [`MAX_WORDS`] words.
+fn find_group(parts: &[WordPart]) -> Option<Option<(usize, Group)>> {
+    for (index, part) in parts.iter().enumerate() {
+        if let WordPart::Literal {
+            text,
+            quoting: Quoting::None,
+        } = part
+            && let Some(group) = group_in(text)?
+        {
+            return Some(Some((index, group)));
+        }
+    }
+    Some(None)
 }
 
-fn group_in(text: &str) -> Option<Group> {
+/// The first group of a text; `None` when a sequence gives more than
+/// [`MAX_WORDS`] words.
+fn group_in(text: &str) -> Option<Option<Group>> {
     let mut from = 0;
     while let Some(offset) = text[from..].find('{') {
         let start = from + offset;
-        if let Some(group) = group_at(text, start) {
-            return Some(group);
+        if let Some(group) = group_at(text, start)? {
+            return Some(Some(group));
         }
         from = start + 1;
     }
-    None
+    Some(None)
 }
 
 /// The group that opens at `start`: its alternatives are the pieces between
-/// the commas of the first level, or the items of a sequence.
-fn group_at(text: &str, start: usize) -> Option<Group> {
+/// the commas of the first level, or the items of a sequence; `None` when
+/// the sequence gives more than [`MAX_WORDS`] words.
+fn group_at(text: &str, start: usize) -> Option<Option<Group>> {
     let mut depth = 0_usize;
     let mut commas = Vec::new();
     for (offset, character) in text[start..].char_indices() {
@@ -146,22 +151,45 @@ fn group_at(text: &str, start: usize) -> Option<Group> {
                 if depth == 0 {
                     let inner = &text[start + 1..at];
                     let alternatives = if commas.is_empty() {
-                        sequence(inner)?
+                        match sequence(inner) {
+                            Some(items) => items,
+                            None if oversized(inner) => return None,
+                            None => return Some(None),
+                        }
                     } else {
                         split_at_commas(inner, start + 1, &commas)
                     };
-                    return Some(Group {
+                    return Some(Some(Group {
                         start,
                         end: at,
                         alternatives,
-                    });
+                    }));
                 }
             }
             ',' if depth == 1 => commas.push(at),
             _ => {}
         }
     }
-    None
+    Some(None)
+}
+
+/// Whether `x..y` or `x..y..step` is a sequence of integers with more than
+/// [`MAX_WORDS`] items.
+fn oversized(inner: &str) -> bool {
+    let pieces: Vec<&str> = inner.split("..").collect();
+    let (from, to, step) = match pieces.as_slice() {
+        [from, to] => (*from, *to, "1"),
+        [from, to, step] => (*from, *to, *step),
+        _ => return false,
+    };
+    let (Ok(first), Ok(last), Ok(step)) =
+        (from.parse::<i64>(), to.parse::<i64>(), step.parse::<i64>())
+    else {
+        return false;
+    };
+    let step = u128::from(step.unsigned_abs().max(1));
+    (i128::from(first) - i128::from(last)).unsigned_abs() / step + 1
+        > u128::try_from(MAX_WORDS).unwrap_or(u128::MAX)
 }
 
 fn split_at_commas(inner: &str, base: usize, commas: &[usize]) -> Vec<String> {

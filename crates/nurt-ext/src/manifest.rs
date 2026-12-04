@@ -1041,12 +1041,14 @@ source = true
 [[stage.param]]
 name = "x"
 type = "number"
+summary = "First side."
 required = true
 position = 1
 
 [[stage.param]]
 name = "y"
 type = "number"
+summary = "Second side."
 required = true
 position = 2
 
@@ -1058,7 +1060,7 @@ returns = "f64"
 
     fn field_of(error: &ManifestError) -> &'static str {
         match error {
-            ManifestError::InvalidField { field, .. } => *field,
+            ManifestError::InvalidField { field, .. } => field,
             other => panic!("not an invalid field: {other:?}"),
         }
     }

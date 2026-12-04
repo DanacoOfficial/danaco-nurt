@@ -43,6 +43,11 @@ Nazwę i hasło można podać raz dla sesji w środowisku: `NURT_DIRECTORY_USER`
 | `Search-ADAccount -PasswordExpired` | `directory.find kind: user state: password_expired` |
 | `Search-ADAccount -AccountExpired` | `directory.find kind: user state: expired` |
 | `Search-ADAccount -AccountInactive -TimeSpan 90.00:00:00` | `directory.find kind: user state: inactive inactive_days: 90` |
+
+## Tworzenie, zmiana i usuwanie obiektów {#creating-changing-and-removing-objects}
+
+| PowerShell | Nurt |
+|---|---|
 | `New-ADUser -Name alice -AccountPassword $pw -Enabled $true` | `directory.create kind: user name: "alice" password: "..."` |
 | `New-ADGroup -Name ops -GroupScope Global -GroupCategory Security` | `directory.create kind: group name: "ops" group_scope: global` |
 | `New-ADComputer -Name SRV01` | `directory.create kind: computer name: "SRV01"` |
@@ -54,6 +59,11 @@ Nazwę i hasło można podać raz dla sesji w środowisku: `NURT_DIRECTORY_USER`
 | `Move-ADObject -Identity $dn -TargetPath $ou` | `directory.modify $dn move: $ou` |
 | `Remove-ADUser alice` | `directory.remove "alice" kind: user` |
 | `Remove-ADOrganizationalUnit $ou -Recursive` | `directory.remove $ou recursive: true` |
+
+## Członkowie, hasła i konta {#members-passwords-and-accounts}
+
+| PowerShell | Nurt |
+|---|---|
 | `Add-ADGroupMember -Identity ops -Members alice,bob` | `directory.member "ops" members: ["alice", "bob"]` |
 | `Remove-ADGroupMember -Identity ops -Members alice` | `directory.member "ops" members: ["alice"] action: remove` |
 | `Set-ADAccountPassword alice -Reset -NewPassword $pw` | `directory.password "alice" "..."` |

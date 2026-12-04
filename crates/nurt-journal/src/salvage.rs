@@ -549,7 +549,7 @@ impl Plan {
                     };
                     let place = self.place(&components)?;
                     self.directories.insert(place.clone());
-                    self.entries.push((place, Planned::Directory));
+                    self.entries.push((place.clone(), Planned::Directory));
                     // Children go below the directory as placed, whose name may
                     // carry a numbered suffix.
                     let mut placed = components.clone();

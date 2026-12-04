@@ -296,6 +296,10 @@ pub(crate) fn state_text(state: JobState) -> String {
 }
 
 /// The builtin `jobs`.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub(crate) fn jobs(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let (flags, rest) = match parse_flags(args, "lnprsx") {
         Ok(parsed) => parsed,

@@ -367,6 +367,10 @@ fn next_argument<'a>(args: &'a [String], index: &mut usize) -> Option<&'a str> {
     argument
 }
 
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 fn format_once(
     format: &str,
     args: &[String],
@@ -390,11 +394,11 @@ fn format_once(
         let c = chars[pos];
         if c != '%' {
             literal.push(c);
-            if c == '\\' {
-                if let Some(&next) = chars.get(pos + 1) {
-                    literal.push(next);
-                    pos += 1;
-                }
+            if c == '\\'
+                && let Some(&next) = chars.get(pos + 1)
+            {
+                literal.push(next);
+                pos += 1;
             }
             pos += 1;
             continue;
@@ -448,10 +452,7 @@ fn format_once(
                 spec.precision = Some(precision);
             }
         }
-        while matches!(
-            chars.get(pos),
-            Some('h' | 'l' | 'L' | 'q' | 'j' | 'z' | 't')
-        ) {
+        while matches!(chars.get(pos), Some('h' | 'l' | 'L' | 'j' | 'z' | 't')) {
             pos += 1;
         }
         let Some(&conversion) = chars.get(pos) else {

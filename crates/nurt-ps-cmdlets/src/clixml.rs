@@ -80,12 +80,12 @@ fn clixml_decode(text: &str) -> String {
             && chars[index + 6] == '_'
         {
             let digits: String = chars[index + 2..index + 6].iter().collect();
-            if let Ok(code) = u32::from_str_radix(&digits, 16) {
-                if let Some(decoded) = char::from_u32(code) {
-                    out.push(decoded);
-                    index += 7;
-                    continue;
-                }
+            if let Ok(code) = u32::from_str_radix(&digits, 16)
+                && let Some(decoded) = char::from_u32(code)
+            {
+                out.push(decoded);
+                index += 7;
+                continue;
             }
         }
         out.push(chars[index]);
@@ -323,11 +323,11 @@ impl Writer<'_> {
                 self.close_object(level);
             }
             Value::Object(object) => {
-                if let Some(base) = object.base_value() {
-                    if object.members().is_empty() {
-                        self.value(&base, name, level, depth);
-                        return;
-                    }
+                if let Some(base) = object.base_value()
+                    && object.members().is_empty()
+                {
+                    self.value(&base, name, level, depth);
+                    return;
                 }
                 if depth > self.depth {
                     let text = (self.text_of)(value);
@@ -476,10 +476,10 @@ pub(crate) fn parse_xml(text: &str) -> Result<Node, RuntimeError> {
             }
             break;
         };
-        if open > 0 {
-            if let Some(top) = stack.last_mut() {
-                top.text.push_str(&decode_entities(&rest[..open]));
-            }
+        if open > 0
+            && let Some(top) = stack.last_mut()
+        {
+            top.text.push_str(&decode_entities(&rest[..open]));
         }
         rest = &rest[open..];
         if let Some(after) = rest.strip_prefix("<?") {
@@ -662,10 +662,10 @@ impl Reader {
                     return names;
                 }
                 "TNRef" => {
-                    if let Some(id) = child.attribute("RefId") {
-                        if let Some(names) = self.types.get(id) {
-                            return names.clone();
-                        }
+                    if let Some(id) = child.attribute("RefId")
+                        && let Some(names) = self.types.get(id)
+                    {
+                        return names.clone();
                     }
                 }
                 _ => {}

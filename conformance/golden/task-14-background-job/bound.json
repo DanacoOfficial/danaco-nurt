@@ -1,6 +1,6 @@
 {
-  "nurt": "1.1",
-  "bound": "1.1",
+  "nurt": "1.2",
+  "bound": "1.2",
   "catalog_rev": "cat-1",
   "corr_rev": "corr-1",
   "program": {
@@ -122,14 +122,6 @@
               "value": {
                 "t": "int",
                 "v": 40
-              },
-              "default": true
-            },
-            {
-              "name": "max_bytes",
-              "value": {
-                "t": "int",
-                "v": 4096
               },
               "default": true
             },
@@ -263,45 +255,6 @@
               "value": {
                 "t": "bool",
                 "v": false
-              },
-              "default": true
-            },
-            {
-              "name": "shell",
-              "value": {
-                "t": "enum",
-                "v": "none"
-              },
-              "default": true
-            },
-            {
-              "name": "retry",
-              "value": {
-                "t": "int",
-                "v": 0
-              },
-              "default": true
-            },
-            {
-              "name": "retry_on",
-              "value": {
-                "t": "enum",
-                "v": "transient"
-              },
-              "default": true
-            },
-            {
-              "name": "retry_codes",
-              "value": {
-                "t": "null"
-              },
-              "default": true
-            },
-            {
-              "name": "retry_delay",
-              "value": {
-                "t": "dur",
-                "v": 2000
               },
               "default": true
             }

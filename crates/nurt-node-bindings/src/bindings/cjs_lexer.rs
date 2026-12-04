@@ -389,11 +389,10 @@ impl Lexer<'_> {
         match word {
             "exports" => self.exports_member(end),
             "module" => {
-                if let Some(after) = self.byte_at(end, b'.') {
-                    if let Some(after) = self.word_at(after, "exports") {
+                if let Some(after) = self.byte_at(end, b'.')
+                    && let Some(after) = self.word_at(after, "exports") {
                         self.module_exports(after);
                     }
-                }
             }
             "Object" => self.object_call(end),
             "__exportStar" | "__export" => self.export_star(end),
@@ -405,21 +404,17 @@ impl Lexer<'_> {
     fn exports_member(&mut self, end: usize) {
         if let Some(after) = self.byte_at(end, b'.') {
             let pos = self.skip_space(after);
-            if let Some((name, next)) = self.identifier_at(pos) {
-                if self.assignment_at(next).is_some() {
+            if let Some((name, next)) = self.identifier_at(pos)
+                && self.assignment_at(next).is_some() {
                     let name = name.to_owned();
                     self.add_export(&name);
                 }
-            }
-        } else if let Some(after) = self.byte_at(end, b'[') {
-            if let Some((name, next)) = self.string_at(after) {
-                if let Some(close) = self.byte_at(next, b']') {
-                    if self.assignment_at(close).is_some() {
+        } else if let Some(after) = self.byte_at(end, b'[')
+            && let Some((name, next)) = self.string_at(after)
+                && let Some(close) = self.byte_at(next, b']')
+                    && self.assignment_at(close).is_some() {
                         self.add_export(&name);
                     }
-                }
-            }
-        }
     }
 
     /// What follows `module.exports`.
@@ -545,11 +540,10 @@ impl Lexer<'_> {
             let Some(dot) = self.byte_at(close, b'.') else {
                 return;
             };
-            if self.word_at(dot, "forEach").is_some() {
-                if let Some(specifier) = self.bindings.get(&binding).cloned() {
+            if self.word_at(dot, "forEach").is_some()
+                && let Some(specifier) = self.bindings.get(&binding).cloned() {
                     self.add_reexport(specifier);
                 }
-            }
         }
     }
 

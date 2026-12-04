@@ -75,7 +75,7 @@ fn file_time(time: SystemTime) -> Option<FileTime> {
     };
     let zoned = jiff::Timestamp::from_second(seconds)
         .ok()?
-        .to_zoned(jiff::tz::TimeZone::system());
+        .to_zoned_datetime(jiff::tz::TimeZone::system());
     Some(FileTime {
         year: u16::try_from(zoned.year()).ok()?,
         month: u8::try_from(zoned.month()).ok()?,

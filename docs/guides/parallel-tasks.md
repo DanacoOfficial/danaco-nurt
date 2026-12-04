@@ -1,7 +1,7 @@
 ---
 name: parallel-tasks
 description: Running several programs or tasks at the same time, collecting their results, limiting their number and their time, and cancelling them.
-commands: [run, jobs, stop, each]
+commands: [run, jobs, stop]
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

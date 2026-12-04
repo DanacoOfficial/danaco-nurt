@@ -15,7 +15,13 @@
 //! the build mode.
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::cognitive_complexity,
+    reason = "tests report a failure by panicking and list their cases in one body"
+)]
 
 use std::collections::BTreeSet;
 use std::fs;

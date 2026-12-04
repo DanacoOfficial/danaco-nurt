@@ -12,7 +12,12 @@
 //! Tests of the PowerShell forms `$x += v` (and `-=`, `*=`, `/=`, `%=`),
 //! `-like`, `-notlike` and `-split` written before its operand.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
 
 use nurt_correct::powershell::{Mode, TranslateContext, translate_with};
 

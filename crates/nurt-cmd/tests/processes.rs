@@ -103,7 +103,8 @@ fn a_batch_file_called_with_call_shares_the_environment_and_returns() {
     let call = format!("call \"{inner}\" one two");
     let outcome = run_script(&["@echo off", &call, "echo level=%errorlevel% v=%v%"]);
     assert_eq!(outcome.out, "args=one,two\r\nlevel=4 v=inner\r\n");
-    assert_eq!(outcome.result.exit_code, 0);
+    // `echo` leaves the error level, so the file ends with the code of `call`.
+    assert_eq!(outcome.result.exit_code, 4);
 }
 
 #[test]
@@ -253,7 +254,7 @@ mod unix {
     fn a_program_can_feed_a_program_through_a_pipe() {
         let outcome = run_script(&[
             "@echo off",
-            "sh -c \"printf 'b\\na\\n'\" | sort",
+            "sh -c \"printf 'b\\na\\n'\" | sh -c sort",
             "echo done",
         ]);
         assert_eq!(outcome.out, "a\nb\ndone\r\n");

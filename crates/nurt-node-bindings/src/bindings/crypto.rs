@@ -409,6 +409,7 @@ fn output(scope: &mut dyn Scope, bytes: Vec<u8>, encoding: Value) -> JsResult<Va
 }
 
 /// The state behind `Hash` and `Hmac`.
+#[allow(clippy::large_enum_variant, reason = "one value lives per handle and moves rarely")]
 enum Running {
     Hash(Digest, Option<usize>),
     Hmac(Hmac),
@@ -595,6 +596,7 @@ fn secure_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
 }
 
 /// The work of a job object.
+#[allow(clippy::large_enum_variant, reason = "one value lives per handle and moves rarely")]
 enum JobWork {
     Random { target: Persistent, offset: usize, size: usize },
     Pbkdf2 { digest: Digest, password: Vec<u8>, salt: Vec<u8>, iterations: u32, length: usize },

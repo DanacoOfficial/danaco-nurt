@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn code_page_852_input_is_decoded_with_the_context_page() {
-        assert_eq!(prepare_text(&[0xA5, 0x86], 852), "\u{104}\u{107}");
+        assert_eq!(prepare_text(&[0xA4, 0x86], 852), "\u{104}\u{107}");
     }
 
     #[test]
@@ -197,7 +197,7 @@ mod tests {
 
     #[test]
     fn input_is_decoded_with_the_code_page_of_the_context() {
-        let (code, _, _, written) = run_recorded(&[], &[0xA5], 852, true);
+        let (code, _, _, written) = run_recorded(&[], &[0xA4], 852, true);
         assert_eq!(code, 0);
         assert_eq!(written, vec!["\u{104}".to_owned()]);
     }

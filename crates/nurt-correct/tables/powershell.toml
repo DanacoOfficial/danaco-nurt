@@ -2625,7 +2625,7 @@ set = [{ stage = "windows.cim", text = "MSFT_ScheduledTask" }, { arg = "namespac
 rule = "P41"
 class = "C"
 kind = "cmdlet"
-from = ["$1-ScheduledTask"]
+from = ["Start-ScheduledTask"]
 
 [[entry.param]]
 name = "TaskName"
@@ -2647,7 +2647,7 @@ stages = ["schedule.run"]
 rule = "P41"
 class = "C"
 kind = "cmdlet"
-from = ["$1-ScheduledTask"]
+from = ["Unregister-ScheduledTask"]
 
 [[entry.param]]
 name = "TaskName"
@@ -2669,7 +2669,7 @@ stages = ["schedule.remove"]
 rule = "P41"
 class = "C"
 kind = "cmdlet"
-from = ["$1-ScheduledTask"]
+from = ["Disable-ScheduledTask"]
 
 [[entry.param]]
 name = "TaskName"
@@ -2691,7 +2691,7 @@ stages = ["schedule.pause"]
 rule = "P41"
 class = "C"
 kind = "cmdlet"
-from = ["$1-ScheduledTask"]
+from = ["Enable-ScheduledTask"]
 
 [[entry.param]]
 name = "TaskName"
@@ -3008,16 +3008,19 @@ from = ["Add-MpPreference"]
 name = "ExclusionPath"
 type = "path"
 arg = "value"
+positional = true
 
 [[entry.param]]
 name = "ExclusionExtension"
 type = "text"
 arg = "value"
+positional = true
 
 [[entry.param]]
 name = "ExclusionProcess"
 type = "text"
 arg = "value"
+positional = true
 
 [[entry.variant]]
 rule = "P43"
@@ -3048,16 +3051,19 @@ from = ["Remove-MpPreference"]
 name = "ExclusionPath"
 type = "path"
 arg = "value"
+positional = true
 
 [[entry.param]]
 name = "ExclusionExtension"
 type = "text"
 arg = "value"
+positional = true
 
 [[entry.param]]
 name = "ExclusionProcess"
 type = "text"
 arg = "value"
+positional = true
 
 [[entry.variant]]
 rule = "P43"

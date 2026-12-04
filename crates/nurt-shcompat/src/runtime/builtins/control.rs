@@ -197,15 +197,15 @@ pub(crate) fn exec(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         .env_clear()
         .envs(&environment)
         .exec();
-    if error.raw_os_error() == Some(libc::ENOEXEC) {
-        if let Ok(bytes) = std::fs::read(&path) {
-            let text = String::from_utf8_lossy(&bytes).into_owned();
-            shell.state.positional = rest[1..].to_vec();
-            shell.state.arg0 = path;
-            let result = shell.run_script_text(&text, true);
-            let status = shell.interrupt_status(result);
-            return Err(Interrupt::Exit(status));
-        }
+    if error.raw_os_error() == Some(libc::ENOEXEC)
+        && let Ok(bytes) = std::fs::read(&path)
+    {
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        shell.state.positional = rest[1..].to_vec();
+        shell.state.arg0 = path;
+        let result = shell.run_script_text(&text, true);
+        let status = shell.interrupt_status(result);
+        return Err(Interrupt::Exit(status));
     }
     shell.builtin_error(name, &format!("{path}: {}", os_message(&error)));
     let status = if error.kind() == std::io::ErrorKind::NotFound {
@@ -387,6 +387,10 @@ pub(crate) fn type_command(shell: &mut Shell, name: &str, args: &[String]) -> Fl
 }
 
 /// The builtin `hash`.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub(crate) fn hash(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let mut clear = false;
     let mut delete = false;
@@ -565,12 +569,12 @@ pub(crate) fn trap(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
             status = 1;
             continue;
         };
-        if let TrapKey::Signal(number) = key {
-            if number == libc::SIGKILL || number == libc::SIGSTOP {
-                shell.builtin_error(name, &format!("{spec}: cannot trap this signal"));
-                status = 1;
-                continue;
-            }
+        if let TrapKey::Signal(number) = key
+            && (number == libc::SIGKILL || number == libc::SIGSTOP)
+        {
+            shell.builtin_error(name, &format!("{spec}: cannot trap this signal"));
+            status = 1;
+            continue;
         }
         match action {
             None => {

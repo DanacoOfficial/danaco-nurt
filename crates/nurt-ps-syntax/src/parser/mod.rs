@@ -106,10 +106,11 @@ impl<'a> Parser<'a> {
 
     fn fill(&mut self, mode: Mode) {
         let offset = self.tz.offset();
-        if let Some(cached) = &self.cache {
-            if cached.mode == mode && cached.offset == offset {
-                return;
-            }
+        if let Some(cached) = &self.cache
+            && cached.mode == mode
+            && cached.offset == offset
+        {
+            return;
         }
         let known = self.tz.errors().len();
         let token = self.tz.next_significant(mode);

@@ -23,7 +23,6 @@
 //! input after `/T` seconds selects the default of `/D`, and the end of the
 //! input without a default returns 255.
 
-use std::io::Read;
 use std::time::Duration;
 
 use super::{NativeContext, NativeIo};

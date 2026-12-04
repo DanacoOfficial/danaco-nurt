@@ -431,11 +431,14 @@ fn catalog_signatures_match_frozen() {
         ),
         (
             crate::disks::COMMAND,
-            &[(
-                "type",
-                "enum(all|fixed|removable|network)",
-                Some(crate::disks::TypeFilter::default().as_str()),
-            )],
+            &[
+                (
+                    "type",
+                    "enum(all|fixed|removable|network)",
+                    Some(crate::disks::TypeFilter::default().as_str()),
+                ),
+                ("path", "path", None),
+            ],
         ),
     ];
     for (command, params) in expected {

@@ -20,7 +20,7 @@ since: 0.1.7
 ## Synopsis
 
 ```text
-defender.scan [kind] [name: value]...
+defender.scan [<kind>] [name: value]...
 ```
 
 ## Description
@@ -49,6 +49,7 @@ defender.scan [kind] [name: value]...
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | A scan reads files and may quarantine the threats it finds; it changes no setting that undo could restore. |
+| Operating systems | `windows` |
 
 ## Examples
 
@@ -62,6 +63,12 @@ Scan one directory.
 
 ```nurt example
 defender.scan custom path: "C:/Users/user/Downloads"
+```
+
+Run a full scan of all files and running programs.
+
+```nurt example
+defender.scan full
 ```
 
 ## Errors

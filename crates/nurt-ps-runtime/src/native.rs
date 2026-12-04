@@ -88,10 +88,10 @@ impl NetInstance for NativeBytes {
 
 /// The bytes of a [`NativeBytes`] value.
 pub(crate) fn native_bytes_of(value: &Value) -> Option<Vec<u8>> {
-    if let Value::Instance(instance) = value {
-        if let Some(bytes) = instance.as_any().downcast_ref::<NativeBytes>() {
-            return Some(bytes.data.clone());
-        }
+    if let Value::Instance(instance) = value
+        && let Some(bytes) = instance.as_any().downcast_ref::<NativeBytes>()
+    {
+        return Some(bytes.data.clone());
     }
     None
 }
@@ -284,13 +284,11 @@ impl NativeStage {
         let mut child = command
             .spawn()
             .map_err(|error| Flow::from(spawn_error(&self.display, &error)))?;
-        if with_input {
-            if let Some(mut stdin) = child.stdin.take() {
-                let data = std::mem::take(&mut self.input);
-                std::thread::spawn(move || {
-                    let _ = stdin.write_all(&data);
-                });
-            }
+        if with_input && let Some(mut stdin) = child.stdin.take() {
+            let data = std::mem::take(&mut self.input);
+            std::thread::spawn(move || {
+                let _ = stdin.write_all(&data);
+            });
         }
         let stderr_reader = child.stderr.take().map(|mut stderr| {
             std::thread::spawn(move || {
@@ -330,10 +328,10 @@ impl NativeStage {
                 }
             }
         }
-        if stopped.is_some() {
-            if let Some(child) = self.child.as_mut() {
-                let _ = child.kill();
-            }
+        if stopped.is_some()
+            && let Some(child) = self.child.as_mut()
+        {
+            let _ = child.kill();
         }
         let status = match self.child.as_mut() {
             Some(child) => child.wait().ok(),
@@ -363,6 +361,9 @@ impl NativeStage {
             crate::interp::VarOptions::default(),
         );
         ip.last_ok = code == 0;
+        if code != 0 {
+            ip.failures += 1;
+        }
         if code != 0 && ip.flag_preference("PSNativeCommandUseErrorActionPreference") {
             let error = RuntimeError::new(
                 "System.Management.Automation.RemoteException",

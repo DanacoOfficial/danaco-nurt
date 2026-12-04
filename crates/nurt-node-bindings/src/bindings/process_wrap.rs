@@ -227,7 +227,7 @@ fn plain_stdio(scope: &mut dyn Scope, entry: &StdioEntry, index: usize) -> JsRes
 }
 
 /// Builds the command of `spawn` and `spawnSync`.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, reason = "the call passes every part of the request as its own argument")]
 pub(crate) fn build_command(
     scope: &mut dyn Scope,
     file: &str,
@@ -280,11 +280,10 @@ pub(crate) fn build_command(
         for pair in pairs {
             if let Some((key, value)) = pair.split_once('=').filter(|(key, _)| !key.is_empty()) {
                 command.env(key, value);
-            } else if let Some(rest) = pair.strip_prefix('=') {
-                if let Some((key, value)) = rest.split_once('=') {
+            } else if let Some(rest) = pair.strip_prefix('=')
+                && let Some((key, value)) = rest.split_once('=') {
                     command.env(format!("={key}"), value);
                 }
-            }
         }
     }
     let stdio = |scope: &mut dyn Scope, index: usize| -> JsResult<Stdio> {
@@ -397,6 +396,7 @@ fn spawn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     state.loop_handle.set(Some(id));
     let target = scope.persist(call.this, 1)?;
     state.target.set(Some(target));
+    let target_id = target.id();
     let remote = core.remote();
     let spawned = std::thread::Builder::new()
         .name("nurt-child-wait".to_owned())
@@ -405,7 +405,7 @@ fn spawn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
                 Ok(status) => exit_parts(status),
                 Err(error) => (uv::from_io_error(&error), None),
             };
-            remote.post(Box::new(move |scope: &mut dyn Scope| deliver_exit(scope, target, code, signal)));
+            remote.post(Box::new(move |scope: &mut dyn Scope| deliver_exit(scope, Persistent::from_raw(target_id), code, signal)));
         });
     if let Err(error) = spawned {
         return Ok(scope.number(f64::from(uv::from_io_error(&error))));

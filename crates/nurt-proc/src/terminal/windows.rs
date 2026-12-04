@@ -376,7 +376,7 @@ fn input_ready(input: HANDLE, wait: u32) -> bool {
                 return true;
             }
         }
-        // SAFETY: consumes the record that was just looked at.
+        // SAFETY: consumes the record that was looked at above.
         if unsafe { ReadConsoleInputW(input, &raw mut record, 1, &raw mut count) } == 0 {
             return false;
         }

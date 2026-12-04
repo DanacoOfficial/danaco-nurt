@@ -52,8 +52,8 @@ tylko etapy odczytujące rekordy.
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `host` | `text` | none | Nazwa hosta lub adres, z którym następuje połączenie; z listen lokalny adres do związania (127.0.0.1, gdy go brak). |
 | `port` | `int` | wymagany | Port TCP od 1 do 65535; z listen 0 wiąże dowolny wolny port. |
+| `host` | `text` | none | Nazwa hosta lub adres, z którym następuje połączenie; z listen lokalny adres do związania (127.0.0.1, gdy go brak). |
 | `send` | `text \| path` | none | Bajty zapisywane do drugiej strony: tekst albo zawartość pliku. |
 | `listen` | `bool` | `false` | Czeka na jedno połączenie, odczytuje żądanie, a potem wysyła, zamiast się łączyć. |
 | `receive` | `enum(all\|line\|none)` | `all` | Co jest odczytywane od drugiej strony: wszystko do zamknięcia połączenia, jeden wiersz albo nic. |

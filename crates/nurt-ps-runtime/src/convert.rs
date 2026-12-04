@@ -884,10 +884,10 @@ impl Interp {
                 if let Value::BigInt(_) = value {
                     return Ok(value.clone());
                 }
-                if let Value::String(text) = value {
-                    if let Ok(big) = BigInt::from_str(text.trim()) {
-                        return Ok(Value::BigInt(Arc::new(big)));
-                    }
+                if let Value::String(text) = value
+                    && let Ok(big) = BigInt::from_str(text.trim())
+                {
+                    return Ok(Value::BigInt(Arc::new(big)));
                 }
                 let number = self.number_of(value, target)?;
                 match &number {
@@ -914,10 +914,10 @@ impl Interp {
                     Value::Decimal(_) => Ok(number),
                     Value::String(_) => Ok(number),
                     other => {
-                        if let Value::String(text) = value {
-                            if let Ok(d) = Decimal::from_str(text.trim()) {
-                                return Ok(Value::Decimal(d));
-                            }
+                        if let Value::String(text) = value
+                            && let Ok(d) = Decimal::from_str(text.trim())
+                        {
+                            return Ok(Value::Decimal(d));
                         }
                         if let Some(n) = int_of(other) {
                             return Decimal::from_str(&n.to_string())
@@ -942,10 +942,10 @@ impl Interp {
                 }
             }
             Prim::Single | Prim::Double => {
-                if prim == Prim::Double {
-                    if let Value::Double(_) = value {
-                        return Ok(value.clone());
-                    }
+                if prim == Prim::Double
+                    && let Value::Double(_) = value
+                {
+                    return Ok(value.clone());
                 }
                 let number = self.number_of(value, target)?;
                 let f = float_of(&number).unwrap_or(0.0);
@@ -1057,12 +1057,11 @@ impl Interp {
         if target.is_instance(value) && !value.is_null() {
             return Ok(value.clone());
         }
-        if let Value::Object(object) = value {
-            if let Some(base) = object.base_value() {
-                if target.is_instance(&base) {
-                    return Ok(base);
-                }
-            }
+        if let Value::Object(object) = value
+            && let Some(base) = object.base_value()
+            && target.is_instance(&base)
+        {
+            return Ok(base);
         }
         match value {
             Value::Hashtable(table) if target.kind() == TypeKind::Class => {
@@ -1082,17 +1081,17 @@ impl Interp {
                     return Ok(created);
                 }
             }
-            Value::Null | Value::AutomationNull => {
-                if target.kind() == TypeKind::Class || target.kind() == TypeKind::Interface {
-                    return Ok(Value::Null);
-                }
+            Value::Null | Value::AutomationNull
+                if (target.kind() == TypeKind::Class || target.kind() == TypeKind::Interface) =>
+            {
+                return Ok(Value::Null);
             }
             _ => {}
         }
-        if !value.is_null() {
-            if let Ok(created) = target.construct(std::slice::from_ref(value), self) {
-                return Ok(created);
-            }
+        if !value.is_null()
+            && let Ok(created) = target.construct(std::slice::from_ref(value), self)
+        {
+            return Ok(created);
         }
         let from = value.type_name().unwrap_or_else(|| "null".to_owned());
         let text = self.text_of(value);
@@ -1127,7 +1126,7 @@ impl Interp {
         Ok(Value::Array(PsArray::typed(converted, element.clone())))
     }
 
-    fn to_custom_object(&mut self, value: &Value) -> Result<Value, RuntimeError> {
+    pub(crate) fn to_custom_object(&mut self, value: &Value) -> Result<Value, RuntimeError> {
         match value {
             Value::Hashtable(table) => {
                 let object = PsObject::custom();
@@ -1270,6 +1269,7 @@ impl Interp {
             file: None,
             session_state: None,
             is_filter: false,
+            captured: None,
         })))
     }
 }

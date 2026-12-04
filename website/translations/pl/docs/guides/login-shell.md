@@ -73,6 +73,8 @@ nurt bash --version
 
 Pierwszy wiersz wypisuje `3 y`, drugi dwa pierwsze pliki `.conf` z `/etc`, a trzeci wiersz wersji emulowanego bash.
 
+## Pakiety zastępujące bash i dash {#packages-that-replace-bash-and-dash}
+
 Archiwa i `install.sh` tworzą dowiązania `sh`, `bash` i pozostałe nazwy obok `nurt` w katalogu programu. Aby sam system używał `nurt` jako `/bin/sh` i `/bin/bash`, zainstaluj pakiet `nurt-shell` (budowany przez `packaging/deb/build-shell-deb.sh` i podpakiet `.rpm`). Dowiązuje on `/usr/bin/sh`, `/usr/bin/bash`, `/usr/bin/rbash` i `/usr/bin/dash` do `nurt`, wpisuje powłoki do `/etc/shells` i zastępuje pakiety `bash` i `dash`:
 
 ```text
@@ -82,13 +84,12 @@ apt-get install ./nurt_0.1.6_amd64.deb ./nurt-shell_0.1.6_amd64.deb
 Potem `apt` usuwa `bash` i `dash`, a skrypty opiekuna innych pakietów, jednostki `systemd`, `cron`, `make` i hooki `git` działają na interpreterze wbudowanym w `nurt`. Skrypt `tools/shcompat/debian-acceptance.sh` sprawdza to na maszynie Debian 13, którą można odtworzyć. Droga powrotna to `apt-get install bash dash`, co usuwa `nurt-shell`. Usunięcie pakietu `nurt-shell` usuwa jego wiersze z `/etc/shells`; najpierw zmień powłokę kont.
 
 ## Windows {#windows}
-## Windows {#windows}
 
 Instalator zapisuje profil „Danaco Nurt” dla Windows Terminal (opcja „Windows Terminal profile”). Aby każda nowa karta otwierała `nurt`, należy wybrać ten profil jako domyślny w Windows Terminal: Ustawienia, Uruchamianie, Domyślny profil, „Danaco Nurt”. Profil uruchamia `nurt.exe` na terminalu, który wczytuje plik startowy `%APPDATA%\nurt\init.nurt`; plik systemowy to `%PROGRAMDATA%\nurt\init.nurt`. Dla hosta konsoli bez Windows Terminal należy uruchamiać `nurt.exe` jako program skrótu. Opcje `-c`, `-l` i `-` oraz wywołanie jako skrypt (`nurt script.nurt`) działają jak w systemie Linux; wiersze `#!` czyta `nurt`, a system je ignoruje.
 
 ## macOS {#macos}
 
-Tak samo jak w systemie Linux: `nurt` należy wpisać w `/etc/shells` i ustawić poleceniem `accounts.modify`.
+Tak samo jak w systemie Linux: `nurt` należy wpisać w `/etc/shells` i ustawić jako powłokę konta poleceniem `accounts.modify`. `chsh -s /bin/zsh` przywraca kontu powłokę systemu.
 
 ## Pliki startowe {#startup-files}
 

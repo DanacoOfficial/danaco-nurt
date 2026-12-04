@@ -91,7 +91,7 @@ fn a_compound_assignment_of_the_remainder_and_the_power() {
 fn a_remainder_in_a_filter_stays_an_expression_of_the_stage() {
     assert_eq!(
         printed("find \"/home/user\" |> filter size % 2 == 0"),
-        "find \"/home/user\" |> filter mod(size, 2) == 0"
+        "find \"/home/user\"\n|> filter mod(size, 2) == 0"
     );
 }
 

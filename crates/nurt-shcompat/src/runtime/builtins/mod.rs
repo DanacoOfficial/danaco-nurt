@@ -144,6 +144,10 @@ pub(crate) fn names(dialect: Dialect) -> Vec<&'static str> {
 }
 
 /// Returns whether a builtin is a special builtin.
+#[allow(
+    dead_code,
+    reason = "kept for the platform backends and the next stages of this module"
+)]
 pub(crate) fn is_special(name: &str, dialect: Dialect) -> bool {
     lookup(name, dialect).is_some_and(|builtin| builtin.special)
 }
@@ -210,10 +214,10 @@ pub(crate) fn split_assignment(argument: &str) -> (&str, bool, Option<&str>) {
 
 /// Splits a reference `name[subscript]` into the name and the subscript.
 pub(crate) fn split_reference(reference: &str) -> (&str, Option<&str>) {
-    if let Some(open) = reference.find('[') {
-        if let Some(subscript) = reference[open + 1..].strip_suffix(']') {
-            return (&reference[..open], Some(subscript));
-        }
+    if let Some(open) = reference.find('[')
+        && let Some(subscript) = reference[open + 1..].strip_suffix(']')
+    {
+        return (&reference[..open], Some(subscript));
     }
     (reference, None)
 }

@@ -800,6 +800,10 @@ fn int(value: u64) -> Value {
 /// # Errors
 ///
 /// The error of the configuration, and of `appcmd.exe` when `state` is asked.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub(crate) fn list(
     sys: &dyn Sys,
     kind: ListKind,

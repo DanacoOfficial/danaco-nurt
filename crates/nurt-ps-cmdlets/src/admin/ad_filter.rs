@@ -241,7 +241,7 @@ fn map_property(name: &str) -> Mapped {
         .find(|(property, ..)| *property == lower)
     {
         return Mapped::Bit {
-            attribute: *attribute,
+            attribute,
             bit: *bit,
             on_when_true: *on_when_true,
         };
@@ -542,10 +542,10 @@ fn operand_from_value(value: &Value, position: usize) -> Result<Operand, FilterE
         Value::DateTime(date) => Ok(Operand::Date(date.ticks)),
         Value::Object(_) | Value::Hashtable(_) => {
             for name in ["DistinguishedName", "SamAccountName", "Name"] {
-                if let Some(found) = property(value, name) {
-                    if let Value::String(text) = found {
-                        return Ok(Operand::Text(text.to_string()));
-                    }
+                if let Some(found) = property(value, name)
+                    && let Value::String(text) = found
+                {
+                    return Ok(Operand::Text(text.to_string()));
                 }
             }
             error(

@@ -26,6 +26,7 @@
 use std::net::IpAddr;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use zbus::DBusError as _;
 
 use nurt_contracts::error::{Error, ErrorCode};
 use zbus::connection::Builder;

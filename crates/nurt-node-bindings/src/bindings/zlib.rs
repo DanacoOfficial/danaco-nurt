@@ -445,9 +445,9 @@ fn gzip_header_length(bytes: &[u8]) -> Option<Result<usize, &'static str>> {
     }
     for flag in [8_u8, 16] {
         if flags & flag != 0 {
-            match bytes.get(position..)?.iter().position(|byte| *byte == 0) {
-                Some(end) => position += end + 1,
-                None => return None,
+            {
+                let end = bytes.get(position..)?.iter().position(|byte| *byte == 0)?;
+                position += end + 1
             }
         }
     }

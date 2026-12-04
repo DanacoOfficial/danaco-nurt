@@ -476,13 +476,14 @@ fn set_property_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -
                 let program = file_property_program(cx, &target.path, &name, &value)?;
                 let shown = format!("Item: {} Property: {}", target.path, name);
                 run_change(cx, &shown, "Set Property", &program.text())?;
-                if args.flag("PassThru") && !cx.what_if() {
-                    if let Some(record) = entry_info(cx, &target.path)? {
-                        let platform = cx.platform();
-                        let object = entry_object(platform, &record);
-                        let selected = select_names(cx, &object, std::slice::from_ref(&name))?;
-                        cx.write_object(selected)?;
-                    }
+                if args.flag("PassThru")
+                    && !cx.what_if()
+                    && let Some(record) = entry_info(cx, &target.path)?
+                {
+                    let platform = cx.platform();
+                    let object = entry_object(platform, &record);
+                    let selected = select_names(cx, &object, std::slice::from_ref(&name))?;
+                    cx.write_object(selected)?;
                 }
             }
             ProviderKind::Registry => {

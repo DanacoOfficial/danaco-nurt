@@ -346,8 +346,8 @@ impl CallContext for FakeContext {
             Value::Null | Value::AutomationNull => false,
             Value::Bool(v) | Value::Switch(v) => *v,
             Value::String(text) => !text.is_empty(),
-            Value::Array(array) => array.len() > 0,
-            other => number_of(other).map_or(true, |number| number != 0.0),
+            Value::Array(array) => !array.is_empty(),
+            other => number_of(other) != Some(0.0),
         }
     }
 

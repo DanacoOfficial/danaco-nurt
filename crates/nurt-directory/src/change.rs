@@ -558,6 +558,10 @@ fn state_attributes(touched: &[Touched], after: bool) -> Vec<(String, Option<Vec
 /// name that is not valid, `E_NOT_FOUND` for an object or a container that
 /// does not exist, `E_EXISTS` when the new name is taken, and the error of the
 /// server.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub fn plan_modify(directory: &mut dyn Directory, request: &ModifyRequest) -> Result<Plan> {
     let mut touched: Vec<Touched> = Vec::new();
     for (name, values) in request

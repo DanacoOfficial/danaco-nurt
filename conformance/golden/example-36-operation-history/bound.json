@@ -1,6 +1,6 @@
 {
-  "nurt": "1.1",
-  "bound": "1.1",
+  "nurt": "1.2",
+  "bound": "1.2",
   "catalog_rev": "cat-1",
   "corr_rev": "corr-1",
   "program": {
@@ -66,21 +66,6 @@
             },
             {
               "name": "details",
-              "value": {
-                "t": "bool",
-                "v": false
-              },
-              "default": true
-            },
-            {
-              "name": "agent",
-              "value": {
-                "t": "null"
-              },
-              "default": true
-            },
-            {
-              "name": "all_sessions",
               "value": {
                 "t": "bool",
                 "v": false

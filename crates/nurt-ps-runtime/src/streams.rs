@@ -390,16 +390,19 @@ impl Interp {
             "stop" => Err(Flow::from(error)),
             "ignore" => {
                 self.last_ok = false;
+                self.failures += 1;
                 Ok(())
             }
             "silentlycontinue" => {
                 self.record_error(&error, command);
                 self.last_ok = false;
+                self.failures += 1;
                 Ok(())
             }
             _ => {
                 let record = self.record_error(&error, command);
                 self.last_ok = false;
+                self.failures += 1;
                 self.write_stream(Stream::Error, record);
                 Ok(())
             }

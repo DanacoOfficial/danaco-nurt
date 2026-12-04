@@ -55,6 +55,7 @@ Polecenie tylko odczytuje. W systemie innym niż Windows kończy się `E_OS_ONLY
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
+| Systemy operacyjne | `windows` |
 
 ## Przykłady {#examples}
 

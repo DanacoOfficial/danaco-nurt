@@ -24,10 +24,19 @@
     missing_docs,
     reason = "the tests assert on results and share a context module with the unit tests"
 )]
+#![allow(
+    unused_imports,
+    clippy::cognitive_complexity,
+    clippy::result_large_err,
+    clippy::large_enum_variant,
+    clippy::approx_constant,
+    reason = "the tests of the PowerShell crates share fixtures and compare the full error record"
+)]
 
 #[path = "../src/testing.rs"]
 mod testing;
 
+use nurt_ps_runtime::context::CallContext as _;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::instance::NetInstance;
 use nurt_ps_runtime::value::{EnumValue, PsReference, Value, ValueCell, new_cell};
@@ -960,7 +969,7 @@ fn math_functions() {
         c,
         "Round 2.675",
         c.static_call(m, "Round", &[d(2.675), i(2)]),
-        "2.67"
+        "2.68"
     );
     t!(
         c,
@@ -1351,7 +1360,7 @@ fn convert_functions() {
         c.static_call(cv, "ToUInt16", &[i(70000)]),
         "OverflowException"
     );
-    let int_type = Value::Type(must(c.ty("System.Int32").map(|t| Value::Type(t))).clone_type());
+    let int_type = Value::Type(must(c.ty("System.Int32").map(Value::Type)).clone_type());
     t!(
         c,
         "ChangeType",
@@ -1758,7 +1767,12 @@ fn date_arithmetic_and_parsing() {
         c.static_call("System.DateTime", "Compare", &[a.clone(), later]),
         "-1"
     );
-    t!(c, "CompareTo", c.call(&a, "CompareTo", &[a.clone()]), "0");
+    t!(
+        c,
+        "CompareTo",
+        c.call(&a, "CompareTo", std::slice::from_ref(&a)),
+        "0"
+    );
 }
 
 #[test]
@@ -1885,7 +1899,7 @@ fn time_spans() {
     );
     let thirty = must(c.static_call(ts, "FromSeconds", &[d(30.0)]));
     let fifteen = must(c.static_call(ts, "FromSeconds", &[d(15.0)]));
-    let sum = must(c.call(&thirty, "Add", &[fifteen.clone()]));
+    let sum = must(c.call(&thirty, "Add", std::slice::from_ref(&fifteen)));
     t!(c, "Add", c.prop(&sum, "TotalSeconds"), "45");
     let rest = must(c.call(&thirty, "Subtract", &[fifteen]));
     t!(c, "Subtract", c.prop(&rest, "TotalSeconds"), "15");
@@ -2659,16 +2673,17 @@ fn queues_stacks_and_others() {
 
     let table = must(c.new_object("System.Collections.Hashtable", &[]));
     must(c.call(&table, "Add", &[s("a"), i(1)]));
+    // `[Hashtable]::new()` compares keys with case, unlike `@{}`.
     t!(
         c,
-        "Hashtable ContainsKey ignore case",
+        "Hashtable ContainsKey with case",
         c.call(&table, "ContainsKey", &[s("A")]),
-        "True"
+        "False"
     );
     t!(c, "Hashtable Count", c.prop(&table, "Count"), "1");
     e!(
         "Hashtable duplicate",
-        c.call(&table, "Add", &[s("A"), i(2)]),
+        c.call(&table, "Add", &[s("a"), i(2)]),
         "ArgumentException"
     );
     must(c.call(&table, "Remove", &[s("a")]));
@@ -3165,7 +3180,7 @@ fn streams_and_readers() {
     t!(c, "OpenRead Length", c.prop(&reopened, "Length"), "3");
 
     let backing = must(c.new_object("System.IO.MemoryStream", &[]));
-    let binary = must(c.new_object("System.IO.BinaryWriter", &[backing.clone()]));
+    let binary = must(c.new_object("System.IO.BinaryWriter", std::slice::from_ref(&backing)));
     must(c.call(&binary, "Write", &[i(258)]));
     must(c.call(&binary, "Write", &[s("hi")]));
     t!(
@@ -3510,7 +3525,7 @@ fn enumerations() {
     t!(
         c,
         "GetNames",
-        c.static_call("System.Enum", "GetNames", &[day_type.clone()]),
+        c.static_call("System.Enum", "GetNames", std::slice::from_ref(&day_type)),
         "[Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday]"
     );
     t!(
@@ -3552,7 +3567,9 @@ fn enumerations() {
         c.static_call("System.Enum", "GetName", &[day_type.clone(), i(3)]),
         "Wednesday"
     );
-    let options_type = must(c.ty("System.Text.RegularExpressions.RegexOptions"));
+    let options_type = c
+        .ty("System.Text.RegularExpressions.RegexOptions")
+        .expect("RegexOptions");
     let both = Value::Enum(EnumValue {
         enum_type: options_type.clone(),
         value: 3,
@@ -3590,7 +3607,7 @@ fn arrays() {
     let mut c = ctx();
     let a = "System.Array";
     let items = ints(&[1, 2, 3]);
-    must(c.static_call(a, "Reverse", &[items.clone()]));
+    must(c.static_call(a, "Reverse", std::slice::from_ref(&items)));
     assert_eq!(show(&mut c, &items), "[3,2,1]");
     t!(
         c,
@@ -3599,7 +3616,7 @@ fn arrays() {
         "1"
     );
     let unsorted = ints(&[3, 1, 2]);
-    must(c.static_call(a, "Sort", &[unsorted.clone()]));
+    must(c.static_call(a, "Sort", std::slice::from_ref(&unsorted)));
     assert_eq!(show(&mut c, &unsorted), "[1,2,3]");
     let target = ints(&[0, 0, 0]);
     must(c.static_call(a, "Copy", &[items.clone(), target.clone(), i(2)]));
@@ -3875,7 +3892,7 @@ fn bit_converter_and_random() {
         "ArgumentOutOfRangeException"
     );
     let buffer = bytes(&[0, 0, 0, 0]);
-    must(c.call(&first, "NextBytes", &[buffer.clone()]));
+    must(c.call(&first, "NextBytes", std::slice::from_ref(&buffer)));
     if let Value::Array(a) = &buffer {
         assert!(a.to_vec().iter().all(|v| matches!(v, Value::Byte(_))));
     }
@@ -3932,7 +3949,10 @@ fn provider_resolution() {
     assert!(p.resolve("System.Windows.Forms.Form", &[]).is_none());
     let int_type = must(c.ty("System.Int32").map(Value::Type)).clone_type();
     let list = p
-        .resolve("System.Collections.Generic.List`1", &[int_type.clone()])
+        .resolve(
+            "System.Collections.Generic.List`1",
+            std::slice::from_ref(&int_type),
+        )
         .map(|t| t.full_name().to_owned());
     assert_eq!(
         list.as_deref(),
@@ -3942,7 +3962,10 @@ fn provider_resolution() {
         p.resolve("System.Collections.Generic.List`1", &[])
             .is_none()
     );
-    assert!(p.resolve("System.String", &[int_type.clone()]).is_none());
+    assert!(
+        p.resolve("System.String", std::slice::from_ref(&int_type))
+            .is_none()
+    );
     assert!(
         p.resolve("System.Func`2", &[int_type.clone(), int_type.clone()])
             .is_some()

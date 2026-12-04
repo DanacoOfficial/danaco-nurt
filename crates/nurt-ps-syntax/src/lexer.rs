@@ -554,10 +554,10 @@ impl<'a> Tokenizer<'a> {
             }
             _ => {}
         }
-        if matches!(c, '>' | '*' | '1'..='6') {
-            if let Some(token) = self.scan_redirection(start, fl) {
-                return token;
-            }
+        if matches!(c, '>' | '*' | '1'..='6')
+            && let Some(token) = self.scan_redirection(start, fl)
+        {
+            return token;
         }
         if is_single_quote(c) {
             return self.scan_single_quoted(start, fl);
@@ -1292,6 +1292,10 @@ impl<'a> Tokenizer<'a> {
     /// Finds the `)` that closes a group opened directly before `from`, taking
     /// nested groups, strings, here-strings and comments into account.
     /// Returns the offset after the `)`.
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn find_group_end(&self, from: usize, limit: usize) -> Option<usize> {
         let mut i = from;
         let mut depth = 1usize;
@@ -1475,10 +1479,10 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn scan_command_token(&mut self, start: usize, space: bool, c: char) -> Token {
-        if is_dash(c) {
-            if let Some(token) = self.scan_command_dash(start, space, c) {
-                return token;
-            }
+        if is_dash(c)
+            && let Some(token) = self.scan_command_dash(start, space, c)
+        {
+            return token;
         }
         let generic = self.scan_generic_body();
         self.finish_generic(start, space, generic, true)
@@ -1488,23 +1492,24 @@ impl<'a> Tokenizer<'a> {
         let fl = flags(space, Mode::Command);
         let after = start + c.len_utf8();
         let next = self.char_at(after);
-        if let Some(n) = next {
-            if is_dash(n) && self.char_at(after + n.len_utf8()) == Some('%') {
-                let end = after + n.len_utf8() + 1;
-                let follows = self.char_at(end);
-                if follows.is_none_or(|f| is_blank(f) || f == '\n' || f == '\r') {
-                    self.pos = end;
-                    return Some(self.make(
-                        TokenKind::Parameter,
-                        start,
-                        end,
-                        TokenValue::Parameter {
-                            name: "-%".to_owned(),
-                            uses_colon: false,
-                        },
-                        fl,
-                    ));
-                }
+        if let Some(n) = next
+            && is_dash(n)
+            && self.char_at(after + n.len_utf8()) == Some('%')
+        {
+            let end = after + n.len_utf8() + 1;
+            let follows = self.char_at(end);
+            if follows.is_none_or(|f| is_blank(f) || f == '\n' || f == '\r') {
+                self.pos = end;
+                return Some(self.make(
+                    TokenKind::Parameter,
+                    start,
+                    end,
+                    TokenValue::Parameter {
+                        name: "-%".to_owned(),
+                        uses_colon: false,
+                    },
+                    fl,
+                ));
             }
         }
         if !next.is_some_and(|n| n.is_alphabetic() || n == '_') {
@@ -1597,16 +1602,16 @@ impl<'a> Tokenizer<'a> {
             let generic = self.scan_generic_body();
             if !generic.expandable && !generic.quoted && !generic.error {
                 let raw = self.src.get(start..self.pos).unwrap_or("");
-                if raw == generic.value {
-                    if let Some(kind) = keyword_kind(raw) {
-                        return self.make(
-                            kind,
-                            start,
-                            self.pos,
-                            TokenValue::None,
-                            flags(space, Mode::Statement),
-                        );
-                    }
+                if raw == generic.value
+                    && let Some(kind) = keyword_kind(raw)
+                {
+                    return self.make(
+                        kind,
+                        start,
+                        self.pos,
+                        TokenValue::None,
+                        flags(space, Mode::Statement),
+                    );
                 }
             }
             let mut token = self.finish_generic(start, space, generic, false);
@@ -1631,7 +1636,18 @@ impl<'a> Tokenizer<'a> {
             token.flags.command_mode = true;
             return token;
         }
-        let end = start + lexed.len;
+        let mut end = start + lexed.len;
+        if lexed.glued {
+            // `1abc` in an expression is one bad constant, as in PowerShell:
+            // the identifier characters glued to it belong to the token.
+            end += rest
+                .get(lexed.len..)
+                .unwrap_or("")
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .map(char::len_utf8)
+                .sum::<usize>();
+        }
         self.pos = end;
         let mut fl = flags(space, mode);
         match (lexed.value, lexed.glued) {
@@ -1657,6 +1673,10 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn scan_expression_token(&mut self, start: usize, space: bool, c: char) -> Token {
         let mode = Mode::Expression;
         let fl = flags(space, mode);
@@ -2211,6 +2231,10 @@ fn decimal_constant(
 /// exponent is `[double]`; a hexadecimal or binary literal that fills 32 or
 /// 64 bits is read as a negative number.
 #[must_use]
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub fn lex_number(text: &str) -> Option<LexedNumber> {
     let b = text.as_bytes();
     let first = *b.first()?;
@@ -2640,6 +2664,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn number_types_follow_powershell() {
         assert_eq!(number("42"), Some(Constant::Int32(42)));
         assert_eq!(number("0x1F"), Some(Constant::Int32(31)));

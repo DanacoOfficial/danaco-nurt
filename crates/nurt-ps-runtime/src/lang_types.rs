@@ -377,8 +377,8 @@ impl TypeProvider for LanguageTypes {
             })?;
             return Some(array_type_of(element, 1));
         }
-        let fixed: Option<(&str, TypeKind, Option<&'static str>, LangKind)> = match folded.as_str()
-        {
+        let lower = full_name.to_ascii_lowercase();
+        let fixed: Option<(&str, TypeKind, Option<&'static str>, LangKind)> = match lower.as_str() {
             "system.collections.hashtable" => Some((
                 "System.Collections.Hashtable",
                 TypeKind::Class,
@@ -844,10 +844,10 @@ fn string_method(
                 let mut result = Vec::new();
                 let mut rest = text;
                 loop {
-                    if let Some(max) = limit {
-                        if result.len() + 1 >= max {
-                            break;
-                        }
+                    if let Some(max) = limit
+                        && result.len() + 1 >= max
+                    {
+                        break;
                     }
                     let found = separators
                         .iter()
@@ -1645,7 +1645,7 @@ impl PsType for LangType {
             LangKind::Primitive(Prim::TimeSpan) => match args.len() {
                 0 => Ok(Value::TimeSpan(PsTimeSpan::from_ticks(0))),
                 1 => Ok(Value::TimeSpan(PsTimeSpan::from_ticks(arg_long(args, 0, cx)?))),
-                3 | 4 | 5 => {
+                3..=5 => {
                     let mut parts = [0i64; 5];
                     let offset = if args.len() == 3 { 1 } else { 0 };
                     for index in 0..args.len() {
@@ -2096,7 +2096,11 @@ impl PsType for LangType {
                     }))
                 }
                 "tostring" => Ok(Some(s(cx.to_text(target)))),
-                "getnewclosure" => Ok(Some(target.clone())),
+                "getnewclosure" => {
+                    let mut closure = (**block).clone();
+                    closure.captured = Some(Arc::new(cx.local_variables()));
+                    Ok(Some(Value::ScriptBlock(Arc::new(closure))))
+                }
                 _ => Ok(None),
             },
             (LangKind::Type, Value::Type(ty)) => Ok(match lower.as_str() {

@@ -332,8 +332,11 @@ fn sh_follows_posix_where_bash_differs() {
             ("f() { echo $1; }; f ok", "ok\n"),
         ],
     );
-    let result = run("sh", "declare x=1; echo $x");
+    // `declare` is not a builtin of sh: the command is not found.
+    let result = run("sh", "declare x=1");
     assert_eq!(result.status, 127);
+    let listed = run("sh", "declare x=1; echo \"[$x]\"");
+    assert_eq!(listed.stdout, "[]\n");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

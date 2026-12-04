@@ -548,9 +548,12 @@ mod tests {
 
     use super::*;
 
+    /// The headers and the body of one recorded request.
+    type Post = (Vec<(String, String)>, String);
+
     struct Scripted {
         replies: RefCell<VecDeque<Reply>>,
-        posts: RefCell<Vec<(Vec<(String, String)>, String)>>,
+        posts: RefCell<Vec<Post>>,
     }
 
     impl Scripted {

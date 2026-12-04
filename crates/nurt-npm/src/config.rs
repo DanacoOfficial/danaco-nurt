@@ -178,7 +178,9 @@ impl Config {
             .iter()
             .filter_map(|(key, value)| {
                 let prefix = key.strip_prefix("//")?.strip_suffix(":_authToken")?;
-                without_scheme.starts_with(prefix).then_some((prefix.len(), value.clone()))
+                without_scheme
+                    .starts_with(prefix)
+                    .then_some((prefix.len(), value.clone()))
             })
             .max_by_key(|(length, _)| *length)
             .map(|(_, value)| value)
@@ -249,19 +251,28 @@ mod tests {
     #[test]
     fn lines_are_read_without_comments_and_with_variables() {
         let pairs = parse_npmrc("; comment\nregistry=https://r.example/\n# x\nkey = \"v\"\n");
-        assert_eq!(pairs[0], ("registry".to_owned(), "https://r.example/".to_owned()));
+        assert_eq!(
+            pairs[0],
+            ("registry".to_owned(), "https://r.example/".to_owned())
+        );
         assert_eq!(pairs[1], ("key".to_owned(), "v".to_owned()));
     }
 
     #[test]
     fn scopes_and_tokens_select_the_registry() {
         let mut config = Config::default();
-        config.values.insert("@acme:registry".into(), "https://npm.acme.test".into());
-        config.values.insert("//npm.acme.test/:_authToken".into(), "secret".into());
+        config
+            .values
+            .insert("@acme:registry".into(), "https://npm.acme.test".into());
+        config
+            .values
+            .insert("//npm.acme.test/:_authToken".into(), "secret".into());
         assert_eq!(config.registry_for("@acme/tool"), "https://npm.acme.test/");
         assert_eq!(config.registry_for("left-pad"), DEFAULT_REGISTRY);
         assert_eq!(
-            config.token_for("https://npm.acme.test/@acme%2ftool").as_deref(),
+            config
+                .token_for("https://npm.acme.test/@acme%2ftool")
+                .as_deref(),
             Some("secret")
         );
         assert_eq!(config.token_for("https://registry.npmjs.org/x"), None);

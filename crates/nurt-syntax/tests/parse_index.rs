@@ -11,7 +11,12 @@
 
 //! `@xs[0]` is the call `at(@xs, 0)`.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
 
 use nurt_syntax::parse::{ParseOptions, Variant, parse};
 use nurt_syntax::print;

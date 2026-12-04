@@ -44,7 +44,7 @@ The change is a change of the target `iis:application:<site><path>` or `iis:vdir
 | `path` | `text` | required | Path in the site, such as /api; for a directory, the path in the application. |
 | `kind` | `enum(application\|vdir)` | `application` | An application or a virtual directory. |
 | `physical_path` | `text` | none | Directory on disk; required for add. |
-| `application` | `text` | `/` | Application that holds the virtual directory. |
+| `application` | `text` | `"/"` | Application that holds the virtual directory. |
 | `pool` | `text` | none | Application pool of the new application; the default of the server when omitted. |
 | `config` | `text` | none | Absolute path of the configuration file; C:/Windows/System32/inetsrv/config/applicationHost.config when omitted, which needs Windows. |
 

@@ -712,7 +712,11 @@ pub(crate) fn settle_late_requests(table: &JobTable, id: &str, record: &Job) {
         match action {
             ControlAction::Cancel => {}
             ControlAction::Stop { .. } => control::reply(table, id, &name, Ok(record.clone())),
-            ControlAction::Suspend | ControlAction::Resume => {
+            ControlAction::Signal { .. }
+            | ControlAction::SetPriority { .. }
+            | ControlAction::Disown
+            | ControlAction::Suspend
+            | ControlAction::Resume => {
                 let refused =
                     check_action(id, record.state, action.action()).map(|()| record.clone());
                 control::reply(table, id, &name, refused);

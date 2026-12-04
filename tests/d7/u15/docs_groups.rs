@@ -33,9 +33,10 @@ const GROUPS: [&str; 6] = [
     "program",
 ];
 
-const COMMANDS_DOCUMENTED_ELSEWHERE: [&str; 2] = ["suspend", "resume"];
+const COMMANDS_DOCUMENTED_ELSEWHERE: [&str; 6] =
+    ["suspend", "resume", "signal", "renice", "disown", "exec"];
 
-const EXPECTED_COMMANDS: usize = 68;
+const EXPECTED_COMMANDS: usize = 74;
 
 const MIN_EXAMPLES: usize = 3;
 

@@ -273,7 +273,17 @@ fn source_runs_the_statements_of_a_file_in_the_session() {
     .unwrap();
     let source_line = format!("source \"{}\"", file.display());
     let run = run_interactive(&[source_line.as_str(), "hi()"]);
-    assert!(run.err.is_empty(), "{}", run.err);
+    // The alias runs `find`, which the test engine refuses: the failing
+    // statement is named with its line and the file goes on.
+    assert_eq!(
+        run.err.lines().collect::<Vec<_>>(),
+        [format!(
+            "nurt: {}:5: the statement ended with exit code 1",
+            file.display()
+        )],
+        "{}",
+        run.err
+    );
     assert!(run.out.contains("E_UNSUPPORTED"), "{}", run.out);
     assert!(!run.out.contains("has no fixture"), "{}", run.out);
 }

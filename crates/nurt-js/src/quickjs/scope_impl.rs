@@ -206,7 +206,7 @@ impl QjsScope {
         }
         for export in &synthetic.export_names {
             let cexport = cstring(export)?;
-            // SAFETY: `module` was just created in this context.
+            // SAFETY: `module` was created above in this context.
             unsafe { JS_AddModuleExport(self.ctx, module, cexport.as_ptr()) };
         }
         // SAFETY: as above.
@@ -322,24 +322,34 @@ impl QjsScope {
     }
 
     /// Address and size of the memory that a typed array covers.
+    /// The bytes of a typed array of any element type: its window of the
+    /// buffer, from the byte offset over the byte length.
     fn view_base(&self, view: JSValue) -> Option<RawBytes> {
-        let mut size: size_t = 0;
-        // SAFETY: the engine validates the kind of the value.
-        let ptr = unsafe { JS_GetUint8Array(self.ctx, &mut size, view) };
-        if !ptr.is_null() {
-            return Some(RawBytes {
-                ptr,
-                len: size as usize,
-            });
-        }
-        // SAFETY: queries the pending exception flag of the context.
-        if unsafe { JS_HasException(self.ctx) } {
+        let (mut offset, mut length, mut per_element): (size_t, size_t, size_t) = (0, 0, 0);
+        // SAFETY: the engine validates the kind of the value; the returned
+        // buffer is owned and released by `owned`.
+        let buffer = self.owned(unsafe {
+            JS_GetTypedArrayBuffer(self.ctx, view, &mut offset, &mut length, &mut per_element)
+        });
+        if buffer.is_exception() {
             self.clear_exception();
             return None;
         }
+        let base = self.buffer_base(buffer.raw())?;
+        let (offset, length) = (offset as usize, length as usize);
+        if offset.checked_add(length)? > base.len {
+            return None;
+        }
+        if length == 0 {
+            return Some(RawBytes {
+                ptr: std::ptr::NonNull::<u8>::dangling().as_ptr(),
+                len: 0,
+            });
+        }
         Some(RawBytes {
-            ptr: std::ptr::NonNull::<u8>::dangling().as_ptr(),
-            len: 0,
+            // SAFETY: the window lies inside the buffer, checked above.
+            ptr: unsafe { base.ptr.add(offset) },
+            len: length,
         })
     }
 
@@ -1319,10 +1329,10 @@ impl Scope for QjsScope {
         // SAFETY: links the constructor and the prototype object.
         unsafe {
             JS_SetConstructor(self.ctx, constructor.raw(), proto.raw());
-            if let Some(parent) = parent {
-                if JS_SetPrototype(self.ctx, constructor.raw(), parent) < 0 {
-                    return Err(self.take_exception());
-                }
+            if let Some(parent) = parent
+                && JS_SetPrototype(self.ctx, constructor.raw(), parent) < 0
+            {
+                return Err(self.take_exception());
             }
         }
         for member in &spec.members {
@@ -1789,7 +1799,9 @@ impl Scope for QjsScope {
             CodeKind::Module => JS_EVAL_TYPE_MODULE as c_int,
         };
         let flags = base | JS_EVAL_FLAG_COMPILE_ONLY as c_int | Self::strict_flag(options);
+        let previous = self.sh.syntax_only.replace(true);
         let value = self.eval_raw(source, options, flags);
+        self.sh.syntax_only.set(previous);
         if Self::is_exception(value) {
             return Err(self.take_exception());
         }

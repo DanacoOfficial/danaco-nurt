@@ -29,8 +29,8 @@ use std::time::{Duration, Instant};
 
 use nurt_js::{
     CodeKind, Context, EngineError, ErrorKind, ErrorSpec, ImportAttributes, JsResult, ModuleHost,
-    ModuleSource, PromiseState, Runtime, RuntimeOptions, Scope, ScopeExt, ScriptOptions,
-    Thrown, Value,
+    ModuleSource, PromiseState, Runtime, RuntimeOptions, Scope, ScopeExt, ScriptOptions, Thrown,
+    Value,
 };
 
 use crate::metadata::{self, Metadata, Phase};
@@ -93,7 +93,9 @@ impl ModuleHost for FileHost {
     ) -> Result<ModuleSource, ErrorSpec> {
         std::fs::read_to_string(url)
             .map(ModuleSource::Text)
-            .map_err(|error| ErrorSpec::new(ErrorKind::Error, format!("cannot load {url}: {error}")))
+            .map_err(|error| {
+                ErrorSpec::new(ErrorKind::Error, format!("cannot load {url}: {error}"))
+            })
     }
 
     fn init_meta(&self, scope: &mut dyn Scope, url: &str, meta: Value) -> JsResult<()> {
@@ -127,7 +129,10 @@ fn install_host(scope: &mut dyn Scope, printed: Rc<RefCell<Vec<String>>>) -> JsR
         Ok(scope.null())
     })?;
     scope.set_method(host, "createRealm", 0, |_scope, _call| {
-        Err(Thrown::Error(ErrorSpec::new(ErrorKind::TypeError, "$262.createRealm is not supported")))
+        Err(Thrown::Error(ErrorSpec::new(
+            ErrorKind::TypeError,
+            "$262.createRealm is not supported",
+        )))
     })?;
     scope.set_named(global, "$262", host)
 }
@@ -151,9 +156,14 @@ fn describe(error: &EngineError) -> String {
 /// Runs the harness files `names` from `harness`.
 fn run_harness(context: &Context, harness: &Path, names: &[String]) -> Result<(), String> {
     for name in names {
-        let text = std::fs::read_to_string(harness.join(name)).map_err(|error| format!("harness {name}: {error}"))?;
+        let text = std::fs::read_to_string(harness.join(name))
+            .map_err(|error| format!("harness {name}: {error}"))?;
         context
-            .run(|scope| scope.eval_script(&text, &ScriptOptions::new(name.clone())).map(|_| ()))
+            .run(|scope| {
+                scope
+                    .eval_script(&text, &ScriptOptions::new(name.clone()))
+                    .map(|_| ())
+            })
             .map_err(|error| format!("harness {name}: {}", describe(&error)))?;
     }
     Ok(())
@@ -170,7 +180,14 @@ fn drain(runtime: &Runtime, deadline: Instant) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn run_form(path: &Path, source: &str, metadata: &Metadata, harness: &Path, form: Form, limit: Duration) -> Result<(), String> {
+fn run_form(
+    path: &Path,
+    source: &str,
+    metadata: &Metadata,
+    harness: &Path,
+    form: Form,
+    limit: Duration,
+) -> Result<(), String> {
     let runtime = Runtime::new(&RuntimeOptions::default()).map_err(|error| error.to_string())?;
     let deadline = Instant::now() + limit;
     runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() > deadline)));
@@ -203,12 +220,20 @@ fn run_form(path: &Path, source: &str, metadata: &Metadata, harness: &Path, form
     if let Some(negative) = &metadata.negative
         && negative.phase == Phase::Parse
     {
-        let kind = if form == Form::Module { CodeKind::Module } else { CodeKind::Script };
+        let kind = if form == Form::Module {
+            CodeKind::Module
+        } else {
+            CodeKind::Script
+        };
         let checked = context.run(|scope| scope.check_syntax(&body, kind, &options));
         return match checked {
             Ok(()) => Err(format!("expected {} while parsing", negative.error_type)),
             Err(error) if exception_name(&error) == negative.error_type => Ok(()),
-            Err(error) => Err(format!("expected {}, got {}", negative.error_type, describe(&error))),
+            Err(error) => Err(format!(
+                "expected {}, got {}",
+                negative.error_type,
+                describe(&error)
+            )),
         };
     }
     let result: Result<(), EngineError> = if form == Form::Module {
@@ -224,7 +249,9 @@ fn run_form(path: &Path, source: &str, metadata: &Metadata, harness: &Path, form
                     };
                     scope.persistent_delete(kept);
                     if scope.promise_state(promise) == Some(PromiseState::Rejected) {
-                        let reason = scope.promise_result(promise).unwrap_or_else(|| scope.undefined());
+                        let reason = scope
+                            .promise_result(promise)
+                            .unwrap_or_else(|| scope.undefined());
                         return Err(Thrown::Value(reason));
                     }
                     Ok(())
@@ -241,16 +268,26 @@ fn run_form(path: &Path, source: &str, metadata: &Metadata, harness: &Path, form
         return match result {
             Ok(()) => Err(format!("expected {} at run time", negative.error_type)),
             Err(error) if exception_name(&error) == negative.error_type => Ok(()),
-            Err(error) => Err(format!("expected {}, got {}", negative.error_type, describe(&error))),
+            Err(error) => Err(format!(
+                "expected {}, got {}",
+                negative.error_type,
+                describe(&error)
+            )),
         };
     }
     result.map_err(|error| describe(&error))?;
     if metadata.has_flag("async") {
         let lines = printed.borrow();
-        if lines.iter().any(|line| line.starts_with("Test262:AsyncTestComplete")) {
+        if lines
+            .iter()
+            .any(|line| line.starts_with("Test262:AsyncTestComplete"))
+        {
             return Ok(());
         }
-        if let Some(failure) = lines.iter().find(|line| line.starts_with("Test262:AsyncTestFailure")) {
+        if let Some(failure) = lines
+            .iter()
+            .find(|line| line.starts_with("Test262:AsyncTestFailure"))
+        {
             return Err(failure.clone());
         }
         return Err("the asynchronous test did not finish".to_owned());
@@ -280,7 +317,11 @@ pub fn run_test(root: &Path, path: &Path, limit: Duration) -> Outcome {
         Err(error) => return Outcome::Fail(format!("cannot read the test: {error}")),
     };
     let metadata = metadata::parse(&source);
-    if let Some(feature) = metadata.features.iter().find(|feature| EXCLUDED_FEATURES.contains(&feature.as_str())) {
+    if let Some(feature) = metadata
+        .features
+        .iter()
+        .find(|feature| EXCLUDED_FEATURES.contains(&feature.as_str()))
+    {
         return Outcome::Skip(format!("feature {feature}"));
     }
     if metadata.has_flag("CanBlockIsTrue") {
@@ -332,25 +373,62 @@ mod tests {
     fn passing_failing_negative_and_async_tests() {
         let root = checkout();
         let limit = Duration::from_secs(10);
-        let pass = write_test(root.path(), "pass.js", "/*---\ndescription: x\n---*/\nassert.sameValue(1 + 1, 2);\n");
+        let pass = write_test(
+            root.path(),
+            "pass.js",
+            "/*---\ndescription: x\n---*/\nassert.sameValue(1 + 1, 2);\n",
+        );
         assert_eq!(run_test(root.path(), &pass, limit), Outcome::Pass);
-        let fail = write_test(root.path(), "fail.js", "/*---\n---*/\nassert.sameValue(1, 2, 'one is not two');\n");
-        assert!(matches!(run_test(root.path(), &fail, limit), Outcome::Fail(_)));
-        let negative = write_test(root.path(), "neg.js", "/*---\nnegative:\n  phase: parse\n  type: SyntaxError\n---*/\n$DONOTEVALUATE();\nvar = ;\n");
+        let fail = write_test(
+            root.path(),
+            "fail.js",
+            "/*---\n---*/\nassert.sameValue(1, 2, 'one is not two');\n",
+        );
+        assert!(matches!(
+            run_test(root.path(), &fail, limit),
+            Outcome::Fail(_)
+        ));
+        let negative = write_test(
+            root.path(),
+            "neg.js",
+            "/*---\nnegative:\n  phase: parse\n  type: SyntaxError\n---*/\n$DONOTEVALUATE();\nvar = ;\n",
+        );
         assert_eq!(run_test(root.path(), &negative, limit), Outcome::Pass);
-        let strict = write_test(root.path(), "strict.js", "/*---\nflags: [onlyStrict]\nnegative:\n  phase: runtime\n  type: ReferenceError\n---*/\nundeclared = 1;\n");
+        let strict = write_test(
+            root.path(),
+            "strict.js",
+            "/*---\nflags: [onlyStrict]\nnegative:\n  phase: runtime\n  type: ReferenceError\n---*/\nundeclared = 1;\n",
+        );
         assert_eq!(run_test(root.path(), &strict, limit), Outcome::Pass);
-        let asynchronous = write_test(root.path(), "async.js", "/*---\nflags: [async]\n---*/\nPromise.resolve().then(function(){ $DONE(); });\n");
+        let asynchronous = write_test(
+            root.path(),
+            "async.js",
+            "/*---\nflags: [async]\n---*/\nPromise.resolve().then(function(){ $DONE(); });\n",
+        );
         assert_eq!(run_test(root.path(), &asynchronous, limit), Outcome::Pass);
-        let skipped = write_test(root.path(), "skip.js", "/*---\nfeatures: [Temporal]\n---*/\n");
-        assert!(matches!(run_test(root.path(), &skipped, limit), Outcome::Skip(_)));
+        let skipped = write_test(
+            root.path(),
+            "skip.js",
+            "/*---\nfeatures: [Temporal]\n---*/\n",
+        );
+        assert!(matches!(
+            run_test(root.path(), &skipped, limit),
+            Outcome::Skip(_)
+        ));
     }
 
     #[test]
     fn endless_tests_time_out() {
         let root = checkout();
-        let endless = write_test(root.path(), "loop.js", "/*---\nflags: [noStrict]\n---*/\nwhile (true) {}\n");
-        assert!(matches!(run_test(root.path(), &endless, Duration::from_millis(200)), Outcome::Fail(_)));
+        let endless = write_test(
+            root.path(),
+            "loop.js",
+            "/*---\nflags: [noStrict]\n---*/\nwhile (true) {}\n",
+        );
+        assert!(matches!(
+            run_test(root.path(), &endless, Duration::from_millis(200)),
+            Outcome::Fail(_)
+        ));
     }
 }
 

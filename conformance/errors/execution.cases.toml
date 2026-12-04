@@ -243,3 +243,12 @@ summary = "`next` without a kept shortened result is an expired continuation err
 program = 'next'
 expect = { report = { status = "failed", error = { code = "E_CONTINUATION_EXPIRED" } } }
 fs_after = "unchanged"
+
+[[case]]
+id = "errors/execution/question-without-terminal"
+kind = "error"
+code = "E_INTERACTIVE"
+summary = "A question asked in a call without a terminal is an interactive error."
+program = 'ask "Name: "'
+expect = { report = { status = "failed", error = { code = "E_INTERACTIVE" } } }
+fs_after = "unchanged"

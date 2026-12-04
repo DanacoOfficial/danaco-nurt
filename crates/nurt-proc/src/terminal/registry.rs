@@ -287,6 +287,9 @@ mod tests {
 
     #[test]
     fn a_registered_job_is_listed_and_removed_when_it_ends_in_the_foreground() {
+        let _lock = crate::terminal::TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let attachment = register(4242, "vim notes".to_owned(), true, Arc::new(Idle));
         let number = attachment.number();
         let listed = jobs();
@@ -298,11 +301,16 @@ mod tests {
         assert_eq!(job.command, "vim notes");
         assert_eq!(job.state, TerminalJobState::Running);
         attachment.mark_ended();
-        assert!(jobs().iter().all(|job| job.number != number));
+        // Tests run in parallel and may reuse the freed number at once, so
+        // the job is looked for by its process.
+        assert!(jobs().iter().all(|job| job.pid != 4242));
     }
 
     #[test]
     fn a_job_that_ends_in_the_background_is_announced() {
+        let _lock = crate::terminal::TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let attachment = register(4243, "top".to_owned(), true, Arc::new(Idle));
         let number = attachment.number();
         attachment.mark_stopped();
@@ -315,7 +323,7 @@ mod tests {
         assert_eq!(notices.len(), 2);
         assert_eq!(notices[0].state, TerminalJobState::Stopped);
         assert_eq!(notices[1].state, TerminalJobState::Done);
-        assert!(jobs().iter().all(|job| job.number != number));
+        assert!(jobs().iter().all(|job| job.pid != 4243));
     }
 
     #[test]

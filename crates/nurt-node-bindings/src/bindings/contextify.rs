@@ -138,10 +138,10 @@ fn comment_value(source: &str, marker: &str) -> Option<String> {
 
 /// Turns a leading `#!` line into a comment of the same length.
 fn neutralize_hashbang(source: &str) -> std::borrow::Cow<'_, str> {
-    if source.starts_with("#!") {
+    if let Some(rest) = source.strip_prefix("#!") {
         let mut changed = String::with_capacity(source.len());
         changed.push_str("//");
-        changed.push_str(&source[2..]);
+        changed.push_str(rest);
         std::borrow::Cow::Owned(changed)
     } else {
         std::borrow::Cow::Borrowed(source)

@@ -194,7 +194,7 @@ fn jobs_waits_only_with_a_positive_wait() {
 
 #[test]
 fn stop_checks_its_signal_and_grace_time() {
-    let unknown = BoundArgs::new("stop").with("signal", word("usr1"), false);
+    let unknown = BoundArgs::new("stop").with("signal", word("bogus"), false);
     assert_eq!(
         check("stop", &unknown).unwrap_err().code,
         ErrorCode::InvalidValue

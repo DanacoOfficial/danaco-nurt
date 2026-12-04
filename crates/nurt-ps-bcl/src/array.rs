@@ -198,7 +198,7 @@ impl Module for ArrayModule {
                 array.items.write()[i..i + n].reverse();
                 Ok(Some(Value::AutomationNull))
             }
-            ("sort", 1 | 2 | 3 | 4) => {
+            ("sort", 1..=4) => {
                 let comparison = args
                     .get(1)
                     .filter(|a| matches!(a, Value::ScriptBlock(_)))
@@ -225,7 +225,7 @@ impl Module for ArrayModule {
                 *array.items.write() = items;
                 Ok(Some(Value::AutomationNull))
             }
-            ("indexof" | "lastindexof", 2 | 3 | 4) => {
+            ("indexof" | "lastindexof", 2..=4) => {
                 let items = array.to_vec();
                 let start = if args.len() >= 3 {
                     to_usize(cx, &args[2], "startIndex")?

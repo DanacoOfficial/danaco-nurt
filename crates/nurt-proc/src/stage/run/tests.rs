@@ -855,13 +855,14 @@ mod stage {
     }
 
     #[test]
-    fn the_stage_accepts_file_and_match_records() {
+    fn the_stage_accepts_file_match_and_exec_records() {
         let descriptor = RunStage::default().descriptor();
         assert_eq!(descriptor.command, "run");
         assert!(descriptor.source);
         assert!(descriptor.input.accepts(RecordKind::Entry));
         assert!(descriptor.input.accepts(RecordKind::Match));
-        assert!(!descriptor.input.accepts(RecordKind::Exec));
+        // The result of an earlier run is the standard input of `input: stdin`.
+        assert!(descriptor.input.accepts(RecordKind::Exec));
     }
 }
 

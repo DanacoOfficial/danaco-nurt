@@ -234,6 +234,19 @@ fn records_line_names_known_record_kinds() {
     }
 }
 
+/// Codes that the compatibility interpreters and the login shell report
+/// outside the engine and that the engine's [`ErrorCode`] does not list.
+const CODES_OUTSIDE_THE_ENGINE: [&str; 8] = [
+    "E_DOTNET_UNAVAILABLE",
+    "E_BINARY_MODULE",
+    "E_ADD_TYPE_UNSUPPORTED",
+    "E_PSRP_UNSUPPORTED",
+    "E_PLATFORM",
+    "E_NOT_IMPLEMENTED",
+    "E_COM_UNSUPPORTED",
+    "E_SHCOMPAT_PENDING",
+];
+
 #[test]
 fn error_codes_in_generated_texts_exist() {
     let catalog = common::catalog();
@@ -241,7 +254,10 @@ fn error_codes_in_generated_texts_exist() {
     for (label, text) in generated_texts(&catalog) {
         for word in text.split(|ch: char| !(ch.is_ascii_uppercase() || ch == '_')) {
             if word.starts_with("E_") && word.len() > 2 {
-                assert!(word.parse::<ErrorCode>().is_ok(), "{label}: {word}");
+                assert!(
+                    word.parse::<ErrorCode>().is_ok() || CODES_OUTSIDE_THE_ENGINE.contains(&word),
+                    "{label}: {word}"
+                );
                 checked += 1;
             }
         }

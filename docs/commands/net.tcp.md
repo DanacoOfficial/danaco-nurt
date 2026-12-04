@@ -58,8 +58,8 @@ stages that read records may follow it.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `host` | `text` | none | Host name or address to connect to; with listen, the local address to bind (127.0.0.1 when absent). |
 | `port` | `int` | required | TCP port, from 1 to 65535; with listen, 0 binds any free port. |
+| `host` | `text` | none | Host name or address to connect to; with listen, the local address to bind (127.0.0.1 when absent). |
 | `send` | `text \| path` | none | Bytes written to the peer: text, or the content of a file. |
 | `listen` | `bool` | `false` | Wait for one connection, read the request and then send, instead of connecting. |
 | `receive` | `enum(all\|line\|none)` | `all` | What is read from the peer: everything until it closes the connection, one line, or nothing. |

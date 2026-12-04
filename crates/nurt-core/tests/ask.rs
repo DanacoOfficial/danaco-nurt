@@ -51,7 +51,11 @@ fn a_question_without_a_terminal_is_refused_with_the_parameter_form() {
     assert_ne!(response.report.status, ReportStatus::Ok);
     let error = response.report.error.as_ref().unwrap();
     assert_eq!(error.code, ErrorCode::Interactive);
-    assert!(error.message.contains("params"), "{}", error.message);
+    assert!(
+        error.message.contains("a parameter of the script"),
+        "{}",
+        error.message
+    );
 }
 
 #[test]

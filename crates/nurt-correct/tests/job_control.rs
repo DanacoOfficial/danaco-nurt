@@ -14,6 +14,11 @@
 //! of jobs, and the programs that need a terminal, which become `run` and get
 //! the terminal when the session is interactive.
 
+#![allow(
+    clippy::panic,
+    reason = "a helper of the test fails the test with the input that broke it"
+)]
+
 use nurt_contracts::error::ErrorCode;
 use nurt_correct::bash::{Mode, TranslateContext, translate_with};
 use nurt_correct::powershell::translate as translate_powershell;
@@ -60,14 +65,14 @@ fn wait_waits_for_one_job_or_for_all() {
 
 #[test]
 fn bg_continues_a_job() {
-    assert_eq!(bash("bg %1"), "jobs \"j1\" |> resume");
-    assert_eq!(bash("bg"), "jobs state: suspended |> resume");
+    assert_eq!(bash("bg %1"), "jobs \"j1\"\n|> resume");
+    assert_eq!(bash("bg"), "jobs state: suspended\n|> resume");
 }
 
 #[test]
 fn kill_with_a_job_specification_stops_the_job() {
-    assert_eq!(bash("kill %1"), "jobs \"j1\" |> stop");
-    assert_eq!(bash("kill -9 %2"), "jobs \"j2\" |> stop signal: kill");
+    assert_eq!(bash("kill %1"), "jobs \"j1\"\n|> stop");
+    assert_eq!(bash("kill -9 %2"), "jobs \"j2\"\n|> stop signal: kill");
 }
 
 #[test]

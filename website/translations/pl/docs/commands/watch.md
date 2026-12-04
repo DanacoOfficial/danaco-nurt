@@ -13,7 +13,7 @@ since: 0.1.6
 ## Składnia {#synopsis}
 
 ```text
-watch <path>... [name: value]...
+watch <path> [name: value]...
 ```
 
 ## Opis {#description}
@@ -78,6 +78,7 @@ razem z katalogami poniżej, chyba że `recursive: false`.
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
+| Oczekiwanie | zawsze blokuje wywołanie |
 
 Polecenie tylko odczytuje. Nie otwiera operacji dziennika, a jego sprawdzenie
 statyczne zgłasza obserwowane ścieżki i to, że polecenie czeka.

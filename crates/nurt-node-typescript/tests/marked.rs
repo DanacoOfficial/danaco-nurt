@@ -29,6 +29,13 @@
 //! `test-commonjs-parsing.ts`, `test-module-typescript.ts`,
 //! `test-union-types.ts`); the content of the files is written for this crate.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
+
 use nurt_node_typescript::{ModuleKind, StripOptions, strip_types};
 
 const OPEN: &str = "@@(";
