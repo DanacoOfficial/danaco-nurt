@@ -26,10 +26,21 @@ odczytać za pomocą `analyze.show`.
 Analizatory są wykrywane na podstawie plików konfiguracyjnych (`tsconfig.json`,
 ESLint, Biome, Prettier, `pyproject.toml`, `ruff.toml`, `mypy.ini`, `go.mod`,
 `Cargo.toml`) i uruchamiane z wyjściem czytelnym maszynowo. Program zainstalowany
-w `node_modules/.bin` jest używany przed programem ze ścieżki wyszukiwania.
-Kontrola, której narzędzie nie jest zainstalowane albo której projekt nie
-konfiguruje, ma stan `missing` i tworzy notatkę `tool_missing`; polecenie nie
-kończy się błędem, ale werdykt nie jest `passed` (zob. niżej).
+w `node_modules/.bin` (albo w środowisku wirtualnym `.venv/bin` lub `venv/bin`
+projektu Python) jest używany przed programem ze ścieżki wyszukiwania. Ścieżką
+wyszukiwania jest `PATH` procesu, a po nim katalogi toolchainów: `$GOBIN`,
+`$GOROOT/bin`, katalog `bin` każdego wpisu `$GOPATH`, `$CARGO_HOME/bin` oraz
+`go/bin`, `.cargo/bin` i `.local/bin` w katalogu domowym, dzięki czemu proces
+uruchomiony przez usługę bez toolchainu w `PATH` znajduje narzędzia. Kontrola,
+której narzędzie nie jest zainstalowane albo której projekt nie konfiguruje, ma
+stan `missing` i tworzy notatkę `tool_missing`; polecenie nie kończy się błędem,
+ale werdykt nie jest `passed` (zob. niżej).
+
+Gdy projekt ma narzędzia dla języka, a żadnego z nich nie znaleziono, nie ma
+czego uruchomić dla tego języka i polecenie kończy się błędem
+`E_EXTERNAL_MISSING` z komunikatem `no tool found for <language>`; błąd wymienia
+programy, których szukano. Taki projekt nigdy nie dostaje wyniku
+`0 errors` i `0 warnings`.
 
 Złożoność i duplikacja są obliczane na podstawie danych usługi kodu. Bez tej
 usługi obie kontrole mają stan `missing`.
@@ -76,8 +87,14 @@ kontroli.
 
 `analyze.format` zwraca skutek formatowania, a `analyze.tools` listę narzędzi
 projektu z `found`; żaden z nich nie zwraca werdyktu, więc nie można ich wziąć za
-powodzenie: niezainstalowany formater daje notatkę `nothing_matched` i brak zmian, a
-niezainstalowane narzędzie ma `found: false`.
+powodzenie: gdy nie da się uruchomić żadnego formatera projektu, `analyze.format`
+kończy się błędem `E_EXTERNAL_MISSING` (`nothing_matched` oznacza, że formatery
+zadziałały i żaden plik nie wymaga formatowania), a niezainstalowane narzędzie ma
+`found: false`.
+
+Pole `duration` nagłówka `analysis` to czas całego polecenia, od jego początku do
+zakończenia ostatniej kontroli; obejmuje wyszukanie plików. Narzędzia nie
+obserwują katalogu projektu pod kątem zmian: kontrola tylko czyta projekt.
 
 ## Parametry {#parameters}
 
@@ -145,7 +162,7 @@ analyze.check checks: [complexity] complexity_max: 10
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_ARG` | Nieznana kontrola lub wartość `fail_on`. | Użyj wartości z tabeli parametrów. |
-| `E_EXTERNAL_MISSING` | Podano `changed_only` bez usługi zapytań o repozytorium. | Uruchom z `changed_only: false`. |
+| `E_EXTERNAL_MISSING` | Podano `changed_only` bez usługi zapytań o repozytorium albo nie znaleziono żadnego narzędzia języka projektu (`no tool found for <language>`). | Uruchom z `changed_only: false`; zainstaluj narzędzie lub dodaj jego katalog do `PATH`, a następnie uruchom `analyze.tools`. |
 | `E_PROGRAM_NOT_FOUND` | Nie udało się uruchomić programu analizatora. | Zainstaluj narzędzie lub popraw jego ścieżkę. |
 
 ## Powiązane {#related}

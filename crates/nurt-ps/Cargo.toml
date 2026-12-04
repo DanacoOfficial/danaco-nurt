@@ -26,7 +26,7 @@ workspace = true
 
 [dependencies]
 # The shared invocation record of the compatibility interpreters (crate of PR #161).
-nurt-interp-host = { path = "../nurt-interp-host", version = "0.1.5" }
+nurt-interp-host = { path = "../nurt-interp-host", version = "0.1.6" }
 nurt-ps-syntax = { workspace = true }
 nurt-ps-runtime = { workspace = true }
 nurt-ps-bcl = { workspace = true }

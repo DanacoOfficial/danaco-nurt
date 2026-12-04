@@ -89,7 +89,7 @@ Positional arguments follow the order of the positions in the catalog. Named arg
 
 ## Expressions
 
-`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators, from the loosest binding, are `or`, `and`, `not`, `== != < <= > >= ~ !~ in`, `+ -`, `* / %`, `**` and the unary `-`. `~` matches a regular expression. `%` is the remainder with the sign of the left operand and `**` is the power, which associates to the right (`2 ** 3 ** 2` is `2 ** 9`) and applies to a negated operand as written (`-2 ** 2` is `(-2) ** 2`). Neither operator has a node of its own in the syntax tree: `a % b` is the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`, and the printer writes the call.
+`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators, from the loosest binding, are `or`, `and`, `not`, `== != < <= > >= ~ !~ in`, `+ -`, `* / %`, `**` and the unary `-`. `~` matches a regular expression. `%` is the remainder with the sign of the left operand and `**` is the power, which associates to the right (`2 ** 3 ** 2` is `2 ** 9`) and applies to a negated operand as written (`-2 ** 2` is `(-2) ** 2`). Neither operator has a node of its own in the syntax tree: `a % b` is the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`, and the printer writes the call. A field whose name has a hyphen is written as a text after the dot, `headers."content-type"`, because `headers.content-type` subtracts the field `type` from `headers.content`; the quoted form works in `select` and `filter`.
 
 ### Numeric functions
 
@@ -250,7 +250,7 @@ steps {
 }
 ```
 
-When the check passes, the result is one line with the number of files and changes, the digest of the check and `op`, the number of the one journal entry. `undo <op>` then reverts all the files of the block. When the check fails, no file is changed, and the error `E_ROLLED_BACK` carries the cause (the diagnostics of the check as `file:line:column  code  message`, the failed tests) and the difference of the changes that were rolled back, so the change need not be rebuilt. An error in a step rolls back the steps already done and names the step. A preview plans every step, runs no check and writes nothing. A script of several pipelines that ends with `verify` is the same block, without `steps`.
+When the check passes, the result is one line with the number of files and changes, the digest of the check and `op`, the number of the one journal entry. `undo <op>` then reverts all the files of the block. When the check fails, no file is changed, and the error `E_ROLLED_BACK` carries the cause (the diagnostics of the check as `file:line:column  code  message`, the failed tests) and the difference of the changes that were rolled back, so the change need not be rebuilt. An error in a step rolls back the steps already done and names the step. A `run` step is waited for until the program ends, however long it takes; an exit code other than zero is not an error of the step unless the step has `|> assert exit_code: 0`. The files the program changes belong to the same entry, so `undo <op>` restores them with the others. A preview plans every step, runs no check and writes nothing. A script of several pipelines that ends with `verify` is the same block, without `steps`.
 
 ```nurt example
 write "/home/user/app/a.txt" text: "alpha" mode: overwrite

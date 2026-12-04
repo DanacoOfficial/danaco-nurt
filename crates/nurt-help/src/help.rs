@@ -6,7 +6,7 @@
 // Responsibility:   The `help` topics: overview, command, group, error code, guide, syntax, corrections and search.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `help` topics: overview, command, group, error code, guide, syntax,
@@ -24,7 +24,7 @@ use crate::catalog::Catalog;
 use crate::describe::{self, Layer, Length};
 use crate::docs::Guide;
 pub use crate::errors::help_reference;
-use crate::errors::{NOTES, error_note};
+use crate::errors::{error_note_in, notes_in};
 use crate::lookup;
 use crate::signature::{self, named_label, named_params, positional_label, value_hint};
 use crate::summaries;
@@ -249,35 +249,15 @@ enum Subject<'a> {
 /// Name of the topic that lists every command of every group.
 pub const COMMANDS_TOPIC: &str = "commands";
 
-/// Returns `true` when the whole answer for the subject can be written in
-/// Polish: the overview, the syntax, the corrections and the parts of the
-/// syntax, whose texts and labels exist in Polish, and a command, a group and
-/// the list of commands, whose one-sentence descriptions exist in Polish (the
-/// Polish translations of the command pages, and [`crate::summaries`]). The
-/// guides, the error notes and the search results quote English texts of the
-/// documentation, so their answers are English throughout.
-fn has_polish_text(subject: &Subject<'_>) -> bool {
-    matches!(
-        subject,
-        Subject::Overview
-            | Subject::Syntax
-            | Subject::Corrections
-            | Subject::Part(_)
-            | Subject::Command(_)
-            | Subject::Group(_)
-            | Subject::Commands
-    )
-}
-
 /// Answers a help question.
 ///
-/// One answer is written in one language. With [`Language::Pl`] the overview,
-/// the syntax, the corrections, the parts of the syntax, a command, a group
-/// and the list of commands are Polish throughout (the names of commands,
-/// parameters and values, the codes and the example programs stay English);
-/// any other topic has no complete Polish text and is answered in English
-/// throughout, labels and headings included, after one Polish line that says
-/// so (the members `language` and `notice` in the JSON document).
+/// One answer is written in one language. With [`Language::Pl`] every topic
+/// is answered in Polish throughout: the overview, the syntax, the
+/// corrections, the parts of the syntax, a command, a group, the list of
+/// commands, a guide (its Polish translation), an error code (its Polish
+/// meaning and fix) and the search results (Polish summaries and
+/// descriptions). The names of commands, parameters and values, the codes and
+/// the example programs stay English.
 ///
 /// # Errors
 ///
@@ -299,14 +279,9 @@ fn has_polish_text(subject: &Subject<'_>) -> bool {
 /// ```
 pub fn render(query: &HelpQuery, catalog: &Catalog) -> Result<HelpText, Error> {
     let subject = subject(query, catalog)?;
-    let english_only = query.language == Language::Pl && !has_polish_text(&subject);
-    let language = if english_only {
-        Language::En
-    } else {
-        query.language
-    };
+    let language = query.language;
     let labels = text::labels(language);
-    let (mut text, mut document) = match subject {
+    let (text, document) = match subject {
         Subject::Overview => overview(catalog, language, query.variant, labels)?,
         Subject::Command(spec) => command(
             catalog,
@@ -319,8 +294,8 @@ pub fn render(query: &HelpQuery, catalog: &Catalog) -> Result<HelpText, Error> {
             labels,
         )?,
         Subject::Group(name) => group(catalog, name, language, query.variant)?,
-        Subject::Error(code) => error_topic(code, labels),
-        Subject::Skill(guide) => skill(catalog, guide, query.variant)?,
+        Subject::Error(code) => error_topic(code, labels, language),
+        Subject::Skill(guide) => skill(catalog, guide, query.variant, language)?,
         Subject::Syntax => plain("syntax", "syntax", text::syntax(language).join("\n")),
         Subject::Corrections => plain(
             "corrections",
@@ -335,15 +310,8 @@ pub fn render(query: &HelpQuery, catalog: &Catalog) -> Result<HelpText, Error> {
                 .unwrap_or_default()
                 .join("\n"),
         ),
-        Subject::Search(words) => search(catalog, words, labels),
+        Subject::Search(words) => search(catalog, words, labels, language),
     };
-    if english_only {
-        text = format!("{}\n{text}", text::ENGLISH_ONLY_NOTICE);
-        if let Some(members) = document.as_object_mut() {
-            members.insert("language".to_owned(), json!(Language::En.as_str()));
-            members.insert("notice".to_owned(), json!(text::ENGLISH_ONLY_NOTICE));
-        }
-    }
     let body = match query.format {
         HelpFormat::Text => text,
         HelpFormat::Json => serde_json::to_string(&document).unwrap_or_default(),
@@ -829,10 +797,20 @@ fn group(
     Ok((description.text, document))
 }
 
-fn skill(catalog: &Catalog, guide: &Guide, variant: Variant) -> Result<(String, Value), Error> {
+fn skill(
+    catalog: &Catalog,
+    guide: &Guide,
+    variant: Variant,
+    language: Language,
+) -> Result<(String, Value), Error> {
+    let guide = catalog
+        .docs()
+        .guide_in(&guide.name, language)
+        .unwrap_or(guide);
     let text = variant::convert_fenced(catalog, &guide.render(), variant)?;
     let document = json!({
         "kind": "skill",
+        "language": language.as_str(),
         "name": guide.name,
         "description": guide.description,
         "commands": guide.commands,
@@ -841,8 +819,8 @@ fn skill(catalog: &Catalog, guide: &Guide, variant: Variant) -> Result<(String, 
     Ok((text, document))
 }
 
-fn error_topic(code: ErrorCode, labels: &Labels) -> (String, Value) {
-    let note = error_note(code);
+fn error_topic(code: ErrorCode, labels: &Labels, language: Language) -> (String, Value) {
+    let note = error_note_in(code, language);
     let meaning = note.map_or("", |note| note.meaning);
     let fix = note.map_or("", |note| note.fix);
     let stages: Vec<String> = code
@@ -858,6 +836,7 @@ fn error_topic(code: ErrorCode, labels: &Labels) -> (String, Value) {
     );
     let document = json!({
         "kind": "error",
+        "language": language.as_str(),
         "code": code.as_str(),
         "meaning": meaning,
         "stages": code
@@ -900,7 +879,7 @@ fn score_text(words: &[String], name: &str, text: &str) -> u32 {
         .sum()
 }
 
-fn score_command(words: &[String], spec: &StageSpec) -> u32 {
+fn score_command(words: &[String], spec: &StageSpec, summary: &str) -> u32 {
     let params: u32 = spec
         .params
         .iter()
@@ -912,7 +891,7 @@ fn score_command(words: &[String], spec: &StageSpec) -> u32 {
                 .sum::<u32>()
         })
         .sum();
-    score_text(words, &spec.name, &spec.summary) + params
+    score_text(words, &spec.name, summary) + params
 }
 
 /// Items with a positive score, best first, ties in alphabetical order.
@@ -926,22 +905,22 @@ fn ranked(mut scored: Vec<(u32, String, String)>) -> Vec<(String, String)> {
         .collect()
 }
 
-fn search(catalog: &Catalog, query: &str, labels: &Labels) -> (String, Value) {
+fn search(catalog: &Catalog, query: &str, labels: &Labels, language: Language) -> (String, Value) {
     let words = search_words(query);
     let commands = ranked(
         catalog
             .commands()
             .map(|spec| {
                 (
-                    score_command(&words, spec),
+                    score_command(&words, spec, catalog.summary(spec, language)),
                     spec.name.clone(),
-                    spec.summary.clone(),
+                    catalog.summary(spec, language).to_owned(),
                 )
             })
             .collect(),
     );
     let errors = ranked(
-        NOTES
+        notes_in(language)
             .iter()
             .map(|note| {
                 let code = note.code.as_str();
@@ -957,6 +936,7 @@ fn search(catalog: &Catalog, query: &str, labels: &Labels) -> (String, Value) {
         catalog
             .docs()
             .guides()
+            .filter_map(|guide| catalog.docs().guide_in(&guide.name, language))
             .map(|guide| {
                 let text = format!("{} {}", guide.description, guide.commands.join(" "));
                 (
@@ -994,6 +974,7 @@ fn search(catalog: &Catalog, query: &str, labels: &Labels) -> (String, Value) {
             .collect()
     };
     let document = json!({
+        "language": language.as_str(),
         "search": query,
         "commands": listing(&commands),
         "errors": listing(&errors),

@@ -1001,9 +1001,21 @@ fn statements(text: &str) -> Vec<Range<usize>> {
     let mut ranges = Vec::new();
     let mut depth = 0usize;
     let mut current: Option<Range<usize>> = None;
+    let mut body_end = 0usize;
     for (index, piece) in pieces.iter().enumerate() {
+        if piece.range.start < body_end {
+            continue;
+        }
         let slice = piece.text(text);
         if piece.kind == PieceKind::Newline {
+            if let Some(open) = current.clone()
+                && let Some(end) = here_document_end(text, open.clone(), piece.range.end)
+            {
+                current = Some(open.start..end);
+                body_end = end;
+                ranges.extend(current.take());
+                continue;
+            }
             let after_operator = index
                 .checked_sub(1)
                 .and_then(|before| pieces.get(before))
@@ -1035,6 +1047,100 @@ fn statements(text: &str) -> Vec<Range<usize>> {
     }
     ranges.extend(current);
     ranges
+}
+
+/// Delimiters of the here-documents that a statement opens, in order, with
+/// whether each strips leading tabs (`<<-`). A `<<` inside quotes, and the
+/// here-string `<<<`, open nothing.
+fn here_document_openers(statement: &str) -> Vec<(String, bool)> {
+    let chars: Vec<char> = statement.chars().collect();
+    let mut openers = Vec::new();
+    let mut quote: Option<char> = None;
+    let mut index = 0;
+    while index < chars.len() {
+        let current = chars[index];
+        if let Some(open) = quote {
+            if current == open {
+                quote = None;
+            }
+        } else if current == '\'' || current == '"' {
+            quote = Some(current);
+        } else if current == '\\' {
+            index += 1;
+        } else if current == '<' && chars.get(index..index + 3) == Some(&['<', '<', '<']) {
+            index += 3;
+            continue;
+        } else if current == '<' && chars.get(index + 1) == Some(&'<') {
+            index += 2;
+            let strip = chars.get(index) == Some(&'-');
+            if strip {
+                index += 1;
+            }
+            while chars.get(index).is_some_and(|c| *c == ' ' || *c == '\t') {
+                index += 1;
+            }
+            let delimiter = read_delimiter(&chars, &mut index);
+            if !delimiter.is_empty() {
+                openers.push((delimiter, strip));
+            }
+            continue;
+        }
+        index += 1;
+    }
+    openers
+}
+
+/// The delimiter word of a here-document that starts at `index`, without its
+/// quotes; `index` moves past the word.
+fn read_delimiter(chars: &[char], index: &mut usize) -> String {
+    let mut delimiter = String::new();
+    let mut inner: Option<char> = None;
+    while let Some(&next) = chars.get(*index) {
+        match inner {
+            Some(open) if next == open => inner = None,
+            Some(_) => delimiter.push(next),
+            None if next == '\'' || next == '"' => inner = Some(next),
+            None if next.is_whitespace() || "|&;<>()".contains(next) => break,
+            None => delimiter.push(next),
+        }
+        *index += 1;
+    }
+    delimiter
+}
+
+/// End, as a byte offset, of the here-documents that the statement `open`
+/// starts when its line ends at `body_start`: the end of the line of the last
+/// terminator, or of the text when a terminator is missing (the translation
+/// then reports the unterminated document). `None` when the statement opens
+/// no here-document.
+fn here_document_end(text: &str, open: Range<usize>, body_start: usize) -> Option<usize> {
+    let openers = here_document_openers(text.get(open)?);
+    if openers.is_empty() {
+        return None;
+    }
+    let mut position = body_start;
+    let mut end = body_start.saturating_sub(1);
+    for (delimiter, strip) in openers {
+        loop {
+            let rest = text.get(position..)?;
+            if rest.is_empty() {
+                return Some(text.trim_end().len().max(end));
+            }
+            let line_len = rest.find('\n').unwrap_or(rest.len());
+            let line = rest.get(..line_len)?.trim_end_matches('\r');
+            let line = if strip {
+                line.trim_start_matches('\t')
+            } else {
+                line
+            };
+            end = position + line_len;
+            position = (end + 1).min(text.len());
+            if line == delimiter {
+                break;
+            }
+        }
+    }
+    Some(text.get(..end)?.trim_end_matches(['\r', '\n']).len())
 }
 
 /// Byte range of a span in the text it refers to.
@@ -1138,6 +1244,27 @@ mod tests {
 
     fn canonical(result: &Front) -> String {
         print(&result.document, Variant::A).trim_end().to_owned()
+    }
+
+    #[test]
+    fn here_document_body_stays_in_the_statement_that_opens_it() {
+        let text = "cat > /srv/a.txt <<'EOF'\nline | one\n$HOME\nEOF\nlist \"/srv\"";
+        let found: Vec<&str> = statements(text)
+            .into_iter()
+            .map(|range| &text[range])
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "cat > /srv/a.txt <<'EOF'\nline | one\n$HOME\nEOF",
+                "list \"/srv\""
+            ]
+        );
+        let stripped = "cat >> /srv/a.txt <<-EOF\n\tx\n\tEOF";
+        assert_eq!(statements(stripped).len(), 1);
+        assert_eq!(statements("cat <<EOF\nx").len(), 1);
+        assert_eq!(statements("cat <<< word\nlist \"/srv\"").len(), 2);
+        assert_eq!(statements("echo \"<<EOF\"\nlist \"/srv\"").len(), 2);
     }
 
     #[test]

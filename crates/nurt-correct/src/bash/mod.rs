@@ -49,6 +49,7 @@ mod params;
 mod pattern;
 mod produce;
 mod program;
+mod protect;
 mod runfilter;
 mod sed;
 mod session;

@@ -6,7 +6,7 @@
 // Responsibility:   Construction of a plan from a bound document.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of a plan from a bound document.
@@ -177,6 +177,33 @@ fn step_of(stage: &BoundStage) -> ExecStep {
         Phase::After => ExecStep::After,
         Phase::Verify => ExecStep::Verify,
         _ => ExecStep::Read,
+    }
+}
+
+impl PlannedStage {
+    /// Plans one bound stage without the plan of a `verify` check: its step
+    /// and its reversibility for the bound arguments, as the planner decides
+    /// them for a stage of a program.
+    ///
+    /// The executor uses it for the stages of pipeline arguments, so that an
+    /// effect there is judged like the effect stage of the main pipeline.
+    ///
+    /// # Errors
+    ///
+    /// The error of the registry when the command of the stage is not in the
+    /// catalog.
+    pub fn for_bound(registry: &Registry, stage: &BoundStage, index: usize) -> Result<Self> {
+        let spec = registry
+            .require_command(&stage.name)
+            .map_err(|error| with_span(error.with_stage(ExecStep::Bind), stage.span))?;
+        Ok(Self {
+            index: u32::try_from(index).unwrap_or(u32::MAX),
+            step: step_of(stage),
+            stage: stage.clone(),
+            reversibility: stage_reversibility(stage, spec),
+            demand: Demand::default(),
+            check: None,
+        })
     }
 }
 
@@ -715,23 +742,11 @@ impl<'a> Planner<'a> {
     }
 
     fn stage(&self, stage: &BoundStage, index: usize) -> Result<PlannedStage> {
-        let spec = self
-            .registry
-            .require_command(&stage.name)
-            .map_err(|error| with_span(error.with_stage(ExecStep::Bind), stage.span))?;
-        let check = if stage.phase == Phase::Verify {
-            self.verify_pipeline(stage)?.map(Box::new)
-        } else {
-            None
-        };
-        Ok(PlannedStage {
-            index: u32::try_from(index).unwrap_or(u32::MAX),
-            step: step_of(stage),
-            stage: stage.clone(),
-            reversibility: stage_reversibility(stage, spec),
-            demand: Demand::default(),
-            check,
-        })
+        let mut planned = PlannedStage::for_bound(self.registry, stage, index)?;
+        if stage.phase == Phase::Verify {
+            planned.check = self.verify_pipeline(stage)?.map(Box::new);
+        }
+        Ok(planned)
     }
 
     /// Plan of the check pipeline of a `verify` stage; `None` when the stage

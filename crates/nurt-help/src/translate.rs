@@ -6,7 +6,7 @@
 // Responsibility:   Polish texts of the messages, notes and irreversible effects of a report.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Polish texts of the messages, notes and irreversible effects of a report.
@@ -27,11 +27,8 @@
 //! of the code, which speaks of a `let`.
 //!
 //! The help topics are not translated by this module. A help answer is written
-//! in one language: the topics that exist in Polish (the overview, the syntax,
-//! the corrections and the parts of the syntax) are Polish throughout, and any
-//! other topic is English throughout, labels included, after one Polish line
-//! that says so; see [`crate::help::render`]. The Polish meanings above belong
-//! to reports.
+//! in one language, and every topic has a Polish text; see
+//! [`crate::help::render`]. The Polish meanings above belong to reports.
 
 use nurt_contracts::envelope::Language;
 use nurt_contracts::error::{Error, ErrorCode};

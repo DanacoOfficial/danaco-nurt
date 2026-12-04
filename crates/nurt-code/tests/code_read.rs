@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `code.read` stage on a project in the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit, u11_support
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `code.read` stage on a project in the virtual file system:
@@ -122,7 +122,7 @@ fn a_qualified_method_is_read_with_its_lines_and_range() {
     assert_eq!(symbol.name, "push");
     assert_eq!(symbol.container.as_deref(), Some("Stack"));
     assert!(content.etag.contains("-sha256:"), "{}", content.etag);
-    assert!(symbol.etag.starts_with("sha256:"), "{}", symbol.etag);
+    assert_eq!(symbol.etag, content.etag);
 }
 
 #[test]

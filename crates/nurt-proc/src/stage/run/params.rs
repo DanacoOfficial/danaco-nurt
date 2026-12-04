@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of `run`: bound arguments with the configured defaults.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of `run`: bound arguments with the configured defaults.
@@ -809,6 +809,7 @@ fn wait(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<Option<Durat
     match given(args, ctx, "wait")? {
         Some(Value::Enum(word) | Value::Text(word)) if word == "forever" => Ok(None),
         Some(value) => std_duration("wait", &value).map(Some),
+        None if ctx.foreground() => Ok(None),
         None => Ok(Some(config.run.wait.as_std())),
     }
 }

@@ -22,7 +22,12 @@ Znajduje pliki, które skonfigurowane formatery by zmieniły, a następnie
 uruchamia formatery dokładnie na tych plikach. Formaterami są Prettier, Biome,
 Ruff, `gofmt` i `rustfmt`. Zbiór plików jest ustalany przed uruchomieniem
 jakiegokolwiek formatera: każdy formater jest najpierw uruchamiany w trybie
-kontroli na żądanych plikach.
+kontroli na żądanych plikach. Programy formaterów są wyszukiwane tak jak
+narzędzia `analyze.check`. Gdy projekt ma formatery dla plików w zakresie, a
+żadnego z nich nie da się uruchomić, polecenie kończy się błędem
+`E_EXTERNAL_MISSING` z komunikatem `no tool found for <language>`; notatka
+`nothing_matched` oznacza, że formatery zadziałały i żaden plik nie wymaga
+formatowania.
 
 Wynik wymienia pliki, każdy z jego ścieżką bezwzględną, tak jak inne polecenia
 zmieniające pliki, i pokazuje do `sample_lines` zmienionych wierszy na plik jako
@@ -90,6 +95,7 @@ analyze.format "/home/user/app/src" "/home/user/app/tests"
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_SPAWN` | Formater zakończył się niepowodzeniem. | Uruchom `analyze.check checks: [format]` i popraw zgłoszone błędy składni. |
+| `E_EXTERNAL_MISSING` | Nie znaleziono żadnego formatera projektu dla plików w zakresie (`no tool found for <language>`). | Zainstaluj formater lub dodaj jego katalog do `PATH`; `analyze.tools` wymienia narzędzia projektu. |
 | `E_PROGRAM_NOT_FOUND` | Nie udało się uruchomić programu formatera. | Zainstaluj formater lub popraw jego ścieżkę. |
 
 ## Powiązane {#related}

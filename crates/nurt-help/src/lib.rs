@@ -6,7 +6,7 @@
 // Responsibility:   Built-in help and documentation layers of Danaco Nurt.
 // Dependencies:     text
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in help and documentation layers of Danaco Nurt.
@@ -38,6 +38,7 @@ pub mod consistency;
 pub mod describe;
 pub mod docs;
 pub mod errors;
+mod errors_pl;
 pub mod help;
 mod lookup;
 pub mod reference;
@@ -48,7 +49,7 @@ pub mod tokens;
 pub mod translate;
 pub mod variant;
 
-pub use text::{ENGLISH_ONLY_NOTICE, TAGLINE, TAGLINE_PL, first_line, first_line_in};
+pub use text::{TAGLINE, TAGLINE_PL, first_line, first_line_in};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

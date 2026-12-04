@@ -883,7 +883,7 @@ to = "choose"
 rule = "V03"
 class = "C"
 kind = "function"
-from = ["parseint", "int", "to_integer", "atoi"]
+from = ["parseint", "to_integer", "atoi"]
 to = "to_int"
 
 [[entry]]

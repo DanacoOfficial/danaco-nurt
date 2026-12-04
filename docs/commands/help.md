@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents help. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # help
@@ -69,22 +69,22 @@ all groups; `help group: "<group>"` describes one group.
 
 The call parameter `language: pl`, or `output.language = "pl"` when the call
 gives none, selects Polish for `help`; the call parameter wins over the
-configuration. One answer is written in one language. A topic whose whole text
-exists in Polish is answered in Polish throughout: the overview, `syntax`,
-`corrections`, the part topics `pipelines`, `let`, `paths`, `records` and
-`lists`, a command (`help "replace"`), a group (`help group: "git"`) and the
-list of commands (`help "commands"`). In those answers the one-sentence
+configuration. One answer is written in one language, and every topic has a
+Polish text: the overview, `syntax`, `corrections`, the part topics
+`pipelines`, `let`, `paths`, `records` and `lists`, a command
+(`help "replace"`), a group (`help group: "git"`), the list of commands
+(`help "commands"`), a guide (`help skill: "bash-migration"`, the Polish
+translation of the guide), an error code (`help "E_ASSERT"`, its Polish
+meaning and fix) and a search (`help search: "script"`, with the Polish
+descriptions of the commands and guides). In those answers the one-sentence
 descriptions of the commands, of their forms and of the groups, the labels of
 the parts of an answer (parameters, input, output, effect, examples, errors,
 related), the statement of the effect and the meanings of the errors of a
 command are Polish; the descriptions of the commands and the meanings of the
 errors are those of the Polish translations of the command pages. Names of
 commands, parameters and values, record fields, error codes and the programs
-of the examples stay English. Any other topic (a guide, an error code or a
-search) has no Polish text of its descriptions and guides, so the whole answer
-is English, labels and headings included, and it starts with one Polish line
-that says that the topic is available in English only; a JSON answer carries
-the same text in the member `notice` and `en` in the member `language`.
+of the examples stay English. A JSON answer names its language in the member
+`language`.
 `describe` follows `language: pl` for its fixed texts and for the
 descriptions of the commands and groups it lists.
 

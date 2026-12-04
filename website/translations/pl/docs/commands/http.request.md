@@ -69,8 +69,18 @@ odpowiada z pamięci podręcznej bez żadnego dostępu do sieci. `unchanged_sinc
 przyjmuje `etag` wcześniejszego wyniku; gdy treść jest taka sama, rekord ma
 `unchanged: true` i pustą treść.
 
-Konsola nie stosuje własnych reguł sieciowych. Każdy adres, w tym adresy
-pętli zwrotnej i prywatne, jest kontaktowany. Kontrola programu (`nurt_check`)
+Żądanie do adresu lokalnego wymaga zatwierdzenia, jak skutek w strefie
+wymagającej zatwierdzenia: adres pętli zwrotnej, adres prywatny (RFC 1918 oraz
+unikalny lokalny `fc00::/7`), adres link-local (`169.254.0.0/16`, `fe80::/10`,
+do którego należy adres metadanych `169.254.169.254` chmur) lub adres
+nieokreślony. Oceniany jest adres, z którym klient faktycznie się łączy, po
+rozwiązaniu nazwy, przy każdym przekierowaniu i każdej ponownej próbie, więc
+nazwa rozwiązująca się na adres lokalny albo przekierowanie na taki adres jest
+również odrzucane. Bez zatwierdzenia żądanie nie jest wysyłane i kończy się
+błędem `E_APPROVAL_REQUIRED` z przyczyną `local address`; należy powtórzyć je z
+opcją wywołania `approve: true`. Przy serwerze proxy nazwę
+rozwiązuje proxy, więc oceniany jest tylko cel podany jako adres IP. Kontrola
+programu (`nurt_check`)
 wymienia każde żądanie we wpisie `network` swoich szczegółów, ze
 znormalizowanym adresem, hostem, portem, schematem, serwerem proxy, nazwami
 nagłówków, rodzajem treści, trybem pamięci podręcznej i, dla adresów IP, klasą

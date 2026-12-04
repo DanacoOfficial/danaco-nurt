@@ -6,7 +6,7 @@
 // Responsibility:   Path, rule and line of every finding, in report order.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::sync::Arc;
@@ -290,6 +290,39 @@ fn the_built_in_rules_cover_keys_tokens_and_assigned_secrets() {
         assert!(!finding.message.contains("Zq8rT4vXm2LpW9sD"));
     }
     assert_eq!(output.findings[2].severity, FindingSeverity::Warning);
+}
+
+#[test]
+fn an_aws_secret_access_key_assigned_in_common_file_formats_is_found_and_masked() {
+    let fixture = Fixture::new();
+    let secret = ["Zq8rT4vXm2LpW9sDk3NhB7", "qZc1aVe0uYfgR5tK6m"].concat();
+    assert_eq!(secret.len(), 40);
+    fixture.write(
+        "credentials",
+        &format!("[default]\naws_secret_access_key = {secret}\n"),
+    );
+    fixture.write("app.env", &format!("AWS_SECRET_ACCESS_KEY={secret}\n"));
+    fixture.write(
+        "app.json",
+        &format!("{{\"SecretAccessKey\": \"{secret}\"}}\n"),
+    );
+    fixture.write("app.yaml", &format!("secret_access_key: {secret}\n"));
+    let output = run(&request(&fixture, Scope::All, &[Check::Secrets]));
+    let rules: Vec<(String, String)> = summary(&output)
+        .into_iter()
+        .map(|item| (item.0, item.1))
+        .collect();
+    for path in ["credentials", "app.env", "app.json", "app.yaml"] {
+        assert!(
+            rules
+                .iter()
+                .any(|item| item.0 == path && item.1 == "aws_secret_access_key"),
+            "{path}: {rules:?}"
+        );
+    }
+    for finding in &output.findings {
+        assert!(!finding.message.contains(&secret), "{}", finding.message);
+    }
 }
 
 #[test]

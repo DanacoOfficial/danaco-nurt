@@ -6,7 +6,7 @@
 // Responsibility:   Casting of surface expressions to the type of their place.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Casting of surface expressions to the type of their place.
@@ -26,7 +26,7 @@ use nurt_contracts::error::ErrorCode;
 use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::spec::{ParamType, ScalarType};
 use nurt_correct::lexical::paths::LiteralFix;
-use nurt_types::{Operand, function_error, operation_error};
+use nurt_types::{Operand, ValueType, function_error, operation_error};
 
 use crate::binder::{Binder, unsupported};
 use crate::correct::{Applied, Change, PathReading, quoted};
@@ -619,7 +619,11 @@ impl Binder<'_> {
             (Operand::Literal(_), Operand::Field(_)) => expr_span(left.0),
             _ => span,
         };
-        Err(BindError::from(error).at(at))
+        let mut error = BindError::from(error).at(at);
+        if let Some(fix) = bare_number_fix(op, (first, left.1), (second, right.1)) {
+            error = error.fix(fix);
+        }
+        Err(error)
     }
 
     /// Rejects a call of a built-in function whose arguments are known and
@@ -1023,6 +1027,38 @@ fn type_error(expr: &Expr, ty: &ParamType, place: Place<'_>) -> BindError {
     .expected(&accepted)
     .found(expr_kind(expr))
     .help(place.command.to_owned())
+}
+
+/// The comparison of a `size` or `duration` field with an integer literal
+/// rewritten with a unit: a bare number is bytes or seconds only when the
+/// program says so (`size == 0` becomes `size == 0b`).
+fn bare_number_fix(
+    op: BinOp,
+    left: (Operand<'_>, &BoundExpr),
+    right: (Operand<'_>, &BoundExpr),
+) -> Option<String> {
+    let (field, number, field_first) = match (left, right) {
+        (
+            (Operand::Field(ty), BoundExpr::Field { name, .. }),
+            (Operand::Literal(_), BoundExpr::Int { v }),
+        ) => ((ty, name), v, true),
+        (
+            (Operand::Literal(_), BoundExpr::Int { v }),
+            (Operand::Field(ty), BoundExpr::Field { name, .. }),
+        ) => ((ty, name), v, false),
+        _ => return None,
+    };
+    let unit = match field.0 {
+        ValueType::Size => "b",
+        ValueType::Duration => "s",
+        _ => return None,
+    };
+    let (name, symbol) = (field.1, op.as_str());
+    Some(if field_first {
+        format!("{name} {symbol} {number}{unit}")
+    } else {
+        format!("{number}{unit} {symbol} {name}")
+    })
 }
 
 /// Returns the source range of an expression.

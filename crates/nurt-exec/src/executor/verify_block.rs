@@ -6,7 +6,7 @@
 // Responsibility:   The `verify` that ends a `steps` block or a script: the check of all the steps and the default project check.
 // Dependencies:     nurt_contracts, nurt_plan, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `verify` that ends a `steps` block or a script.
@@ -652,7 +652,9 @@ impl<'e> Execution<'e> {
             step: ExecStep::Verify,
             demand: Demand::default(),
         };
-        let ctx = self.ctx.for_stage(frame);
+        // The verdict decides whether the change stands, so the check is
+        // always waited for.
+        let ctx = self.ctx.for_stage(frame).with_foreground(true);
         let runner = ctx.pipelines()?;
         let max = ctx.limits().max_records;
         match check_of(verify) {

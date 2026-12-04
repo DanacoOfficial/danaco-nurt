@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/core.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -2238,6 +2238,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["any"]
 summary = "Show or change the state of the session: base directory, environment variables and virtual environment."
+reversibility_note = "With parameters it changes the settings of the session in the state directory, outside the journal; reset: true or new values restore them."
 
 [[command.param]]
 name = "base"
@@ -2524,9 +2525,9 @@ summary = "Include operations of other sessions; only with to."
 
 [[command.param]]
 name = "on_conflict"
-type = "enum(report|force|include_later|partial|abort)"
+type = "enum(report|force|restore|include_later|partial|abort)"
 default = "report"
-values = ["report", "force", "include_later", "partial", "abort"]
+values = ["report", "force", "restore", "include_later", "partial", "abort"]
 summary = "Behaviour when later changes touch the same files."
 
 [[command]]

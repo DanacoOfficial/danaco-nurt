@@ -6,7 +6,7 @@
 // Responsibility:   Evaluator of bound expressions.
 // Dependencies:     jiff, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluator of bound expressions.
@@ -27,7 +27,10 @@ use crate::builtins::{self, Args, CallCtx};
 use crate::coerce::{ValueType, coerce_in, converts_implicitly, text_is_not_regex};
 use crate::compare::{comparable, compare, equal, family_types};
 use crate::env::EvalEnv;
-use crate::errors::{TEXT_TYPES, invalid_value, overflow, type_error, unknown_field, unsupported};
+use crate::errors::{
+    TEXT_TYPES, invalid_value, overflow, type_error, type_error_with_hint, unknown_field,
+    unsupported,
+};
 use crate::pattern::RegexCache;
 use crate::units::parse_instant;
 
@@ -131,7 +134,9 @@ impl Scope<'_> {
             BoundExpr::Field { name, of } => self.field(name, of.as_deref()),
             BoundExpr::Call { function, args } => self.call(function, args),
             BoundExpr::Un { op, x } => self.unary(*op, x),
-            BoundExpr::Bin { op, l, r } => self.binary(*op, l, r),
+            BoundExpr::Bin { op, l, r } => self
+                .binary(*op, l, r)
+                .map_err(|error| with_quoted_field_fix(error, *op, l, r)),
             BoundExpr::Spread { .. } => Err(Error::new(
                 ErrorCode::Type,
                 "a spread `...` is allowed only in a list or in the arguments of a call",
@@ -343,6 +348,47 @@ pub(crate) const fn is_comparison(op: BinOp) -> bool {
     )
 }
 
+/// Segments of an expression that only reads a field (`a.b`).
+fn field_segments(expr: &BoundExpr) -> Option<Vec<&str>> {
+    match expr {
+        BoundExpr::Field { name, of: None } => Some(vec![name.as_str()]),
+        BoundExpr::Field {
+            name,
+            of: Some(inner),
+        } => {
+            let mut segments = field_segments(inner)?;
+            segments.push(name.as_str());
+            Some(segments)
+        }
+        _ => None,
+    }
+}
+
+/// Adds to the error of a subtraction of two fields, which may be the field
+/// with a hyphen in its name (`headers.content-type`), the program that
+/// reads the field written as a quoted name (`headers."content-type"`).
+fn with_quoted_field_fix(error: Error, op: BinOp, left: &BoundExpr, right: &BoundExpr) -> Error {
+    if op != BinOp::Sub || !error.fix.is_empty() {
+        return error;
+    }
+    let (Some(mut segments), Some(tail)) = (field_segments(left), field_segments(right)) else {
+        return error;
+    };
+    let [name] = tail.as_slice() else {
+        return error;
+    };
+    let Some(last) = segments.pop() else {
+        return error;
+    };
+    let joined = format!("{last}-{name}");
+    let mut written = segments.join(".");
+    if !written.is_empty() {
+        written.push('.');
+    }
+    let quoted = format!("{written}{:?}", joined);
+    error.with_fix(quoted)
+}
+
 pub(crate) const fn is_text_literal(expr: &BoundExpr) -> bool {
     matches!(expr, BoundExpr::Text { .. })
 }
@@ -358,8 +404,8 @@ fn convert_literal(literal: Value, other: &Value, tz: &TimeZone) -> Result<Value
 
 pub(crate) fn apply(op: BinOp, left: &Value, right: &Value, regexes: &RegexCache) -> Result<Value> {
     match op {
-        BinOp::Eq => Ok(Value::Bool(equal(left, right))),
-        BinOp::Ne => Ok(Value::Bool(!equal(left, right))),
+        BinOp::Eq => equality(op, left, right).map(Value::Bool),
+        BinOp::Ne => equality(op, left, right).map(|same| Value::Bool(!same)),
         BinOp::Lt => order(op, left, right, Ordering::is_lt),
         BinOp::Le => order(op, left, right, Ordering::is_le),
         BinOp::Gt => order(op, left, right, Ordering::is_gt),
@@ -375,8 +421,17 @@ pub(crate) fn apply(op: BinOp, left: &Value, right: &Value, regexes: &RegexCache
     }
 }
 
+/// `==` and `!=`: equality of values of one type family; `null` equals only
+/// `null`.
+fn equality(op: BinOp, left: &Value, right: &Value) -> Result<bool> {
+    match comparison_error(op, left, right) {
+        Some(error) => Err(error),
+        None => Ok(equal(left, right)),
+    }
+}
+
 fn order(op: BinOp, left: &Value, right: &Value, test: fn(Ordering) -> bool) -> Result<Value> {
-    if let Some(error) = ordering_error(op, left, right) {
+    if let Some(error) = comparison_error(op, left, right) {
         return Err(error);
     }
     if left.is_null() || right.is_null() {
@@ -385,11 +440,13 @@ fn order(op: BinOp, left: &Value, right: &Value, test: fn(Ordering) -> bool) -> 
     Ok(Value::Bool(test(compare(left, right))))
 }
 
-/// `E_TYPE` of an ordering operator applied to values of different type
+/// `E_TYPE` of a comparison operator applied to values of different type
 /// families; `None` when a value is `null`, when the families agree and for
-/// an operator that is not an ordering.
-fn ordering_error(op: BinOp, left: &Value, right: &Value) -> Option<Error> {
+/// an operator that is not a comparison.
+fn comparison_error(op: BinOp, left: &Value, right: &Value) -> Option<Error> {
     let operator = match op {
+        BinOp::Eq => "`==`",
+        BinOp::Ne => "`!=`",
         BinOp::Lt => "`<`",
         BinOp::Le => "`<=`",
         BinOp::Gt => "`>`",
@@ -399,11 +456,31 @@ fn ordering_error(op: BinOp, left: &Value, right: &Value) -> Option<Error> {
     if left.is_null() || right.is_null() || comparable(left, right) {
         return None;
     }
-    Some(type_error(
-        &format!("{operator} with {}", left.type_name()),
-        &family_types(left),
-        right,
-    ))
+    let context = format!("{operator} with {}", left.type_name());
+    let expected = family_types(left);
+    Some(match unit_hint(left, right) {
+        Some(hint) => type_error_with_hint(&context, &expected, right, hint),
+        None => type_error(&context, &expected, right),
+    })
+}
+
+/// How to write a size or a duration that is compared with a bare number:
+/// the language reads no unit into a number.
+fn unit_hint(left: &Value, right: &Value) -> Option<&'static str> {
+    let (number, unit) = match (left, right) {
+        (Value::Int(_) | Value::Number(_), other) => (left, other),
+        (other, Value::Int(_) | Value::Number(_)) => (right, other),
+        _ => return None,
+    };
+    match (number, unit) {
+        (_, Value::Size(_)) => Some(
+            "a number has no unit; write the size with a unit, for example `0b`, `10kb` or `1mb`",
+        ),
+        (_, Value::Duration(_)) => Some(
+            "a number has no unit; write the duration with a unit, for example `30s`, `5m` or `1h`",
+        ),
+        _ => None,
+    }
 }
 
 fn matches(left: &Value, right: &Value, regexes: &RegexCache) -> Result<bool> {
