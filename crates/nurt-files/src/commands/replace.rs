@@ -1579,7 +1579,8 @@ mod tests {
             .find(|entry| entry.code == Notable::ManyPerFile)
             .expect("a note for several replacements without `expect`");
         assert_eq!(noted.count, Some(2));
-        assert_eq!(noted.path.as_deref(), Some("/data/a.txt"));
+        let expected = path.to_language_string();
+        assert_eq!(noted.path.as_deref(), Some(expected.as_str()));
         assert!(noted.detail.as_deref().unwrap().contains("expect: 1"));
 
         let one = args(text("bar"), "X", &[in_paths(&[&path])]);

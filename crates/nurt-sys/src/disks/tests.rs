@@ -207,7 +207,11 @@ fn disks_path_matches_whole_components_only() {
 fn disks_path_selects_the_innermost_volume() {
     let dir = tempfile::tempdir().unwrap();
     let inner = std::fs::canonicalize(dir.path()).unwrap();
-    let inner_text = inner.to_string_lossy().into_owned();
+    // The mount point as the records write it: on Windows without the prefix
+    // `\\?\` and with `/` separators.
+    let inner_text = crate::common::sysroot::canonical_path(&inner)
+        .as_str()
+        .to_owned();
     let file = inner.join("data.txt");
     std::fs::write(&file, b"x").unwrap();
     let source = || {

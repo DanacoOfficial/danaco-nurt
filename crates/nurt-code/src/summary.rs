@@ -639,8 +639,11 @@ mod tests {
 
     use super::*;
 
+    /// Prefix of an absolute path of the tests: the drive `C:` on Windows.
+    const ROOT: &str = if cfg!(windows) { "C:" } else { "" };
+
     fn abs(text: &str) -> AbsPath {
-        AbsPath::new(text).unwrap()
+        AbsPath::for_test(text)
     }
 
     fn change(
@@ -885,16 +888,17 @@ mod tests {
         let text = render_markdown(&summary);
         assert!(text.starts_with("# Session changes\n\n2 files changed (1 created, 1 modified);"));
         assert!(text.contains("3 operations."));
-        assert!(text.contains(
-            "\n## /home/user/app\n\n- `NOTES.txt`: created, +1 -0, 1 operation.\n  - Task: `task-1`.\n"
-        ));
-        assert!(text.contains(
-            "\n## /home/user/app/src\n\n- `lib.rs`: modified, +1 -0, 2 operations.\n  - Symbols: added `b`.\n"
-        ));
+        assert!(text.contains(&format!(
+            "\n## {ROOT}/home/user/app\n\n- `NOTES.txt`: created, +1 -0, 1 operation.\n  - Task: `task-1`.\n"
+        )));
+        assert!(text.contains(&format!(
+            "\n## {ROOT}/home/user/app/src\n\n- `lib.rs`: modified, +1 -0, 2 operations.\n  - Symbols: added `b`.\n"
+        )));
         assert!(text.contains("  - Label: build step."));
         assert!(!text.contains("Description:"), "{text}");
         assert!(text.ends_with("\n## Commits\n\n- fix(core): repair (operation 2)\n"));
-        let notes = text.split("## /home/user/app/src").next().unwrap();
+        let source = format!("## {ROOT}/home/user/app/src");
+        let notes = text.split(source.as_str()).next().unwrap();
         assert!(!notes.contains("Symbols"), "{text}");
     }
 
@@ -951,15 +955,13 @@ mod tests {
                 marks: &[],
             },
         );
-        let text = render_markdown_in(&summary, Some("/home/user/app"));
+        let base = format!("{ROOT}/home/user/app");
+        let text = render_markdown_in(&summary, Some(base.as_str()));
         assert!(text.contains("\n## .\n\n- `NOTES.txt`"), "{text}");
         assert!(text.contains("\n## src\n\n- `lib.rs`"), "{text}");
         assert!(!text.contains("/home/user/app"), "{text}");
         let structured = directory_values(&summary);
-        assert_eq!(
-            structured[0].0, "/home/user/app",
-            "the records keep absolute paths"
-        );
+        assert_eq!(structured[0].0, base, "the records keep absolute paths");
     }
 
     #[test]
@@ -1007,7 +1009,7 @@ mod tests {
         );
         let groups = directory_values(&summary);
         assert_eq!(groups.len(), 1);
-        assert_eq!(groups[0].0, "/home/user/app/src");
+        assert_eq!(groups[0].0, format!("{ROOT}/home/user/app/src"));
         let Value::Map(fields) = &groups[0].1[0] else {
             panic!("a file is a map");
         };

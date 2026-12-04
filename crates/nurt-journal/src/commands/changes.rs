@@ -284,11 +284,9 @@ mod tests {
         let listed = read(&Changes, &call(NAME, &[]), &ctx).unwrap();
         let changes = changes_of(&listed);
         let paths: Vec<&str> = changes.iter().map(|change| change.path.as_str()).collect();
-        assert_eq!(
-            paths,
-            ["/home/user/docs/a.txt", "/home/user/docs/b.txt"],
-            "{changes:?}"
-        );
+        let expected =
+            ["/home/user/docs/a.txt", "/home/user/docs/b.txt"].map(nurt_testkit::paths::abs);
+        assert_eq!(paths, expected, "{changes:?}");
         let b_change = by_path(&changes, "b.txt");
         assert_eq!(b_change.action, ChangeAction::Modify);
         assert_eq!(b_change.operations, Some(2));

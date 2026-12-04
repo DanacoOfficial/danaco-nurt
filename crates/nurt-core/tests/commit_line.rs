@@ -68,8 +68,13 @@ fn repository(root: &Path, files: &[&str]) {
     }
 }
 
+/// The commit of `root`; the path is written with `/` separators, so that a
+/// Windows path in quotes holds no escape.
 fn call(root: &Path, rest: &str) -> String {
-    format!("git.commit \"{}\" {rest}", root.display())
+    format!(
+        "git.commit \"{}\" {rest}",
+        root.to_string_lossy().replace('\\', "/")
+    )
 }
 
 fn run(engine: &Engine, program: &str, preview: bool) -> Response {

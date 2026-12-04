@@ -32,10 +32,10 @@ use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 /// outside the project nor left without a journal, wherever the temporary
 /// directory of the host is and whatever the free space of its volume.
 fn engine(dir: &Path, overrides: &str) -> Engine {
-    let root = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+    let root = real(dir);
     let overrides = format!(
         "{overrides}\n[scope]\nproject_roots = [{:?}]\n[space]\nreserve = \"1mib\"\n",
-        root.to_string_lossy()
+        language_form(&root)
     );
     let overrides = overrides.as_str();
     let config = EngineConfig::new(Arc::new(SystemClock::new()), Arc::new(SystemHost::detect()))
@@ -55,7 +55,25 @@ fn run(engine: &Engine, program: &str) -> Report {
 }
 
 fn quoted(path: &Path) -> String {
-    format!("\"{}\"", path.display())
+    format!("\"{}\"", language_form(path))
+}
+
+/// `path` as a program writes it: with `/` separators, so that a Windows path
+/// in quotes holds no escape.
+fn language_form(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+/// The real path of `dir` on Unix, where the temporary directory may lie
+/// behind a link (`/var` on macOS). On Windows `canonicalize` gives the
+/// long-path form `\\?\C:\...`, which an absolute path of the product does
+/// not take, and the long names of the 8.3 names of the temporary directory,
+/// which the paths of the programs do not use; the path stays as it is.
+fn real(dir: &Path) -> std::path::PathBuf {
+    if cfg!(windows) {
+        return dir.to_path_buf();
+    }
+    dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf())
 }
 
 #[test]
@@ -128,7 +146,7 @@ fn a_missing_name_offers_the_nearest_entry_of_the_directory() {
     assert_eq!(error.code(), ErrorCode::NotFound, "{error:?}");
     assert_eq!(error.fix.len(), 1, "{error:?}");
     assert!(
-        error.fix[0].contains(&format!("{}/config.toml", temp.path().display())),
+        error.fix[0].contains(&format!("{}/config.toml", language_form(temp.path()))),
         "{}",
         error.fix[0]
     );
@@ -408,13 +426,13 @@ fn a_program_that_is_not_in_the_path_offers_the_nearest_one() {
 #[test]
 fn a_fix_stays_on_one_line_relative_to_the_base_and_names_the_replaced_file() {
     let temp = tempfile::tempdir().unwrap();
-    let root = temp.path().canonicalize().unwrap();
+    let root = real(temp.path());
     for name in ["a.txt", "b.txt"] {
         std::fs::write(root.join(name), "x\n").unwrap();
     }
     let engine = engine(temp.path(), "");
     let options = nurt_contracts::envelope::RequestOptions {
-        base: Some(root.display().to_string()),
+        base: Some(language_form(&root)),
         ..Default::default()
     };
     // The name differs in case and in one letter, so that it is missing also
@@ -428,7 +446,7 @@ fn a_fix_stays_on_one_line_relative_to_the_base_and_names_the_replaced_file() {
     assert_eq!(error.fix.len(), 1, "{error:?}");
     let fix = &error.fix[0];
     assert!(!fix.contains('\n'), "{fix}");
-    assert!(!fix.contains(&root.display().to_string()), "{fix}");
+    assert!(!fix.contains(&language_form(&root)), "{fix}");
     assert!(fix.contains("\"b.txt\""), "{fix}");
     assert_eq!(
         error.found.as_deref(),

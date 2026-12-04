@@ -319,8 +319,9 @@ mod tests {
     fn times_before_the_epoch_keep_a_positive_nanosecond_part() {
         let before = UNIX_EPOCH - Duration::new(1, 250_000_000);
         assert_eq!(split_time(before), (-2, 750_000_000));
-        let after = UNIX_EPOCH + Duration::new(5, 7);
-        assert_eq!(split_time(after), (5, 7));
+        // A whole number of 100 ns, the resolution of the time of Windows.
+        let after = UNIX_EPOCH + Duration::new(5, 700);
+        assert_eq!(split_time(after), (5, 700));
     }
 }
 

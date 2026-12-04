@@ -400,8 +400,14 @@ mod windows {
 
     #[test]
     fn the_exit_code_of_a_program_is_the_errorlevel() {
-        let outcome = run_script(&["@echo off", "findstr /c:zzz nul", "echo %errorlevel%"]);
-        assert_eq!(outcome.out, "1\r\n");
+        // `where.exe` ends with 1 when it finds nothing. The earlier
+        // `findstr /c:zzz nul` ended with 2 on the runners of the CI.
+        let outcome = run_script(&[
+            "@echo off",
+            "where /q nurt-test-no-such-program",
+            "echo %errorlevel%",
+        ]);
+        assert_eq!(outcome.out, "1\r\n", "{}", outcome.err);
     }
 
     #[test]

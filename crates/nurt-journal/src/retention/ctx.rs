@@ -983,7 +983,7 @@ mod tests {
                     time_basis: stamp.clone(),
                     kind: OpKind::command("write"),
                     session: None,
-                    account: account.map(str::to_owned),
+                    account: account.map(account_of),
                     ast_hash: ContentHash([0; 32]),
                     ast: serde_json::Value::Null,
                     corrections: Vec::new(),
@@ -1083,6 +1083,12 @@ mod tests {
     /// Account that shares the journal of `HOME` with the one under test.
     const OTHER_ACCOUNT: &str = "/srv/other/.local/state/nurt";
 
+    /// Identifier of the account whose state directory is `dir`, as
+    /// [`StateLayout::account_id`] writes it: in the native form of the host.
+    fn account_of(dir: &str) -> String {
+        mount(dir).as_path().to_string_lossy().into_owned()
+    }
+
     fn states(facts: &[EntryFacts]) -> Vec<(u64, EntryState)> {
         facts.iter().map(|part| (part.op.0, part.state)).collect()
     }
@@ -1118,7 +1124,7 @@ mod tests {
             "only the state of the entry of the other account is not read"
         );
         assert_eq!(review[0].bytes_held, full[0].bytes_held);
-        assert_eq!(review[0].account.as_deref(), Some(OTHER_ACCOUNT));
+        assert_eq!(review[0].account, Some(account_of(OTHER_ACCOUNT)));
     }
 
     #[test]

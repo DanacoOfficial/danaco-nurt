@@ -1137,11 +1137,24 @@ fn an_unreadable_directory_does_not_abort_the_rename() {
 }
 
 /// Project directory without any marker, in the real temporary directory.
+/// The path is made real only on Unix: on Windows `canonicalize` gives the
+/// long-path form `\\?\C:\...`, which an absolute path of the product does
+/// not take.
 fn unmarked_project() -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap().join("proj");
+    let base = if cfg!(windows) {
+        dir.path().to_path_buf()
+    } else {
+        dir.path().canonicalize().unwrap()
+    };
+    let root = base.join("proj");
     std::fs::create_dir_all(&root).unwrap();
     (dir, root)
+}
+
+/// `path` as the language writes it: with `/` separators.
+fn language_form(path: &std::path::Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
 }
 
 fn detail_of(plan: &EffectPlan, code: Notable) -> String {
@@ -1166,7 +1179,7 @@ fn a_python_package_without_a_marker_is_rooted_above_its_top_package() {
     .unwrap();
     assert_eq!(
         summary(&plan).get("root"),
-        Some(&Value::Path(root.to_string_lossy().into_owned()))
+        Some(&Value::Path(language_form(&root)))
     );
     assert_eq!(edits(&plan).len(), 3);
     assert!(!codes(&plan).contains(&Notable::RenameIncomplete));
@@ -1203,7 +1216,7 @@ fn a_flags_file_above_the_directory_of_the_file_marks_the_root() {
     .unwrap();
     assert_eq!(
         summary(&plan).get("root"),
-        Some(&Value::Path(root.to_string_lossy().into_owned()))
+        Some(&Value::Path(language_form(&root)))
     );
     assert_eq!(edits(&plan).len(), 3);
 }

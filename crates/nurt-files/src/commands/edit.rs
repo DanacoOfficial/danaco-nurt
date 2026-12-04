@@ -1225,11 +1225,11 @@ mod tests {
         assert_eq!(error.fix.len(), 1);
         assert!(error.fix[0].ends_with(r#"with: "x", occurrence: 1}]"#));
         assert!(error.fix.iter().all(|fix| !fix.contains("expect:")));
-        assert!(
-            error.fix[0].starts_with(r#"edit "/data/a.txt" changes: [{replace: "a""#),
-            "{}",
-            error.fix[0]
+        let start = format!(
+            r#"edit "{}" changes: [{{replace: "a""#,
+            path.to_language_string()
         );
+        assert!(error.fix[0].starts_with(&start), "{}", error.fix[0]);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"a a\nb\n");
 
         let single = args(&path, vec![map(&[(REPLACE, text("b")), (WITH, text("y"))])]);

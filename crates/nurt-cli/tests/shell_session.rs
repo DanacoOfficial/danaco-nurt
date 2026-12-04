@@ -355,7 +355,12 @@ fn complete_imports_a_file_of_fish_and_reports_what_it_skipped() {
         "complete -c tool -s q -l quiet -d 'Be quiet'\ncomplete -c tool -a '(ls)'\n",
     )
     .unwrap();
-    let import = format!("complete import \"{}\"", file.display());
+    // The path is written with `/` separators, as a program writes it; a `\`
+    // in quotes starts an escape.
+    let import = format!(
+        "complete import \"{}\"",
+        file.to_string_lossy().replace('\\', "/")
+    );
     let run = run_interactive(&[import.as_str(), "complete tool"]);
     assert!(run.err.is_empty(), "{}", run.err);
     assert!(

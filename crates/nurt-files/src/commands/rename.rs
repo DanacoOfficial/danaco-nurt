@@ -717,12 +717,14 @@ mod tests {
 
     #[test]
     fn a_protected_directory_is_not_renamed() {
+        // A system directory of the host of the tests.
+        let system = if cfg!(windows) { "/Windows" } else { "/etc" };
         let test = TestContext::new();
-        dir(&test, "/etc");
-        let error = run(&Rename, &test, &named(&abs("/etc"), "etc2"), None).unwrap_err();
+        dir(&test, system);
+        let error = run(&Rename, &test, &named(&abs(system), "etc2"), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
         assert_eq!(error.problem.as_deref(), Some("system_path"));
-        assert!(test.fs().exists(&abs("/etc")));
+        assert!(test.fs().exists(&abs(system)));
         assert_untouched(&test);
     }
 

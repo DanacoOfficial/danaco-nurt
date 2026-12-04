@@ -693,6 +693,7 @@ mod tests {
 
     /// The home directory of the host of the tests without the root of the
     /// virtual file system, which differs per system.
+    #[cfg(unix)]
     fn host_home(test: &TestContext) -> String {
         let home = test
             .ctx()
@@ -706,6 +707,12 @@ mod tests {
             .to_owned()
     }
 
+    /// A system directory of the host of the tests.
+    const SYSTEM_DIR: &str = if cfg!(windows) { "/Windows" } else { "/etc" };
+
+    // The protected directories of the test are those of Unix; the Windows
+    // ones are checked by the tests of `nurt_contracts::protect`.
+    #[cfg(unix)]
     #[test]
     fn protected_paths_are_refused_and_nothing_changes() {
         let test = TestContext::new();
@@ -752,10 +759,11 @@ mod tests {
     #[test]
     fn a_link_to_a_protected_path_is_refused_like_the_path_itself() {
         let test = TestContext::new();
-        file(&test, "/etc/hosts", b"h");
+        let hosts = format!("{SYSTEM_DIR}/hosts");
+        file(&test, &hosts, b"h");
         file(&test, "/data/a.txt", b"a");
         for (link, to, problem) in [
-            ("/data/to-etc", "/etc", "system_path"),
+            ("/data/to-etc", SYSTEM_DIR, "system_path"),
             ("/data/to-root", "/", "root"),
         ] {
             test.fs().symlink(abs(to).as_path(), &abs(link)).unwrap();
@@ -763,17 +771,17 @@ mod tests {
             assert_eq!(error.code(), ErrorCode::InvalidValue, "{link}");
             assert_eq!(error.problem.as_deref(), Some(problem), "{link}");
         }
-        assert!(test.fs().exists(&abs("/etc/hosts")));
+        assert!(test.fs().exists(&abs(&hosts)));
         let through = abs("/data/to-etc/hosts");
         run(&Remove, &test, &args(&[&through]), None).unwrap();
-        assert!(!test.fs().exists(&abs("/etc/hosts")));
+        assert!(!test.fs().exists(&abs(&hosts)));
     }
 
     #[test]
     fn one_protected_path_stops_the_whole_call() {
         let test = TestContext::new();
         let single = file(&test, "/data/a.txt", b"abc");
-        let error = run(&Remove, &test, &args(&[&single, &abs("/etc")]), None).unwrap_err();
+        let error = run(&Remove, &test, &args(&[&single, &abs(SYSTEM_DIR)]), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
         assert!(test.fs().exists(&single));
         assert_untouched(&test);
