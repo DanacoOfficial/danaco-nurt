@@ -180,6 +180,13 @@
         ],
         "description": "Script mode: several pipelines, each its own operation. Default: `false`."
       },
+      "trace": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Write the trace of the execution into the member trace of the report. Default: `false`."
+      },
       "privilege": {
         "enum": [
           "account",
@@ -222,6 +229,7 @@
       "session",
       "language",
       "script",
+      "trace",
       "privilege",
       "as_user"
     ],
