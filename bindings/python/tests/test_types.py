@@ -116,6 +116,20 @@ class TypesTest(unittest.TestCase):
              "'partial', 'rolled_back', 'failed')"],
         )
 
+    def test_report_exit_and_trace_are_optional_and_typed(self) -> None:
+        report = {"nurt": "1.0", "status": "ok", "kind": "find"}
+        self.assertEqual(problems(report, types.Report), [])
+        self.assertEqual(problems({**report, "exit": 0, "trace": ["step"]}, types.Report), [])
+        self.assertEqual(
+            problems({**report, "exit": "0", "trace": [1]}, types.Report),
+            ["/exit: expected int", "/trace/0: expected str"],
+        )
+
+    def test_request_trace_option_is_optional_and_typed(self) -> None:
+        self.assertEqual(problems({}, types.RequestOptions), [])
+        self.assertEqual(problems({"trace": True}, types.RequestOptions), [])
+        self.assertEqual(problems({"trace": "true"}, types.RequestOptions), ["/trace: expected bool"])
+
     def test_package_version_matches_workspace(self) -> None:
         manifest = support.REPOSITORY_DIR / "Cargo.toml"
         if not manifest.is_file():
