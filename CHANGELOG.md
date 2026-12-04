@@ -22,6 +22,10 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The corrections of bash translate `${10}` and the higher braced positional
+  parameters of a script like `$1` to `$9`, and refuse `${PIPESTATUS[n]}`
+  and `$PIPESTATUS` with a hint to the field `pipe_status` of the result of
+  `run`.
 - The corrections of PowerShell translate the compound assignments
   `$x += v`, `-=`, `*=`, `/=` and `%=` into `let x = evaluate @x + v` and the
   other operators, `-like` and `-notlike` into an anchored pattern that
@@ -105,49 +109,6 @@ their own version numbers, described in the specification.
   total size of its contents. `du -h` without a directory still runs as the
   program (`B61`).
 
-### Changed
-
-- The Windows administration no longer starts PowerShell. Firewall rules,
-  routes and name servers use `reg` and `netsh`, the clock uses the registry,
-  `sc`, `net` and the native `SetSystemTime`, account reads and password changes
-  use the native `NetUser*` functions, and disks use `diskpart` and `format`.
-  `disks.resize` on Windows ends with `E_UNSUPPORTED`.
-- The program `shell-replacement` of the crate `nurt-bench` has no default
-  corpus and no default command directory. Further command directories come
-  from the option `--commands DIR` (repeatable) and from the environment
-  variable `NURT_AGENT_COMMANDS`, so a user measures the transcripts of their
-  own agents. `docs/conventions/shell-replacement-measures.md` describes the
-  format of the command files and how to build them with
-  `tests/corpus/prepare/extract_transcripts.py`.
-- `tests/corpus/prepare/redact.py` contains no names of a particular server.
-  The names that it cannot know come from an optional names file with one
-  regular expression per line, the third argument of `extract_transcripts.py`.
-
-### Removed
-
-- The file `tests/corpus/agent-commands/transcripts.jsonl`, which held commands
-  from transcripts of agents on the development server, and the values of the
-  baseline of the release 0.1.5 that were weighted with it. The committed
-  corpus holds public sources only (tldr-pages, Terminal-Bench and the scripts
-  of this repository).
-### Fixed
-
-- `packaging/release/render.py` rendered every `*.in` file of `packaging/`,
-  including `windows-installer/setup.rc.in`, which the build script of the
-  setup wizard fills (`@VERSION_COMMA@`), so the render of the package manifests
-  and four tests failed since the setup wizard was added in 0.1.2. The
-  directories of build templates (`windows-installer`) are skipped, and a test
-  checks the rule.
-- The copies of the workflows in `packaging/ci` (`release.yml`)
-  was not updated with `.github/workflows` since 0.1.2 and lacked the macOS
-  job and later changes; it equals the installed workflow again, apart from
-  the path fields of the header, as `test_ci_tools` and `test_musl_build`
-  require.
-- `head`, `tail` and `grep` after a program are folded into the parameters of
-  `run` only at the end of the pipe; `a | grep x | b` no longer gives `b` the
-  unfiltered output of `a`.
-
-### Added
 
 - Node.js programs: the crate `nurt-js` (a JavaScript engine interface with a
   QuickJS-ng backend), the crate `nurt-node-bindings` (event loop on `mio`,
@@ -741,7 +702,109 @@ their own version numbers, described in the specification.
 - `help functions` shows the guide of functions: definition, results, calls in
   expressions and in arguments of stages, recursion, closures and `call`.
 
+
+- `let name = expression`: the right side of a `let` may be an expression that
+  starts with a literal, `-`, `not`, `(`, `[`, `{` or with a reference followed
+  by an operator (`let i = 0`, `let next = @i + 1`). The syntax tree is
+  unchanged: the value is the `let` of `evaluate expression`.
+- Compound assignment `name += expression`, with `-=`, `*=` and `/=`, as the
+  concise form of `let name = @name op expression`; a counter or a sum works in
+  `while`, `each` and `repeat`.
+- The operators `%` (remainder) and `**` (power, right associative) and the
+  assignments `%=` and `**=`. The syntax tree has no node for them: `a % b` is
+  the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`.
+- Numeric functions `mod`, `pow`, `quotient` (integer division), `bit_and`,
+  `bit_or`, `bit_xor`, `bit_not`, `shift_left`, `shift_right`, `choose`
+  (the conditional `a ? b : c`), `to_int` and `to_number`.
+- Text functions `substring`, `strip_prefix` and `strip_suffix` (a text, a
+  `glob(…)` or a regular expression, the shortest or the longest match),
+  `replace_first`, `split`, `join`, `pad_left`, `pad_right`, `repeat_text`,
+  `index_of`, `upper_first`, `lower_first`, `default` and `require`, the
+  conversion `to_text`, and `format(template, argument…)` with placeholders
+  `{}`, `{n}` and layouts such as `{:05}`, `{:>8}`, `{:.2}` and `{:x}`. A
+  `let` that holds one record with one value is that value in their
+  arguments.
+- The names `substr`, `indexOf`, `parseInt`, `toString`, `padStart`,
+  `sprintf`, `coalesce` and other names of the shells and of JavaScript are
+  corrected to the new functions.
+- Values in a text: `"{@dir}/file"` inserts the value of `@dir` as one piece
+  of text, with no splitting into words and no expansion of patterns. The
+  parser reads it as `format("{}/file", @dir)`; `{@` opens a place, a `{`
+  without `@` is literal and `{{@` is the characters `{@`. A place in the
+  statements of `sql`, in the one-text line of a shell of `run` and in a
+  regular expression is rejected with a fix (`params`, a list of arguments,
+  `regex_escape`). New function `regex_escape`.
+- The printer writes `format("…{}…", @a)` with references only as the text
+  `"…{@a}…"`, so a translated program is as short as the shell word.
+- Translation of bash: `NAME=value` on its own line is `let name = evaluate
+  "value"` (a number for bare digits); `$VAR` in a word is a place for a value
+  (`"$BASE/app"` is `"{@base}/app"`); `$(( … ))` is an expression (the integer
+  division `/` is `quotient`); `${v#p}`, `${v##p}`, `${v%p}`, `${v%%p}`,
+  `${v/a/b}`, `${v//a/b}`, `${v:0:5}`, `${#v}`, `${v^^}`, `${v,,}`, `${v^}`,
+  `${v:-x}`, `${v:?m}` and `${v:+x}` are functions of the value. A line that
+  holds only assignments is read as bash.
+- The function `regex_replace(text, pattern, replacement)`.
+- Translation of PowerShell: an expression on the right side of `$name =` is
+  read by the precedence of PowerShell: `+ - * / %`, `-eq -ne -lt -le -gt -ge
+  -and -or -band -bor -bxor -shl -shr -match -notmatch -contains -in`, `-f`
+  (`'{0}/{1}' -f $a, $b` is `"{@a}/{@b}"`), `-replace`, `-split`, `-join`,
+  `1..10`, `"text $var"`, the methods `Length`, `Substring`, `Replace`,
+  `ToUpper`, `ToLower`, `Trim`, `StartsWith`, `EndsWith`, `Contains`,
+  `IndexOf`, `PadLeft`, `PadRight`, `Split` and `ToString`, and
+  `[math]::Pow`, `Abs`, `Min`, `Max` and `Round`.
+- Translation of the environment of a session: `export NAME=value` and
+  `unset NAME` of bash, and `$env:NAME = value`, `$env:NAME = $null` and
+  `Remove-Item Env:NAME` of PowerShell, are `session env: {"NAME": "value"}`
+  (`null` removes the variable) when no program follows them; before a program
+  the variable stays in that `run` as `env:`. Consecutive `export` and `unset`
+  lines are one call.
+- Facts of the running program in expressions: `pid()`, `parent_pid()` (Linux),
+  `hostname()`, `elapsed()` (a `duration`) and `env(name)` (the environment of
+  the engine process, `null` when unset). The names `getpid`, `getppid`,
+  `gethostname` and `getenv` are corrected to them. Translation of bash: `$$`,
+  `$PPID`, `$HOSTNAME`, `$RANDOM` (`random(0..32767)`) and `$#` (`len(@args)`);
+  of PowerShell: `$PID`, `$env:NAME` in an expression, `$env:COMPUTERNAME`,
+  `[Environment]::MachineName`, `::ProcessId`, `::GetEnvironmentVariable` and
+  `[Environment]::SetEnvironmentVariable` with the process scope.
+- `each` visits the integers of a range with both bounds (`each 1..10 as n`);
+  a range of more than 100 000 items or without a bound is `E_INVALID_VALUE`.
+- Functions of lists, time and URLs: `sum`, `sort` (ascending or `"desc"`),
+  `reverse` and `at(list, index)` for the lists of scalars that an expression
+  holds, `format_time(instant, layout[, zone])` and `time_parts(instant[,
+  zone])` (a map with the year, the month, the day, the time, the weekday and
+  the Unix seconds in a time zone), and `url_encode(text)`.
+- Translation of the brace expansion of bash: `{a,b}`, `{1..10}`, `{01..10}`,
+  `{1..10..2}` and `{a..e}` in the words of a command are expanded as the shell
+  does (`rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`), up to
+  1000 words; `for i in {1..10}` is `each 1..10 as i`.
+- The Authenticode signature of the release no longer rests on a self-signed
+  certificate: Windows reported an untrusted root, the signer "Danaco Nurt" and
+  no address. `nurt.exe` and the setup files are signed as
+  `CN=Danaco Holding Group Sp. z o.o.` with a certificate issued by the
+  certification authority `CN=Danaco Holding Group Root CA`, and
+  `tools/release/build-release.sh` stops the release when
+  `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` fails or
+  when the signer or the chain is not the Danaco one; an untrusted chain was
+  only a warning before.
+
 ### Changed
+
+- The Windows administration no longer starts PowerShell. Firewall rules,
+  routes and name servers use `reg` and `netsh`, the clock uses the registry,
+  `sc`, `net` and the native `SetSystemTime`, account reads and password changes
+  use the native `NetUser*` functions, and disks use `diskpart` and `format`.
+  `disks.resize` on Windows ends with `E_UNSUPPORTED`.
+- The program `shell-replacement` of the crate `nurt-bench` has no default
+  corpus and no default command directory. Further command directories come
+  from the option `--commands DIR` (repeatable) and from the environment
+  variable `NURT_AGENT_COMMANDS`, so a user measures the transcripts of their
+  own agents. `docs/conventions/shell-replacement-measures.md` describes the
+  format of the command files and how to build them with
+  `tests/corpus/prepare/extract_transcripts.py`.
+- `tests/corpus/prepare/redact.py` contains no names of a particular server.
+  The names that it cannot know come from an optional names file with one
+  regular expression per line, the third argument of `extract_transcripts.py`.
+
 
 - Accounts, groups, partitions, file systems, the firewall and the package
   managers keep using the programs of the system (`useradd`, `usermod`,
@@ -751,7 +814,6 @@ their own version numbers, described in the specification.
   `/etc/group` are not edited directly.
 - The program `shell-replacement` of the crate `nurt-bench` measures the replacement of bash and PowerShell: M1 (commands of agents that run without a shell), M2 (calls and characters of reference tasks) and M3 (scripts that `nurt migrate` translates in whole). It runs a built `nurt` and runs nothing of the corpus. The corpus is in `tests/corpus`, the baseline of the release 0.1.5 in `tests/corpus/BASELINE-0.1.5.md` and the description in `docs/conventions/shell-replacement-measures.md`.
 
-### Changed
 
 - The README of `tools/release` describes the release and the build mode of
   `build-release.sh`, the checks before the build and how the macOS archives
@@ -776,32 +838,47 @@ their own version numbers, described in the specification.
   fingerprint, its installation on Windows (`certutil -addstore Root`) and the
   verification with `Get-AuthenticodeSignature` and `osslsigncode`.
 
-### Documentation
 
-- `docs/reference/serve-protocol.md`, `docs/integrators/tool-calls.md` and
-  `docs/commands/next.md` state where the size of a response is decided: the
-  servers `nurt serve` and `nurt mcp` do not divide a text, the engine does by
-  `output.first_chars` (default 100000 since 0.1.5, 500 before it), and a
-  response without `continuation` is complete. The server test
-  `a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation` checks
-  that a text of 40000 characters, longer than any part of 500 characters,
-  reaches the client in one content block with `max_chars` unchanged.
-- The JavaScript library of Node.js for the Node layer: the new crate
-  `nurt-node-lib` embeds the directory `lib/` of Node.js v26.14.0 (MIT license,
-  pinned in `crates/nurt-node-lib/NODE_VERSION`, license text in `NOTICE`),
-  383 files without `deps/`. `build.rs` compiles every file to engine bytecode
-  through `nurt-js`; the feature `source` embeds the text instead. The crate
-  lists the built-in modules, the ids of `require('module').builtinModules`
-  and the exposure policy of `lib/internal/bootstrap/realm.js`. The binding
-  `builtins` of `nurt-node-bindings` serves `builtinIds`, `compileFunction`,
-  `natives`, `config`, `hasCachedBuiltins` and `setInternalLoaders` as
-  `realm.js` expects, and owns the per-context objects and the tables of
-  private and per-isolate symbols. The module `bootstrap` of `nurt-nodehost`
-  runs the sequence of Node: the per-context scripts, the `process` object,
-  `realm.js`, `bootstrap/node.js`, the web globals, the thread and
-  process-state switches, and `process.env`.
+- `docs/guides/powershell-migration.md` states the real state of the elevation
+  service: the backend `broker` is reported as `not_installed`; the page named
+  release 0.1.3.
+
+- `nurt migrate` and the messages of the corrections no longer propose a shell
+  for what they cannot translate. The header of the program file and the
+  report name the places of the untranslated statements (`untranslated`:
+  `line 7`, `lines 7, 12`) instead of the program `run ["bash", "script.sh"]`
+  (`run ["pwsh", "script.ps1"]`). The member `fallback` of the report and
+  `ScriptLanguage::interpreter` are removed. The error of a construct without
+  a translation (`for ((…))`, `select`, `eval`, subshells) names the forms of
+  Nurt that replace it and has no `fix` that runs `bash -c`. The parameter
+  `shell` of `run` stays as a mode of compatibility only; the documentation
+  of `run`, of the bash and PowerShell guides and of `nurt migrate` is updated.
+
+### Removed
+
+- The file `tests/corpus/agent-commands/transcripts.jsonl`, which held commands
+  from transcripts of agents on the development server, and the values of the
+  baseline of the release 0.1.5 that were weighted with it. The committed
+  corpus holds public sources only (tldr-pages, Terminal-Bench and the scripts
+  of this repository).
 
 ### Fixed
+
+- `packaging/release/render.py` rendered every `*.in` file of `packaging/`,
+  including `windows-installer/setup.rc.in`, which the build script of the
+  setup wizard fills (`@VERSION_COMMA@`), so the render of the package manifests
+  and four tests failed since the setup wizard was added in 0.1.2. The
+  directories of build templates (`windows-installer`) are skipped, and a test
+  checks the rule.
+- The copies of the workflows in `packaging/ci` (`release.yml`)
+  was not updated with `.github/workflows` since 0.1.2 and lacked the macOS
+  job and later changes; it equals the installed workflow again, apart from
+  the path fields of the header, as `test_ci_tools` and `test_musl_build`
+  require.
+- `head`, `tail` and `grep` after a program are folded into the parameters of
+  `run` only at the end of the pipe; `a | grep x | b` no longer gives `b` the
+  unfiltered output of `a`.
+
 
 - `exit_code` in a condition after a program that was run by a statement of
   its own (`run ["make"]` followed by `when exit_code != 0 { … }`) is the exit
@@ -1025,108 +1102,30 @@ their own version numbers, described in the specification.
   the gates Q-W16-1, C12, C17 and C18, and the program `deno-core-runner` are
   in `bench/suites/` and `bench/engines/`.
 
-### Added
+### Documentation
 
-- `let name = expression`: the right side of a `let` may be an expression that
-  starts with a literal, `-`, `not`, `(`, `[`, `{` or with a reference followed
-  by an operator (`let i = 0`, `let next = @i + 1`). The syntax tree is
-  unchanged: the value is the `let` of `evaluate expression`.
-- Compound assignment `name += expression`, with `-=`, `*=` and `/=`, as the
-  concise form of `let name = @name op expression`; a counter or a sum works in
-  `while`, `each` and `repeat`.
-- The operators `%` (remainder) and `**` (power, right associative) and the
-  assignments `%=` and `**=`. The syntax tree has no node for them: `a % b` is
-  the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`.
-- Numeric functions `mod`, `pow`, `quotient` (integer division), `bit_and`,
-  `bit_or`, `bit_xor`, `bit_not`, `shift_left`, `shift_right`, `choose`
-  (the conditional `a ? b : c`), `to_int` and `to_number`.
-- Text functions `substring`, `strip_prefix` and `strip_suffix` (a text, a
-  `glob(…)` or a regular expression, the shortest or the longest match),
-  `replace_first`, `split`, `join`, `pad_left`, `pad_right`, `repeat_text`,
-  `index_of`, `upper_first`, `lower_first`, `default` and `require`, the
-  conversion `to_text`, and `format(template, argument…)` with placeholders
-  `{}`, `{n}` and layouts such as `{:05}`, `{:>8}`, `{:.2}` and `{:x}`. A
-  `let` that holds one record with one value is that value in their
-  arguments.
-- The names `substr`, `indexOf`, `parseInt`, `toString`, `padStart`,
-  `sprintf`, `coalesce` and other names of the shells and of JavaScript are
-  corrected to the new functions.
-- Values in a text: `"{@dir}/file"` inserts the value of `@dir` as one piece
-  of text, with no splitting into words and no expansion of patterns. The
-  parser reads it as `format("{}/file", @dir)`; `{@` opens a place, a `{`
-  without `@` is literal and `{{@` is the characters `{@`. A place in the
-  statements of `sql`, in the one-text line of a shell of `run` and in a
-  regular expression is rejected with a fix (`params`, a list of arguments,
-  `regex_escape`). New function `regex_escape`.
-- The printer writes `format("…{}…", @a)` with references only as the text
-  `"…{@a}…"`, so a translated program is as short as the shell word.
-- Translation of bash: `NAME=value` on its own line is `let name = evaluate
-  "value"` (a number for bare digits); `$VAR` in a word is a place for a value
-  (`"$BASE/app"` is `"{@base}/app"`); `$(( … ))` is an expression (the integer
-  division `/` is `quotient`); `${v#p}`, `${v##p}`, `${v%p}`, `${v%%p}`,
-  `${v/a/b}`, `${v//a/b}`, `${v:0:5}`, `${#v}`, `${v^^}`, `${v,,}`, `${v^}`,
-  `${v:-x}`, `${v:?m}` and `${v:+x}` are functions of the value. A line that
-  holds only assignments is read as bash.
-- The function `regex_replace(text, pattern, replacement)`.
-- Translation of PowerShell: an expression on the right side of `$name =` is
-  read by the precedence of PowerShell: `+ - * / %`, `-eq -ne -lt -le -gt -ge
-  -and -or -band -bor -bxor -shl -shr -match -notmatch -contains -in`, `-f`
-  (`'{0}/{1}' -f $a, $b` is `"{@a}/{@b}"`), `-replace`, `-split`, `-join`,
-  `1..10`, `"text $var"`, the methods `Length`, `Substring`, `Replace`,
-  `ToUpper`, `ToLower`, `Trim`, `StartsWith`, `EndsWith`, `Contains`,
-  `IndexOf`, `PadLeft`, `PadRight`, `Split` and `ToString`, and
-  `[math]::Pow`, `Abs`, `Min`, `Max` and `Round`.
-- Translation of the environment of a session: `export NAME=value` and
-  `unset NAME` of bash, and `$env:NAME = value`, `$env:NAME = $null` and
-  `Remove-Item Env:NAME` of PowerShell, are `session env: {"NAME": "value"}`
-  (`null` removes the variable) when no program follows them; before a program
-  the variable stays in that `run` as `env:`. Consecutive `export` and `unset`
-  lines are one call.
-- Facts of the running program in expressions: `pid()`, `parent_pid()` (Linux),
-  `hostname()`, `elapsed()` (a `duration`) and `env(name)` (the environment of
-  the engine process, `null` when unset). The names `getpid`, `getppid`,
-  `gethostname` and `getenv` are corrected to them. Translation of bash: `$$`,
-  `$PPID`, `$HOSTNAME`, `$RANDOM` (`random(0..32767)`) and `$#` (`len(@args)`);
-  of PowerShell: `$PID`, `$env:NAME` in an expression, `$env:COMPUTERNAME`,
-  `[Environment]::MachineName`, `::ProcessId`, `::GetEnvironmentVariable` and
-  `[Environment]::SetEnvironmentVariable` with the process scope.
-- `each` visits the integers of a range with both bounds (`each 1..10 as n`);
-  a range of more than 100 000 items or without a bound is `E_INVALID_VALUE`.
-- Functions of lists, time and URLs: `sum`, `sort` (ascending or `"desc"`),
-  `reverse` and `at(list, index)` for the lists of scalars that an expression
-  holds, `format_time(instant, layout[, zone])` and `time_parts(instant[,
-  zone])` (a map with the year, the month, the day, the time, the weekday and
-  the Unix seconds in a time zone), and `url_encode(text)`.
-- Translation of the brace expansion of bash: `{a,b}`, `{1..10}`, `{01..10}`,
-  `{1..10..2}` and `{a..e}` in the words of a command are expanded as the shell
-  does (`rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`), up to
-  1000 words; `for i in {1..10}` is `each 1..10 as i`.
-- The Authenticode signature of the release no longer rests on a self-signed
-  certificate: Windows reported an untrusted root, the signer "Danaco Nurt" and
-  no address. `nurt.exe` and the setup files are signed as
-  `CN=Danaco Holding Group Sp. z o.o.` with a certificate issued by the
-  certification authority `CN=Danaco Holding Group Root CA`, and
-  `tools/release/build-release.sh` stops the release when
-  `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` fails or
-  when the signer or the chain is not the Danaco one; an untrusted chain was
-  only a warning before.
-
-### Changed
-
-- `docs/guides/powershell-migration.md` states the real state of the elevation
-  service: the backend `broker` is reported as `not_installed`; the page named
-  release 0.1.3.
-
-- `nurt migrate` and the messages of the corrections no longer propose a shell
-  for what they cannot translate. The header of the program file and the
-  report name the places of the untranslated statements (`untranslated`:
-  `line 7`, `lines 7, 12`) instead of the program `run ["bash", "script.sh"]`
-  (`run ["pwsh", "script.ps1"]`). The member `fallback` of the report and
-  `ScriptLanguage::interpreter` are removed. The error of a construct without
-  a translation (`for ((…))`, `select`, `eval`, subshells) names the forms of
-  Nurt that replace it and has no `fix` that runs `bash -c`. The parameter
-  `shell` of `run` stays as a mode of compatibility only; the documentation
-  of `run`, of the bash and PowerShell guides and of `nurt migrate` is updated.
+- `docs/reference/serve-protocol.md`, `docs/integrators/tool-calls.md` and
+  `docs/commands/next.md` state where the size of a response is decided: the
+  servers `nurt serve` and `nurt mcp` do not divide a text, the engine does by
+  `output.first_chars` (default 100000 since 0.1.5, 500 before it), and a
+  response without `continuation` is complete. The server test
+  `a_text_up_to_max_chars_arrives_in_one_call_without_a_continuation` checks
+  that a text of 40000 characters, longer than any part of 500 characters,
+  reaches the client in one content block with `max_chars` unchanged.
+- The JavaScript library of Node.js for the Node layer: the new crate
+  `nurt-node-lib` embeds the directory `lib/` of Node.js v26.14.0 (MIT license,
+  pinned in `crates/nurt-node-lib/NODE_VERSION`, license text in `NOTICE`),
+  383 files without `deps/`. `build.rs` compiles every file to engine bytecode
+  through `nurt-js`; the feature `source` embeds the text instead. The crate
+  lists the built-in modules, the ids of `require('module').builtinModules`
+  and the exposure policy of `lib/internal/bootstrap/realm.js`. The binding
+  `builtins` of `nurt-node-bindings` serves `builtinIds`, `compileFunction`,
+  `natives`, `config`, `hasCachedBuiltins` and `setInternalLoaders` as
+  `realm.js` expects, and owns the per-context objects and the tables of
+  private and per-isolate symbols. The module `bootstrap` of `nurt-nodehost`
+  runs the sequence of Node: the per-context scripts, the `process` object,
+  `realm.js`, `bootstrap/node.js`, the web globals, the thread and
+  process-state switches, and `process.env`.
 
 ## [0.1.6] - 2026-12-03
 

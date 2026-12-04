@@ -6,7 +6,7 @@
 // Responsibility:   Translation of assignments `NAME=value`, of `$VAR` in text, of parameter expansions and of arithmetic.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of assignments `NAME=value`, of `$VAR` in text, of parameter
@@ -85,6 +85,16 @@ fn arithmetic_is_an_expression() {
         text("a=2\nm=$((a > 1 ? 10 : 20))"),
         "let a = evaluate 2\nlet m = evaluate choose(@a > 1, 10, 20)"
     );
+}
+
+#[test]
+fn pipestatus_points_to_the_field_pipe_status_of_run() {
+    for input in ["echo \"${PIPESTATUS[0]}\"", "echo \"$PIPESTATUS\""] {
+        let error = script(input).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Uncorrectable, "{input}");
+        assert_eq!(error.problem.as_deref(), Some("host_variable"), "{input}");
+        assert!(error.data().message.contains("pipe_status"), "{input}");
+    }
 }
 
 #[test]

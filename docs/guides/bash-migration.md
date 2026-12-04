@@ -11,7 +11,7 @@ commands: [remove, move, copy, create, read, find, search, replace, write, run, 
 <!-- Responsibility:   Documents bash-migration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # bash-migration
@@ -157,7 +157,7 @@ The parameter expansions are translated to the functions of the expression langu
 | `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
 | `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
 
-The variables that the shell sets itself are facts of the running program: `$$` is `pid()`, `$PPID` is `parent_pid()`, `$HOSTNAME` is `hostname()`, `$RANDOM` is `random(0..32767)` and, in a script, `$#` is `len(@args)`. A variable of the script with the same name wins. `$HOME`, `$USER`, `$PWD` and `$TMPDIR` keep their error with the hint to `host` and `base`, `$?` is the name `exit_code` that a condition of `when` and `while` reads, and `$SECONDS` is `to_int(elapsed() / 1s)`, the whole seconds of the run, in a value, in arithmetic and in a condition.
+The variables that the shell sets itself are facts of the running program: `$$` is `pid()`, `$PPID` is `parent_pid()`, `$HOSTNAME` is `hostname()`, `$RANDOM` is `random(0..32767)` and, in a script, `$#` is `len(@args)`. A variable of the script with the same name wins. `$HOME`, `$USER`, `$PWD` and `$TMPDIR` keep their error with the hint to `host` and `base`, `$?` is the name `exit_code` that a condition of `when` and `while` reads, and `$SECONDS` is `to_int(elapsed() / 1s)`, the whole seconds of the run, in a value, in arithmetic and in a condition. `${PIPESTATUS[n]}` is not translated; its error points to the field `pipe_status` of the result of `run` (`let r = run […]`, then `@r.pipe_status`).
 
 `${v:=x}` assigns while it reads: it becomes the statement `let v = evaluate default(@v, "x")` before the command, and the expansion reads `@v`; `: ${v:=x}` is only that statement. An assignment inside arithmetic does the same: `$((i += 2))` becomes `let i = evaluate @i + 2` and reads `@i`, `$((++i))` and `$((i++))` step the value and read it after or before the step, and the operators `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=` and `**=` are read. A pattern with `*`, `?` or `[` is a glob for `#` and `%` and is refused for `/`.
 
@@ -258,7 +258,7 @@ The arithmetic `for ((i=A; i<=B; i+=S))` with whole-number bounds becomes `each 
 
 `f() { … }` and `function f { … }` become `define f(…) { … }`. A parameter is named after the variable that takes `$1`, `$2` (`dir="$1"`, `days=${2:-30}`), and is `arg1`, `arg2` otherwise, with a note in the report. A call `f x y` becomes `f("x", "y")`.
 
-In a script, `$1`, `$2` and `$@` outside functions become the `params` block that starts the program, the type is taken from the use (`path` for the operand of `rm`, `cp` and the file tests, `int` for `-eq`, `-gt` and the other numeric tests, `text` otherwise), a default `${2:-30}` is the default of the parameter, `shift` moves the numbering, `$@` is the list `args`, and `getopts` declares one parameter per option: `bool` for a flag, `text` for an option with an argument. The program is called with `nurt run script.nurt dir: "/srv" days: 7`.
+In a script, `$1`, `$2` and `$@` outside functions become the `params` block that starts the program, the type is taken from the use (`path` for the operand of `rm`, `cp` and the file tests, `int` for `-eq`, `-gt` and the other numeric tests, `text` otherwise), a default `${2:-30}` is the default of the parameter, `shift` moves the numbering, `$@` is the list `args`, `${10}` and above are parameters as `$1` to `$9` (`$10` is `$1` followed by `0`, as in bash), and `getopts` declares one parameter per option: `bool` for a flag, `text` for an option with an argument. The program is called with `nurt run script.nurt dir: "/srv" days: 7`.
 
 ```text
 dir="$1"
