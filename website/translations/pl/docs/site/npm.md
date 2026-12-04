@@ -88,12 +88,10 @@ czytany, gdy istnieje); rozmieszczone drzewo zapisuje także plik
 `install`, `ci`, `uninstall`, `update` i `prune` projektu działają jako jeden
 program `run` Nurt z obserwowanym folderem projektu, więc zmiany
 `node_modules`, `package.json` i `package-lock.json`, razem ze skryptami cyklu
-życia, są jedną operacją dziennika. W tym wydaniu `nurt undo` przywraca pliki,
-które istniały przed poleceniem, takie jak `package.json`, ale nie usuwa
-plików utworzonych przez polecenie, takich jak nowe pakiety w `node_modules`;
-to znany problem wersji 0.1.7. Wyjście npm pojawia się po zakończeniu
-polecenia. `--global`, `--dry-run` i
-polecenia, które tylko czytają, działają bez dziennika. Zmienna
+życia, są jedną operacją dziennika, a `nurt undo` przywraca pliki zmienione
+przez polecenie, takie jak `package.json` i `package-lock.json`. Wyjście npm
+pojawia się po zakończeniu polecenia. `--global`, `--dry-run` i polecenia,
+które tylko czytają, działają bez dziennika. Zmienna
 `NURT_NPM_JOURNAL=off` wyłącza dziennik; na woluminach w pamięci, takich jak
 `tmpfs`, dziennik jest nieaktywny, a zmiany są zgłaszane jako nieodwracalne.
 
