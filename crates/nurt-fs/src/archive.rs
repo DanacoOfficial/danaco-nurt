@@ -39,7 +39,10 @@ use nurt_contracts::fs::{
 pub const SCHEME: &str = "archive";
 
 const OP: &str = "archive";
-const ZIP_MAGIC: &[u8] = b"PK";
+/// Signatures that start a ZIP file: a local file header, an empty archive
+/// (end of central directory) and a spanned archive marker. A tar archive
+/// whose first member name starts with `PK` carries none of them.
+const ZIP_MAGICS: [&[u8]; 3] = [b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"];
 const GZIP_MAGIC: &[u8] = &[0x1f, 0x8b];
 const ZSTD_MAGIC: &[u8] = &[0x28, 0xb5, 0x2f, 0xfd];
 const MAGIC_LEN: usize = 4;
@@ -460,7 +463,7 @@ enum Format {
 }
 
 fn detect(prefix: &[u8]) -> Format {
-    if prefix.starts_with(ZIP_MAGIC) {
+    if ZIP_MAGICS.iter().any(|magic| prefix.starts_with(magic)) {
         Format::Zip
     } else if prefix.starts_with(GZIP_MAGIC) {
         Format::Tar(Compression::Gzip)
@@ -1035,6 +1038,17 @@ mod tests {
         let compressed = zstd::encode_all(plain.as_slice(), 3).expect("compress");
         check_list_and_read(&provider_with("/a.tar.zst", &compressed), "/a.tar.zst");
         check_list_and_read(&provider_with("/a.tar", &plain), "/a.tar");
+    }
+
+    #[test]
+    fn tar_whose_first_member_name_starts_with_pk_is_not_a_zip() {
+        let plain = tar_bytes(&[("PKGBUILD", b"pkgname=x"), ("docs/a.txt", b"a")]);
+        assert_eq!(detect(&plain[..MAGIC_LEN]), Format::Tar(Compression::None));
+        assert_eq!(detect(b"PK\x03\x04"), Format::Zip);
+        assert_eq!(detect(b"PK\x05\x06"), Format::Zip);
+        let provider = provider_with("/pk.tar", &plain);
+        let entries = provider.entries(&p("/pk.tar")).expect("entries");
+        assert!(entries.iter().any(|entry| entry.path == ["PKGBUILD"]));
     }
 
     #[test]

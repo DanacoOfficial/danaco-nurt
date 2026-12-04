@@ -92,7 +92,7 @@ impl MacosFs {
     }
 
     fn open(path: &Path, flags: OFlags, mode: u32, op: &str) -> FsResult<File> {
-        let mode = Mode::from_bits_truncate(mode.try_into().unwrap_or_default());
+        let mode = permission_mode(mode);
         retry(|| rustix::fs::openat(CWD, path, flags, mode))
             .map(File::from)
             .map_err(|errno| sys_error(errno, ErrnoContext::Plain, op, path))
@@ -101,6 +101,13 @@ impl MacosFs {
     fn write_handle(file: File, path: AbsPath) -> Box<dyn WriteHandle> {
         Box::new(MacosWriteHandle::new(file, path))
     }
+}
+
+/// Permission bits of `bits` (`0o7777`) as a system call mode; bits above
+/// them, which do not fit the mode type, are dropped instead of making the
+/// whole mode zero.
+fn permission_mode(bits: u32) -> Mode {
+    Mode::from_bits_truncate((bits & 0o7777).try_into().unwrap_or_default())
 }
 
 fn plain<'a>(op: &'static str, path: &'a AbsPath) -> impl Fn(Errno) -> FsError + 'a {
@@ -489,7 +496,7 @@ impl FsWrite for MacosFs {
                 ));
             }
         };
-        let to_mode = |bits: u32| Mode::from_bits_truncate(bits.try_into().unwrap_or_default());
+        let to_mode = permission_mode;
         let context = if node.kind == SpecialKind::Fifo {
             ErrnoContext::Plain
         } else {
@@ -542,7 +549,7 @@ impl FsWrite for MacosFs {
     }
 
     fn create_dir(&self, _scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
-        let mode = Mode::from_bits_truncate(mode.try_into().unwrap_or_default());
+        let mode = permission_mode(mode);
         retry(|| rustix::fs::mkdirat(CWD, path.as_path(), mode)).map_err(plain("create_dir", path))
     }
 
