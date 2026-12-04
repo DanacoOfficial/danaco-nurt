@@ -22,6 +22,17 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The `npm` and `npx` personalities install and run packages of the npm
+  registry without Node.js: `install` (with `-D`, `-O`, `-E`, `--no-save`,
+  `-g`), `ci`, `uninstall`, `update`, `run`, `test`, `start`, `exec` and
+  `npx`, `init`, `view`, `config`, `pack`, `version`, `ls`, `outdated`,
+  `audit`, `prune`, `root`, `bin` and `prefix`. The tree is resolved with
+  hoisting into `package-lock.json` version 3, tarballs are checked against
+  their integrity and cached, executables are linked into `node_modules/.bin`
+  (shims `.cmd` and `.ps1` on Windows), lifecycle scripts run with the
+  variables of npm and with `node` on `PATH` when no Node.js is installed;
+  `.npmrc`, scoped registries and tokens are read. Git dependencies,
+  workspaces, `publish` and `node-gyp` are not supported.
 - `List[T].ConvertAll` of the PowerShell interpreter returns a list of the
   converted items.
 - The group `defender` manages Microsoft Defender through the provider

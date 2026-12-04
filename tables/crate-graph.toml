@@ -223,6 +223,12 @@ area = "process"
 summary = "Interpreter of the POSIX sh and bash languages."
 deps = ["nurt-interp-host"]
 
+[crate.nurt-npm]
+layer = "library"
+area = "process"
+summary = "Package manager of the npm and npx personalities: registry, tree, install, scripts."
+deps = ["nurt-interp-host"]
+
 [crate.nurt-git-transport]
 layer = "library"
 area = "git"

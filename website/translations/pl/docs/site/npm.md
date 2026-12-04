@@ -1,0 +1,162 @@
+---
+title: Pakiety (npm i npx)
+order: 15
+---
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/site/npm.md -->
+<!-- Responsibility:   Documents the npm and npx personalities of Nurt. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+# Pakiety (npm i npx)
+
+Osobowości `npm` i `npx` programu instalują i uruchamiają pakiety rejestru npm
+bez zainstalowanego Node.js. Osobowość wybiera nazwa, pod którą program startuje
+(`npm`, `npx`), zmienna środowiska `NURT_PERSONALITY=npm` albo
+`NURT_PERSONALITY=npx` albo polecenia `nurt npm` i `nurt npx`. `npm --version`
+wypisuje `10.9.2`, czyli wydanie npm, którego zachowanie odwzorowują polecenia.
+
+## Polecenia
+
+| Polecenie | Skróty | Działanie |
+|---|---|---|
+| `install [<spec>...]` | `i`, `add` | instaluje zależności z `package.json` albo dopisuje do niego pakiety |
+| `ci` | `clean-install` | usuwa `node_modules` i instaluje dokładnie `package-lock.json`; kończy się błędem, gdy plik blokady i `package.json` się różnią |
+| `uninstall <nazwa>...` | `rm`, `remove`, `un` | usuwa pakiety z `package.json` i `node_modules` |
+| `update [<nazwa>...]` | `up` | przenosi pakiety na najnowsze wersje dozwolone przez ich zakresy |
+| `run-script [<nazwa> [<argumenty>...]]` | `run` | wykonuje skrypt razem ze skryptami `pre` i `post`; bez nazwy wypisuje skrypty |
+| `test`, `start`, `stop`, `restart` | `t` | wykonuje skrypt o tej nazwie; `start` bez skryptu uruchamia `node server.js` |
+| `exec <polecenie> [<argumenty>...]` | `x` | uruchamia program wykonywalny projektu albo pobiera pakiet do pamięci podręcznej i go uruchamia |
+| `init [<inicjator>]` | `create` | zapisuje `package.json`; `init <nazwa>` uruchamia pakiet `create-<nazwa>` |
+| `view <spec> [<pole>...]` | `info`, `show` | pokazuje pakiet rejestru; `--json` wypisuje JSON |
+| `config get\|set\|delete\|list` | `c` | czyta i zapisuje `.npmrc`; `--location project` zapisuje plik projektu |
+| `pack [--dry-run]` | | zapisuje `<nazwa>-<wersja>.tgz` pakietu |
+| `version [<nowa>\|major\|minor\|patch\|premajor\|preminor\|prepatch\|prerelease]` | | podnosi wersję w `package.json` i `package-lock.json`; w repozytorium git tworzy rewizję i znacznik `v<wersja>` |
+| `ls [<nazwa>...]` | `list` | wypisuje drzewo; `--all`, `--depth <n>`, `--json` |
+| `outdated` | | wymienia zależności, które mają nowsze wersje |
+| `audit` | | wysyła wersje z pliku blokady do usługi ostrzeżeń rejestru; `--json`, `--audit-level <poziom>` |
+| `prune` | | usuwa pakiety spoza drzewa |
+| `root`, `bin`, `prefix` | | wypisuje katalog `node_modules`, programów wykonywalnych albo projektu |
+
+`npx <polecenie> [<argumenty>...]` działa jak `npm exec`: opcje przed
+poleceniem należą do npx (`--yes`, `-p <pakiet>`, `-c <tekst>`), każde słowo po
+poleceniu należy do polecenia.
+
+## Instalacja
+
+| Opcja | Działanie |
+|---|---|
+| `-D`, `--save-dev` | zapisuje pakiety w `devDependencies` |
+| `-O`, `--save-optional` | zapisuje pakiety w `optionalDependencies` |
+| `-E`, `--save-exact` | zapisuje dokładną wersję zamiast `^<wersja>` |
+| `--no-save` | instaluje bez zmiany `package.json` |
+| `-g`, `--global` | instaluje do prefiksu: pakiety do `<prefiks>/lib/node_modules` (Windows: `<prefiks>\node_modules`), programy wykonywalne do `<prefiks>/bin` (Windows: `<prefiks>`) |
+| `--omit=dev`, `--production` | pomija zależności deweloperskie; to samo robi `NODE_ENV=production` |
+| `--omit=optional` | pomija zależności opcjonalne |
+| `--ignore-scripts` | nie wykonuje skryptów cyklu życia |
+| `--offline` | korzysta wyłącznie z pamięci podręcznej i plików lokalnych |
+
+Specyfikator to `nazwa`, `nazwa@<zakres>`, `nazwa@<etykieta>`,
+`@zakres/nazwa@<zakres>`, `alias@npm:nazwa@<zakres>`, katalog (`./lib`,
+`file:../lib`, dowiązany do `node_modules`), plik archiwum (`./pkg.tgz`) albo
+adres URL archiwum.
+
+Drzewo jest rozwiązywane wszerz. Zależność widoczna już z pakietu zależnego jest
+użyta ponownie, gdy jej wersja spełnia zakres; brakująca trafia do głównego
+`node_modules`; sprzeczna zostaje zagnieżdżona w `node_modules` pakietu
+zależnego. Wymagane zależności równorzędne (peer) są instalowane, opcjonalne nie.
+Wersje z istniejącego pliku blokady zostają zachowane, gdy spełniają zakresy.
+Plik blokady zgodny z `package.json` jest instalowany bez pobierania dokumentów
+pakietów z rejestru.
+
+Każde archiwum jest sprawdzane z polem `integrity` (SHA-512, SHA-384, SHA-256
+albo SHA-1) przed rozpakowaniem; niezgodność przerywa instalację błędem
+`EINTEGRITY`. Archiwa są przechowywane w pamięci podręcznej pod swoim skrótem
+SHA-512. Pakiety, których pola `os` albo `cpu` wykluczają komputer, są pomijane,
+gdy są opcjonalne, a w pozostałych przypadkach odrzucane błędem `EBADPLATFORM`.
+
+Plik blokady to `package-lock.json` w wersji 3 (`npm-shrinkwrap.json` jest
+czytany, gdy istnieje); rozmieszczone drzewo zapisuje także plik
+`node_modules/.package-lock.json`.
+
+## Programy wykonywalne i skrypty
+
+Programy wykonywalne pakietu (`bin` albo pliki z `directories.bin`) są
+dowiązywane do katalogu `.bin` tego `node_modules`, w którym leży pakiet: jako
+dowiązanie symboliczne w systemach Unix, jako pliki pośredniczące `<nazwa>.cmd`,
+`<nazwa>.ps1` i `<nazwa>` w Windows. Plik pośredniczący uruchamia interpreter
+wskazany w pierwszym wierszu `#!` pliku.
+
+Skrypty `preinstall`, `install` i `postinstall` pakietów są wykonywane po
+rozpakowaniu, od najgłębiej położonego pakietu do korzenia. `npm install` bez
+argumentów i `npm ci` wykonują skrypty `preinstall`, `install`, `postinstall` i
+`prepare` projektu. Pakiet z plikiem `binding.gyp` bez skryptu instalacji
+dostaje ostrzeżenie: natywne dodatki buduje `node-gyp`, który nie jest częścią
+Nurt.
+
+Skrypt jest wykonywany w katalogu swojego pakietu przez `/bin/sh -c` w systemach
+Unix i `%ComSpec% /d /s /c` w Windows; ustawienie `script-shell` wskazuje inną
+powłokę, a gdy żadna nie istnieje, używana jest powłoka Nurt. `PATH` zaczyna się
+od katalogów `node_modules/.bin` pakietu i wszystkich katalogów nadrzędnych, a
+kończy dowiązaniami `node`, `npm`, `npx` i `sh` do programu, więc skrypt wywołuje
+`node` na komputerze bez Node.js, a zainstalowany Node.js ma pierwszeństwo.
+Zmienne odpowiadają zmiennym npm:
+
+| Zmienna | Wartość |
+|---|---|
+| `npm_lifecycle_event` | nazwa skryptu |
+| `npm_lifecycle_script` | treść skryptu |
+| `npm_package_name`, `npm_package_version` | nazwa i wersja pakietu |
+| `npm_package_json` | ścieżka `package.json` |
+| `npm_command` | polecenie npm (`install`, `run-script`) |
+| `npm_config_user_agent` | `npm/10.9.2 node/v22.12.0 <os> <arch> nurt/<wersja>` |
+| `npm_execpath` | ścieżka programu |
+| `npm_node_execpath`, `NODE` | ścieżka dowiązania `node` |
+| `INIT_CWD` | katalog, w którym uruchomiono npm |
+
+## Konfiguracja
+
+Ustawienia pochodzą, od najsłabszego do najsilniejszego, z pliku użytkownika
+(`$HOME/.npmrc` albo `--userconfig`, albo `NPM_CONFIG_USERCONFIG`), z pliku
+`.npmrc` projektu, ze zmiennych `npm_config_<klucz>` i z opcji
+`--<klucz>=<wartość>`. Wiersz ma postać `klucz=wartość`; `;` i `#` rozpoczynają
+komentarz; `${NAZWA}` jest zastępowane zmienną środowiska.
+
+| Klucz | Domyślnie | Działanie |
+|---|---|---|
+| `registry` | `https://registry.npmjs.org/` | rejestr |
+| `@<zakres>:registry` | `registry` | rejestr zakresu |
+| `//<host>/<ścieżka>/:_authToken` | brak | token wysyłany jako `Authorization: Bearer` do tego rejestru |
+| `cache` | `$HOME/.npm/_nurt` | pamięć podręczna archiwów, pakietów npx i dowiązań |
+| `prefix` | `$HOME/.npm-global` | cel `--global` |
+| `save-exact` | `false` | zapisuje dokładne wersje |
+| `save-prefix` | `^` | przedrostek zapisywanej wersji |
+| `ignore-scripts` | `false` | nie wykonuje skryptów cyklu życia |
+| `omit` | brak | `dev`, `optional` |
+| `script-shell` | powłoka systemu | powłoka skryptów |
+| `audit-level` | `info` | najniższy poziom ważności, przy którym `audit` kończy się błędem |
+
+`config list` ukrywa wartości kluczy zawierających `_auth`.
+
+## Kody wyjścia
+
+| Kod | Znaczenie |
+|---|---|
+| 0 | powodzenie |
+| 1 | błąd z komunikatem `npm error ...` na strumieniu błędów; `ls` z brakującymi albo niezgodnymi zależnościami; `outdated` z nieaktualnymi pakietami; `audit` z ostrzeżeniami na poziomie `audit-level` lub wyższym |
+| inny | kod wyjścia skryptu albo polecenia uruchomionego przez `run`, `test`, `exec`, `npx` |
+
+## Ograniczenia
+
+Nie są obsługiwane: zależności git (`github:user/repo`, `git+https://...`),
+przestrzenie robocze (workspaces), `publish`, `login` i natywne dodatki
+budowane przez `node-gyp`. Zależność git przerywa instalację komunikatem, który
+ją wskazuje.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
