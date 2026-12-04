@@ -72,6 +72,18 @@ fn refused(engine: &Engine, program: &str) -> Error {
     error
 }
 
+/// The problem of a removal of `/home`: a parent of the home directory of the
+/// account of the tests is protected as a home, as on the Linux runners of the
+/// CI, and otherwise as a system directory.
+fn problem_of_home_root() -> &'static str {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    if home.is_some_and(|home| home.starts_with("/home")) {
+        "home"
+    } else {
+        "system_path"
+    }
+}
+
 #[test]
 fn a_protected_path_is_refused_with_the_approval_and_without_a_fix() {
     let temp = tempfile::tempdir().unwrap();
@@ -80,7 +92,7 @@ fn a_protected_path_is_refused_with_the_approval_and_without_a_fix() {
         ("remove \"/\"", "root"),
         ("remove \"/etc\"", "system_path"),
         ("remove \"/usr/lib\"", "system_path"),
-        ("remove \"/home\"", "system_path"),
+        ("remove \"/home\"", problem_of_home_root()),
         ("move \"/etc\" to: \"/tmp/etc-copy\"", "system_path"),
     ] {
         let error = refused(&engine, program);

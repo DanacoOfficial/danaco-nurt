@@ -31,14 +31,16 @@ use nurt_contracts::report::ReportStatus;
 use nurt_core::config::ConfigSources;
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
-/// The engine over `state`, with `project` declared as the project, so that a
-/// write there is not a write in the home directory outside the project, whatever
-/// the place of the target directory of the build.
+/// The engine over `state`, with `project` declared as the project and a
+/// reserve of 1 MiB, so that a write there is neither a write in the home
+/// directory outside the project nor left without a journal, whatever the
+/// place of the target directory of the build and the free space of its
+/// volume.
 fn engine(state: &Path, project: &Path) -> Engine {
     let frontend = LanguageFrontend::new().expect("embedded front end");
     let scope = nurt_core::config::toml_table(
         &format!(
-            "[scope]\nproject_roots = [{:?}]\n",
+            "[scope]\nproject_roots = [{:?}]\n[space]\nreserve = \"1mib\"\n",
             project.to_string_lossy()
         ),
         "test",
