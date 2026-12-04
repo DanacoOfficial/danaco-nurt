@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-correct/tables/powershell.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-correction-table/1"
@@ -2906,6 +2906,178 @@ rule = "P22"
 class = "C"
 stages = ["run"]
 set = [{ arg = "background", bool = true }]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Get-MpComputerStatus"]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.status"]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Get-MpPreference"]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.status"]
+set = [{ arg = "kind", ident = "preference" }]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Get-MpThreat"]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.status"]
+set = [{ arg = "kind", ident = "threat" }]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Get-MpThreatDetection"]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.status"]
+set = [{ arg = "kind", ident = "detection" }]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Start-MpScan"]
+
+[[entry.param]]
+name = "ScanType"
+type = "enum"
+arg = "kind"
+values = { QuickScan = "quick", FullScan = "full", CustomScan = "custom" }
+
+[[entry.param]]
+name = "ScanPath"
+type = "path"
+arg = "path"
+
+[[entry.param]]
+name = "AsJob"
+switch = true
+drop = "the scan is waited for"
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.scan"]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Update-MpSignature"]
+
+[[entry.param]]
+name = "UpdateSource"
+type = "enum"
+arg = "source"
+values = { InternalDefinitionUpdateServer = "server", MicrosoftUpdateServer = "microsoft_update", MMPC = "mmpc", FileShares = "share" }
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.update"]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Add-MpPreference"]
+
+[[entry.param]]
+name = "ExclusionPath"
+type = "path"
+arg = "value"
+
+[[entry.param]]
+name = "ExclusionExtension"
+type = "text"
+arg = "value"
+
+[[entry.param]]
+name = "ExclusionProcess"
+type = "text"
+arg = "value"
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+when = ["ExclusionExtension"]
+stages = ["defender.exclusion"]
+set = [{ arg = "kind", ident = "extension" }]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+when = ["ExclusionProcess"]
+stages = ["defender.exclusion"]
+set = [{ arg = "kind", ident = "process" }]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.exclusion"]
+
+[[entry]]
+rule = "P43"
+class = "C"
+kind = "cmdlet"
+from = ["Remove-MpPreference"]
+
+[[entry.param]]
+name = "ExclusionPath"
+type = "path"
+arg = "value"
+
+[[entry.param]]
+name = "ExclusionExtension"
+type = "text"
+arg = "value"
+
+[[entry.param]]
+name = "ExclusionProcess"
+type = "text"
+arg = "value"
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+when = ["ExclusionExtension"]
+stages = ["defender.exclusion"]
+set = [{ arg = "kind", ident = "extension" }, { arg = "action", ident = "remove" }]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+when = ["ExclusionProcess"]
+stages = ["defender.exclusion"]
+set = [{ arg = "kind", ident = "process" }, { arg = "action", ident = "remove" }]
+
+[[entry.variant]]
+rule = "P43"
+class = "C"
+stages = ["defender.exclusion"]
+set = [{ arg = "action", ident = "remove" }]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

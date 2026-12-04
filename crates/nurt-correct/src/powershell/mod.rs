@@ -6,7 +6,7 @@
 // Responsibility:   Translation of commands written in PowerShell notation into Nurt programs.
 // Dependencies:     lex, nurt_contracts, table
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of commands written in PowerShell notation into Nurt
@@ -20,7 +20,7 @@
 //! statement shows PowerShell notation; [`detect`] describes the rule.
 //!
 //! Every translated cmdlet is reported as a correction with its rule (`P01`
-//! to `P42`) and certainty class, and every path written in Windows or
+//! to `P43`) and certainty class, and every path written in Windows or
 //! registry notation with the path rule `L19`. A translation either keeps
 //! the meaning of the command (class `C`) or names its assumption (class
 //! `P`); a probable translation of a changing program is not applied in a
