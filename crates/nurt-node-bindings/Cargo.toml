@@ -33,6 +33,7 @@ thiserror = { workspace = true }
 nurt-contracts = { workspace = true }
 nurt-fs = { workspace = true }
 notify = { workspace = true }
+url = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
@@ -48,6 +49,8 @@ windows-sys = { workspace = true, features = [
   "Win32_Storage_FileSystem",
   "Win32_System_Console",
   "Win32_System_ProcessStatus",
+  "Win32_System_Registry",
+  "Win32_System_SystemInformation",
   "Win32_System_Threading",
 ] }
 
