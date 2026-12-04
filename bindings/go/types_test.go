@@ -67,6 +67,26 @@ func TestEmptyOptionsAreOmitted(t *testing.T) {
 	}
 }
 
+func TestRequestCarriesTraceOption(t *testing.T) {
+	c := &Client{}
+	raw, err := json.Marshal(c.envelope(Request{
+		Program: "info",
+		Options: Options{Trace: true, Timeout: 1500 * time.Millisecond},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Options map[string]any `json:"options"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Options["trace"] != true || got.Options["timeout"] != "1500ms" {
+		t.Errorf("options = %v", got.Options)
+	}
+}
+
 func TestRequestCarriesParametersAndPrivilege(t *testing.T) {
 	req := Request{
 		Program: "run p",
