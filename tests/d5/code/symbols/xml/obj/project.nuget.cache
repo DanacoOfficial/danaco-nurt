@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "qZWV600472s=",
+  "success": true,
+  "projectFilePath": "/home/runner/work/danaco-nurt/danaco-nurt/tests/d5/code/symbols/xml/06-project.in.csproj",
+  "expectedPackageFiles": [
+    "/tmp/codeql-scratch-d0c467b78bd7e517/dbs/csharp/working/packages/microsoft.netcore.app.ref/8.0.8/microsoft.netcore.app.ref.8.0.8.nupkg.sha512",
+    "/tmp/codeql-scratch-d0c467b78bd7e517/dbs/csharp/working/packages/microsoft.aspnetcore.app.ref/8.0.8/microsoft.aspnetcore.app.ref.8.0.8.nupkg.sha512"
+  ],
+  "logs": []
+}

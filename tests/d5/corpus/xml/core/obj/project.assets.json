@@ -1,0 +1,100 @@
+{
+  "version": 3,
+  "targets": {
+    "net7.0": {}
+  },
+  "libraries": {},
+  "projectFileDependencyGroups": {
+    "net7.0": [
+      "Package.N0 >= 0.9.0"
+    ]
+  },
+  "packageFolders": {
+    "/tmp/codeql-scratch-d0c467b78bd7e517/dbs/csharp/working/packages": {}
+  },
+  "project": {
+    "version": "2.9.1",
+    "restore": {
+      "projectUniqueName": "/home/runner/work/danaco-nurt/danaco-nurt/tests/d5/corpus/xml/core/msbuild-009.csproj",
+      "projectName": "msbuild-009",
+      "projectPath": "/home/runner/work/danaco-nurt/danaco-nurt/tests/d5/corpus/xml/core/msbuild-009.csproj",
+      "packagesPath": "/tmp/codeql-scratch-d0c467b78bd7e517/dbs/csharp/working/packages",
+      "outputPath": "/home/runner/work/danaco-nurt/danaco-nurt/tests/d5/corpus/xml/core/obj/",
+      "projectStyle": "PackageReference",
+      "configFilePaths": [
+        "/home/runner/.nuget/NuGet/NuGet.Config"
+      ],
+      "originalTargetFrameworks": [
+        "net7.0"
+      ],
+      "sources": {
+        "https://api.nuget.org/v3/index.json": {}
+      },
+      "frameworks": {
+        "net7.0": {
+          "targetAlias": "net7.0",
+          "projectReferences": {}
+        }
+      },
+      "warningProperties": {
+        "warnAsError": [
+          "NU1605"
+        ]
+      },
+      "restoreAuditProperties": {
+        "enableAudit": "true",
+        "auditLevel": "low",
+        "auditMode": "direct"
+      }
+    },
+    "frameworks": {
+      "net7.0": {
+        "targetAlias": "net7.0",
+        "dependencies": {
+          "Package.N0": {
+            "target": "Package",
+            "version": "[0.9.0, )"
+          }
+        },
+        "imports": [
+          "net461",
+          "net462",
+          "net47",
+          "net471",
+          "net472",
+          "net48",
+          "net481"
+        ],
+        "assetTargetFallback": true,
+        "warn": true,
+        "downloadDependencies": [
+          {
+            "name": "Microsoft.AspNetCore.App.Ref",
+            "version": "[7.0.20, 7.0.20]"
+          },
+          {
+            "name": "Microsoft.NETCore.App.Ref",
+            "version": "[7.0.20, 7.0.20]"
+          }
+        ],
+        "frameworkReferences": {
+          "Microsoft.NETCore.App": {
+            "privateAssets": "all"
+          }
+        },
+        "runtimeIdentifierGraphPath": "/tmp/codeql-scratch-d0c467b78bd7e517/dbs/csharp/working/.dotnet/sdk/8.0.400/RuntimeIdentifierGraph.json"
+      }
+    }
+  },
+  "logs": [
+    {
+      "code": "NU1101",
+      "level": "Error",
+      "message": "Unable to find package Package.N0. No packages exist with this id in source(s): nuget.org",
+      "libraryId": "Package.N0",
+      "targetGraphs": [
+        "net7.0"
+      ]
+    }
+  ]
+}

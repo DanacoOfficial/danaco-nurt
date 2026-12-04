@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "restore": {
+    "/home/runner/work/danaco-nurt/danaco-nurt/tests/d5/corpus/xml/core/msbuild-000.csproj": {}
+  },
+  "projects": {
+    "/home/runner/work/danaco-nurt/danaco-nurt/tests/d5/corpus/xml/core/msbuild-000.csproj": {
+      "version": "2.0.1",
+      "restore": {
+        "projectUniqueName": "/home/runner/work/danaco-nurt/danaco-nurt/tests/d5/corpus/xml/core/msbuild-000.csproj",
+        "projectName": "msbuild-000",
+        "projectPath": "/home/runner/work/danaco-nurt/danaco-nurt/tests/d5/corpus/xml/core/msbuild-000.csproj",
+        "packagesPath": "/tmp/codeql-scratch-d0c467b78bd7e517/dbs/csharp/working/packages",
+        "outputPath": "/home/runner/work/danaco-nurt/danaco-nurt/tests/d5/corpus/xml/core/obj/",
+        "projectStyle": "PackageReference",
+        "configFilePaths": [
+          "/home/runner/.nuget/NuGet/NuGet.Config"
+        ],
+        "originalTargetFrameworks": [
+          "net6.0"
+        ],
+        "sources": {
+          "https://api.nuget.org/v3/index.json": {}
+        },
+        "frameworks": {
+          "net6.0": {
+            "targetAlias": "net6.0",
+            "projectReferences": {}
+          }
+        },
+        "warningProperties": {
+          "warnAsError": [
+            "NU1605"
+          ]
+        },
+        "restoreAuditProperties": {
+          "enableAudit": "true",
+          "auditLevel": "low",
+          "auditMode": "direct"
+        }
+      },
+      "frameworks": {
+        "net6.0": {
+          "targetAlias": "net6.0",
+          "dependencies": {
+            "Package.N0": {
+              "target": "Package",
+              "version": "[0.0.0, )"
+            }
+          },
+          "imports": [
+            "net461",
+            "net462",
+            "net47",
+            "net471",
+            "net472",
+            "net48",
+            "net481"
+          ],
+          "assetTargetFallback": true,
+          "warn": true,
+          "downloadDependencies": [
+            {
+              "name": "Microsoft.AspNetCore.App.Ref",
+              "version": "[6.0.33, 6.0.33]"
+            },
+            {
+              "name": "Microsoft.NETCore.App.Ref",
+              "version": "[6.0.33, 6.0.33]"
+            }
+          ],
+          "frameworkReferences": {
+            "Microsoft.NETCore.App": {
+              "privateAssets": "all"
+            }
+          },
+          "runtimeIdentifierGraphPath": "/tmp/codeql-scratch-d0c467b78bd7e517/dbs/csharp/working/.dotnet/sdk/8.0.400/RuntimeIdentifierGraph.json"
+        }
+      }
+    }
+  }
+}
