@@ -1103,7 +1103,7 @@ impl<'a> Session<'a> {
             ));
         };
         if self.forced_program.get() == Some((first.span.line, first.span.column)) {
-            let translated = self.run_program_with(simple, words, None, options)?;
+            let translated = self.run_program_with(simple, words, None, options, false)?;
             return self.apply_run_options(translated, options, simple.span);
         }
         if words
@@ -1556,7 +1556,7 @@ impl<'a> Session<'a> {
         if words.iter().any(|word| word.value.raw == "{") {
             return Err(unsupported("a group inside a coprocess"));
         }
-        let started = self.run_program_with(simple, words, None, &RunOptions::default())?;
+        let started = self.run_program_with(simple, words, None, &RunOptions::default(), false)?;
         let command = started
             .primary()
             .stages
@@ -1652,7 +1652,7 @@ impl<'a> Session<'a> {
                 files.push(entry);
             }
         }
-        let translated = self.run_program_with(simple, &main, None, options)?;
+        let translated = self.run_program_with(simple, &main, None, options, false)?;
         let translated = translated.map(|mut piece| {
             if let Some(first) = piece.stages.first_mut()
                 && first.name == "run"
@@ -1729,7 +1729,8 @@ impl<'a> Session<'a> {
             redirects: Vec::new(),
             span,
         };
-        let variants = self.run_program_with(&simple, &words, None, &RunOptions::default())?;
+        let variants =
+            self.run_program_with(&simple, &words, None, &RunOptions::default(), false)?;
         variants
             .primary()
             .stages
@@ -2252,7 +2253,7 @@ impl<'a> Session<'a> {
                 &[],
             ));
         }
-        let translated = self.run_program_with(simple, words, None, options)?;
+        let translated = self.run_program_with(simple, words, None, options, false)?;
         let translated = self.apply_run_options(translated, options, simple.span)?;
         Ok(translated.map(|mut piece| {
             if let Some(stage) = piece.stages.last_mut()
