@@ -198,7 +198,7 @@ run ["bc", "-l"] coproc: "calc" close: true
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `command` | `list<text> \| list<list<text>>` | none | Program i argumenty; pierwszy element to program. Lista takich list jest potokiem programów. Z powłoką jeden tekst: wiersz powłoki. Wymagany, o ile nie podano line. |
-| `line` | `text` | none | Programy, potoki i przekierowania zapisane jako jeden tekst i uruchamiane bez powłoki: `git log \| grep fix \| wc -l`. Słowa dzieli biały znak, '…' i "…" cytują, \| oddziela programy, > >> 2> 2>&1 < przekierowują; nic nie jest rozwijane, a znak, który powłoka by rozwinęła ($ ` ; & ( ) * ? [ ] { } ~), jest błędem, chyba że ujęto go w '…'. |
+| `line` | `text` | none | Programy, potoki i przekierowania zapisane jako jeden tekst i uruchamiane bez powłoki: `git log \| grep fix \| wc -l`. Słowa dzieli biały znak, '…' i "…" cytują, \| oddziela programy, > >> 2> 2>&1 < przekierowują; nic nie jest rozwijane, a znak, który powłoka by rozwinęła (`` $ ` ; & ( ) * ? [ ] { } ~ ``), jest błędem, chyba że ujęto go w '…'. |
 | `cwd` | `path` | parametr wywołania base, w przeciwnym razie bieżący katalog procesu | Katalog roboczy programu. |
 | `env` | `map<text>` | none | Zmienne środowiskowe do ustawienia. |
 | `inherit_env` | `enum(all\|none)` | `all` | Dziedziczy środowisko konsoli lub zaczyna od pustego. |

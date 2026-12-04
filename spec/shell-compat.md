@@ -128,7 +128,7 @@ so an alias, a function or `shopt -s extglob` defined on one line applies to
 the following lines.
 
 A syntax error is reported as bash and dash report it
-(`NAME: line N: syntax error near unexpected token `X'`) and ends a
+(``NAME: line N: syntax error near unexpected token `X'``) and ends a
 non-interactive shell with status 2; the commands that precede the error have
 already run.
 
