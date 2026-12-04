@@ -7,7 +7,7 @@
 # Responsibility:   Clean-system check of a Linux release archive.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
@@ -75,6 +75,12 @@ mkdir -p /opt/release /work "$HOME"
 tar -xzf "$archive" -C /opt/release
 nurt=$(ls -d /opt/release/nurt-*/nurt)
 [ -x "$nurt" ] || { echo "no executable in the archive"; exit 1; }
+echo "--- interpreter names"
+for name in sh bash pwsh node npm npx; do
+  link="$(dirname "$nurt")/$name"
+  [ -L "$link" ] || { echo "$name is not a symbolic link"; exit 1; }
+  [ "$(readlink "$link")" = nurt ] || { echo "$name does not point at nurt"; exit 1; }
+done
 echo "--- nurt version"
 "$nurt" version
 echo "--- nurt doctor"

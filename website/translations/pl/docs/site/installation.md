@@ -52,7 +52,7 @@ Każde wydanie publikuje sumy SHA-256 swoich artefaktów. Instalatory `install.s
 curl -fsSL https://nurt.danaco-group.pl/install.sh | sh
 ```
 
-Skrypt instaluje `nurt` w `$HOME/.local/bin` i nie wymaga uprawnień. W Linuksie pobiera statyczne archiwum musl, gdy wydanie je zawiera, a w przeciwnym razie archiwum glibc. Aby zainstalować w całym systemie, uruchom skrypt jako root z `--bin-dir /usr/local/bin`. Opcja `--public-key` weryfikuje podpis `checksums.txt`; klucz i procedura znajdują się w `SECURITY.md`.
+Skrypt instaluje `nurt` w `$HOME/.local/bin` i nie wymaga uprawnień. Obok `nurt` tworzy dowiązania symboliczne `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx` do niego (zob. sekcja „Praca bez bash, PowerShell, cmd i Node.js”); plik o jednej z tych nazw, który nie jest dowiązaniem do `nurt`, pozostaje bez zmian. `--no-interpreter-links` nie tworzy dowiązań. W Linuksie pobiera statyczne archiwum musl, gdy wydanie je zawiera, a w przeciwnym razie archiwum glibc. Aby zainstalować w całym systemie, uruchom skrypt jako root z `--bin-dir /usr/local/bin`. Opcja `--public-key` weryfikuje podpis `checksums.txt`; klucz i procedura znajdują się w `SECURITY.md`.
 
 ## Instalacja w Windows {#install-on-windows}
 
@@ -80,7 +80,7 @@ Każde wydanie zawiera kreator instalacji dla każdej architektury Windows, `nur
 3. Powitanie: kreator sprawdza wersję Windows, architekturę i wolne miejsce.
 4. Licencja: przeczytaj `LICENSE` i `NOTICE` do końca; przycisk Next jest włączany na końcu tekstu.
 5. Lokalizacja: wybierz „Only for me” (`%LOCALAPPDATA%\Programs\Nurt`, bez uprawnień administratora) lub „For all users of this PC” (`%ProgramFiles%\Nurt`; Windows prosi o zatwierdzenie administratora po rozpoczęciu instalacji) oraz folder `nurt.exe`.
-6. Opcje: dodaj folder do `PATH`, zainstaluj dokumentację, utwórz skróty w menu Start, na pulpicie i na pasku szybkiego uruchamiania, dodaj profil Windows Terminal (opcjonalnie jako profil domyślny), dodaj uzupełnianie klawiszem Tab do PowerShell i zapisz pierwszy `nurt.toml`.
+6. Opcje: dodaj folder do `PATH`, zainstaluj dokumentację, utwórz skróty w menu Start, na pulpicie i na pasku szybkiego uruchamiania, dodaj profil Windows Terminal (opcjonalnie jako profil domyślny), dodaj uzupełnianie klawiszem Tab do PowerShell, zapisz pierwszy `nurt.toml` oraz „Uruchamiaj cmd, PowerShell, Node.js, sh i bash przez nurt” (domyślnie włączone) z podopcją „Zastąp cmd.exe (IFEO)” (domyślnie wyłączona, tylko dla wszystkich użytkowników).
 7. Przegląd, następnie Install: kreator weryfikuje sumę SHA-256 osadzonego archiwum, kopiuje pliki i wprowadza zmiany. Błąd lub Cancel cofa wszystkie dotychczas wprowadzone zmiany.
 8. Zakończenie: wybierz, czy otworzyć terminal i uruchomić `nurt` oraz czy pokazać dokumentację, a następnie zamknij kreator.
 
@@ -102,6 +102,7 @@ nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S --undo
 | `--dir <path>`, `/D=<path>` | Folder `nurt.exe`. |
 | `--no-path`, `--no-docs`, `--no-start-menu`, `--no-config` | Pomiń `PATH`, dokumentację, skróty menu Start lub `nurt.toml`. |
 | `--desktop`, `--quick-launch` | Utwórz skrót na pulpicie lub na pasku szybkiego uruchamiania. |
+| `--no-interpreters`, `--replace-cmd` | Pomiń nazwy interpreterów, `ComSpec` i typy plików; zastąp `cmd.exe` przez Image File Execution Options (tylko dla wszystkich użytkowników). |
 | `--terminal-profile`, `--terminal-default`, `--completions` | Dodaj profil Windows Terminal, ustaw go jako profil domyślny, dodaj uzupełnianie klawiszem Tab do PowerShell. |
 | `--version <X.Y.Z>` | Zakończ niepowodzeniem, jeśli instalator nie zawiera tej wersji. |
 | `--repair`, `--undo`, `--remove-config` | Zainstaluj ponownie na istniejącej instalacji, odwróć dziennik, usuń także `nurt.toml`. |
@@ -134,7 +135,7 @@ W systemie Windows folder jest na końcu `PATH`, więc `cmd.exe` systemu i zains
 
 | Archiwum | Pliki |
 |---|---|
-| Program, Linux i macOS, katalog `nurt-<version>-<target>/` | `nurt`, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `man/`, `completions/`, `doc/` |
+| Program, Linux i macOS, katalog `nurt-<version>-<target>/` | `nurt`, dowiązania symboliczne `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx` do niego, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `man/`, `completions/`, `doc/` |
 | Program, Windows, pliki na najwyższym poziomie | `nurt.exe`, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `completions/`, `doc/` |
 | Kreator instalacji, Windows, jeden plik `nurt-<version>-<target>-setup.exe` | archiwum programu dla Windows i kreator, który je instaluje |
 | Biblioteka C, Linux i macOS, katalog `nurt-lib-<version>-<target>/` | `libnurt.so.1` lub `libnurt.1.dylib`, `nurt.h`, `nurt.pc`, `LICENSE`, `NOTICE` |
@@ -144,6 +145,25 @@ W systemie Windows folder jest na końcu `PATH`, więc `cmd.exe` systemu i zains
 Archiwa biblioteki C są publikowane dla celów, które mają bibliotekę; instalatory `install.sh` i `install.ps1` instalują wyłącznie archiwum programu.
 
 Katalog `doc/` zawiera tę dokumentację jako witrynę działającą bez sieci; otwórz `doc/index.html`. Katalog `completions/` zawiera skrypty uzupełniania dla Bash, Zsh, Fish, PowerShell i Elvish.
+
+## Praca bez bash, PowerShell, cmd i Node.js {#run-without-bash-powershell-cmd-and-nodejs}
+
+Plik wykonywalny `nurt` jest także interpreterem dla `sh`, `bash`, `cmd`, `pwsh` (`powershell`), `node`, `npm` i `npx`: wykonuje skrypty i polecenia napisane dla nich, a programy maszyny, które wywołują te nazwy, trafiają na Nurt. Po instalacji te programy można usunąć; instalacja nie zależy od nich.
+
+| System | Co rejestruje instalacja |
+|---|---|
+| Linux i macOS | Dowiązania `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx` do `nurt` w folderze instalacji (`$HOME/.local/bin` albo folder z `--bin-dir`). Program, który uruchamia `/bin/sh` lub `/bin/bash` pełną ścieżką, trafia na program systemu, dopóki sam `/bin/sh` lub `/bin/bash` nie wskazuje na `nurt`. |
+| Windows | W folderze `nurt.exe`: `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` i `bash.exe`, utworzone jako dowiązania twarde do `nurt.exe` (kopie, gdy folder leży na woluminie, który nie obsługuje dowiązań). Folder trafia na początek `PATH`, `ComSpec` wskazuje jego `cmd.exe`, a polecenia otwierające pliki `.bat`, `.cmd` i `.ps1` uruchamiają Nurt (`cmd /S /C` oraz `pwsh -File` dla czynności „Uruchom przy użyciu programu PowerShell”). Opcja „Zastąp cmd.exe (IFEO)” ustawia dodatkowo wartość `Debugger` w Image File Execution Options dla `cmd.exe`, więc Windows uruchamia Nurt zamiast każdego `cmd.exe`, także gdy program podaje `C:\Windows\System32\cmd.exe`. |
+
+Dla wszystkich użytkowników folder trafia do `PATH` maszyny, który Windows czyta przed `PATH` użytkownika; przy instalacji dla bieżącego użytkownika nazwy z `System32` pozostają pierwsze w wyszukiwaniu, a działa `ComSpec` użytkownika. Każda zmiana jest zapisana w dzienniku instalatora i cofana przez Undo; wartość, którą ktoś zmienił po zapisie przez instalator, pozostaje bez zmian.
+
+Aby używać maszyny bez tych programów:
+
+1. Zainstaluj Nurt i sprawdź, czy nazwy odpowiadają: `node --version`, `pwsh -Command 1+1`, `bash -c "echo ok"`, `cmd /C ver` wypisują odpowiedzi Nurt. `nurt doctor` wymienia podpolecenie, którego kompilacja nie zawiera.
+2. Usuń programy narzędziem, którym je zainstalowano: `apt remove nodejs npm`, `brew uninstall node`, `winget uninstall OpenJS.NodeJS` dla Node.js; `winget uninstall Microsoft.PowerShell` lub `apt remove powershell` dla PowerShell 7. Windows PowerShell 5.1 i `cmd.exe` są częściami Windows: ich pliki pozostają na dysku, a przy instalacji dla wszystkich użytkowników i opcji „Zastąp cmd.exe (IFEO)” żadne ich uruchomienie nie następuje. `bash` i `sh` dystrybucji Linuksa są wymagane przez jej własne pakiety; usuwaj je tylko w systemie, którego pakiety ich nie potrzebują.
+3. Programy, które uruchamiają plik wsadowy lub wiersz powłoki przez `run`, także nie potrzebują programu systemu: `run ["bash", "-c", "..."]` i `run ["cmd", "/C", "..."]` uruchamiają interpreter Nurt, gdy `PATH` nie ma takiego programu.
+
+`install.ps1`, winget, Scoop i Chocolatey instalują tylko `nurt.exe`; nazwy, `ComSpec` i typy plików tworzy kreator instalacji (lub jego tryb cichy).
 
 ## Budowanie ze źródeł {#build-from-source}
 

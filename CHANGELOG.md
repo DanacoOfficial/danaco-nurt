@@ -896,6 +896,30 @@ their own version numbers, described in the specification.
   one ends with `nurt: <name> is not available in this build` and exit code 3.
   The new crate `nurt-interp-host` holds the selection and the invocation
   record, with the raw command line of Windows (`GetCommandLineW`).
+- `run` falls back to the compatibility interpreters. When `PATH` has no
+  program named `sh`, `bash`, `cmd`, `pwsh`, `powershell`, `node`, `npm` or
+  `npx`, the Nurt executable starts with `NURT_PERSONALITY` set to that name
+  (`pwsh` for `powershell`) and the same arguments. `NURT_PREFER_INTERNAL=1`
+  in the environment of the program reverses the order. On Windows a batch
+  file starts in the interpreter `cmd` of Nurt when the system has no
+  `cmd.exe` or the variable is set. The warning `deprecated: shell` is
+  unchanged.
+- The Linux and macOS archives hold the symbolic links `sh`, `bash`, `pwsh`,
+  `powershell`, `node`, `npm` and `npx` to `nurt`, and `install.sh` creates them next to
+  `nurt` (`--no-interpreter-links` or `NURT_INTERPRETER_LINKS=0` creates none;
+  a file of the same name that is not a link to `nurt` is left as it is).
+- The Windows setup makes `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`,
+  `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` next to `nurt.exe` (hard links,
+  copies where the volume cannot link), puts the folder at the start of
+  `PATH`, sets `ComSpec` and sets the commands of the file types `.bat`,
+  `.cmd` and `.ps1`, so that a machine can run without those programs. The
+  option "Replace cmd.exe (IFEO)" (`--replace-cmd`, for all users, off by
+  default) also sets the debugger of `cmd.exe` in Image File Execution
+  Options. `--no-interpreters` leaves all of it out. Every change has an
+  entry in the journal of the setup (`interpreter_names`, `registry_values`)
+  and is reversed by the undo; a value that was changed after the setup wrote
+  it stays. The installation guide describes how to remove bash, PowerShell,
+  cmd and Node.js afterwards.
 - The note `deprecated_shell` (severity `warning`) of the report marks a
   `run` that uses a shell: the parameter `shell`, or the calls
   `run ["bash", "-c", …]`, `["sh", "-c", …]`, `["zsh", "-c", …]`,

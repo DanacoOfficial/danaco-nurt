@@ -95,7 +95,7 @@ License: Apache-2.0
 
 Variables with the prefix `NURT_` set configuration keys; see [Configuration](configuration.md). `NURT_CONFIG` names an additional configuration file.
 
-`NURT_PERSONALITY` selects the compatibility interpreter for the process: a value equal to `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` or `npx` runs that interpreter whatever the name of the executable is; an empty or unknown value is ignored. The executable also runs as an interpreter when it is started under one of those names. The details are in the reference of `nurt`.
+`NURT_PERSONALITY` selects the compatibility interpreter for the process: a value equal to `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` or `npx` runs that interpreter whatever the name of the executable is; an empty or unknown value is ignored. The executable also runs as an interpreter when it is started under one of those names. `NURT_PREFER_INTERNAL=1` makes `run` start the interpreter of Nurt even when `PATH` has a program of that name. The details are in the reference of `nurt`.
 
 ## Files
 

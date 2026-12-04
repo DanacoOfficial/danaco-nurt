@@ -69,6 +69,40 @@ class InstallScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(self.installed_version_line().startswith("nurt 0.1.0"))
 
+    def test_links_the_interpreter_names_to_nurt(self):
+        result = self.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name in ("sh", "bash", "pwsh", "powershell", "node", "npm", "npx"):
+            link = self.bin_dir / name
+            self.assertTrue(link.is_symlink(), name)
+            self.assertEqual(os.readlink(link), "nurt", name)
+
+    def test_a_second_run_keeps_the_links(self):
+        self.assertEqual(self.install().returncode, 0)
+        result = self.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(os.readlink(self.bin_dir / "node"), "nurt")
+        self.assertNotIn("left as it is", result.stderr)
+
+    def test_leaves_a_file_of_the_same_name_that_is_not_a_link_to_nurt(self):
+        self.bin_dir.mkdir()
+        (self.bin_dir / "node").write_text("#!/bin/sh\necho own\n", encoding="utf-8")
+        result = self.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.bin_dir / "node").is_symlink())
+        self.assertIn("node exists and is not a link to nurt", result.stderr)
+        self.assertTrue((self.bin_dir / "npm").is_symlink())
+
+    def test_no_interpreter_links_option_and_variable_create_no_links(self):
+        result = self.install("--no-interpreter-links")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.bin_dir / "node").exists())
+        shutil.rmtree(self.bin_dir)
+        result = self.install(env={"NURT_INTERPRETER_LINKS": "0"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.bin_dir / "nurt").is_file())
+        self.assertFalse((self.bin_dir / "sh").exists())
+
     def test_installs_requested_version(self):
         result = self.install("--version", f"v{support.VERSION}")
         self.assertEqual(result.returncode, 0, result.stderr)

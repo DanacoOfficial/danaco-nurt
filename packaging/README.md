@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Packaging. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Packaging
@@ -53,7 +53,10 @@ The `Signed-By` field of `nurt.sources` restricts the key to this repository.
 | `--version VERSION` | `NURT_VERSION` | latest release |
 | `--bin-dir DIR` | `NURT_INSTALL_DIR` | `$HOME/.local/bin` |
 | `--public-key FILE\|URL` | `NURT_PUBLIC_KEY` | none |
+| `--no-interpreter-links` | `NURT_INTERPRETER_LINKS=0` | links are created |
 | | `NURT_RELEASES_URL` | `https://github.com/DanacoOfficial/danaco-nurt/releases` |
+
+Next to `nurt`, `install.sh` creates the symbolic links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to it: the executable runs the compatibility interpreter of the name it is started under, so those programs can be removed from the machine. A file of one of those names that is not a link to `nurt` stays as it is, and the script says so.
 
 `install.ps1` takes `NURT_VERSION`, `NURT_INSTALL_DIR` (default `%LOCALAPPDATA%\Programs\Nurt\bin`), `NURT_NO_PATH_UPDATE` and `NURT_RELEASES_URL` from the environment, verifies the SHA-256 digest and adds the directory to the user `PATH`.
 
@@ -77,6 +80,7 @@ The program archive of Linux and macOS contains the directory `nurt-<version>-<t
 | Path | Content | Required |
 |---|---|---|
 | `nurt` | executable | yes |
+| `sh`, `bash`, `pwsh`, `node`, `npm`, `npx` | symbolic links to `nurt`, the names of the compatibility interpreters | yes |
 | `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md` | texts | yes |
 | `man/man1/*.1` | manual pages | no |
 | `completions/nurt.bash`, `completions/_nurt`, `completions/nurt.fish` | shell completions | no |
