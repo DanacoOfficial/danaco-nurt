@@ -23,7 +23,7 @@ Danaco Nurt to przestrzeń robocza Cargo. Manifest deklaruje wersję 0.1.7, edyc
   <Fact id="specFiles" />
 </Stats>
 
-Program przechodzi przez system w jednym kierunku. Tekst jest parsowany do drzewa składni, drzewo jest weryfikowane z definicjami poleceń poleceń i sprawdzane, powstaje plan, moduł wykonawczy uruchamia etapy i przekazuje między nimi rekordy, polecenia wprowadzają zmiany za pośrednictwem dziennika, a raport opisuje zmiany. Strona o [silniku](/pl/architecture/engine/) prowadzi jeden program przez te kroki. Punkty wejścia same nie implementują języka: interfejs C, serwer protokołu, interfejs wiersza poleceń i integracje wywołują tę samą fasadę Rust, `Engine` ze modułu `nurt-core`. Żądanie, które przychodzi dowolnym z nich, jest tym samym dokumentem, `nurt-request/1`, a odpowiedzią jest ta sama odpowiedź `nurt-response/1` z raportem zmian `nurt-report/1`.
+Program przechodzi przez system w jednym kierunku. Tekst jest parsowany do drzewa składni, drzewo jest weryfikowane z definicjami poleceń i sprawdzane, powstaje plan, moduł wykonawczy uruchamia etapy i przekazuje między nimi rekordy, polecenia wprowadzają zmiany za pośrednictwem dziennika, a raport opisuje zmiany. Strona o [silniku](/pl/architecture/engine/) prowadzi jeden program przez te kroki. Punkty wejścia same nie implementują języka: interfejs C, serwer protokołu, interfejs wiersza poleceń i integracje wywołują tę samą fasadę Rust, `Engine` ze modułu `nurt-core`. Żądanie, które przychodzi dowolnym z nich, jest tym samym dokumentem, `nurt-request/1`, a odpowiedzią jest ta sama odpowiedź `nurt-response/1` z raportem zmian `nurt-report/1`.
 
 ## Warstwy architektury
 

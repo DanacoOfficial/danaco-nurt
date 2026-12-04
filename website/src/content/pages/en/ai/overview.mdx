@@ -4,7 +4,7 @@ description: "Danaco Nurt for AI labs and agent platforms: one tool, program val
 section: ai
 order: 1
 eyebrow: AI
-lead: "One tool with a published definition, a structured report of every execution, and a journal from which every file change can be rolled back."
+lead: "One tool with a published definition, a structured report of every execution, and a journal that allows every file change to be rolled back."
 updated: 2026-11-28
 related: [ai/model-labs, ai/agent-engines, ai/training-packages, ai/benchmark, product/ai-agents]
 keywords: [AI labs, agent engines, tool definition, MCP, training data, benchmark, journal, undo]
@@ -16,42 +16,42 @@ keywords: [AI labs, agent engines, tool definition, MCP, training data, benchmar
 
 ## Benefits of deploying Danaco Nurt
 
-Danaco Nurt gives a model one tool in place of many shell tools. The program `nurt` runs a language in which a program is a pipeline of commands that pass records, and the engine that runs it checks the program, performs the effect, records it and reports it. The section addresses the makers of AI models and the builders of agent engines and agent platforms. Each benefit below is a property of the product and links to the page that shows it.
+Danaco Nurt replaces the set of shell tools available to a model with a single tool. The `nurt` program executes programs written in the Nurt language, in which a program is a pipeline of commands that process records; the engine verifies the program, applies the changes, records them in the journal and returns a report. This section is intended for AI model developers and for builders of agents and agent platforms. Each of the benefits below follows from a product property described on the referenced page.
 
 <CardGrid columns={2}>
   <Card title="One tool, one definition" icon="terminal" href="/ai/agent-engines/">
-    A model receives the tool `nurt` with one published definition in eight formats, in place of separate bash, PowerShell and file tools. The same program text runs on Linux, Windows and macOS.
+    The model receives the `nurt` tool with a single published definition in eight formats, instead of separate tools for bash, PowerShell and file operations. The same program runs on Linux, Windows and macOS.
   </Card>
-  <Card title="Checked before any effect" icon="scan-search" href="/ai/model-labs/">
-    Every program is parsed and bound against the command catalog before it acts. An error carries a stable code, a position in the program and a correction that the model applies.
+  <Card title="Validation before modification" icon="scan-search" href="/ai/model-labs/">
+    Every program is parsed and verified against the command definitions before any operation is performed. An error contains a fixed code, the location in the program and a proposed fix that the model can apply.
   </Card>
-  <Card title="A structured change report" icon="file-text" href="/product/effect-reports/">
-    Every run returns the report `nurt-report/1` in text, JSON, Markdown or compact form, with paging and a bounded size. A long result continues with the call `next`.
+  <Card title="Structured change report" icon="file-text" href="/product/effect-reports/">
+    Every execution returns a `nurt-report/1` report in text, JSON, Markdown or compact format, with paging and a size limit. The next part of a large result is returned by the `next` call.
   </Card>
-  <Card title="Mistakes are reversible" icon="undo-2" href="/product/journal-and-undo/">
-    Every file change is recorded in the journal with the previous content, and `undo` restores it. A faulty change made by an agent is reverted with one command.
+  <Card title="Reversibility of faulty changes" icon="undo-2" href="/product/journal-and-undo/">
+    Every file change is recorded in the journal together with the previous content, which the `undo` command restores. A faulty change made by an agent is rolled back with a single command.
   </Card>
-  <Card title="Policy and privilege for integrators" icon="shield-check" href="/ai/agent-engines/">
-    The host reads `check` and `preview` before the run and applies its own policy to the effect, the paths, the network targets and the external programs. Elevated rights go through the call parameter `privilege`.
+  <Card title="Program and privilege control" icon="shield-check" href="/ai/agent-engines/">
+    The host application reads the results of `check` and `preview` before execution and applies its own policy to the effect type, paths, network addresses and external programs. Elevated privileges are specified with the call parameter `privilege`.
   </Card>
-  <Card title="Four ways to integrate" icon="plug" href="/ai/agent-engines/">
-    The Model Context Protocol server `nurt mcp`, the JSON-RPC server `nurt serve`, the C library `libnurt` and bindings for Python, TypeScript, Go, Java and .NET.
+  <Card title="Four integration methods" icon="plug" href="/ai/agent-engines/">
+    The Model Context Protocol server `nurt mcp`, the JSON-RPC server `nurt serve`, the C library `libnurt`, and bindings for Python, TypeScript, Go, Java and .NET.
   </Card>
-  <Card title="Ready training packages" icon="package" href="/ai/training-packages/">
-    Five packages for training and evaluating models: pairs, chat conversations, tool-call conversations, tool definitions and a documentation corpus. The licenses expressly permit training.
+  <Card title="Ready-made training packages" icon="package" href="/ai/training-packages/">
+    Five packages for training and evaluating models: task and program pairs, chat conversations, conversations with tool calls, tool definitions and a documentation corpus. The licences explicitly permit the use of the data for training.
   </Card>
-  <Card title="A benchmark with a held-out set" icon="chart-bar" href="/ai/benchmark/">
-    `nurt-bench` holds 720 tasks in 12 domains, 648 public and 72 held out, and an oracle that evaluates the final state of every run.
+  <Card title="Benchmark with a held-out set" icon="chart-bar" href="/ai/benchmark/">
+    `nurt-bench` comprises 720 tasks in 12 domains, of which 648 are public and 72 belong to the held-out set, and a verifier that evaluates the final state of every run.
   </Card>
 </CardGrid>
 
 ## Technical foundations
 
-The command catalog is the single source of the language. The engine binds every program to it, `nurt schema tool` renders the definition of the tool from it, and the training packages and the benchmark are built with the same executable. A model that is trained on the definition and the pairs therefore targets the catalog that the engine enforces, and the catalog carries a version that the host reads.
+The command catalog is the single source of the language definition. The engine verifies every program against it, the command `nurt schema tool` generates the tool definition from it, and the training packages and the benchmark are produced by the same executable. A model trained on the tool definition and on task and program pairs is therefore consistent with the catalog applied by the engine, and the catalog version is available to the host application.
 
-The effect of a program is known before it runs. `check` returns the strongest effect (`read`, `local`, `external` or `process`), the weakest reversibility and the paths, network targets and programs that the program names. `run` with `preview: true` lists the targets that the program would change. A host decides on this data before it calls `run`.
+The effect of a program is known before its execution. The `check` method returns the strongest effect type (`read`, `local`, `external` or `process`), the weakest reversibility, and the paths, network addresses and external programs named in the program. The `run` method with the parameter `preview: true` determines the objects that the program will change. On the basis of this data, the host application makes its decision before calling `run`.
 
-The result of a run is data. The report carries a status (`ok`, `planned`, `partial`, `failed`), the targets, the changes, the irreversible effects and, after a failure, the error with its code and correction. The journal turns each file change into an entry that `undo` reverts, and the call parameter `session` assigns the entry to an agent. Several agents on one tree detect each other's changes through the `etag` of every read.
+The result of an execution takes the form of structured data. The report contains the status (`ok`, `planned`, `partial`, `failed`), the objects, the changes, the irreversible changes and, in the event of failure, an error with a code and a proposed fix. The journal records every file change as an entry that can be rolled back with the `undo` command, and the call parameter `session` assigns the entry to an agent. Agents working simultaneously in one project detect each other's changes on the basis of the `etag` value of every read.
 
 ## Installation
 
@@ -67,13 +67,13 @@ Windows (PowerShell):
 irm https://nurt.danaco-group.pl/install.ps1 | iex
 ```
 
-Both installers verify the SHA-256 sum of the archive against `checksums.txt` before they place the executable. The command `nurt --version` prints the installed version, and `nurt schema tool --format anthropic` prints the first tool definition. The [platforms page](/product/platforms/) lists the archives, the packages and the container images, and the setup action for GitHub Actions is described on the [agent engines page](/ai/agent-engines/).
+Both installers verify the SHA-256 checksum of the archive against the `checksums.txt` file before installing the executable. The command `nurt --version` displays the installed version, and `nurt schema tool --format anthropic` generates the tool definition. The archives, packages and container images are listed on the [Platforms and installation](/product/platforms/) page, and the GitHub Actions setup action is described on the [For agent platforms](/ai/agent-engines/) page.
 
 ## See also
 
-- [For model labs](/ai/model-labs/): the tool definition in eight formats and two languages, the error codes as a signal, the training packages and the held-out task set.
-- [For agent engines](/ai/agent-engines/): the integration interfaces, sessions, events, policy, privilege, multi-agent work and the integration examples.
-- [Training packages](/ai/training-packages/): the five packages with sizes, sums and the numbers of records.
-- [The benchmark of tasks](/ai/benchmark/): the tasks, the conditions, the oracle, the measures and the commands that run it.
+- [For AI labs](/ai/model-labs/): the tool definition in eight formats and two languages, error codes in model training, training packages and the held-out task set.
+- [For agent platforms](/ai/agent-engines/): integration methods, sessions, events, program checks, privileges, multi-agent work and integration examples.
+- [Training packages](/ai/training-packages/): five packages with their sizes, checksums and record counts.
+- [Task benchmark](/ai/benchmark/): tasks, tool configurations, result verification, metrics and the commands that run the benchmark.
 
-The page [Nurt for AI agents](/product/ai-agents/) describes the tool calls and the interfaces in detail.
+Tool calls and interfaces are described in detail on the [Nurt for AI agents](/product/ai-agents/) page.

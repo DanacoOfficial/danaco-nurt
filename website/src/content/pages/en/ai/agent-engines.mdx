@@ -16,7 +16,7 @@ keywords: [agent engine, agent platform, MCP, JSON-RPC, nurt serve, sessions, ev
 
 ## Integration methods
 
-The builder of an agent engine or an agent platform gives a model the tool `nurt` through one of four paths. All of them accept the request `nurt-request/1` and return the response `nurt-response/1` with the change report `nurt-report/1`. The page [Nurt for AI agents](/product/ai-agents/) describes the tool calls, and the [integrator guide](/docs/integrators/) is the reference.
+An agent platform provides the model with the `nurt` tool through one of four integration methods. Each of them accepts a `nurt-request/1` request and returns a `nurt-response/1` response with a `nurt-report/1` change report. Tool calls are described on the [Nurt for AI agents](/product/ai-agents/) page, and the complete reference documentation is provided in the [integrator guide](/docs/integrators/).
 
 | Path | Start | Use |
 |---|---|---|
@@ -25,36 +25,36 @@ The builder of an agent engine or an agent platform gives a model the tool `nurt
 | JSON-RPC server | `nurt serve --stdio` | an engine that runs its own agent loop; one process per session or workspace |
 | C interface and bindings | `libnurt`, `nurt.h`, and the directory `bindings/` | short calls without effects in the host process (`nurt_check`, `nurt_describe`, `nurt_correct`); bindings for Python, TypeScript, Go, Java and .NET |
 
-The bindings wrap `nurt serve` and `libnurt` with the same API. The host supervises the child process of `nurt serve`: it restarts the process after an exit, and the journal on disk lets a restarted engine recover completed operations. The MCP server in `crates/nurt-mcp` offers the tools `nurt`, `nurt_check` and `nurt_help`, read-only resources, progress notifications and cancellation by `notifications/cancelled`; it negotiates the protocol versions `2024-11-05`, `2025-03-26`, `2025-06-18` and `2025-11-25`. The HTTP transport listens on `127.0.0.1` by default and accepts a bearer token.
+The language bindings expose `nurt serve` and `libnurt` through a uniform interface. The host application supervises the `nurt serve` child process and restarts it after termination, and the journal stored on disk enables a restarted engine to recover the state of completed operations. The MCP server in `crates/nurt-mcp` offers the tools `nurt`, `nurt_check` and `nurt_help`, read-only resources, progress notifications and cancellation by `notifications/cancelled`; it negotiates the protocol versions `2024-11-05`, `2025-03-26`, `2025-06-18` and `2025-11-25`. The HTTP transport listens on `127.0.0.1` by default and supports bearer token authentication.
 
 ## Sessions, events and cancellation
 
-The first request to `nurt serve` is `initialize`. Its result lists the protocol `nurt-rpc/1`, the versions of the formats, the features, the loaded command groups and the limits, for example `max_inflight` and `max_message_bytes`. The call parameter `session` names the session of a call, the journal records the session of each operation, and the method `history` lists the operations.
+The first request to `nurt serve` is `initialize`. Its result contains the `nurt-rpc/1` protocol version, the format versions, the available features, the loaded command groups and the limits, such as `max_inflight` and `max_message_bytes`. The call parameter `session` names the session, the journal records the session of every operation, and the `history` method returns the list of operations.
 
-With `capabilities.events` set in `initialize`, a run sends `nurt/event` notifications of the document `nurt-event/1`: `exec.started`, `progress`, `exec.finished`, and for background jobs `job.started`, `job.output`, `job.progress` and `job.finished`. Each event carries a type, a number `seq` from 1 and a time. The method `cancel` takes a `request_id` or a `job_id`; it is answered by the reading thread, so a cancellation is never queued behind the request that it cancels. A cancelled `run` ends with `E_CANCELLED` and the event `exec.finished`. The [serve protocol reference](/docs/reference/serve-protocol/) lists the methods, the framing and the error codes.
+With `capabilities.events` set in `initialize`, a run sends `nurt/event` notifications of the document `nurt-event/1`: `exec.started`, `progress`, `exec.finished`, and for background jobs `job.started`, `job.output`, `job.progress` and `job.finished`. Each event contains a type, a sequence number `seq` starting from 1 and a timestamp. The `cancel` method accepts a `request_id` or a `job_id` and is handled by the reading thread, so a cancellation request never waits in the queue behind the request being cancelled. A cancelled `run` call ends with the error `E_CANCELLED` and the event `exec.finished`. The methods, framing and error codes are described in the [serve protocol](/docs/reference/serve-protocol/) reference.
 
 ## Handling large results
 
-A result longer than `limit` ends with `report.next_cursor`, and reading a page never reruns a program that changes something. A response that the console shortened carries `continuation` and ends with `more: next`; the call `next` returns the next part without running the program again. Kept parts expire after one hour by default. The counting stages `count`, `summarize` and `group` answer a question about a large set without returning the set. The [large results guide](/docs/guides/large-results/) describes both mechanisms.
+A result exceeding the `limit` value contains the field `report.next_cursor`, and reading the next page never re-executes a modifying program. A response shortened by the program contains the `continuation` field and ends with the hint `more: next`; the `next` call returns the next part without re-executing the program. Retained parts of a result expire after one hour by default. The aggregating commands `count`, `summarize` and `group` return aggregate data without transmitting the entire set. Both mechanisms are described in the [handling large results](/docs/guides/large-results/) guide.
 
 ## Program checks and privileges
 
-The console runs the programs that it receives; the host decides which programs an agent runs. The host enforces its policy on data that the console computes without any effect:
+The `nurt` program executes the programs it receives, and the host application decides which programs an agent may execute. The host applies its own policy on the basis of data determined without making any change:
 
 - `check` returns the document `nurt-check/1`: the strongest effect (`read`, `local`, `external`, `process`), the weakest reversibility, the paths, the network targets, the external programs, the command groups and the corrections applied.
-- `run` with `preview: true` lists the targets that the program would change, with differences and the irreversible effects known in advance.
+- `run` with the parameter `preview: true` determines the objects that the program would change, together with the differences and the irreversible changes known in advance.
 
-A host forbids a command, restricts the directories or the HTTP targets, or asks the user before a change, all on this data and before `run`. Work that needs the rights of the administrator takes the call parameter `privilege` (`account`, `elevated` or `auto`) and, on Linux and macOS, `as_user`. The console starts `sudo`, `doas` or `run0`, sends the syntax tree and never shell text, and never asks for a password; an embedding engine switches elevation off with `privilege.allowed = false`. The [policy guide](/docs/integrators/policy/) and the [administration guide](/docs/guides/administration/) hold the details.
+On the basis of this data and before calling `run`, the application can block a command, restrict the permitted directories or HTTP addresses, or require user confirmation. Operations that require administrator privileges accept the call parameter `privilege` (`account`, `elevated` or `auto`) and, on Linux and macOS, `as_user`. The program uses `sudo`, `doas` or `run0`, transmits the syntax tree and never shell text, and never requests a password; in an engine embedded in an application, privilege elevation is disabled with the setting `privilege.allowed = false`. Details are given in the [program checks](/docs/integrators/policy/) and [administration](/docs/guides/administration/) guides.
 
 ## Multi-agent work and remote execution
 
-Every read returns an `etag`, and a change applies only when the file still has the content that was read. A change to a file that another session modified fails with `E_STALE` and leaves the file unchanged. `undo` reverts only the operations of the current session unless `all_sessions: true` is given, and an undo of a file that another session changed reports the conflict instead of discarding the other change ([multi-agent work](/docs/guides/multi-agent/)).
+Every read returns an `etag` value, and a change is applied only if the file still has the content that was read. An attempt to change a file modified by another session ends with the error `E_STALE`, and the file remains unchanged. The `undo` command rolls back only the operations of the current session unless `all_sessions: true` is given, and an attempt to roll back changes to a file modified by another session results in a reported conflict rather than the discarding of that session's changes ([multi-agent work](/docs/guides/multi-agent/)).
 
-An engine that runs programs on another machine parses and checks the program locally and sends the syntax tree to `nurt serve` there. The remote instance does not correct the tree again, so the program that runs is the one the policy checked. The connection and the authentication belong to the host ([remote use and events](/docs/integrators/remote-and-events/)).
+An application that executes programs on another computer parses and verifies the program locally and then transmits the syntax tree to the `nurt serve` process on the target computer. The remote instance does not correct the tree again, so the program executed is exactly the one accepted by the policy. The connection and authentication are provided by the host application ([remote use and events](/docs/integrators/remote-and-events/)).
 
 ## Integration examples and setup
 
-The directory `integrations/examples` holds minimal agent loops and client configurations, each with tests that replace the model and the console with mock objects:
+The `integrations/examples` directory contains minimal agent loop implementations and client configurations, each with tests in which the model and the program are replaced by test doubles:
 
 | Directory | Platform |
 |---|---|
@@ -68,4 +68,4 @@ The directory `integrations/examples` holds minimal agent loops and client confi
 | `swe-agent` | SWE-agent |
 | `mcp` | MCP clients |
 
-The GitHub Action `setup-nurt` installs Danaco Nurt on Linux, macOS and Windows runners (`x64` and `arm64`), selects a version by an exact number or a range and verifies the SHA-256 digest of the archive. The container images `ghcr.io/danacoofficial/nurt`, `nurt-ci` and `nurt-devcontainer` are built for `linux/amd64` and `linux/arm64`, and the devcontainer Feature installs Danaco Nurt in a development container. The page [integrations](/product/integrations/) lists the editors and the CI definitions.
+The GitHub Actions action `setup-nurt` installs Danaco Nurt on Linux, macOS and Windows runners (`x64` and `arm64`), selects the version by an exact number or a range, and verifies the SHA-256 checksum of the archive. The container images `ghcr.io/danacoofficial/nurt`, `nurt-ci` and `nurt-devcontainer` are built for `linux/amd64` and `linux/arm64`, and the dev container feature installs Danaco Nurt in a development container. The supported editors and CI definitions are listed on the [Integrations](/product/integrations/) page.
