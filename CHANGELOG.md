@@ -22,6 +22,16 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The `node` personality has the stream bindings `stream_wrap`,
+  `tty_wrap`, `pipe_wrap` and `tcp_wrap`, so `process.stdout`,
+  `process.stdin`, `tty`, `net` sockets and servers work, the bindings
+  `process_wrap` and `spawn_sync` behind `child_process` (`spawn`, `exec`,
+  `spawnSync`, `execSync`; `node` starts this executable, missing shells
+  start the compatibility interpreters of Nurt), `cares_wrap` for
+  `dns.lookup`, and `udp_wrap` whose datagram methods return `ENOTSUP`.
+  Reads run on a thread per stream, writes complete synchronously; named
+  pipes, Unix domain sockets, the record queries of `dns.Resolver` and IPC
+  channels are not implemented.
 - The `node` personality has the internal binding `crypto`: `createHash`,
   `crypto.hash` and `createHmac` with MD5, SHA-1 and the SHA-2 family,
   `pbkdf2`, `randomBytes`, `randomFill`, `randomUUID`, `getRandomValues`,
