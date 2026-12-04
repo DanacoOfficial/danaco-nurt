@@ -1,10 +1,10 @@
 ---
 title: Platformy i instalacja
-description: "Systemy i architektury, na których działa Danaco Nurt: archiwa wydania, instalatory i PATH, pakiety, obrazy kontenerów i polecenia każdej platformy."
+description: "Obsługiwane systemy i architektury Danaco Nurt: archiwa wydania, instalatory, pakiety, obrazy kontenerów i polecenia właściwe dla platform."
 section: product
 order: 10
 eyebrow: Produkt
-lead: Jeden plik wykonywalny na system operacyjny, archiwa dla każdego celu, dwa instalatory weryfikujące skrót SHA-256 i definicje pakietów dla popularnych menedżerów pakietów.
+lead: "Jeden plik wykonywalny dla każdego systemu, archiwa dla każdej architektury, instalatory weryfikujące sumę SHA-256 oraz definicje pakietów dla popularnych menedżerów pakietów."
 updated: 2026-12-04
 related: [product/overview, project/versioning, project/status, product/integrations]
 keywords: [instalacja, Linux, Windows, macOS, glibc, musl, pakiety, kontenery]
@@ -14,7 +14,7 @@ keywords: [instalacja, Linux, Windows, macOS, glibc, musl, pakiety, kontenery]
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Co jest dostarczane
+## Zawartość wydania
 
 <Stats>
   <Fact id="platforms" />
@@ -74,7 +74,7 @@ Katalog `packaging/` zawiera definicje; `render.py` wypełnia szablony skrótami
 
 Te same dane wejściowe i `SOURCE_DATE_EPOCH` dają identyczne pliki `.deb`. Workflow `release.yml` publikuje pakiety, a workflow `packaging.yml` instaluje je w czystych kontenerach Debiana, Ubuntu i Fedory.
 
-## Kontenery i CI
+## Kontenery i ciągła integracja
 
 W `integrations/containers` zdefiniowano trzy obrazy: `ghcr.io/danacoofficial/nurt` (baza `scratch`, zawierająca `nurt`, `LICENSE` i `NOTICE`), `nurt-ci` (Debian bookworm slim z `git` i `ca-certificates`) oraz `nurt-devcontainer` (bazowy obraz Dev Containers na bookworm z `nurt`, `git` i rekomendacją rozszerzenia `danaco.nurt`). Wszystkie są budowane dla `linux/amd64` i `linux/arm64`, a `NURT_STATE_DIR` to `/var/lib/nurt`; dziennik działa tam na warstwie kontenera, a wolumin zamontowany w tym miejscu zachowuje dziennik między kontenerami. Akcja GitHub `setup-nurt` działa na runnerach Linux, macOS i Windows i domyślnie weryfikuje skrót SHA-256; dla Linuksa pobiera archiwum musl. Zobacz [integracje](/pl/product/integrations/).
 

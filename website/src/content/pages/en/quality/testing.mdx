@@ -1,10 +1,10 @@
 ---
 title: Testing
-description: "How the Danaco Nurt workspace is tested: suites, platforms, privileged and volume tests, aarch64, scenarios on release archives and packaging tests."
+description: "Danaco Nurt testing: test suites, platforms, tests with privileges and on special volumes, aarch64, and tests of archives and packages."
 section: quality
 order: 2
 eyebrow: Quality
-lead: The test suite, how it is run, and the results on Linux and on clean systems.
+lead: "The test suites, how they are run, and the results on Linux and on clean installations."
 updated: 2026-12-04
 toc: true
 related: [quality/overview, quality/conformance, quality/performance, project/status]
@@ -15,7 +15,7 @@ keywords: [tests, nextest, ci, root, aarch64, windows, scenarios, packaging]
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## The suite and how it runs
+## Test suites and execution
 
 <Stats>
   <Fact id="tests" />
@@ -48,7 +48,7 @@ The file `.config/nextest.toml` runs every test binary named `perf` alone, with 
 
 The job Test runs the suite on the `macos-latest` runner as well.
 
-## Root, quotas and special volumes
+## Root privileges, quotas and special volumes
 
 Some tests need privileges or prepared volumes. They are marked `#[ignore]` with the missing condition as the reason, and the script `tools/ci/prepare-test-volumes.sh` creates and mounts the volumes as sparse image files and writes `volumes.env`. A volume test reads its volume from a variable and names the variable when it is not set:
 
@@ -67,7 +67,7 @@ The journal is inactive on `tmpfs`, so the tests of an active journal use the fi
 
 The release script `tools/release/build-release.sh` builds Linux x86_64 and aarch64 with glibc and musl, and Windows x86_64 and aarch64, each as a program archive and a library archive, and the setup wizard for both Windows architectures.
 
-## Release archives, scenarios and packaging
+## Tests of release archives and packages
 
 `tools/release/scenarios.sh` repeats the 22 functional scenarios (T01 to T21 and 2.11) against a built executable, each in its own empty directory with its own `HOME`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME`. Scenario T12 runs `replace` and `undo` over 3,000 files within 60 seconds each; the elevated scenarios T20 and T21 need `sudo` on Linux and an elevated console on Windows. With the `gnu` archive of 0.1.7, 19 scenarios passed (Debian 13, 4 December 2026).
 

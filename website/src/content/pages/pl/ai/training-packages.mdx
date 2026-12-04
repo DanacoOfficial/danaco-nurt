@@ -1,10 +1,10 @@
 ---
-title: Paczki treningowe
-description: "Pięć gotowych paczek do trenowania i oceny modeli na Danaco Nurt: pary, rozmowy czatu i wywołań narzędzia, definicje narzędzia i korpus dokumentacji."
+title: "Pakiety treningowe"
+description: "Pięć pakietów do trenowania i oceny modeli na Danaco Nurt: pary zadanie–program, rozmowy, wywołania narzędzi, definicje i dokumentacja."
 section: ai
 order: 4
 eyebrow: AI
-lead: 1457 par „wejście → program Danaco Nurt” sprawdzonych przez silnik, w trzech formatach rekordów, wraz z definicjami narzędzia i korpusem dokumentacji.
+lead: "1457 par zadanie–program zweryfikowanych przez Danaco Nurt, w trzech formatach rekordów, wraz z definicjami narzędzia i korpusem dokumentacji."
 updated: 2026-11-28
 related: [ai/overview, ai/model-labs, ai/benchmark, product/ai-agents]
 keywords: [paczki treningowe, pary, czat, wywołania narzędzia, JSONL, CC BY 4.0, zbiory danych, walidacja]
@@ -14,7 +14,7 @@ keywords: [paczki treningowe, pary, czat, wywołania narzędzia, JSONL, CC BY 4.
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Paczki
+## Zawartość pakietów
 
 Pięć paczek służy do trenowania i oceny modeli, które piszą programy Danaco Nurt i wywołują narzędzie `nurt`. Każdy plik jest budowany z repozytorium skryptem `website/scripts/build_training_packs.py` za pomocą programów wykonywalnych `nurt` i `nurt-bench` wydania 0.1.2. Manifest `manifest.json` zapisuje wydanie, rewizję katalogu poleceń (`sha256:ad74233c7b6b…`), datę budowy (28 listopada 2026) oraz, dla każdego pliku, rozmiar, liczbę rekordów i sumę SHA-256. Tabela pobierania podaje rozmiar i sumę SHA-256 każdego pliku.
 
@@ -28,9 +28,9 @@ Pięć paczek służy do trenowania i oceny modeli, które piszą programy Danac
 | `tools` | definicja narzędzia `nurt` w każdym formacie `nurt schema tool`, po angielsku i po polsku | 16 dokumentów JSON: 8 formatów w 2 językach | Apache-2.0 |
 | `corpus` | dokumentacja i specyfikacja jako dokumenty ze ścieżką, sekcją, tytułem i tekstem w Markdown | `docs.jsonl`: 251 dokumentów | Apache-2.0 |
 
-## Źródła par
+## Źródła danych
 
-Polecenie `nurt-bench pairs` buduje kandydatów z czterech źródeł. Zadania wstrzymane benchmarku są wyłączone, więc model trenowany na parach jest oceniany na zbiorze wstrzymanym.
+Polecenie `nurt-bench pairs` buduje kandydatów z czterech źródeł. Zadania zbioru kontrolnego benchmarku są wyłączone, więc model trenowany na parach jest oceniany na zbiorze kontrolnym.
 
 | Źródło | Wejście | Program | Kandydaci | Przyjęte |
 |---|---|---|---|---|
@@ -52,7 +52,7 @@ Rekord `pairs` zawiera źródło, zadanie pochodzenia, wejście, program i wynik
 Ta sama para w `chat` zawiera komunikat systemowy języka, opis jako komunikat użytkownika i program jako odpowiedź:
 
 ```json
-{"messages":[{"role":"system","content":"You write programs in the language of Danaco Nurt (`nurt`), a command shell where a program is a pipeline of typed records. Answer with the program only, in the canonical notation."},{"role":"user","content":"Create the cron file etc/cron.d/reports in the same format as etc/cron.d/backup (SHELL and PATH lines first) that runs `/opt/reports/bin/generate --weekly` as orders at `0 6 * * 1`."},{"role":"assistant","content":"schedule.create \"reports\" cron: \"0 6 * * 1\" action: (run [\"/opt/reports/bin/generate\", \"--weekly\"])"}]}
+{"messages":[{"role":"system","content":"You write programs in the language of Danaco Nurt (`nurt`), a command shell where a program is a pipeline of commands that pass records. Answer with the program only, in the canonical notation."},{"role":"user","content":"Create the cron file etc/cron.d/reports in the same format as etc/cron.d/backup (SHELL and PATH lines first) that runs `/opt/reports/bin/generate --weekly` as orders at `0 6 * * 1`."},{"role":"assistant","content":"schedule.create \"reports\" cron: \"0 6 * * 1\" action: (run [\"/opt/reports/bin/generate\", \"--weekly\"])"}]}
 ```
 
 W `tool-calls` odpowiedzią jest wywołanie narzędzia `nurt`; argumentem jest tekst JSON `{"program": "…"}`:
@@ -61,7 +61,7 @@ W `tool-calls` odpowiedzią jest wywołanie narzędzia `nurt`; argumentem jest t
 {"messages":[{"role":"user","content":"Create the cron file etc/cron.d/reports in the same format as etc/cron.d/backup (SHELL and PATH lines first) that runs `/opt/reports/bin/generate --weekly` as orders at `0 6 * * 1`."},{"role":"assistant","tool_calls":[{"id":"call_5505c7250897fccc","type":"function","function":{"name":"nurt","arguments":"{\"program\": \"schedule.create \\\"reports\\\" cron: \\\"0 6 * * 1\\\" action: (run [\\\"/opt/reports/bin/generate\\\", \\\"--weekly\\\"])\"}"}}]}]}
 ```
 
-## Walidacja przez silnik
+## Weryfikacja przez Danaco Nurt
 
 Każdy kandydat trafia do metody `check` serwera `nurt serve`: silnik analizuje program, stosuje poprawki języka i wiąże program z katalogiem poleceń. Program, który się wiąże, jest przyjmowany i ma `validation.status` równe `bound`. Program, który silnik odrzuca, trafia do `rejected.jsonl` z kodem błędu i komunikatem silnika w `validation.rejected`. Te rekordy są przykładami błędów: program, stabilny kod i komunikat, który wymienia dopuszczalne wartości.
 
@@ -71,7 +71,7 @@ Każdy kandydat trafia do metody `check` serwera `nurt serve`: silnik analizuje 
 
 Plik podsumowania `summary.json` zawiera liczby według źródeł, wydanie i rewizję katalogu.
 
-## Podziały
+## Podział na zbiory
 
 Paczki `chat` i `tool-calls` są dzielone według identyfikatora pary: para, której identyfikator zaczyna się od bajtu poniżej 26, należy do części walidacyjnej, co daje jedną parę na dziesięć, 148 z 1457. Podział jest stabilny między kolejnymi budowami, a ta sama para trafia do tej samej części w obu paczkach.
 
@@ -79,7 +79,7 @@ Paczki `chat` i `tool-calls` są dzielone według identyfikatora pary: para, kt�
 
 Paczki `pairs`, `chat` i `tool-calls` są objęte licencją CC BY 4.0, a licencja zbioru danych wyraźnie zezwala na użycie do trenowania i oceny modeli uczenia maszynowego. Wiersz atrybucji to „nurt-bench pairs, Danaco Holding Group Sp. z o.o., CC BY 4.0”. Paczki `tools` i `corpus` są objęte licencją Apache-2.0. Każda paczka zawiera swój plik `LICENSE`.
 
-## Przebudowa paczek
+## Generowanie pakietów
 
 Paczki są budowane od nowa z repozytorium za pomocą programów wykonywalnych jednego wydania:
 
@@ -87,4 +87,4 @@ Paczki są budowane od nowa z repozytorium za pomocą programów wykonywalnych j
 python3 website/scripts/build_training_packs.py --nurt <path of nurt> --nurt-bench <path of nurt-bench>
 ```
 
-Skrypt zapisuje pliki pięciu paczek i manifest z nowymi rozmiarami i sumami. [Strona benchmarku](/pl/ai/benchmark/) opisuje `nurt-bench pairs` i zadania wstrzymane, a [strona laboratoriów](/pl/ai/model-labs/) opisuje, jak paczki wchodzą w cykl trenowania i oceny.
+Skrypt zapisuje pliki pięciu paczek i manifest z nowymi rozmiarami i sumami. [Strona benchmarku](/pl/ai/benchmark/) opisuje `nurt-bench pairs` i zadania zbioru kontrolnego, a [strona laboratoriów](/pl/ai/model-labs/) opisuje, jak paczki wchodzą w cykl trenowania i oceny.

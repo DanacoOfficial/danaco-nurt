@@ -1,10 +1,10 @@
 ---
 title: Bezpieczeństwo
-description: "Model bezpieczeństwa Danaco Nurt: zgłaszanie podatności, polityka uprawnień, wymagania wobec integratorów, kontrole w CI i naprawione zalecenia."
+description: "Bezpieczeństwo Danaco Nurt: zgłaszanie podatności, uprawnienia, wymagania wobec integratorów, kontrole CI i usunięte podatności."
 section: quality
 order: 6
 eyebrow: Jakość
-lead: Co program robi, by ograniczyć skutki pomyłki lub wrogiego programu, jak podatność jest zgłaszana i obsługiwana oraz jakie kontrole chronią kod i wydania.
+lead: "Mechanizmy ograniczające skutki błędów i złośliwych programów, procedura zgłaszania i obsługi podatności oraz kontrole chroniące kod i wydania."
 updated: 2026-12-04
 related: [quality/supply-chain, product/ai-agents, architecture/protocols, project/support]
 keywords: [bezpieczeństwo, podatność, uprawnienia, podniesienie uprawnień, zalecenia, sekrety, polityka]
@@ -18,7 +18,7 @@ keywords: [bezpieczeństwo, podatność, uprawnienia, podniesienie uprawnień, z
 
 Podejrzenia podatności zgłasza się e-mailem na adres `support@danaco-group.pl` z tematem zaczynającym się od `[security] nurt`, a nie w publicznym zgłoszeniu, pull requeście ani dyskusji. Zgłoszenia przyjmowane są po angielsku lub po polsku. Polityką jest plik [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/SECURITY.md); strona dokumentacji to [Bezpieczeństwo](/pl/docs/guide/security/).
 
-Zgłoszenie podaje dotkniętą wersję, commit lub artefakt wydania, system operacyjny i architekturę, problem i jego skutki oraz kroki odtworzenia. Polityka ustala te docelowe terminy:
+Zgłoszenie podaje dotkniętą wersję, commit lub artefakt wydania, system operacyjny i architekturę, problem i wprowadzone przez niego zmiany oraz kroki odtworzenia. Polityka ustala te docelowe terminy:
 
 | Krok | Termin docelowy |
 |---|---|
@@ -29,23 +29,23 @@ Zgłoszenie podaje dotkniętą wersję, commit lub artefakt wydania, system oper
 
 Naprawione podatności są opisywane w zaleceniu bezpieczeństwa repozytorium i w dzienniku zmian; identyfikator CVE jest wnioskowany, gdy to stosowne, a zgłaszający są wymieniani z nazwiska, chyba że poproszą inaczej.
 
-Zakres obejmuje plik wykonywalny `nurt` i `libnurt`, serwer Model Context Protocol i serwer języka, dziennik wraz z odtwarzaniem i cofaniem, artefakty wydań, instalatory i pakiety oraz konfigurację ciągłej integracji. Polityka wskazuje jako istotne problemy: wykonanie skutków, których kontrola programu nie pokazała lub nie dopuściła, wyjścia poza skonfigurowany zakres roboczy, utratę lub uszkodzenie danych dziennika, niebezpieczne rozpakowanie archiwów, wstrzyknięcie poleceń przez cytowanie argumentów, błędy bezpieczeństwa pamięci w interfejsie C oraz ujawnienie poświadczeń lub danych środowiska w raportach. Podatności w zewnętrznych skrzynkach Rust są zgłaszane także opiekunom skrzynki i do bazy zaleceń RustSec.
+Zakres obejmuje plik wykonywalny `nurt` i `libnurt`, serwer Model Context Protocol i serwer języka, dziennik wraz z odtwarzaniem i cofaniem, artefakty wydań, instalatory i pakiety oraz konfigurację ciągłej integracji. Polityka wskazuje jako istotne problemy: wprowadzenie zmian, których kontrola programu nie pokazała lub nie dopuściła, wyjścia poza skonfigurowany zakres roboczy, utratę lub uszkodzenie danych dziennika, niebezpieczne rozpakowanie archiwów, wstrzyknięcie poleceń przez cytowanie argumentów, błędy bezpieczeństwa pamięci w interfejsie C oraz ujawnienie poświadczeń lub danych środowiska w raportach. Podatności w zewnętrznych modułach Rust są zgłaszane także opiekunom modułu i do bazy zaleceń RustSec.
 
 ## Wspierane wersje
 
 Wersja 0.1.0 jest pierwszym wydaniem; bieżące wydanie to 0.1.7. Do pierwszego wydania stabilnego poprawki bezpieczeństwa trafiają do gałęzi `main` i są publikowane w nowym wydaniu.
 
-## Właściwości powłoki
+## Mechanizmy bezpieczeństwa
 
 Dokumentacja wymienia właściwości, które ograniczają skutki programu ([Bezpieczeństwo](/pl/docs/guide/security/)):
 
-- **Kontrola przed skutkiem.** Nazwy, parametry i typy są sprawdzane względem katalogu poleceń, zanim nastąpi jakikolwiek skutek.
+- **Kontrola przed modyfikacją.** Nazwy, parametry i typy są sprawdzane względem katalogu poleceń, zanim zostaną wprowadzone jakiekolwiek zmiany.
 - **Brak powłoki.** Programy nie przechodzą przez powłokę; ścieżka jest jedną wartością i nie jest dzielona ani rozwijana.
-- **Jeden skutek na program.** Program z więcej niż jednym poleceniem zmieniającym lub uruchamiającym jest odrzucany z `E_ONE_EFFECT`.
-- **Raport.** Każde uruchomienie raportuje swoje cele, skutki nietypowe i skutki nieodwracalne.
+- **Jedna operacja modyfikująca na program.** Program z więcej niż jednym poleceniem zmieniającym lub uruchamiającym jest odrzucany z `E_ONE_EFFECT`.
+- **Raport.** Każde uruchomienie raportuje swoje cele, skutki nietypowe i zmiany nieodwracalne.
 - **Sekrety.** Parametry oznaczone `secret` w katalogu są maskowane w dzienniku, raporcie i drukowanych drzewach. Wartość `accounts.password` trafia na standardowe wejście.
 - **Pliki projektu.** Plik projektu nie może sam nadać sobie zaufania: klucze poszerzające zaufanie są ignorowane w `.nurt.toml`.
-- **Dziennik.** Skutki są zapisywane w dzienniku i cofane przez `undo`; gwarancje opisuje strona [niezawodność](/pl/quality/reliability/).
+- **Dziennik.** Efekty są zapisywane w dzienniku i cofane przez `undo`; gwarancje opisuje strona [niezawodność](/pl/quality/reliability/).
 
 ## Uprawnienia
 
@@ -59,15 +59,15 @@ Konsola sama nie podnosi uprawnień. Wywołanie prosi o prawa administratora par
 
 Kontrola dostępu jest kontrolą systemu operacyjnego: konto, które ma prawo uruchomić `nurt` przez `sudo`, `doas` lub `run0`, jest równoważne administratorowi. Proces z podniesionymi uprawnieniami działa tylko wtedy, gdy jego tożsamością jest administrator albo konto wskazane przez `as_user`, i zapisuje wpis dziennika z prawami konta, które o to poprosiło. Pliki zmienione przez program uruchomiony przez `run` z `privilege: elevated` nie są zachowywane, a wpis jest nieodwracalny.
 
-## Polityka integratorów
+## Wymagania wobec integratorów
 
-Konsola uruchamia otrzymane programy; to host decyduje, które programy uruchamia agent. Host egzekwuje swoją politykę przed `run`, na danych obliczonych bez żadnego skutku: `nurt check` i `run` z `preview: true` ([polityka integratorów](/pl/docs/integrators/policy/)). Dokument `nurt-check/1` zwraca najsilniejszy skutek, najsłabszą odwracalność, ścieżki wskazane przez program, cele sieciowe, programy do uruchomienia i grupy poleceń. Decyzje zapadają na programie poprawionym i związanym, nigdy na tekście programu.
+Konsola uruchamia otrzymane programy; to host decyduje, które programy uruchamia agent. Host egzekwuje swoją politykę przed `run`, na danych obliczonych bez wprowadzania zmian: `nurt check` i `run` z `preview: true` ([polityka integratorów](/pl/docs/integrators/policy/)). Dokument `nurt-check/1` zwraca najsilniejszy efekt, najsłabszą odwracalność, ścieżki wskazane przez program, cele sieciowe, programy do uruchomienia i grupy poleceń. Decyzje zapadają na programie poprawionym i związanym, nigdy na tekście programu.
 
 ## Kontrole w CI
 
-Lint przestrzeni roboczej ustawia `unsafe_code = "deny"`, a `unsafe` jest dozwolone tylko w skrzynkach wywołujących interfejsy systemu operacyjnego, biblioteki zewnętrzne albo silnik JavaScript, dla skrzynki, modułu albo funkcji wykonującej wywołanie. Clippy zabrania `unwrap_used`, `expect_used`, `panic`, `dbg_macro` i `print_stdout` w kodzie produkcyjnym. Zadanie Dependency policy uruchamia `cargo deny` dla zakazów, licencji, źródeł i zaleceń bezpieczeństwa, a codzienny przebieg `ci.yml` ocenia nowe zalecenia bezpieczeństwa. Przepływy działają z dostępem do odczytu zawartości repozytorium, pobierają kod bez zachowywania poświadczeń i przypinają każdą akcję do skrótu commitu. Kontrola higieny odrzuca katalogi domowe prawdziwych użytkowników, adresy sieci prywatnych i inną zawartość, która nie należy do publicznego repozytorium. Dziennik zmian zapisuje, że przegląd kodu wersji 0.1.0 poprawił błędy w każdej skrzynce.
+Lint przestrzeni roboczej ustawia `unsafe_code = "deny"`, a `unsafe` jest dozwolone tylko w modułach wywołujących interfejsy systemu operacyjnego, biblioteki zewnętrzne albo silnik JavaScript, dla modułu, modułu albo funkcji wykonującej wywołanie. Clippy zabrania `unwrap_used`, `expect_used`, `panic`, `dbg_macro` i `print_stdout` w kodzie produkcyjnym. Zadanie Dependency policy uruchamia `cargo deny` dla zakazów, licencji, źródeł i zaleceń bezpieczeństwa, a codzienny przebieg `ci.yml` ocenia nowe zalecenia bezpieczeństwa. Przepływy działają z dostępem do odczytu zawartości repozytorium, pobierają kod bez zachowywania poświadczeń i przypinają każdą akcję do skrótu commitu. Kontrola higieny odrzuca katalogi domowe prawdziwych użytkowników, adresy sieci prywatnych i inną zawartość, która nie należy do publicznego repozytorium. Dziennik zmian zapisuje, że przegląd kodu wersji 0.1.0 poprawił błędy w każdym module.
 
-## Zalecenia bezpieczeństwa naprawione w 0.1.1
+## Podatności usunięte w wersji 0.1.1
 
 Dziennik zmian (sekcja Security, 0.1.1, 27 listopada 2026) wymienia te zmiany grafu zależności:
 

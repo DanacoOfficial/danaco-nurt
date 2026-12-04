@@ -1,10 +1,10 @@
 ---
-title: Stan bieżący
-description: Aktualna wersja Danaco Nurt, systemy i architektury, na których działa, interfejsy z ich wersjami, katalog poleceń i miejsce każdej części w dokumentacji.
+title: "Stan projektu"
+description: "Stan projektu Danaco Nurt: bieżąca wersja, obsługiwane systemy i architektury, wersje interfejsów, katalog poleceń i dokumentacja."
 section: project
 order: 2
 eyebrow: Projekt
-lead: Danaco Nurt ma wersję 0.1.7, wydaną 4 grudnia 2026.
+lead: "Bieżąca wersja Danaco Nurt to 0.1.7, wydana 4 grudnia 2026."
 updated: 2026-12-04
 related: [project/releases, project/versioning, quality/testing, product/platforms]
 keywords: [stan bieżący, wersja 0.1.7, systemy, architektury, interfejsy, katalog poleceń]
@@ -31,7 +31,7 @@ Wersja 0.1.7 przyniosła:
 Wersja 0.1.6 poprawiła 0.1.5:
 
 - ścieżki chronione, takie jak korzeń systemu plików, katalogi domowe i katalogi systemowe, są odrzucane przez każde polecenie, które usuwa, przenosi albo kopiuje, także przez dowiązanie oraz przy zatwierdzeniu albo podniesionych uprawnieniach;
-- skutek w argumencie potoku nie omija już zatwierdzenia, a połączenie z adresem lokalnym go wymaga;
+- efekt w argumencie potoku nie omija już zatwierdzenia, a połączenie z adresem lokalnym go wymaga;
 - `==` i `!=` między wartościami różnych typów są błędem;
 - `undo` z `on_conflict: force` cofa tylko zmiany operacji;
 - `help` z `language: pl` odpowiada po polsku.
@@ -46,7 +46,7 @@ Wersja 0.1.5 przyniosła:
 
 Wersja 0.1.3 wprowadziła odpowiedzi w częściach, które czyta dalej [`next`](/pl/docs/commands/next/), oraz katalog bazowy sesji interaktywnej.
 
-## Liczby
+## W liczbach
 
 <Stats>
   <Fact id="commands" />
@@ -80,15 +80,15 @@ W Linuksie plik wykonywalny łączy liblzma statycznie i działa w systemie bez 
 | Protokół | `nurt-rpc/1` | 1 |
 | Interfejs C | `libnurt`, `nurt.h`, `libnurt.so.1` | `NURT_ABI_MAJOR` 1, `NURT_ABI_MINOR` 0 |
 
-Program wiersza poleceń ma podpolecenia `exec`, `script`, `test`, `repl`, `check`, `fmt`, `ast`, `schema`, `catalog`, `help`, `history`, `undo`, `redo`, `serve`, `mcp`, `lsp`, `migrate`, `service`, `journal`, `ext`, `doctor` i `version` oraz interpretery `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` i `npx`. `nurt mcp` uruchamia serwer Model Context Protocol przez standardowe wejście i wyjście lub przez HTTP, a `nurt lsp` uruchamia serwer języka. Wiązania dla Pythona, Go, Node, Javy i .NET czytają odpowiedzi silnika w kształcie, w jakim je zwraca.
+Program wiersza poleceń ma podpolecenia `exec`, `script`, `test`, `repl`, `check`, `fmt`, `ast`, `schema`, `catalog`, `help`, `history`, `undo`, `redo`, `serve`, `mcp`, `lsp`, `migrate`, `service`, `journal`, `ext`, `doctor` i `version` oraz interpretery `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` i `npx`. `nurt mcp` uruchamia serwer Model Context Protocol przez standardowe wejście i wyjście lub przez HTTP, a `nurt lsp` uruchamia serwer języka. Powiązania dla Pythona, Go, Node, Javy i .NET czytają odpowiedzi silnika w kształcie, w jakim je zwraca.
 
 ## Katalog poleceń
 
-Katalog ma 228 poleceń, zorganizowanych w 37 poleceń rdzenia i 19 opcjonalnych grup. Każde polecenie ma jedną stronę ze składnią, parametrami, wejściem i wyjściem, skutkiem, opisem, przykładami, błędami i poleceniami powiązanymi. Nazwy, typy, wartości domyślne i wartości wyliczeń polecenia pochodzą z katalogu, a budowa dokumentacji uruchamia każdy przykład z każdej strony polecenia.
+Katalog ma 228 poleceń, zorganizowanych w 37 poleceń rdzenia i 19 opcjonalnych grup. Każde polecenie ma jedną stronę ze składnią, parametrami, wejściem i wyjściem, efektem, opisem, przykładami, błędami i poleceniami powiązanymi. Nazwy, typy, wartości domyślne i wartości wyliczeń polecenia pochodzą z katalogu, a budowa dokumentacji uruchamia każdy przykład z każdej strony polecenia.
 
 Pełna lista jest w [opisie poleceń](/pl/docs/commands/) i na stronie [polecenia](/pl/product/commands/). Katalog obejmuje pliki, tekst, archiwa, notatniki, dokumenty strukturalne, analizę kodu źródłowego, procesy, testy i analizę, kontrolę wersji, system, sieć, harmonogramy, usługi i programy oraz administrację zaporą sieciową, siecią, zegarem, kontami, grupami, montowaniami, jądrem, zasilaniem i dyskami. Polecenia rejestru i `windows.cim` działają w Windows; `create` potoku nazwanego lub pliku urządzenia działa w Linuksie i macOS.
 
-## Gdzie każda część jest opisana
+## Dokumentacja poszczególnych komponentów
 
 | Część | Dokumentacja |
 |---|---|

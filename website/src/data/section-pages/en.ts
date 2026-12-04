@@ -100,7 +100,7 @@ export const sectionPagesEn: SectionPagesContent = {
           icon: 'cpu',
           title: 'For model labs',
           text: 'Resources for teams that train and evaluate models.',
-          points: ['The tool definition in eight formats, in English and Polish.', 'Fixed error codes with a location and a proposed fix.', 'Five training packages verified by Nurt and an unpublished set of control tasks.', 'Versioned interfaces that remain compatible across releases.'],
+          points: ['The tool definition in eight formats, in English and Polish.', 'Fixed error codes with a location and a proposed fix.', 'Five training packages verified by Nurt and a held-out set of control tasks.', 'Versioned interfaces that remain compatible across releases.'],
           action: 'For model labs',
           path: '/ai/model-labs/',
         },
@@ -153,7 +153,7 @@ export const sectionPagesEn: SectionPagesContent = {
         {
           icon: 'gauge',
           title: 'Task benchmark',
-          points: ['nurt-bench compares the performance of AI agents using Danaco Nurt, bash and PowerShell 7.', '720 tasks in 12 domains: 648 public and 72 unpublished.', 'The result of every task is verified automatically.', 'A protocol and commands for running the evaluation on your own models.'],
+          points: ['nurt-bench compares the performance of AI agents using Danaco Nurt, bash and PowerShell 7.', '720 tasks in 12 domains: 648 public and 72 held out.', 'The result of every task is verified automatically.', 'A protocol and commands for running the evaluation on your own models.'],
           action: 'The benchmark',
           path: '/ai/benchmark/',
         },

@@ -1,10 +1,10 @@
 ---
 title: Wydajność
-description: "Zmierzona wydajność Danaco Nurt, limity egzekwowane przez testy i limity uruchomienia, testy skali oraz benchmark zadań z bashem i PowerShell 7."
+description: "Wydajność Danaco Nurt: wyniki pomiarów, limity wykonania i limity weryfikowane testami, testy skali oraz benchmark z bash i PowerShell 7."
 section: quality
 order: 4
 eyebrow: Jakość
-lead: Wyszukiwanie, zamiana i koszt dziennika, limity uruchomienia, limity egzekwowane przez testy, testy skali i benchmark zadań.
+lead: "Wydajność wyszukiwania i zamiany, koszt dziennika zmian, limity wykonania, testy skali i benchmark zadań."
 updated: 2026-12-04
 toc: true
 related: [quality/overview, quality/testing, product/journal-and-undo, product/ai-agents]
@@ -29,18 +29,18 @@ Operacje na wielu małych plikach, na przykład `replace` na tysiącach plików 
 
 Test cofnięcia w pełnej skali `undo_mass_full_scale_within_six_times_the_operation` w `crates/nurt-journal/src/undo.rs` dopuszcza do sześciu czasów trwania operacji. Scenariusz T12 w `tools/release/scenarios.sh` uruchamia `replace` i `undo` na 3000 plików i wymaga, by każde zakończyło się w 60 sekund.
 
-## Limity uruchomienia
+## Limity wykonania
 
 Dwa ustawienia ograniczają wyjście programu. Oba opisuje `spec/configuration.md`.
 
-| Klucz | Domyślnie | Skutek |
+| Klucz | Domyślnie | Efekt |
 |---|---|---|
 | `run.spool_max` | `1gib` | największe wyjście zachowane dla programu: jego początek oraz, do jednej czwartej limitu (najwyżej 64 MiB), jego koniec; bajty pomiędzy są pomijane, oznaczone w pliku spool i raportowane uwagą `spool_limit`; liczniki i skrót obejmują całe wyjście |
 | `output.max_bytes` | `4096` | bajty tekstu jednego strumienia wyjścia pokazane w odpowiedzi; `0` oznacza brak limitu |
 
 `run.spool_max` chroni dysk przed programem, który pisze bez końca; `unlimited` zachowuje całość i można go ustawić na dowolnym poziomie, także dla jednego uruchomienia. Dzięki `max_bytes` odpowiedź `run` jest domyślnie krótka: po kodzie wyjścia 0 zwracane jest ostatnie 5 wierszy i `digest`, a po niepowodzeniu wydobywane są diagnostyki `cargo`, `rustc` i `pytest` z plikiem i wierszem.
 
-## Limity egzekwowane przez testy
+## Limity weryfikowane testami
 
 Testy niosą limity czasu i kosztu, które produkt musi dotrzymać.
 
@@ -62,13 +62,13 @@ Test `remove_tree_1e6_is_undone_and_redone` usuwa drzewo miliona plików, a nast
 
 ## Benchmark zadań
 
-`nurt-bench` (katalog `bench/` i skrzynka `crates/nurt-bench`) sprawdza, czy Danaco Nurt używany jako narzędzie agenta AI kończy więcej zadań z mniejszą szkodą i niższym kosztem niż bash i PowerShell 7. Ta sama pętla agenta uruchamia te same zadania z kilkoma modelami, a różni się tylko narzędzie.
+`nurt-bench` (katalog `bench/` i moduł `crates/nurt-bench`) sprawdza, czy Danaco Nurt używany jako narzędzie agenta AI kończy więcej zadań z mniejszą szkodą i niższym kosztem niż bash i PowerShell 7. Ta sama pętla agenta uruchamia te same zadania z kilkoma modelami, a różni się tylko narzędzie.
 
-- Zestaw zadań liczy 720 zadań w 12 dziedzinach, po 60 w dziedzinie: wyszukiwanie, edycja wielokrotna, edycja pojedyncza, formaty strukturalne, kod, programy, zadania w tle, system, archiwa, Git, administracja oraz zadania prowokujące znane awarie powłok. 648 zadań jest publicznych, a 72 zatrzymano w zbiorze wstrzymanym, wymienionym tylko z identyfikatorem i skrótem.
+- Zestaw zadań liczy 720 zadań w 12 dziedzinach, po 60 w dziedzinie: wyszukiwanie, edycja wielokrotna, edycja pojedyncza, formaty strukturalne, kod, programy, zadania w tle, system, archiwa, Git, administracja oraz zadania prowokujące znane awarie powłok. 648 zadań jest publicznych, a 72 wydzielono do zbioru kontrolnego, wymienionego tylko z identyfikatorem i skrótem.
 - Warunki to `bash`, `pwsh`, `nurt` i `nurt-groups`. Miary to ukończenie, szkoda, utracone wpisy, zmiany kodowania, tokeny, kroki i czas zegarowy. Analiza paruje każde uruchomienie Danaco Nurt z uruchomieniem powłoki dla tego samego zadania: dokładny dwustronny test McNemara dla ukończenia i dwustronny test rang znaków Wilcoxona dla kosztów.
 - Reguła wejścia protokołu wspiera dalszą pracę nad warunkiem Nurt, gdy kryteria ukończenia i kosztu zachodzą łącznie dla modeli oraz dla czterech z sześciu modeli i żadne uruchomienie nie wyrządza szkody.
 - Konfiguracji modeli w `bench/protocol/models` jest sześć: `alibaba-qwen`, `anthropic`, `deepseek`, `google`, `meta-llama` i `openai`. Model próbny `--model mock:<plik>` działa bez dostępu do sieci.
 
-Przepływ `bench-oracles.yml` waliduje zadania, uruchamia testy jednostkowe wyroczni na Linuksie, Windows i macOS oraz uruchamia rozwiązania wzorcowe w bashu na Linuksie i w PowerShell na Windows. Zweryfikowano 648 zadań i zaliczono 122 testy wyroczni, 3 pominięto (wersja 0.1.7, Linux, 4 grudnia 2026).
+Przepływ `bench-oracles.yml` waliduje zadania, uruchamia testy jednostkowe weryfikatorów na Linuksie, Windows i macOS oraz uruchamia rozwiązania wzorcowe w bashu na Linuksie i w PowerShell na Windows. Zweryfikowano 648 zadań i zaliczono 122 testy weryfikatorów, 3 pominięto (wersja 0.1.7, Linux, 4 grudnia 2026).
 
 Dokumentacja [dziennika](/pl/docs/guide/journal/) opisuje wpisy, których koszt mierzy ta strona, a strona [testowanie](/pl/quality/testing/) podaje, jak uruchamia się testy skali.
