@@ -19,21 +19,21 @@ keywords: [zależności, licencje, cargo-deny, gix, sqlite, tree-sitter, musl, g
 Produkt ma licencję Apache-2.0, a plik `NOTICE` towarzyszy każdej dystrybucji. Wszystkie zależności są zadeklarowane w `[workspace.dependencies]` głównego `Cargo.toml` i sprawdzane polityką z pliku `deny.toml` poleceniem `cargo deny --locked check`, opisaną w `docs/conventions/licensing.md`. Sprawdzenie ocenia graf zależności dla ośmiu celów (x86-64 i aarch64 dla Linuksa glibc, Linuksa musl, macOS i Windows MSVC) przy włączonych wszystkich cechach. Jego reguły:
 
 - **Źródła.** Zależności pochodzą wyłącznie z rejestru crates.io. Nieznany rejestr i zależność git są zabronione.
-- **Ostrzeżenia bezpieczeństwa (advisories).** Moduły podatne, niebezpieczne (unsound) i porzucone (unmaintained) są błędami, a wycofane (yanked) są zabronione. Jedyne ignorowane ostrzeżenie w 0.1.7 to RUSTSEC-2026-0543 (`chrono`, porzucona, bez zgłoszonej podatności), z zapisanym powodem: wymagają jej `macos-unifiedlogs` i `russh-util`.
+- **Ostrzeżenia bezpieczeństwa (advisories).** Pakiety z podatnościami, pakiety niebezpieczne (unsound) i nieutrzymywane (unmaintained) są traktowane jako błędy, a pakiety wycofane (yanked) są zabronione. Jedyne ignorowane ostrzeżenie w 0.1.7 to RUSTSEC-2026-0543 (`chrono`, pakiet nieutrzymywany, bez zgłoszonej podatności), z zapisanym uzasadnieniem: wymagają go `macos-unifiedlogs` i `russh-util`.
 - **Licencje.** Dozwolone są tylko niżej wymienione licencje. Licencje copyleft, GPL, LGPL i AGPL w każdej wersji, oraz licencje ograniczające pole użycia są odrzucane. Wyrażenie z alternatywami jest przyjmowane, gdy jedna alternatywa jest dozwolona, a używana jest alternatywa liberalna.
-- **Zakazy.** Wymagania wersji z symbolem wieloznacznym są zabronione, a wiele wersji jednej moduły daje ostrzeżenie. Jedenaście modułów jest zakazanych z nazwy, każda z powodem, wśród nich `openssl` i `openssl-sys` (TLS używa rustls), `git2` i `libgit2-sys` (obsługa Git używa gix), `curl-sys` (HTTP używa ureq), `sequoia-openpgp` (LGPL; podpisy OpenPGP tworzy GnuPG), `libsystemd-sys` (LGPL; pliki dziennika systemu są czytane natywnie, a magistralę obsługuje `zbus`), `serde_yaml` (porzucona; dokumenty używają `saphyr`) oraz `unrar` (jego licencja zabrania tworzenia kompresora RAR).
+- **Zakazy.** Wymagania wersji z symbolem wieloznacznym są zabronione, a wiele wersji jednego pakietu powoduje ostrzeżenie. Jedenaście pakietów jest zakazanych z nazwy, każdy z podanym uzasadnieniem, wśród nich `openssl` i `openssl-sys` (TLS używa rustls), `git2` i `libgit2-sys` (obsługa Git używa gix), `curl-sys` (HTTP używa ureq), `sequoia-openpgp` (LGPL; podpisy OpenPGP tworzy GnuPG), `libsystemd-sys` (LGPL; pliki dziennika systemu są czytane natywnie, a magistralę obsługuje `zbus`), `serde_yaml` (pakiet nieutrzymywany; dokumenty używają `saphyr`) oraz `unrar` (jego licencja zabrania tworzenia kompresora RAR).
 
 | Dozwolone licencje |
 |---|
 | `0BSD`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `BSD-2-Clause`, `BSD-3-Clause`, `BSL-1.0`, `CC0-1.0`, `ISC`, `MIT`, `MIT-0`, `Unicode-3.0`, `Unlicense`, `Zlib` |
 
-Pięć wyjątków dotyczy po jednej module, po indywidualnej ocenie: `webpki-roots` (`CDLA-Permissive-2.0`, certyfikaty główne Mozilli jako dane, rozwiązanie zastępcze, gdy magazyn systemu operacyjnego jest niedostępny), `libbz2-rs-sys` (`bzip2-1.0.6`), `uluru` i `option-ext` (`MPL-2.0`, niezmienione zależności pośrednie biblioteki Git i pamięci podręcznej środowiska WebAssembly) oraz `libfuzzer-sys` (`NCSA`, dołączany tylko do celów fuzzingu i nigdy do dystrybuowanych artefaktów). Produkt nie osadza ani nie dołącza kodu programów GPL i LGPL, takich jak powłoki, narzędzia podstawowe GNU, Git, BusyBox, GNU Readline czy libsystemd.
+Pięć wyjątków dotyczy pojedynczych pakietów i wynika z indywidualnej oceny: `webpki-roots` (`CDLA-Permissive-2.0`, certyfikaty główne Mozilli jako dane, rozwiązanie zastępcze, gdy magazyn systemu operacyjnego jest niedostępny), `libbz2-rs-sys` (`bzip2-1.0.6`), `uluru` i `option-ext` (`MPL-2.0`, niezmienione zależności pośrednie biblioteki Git i pamięci podręcznej środowiska WebAssembly) oraz `libfuzzer-sys` (`NCSA`, dołączany tylko do celów fuzzingu i nigdy do dystrybuowanych artefaktów). Produkt nie osadza ani nie dołącza kodu programów GPL i LGPL, takich jak powłoki, narzędzia podstawowe GNU, Git, BusyBox, GNU Readline czy libsystemd.
 
 Kod skopiowany z innego projektu trafia do repozytorium, gdy jego licencja jest na liście dozwolonych, jego pochodzenie i licencja są podane na początku pliku, a zawiadomienia wymagane przez licencję są dodane do `NOTICE`. Dołączone moduły `jaq-json` i `nurt-pdf-extract` stosują tę regułę ([moduły](/pl/architecture/crates/)). Każdy plik źródłowy w formacie z komentarzami zaczyna się od trzywierszowego nagłówka producenta, a licencja produktu jest podana wyłącznie w pliku `LICENSE`.
 
 ## Kategorie zależności
 
-Wydanie 0.1.7 blokuje w `Cargo.lock` 1006 pakietów, łącznie ze modułami przestrzeni roboczej. Poniższe wersje pochodzą z pliku blokady.
+Wydanie 0.1.7 blokuje w `Cargo.lock` 1006 pakietów, łącznie z modułami przestrzeni roboczej. Poniższe wersje pochodzą z pliku blokady.
 
 | Kategoria | Co jest używane | Uwagi |
 |---|---|---|
@@ -68,10 +68,10 @@ Operacje na systemie plików, tekście, archiwach, dokumentach, kodzie, kontroli
 Wydanie 0.1.1 (27 listopada 2026) zmieniło zależności i łączenie następująco.
 
 1. `gix` i jego podmoduły przeszły na generację 0.91, która nie zależy już od `heapless` 0.8 (dziewięć ostrzeżeń, RUSTSEC-2026-0574 do RUSTSEC-2026-0582).
-2. Usunięto nieużywaną zależność `netstat2` oraz koder AVIF moduły `image` (`ravif`, `rav1e`). To usunęło porzucony moduł `paste` (RUSTSEC-2024-0436).
-3. Podpisy OpenPGP commitów i tagów tworzy i sprawdza GnuPG zamiast modułu `pgp`, co usunęło `rsa` 0.9 (RUSTSEC-2023-0071) i `crypto-bigint` 0.5 (RUSTSEC-2026-0387). Program wskazany przez `gpg.openpgp.program` lub `gpg.program` (domyślnie `gpg`) działa przez usługę programów. Zawodzący program odrzuca podpis z błędem `E_GIT_SIGN`, a weryfikacja bez niego zgłasza status `unsupported`.
-4. Wyciąganie tekstu z `pdf-extract` 0.12.1 stało się modułem przestrzeni roboczej `nurt-pdf-extract` na `lopdf` 0.47, która nie potrzebuje porzuconej `ttf-parser` (RUSTSEC-2026-0192).
-5. Cecha `chrono` została wyłączona dla `croner`, `lopdf`, `rmcp` i, przez nią, `schemars`. `chrono` pozostaje w grafie przez `macos-unifiedlogs` i `russh-util`, a `deny.toml` zapisuje powód.
+2. Usunięto nieużywaną zależność `netstat2` oraz koder AVIF pakietu `image` (`ravif`, `rav1e`). Zmiana usunęła nieutrzymywany pakiet `paste` (RUSTSEC-2024-0436).
+3. Podpisy OpenPGP commitów i tagów tworzy i sprawdza GnuPG zamiast pakietu `pgp`, co usunęło `rsa` 0.9 (RUSTSEC-2023-0071) i `crypto-bigint` 0.5 (RUSTSEC-2026-0387). Program wskazany przez `gpg.openpgp.program` lub `gpg.program` (domyślnie `gpg`) działa przez usługę programów. Zawodzący program odrzuca podpis z błędem `E_GIT_SIGN`, a weryfikacja bez niego zgłasza status `unsupported`.
+4. Wyciąganie tekstu z `pdf-extract` 0.12.1 stało się modułem przestrzeni roboczej `nurt-pdf-extract` opartym na `lopdf` 0.47, który nie wymaga nieutrzymywanego pakietu `ttf-parser` (RUSTSEC-2026-0192).
+5. Cecha `chrono` została wyłączona dla `croner`, `lopdf`, `rmcp` oraz pośrednio dla `schemars`. `chrono` pozostaje w grafie przez `macos-unifiedlogs` i `russh-util`, a `deny.toml` zapisuje powód.
 6. W Linuksie plik wykonywalny i biblioteka łączą liblzma statycznie, więc program działa w systemie bez `liblzma.so.5`, a pakiet `.deb` nie zależy od `liblzma5`.
 7. `nurt-service` kompiluje się dla `x86_64-unknown-linux-musl`, a procedura wydania buduje statyczne archiwum musl.
 

@@ -20,15 +20,15 @@ keywords: [moduły, przestrzeń robocza, warstwy, dołączone kopie, jaq-json, p
   <Fact id="crates" />
 </Stats>
 
-Poniższe tabele wymieniają każdy katalog w `crates/`. Opis moduły pochodzi z pola `description` jej `Cargo.toml`, w tłumaczeniu i bez nazwy produktu tam, gdzie pole ją powtarza; każdy moduł przestrzeni roboczej ma takie pole, a jego treść mówi, jaką rolę moduł pełni w systemie. Grupowanie odpowiada warstwie budowania przypisanym module w `tables/crate-graph.toml`. Moduł zależy tylko od modułów tej samej lub niższej warstwy, a test `workspace_graph.rs` ze modułu `nurt-contracts` kończy się niepowodzeniem, gdy manifest łamie tę regułę, deklaruje zależność, której tabela nie dopuszcza, albo nie ma wpisu w tabeli. Widok funkcjonalny tych samych modułów jest na stronie [przegląd](/pl/architecture/overview/).
+Poniższe tabele wymieniają każdy katalog w `crates/`. Opis modułu pochodzi z pola `description` jego pliku `Cargo.toml`, w tłumaczeniu i bez nazwy produktu tam, gdzie pole ją powtarza; każdy moduł przestrzeni roboczej ma takie pole, a jego treść mówi, jaką rolę moduł pełni w systemie. Grupowanie odpowiada warstwie budowania przypisanej modułowi w `tables/crate-graph.toml`. Moduł zależy tylko od modułów tej samej lub niższej warstwy, a test `workspace_graph.rs` z modułu `nurt-contracts` kończy się niepowodzeniem, gdy manifest łamie tę regułę, deklaruje zależność, której tabela nie dopuszcza, albo nie ma wpisu w tabeli. Widok funkcjonalny tych samych modułów jest na stronie [przegląd](/pl/architecture/overview/).
 
 Każdy moduł dziedziczy z manifestu przestrzeni roboczej edycję 2024, minimalną wersję Rust 1.98, licencję Apache-2.0 i tabelę lintów. Linty zabraniają `unsafe_code`. Moduł, który wywołuje interfejs systemu operacyjnego, bibliotekę zewnętrzną albo silnik JavaScript, zezwala na nie dla crate'a, modułu albo funkcji wykonującej wywołanie; w wersji 0.1.7 są to `nurt-cmd`, `nurt-doc`, `nurt-ext`, `nurt-ffi`, `nurt-fs`, `nurt-interp-host`, `nurt-js`, `nurt-net`, `nurt-node-bindings`, `nurt-proc`, `nurt-programs`, `nurt-service`, `nurt-shcompat`, `nurt-sys` i `nurt-syslog`. Linty oznaczają też element `pub`, do którego nie dochodzi `lib.rs`, a moduły biblioteczne dokumentują każdy element publiczny.
 
-Moduły przestrzeni roboczej przejmują z manifestu przestrzeni roboczej wersję 0.1.7 i `publish = false`. Dwie dołączone moduły zewnętrzne zachowują wersje swoich źródeł: 2.0.3 dla `jaq-json` i 0.12.1 dla `nurt-pdf-extract`.
+Moduły przestrzeni roboczej przejmują z manifestu przestrzeni roboczej wersję 0.1.7 i `publish = false`. Dwa dołączone moduły zewnętrzne zachowują wersje swoich źródeł: 2.0.3 dla `jaq-json` i 0.12.1 dla `nurt-pdf-extract`.
 
 Warstwy mają następujące role. Warstwa kontraktu, `nurt-contracts`, zawiera typy, cechy i schematy wspólne dla każdego modułu. Warstwa fundamentu zawiera wartości języka i rejestr poleceń. Warstwa bazy zawiera warstwę systemu plików, składnię i wsparcie testów. Warstwa biblioteczna zawiera usługi wielokrotnego użytku, takie jak dziennik, raport, planista oraz biblioteki tekstu, dokumentów, kodu i procesów. Warstwa komponentów zawiera polecenia, powiązanie, wykonanie i punkty rozszerzeń. Warstwa hosta łączy wszystkie komponenty w fasadę silnika i usługę w tle. Warstwa interfejsu zawiera punkty wejścia: interfejs C, wiersz poleceń i serwer Model Context Protocol. Warstwa narzędzi zawiera zestaw zgodności i test wydajności. Moduł wsparcia testów `nurt-testkit` jest też zależnością deweloperską każdego modułu warstwy bazy i wyższych.
 
-Każdy moduł udostępnia to, co jej `lib.rs` re-eksportuje, a jej moduły wewnętrzne są prywatne. Wyjątkiem jest `nurt-contracts`, którego moduły publiczne są przestrzeniami nazw kontraktów: `nurt_contracts::config`, `nurt_contracts::journal`, `nurt_contracts::stage`, `nurt_contracts::services` i `nurt_contracts::fs`. Możliwość wspólna dla dwóch obszarów jest cechą w `nurt-contracts`, implementowaną we własnym obszarze i przekazywaną przez warstwę hosta.
+Każdy moduł udostępnia elementy re-eksportowane przez jego plik `lib.rs`, a jego moduły wewnętrzne są prywatne. Wyjątkiem jest `nurt-contracts`, którego moduły publiczne są przestrzeniami nazw kontraktów: `nurt_contracts::config`, `nurt_contracts::journal`, `nurt_contracts::stage`, `nurt_contracts::services` i `nurt_contracts::fs`. Możliwość wspólna dla dwóch obszarów jest cechą w `nurt-contracts`, implementowaną we własnym obszarze i przekazywaną przez warstwę hosta.
 
 ## Kontrakty i moduły bazowe
 
@@ -126,10 +126,10 @@ Każdy moduł udostępnia to, co jej `lib.rs` re-eksportuje, a jej moduły wewn�
 
 ## Dołączone biblioteki zewnętrzne
 
-Dwie moduły przestrzeni roboczej zawierają źródła cudzych projektów. Obie mają licencję MIT i obie są wymienione w `NOTICE`.
+Dwa moduły przestrzeni roboczej zawierają źródła projektów zewnętrznych. Oba są objęte licencją MIT i wymienione w pliku `NOTICE`.
 
-- **`jaq-json`** to kopia jaq-json 2.0.3 z crates.io (autor Michael Färber). Jedyną zmianą względem źródeł jest limit długości powtarzanego napisu (`"x" * n`), zaimplementowany w `src/limit.rs`. Mnożenie jest zaimplementowane w typie wartości tego modułu, dlatego przestrzeń robocza trzyma kopię. `deny.toml` sprawdza licencję tego modułu tak jak każdej innej zależności.
-- **`nurt-pdf-extract`** zawiera źródła pdf-extract 0.12.1 autorstwa Jeffa Muizelaara, zmienione tak, by używały lopdf 0.47 zamiast lopdf 0.42, co odnotowuje `NOTICE`. Wydanie 0.1.1 wykonało ten krok, aby budowanie nie wymagało porzuconej (unmaintained) moduły `ttf-parser` (RUSTSEC-2026-0192). Nazwa biblioteki to `pdf_extract`.
+- **`jaq-json`** to kopia jaq-json 2.0.3 z crates.io (autor Michael Färber). Jedyną zmianą względem źródeł jest limit długości powtarzanego napisu (`"x" * n`), zaimplementowany w `src/limit.rs`. Mnożenie jest zaimplementowane w typie wartości tego modułu, dlatego przestrzeń robocza przechowuje jego kopię. `deny.toml` sprawdza licencję tego modułu tak jak każdej innej zależności.
+- **`nurt-pdf-extract`** zawiera źródła pdf-extract 0.12.1 autorstwa Jeffa Muizelaara, zmienione tak, by używały lopdf 0.47 zamiast lopdf 0.42, co odnotowuje `NOTICE`. Wydanie 0.1.1 wykonało ten krok, aby budowanie nie wymagało nieutrzymywanego (unmaintained) pakietu `ttf-parser` (RUSTSEC-2026-0192). Nazwa biblioteki to `pdf_extract`.
 
 ## Zobacz także
 
