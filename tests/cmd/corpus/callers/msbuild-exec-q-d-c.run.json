@@ -1,0 +1,4 @@
+{
+  "command_line": "/Q /D /C {SCRIPT}",
+  "platform": "any"
+}

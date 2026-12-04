@@ -170,20 +170,31 @@ fn is_executable(name: &str, environment: &Environment) -> bool {
 /// Runs the interpreter for one start of the program.
 pub(crate) fn run(invocation: &Invocation, changes: Option<Arc<dyn FileChanges>>) -> i32 {
     let line = command_line_of(invocation);
-    let options = parse_options(&line);
-    let io = Io::standard();
+    let program = invocation.program.to_string_lossy().into_owned();
+    run_line(&line, &program, Environment::from_process(), Io::standard(), changes)
+}
+
+/// Runs the interpreter for the command line `line` (the text after the
+/// program name) with the given environment and handles; `program` is the
+/// name that `%CMDCMDLINE%` begins with. Returns the exit code.
+pub(crate) fn run_line(
+    line: &str,
+    program: &str,
+    environment: Environment,
+    io: Io,
+    changes: Option<Arc<dyn FileChanges>>,
+) -> i32 {
+    let options = parse_options(line);
     if options.help {
         let _ = io.write_text(1, USAGE);
         return 0;
     }
-    let environment = Environment::from_process();
     let mut interpreter = Interpreter::new(environment, io);
     interpreter.set_launcher(Arc::new(ProcessLauncher::new()));
     if let Some(changes) = changes {
         interpreter.set_file_changes(changes);
     }
-    let program = invocation.program.to_string_lossy();
-    interpreter.set_command_line(&format!("{program} {line}").trim_end().to_owned());
+    interpreter.set_command_line(format!("{program} {line}").trim_end());
     interpreter.set_echo(!options.quiet);
     interpreter.set_extensions(!options.no_extensions);
     interpreter.set_delayed_expansion(options.delayed);
