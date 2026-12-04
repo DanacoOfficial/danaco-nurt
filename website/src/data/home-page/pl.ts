@@ -41,9 +41,9 @@ export const homePl: HomeContent = {
     lead: 'Program to potok etapów połączonych operatorem potoku. Każdy etap przyjmuje rekordy i zwraca rekordy.',
     programTitle: 'nurt: 20 największych plików Go zmienionych w ciągu ostatniej doby',
     program: 'find "/home/user/project" glob: "**/*.go"\n  |> filter size > 1mb and modified > ago(24h)\n  |> sort size order: desc\n  |> first 20',
-    sessionTitle: 'nurt 0.1.6: zmiana trzech plików i jej cofnięcie',
+    sessionTitle: 'nurt 0.1.7: zmiana trzech plików i jej cofnięcie',
     sessionReplay: 'Odtwórz ponownie',
-    sessionCaption: 'Z sesji nurt 0.1.6: zamiana w trzech plikach i jej cofnięcie.',
+    sessionCaption: 'Z sesji nurt 0.1.7: zamiana w trzech plikach i jej cofnięcie.',
     points: [
       { title: 'Sprawdzenie', text: 'Program jest analizowany i sprawdzany względem katalogu. Błąd w nazwie, parametrze lub typie zatrzymuje program, zanim cokolwiek się zmieni.' },
       { title: 'Uruchomienie', text: 'Etapy wymieniają typowane rekordy. Operacje są zaimplementowane w programie, na wszystkich trzech systemach.' },

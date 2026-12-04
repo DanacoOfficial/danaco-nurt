@@ -126,7 +126,7 @@ kompletnym poleceniu, więc alias, funkcja lub `shopt -s extglob` zdefiniowane
 w jednym wierszu obowiązują w kolejnych wierszach.
 
 Błąd składni jest zgłaszany tak, jak zgłaszają go bash i dash
-(`NAZWA: line N: syntax error near unexpected token `X'`) i kończy powłokę
+(``NAZWA: line N: syntax error near unexpected token `X'``) i kończy powłokę
 nieinteraktywną ze statusem 2; polecenia poprzedzające błąd zostały już
 wykonane.
 
