@@ -29,7 +29,7 @@ Every command takes the same parameters. `server` is a host name, `host:port` or
 | `auto` | Kerberos when the call has no password, a simple bind with `bind_user` and `bind_password` otherwise | Kerberos: Windows, or a build with the feature `gssapi` |
 | `simple` | A bind with a distinguished name or `user@domain` and a password | TLS |
 | `kerberos` | The ticket of the signed-in user (SSPI on Windows, GSSAPI elsewhere) | Windows, or a build with the feature `gssapi` |
-| `ntlm` | NTLM with a name and a password | A build with the feature `ntlm` |
+| `ntlm` | NTLM with a name and a password | Not built into this release; the call fails with `E_UNSUPPORTED` |
 
 The name and the password can be given once for a session in the environment: `NURT_DIRECTORY_USER` and `NURT_DIRECTORY_PASSWORD`. A password that a call carries is masked in the journal and the report, and the journal never keeps it. An `undo` reaches the same server with the same mode of authentication and reads the credentials from the environment again.
 

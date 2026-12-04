@@ -9,6 +9,9 @@
 // Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+//! Tests of the behaviour of the interpreter: each case runs a script with the
+//! example program `shell` and compares the standard output and the status.
+
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -16,9 +19,6 @@
     reason = "test code"
 )]
 #![cfg(unix)]
-
-//! Tests of the behaviour of the interpreter: each case runs a script with the
-//! example program `shell` and compares the standard output and the status.
 
 use std::io::Write;
 use std::path::PathBuf;

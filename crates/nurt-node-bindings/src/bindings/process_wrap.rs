@@ -318,6 +318,10 @@ where
 }
 
 /// The name of a signal number, `SIGTERM` for 15.
+#[cfg_attr(
+    not(unix),
+    allow(dead_code, reason = "only Unix reports the signal that ended a child")
+)]
 pub(crate) fn signal_name(number: i32) -> String {
     let name = match number {
         1 => "SIGHUP",

@@ -43,17 +43,6 @@ ignore = [
   # other parser of unified logs exists on crates.io; the exception ends when
   # macos-unifiedlogs drops chrono.
   { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained, has no reported vulnerability and is required by macos-unifiedlogs and russh-util, which have no replacement" },
-  # rsa 0.9 and pin-utils come from sspi 0.16, which ldap3 0.12.1 (the newest
-  # release) requires for NTLM binds of nurt-directory on Windows. sspi uses
-  # rsa only to sign with the private key of a smart card in its Kerberos
-  # client (PKINIT); nurt-directory binds with NTLM through sspi and with
-  # Kerberos through the SSPI of the system (cross-krb5), so no RSA private key
-  # operation of the rsa crate runs. pin-utils reaches sspi through
-  # async-dnssd, a dependency for macOS and iOS only, and has no reported
-  # vulnerability. The exceptions end when ldap3 moves to a release of sspi
-  # with rsa 0.10.
-  { id = "RUSTSEC-2023-0071", reason = "rsa 0.9 is used by sspi only for PKINIT smart card signing, a path that nurt-directory never takes; ldap3 0.12.1 requires sspi 0.16" },
-  { id = "RUSTSEC-2026-0441", reason = "pin-utils is unmaintained, has no reported vulnerability and reaches the graph through sspi 0.16 (async-dnssd, macOS and iOS only), required by ldap3 0.12.1" },
 ]
 yanked = "deny"
 

@@ -28,8 +28,6 @@ workspace = true
 # Kerberos through GSSAPI on Linux and macOS; needs the Kerberos development
 # libraries and Clang at build time. Windows always has Kerberos through SSPI.
 gssapi = ["ldap3/gssapi"]
-# NTLM through the pure Rust implementation of the `sspi` crate on every system.
-ntlm = ["ldap3/ntlm"]
 
 [dependencies]
 nurt-contracts = { workspace = true }
@@ -39,7 +37,7 @@ serde_json = { workspace = true }
 indexmap = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
-ldap3 = { workspace = true, features = ["gssapi", "ntlm"] }
+ldap3 = { workspace = true, features = ["gssapi"] }
 
 [dev-dependencies]
 toml = { workspace = true }

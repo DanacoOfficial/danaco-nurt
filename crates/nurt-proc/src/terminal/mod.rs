@@ -71,6 +71,13 @@ pub(crate) type Device = unix::Pty;
 pub(crate) type Device = windows::Console;
 
 /// Everything the pump of an attached program needs.
+#[cfg_attr(
+    windows,
+    allow(
+        dead_code,
+        reason = "the pseudoconsole of Windows ends the pump by itself; only the Unix pump polls `stopped` and `exited`"
+    )
+)]
 pub(crate) struct PumpParts {
     /// Pseudoterminal of the program.
     pub(crate) device: Device,
@@ -111,9 +118,11 @@ pub(crate) const CAPTURE_ROWS: u16 = 50;
 pub(crate) const CAPTURE_COLUMNS: u16 = 200;
 /// Value of `TERM` given to a program on the terminal of the user when
 /// neither the call nor the console has a usable one.
+#[cfg(unix)]
 pub(crate) const DEFAULT_TERM: &str = "xterm";
 /// Value of `TERM` given to a program on a captured terminal that has none in
 /// its environment: no control sequences in the output.
+#[cfg(unix)]
 pub(crate) const CAPTURE_TERM: &str = "dumb";
 
 /// Size of a terminal in character cells.

@@ -154,16 +154,9 @@ fn kerberos_bind(
     })
 }
 
-#[cfg(any(windows, feature = "ntlm"))]
-fn ntlm_bind(
-    connection: &mut LdapConn,
-    user: &str,
-    password: &str,
-) -> ldap3::result::Result<LdapResult> {
-    connection.sasl_ntlm_bind(user, password)
-}
-
-#[cfg(not(any(windows, feature = "ntlm")))]
+/// NTLM is not built in: the `ntlm` feature of ldap3 needs sspi 0.16, whose
+/// dependency picky 7.0.0-rc.18 does not build with the elliptic curve crates
+/// 0.14 that russh requires. `Settings::choose_auth` refuses NTLM first.
 fn ntlm_bind(
     _connection: &mut LdapConn,
     _user: &str,

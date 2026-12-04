@@ -982,15 +982,14 @@ fn file_url_to_path(text: &str) -> Option<PathBuf> {
         }
     }
     #[cfg(windows)]
-    {
+    let path = {
         let text = String::from_utf8_lossy(&bytes).into_owned();
         let trimmed = text.strip_prefix('/').unwrap_or(&text);
-        return Some(PathBuf::from(trimmed.replace('/', "\\")));
-    }
+        PathBuf::from(trimmed.replace('/', "\\"))
+    };
     #[cfg(not(windows))]
-    {
-        Some(path_from_bytes(bytes))
-    }
+    let path = path_from_bytes(bytes);
+    Some(path)
 }
 
 fn legacy_main_resolve(
@@ -1101,11 +1100,11 @@ pub(super) fn register_functions(
 
 #[cfg(test)]
 mod tests {
-    use super::file_url_to_path;
-
     #[test]
     #[cfg(not(windows))]
     fn file_urls_become_paths() {
+        use super::file_url_to_path;
+
         assert_eq!(
             file_url_to_path("file:///tmp/a%20b/c.js"),
             Some(std::path::PathBuf::from("/tmp/a b/c.js"))

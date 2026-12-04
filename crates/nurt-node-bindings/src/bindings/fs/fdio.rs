@@ -49,16 +49,16 @@ pub(crate) mod flags {
 
     /// Create the file when it does not exist.
     #[cfg(windows)]
-    pub const O_CREAT: i32 = 0x100;
+    pub(crate) const O_CREAT: i32 = 0x100;
     /// Fail when the file exists and `O_CREAT` is set.
     #[cfg(windows)]
-    pub const O_EXCL: i32 = 0x400;
+    pub(crate) const O_EXCL: i32 = 0x400;
     /// Truncate the file to zero length.
     #[cfg(windows)]
-    pub const O_TRUNC: i32 = 0x200;
+    pub(crate) const O_TRUNC: i32 = 0x200;
     /// Append every write to the end of the file.
     #[cfg(windows)]
-    pub const O_APPEND: i32 = 0x8;
+    pub(crate) const O_APPEND: i32 = 0x8;
 }
 
 /// `true` when the flags ask for a change of the file: writing, creating,
@@ -362,7 +362,7 @@ mod imp {
     }
 
     /// Opens a file and returns the number under which the table holds it.
-    pub fn open(path: &Path, open_flags: i32, _mode: u32) -> io::Result<i32> {
+    pub(crate) fn open(path: &Path, open_flags: i32, _mode: u32) -> io::Result<i32> {
         let access = open_flags & flags::O_ACCMODE;
         let create = open_flags & flags::O_CREAT != 0;
         let exclusive = open_flags & flags::O_EXCL != 0;
@@ -406,7 +406,7 @@ mod imp {
     }
 
     /// Closes a descriptor of the table.
-    pub fn close(fd: i32) -> io::Result<()> {
+    pub(crate) fn close(fd: i32) -> io::Result<()> {
         let mut guard = table().lock().unwrap_or_else(PoisonError::into_inner);
         match guard.remove(&fd) {
             Some(_) => Ok(()),
@@ -416,7 +416,7 @@ mod imp {
 
     /// Reads at the position, or at the current position when `position` is
     /// `None`; descriptor 0 reads the standard input.
-    pub fn read(fd: i32, buffer: &mut [u8], position: Option<u64>) -> io::Result<usize> {
+    pub(crate) fn read(fd: i32, buffer: &mut [u8], position: Option<u64>) -> io::Result<usize> {
         if fd == 0 {
             return io::stdin().read(buffer);
         }
@@ -429,7 +429,7 @@ mod imp {
 
     /// Writes at the position, or at the current position when `position` is
     /// `None`; descriptors 1 and 2 write the standard streams.
-    pub fn write(fd: i32, buffer: &[u8], position: Option<u64>) -> io::Result<usize> {
+    pub(crate) fn write(fd: i32, buffer: &[u8], position: Option<u64>) -> io::Result<usize> {
         match fd {
             1 => {
                 let mut out = io::stdout().lock();
@@ -453,27 +453,27 @@ mod imp {
     }
 
     /// Metadata of an open file.
-    pub fn fstat(fd: i32) -> io::Result<Metadata> {
+    pub(crate) fn fstat(fd: i32) -> io::Result<Metadata> {
         lookup(fd)?.metadata()
     }
 
     /// Flushes data and metadata to the device.
-    pub fn fsync(fd: i32) -> io::Result<()> {
+    pub(crate) fn fsync(fd: i32) -> io::Result<()> {
         lookup(fd)?.sync_all()
     }
 
     /// Flushes the data of the file.
-    pub fn fdatasync(fd: i32) -> io::Result<()> {
+    pub(crate) fn fdatasync(fd: i32) -> io::Result<()> {
         lookup(fd)?.sync_data()
     }
 
     /// Sets the length of an open file.
-    pub fn ftruncate(fd: i32, length: u64) -> io::Result<()> {
+    pub(crate) fn ftruncate(fd: i32, length: u64) -> io::Result<()> {
         lookup(fd)?.set_len(length)
     }
 
     /// Sets or clears the read-only attribute of an open file.
-    pub fn fchmod(fd: i32, mode: u32) -> io::Result<()> {
+    pub(crate) fn fchmod(fd: i32, mode: u32) -> io::Result<()> {
         let file = lookup(fd)?;
         let mut permissions = file.metadata()?.permissions();
         permissions.set_readonly(mode & 0o200 == 0);
@@ -481,12 +481,12 @@ mod imp {
     }
 
     /// Ownership does not exist on Windows; the call succeeds, as in libuv.
-    pub fn fchown(fd: i32, _uid: u32, _gid: u32) -> io::Result<()> {
+    pub(crate) fn fchown(fd: i32, _uid: u32, _gid: u32) -> io::Result<()> {
         lookup(fd).map(|_| ())
     }
 
     /// Ownership does not exist on Windows; the call succeeds, as in libuv.
-    pub fn chown(_path: &Path, _uid: u32, _gid: u32, _follow: bool) -> io::Result<()> {
+    pub(crate) fn chown(_path: &Path, _uid: u32, _gid: u32, _follow: bool) -> io::Result<()> {
         Ok(())
     }
 
@@ -500,7 +500,7 @@ mod imp {
 
     /// Sets the access and modification times (seconds since the epoch) of
     /// an open file.
-    pub fn futimes(fd: i32, atime: f64, mtime: f64) -> io::Result<()> {
+    pub(crate) fn futimes(fd: i32, atime: f64, mtime: f64) -> io::Result<()> {
         let times = std::fs::FileTimes::new()
             .set_accessed(system_time(atime))
             .set_modified(system_time(mtime));
@@ -508,7 +508,7 @@ mod imp {
     }
 
     /// Sets the times of a path; a link is always followed on Windows.
-    pub fn utimes_at(path: &Path, atime: f64, mtime: f64, _follow: bool) -> io::Result<()> {
+    pub(crate) fn utimes_at(path: &Path, atime: f64, mtime: f64, _follow: bool) -> io::Result<()> {
         let times = std::fs::FileTimes::new()
             .set_accessed(system_time(atime))
             .set_modified(system_time(mtime));
@@ -520,7 +520,7 @@ mod imp {
     }
 
     /// Checks that a path exists and, for write access, is not read-only.
-    pub fn access(path: &Path, mode: i32) -> io::Result<()> {
+    pub(crate) fn access(path: &Path, mode: i32) -> io::Result<()> {
         let meta = std::fs::metadata(path)?;
         if mode & 2 != 0 && !meta.is_dir() && meta.permissions().readonly() {
             return Err(io::Error::from_raw_os_error(5));
@@ -530,7 +530,7 @@ mod imp {
 
     /// Permission bits that the process removes from new files; Windows has
     /// no mask.
-    pub fn process_umask() -> u32 {
+    pub(crate) fn process_umask() -> u32 {
         0
     }
 }

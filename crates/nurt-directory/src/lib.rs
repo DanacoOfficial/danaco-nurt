@@ -19,9 +19,9 @@
 //! `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`,
 //! `Disable-ADAccount`, `Unlock-ADAccount` and `Search-ADAccount` cmdlets of
 //! PowerShell and work on Linux, macOS and Windows alike: the connection is
-//! LDAP over TLS (Rustls), authenticated by a simple bind, by Kerberos
-//! (SSPI on Windows, GSSAPI with the feature `gssapi`) or by NTLM (feature
-//! `ntlm`).
+//! LDAP over TLS (Rustls), authenticated by a simple bind or by Kerberos
+//! (SSPI on Windows, GSSAPI with the feature `gssapi`). NTLM is recognized
+//! and refused with `E_UNSUPPORTED`.
 //!
 //! The planning of every command works on the [`model::Directory`] trait and
 //! is tested against an in-memory directory; [`ldap::LdapDirectory`] is the
