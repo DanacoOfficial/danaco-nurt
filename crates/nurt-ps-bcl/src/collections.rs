@@ -6,7 +6,7 @@
 // Responsibility:   System.Collections, System.Collections.Generic and related collection types.
 // Dependencies:     nurt-ps-runtime, indexmap, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Collections.
@@ -698,6 +698,10 @@ impl Module for CollectionModule {
                 ("Contains", "bool Contains(System.Object item)"),
                 ("ContainsKey", "bool ContainsKey(System.Object key)"),
                 ("ContainsValue", "bool ContainsValue(System.Object value)"),
+                (
+                    "ConvertAll",
+                    "System.Collections.Generic.List[TOutput] ConvertAll(System.Converter converter)",
+                ),
                 ("CopyTo", "void CopyTo(array array, int arrayIndex)"),
                 ("Dequeue", "System.Object Dequeue()"),
                 ("Enqueue", "void Enqueue(System.Object item)"),
@@ -1142,6 +1146,13 @@ fn list_call(
                 call_value(cx, &args[0], vec![item])?;
             }
             Ok(Some(Value::AutomationNull))
+        }
+        ("convertall", 1) => {
+            let mut converted = Vec::new();
+            for item in snapshot(c) {
+                converted.push(call_value(cx, &args[0], vec![item])?);
+            }
+            new_coll(ty, Store::Items(converted), c.case_sensitive).map(Some)
         }
         ("getenumerator", 0) => Ok(Some(Value::array(snapshot(c)))),
         ("clone", 0) => new_coll(ty, Store::Items(snapshot(c)), c.case_sensitive).map(Some),

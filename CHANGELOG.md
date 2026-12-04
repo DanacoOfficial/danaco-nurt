@@ -22,6 +22,8 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `List[T].ConvertAll` of the PowerShell interpreter returns a list of the
+  converted items.
 - The group `defender` manages Microsoft Defender through the provider
   `root\Microsoft\Windows\Defender` of WMI, without the PowerShell module:
   `defender.status` reads the state, the settings, the threats and the
