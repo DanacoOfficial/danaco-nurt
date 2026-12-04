@@ -557,7 +557,7 @@ fn each_refuses_an_open_range_and_a_range_of_too_many_items() {
     let response = world.run("each 1.. as n {\n    evaluate @n\n}");
     assert_eq!(code(&response), Some(ErrorCode::InvalidValue));
     let response = world.run("each 1..1000000 as n {\n    evaluate @n\n}");
-    assert_eq!(code(&response), Some(ErrorCode::InvalidValue));
+    assert_eq!(code(&response), Some(ErrorCode::Limit));
 }
 
 #[test]

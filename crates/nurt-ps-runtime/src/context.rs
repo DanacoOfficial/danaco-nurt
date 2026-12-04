@@ -181,6 +181,12 @@ pub trait CallContext {
     /// qualifier (`global:x`).
     fn get_variable(&self, name: &str) -> Option<Value>;
 
+    /// Variables of the current local scope, by name as written, which
+    /// `GetNewClosure()` copies into the new block.
+    fn local_variables(&self) -> Vec<(String, Value)> {
+        Vec::new()
+    }
+
     /// Version of `Set-StrictMode` in effect in the current scope: 0 when
     /// off, 1, 2 or 3 (`Latest`).
     fn strict_mode(&self) -> u32;

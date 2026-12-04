@@ -75,7 +75,7 @@ directory.remove "alice" kind: user
 Preview the deletion of an organizational unit with everything in it.
 
 ```nurt example
-directory.remove "OU=Sales,OU=Staff,DC=corp,DC=example" recursive: true preview
+directory.remove "OU=Sales,OU=Staff,DC=corp,DC=example" recursive: true preview: true
 ```
 
 Delete a computer account by its name.

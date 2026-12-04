@@ -26,6 +26,15 @@
     clippy::print_stdout,
     reason = "test code"
 )]
+#![allow(
+    unused_imports,
+    dead_code,
+    missing_docs,
+    clippy::result_large_err,
+    clippy::large_enum_variant,
+    clippy::approx_constant,
+    reason = "the tests of the PowerShell crates share fixtures and compare the full error record"
+)]
 
 mod harness;
 

@@ -67,7 +67,7 @@ pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     all.extend(
         CHANGING
             .iter()
-            .map(|command| Arc::new(Changing { command: *command }) as Arc<dyn StageImpl>),
+            .map(|command| Arc::new(Changing { command }) as Arc<dyn StageImpl>),
     );
     all
 }

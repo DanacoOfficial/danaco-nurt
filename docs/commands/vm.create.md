@@ -59,6 +59,7 @@ vm.create <kind> [<name>] [name: value]...
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` removes the machine that was defined, or the file of the disk that was created. |
+| Operating systems | `windows` |
 
 ## Examples
 

@@ -1,6 +1,6 @@
 {
-  "nurt": "1.1",
-  "bound": "1.1",
+  "nurt": "1.2",
+  "bound": "1.2",
   "catalog_rev": "cat-1",
   "corr_rev": "corr-1",
   "program": {
@@ -31,14 +31,6 @@
               "name": "file",
               "value": {
                 "t": "null"
-              },
-              "default": true
-            },
-            {
-              "name": "session",
-              "value": {
-                "t": "bool",
-                "v": false
               },
               "default": true
             },

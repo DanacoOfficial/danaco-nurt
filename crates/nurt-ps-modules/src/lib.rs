@@ -27,6 +27,15 @@
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
+#![allow(
+    dead_code,
+    unused_imports,
+    clippy::enum_variant_names,
+    clippy::result_large_err,
+    clippy::cognitive_complexity,
+    clippy::type_complexity,
+    reason = "the error of the PowerShell runtime carries the full error record, and the members follow the .NET API one to one; parts wait for the platforms and cmdlets that use them"
+)]
 
 mod errors;
 pub mod gallery;

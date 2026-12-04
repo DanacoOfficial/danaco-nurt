@@ -91,9 +91,7 @@ pub(crate) fn parse_options(line: &str) -> Options {
             break;
         };
         let letter = after.chars().next().map(|c| c.to_ascii_lowercase());
-        let value_end = after
-            .find([' ', '\t', '/'])
-            .unwrap_or(after.len());
+        let value_end = after.find([' ', '\t', '/']).unwrap_or(after.len());
         let switch = after[..value_end].to_ascii_lowercase();
         match letter {
             Some('c' | 'k') => {
@@ -171,7 +169,13 @@ fn is_executable(name: &str, environment: &Environment) -> bool {
 pub(crate) fn run(invocation: &Invocation, changes: Option<Arc<dyn FileChanges>>) -> i32 {
     let line = command_line_of(invocation);
     let program = invocation.program.to_string_lossy().into_owned();
-    run_line(&line, &program, Environment::from_process(), Io::standard(), changes)
+    run_line(
+        &line,
+        &program,
+        Environment::from_process(),
+        Io::standard(),
+        changes,
+    )
 }
 
 /// Runs the interpreter for the command line `line` (the text after the
@@ -201,7 +205,10 @@ pub(crate) fn run_line(
     if let Some(text) = &options.run {
         let command = {
             let environment = interpreter.environment().clone();
-            strip_quotes(text, options.strip, &|name| is_executable(name, &environment)).into_owned()
+            strip_quotes(text, options.strip, &|name| {
+                is_executable(name, &environment)
+            })
+            .into_owned()
         };
         let result = interpreter.run_command_line(&command);
         if !options.keep || result.exited {
@@ -210,7 +217,9 @@ pub(crate) fn run_line(
     } else {
         let banner = crate::builtins::version_banner();
         let _ = interpreter.io().write_line(1, &banner);
-        let _ = interpreter.io().write_line(1, "(c) Danaco Holding Group Sp. z o.o. Danaco Nurt.");
+        let _ = interpreter
+            .io()
+            .write_line(1, "(c) Danaco Holding Group Sp. z o.o. Danaco Nurt.");
         let _ = interpreter.io().write_line(1, "");
     }
     interactive(&mut interpreter)

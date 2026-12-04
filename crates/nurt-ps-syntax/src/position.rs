@@ -50,7 +50,7 @@ impl fmt::Display for Position {
 pub struct Span {
     /// First character of the extent.
     pub start: Position,
-    /// Position just after the last character of the extent.
+    /// Position immediately after the last character of the extent.
     pub end: Position,
 }
 

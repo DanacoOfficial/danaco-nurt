@@ -77,6 +77,9 @@ pub(crate) struct RtShared {
     pub(crate) epoch: Cell<u32>,
     pub(crate) host_data: RefCell<HashMap<&'static str, Rc<dyn Any>>>,
     pub(crate) module_host: RefCell<Option<Rc<dyn ModuleHost>>>,
+    /// Set while a module is compiled only to check its syntax: the names of
+    /// its imports are kept as written and nothing is resolved.
+    pub(crate) syntax_only: Cell<bool>,
     pub(crate) rejection_hook: RefCell<Option<RejectionHook>>,
     pub(crate) promise_hook: RefCell<Option<PromiseHook>>,
     pub(crate) interrupt_handler: RefCell<Option<InterruptHandler>>,

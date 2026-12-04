@@ -75,6 +75,7 @@ odczytuje standardowe wejście raz i zachowuje rekordy przez `let`.
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
+| Oczekiwanie | zawsze blokuje wywołanie |
 
 Polecenie tylko odczytuje. Nie otwiera operacji dziennika, a jego sprawdzenie
 statyczne zgłasza, że czeka, i podnosi limit czasu programu do `timeout`, tak jak

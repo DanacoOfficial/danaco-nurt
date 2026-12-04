@@ -397,7 +397,10 @@ fn get_child_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args)
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the call passes every part of the request as its own argument"
+)]
 fn children_of_directory(
     cx: &mut dyn CmdletContext,
     args: &Args,
@@ -444,10 +447,10 @@ fn children_of_directory(
             continue;
         }
         let name = jstr(&record, "name").unwrap_or_default();
-        if let Some(pattern) = filter {
-            if !wildcard_match(pattern, &name) {
-                continue;
-            }
+        if let Some(pattern) = filter
+            && !wildcard_match(pattern, &name)
+        {
+            continue;
         }
         if !passes(&name, include, exclude) || !type_matches(&record, args) {
             continue;
@@ -523,10 +526,10 @@ fn get_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Ru
                 if !passes(&name, &include, &exclude) {
                     continue;
                 }
-                if let Some(pattern) = &filter {
-                    if !wildcard_match(pattern, &name) {
-                        continue;
-                    }
+                if let Some(pattern) = &filter
+                    && !wildcard_match(pattern, &name)
+                {
+                    continue;
                 }
                 match entry_info(cx, &target.path)? {
                     Some(record) => {
@@ -679,10 +682,10 @@ fn filtered_sources(cx: &mut dyn CmdletContext, args: &Args) -> Result<Vec<Targe
         if !passes(&name, &include, &exclude) {
             continue;
         }
-        if let Some(pattern) = &filter {
-            if !wildcard_match(pattern, &name) {
-                continue;
-            }
+        if let Some(pattern) = &filter
+            && !wildcard_match(pattern, &name)
+        {
+            continue;
         }
         kept.push(target);
     }
@@ -804,14 +807,13 @@ fn remove_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
     };
     let shown = files.join(", ");
     let result = run_change(cx, &shown, action, &program.text())?;
-    if let Some(result) = result {
-        if result.changed == 0
-            && !cx.what_if()
-            && files.iter().all(|f| !crate::values::has_wildcard(f))
-        {
-            for path in &files {
-                cx.write_error(not_found(path))?;
-            }
+    if let Some(result) = result
+        && result.changed == 0
+        && !cx.what_if()
+        && files.iter().all(|f| !crate::values::has_wildcard(f))
+    {
+        for path in &files {
+            cx.write_error(not_found(path))?;
         }
     }
     Ok(())
@@ -950,11 +952,12 @@ fn new_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Ru
                     other => return Err(crate::support::bad_value("ItemType", other)),
                 };
                 let result = run_change(cx, &location, "Create File", &program.text())?;
-                if result.is_some() && !cx.what_if() {
-                    if let Some(record) = entry_info(cx, &location)? {
-                        let platform = cx.platform();
-                        cx.write_object(entry_object(platform, &record))?;
-                    }
+                if result.is_some()
+                    && !cx.what_if()
+                    && let Some(record) = entry_info(cx, &location)?
+                {
+                    let platform = cx.platform();
+                    cx.write_object(entry_object(platform, &record))?;
                 }
             }
             ProviderKind::Registry => {

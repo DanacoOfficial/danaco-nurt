@@ -101,7 +101,7 @@ fn state(scope: &mut dyn Scope) -> JsResult<Rc<ProcessState>> {
 fn write_f64s(scope: &mut dyn Scope, target: Value, values: &[f64]) -> JsResult<()> {
     let mut written = false;
     let wrote = scope.with_bytes(target, &mut |bytes| {
-        for (slot, value) in bytes.chunks_exact_mut(8).zip(values) {
+        for (slot, value) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(values) {
             slot.copy_from_slice(&value.to_ne_bytes());
         }
         written = true;
@@ -119,7 +119,7 @@ fn hrtime_fn(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
         .persistent_get(handle)
         .ok_or_else(|| errors::invalid_state("the hrtime buffer was released"))?;
     scope.with_bytes(view, &mut |bytes| {
-        for (slot, word) in bytes.chunks_exact_mut(4).zip(words) {
+        for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(words) {
             slot.copy_from_slice(&word.to_ne_bytes());
         }
     });
@@ -326,11 +326,10 @@ fn env_key(scope: &mut dyn Scope, value: Value) -> Option<OsString> {
 
 fn env_get(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let (target, key_value) = (call.arg(scope, 0), call.arg(scope, 1));
-    if let Some(key) = env_key(scope, key_value) {
-        if let Some(value) = std::env::var_os(&key) {
+    if let Some(key) = env_key(scope, key_value)
+        && let Some(value) = std::env::var_os(&key) {
             return scope.string(&value.to_string_lossy());
         }
-    }
     let global = scope.global();
     let reflect = scope.get_named(global, "Reflect")?;
     let getter = scope.get_named(reflect, "get")?;
@@ -362,11 +361,10 @@ fn env_has(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn env_delete(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let key_value = call.arg(scope, 1);
-    if let Some(key) = env_key(scope, key_value) {
-        if !key.is_empty() && !key.to_string_lossy().contains(['=', '\0']) {
+    if let Some(key) = env_key(scope, key_value)
+        && !key.is_empty() && !key.to_string_lossy().contains(['=', '\0']) {
             sys::remove_env(&key);
         }
-    }
     Ok(scope.boolean(true))
 }
 

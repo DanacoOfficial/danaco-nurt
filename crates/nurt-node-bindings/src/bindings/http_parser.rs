@@ -415,12 +415,11 @@ impl Machine {
                 }
                 self.phase = Phase::ChunkSize;
             }
-            Phase::Trailers => {
-                if line.is_empty() {
+            Phase::Trailers
+                if line.is_empty() => {
                     self.phase = Phase::StartLine;
                     on_event(Event::Complete, false, false);
                 }
-            }
             _ => {}
         }
         Ok(())

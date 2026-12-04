@@ -19,7 +19,6 @@
 //! run when standard input is not the console and then returns 1. Invalid
 //! arguments print a message and return 1; a completed wait returns 0.
 
-use std::io::Read;
 use std::time::Duration;
 
 use super::{NativeContext, NativeIo};

@@ -397,10 +397,10 @@ impl Interp {
                 .map(char::len_utf8)
                 .sum::<usize>();
             let variable = &rest[..length];
-            if seen.insert(fold_case(variable)) {
-                if let Some(value) = self.lookup_var(variable) {
-                    script.push_str(&format!("${variable} = {};\n", literal_of(self, &value)));
-                }
+            if seen.insert(fold_case(variable))
+                && let Some(value) = self.lookup_var(variable)
+            {
+                script.push_str(&format!("${variable} = {};\n", literal_of(self, &value)));
             }
             replaced.push('$');
             replaced.push_str(variable);
@@ -426,7 +426,7 @@ impl Interp {
             .arg(encoded)
             .current_dir(&self.fs_dir)
             .env_clear()
-            .envs(self.env.iter().map(|(k, v)| (k, v)))
+            .envs(self.env.iter())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -466,14 +466,13 @@ impl Interp {
                     None => None,
                 }
             };
-            let mut values = Vec::new();
-            match &serializer {
+            let values: Vec<Value> = match &serializer {
                 Some(serializer) => match serializer.deserialize(&out_text) {
-                    Ok(items) => values = items,
-                    Err(_) => values = out_text.lines().map(Value::from).collect(),
+                    Ok(items) => items,
+                    Err(_) => out_text.lines().map(Value::from).collect(),
                 },
-                None => values = out_text.lines().map(Value::from).collect(),
-            }
+                None => out_text.lines().map(Value::from).collect(),
+            };
             let mut result = worker.result.lock();
             result.output = values;
             for line in err_text.lines().filter(|line| !line.trim().is_empty()) {
@@ -539,10 +538,10 @@ impl Interp {
                 }
                 return true;
             }
-            if let Some(limit) = timeout_ms {
-                if start.elapsed().as_millis() as u64 >= limit {
-                    return false;
-                }
+            if let Some(limit) = timeout_ms
+                && start.elapsed().as_millis() as u64 >= limit
+            {
+                return false;
             }
             if self.shared.stop.load(Ordering::Relaxed) {
                 return false;

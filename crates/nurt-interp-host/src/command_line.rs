@@ -17,7 +17,7 @@ const TAB: u16 = b'\t' as u16;
 
 /// Returns the command line without its first element, in UTF-16 code units.
 ///
-/// The first element follows the rules of `CommandLineToArgvW` for argv[0]: a
+/// The first element follows the rules of `CommandLineToArgvW` for `argv[0]`: a
 /// name that starts with a double quote ends at the next double quote and
 /// backslashes have no special meaning; any other name ends at the first space
 /// or tab. The spaces and tabs that separate the name from the rest are
@@ -48,7 +48,7 @@ pub fn strip_program_name(command_line: &[u16]) -> &[u16] {
 /// Removes the first element of a raw command line held as an operating system
 /// string.
 ///
-/// Used for `nurt <name> ...`, where the raw command line without argv[0]
+/// Used for `nurt <name> ...`, where the raw command line without `argv[0]`
 /// starts with the name of the interpreter. Only Windows has a raw command
 /// line, so the function exists there.
 #[cfg(windows)]

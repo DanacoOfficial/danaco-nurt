@@ -18,9 +18,9 @@
 //!
 //! | ProgID | Module | What changes the system |
 //! |---|---|---|
-//! | `WScript.Shell` | [`shell`] | `run`, the registry commands (`read`, `write`, `remove` on `registry:` paths) |
-//! | `Scripting.FileSystemObject` | [`filesystem`] | `write`, `copy`, `move`, `remove`, `create` |
-//! | `Shell.Application` | [`application`] | `run`, `copy`, `archive.extract` |
+//! | `WScript.Shell` | `shell` | `run`, the registry commands (`read`, `write`, `remove` on `registry:` paths) |
+//! | `Scripting.FileSystemObject` | `filesystem` | `write`, `copy`, `move`, `remove`, `create` |
+//! | `Shell.Application` | `application` | `run`, `copy`, `archive.extract` |
 //!
 //! Reads of the file system (`FileExists`, `GetFolder`, `OpenTextFile` for
 //! reading) use the standard library: they change nothing and need no entry

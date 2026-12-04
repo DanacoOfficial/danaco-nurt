@@ -983,12 +983,12 @@ fn insert_child(
                     }
                     None => None,
                 };
-                if let Some(found) = reference_id {
-                    if tree.rec(found).parent != Some(parent) {
-                        return Err(RuntimeError::argument(
-                            "The reference node is not a child of this node.",
-                        ));
-                    }
+                if let Some(found) = reference_id
+                    && tree.rec(found).parent != Some(parent)
+                {
+                    return Err(RuntimeError::argument(
+                        "The reference node is not a child of this node.",
+                    ));
                 }
                 reference_id
             }

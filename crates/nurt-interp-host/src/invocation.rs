@@ -24,19 +24,19 @@ pub const IFEO_ENTRY: &str = "cmd-ifeo";
 pub struct Invocation {
     /// Selected interpreter.
     pub personality: Personality,
-    /// argv[0] exactly as received.
+    /// `argv[0]` exactly as received.
     pub program: OsString,
-    /// Arguments after argv[0], unchanged (on Windows also the raw command line in `raw_command_line`).
+    /// Arguments after `argv[0]`, unchanged (on Windows also the raw command line in `raw_command_line`).
     pub args: Vec<OsString>,
-    /// Windows: the command line from `GetCommandLineW` without argv[0]; `None` elsewhere.
+    /// Windows: the command line from `GetCommandLineW` without `argv[0]`; `None` elsewhere.
     pub raw_command_line: Option<OsString>,
 }
 
 impl Invocation {
-    /// Builds the record from the whole argument vector (argv[0] first), the
+    /// Builds the record from the whole argument vector (`argv[0]` first), the
     /// value of [`crate::PERSONALITY_VARIABLE`] and the raw command line.
     ///
-    /// A missing argv[0] is an empty name.
+    /// A missing `argv[0]` is an empty name.
     pub fn from_arguments<I>(
         arguments: I,
         overriding: Option<OsString>,

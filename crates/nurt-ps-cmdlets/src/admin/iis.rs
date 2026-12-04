@@ -306,23 +306,22 @@ fn get_web_binding(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     for record in read_kind(cx, "binding", None, site.as_deref())? {
         let information = record_text(&record, &["binding_information", "binding"]);
         let parts: Vec<&str> = information.split(':').collect();
-        if let Some(wanted) = port {
-            if parts.get(1).and_then(|part| part.parse::<i64>().ok()) != Some(wanted) {
-                continue;
-            }
+        if let Some(wanted) = port
+            && parts.get(1).and_then(|part| part.parse::<i64>().ok()) != Some(wanted)
+        {
+            continue;
         }
-        if let Some(wanted) = &host {
-            if parts
+        if let Some(wanted) = &host
+            && parts
                 .get(2)
                 .is_none_or(|part| !part.eq_ignore_ascii_case(wanted))
-            {
-                continue;
-            }
+        {
+            continue;
         }
-        if let Some(wanted) = &protocol {
-            if !record_text(&record, &["protocol"]).eq_ignore_ascii_case(wanted) {
-                continue;
-            }
+        if let Some(wanted) = &protocol
+            && !record_text(&record, &["protocol"]).eq_ignore_ascii_case(wanted)
+        {
+            continue;
         }
         out.push(shape(&record, BINDING_FIELDS, BINDING_TYPES));
     }

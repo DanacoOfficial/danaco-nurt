@@ -49,6 +49,8 @@ Polecenie działa tylko w systemie Windows i gdzie indziej kończy się `E_OS_ON
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` wykonuje zmianę przeciwną: stop po start i start po stop. Recykling kończy procesy robocze puli i nie można go cofnąć. |
+| Systemy operacyjne | `windows` |
+| External use | `system_program`: `appcmd`; Stan jest odczytywany i zmieniany przez appcmd.exe usługi IIS. |
 
 | Akcja | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|

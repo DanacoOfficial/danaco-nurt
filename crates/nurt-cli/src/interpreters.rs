@@ -46,6 +46,10 @@ pub fn feature_of(name: &str) -> Option<&'static str> {
 
 /// Whether this build links the interpreter of a subcommand name.
 #[must_use]
+#[allow(
+    clippy::match_like_matches_macro,
+    reason = "the arms depend on the features of the build"
+)]
 pub fn is_linked(name: &str) -> bool {
     match name {
         "sh" | "bash" => cfg!(feature = "sh"),

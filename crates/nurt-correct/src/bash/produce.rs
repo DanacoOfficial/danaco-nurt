@@ -478,11 +478,15 @@ pub(crate) fn echo_into_tee(
     if pipe.negated || !is_tee || !plain || !is_content(head) {
         return None;
     }
-    Some(tee_output(session, tail).and_then(|mut output| {
-        output.span = pipe.span;
-        let text = text_of(session, head)?;
-        write_file(session, "B19", pipe.span, &output, text)
-    }))
+    Some(
+        tee_files(session, tail)
+            .and_then(|(mode, files)| tee_output(session, tail, mode, &files))
+            .and_then(|mut output| {
+                output.span = pipe.span;
+                let text = text_of(session, head)?;
+                write_file(session, "B19", pipe.span, &output, text)
+            }),
+    )
 }
 
 fn text_of(session: &Session<'_>, simple: &Simple) -> Result<String, Error> {

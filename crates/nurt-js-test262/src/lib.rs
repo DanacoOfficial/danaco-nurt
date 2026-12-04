@@ -26,7 +26,12 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 /// The directories of the scope, relative to the checkout.
-pub const SCOPE: [&str; 4] = ["test/language", "test/built-ins", "test/annexB", "test/harness"];
+pub const SCOPE: [&str; 4] = [
+    "test/language",
+    "test/built-ins",
+    "test/annexB",
+    "test/harness",
+];
 
 /// A skipped test of the baseline.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,7 +63,8 @@ impl Baseline {
     ///
     /// The message of a missing or invalid file.
     pub fn read(path: &Path) -> Result<Baseline, String> {
-        let text = std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
         toml::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
     }
 
@@ -106,7 +112,10 @@ pub fn select(root: &Path, filters: &[String]) -> Vec<PathBuf> {
     }
     tests.retain(|path| {
         let relative = relative_path(root, path);
-        filters.is_empty() || filters.iter().any(|filter| relative.contains(filter.as_str()))
+        filters.is_empty()
+            || filters
+                .iter()
+                .any(|filter| relative.contains(filter.as_str()))
     });
     tests
 }
@@ -138,7 +147,10 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "").unwrap();
         }
-        let all: Vec<String> = select(root.path(), &[]).iter().map(|path| relative_path(root.path(), path)).collect();
+        let all: Vec<String> = select(root.path(), &[])
+            .iter()
+            .map(|path| relative_path(root.path(), path))
+            .collect();
         assert_eq!(all, ["test/language/a.js", "test/built-ins/Array/c.js"]);
         let filtered = select(root.path(), &["Array".to_owned()]);
         assert_eq!(filtered.len(), 1);
@@ -152,7 +164,10 @@ mod tests {
             format: "nurt-test262-baseline/1".to_owned(),
             commit: "b0d6185d13764bb1aef168218a1a034d646a70a3".to_owned(),
             passed: 10,
-            skip: vec![Skipped { path: "test/language/x.js".to_owned(), reason: "crash".to_owned() }],
+            skip: vec![Skipped {
+                path: "test/language/x.js".to_owned(),
+                reason: "crash".to_owned(),
+            }],
         };
         baseline.write(&path).unwrap();
         let again = Baseline::read(&path).unwrap();

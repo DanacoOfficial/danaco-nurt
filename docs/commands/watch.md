@@ -20,7 +20,7 @@ since: 0.1.6
 ## Synopsis
 
 ```text
-watch <path>... [name: value]...
+watch <path> [name: value]...
 ```
 
 ## Description
@@ -87,6 +87,7 @@ watched together with the directories below it unless `recursive: false`.
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
+| Waits | always blocks the call |
 
 The command only reads. It opens no journal operation and its static check
 reports the watched paths and that it waits.

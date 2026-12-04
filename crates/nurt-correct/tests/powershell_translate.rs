@@ -480,11 +480,11 @@ fn a_priority_class_becomes_renice_of_the_result() -> Outcome {
 #[test]
 fn a_piped_stop_process_stops_the_processes_before_it() -> Outcome {
     let translation = live("Get-Process -Name nginx | Stop-Process")?;
-    assert_eq!(translation.text(), "processes name: \"nginx\" |> stop");
+    assert_eq!(translation.text(), "processes name: \"nginx\"\n|> stop");
     let forced = live("Get-Process -Name nginx | Stop-Process -Force")?;
     assert_eq!(
         forced.text(),
-        "processes name: \"nginx\" |> stop signal: kill"
+        "processes name: \"nginx\"\n|> stop signal: kill"
     );
     Ok(())
 }

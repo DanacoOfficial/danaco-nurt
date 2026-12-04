@@ -133,9 +133,7 @@ fn process_rejections(
         let mode_value = scope.string(mode)?;
         state.origin.set("unhandledRejection");
         let outcome = scope.call(handler, internals, &[item.reason, item.promise, mode_value]);
-        if let Err(thrown) = outcome {
-            return Err(thrown);
-        }
+        outcome?;
         state.origin.set("uncaughtException");
     }
     Ok(true)
@@ -169,14 +167,14 @@ pub(crate) fn drain(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult<()
 /// `async_wrap`. The bindings register on the first `internalBinding` call, so
 /// the connection is repeated at every drain until it holds.
 fn sync_library_hooks(scope: &mut dyn Scope, state: &Rc<HostState>) {
-    if !state.microtask_runner_wired.get() {
-        if let Some(hooks) = TaskQueueHooks::from_scope(scope) {
-            let runtime = state.runtime.clone();
-            hooks.set_microtask_runner(Rc::new(move |_scope: &mut dyn Scope| {
-                runtime.run_microtasks().map(|_| ()).map_err(engine_failure)
-            }));
-            state.microtask_runner_wired.set(true);
-        }
+    if !state.microtask_runner_wired.get()
+        && let Some(hooks) = TaskQueueHooks::from_scope(scope)
+    {
+        let runtime = state.runtime.clone();
+        hooks.set_microtask_runner(Rc::new(move |_scope: &mut dyn Scope| {
+            runtime.run_microtasks().map(|_| ()).map_err(engine_failure)
+        }));
+        state.microtask_runner_wired.set(true);
     }
     let hooks = async_wrap::promise_hooks(scope);
     let wanted = hooks.init.is_some()
@@ -458,8 +456,8 @@ fn evaluate(
 ) -> JsResult<()> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let owned;
-    let text = if text.starts_with("#!") {
-        owned = format!("//{}", &text[2..]);
+    let text = if let Some(rest) = text.strip_prefix("#!") {
+        owned = format!("//{rest}");
         owned.as_str()
     } else {
         text
@@ -487,11 +485,9 @@ fn evaluate(
         state.loaders.prepare_eval(scope, name)?;
     }
     let value = scope.eval_script(text, &options)?;
-    if print {
-        if let Some(internals) = state.internals(scope) {
-            let function = scope.get_named(internals, "print")?;
-            scope.call(function, internals, &[value])?;
-        }
+    if print && let Some(internals) = state.internals(scope) {
+        let function = scope.get_named(internals, "print")?;
+        scope.call(function, internals, &[value])?;
     }
     Ok(())
 }
@@ -648,16 +644,16 @@ fn install_loop_hooks(state: &Rc<HostState>) {
         }));
     state.runtime.set_rejection_hook(Some(Box::new(
         |scope: &mut dyn Scope, event: &RejectionEvent| {
-            if let Some(hooks) = TaskQueueHooks::from_scope(scope) {
-                if hooks.reject_callback(scope).is_some() {
-                    let kind = if event.handled {
-                        PromiseRejectEvent::HandlerAddedAfterReject
-                    } else {
-                        PromiseRejectEvent::RejectWithNoHandler
-                    };
-                    let _ = hooks.report_rejection(scope, kind, event.promise, event.reason);
-                    return;
-                }
+            if let Some(hooks) = TaskQueueHooks::from_scope(scope)
+                && hooks.reject_callback(scope).is_some()
+            {
+                let kind = if event.handled {
+                    PromiseRejectEvent::HandlerAddedAfterReject
+                } else {
+                    PromiseRejectEvent::RejectWithNoHandler
+                };
+                let _ = hooks.report_rejection(scope, kind, event.promise, event.reason);
+                return;
             }
             TaskQueue::from_scope(scope).record_rejection(
                 scope,

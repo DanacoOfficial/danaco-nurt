@@ -50,6 +50,7 @@ defender.exclusion <value> [name: value]...
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` wykonuje zmianę przeciwną: usuwa dodane wykluczenie i dodaje usunięte. |
+| Systemy operacyjne | `windows` |
 
 ## Przykłady {#examples}
 

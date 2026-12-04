@@ -24,28 +24,28 @@ use std::io;
 
 /// Flags of `open(2)` in the numbering of the platform; the same numbers
 /// `fs.constants` exports.
-pub mod flags {
+pub(crate) mod flags {
     /// Open for reading only.
-    pub const O_RDONLY: i32 = 0;
+    pub(crate) const O_RDONLY: i32 = 0;
     /// Open for writing only.
-    pub const O_WRONLY: i32 = 1;
+    pub(crate) const O_WRONLY: i32 = 1;
     /// Open for reading and writing.
-    pub const O_RDWR: i32 = 2;
+    pub(crate) const O_RDWR: i32 = 2;
     /// Mask of the access mode.
-    pub const O_ACCMODE: i32 = 3;
+    pub(crate) const O_ACCMODE: i32 = 3;
 
     /// Create the file when it does not exist.
     #[cfg(unix)]
-    pub const O_CREAT: i32 = libc::O_CREAT;
+    pub(crate) const O_CREAT: i32 = libc::O_CREAT;
     /// Fail when the file exists and `O_CREAT` is set.
     #[cfg(unix)]
-    pub const O_EXCL: i32 = libc::O_EXCL;
+    pub(crate) const O_EXCL: i32 = libc::O_EXCL;
     /// Truncate the file to zero length.
     #[cfg(unix)]
-    pub const O_TRUNC: i32 = libc::O_TRUNC;
+    pub(crate) const O_TRUNC: i32 = libc::O_TRUNC;
     /// Append every write to the end of the file.
     #[cfg(unix)]
-    pub const O_APPEND: i32 = libc::O_APPEND;
+    pub(crate) const O_APPEND: i32 = libc::O_APPEND;
 
     /// Create the file when it does not exist.
     #[cfg(windows)]
@@ -63,7 +63,7 @@ pub mod flags {
 
 /// `true` when the flags ask for a change of the file: writing, creating,
 /// truncating or appending.
-pub fn flags_change_file(open_flags: i32) -> bool {
+pub(crate) fn flags_change_file(open_flags: i32) -> bool {
     open_flags & flags::O_ACCMODE != flags::O_RDONLY
         || open_flags & (flags::O_CREAT | flags::O_TRUNC | flags::O_APPEND) != 0
 }
@@ -109,7 +109,7 @@ mod imp {
     }
 
     /// Opens a file; the descriptor is not inherited by child processes.
-    pub fn open(path: &Path, open_flags: i32, mode: u32) -> io::Result<i32> {
+    pub(crate) fn open(path: &Path, open_flags: i32, mode: u32) -> io::Result<i32> {
         let c_path = c_path(path)?;
         retry(|| {
             // SAFETY: `c_path` is a NUL terminated string that lives for the
@@ -131,7 +131,7 @@ mod imp {
     }
 
     /// Closes a descriptor.
-    pub fn close(fd: i32) -> io::Result<()> {
+    pub(crate) fn close(fd: i32) -> io::Result<()> {
         // SAFETY: closing an integer descriptor has no memory effects; an
         // invalid descriptor makes the call fail with EBADF.
         let result = unsafe { libc::close(fd) };
@@ -147,7 +147,7 @@ mod imp {
 
     /// Reads at the position, or at the current position of the descriptor
     /// when `position` is `None`.
-    pub fn read(fd: i32, buffer: &mut [u8], position: Option<u64>) -> io::Result<usize> {
+    pub(crate) fn read(fd: i32, buffer: &mut [u8], position: Option<u64>) -> io::Result<usize> {
         let length = buffer.len().min(MAX_TRANSFER);
         retry(|| {
             // SAFETY: `buffer` is a writable region of at least `length`
@@ -170,7 +170,7 @@ mod imp {
 
     /// Writes at the position, or at the current position of the descriptor
     /// when `position` is `None`.
-    pub fn write(fd: i32, buffer: &[u8], position: Option<u64>) -> io::Result<usize> {
+    pub(crate) fn write(fd: i32, buffer: &[u8], position: Option<u64>) -> io::Result<usize> {
         let length = buffer.len().min(MAX_TRANSFER);
         retry(|| {
             // SAFETY: `buffer` is a readable region of at least `length`
@@ -190,7 +190,7 @@ mod imp {
     }
 
     /// Metadata of an open descriptor.
-    pub fn fstat(fd: i32) -> io::Result<Metadata> {
+    pub(crate) fn fstat(fd: i32) -> io::Result<Metadata> {
         use std::os::fd::FromRawFd;
         // SAFETY: the descriptor stays owned by the caller; `ManuallyDrop`
         // keeps the temporary `File` from closing it.
@@ -199,14 +199,14 @@ mod imp {
     }
 
     /// Flushes data and metadata to the device.
-    pub fn fsync(fd: i32) -> io::Result<()> {
+    pub(crate) fn fsync(fd: i32) -> io::Result<()> {
         // SAFETY: no memory is passed.
         retry(|| check(unsafe { libc::fsync(fd) }))
     }
 
     /// Flushes the data of the file; on systems without `fdatasync` it is
     /// `fsync`.
-    pub fn fdatasync(fd: i32) -> io::Result<()> {
+    pub(crate) fn fdatasync(fd: i32) -> io::Result<()> {
         #[cfg(any(target_os = "linux", target_os = "android"))]
         {
             // SAFETY: no memory is passed.
@@ -219,25 +219,25 @@ mod imp {
     }
 
     /// Sets the length of an open file.
-    pub fn ftruncate(fd: i32, length: u64) -> io::Result<()> {
+    pub(crate) fn ftruncate(fd: i32, length: u64) -> io::Result<()> {
         // SAFETY: no memory is passed.
         retry(|| check(unsafe { libc::ftruncate(fd, length as libc::off_t) }))
     }
 
     /// Changes the permission bits of an open file.
-    pub fn fchmod(fd: i32, mode: u32) -> io::Result<()> {
+    pub(crate) fn fchmod(fd: i32, mode: u32) -> io::Result<()> {
         // SAFETY: no memory is passed.
         retry(|| check(unsafe { libc::fchmod(fd, mode as libc::mode_t) }))
     }
 
     /// Changes the owner of an open file.
-    pub fn fchown(fd: i32, uid: u32, gid: u32) -> io::Result<()> {
+    pub(crate) fn fchown(fd: i32, uid: u32, gid: u32) -> io::Result<()> {
         // SAFETY: no memory is passed.
         retry(|| check(unsafe { libc::fchown(fd, uid as libc::uid_t, gid as libc::gid_t) }))
     }
 
     /// Changes the owner of a path; `follow` selects `chown` or `lchown`.
-    pub fn chown(path: &Path, uid: u32, gid: u32, follow: bool) -> io::Result<()> {
+    pub(crate) fn chown(path: &Path, uid: u32, gid: u32, follow: bool) -> io::Result<()> {
         let c_path = c_path(path)?;
         retry(|| {
             // SAFETY: `c_path` is a NUL terminated string that lives for the
@@ -265,7 +265,7 @@ mod imp {
 
     /// Sets the access and modification times (seconds since the epoch) of
     /// an open file.
-    pub fn futimes(fd: i32, atime: f64, mtime: f64) -> io::Result<()> {
+    pub(crate) fn futimes(fd: i32, atime: f64, mtime: f64) -> io::Result<()> {
         let times = [timespec_of(atime), timespec_of(mtime)];
         // SAFETY: `times` holds the two `timespec` values the call reads.
         retry(|| check(unsafe { libc::futimens(fd, times.as_ptr()) }))
@@ -273,7 +273,7 @@ mod imp {
 
     /// Sets the times of a path; `follow` false changes a symbolic link
     /// itself.
-    pub fn utimes_at(path: &Path, atime: f64, mtime: f64, follow: bool) -> io::Result<()> {
+    pub(crate) fn utimes_at(path: &Path, atime: f64, mtime: f64, follow: bool) -> io::Result<()> {
         let c_path = c_path(path)?;
         let times = [timespec_of(atime), timespec_of(mtime)];
         let flag = if follow { 0 } else { libc::AT_SYMLINK_NOFOLLOW };
@@ -286,7 +286,7 @@ mod imp {
 
     /// Checks the access of the process to a path; `mode` is a combination
     /// of `F_OK`, `R_OK`, `W_OK` and `X_OK`.
-    pub fn access(path: &Path, mode: i32) -> io::Result<()> {
+    pub(crate) fn access(path: &Path, mode: i32) -> io::Result<()> {
         let c_path = c_path(path)?;
         // SAFETY: `c_path` is a NUL terminated string that lives for the
         // whole call.
@@ -294,7 +294,7 @@ mod imp {
     }
 
     /// Permission bits that the process removes from new files.
-    pub fn process_umask() -> u32 {
+    pub(crate) fn process_umask() -> u32 {
         // SAFETY: `umask` only exchanges the mask of the process; the old
         // value is restored at once.
         let mask = unsafe { libc::umask(0o022) };
@@ -304,7 +304,7 @@ mod imp {
     }
 
     /// Figures of the file system that holds a path.
-    pub fn statfs(path: &Path) -> io::Result<StatFsRecord> {
+    pub(crate) fn statfs(path: &Path) -> io::Result<StatFsRecord> {
         let c_path = c_path(path)?;
         // SAFETY: `statfs` is a plain structure of integers; all-zero is a
         // valid value that the call overwrites.
@@ -535,11 +535,11 @@ mod imp {
     }
 }
 
-pub use imp::*;
+pub(crate) use imp::*;
 
 /// Reads from the current position of a descriptor until the end of the
 /// file or until `limit` bytes were read.
-pub fn read_to_end_from(fd: i32, limit: Option<usize>) -> io::Result<Vec<u8>> {
+pub(crate) fn read_to_end_from(fd: i32, limit: Option<usize>) -> io::Result<Vec<u8>> {
     let mut data = Vec::new();
     let mut chunk = vec![0u8; 64 * 1024];
     loop {
@@ -558,7 +558,7 @@ pub fn read_to_end_from(fd: i32, limit: Option<usize>) -> io::Result<Vec<u8>> {
 }
 
 /// Writes the whole of `bytes` to a descriptor.
-pub fn write_all_to(fd: i32, bytes: &[u8], position: Option<u64>) -> io::Result<()> {
+pub(crate) fn write_all_to(fd: i32, bytes: &[u8], position: Option<u64>) -> io::Result<()> {
     let mut written = 0usize;
     while written < bytes.len() {
         let at = position.map(|start| start + written as u64);

@@ -115,8 +115,7 @@ fn other_forms_are_not_folded() {
         "docker ps | grep 'a|b'",
         "docker ps | grep web db",
         "docker ps | head -c 10",
-        "docker ps | tail -2 | tail -1",
-        "docker ps | tail -3 > out.txt",
+        "docker ps | tail -3 > /srv/out.txt",
     ] {
         assert_not_folded(input);
     }

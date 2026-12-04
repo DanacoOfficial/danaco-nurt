@@ -409,11 +409,9 @@ pub fn measure_tasks(
         .iter()
         .filter(|row| row.nurt_calls > row.bash_calls)
         .count() as u64;
-    let chars_permille = if total.bash_chars == 0 {
-        0
-    } else {
-        total.nurt_chars * 1000 / total.bash_chars
-    };
+    let chars_permille = (total.nurt_chars * 1000)
+        .checked_div(total.bash_chars)
+        .unwrap_or(0);
     Ok(M2Report {
         tasks: rows,
         categories,

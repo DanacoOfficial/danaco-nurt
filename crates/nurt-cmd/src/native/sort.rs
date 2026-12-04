@@ -128,7 +128,7 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
     };
     let mut rest = args.iter();
     while let Some(argument) = rest.next() {
-        if !(argument.starts_with('/') && argument.chars().count() > 1) {
+        if !super::is_switch(argument) {
             if let Some(extra) = options.input.as_ref() {
                 return Err(format!("Too many parameters - {extra} {argument}"));
             }

@@ -100,8 +100,9 @@ fn read_entries(shared: &DirShared, encoding: Encoding, limit: usize) -> OpResul
 }
 
 /// Reply that builds the `DirHandle` for a directory that was opened.
-fn handle_reply(class: nurt_js::Persistent, shared: Arc<DirShared>) -> Reply {
+fn handle_reply(class_id: u64, shared: Arc<DirShared>) -> Reply {
     Reply::Build(Builder(Box::new(move |scope: &mut dyn Scope| {
+        let class = nurt_js::Persistent::from_raw(class_id);
         let constructor = scope
             .persistent_get(class)
             .ok_or_else(|| errors::invalid_state("DirHandle is not defined"))?;
@@ -162,7 +163,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
             .with_member(MemberSpec::method("read", read))
             .with_member(MemberSpec::method("close", close)),
     )?;
-    let class = scope.persist(class_value, 1)?;
+    let class_id = scope.persist(class_value, 1)?.id();
 
     let shared_state = state.clone();
     scope.set_method(exports, "opendir", 3, move |scope, call| {
@@ -173,7 +174,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
             call,
             2,
             "opendir",
-            Box::new(move || open_directory(&path).map(|shared| handle_reply(class, shared))),
+            Box::new(move || open_directory(&path).map(|shared| handle_reply(class_id, shared))),
             Post::default(),
         )
     })?;
@@ -182,7 +183,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
     scope.set_method(exports, "opendirSync", 1, move |scope, call| {
         let path = path_at(scope, call, 0, "path")?.path;
         let job: Job =
-            Box::new(move || open_directory(&path).map(|shared| handle_reply(class, shared)));
+            Box::new(move || open_directory(&path).map(|shared| handle_reply(class_id, shared)));
         run_in_mode(
             scope,
             &shared_state,

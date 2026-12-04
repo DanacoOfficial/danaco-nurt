@@ -188,12 +188,11 @@ impl ClassType {
     fn is_exception(&self) -> bool {
         let mut current: Option<&ClassType> = Some(self);
         while let Some(class) = current {
-            if let Some(base) = &class.base {
-                if exception_is_a(base.full_name(), "System.Exception")
-                    && class.base_class.is_none()
-                {
-                    return true;
-                }
+            if let Some(base) = &class.base
+                && exception_is_a(base.full_name(), "System.Exception")
+                && class.base_class.is_none()
+            {
+                return true;
             }
             current = class.base_class.as_deref();
         }
@@ -210,7 +209,7 @@ fn arity_error(name: &str, count: usize) -> RuntimeError {
     .with_category(ErrorCategory::NotSpecified)
 }
 
-fn runtime_of<'a>(cx: &'a mut dyn CallContext) -> Result<&'a mut Interp, RuntimeError> {
+fn runtime_of(cx: &mut dyn CallContext) -> Result<&mut Interp, RuntimeError> {
     cx.runtime_any()
         .and_then(|any| any.downcast_mut::<Interp>())
         .ok_or_else(|| {
@@ -284,6 +283,7 @@ impl Interp {
             file: file.clone(),
             session_state: Some(state),
             is_filter: false,
+            captured: None,
         })
     }
 
@@ -645,16 +645,15 @@ impl Interp {
         if let Some(base) = &class.base_class {
             return self.run_constructor(&base.clone(), instance, values, depth + 1);
         }
-        if class.is_exception() {
-            if let (Value::Instance(inner), Some(message)) = (instance, values.first()) {
-                if let Some(object) = inner.as_any().downcast_ref::<ClassInstance>() {
-                    let text = self.text_of(message);
-                    object.props.write().insert(
-                        fold_case("Message"),
-                        ("Message".to_owned(), Value::from(text)),
-                    );
-                }
-            }
+        if class.is_exception()
+            && let (Value::Instance(inner), Some(message)) = (instance, values.first())
+            && let Some(object) = inner.as_any().downcast_ref::<ClassInstance>()
+        {
+            let text = self.text_of(message);
+            object.props.write().insert(
+                fold_case("Message"),
+                ("Message".to_owned(), Value::from(text)),
+            );
         }
         Ok(())
     }
@@ -999,10 +998,10 @@ impl NetInstance for ClassInstance {
     }
 
     fn to_text(&self, cx: &mut dyn CallContext) -> String {
-        if !self.class_and_methods("ToString").is_empty() {
-            if let Ok(Some(value)) = self.invoke_method("ToString", &[], cx) {
-                return cx.to_text(&value);
-            }
+        if !self.class_and_methods("ToString").is_empty()
+            && let Ok(Some(value)) = self.invoke_method("ToString", &[], cx)
+        {
+            return cx.to_text(&value);
         }
         self.ty.name.clone()
     }

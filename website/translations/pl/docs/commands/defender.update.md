@@ -55,6 +55,7 @@ defender.update [name: value]...
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | Poprzednie sygnatury nie są zachowywane, więc aktualizacji nie można cofnąć. |
+| Systemy operacyjne | `windows` |
 
 ## Przykłady {#examples}
 
@@ -68,6 +69,12 @@ Zaktualizuj z Microsoft Update.
 
 ```nurt example
 defender.update source: microsoft_update
+```
+
+Zaktualizuj z Microsoft Malware Protection Center.
+
+```nurt example
+defender.update source: mmpc
 ```
 
 ## Błędy {#errors}

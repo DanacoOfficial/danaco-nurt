@@ -87,6 +87,7 @@ fn request(script: &str, terminal: TerminalUse) -> SpawnRequest {
             max_cpu: None,
             max_memory: None,
             priority: Priority::Normal,
+            rlimits: Default::default(),
         },
         terminal,
         answers: Vec::new(),

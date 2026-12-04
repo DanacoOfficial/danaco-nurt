@@ -20,7 +20,7 @@ since: 0.1.7
 ## Składnia {#synopsis}
 
 ```text
-defender.scan [kind] [name: value]...
+defender.scan [<kind>] [name: value]...
 ```
 
 ## Opis {#description}
@@ -49,6 +49,7 @@ defender.scan [kind] [name: value]...
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | Skanowanie czyta pliki i może przenieść znalezione zagrożenia do kwarantanny; nie zmienia ustawień, które `undo` mogłoby przywrócić. |
+| Systemy operacyjne | `windows` |
 
 ## Przykłady {#examples}
 
@@ -62,6 +63,12 @@ Przeskanuj jeden katalog.
 
 ```nurt example
 defender.scan custom path: "C:/Users/user/Downloads"
+```
+
+Uruchom pełne skanowanie wszystkich plików i działających programów.
+
+```nurt example
+defender.scan full
 ```
 
 ## Błędy {#errors}

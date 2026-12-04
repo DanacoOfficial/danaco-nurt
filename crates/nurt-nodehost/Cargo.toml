@@ -25,7 +25,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-nurt-interp-host = { path = "../nurt-interp-host" }
+nurt-interp-host = { workspace = true }
 nurt-js = { path = "../nurt-js", version = "0.1.6" }
 nurt-node-bindings = { path = "../nurt-node-bindings", version = "0.1.6" }
 nurt-node-resolve = { path = "../nurt-node-resolve", version = "0.1.6" }

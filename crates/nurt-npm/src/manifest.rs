@@ -101,7 +101,10 @@ impl Manifest {
     ///
     /// The error of the file system.
     pub fn write(&self) -> std::io::Result<()> {
-        std::fs::write(&self.path, to_json(&Value::Object(self.data.clone()), &self.indent))
+        std::fs::write(
+            &self.path,
+            to_json(&Value::Object(self.data.clone()), &self.indent),
+        )
     }
 
     /// A string field.
@@ -153,8 +156,7 @@ impl Manifest {
             .or_insert_with(|| Value::Object(Map::new()));
         if let Value::Object(map) = entry {
             map.insert(name.to_owned(), Value::String(value.to_owned()));
-            let mut sorted: Vec<(String, Value)> =
-                std::mem::take(map).into_iter().collect();
+            let mut sorted: Vec<(String, Value)> = std::mem::take(map).into_iter().collect();
             sorted.sort_by(|a, b| a.0.cmp(&b.0));
             map.extend(sorted);
         }

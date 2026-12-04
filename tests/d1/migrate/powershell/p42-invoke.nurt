@@ -1,14 +1,15 @@
 # Source: p42-invoke.ps1 (powershell)
 # Statements run in order; the first error stops the script.
-# Statements: 4; translated: 0; with assumptions: 0; impossible: 4; errors: 0.
-# Untranslated statements: lines 2, 3, 4, 5; each is described below with its problem.
+# Statements: 4; translated: 0; with assumptions: 1; impossible: 3; errors: 0.
+# Untranslated statements: lines 2, 3, 5; each is described below with its problem.
 
 # P42: call operator, Invoke-Expression and Invoke-Command.
 # untranslated: E_UNCORRECTABLE: & git status
 #   problem: the working directory of the program is not given; write `Start-Process -WorkingDirectory <absolute path>` or give the call parameter base (working_directory)
 # untranslated: E_UNCORRECTABLE: & "C:\Program Files\Git\bin\git.exe" log -5
 #   problem: the working directory of the program is not given; write `Start-Process -WorkingDirectory <absolute path>` or give the call parameter base (working_directory)
-# untranslated: E_UNCORRECTABLE: Invoke-Expression "Get-Date"
-#   problem: evaluation of text as code has no equivalent
+# translated: P26
+# assumption: the text of `Invoke-Expression` is written out, so the program is the translation of that text
+evaluate now()
 # untranslated: E_UNCORRECTABLE: Invoke-Command -ComputerName srv01 -ScriptBlock { Get-Process }
 #   problem: remote execution belongs to the host that sends the program to the other device; write the program itself (remote_execution)

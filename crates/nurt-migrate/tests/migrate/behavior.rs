@@ -698,11 +698,7 @@ fn migration_is_deterministic() {
 #[test]
 fn json_report_has_format_summary_and_items() {
     let mock = MockTranslator::new().program("rm /srv/a", "remove \"/srv/a\"", &["B01"]);
-    let migration = run(
-        "rm /srv/a\nfor ((i = 0; i < 3; i++)); do echo; done\n",
-        BASH,
-        &mock,
-    );
+    let migration = run("rm /srv/a\neval \"$CMD\"\n", BASH, &mock);
     let json: serde_json::Value = match serde_json::from_str(&migration.report.to_json()) {
         Ok(json) => json,
         Err(error) => panic!("invalid JSON: {error}"),
@@ -714,7 +710,7 @@ fn json_report_has_format_summary_and_items() {
         serde_json::json!({"statements": 2, "translated": 1, "assumption": 0, "impossible": 1, "error": 0})
     );
     assert_eq!(json["items"][0]["output"], "remove \"/srv/a\"");
-    assert_eq!(json["items"][1]["reason"], "loop");
+    assert_eq!(json["items"][1]["reason"], "rule");
     assert_eq!(json["items"][1]["code"], "E_UNCORRECTABLE");
     assert!(json["items"][0].get("code").is_none());
     assert_eq!(json["untranslated"], "line 2");

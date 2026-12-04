@@ -120,7 +120,7 @@ impl NumKind {
             NumKind::UInt64 => u64::try_from(n).ok().map(Value::UInt64),
             NumKind::Single => Some(Value::Single(n as f32)),
             NumKind::Double => Some(Value::Double(n as f64)),
-            NumKind::Decimal => Decimal::try_from(n).ok().map(Value::Decimal),
+            NumKind::Decimal => Some(Value::Decimal(Decimal::from(n))),
         }
     }
 }
@@ -239,7 +239,7 @@ fn fail_error(fail: Fail, kind: NumKind, text: &str) -> RuntimeError {
         Fail::Format => format_error(&format!(
             "The input string '{text}' was not in a correct format."
         )),
-        Fail::Overflow => overflow(&kind.full().trim_start_matches("System.").to_owned()),
+        Fail::Overflow => overflow(kind.full().trim_start_matches("System.")),
     }
 }
 
@@ -497,9 +497,7 @@ impl Module for NumModule {
 
     fn instance_members(&self) -> Vec<MemberInfo> {
         let short = self.0.short();
-        let to_string = format!(
-            "string ToString(), string ToString(string format), string ToString(System.IFormatProvider provider), string ToString(string format, System.IFormatProvider provider)"
-        );
+        let to_string = "string ToString(), string ToString(string format), string ToString(System.IFormatProvider provider), string ToString(string format, System.IFormatProvider provider)".to_string();
         let compare = format!("int CompareTo({short} value), int CompareTo(System.Object value)");
         let equals = format!("bool Equals({short} obj), bool Equals(System.Object obj)");
         defs(
@@ -682,7 +680,7 @@ impl Module for CharModule {
         cx: &mut dyn CallContext,
     ) -> MemberResult {
         let predicate: Option<fn(char) -> bool> = match name {
-            "isdigit" => Some(|c| c.is_numeric() && c.to_digit(10).is_some() || c.is_ascii_digit()),
+            "isdigit" => Some(|c| c.is_numeric() && c.is_ascii_digit() || c.is_ascii_digit()),
             "isletter" => Some(char::is_alphabetic),
             "isletterordigit" => Some(char::is_alphanumeric),
             "isupper" => Some(char::is_uppercase),
@@ -915,7 +913,7 @@ impl Module for BigModule {
         cx: &mut dyn CallContext,
     ) -> MemberResult {
         match (name, args.len()) {
-            ("parse", 1 | 2 | 3) => {
+            ("parse", 1..=3) => {
                 let text = text_arg(cx, &args[0]);
                 match text.trim().parse::<BigInt>() {
                     Ok(b) => Ok(Some(big_value(b))),
@@ -924,7 +922,7 @@ impl Module for BigModule {
                     ))),
                 }
             }
-            ("tryparse", 2 | 3 | 4) => {
+            ("tryparse", 2..=4) => {
                 let text = text_arg(cx, &args[0]);
                 let last = args.len() - 1;
                 match text.trim().parse::<BigInt>() {

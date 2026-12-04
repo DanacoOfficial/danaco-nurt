@@ -1048,10 +1048,10 @@ pub(crate) fn plan_modify(wmi: &mut dyn Wmi, request: &ModifyRequest) -> Result<
     let processors_before = number_of(&found.processor, "VirtualQuantity").unwrap_or(0);
     let memory = request
         .memory_mb
-        .filter(|mb| u64::try_from(memory_before).map_or(true, |before| before != *mb));
+        .filter(|mb| u64::try_from(memory_before) != Ok(*mb));
     let processors = request
         .processors
-        .filter(|count| u64::try_from(processors_before).map_or(true, |before| before != *count));
+        .filter(|count| u64::try_from(processors_before) != Ok(*count));
     let renamed = request
         .new_name
         .clone()
@@ -1851,6 +1851,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "the fake is filled in steps"
+    )]
     fn a_machine_is_defined_with_its_memory_and_processors() {
         let mut wmi = Fake::default();
         wmi.outputs = vec![(

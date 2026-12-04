@@ -89,10 +89,10 @@ fn sort(args: &Args) -> Result<Value> {
     let Some(mut items) = items("sort", args)? else {
         return Ok(Value::Null);
     };
-    if let Some(first) = items.first() {
-        if let Some(odd) = items.iter().find(|item| !comparable(first, item)) {
-            return Err(type_error(&context("sort"), &[first.type_name()], odd));
-        }
+    if let Some(first) = items.first()
+        && let Some(odd) = items.iter().find(|item| !comparable(first, item))
+    {
+        return Err(type_error(&context("sort"), &[first.type_name()], odd));
     }
     items.sort_by(compare);
     if descending {

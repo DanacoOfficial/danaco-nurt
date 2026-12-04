@@ -252,7 +252,7 @@ pub(crate) fn group_thousands(digits: &str) -> String {
     let mut text = String::with_capacity(digits.len() + digits.len() / 3);
     let length = digits.len();
     for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (length - index) % 3 == 0 {
+        if index > 0 && (length - index).is_multiple_of(3) {
             text.push(',');
         }
         text.push(digit);
@@ -661,33 +661,35 @@ fn format_custom_number(spec: &str, number: Num) -> Result<String, String> {
         }
     }
     if section.has_point {
-        let mut fraction_text = String::new();
+        // Pieces of the fraction: a digit, and whether it must be shown, or
+        // a literal, which is always shown (`0.0%` keeps its `%`).
+        let mut pieces: Vec<(char, Option<bool>)> = Vec::new();
         let mut fraction_digits = rounded.frac.chars();
         let mut index = 0;
-        let mut output_digits = 0usize;
-        let mut kept_len = 0usize;
-        let mut kept_digits = 0usize;
         while index < section.fraction.len() {
             let c = section.fraction[index];
             if c == '\u{1}' && index + 1 < section.fraction.len() {
-                fraction_text.push(section.fraction[index + 1]);
+                pieces.push((section.fraction[index + 1], None));
                 index += 2;
                 continue;
             }
             let digit = fraction_digits.next().unwrap_or('0');
-            fraction_text.push(digit);
-            if c == '0' || digit != '0' {
-                kept_len = fraction_text.len();
-                kept_digits = output_digits + 1;
-            }
-            output_digits += 1;
+            pieces.push((digit, Some(c == '0' || digit != '0')));
             index += 1;
         }
-        fraction_text.truncate(kept_len);
-        if kept_digits > 0 {
+        let last_kept = pieces.iter().rposition(|(_, kept)| *kept == Some(true));
+        if last_kept.is_some() {
             text.push('.');
         }
-        text.push_str(&fraction_text);
+        for (position, (c, kept)) in pieces.iter().enumerate() {
+            let shown = match kept {
+                None => true,
+                Some(_) => last_kept.is_some_and(|last| position <= last),
+            };
+            if shown {
+                text.push(*c);
+            }
+        }
     }
     Ok(text)
 }
@@ -904,7 +906,7 @@ pub(crate) fn format_datetime(
                 index += run;
             }
             'h' => {
-                let hour = if civil.hour % 12 == 0 {
+                let hour = if civil.hour.is_multiple_of(12) {
                     12
                 } else {
                     civil.hour % 12
@@ -1079,7 +1081,7 @@ pub(crate) fn format_timespan(spec: &str, ticks: i64) -> Result<String, String> 
     match spec {
         "" | "c" | "t" | "T" => Ok(timespan_text(ticks)),
         "g" => {
-            let mut text = format!("{sign}");
+            let mut text = sign.to_string();
             if days > 0 {
                 text.push_str(&format!("{days}:"));
             }
@@ -1214,7 +1216,7 @@ mod tests {
     #[test]
     fn custom_number_formats() {
         let f = |spec: &str, v: f64| format_number(spec, Num::Float(v, false)).unwrap_or_default();
-        assert_eq!(f("0.00", 3.14159), "3.14");
+        assert_eq!(f("0.00", 2.34567), "2.35");
         assert_eq!(f("#,##0", 1234567.0), "1,234,567");
         assert_eq!(f("00000", 42.0), "00042");
         assert_eq!(f("#.##", 2.5), "2.5");

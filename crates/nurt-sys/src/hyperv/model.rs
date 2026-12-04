@@ -21,6 +21,10 @@
 use nurt_contracts::error::{Error, ErrorCode, Result};
 
 /// Namespace of the provider, written with `/` separators.
+#[allow(
+    dead_code,
+    reason = "kept for the platform backends and the next stages of this module"
+)]
 pub(crate) const NAMESPACE: &str = "root/virtualization/v2";
 
 /// Class of a machine (and of the host, which has another `Caption`).
@@ -127,6 +131,10 @@ impl VmState {
 
     /// The state that a word names.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn parse(word: &str) -> Option<Self> {
         [Self::Running, Self::Off, Self::Paused, Self::Saved]
             .into_iter()

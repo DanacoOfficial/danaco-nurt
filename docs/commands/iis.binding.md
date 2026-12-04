@@ -40,9 +40,9 @@ The change is a change of the target `iis:binding:<site>/<protocol>/<address:por
 | `action` | `enum(add\|remove)` | required | Add the binding or remove it. |
 | `site` | `text` | required | Name of the site. |
 | `protocol` | `enum(http\|https)` | `http` | Protocol of the binding. |
-| `address` | `text` | `*` | IP address of the binding; `*` is every address. |
+| `address` | `text` | `"*"` | IP address of the binding; `*` is every address. |
 | `port` | `int` | none | Port of the binding; 80 for http and 443 for https when omitted. |
-| `host` | `text` | empty | Host name of the binding; every name when empty. |
+| `host` | `text` | `""` | Host name of the binding; every name when empty. |
 | `config` | `text` | none | Absolute path of the configuration file; C:/Windows/System32/inetsrv/config/applicationHost.config when omitted, which needs Windows. |
 
 ## Input and output

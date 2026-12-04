@@ -24,7 +24,7 @@
 //! | 7 | `where`, `find`, `findstr`, `sort`, `more`, `timeout`, `choice`, `clip` run inside the process | `native` |
 //!
 //! The environment of the interpreter and its dynamic variables are in
-//! [`env`], the limits of `cmd.exe` in [`limits`] and the decoding of the
+//! [`env`](mod@env), the limits of `cmd.exe` in [`limits`] and the decoding of the
 //! code pages of the console in [`encoding`]. The [`interp::Interpreter`]
 //! runs batch files and command lines, and [`launch::ProcessLauncher`] lets
 //! it start programs.

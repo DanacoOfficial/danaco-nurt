@@ -484,10 +484,10 @@ fn convert_number(
             _ => culture = culture_arg(cx, second)?,
         }
     }
-    if let Some(r) = radix {
-        if !matches!(r, 2 | 8 | 10 | 16) {
-            return Err(RuntimeError::argument("Invalid Base."));
-        }
+    if let Some(r) = radix
+        && !matches!(r, 2 | 8 | 10 | 16)
+    {
+        return Err(RuntimeError::argument("Invalid Base."));
     }
     let zero = || kind.wrap(0).unwrap_or(Value::Int32(0));
     match value {
@@ -696,10 +696,7 @@ impl Module for ConvertModule {
                     (&bytes[..], &args[1..])
                 };
                 let mut text = base64::engine::general_purpose::STANDARD.encode(slice);
-                let line_breaks = rest
-                    .first()
-                    .and_then(|v| plain_i128(v))
-                    .is_some_and(|n| n == 1);
+                let line_breaks = rest.first().and_then(plain_i128).is_some_and(|n| n == 1);
                 if line_breaks {
                     let mut wrapped = String::new();
                     for (i, ch) in text.chars().enumerate() {
@@ -736,7 +733,7 @@ impl Module for ConvertModule {
             }
             ("fromhexstring", 1) => {
                 let text = text_arg(cx, &args[0]);
-                if text.len() % 2 != 0 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+                if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
                     return Err(format_error(
                         "The input is not a valid hex string as its length is not a multiple of 2 or it contains an invalid character.",
                     ));

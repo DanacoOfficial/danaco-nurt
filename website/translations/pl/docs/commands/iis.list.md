@@ -56,6 +56,7 @@ Plik to `C:/Windows/System32/inetsrv/config/applicationHost.config`; `config` ws
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
+| External use | `system_program`: `appcmd`; Konfiguracja jest odczytywana z pliku; appcmd.exe jest uruchamiany tylko do odczytu stanu witryny albo puli, gdy state ma wartość true. |
 
 ## Przykłady {#examples}
 

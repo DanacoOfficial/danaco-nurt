@@ -50,6 +50,10 @@
 //! reads the source and decides between CommonJS and an ES module.
 
 #![deny(missing_docs)]
+#![allow(
+    clippy::result_large_err,
+    reason = "a resolution error carries the code, the message and the paths that Node reports"
+)]
 
 pub mod builtins;
 pub mod cjs;

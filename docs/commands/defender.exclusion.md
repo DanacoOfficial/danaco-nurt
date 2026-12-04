@@ -50,6 +50,7 @@ defender.exclusion <value> [name: value]...
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` makes the opposite change: it removes an added exclusion and adds a removed one. |
+| Operating systems | `windows` |
 
 ## Examples
 

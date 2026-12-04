@@ -285,7 +285,8 @@ impl<'a> Parser<'a> {
         };
         self.skip_newlines();
         let next = self.peek(Mode::Statement);
-        let statement = match next.kind {
+
+        match next.kind {
             TokenKind::While => self.parse_while(Some(label)),
             TokenKind::Do => self.parse_do(Some(label)),
             TokenKind::For => self.parse_for(Some(label)),
@@ -295,8 +296,7 @@ impl<'a> Parser<'a> {
                 Some(statement) => statement,
                 None => self.error_statement(next.span.start),
             },
-        };
-        statement
+        }
     }
 
     /// Parses `( pipeline )` after a keyword such as `if` or `while`.
@@ -499,13 +499,13 @@ impl<'a> Parser<'a> {
         let mut parallel = false;
         let throttle_limit: Option<ExpressionAst> = None;
         let option = self.peek(Mode::Command);
-        if option.kind == TokenKind::Parameter {
-            if let TokenValue::Parameter { name, .. } = &option.value {
-                if "parallel".starts_with(&name.to_ascii_lowercase()) && !name.is_empty() {
-                    self.bump(Mode::Command);
-                    parallel = true;
-                }
-            }
+        if option.kind == TokenKind::Parameter
+            && let TokenValue::Parameter { name, .. } = &option.value
+            && "parallel".starts_with(&name.to_ascii_lowercase())
+            && !name.is_empty()
+        {
+            self.bump(Mode::Command);
+            parallel = true;
         }
         self.skip_newlines();
         let open = self.peek(Mode::Expression);
@@ -769,10 +769,10 @@ impl<'a> Parser<'a> {
         let keyword = self.bump(Mode::Statement);
         self.skip_newlines();
         let mut trap_type = None;
-        if self.peek_kind(Mode::Expression) == TokenKind::LBracket {
-            if let Some(AttributeBaseAst::TypeConstraint(constraint)) = self.parse_bracketed() {
-                trap_type = Some(constraint);
-            }
+        if self.peek_kind(Mode::Expression) == TokenKind::LBracket
+            && let Some(AttributeBaseAst::TypeConstraint(constraint)) = self.parse_bracketed()
+        {
+            trap_type = Some(constraint);
         }
         let body = self.parse_block();
         StatementAst::Trap(TrapStatementAst {

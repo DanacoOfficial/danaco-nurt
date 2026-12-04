@@ -68,7 +68,7 @@ fn parse(args: &[String]) -> Result<Parsed, &'static str> {
     let mut needle: Option<String> = None;
     let mut files = Vec::new();
     for argument in args {
-        if argument.starts_with('/') && argument.chars().count() > 1 {
+        if super::is_switch(argument) {
             match argument.to_ascii_uppercase().as_str() {
                 "/?" => return Ok(Parsed::Help),
                 "/V" => options.invert = true,
@@ -212,7 +212,7 @@ pub(crate) fn run(args: &[String], ctx: &NativeContext<'_>, io: &mut NativeIo<'_
 #[cfg(test)]
 #[allow(clippy::unwrap_used, reason = "tests assert on known inputs")]
 mod tests {
-    use super::*;
+
     use crate::native::testing::{Config, Outcome, run, run_in};
 
     fn find(args: &[&str], stdin: &str) -> Outcome {

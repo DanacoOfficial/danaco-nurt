@@ -22,6 +22,9 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 
 use crate::dn::{escape_filter_pattern, escape_filter_value};
 
+/// Builder of a comparison node from an attribute and a value.
+type NodeBuilder = fn(String, Vec<u8>) -> Node;
+
 /// Deepest nesting of a filter that the check accepts.
 pub const MAX_DEPTH: usize = 32;
 
@@ -289,7 +292,7 @@ impl Parser<'_> {
         self.at += 1;
         let segments = self.value()?;
         let allowed = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | ';' | '_');
-        let comparisons: [(char, fn(String, Vec<u8>) -> Node); 3] = [
+        let comparisons: [(char, NodeBuilder); 3] = [
             ('~', Node::Approximate),
             ('>', Node::GreaterOrEqual),
             ('<', Node::LessOrEqual),

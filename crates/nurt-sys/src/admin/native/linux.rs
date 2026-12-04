@@ -98,6 +98,9 @@ impl NativeAdmin for SystemNative {
                 self.bus.dns_domains(interface_number(interface)?, search)
             }
             NativeOp::TimezoneSet(zone) => self.bus.set_timezone(zone),
+            NativeOp::PasswordSet { .. } => Err(NativeError::unavailable(
+                "setting a password needs the program chpasswd",
+            )),
             NativeOp::NtpSet(on) => self.bus.set_ntp(*on),
             NativeOp::ClockSet(instant) => clocksys::set(instant),
         }

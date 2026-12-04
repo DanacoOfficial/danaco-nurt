@@ -219,9 +219,17 @@ fn target_tokens(length: Length, default: u32) -> u32 {
 /// One increment of detail of the core layer.
 #[derive(Debug, Clone, Copy)]
 enum Step {
-    Line { block: usize, line: usize },
-    Groups(u8),
-    Param { command: usize, index: usize },
+    Line {
+        block: usize,
+        line: usize,
+    },
+    /// The list of the groups: 1 gives the names, `1 + n` the summaries of
+    /// the first `n` groups with the names of the others.
+    Groups(usize),
+    Param {
+        command: usize,
+        index: usize,
+    },
     Summary(usize),
 }
 
@@ -244,7 +252,7 @@ struct CoreModel<'a> {
 
 struct Selection {
     lines: Vec<Vec<bool>>,
-    groups: u8,
+    groups: usize,
     params: Vec<usize>,
     summaries: Vec<bool>,
 }
@@ -346,7 +354,7 @@ impl<'a> CoreModel<'a> {
             steps.extend(self.param_round(round));
         }
         steps.extend(self.lines_of_priority(4));
-        steps.push(Step::Groups(2));
+        steps.extend((1..=self.groups.len()).map(|described| Step::Groups(1 + described)));
         steps.extend((0..self.commands.len()).map(Step::Summary));
         for round in PARAM_ROUNDS_BEFORE_DETAIL..self.max_rounds() {
             steps.extend(self.param_round(round));
@@ -430,15 +438,21 @@ impl<'a> CoreModel<'a> {
             return None;
         }
         let mut lines = vec![text::GROUPS_LEAD.text(self.language).to_owned()];
-        if selection.groups == 1 {
-            let names: Vec<&str> = self.groups.iter().map(|(name, _)| *name).collect();
+        let described = selection.groups - 1;
+        lines.extend(
+            self.groups
+                .iter()
+                .take(described)
+                .map(|(name, summary)| format!("{name} — {summary}")),
+        );
+        let names: Vec<&str> = self
+            .groups
+            .iter()
+            .skip(described)
+            .map(|(name, _)| *name)
+            .collect();
+        if !names.is_empty() {
             lines.push(names.join(" "));
-        } else {
-            lines.extend(
-                self.groups
-                    .iter()
-                    .map(|(name, summary)| format!("{name} — {summary}")),
-            );
         }
         Some(lines.join("\n"))
     }
@@ -707,6 +721,11 @@ const GROUP_EXAMPLES: &[(&str, &str)] = &[
         "verify",
         r#"test.run "/srv/app" filter: "parser" |> filter status == "failed""#,
     ),
+    ("directory", r#"directory.find "alice" kind: user"#),
+    ("defender", "defender.status"),
+    ("hyperv", r#"vm.list "web*""#),
+    ("iis", "iis.list kind: pool"),
+    ("remote", r#"remote.run "web01" "disks" user: "deploy""#),
 ];
 
 /// Example programs of a group, in the order of the table.

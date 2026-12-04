@@ -106,6 +106,10 @@ impl CimQuery {
     ///
     /// `E_INVALID_VALUE` when a class or a namespace segment is not an
     /// identifier, or when the path has a control character or a brace.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn associated(
         source: &str,
         association: &str,

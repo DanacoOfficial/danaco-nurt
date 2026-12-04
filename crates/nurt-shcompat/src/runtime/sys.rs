@@ -343,10 +343,10 @@ pub(crate) fn isatty(fd: RawFd) -> bool {
 }
 
 extern "C" fn record_signal(signal: libc::c_int) {
-    if let Ok(index) = usize::try_from(signal) {
-        if let Some(slot) = PENDING.get(index) {
-            slot.store(true, Ordering::SeqCst);
-        }
+    if let Ok(index) = usize::try_from(signal)
+        && let Some(slot) = PENDING.get(index)
+    {
+        slot.store(true, Ordering::SeqCst);
     }
 }
 
@@ -371,10 +371,10 @@ pub(crate) fn set_signal(signal: i32, disposition: Disposition) -> io::Result<()
 pub(crate) fn take_pending() -> Vec<i32> {
     let mut signals = Vec::new();
     for (index, slot) in PENDING.iter().enumerate() {
-        if slot.swap(false, Ordering::SeqCst) {
-            if let Ok(number) = i32::try_from(index) {
-                signals.push(number);
-            }
+        if slot.swap(false, Ordering::SeqCst)
+            && let Ok(number) = i32::try_from(index)
+        {
+            signals.push(number);
         }
     }
     signals
@@ -500,8 +500,8 @@ pub(crate) fn access(path: &str, mode: i32) -> bool {
 /// Sets the file mode creation mask and returns the previous one.
 pub(crate) fn umask(mask: u32) -> u32 {
     // SAFETY: `umask` takes a plain number and cannot fail.
-    let previous = unsafe { libc::umask(mask as libc::mode_t) };
-    u32::from(previous)
+
+    unsafe { libc::umask(mask as libc::mode_t) }
 }
 
 /// Returns the file mode creation mask.
@@ -524,7 +524,7 @@ fn limit_value(value: libc::rlim_t) -> Option<u64> {
     if value == libc::RLIM_INFINITY {
         None
     } else {
-        Some(u64::from(value))
+        Some(value)
     }
 }
 

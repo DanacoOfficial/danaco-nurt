@@ -30,7 +30,11 @@ use crate::dialect::Dialect;
 use crate::error::ParseError;
 
 /// Deepest nesting of compound commands and substitutions that is accepted.
-const MAX_DEPTH: usize = 256;
+///
+/// A command substitution counts twice, as a list and as a command, and
+/// every level of it takes several frames of the recursive parser; the bound
+/// keeps a hostile text inside the 2 MiB stack of a worker thread.
+const MAX_DEPTH: usize = 128;
 
 /// Reserved words that end a list and are not commands.
 const LIST_ENDERS: [&str; 7] = ["then", "else", "elif", "fi", "do", "done", "esac"];
@@ -136,10 +140,10 @@ impl Parser {
             return Ok(None);
         }
         let items = self.parse_items(&[], true)?;
-        if let Some(c) = self.peek() {
-            if c == ')' || self.starts_with(";;") || self.starts_with(";&") {
-                return Err(self.token_err());
-            }
+        if let Some(c) = self.peek()
+            && (c == ')' || self.starts_with(";;") || self.starts_with(";&"))
+        {
+            return Err(self.token_err());
         }
         Ok(Some(items))
     }
@@ -241,10 +245,10 @@ impl Parser {
                 return operator.to_owned();
             }
         }
-        if let Some(c) = self.peek() {
-            if matches!(c, ';' | '&' | '|' | '(' | ')' | '<' | '>') {
-                return c.to_string();
-            }
+        if let Some(c) = self.peek()
+            && matches!(c, ';' | '&' | '|' | '(' | ')' | '<' | '>')
+        {
+            return c.to_string();
         }
         let mut text = String::new();
         let mut i = self.pos;

@@ -365,10 +365,10 @@ fn query_processes(
 fn process_ids(cx: &mut dyn CmdletContext, args: &Args) -> Result<Vec<i64>, RuntimeError> {
     let mut ids: Vec<i64> = args.items("Id").iter().filter_map(num_i64).collect();
     for item in args.items("InputObject") {
-        if let Some(value) = get_member(cx, &item, "Id")? {
-            if let Some(id) = num_i64(&value) {
-                ids.push(id);
-            }
+        if let Some(value) = get_member(cx, &item, "Id")?
+            && let Some(id) = num_i64(&value)
+        {
+            ids.push(id);
         }
     }
     Ok(ids)
@@ -411,15 +411,15 @@ fn wait_process_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -
         if alive.is_empty() || cx.stopping() {
             return Ok(());
         }
-        if let Some(seconds) = limit {
-            if waited_ms >= seconds * 1000 {
-                return Err(RuntimeError::new(
-                    "System.TimeoutException",
-                    "The timeout expired before the processes exited.",
-                )
-                .with_id("ProcessNotTerminated,Microsoft.PowerShell.Commands.WaitProcessCommand")
-                .with_category(ErrorCategory::OperationTimeout));
-            }
+        if let Some(seconds) = limit
+            && waited_ms >= seconds * 1000
+        {
+            return Err(RuntimeError::new(
+                "System.TimeoutException",
+                "The timeout expired before the processes exited.",
+            )
+            .with_id("ProcessNotTerminated,Microsoft.PowerShell.Commands.WaitProcessCommand")
+            .with_category(ErrorCategory::OperationTimeout));
         }
         std::thread::sleep(std::time::Duration::from_millis(250));
         waited_ms += 250;

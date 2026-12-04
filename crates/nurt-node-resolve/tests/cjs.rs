@@ -20,7 +20,8 @@
 #![allow(
     clippy::expect_used,
     clippy::panic,
-    reason = "tests report a failure by panicking"
+    clippy::result_large_err,
+    reason = "tests report a failure by panicking and return the error of the resolver"
 )]
 
 mod common;
@@ -459,7 +460,7 @@ fn global_paths_list_node_path_the_home_folders_and_the_prefix() {
         |_| {},
         |options| {
             options.node_path = vec!["/shared".to_string(), "relative".to_string()];
-            options.home_dir = Some("/home/dev".to_string());
+            options.home_dir = Some("/home/user".to_string());
             options.exec_path = Some("/opt/node/bin/node".to_string());
         },
     );
@@ -468,8 +469,8 @@ fn global_paths_list_node_path_the_home_folders_and_the_prefix() {
         [
             "/shared",
             "/app/relative",
-            "/home/dev/.node_modules",
-            "/home/dev/.node_libraries",
+            "/home/user/.node_modules",
+            "/home/user/.node_libraries",
             "/opt/node/lib/node",
         ]
     );
@@ -483,7 +484,7 @@ fn global_paths_are_empty_without_sources_and_when_disabled() {
         |_| {},
         |options| {
             options.node_path = vec!["/shared".to_string()];
-            options.home_dir = Some("/home/dev".to_string());
+            options.home_dir = Some("/home/user".to_string());
             options.no_global_search_paths = true;
         },
     );
@@ -496,7 +497,7 @@ fn global_paths_of_windows_use_the_prefix_of_the_executable_directory() {
         |_| {},
         |options| {
             options.node_path = vec!["D:\\shared".to_string()];
-            options.home_dir = Some("C:\\Users\\dev".to_string());
+            options.home_dir = Some("C:\\Users\\user".to_string());
             options.exec_path = Some("C:\\node\\node.exe".to_string());
         },
     );
@@ -504,8 +505,8 @@ fn global_paths_of_windows_use_the_prefix_of_the_executable_directory() {
         resolver.global_paths(),
         [
             "D:\\shared",
-            "C:\\Users\\dev\\.node_modules",
-            "C:\\Users\\dev\\.node_libraries",
+            "C:\\Users\\user\\.node_modules",
+            "C:\\Users\\user\\.node_libraries",
             "C:\\node\\lib\\node",
         ]
     );
@@ -514,19 +515,19 @@ fn global_paths_of_windows_use_the_prefix_of_the_executable_directory() {
 #[test]
 fn the_environment_supplies_node_path_and_the_home_directory() {
     let posix = ResolveOptions::new(PathStyle::POSIX, "/app").with_environment(|key| match key {
-        "HOME" => Some("/home/dev".to_string()),
+        "HOME" => Some("/home/user".to_string()),
         "NODE_PATH" => Some("/a:/b".to_string()),
         _ => None,
     });
-    assert_eq!(posix.home_dir.as_deref(), Some("/home/dev"));
+    assert_eq!(posix.home_dir.as_deref(), Some("/home/user"));
     assert_eq!(posix.node_path, ["/a", "/b"]);
     let windows =
         ResolveOptions::new(PathStyle::WINDOWS, "C:\\app").with_environment(|key| match key {
-            "USERPROFILE" => Some("C:\\Users\\dev".to_string()),
+            "USERPROFILE" => Some("C:\\Users\\user".to_string()),
             "NODE_PATH" => Some("C:\\a;C:\\b".to_string()),
             _ => None,
         });
-    assert_eq!(windows.home_dir.as_deref(), Some("C:\\Users\\dev"));
+    assert_eq!(windows.home_dir.as_deref(), Some("C:\\Users\\user"));
     assert_eq!(windows.node_path, ["C:\\a", "C:\\b"]);
     let empty = ResolveOptions::new(PathStyle::POSIX, "/app").with_environment(|key| match key {
         "HOME" => Some(String::new()),
@@ -541,13 +542,13 @@ fn a_bare_request_is_searched_in_node_path_and_the_home_folders() {
     let resolver = build_resolver_with(
         |fs| {
             fs.add_file("/shared/from_node_path/index.js", "");
-            fs.add_file("/home/dev/.node_modules/from_home/index.js", "");
-            fs.add_file("/home/dev/.node_libraries/from_libraries/index.js", "");
+            fs.add_file("/home/user/.node_modules/from_home/index.js", "");
+            fs.add_file("/home/user/.node_libraries/from_libraries/index.js", "");
             fs.add_file("/opt/node/lib/node/from_prefix/index.js", "");
         },
         |options| {
             options.node_path = vec!["/shared".to_string()];
-            options.home_dir = Some("/home/dev".to_string());
+            options.home_dir = Some("/home/user".to_string());
             options.exec_path = Some("/opt/node/bin/node".to_string());
         },
     );
@@ -557,11 +558,11 @@ fn a_bare_request_is_searched_in_node_path_and_the_home_folders() {
     );
     assert_eq!(
         file_of(&resolver, "from_home"),
-        "/home/dev/.node_modules/from_home/index.js"
+        "/home/user/.node_modules/from_home/index.js"
     );
     assert_eq!(
         file_of(&resolver, "from_libraries"),
-        "/home/dev/.node_libraries/from_libraries/index.js"
+        "/home/user/.node_libraries/from_libraries/index.js"
     );
     assert_eq!(
         file_of(&resolver, "from_prefix"),

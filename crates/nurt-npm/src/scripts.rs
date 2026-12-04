@@ -71,9 +71,7 @@ impl ScriptContext {
 /// Creates the folder of links to the running executable; `None` when the
 /// links cannot be made.
 fn make_shims(cache: &Path, executable: &Path) -> Option<PathBuf> {
-    let folder = cache
-        .join("shims")
-        .join(env!("CARGO_PKG_VERSION"));
+    let folder = cache.join("shims").join(env!("CARGO_PKG_VERSION"));
     std::fs::create_dir_all(&folder).ok()?;
     for name in ["node", "npm", "npx", "sh"] {
         #[cfg(unix)]
@@ -107,10 +105,12 @@ fn make_shims(cache: &Path, executable: &Path) -> Option<PathBuf> {
 #[must_use]
 pub fn script_path(context: &ScriptContext, directory: &Path) -> OsString {
     let mut parts: Vec<PathBuf> = context.extra_path.clone();
-    parts.extend(directory
-        .ancestors()
-        .map(|folder| folder.join("node_modules").join(".bin"))
-        .filter(|folder| folder.is_dir()));
+    parts.extend(
+        directory
+            .ancestors()
+            .map(|folder| folder.join("node_modules").join(".bin"))
+            .filter(|folder| folder.is_dir()),
+    );
     if let Some(current) = std::env::var_os("PATH") {
         parts.extend(std::env::split_paths(&current));
     }
@@ -316,7 +316,10 @@ mod tests {
             silent: true,
             extra_path: Vec::new(),
         };
-        assert_eq!(run_with_hooks(&context, &package, "show", &[], false).unwrap(), 0);
+        assert_eq!(
+            run_with_hooks(&context, &package, "show", &[], false).unwrap(),
+            0
+        );
         let out = std::fs::read_to_string(directory.path().join("out.txt")).unwrap();
         assert_eq!(out.trim(), "show 2.0.0");
         assert_eq!(run_event(&context, &package, "missing", &[]).unwrap(), 0);

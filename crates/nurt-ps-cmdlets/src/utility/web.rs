@@ -232,7 +232,7 @@ fn body_of(
         }
         Value::String(text) => Ok(Some(text.to_string())),
         Value::Object(_) | Value::Array(_) => {
-            let json = to_json_text(cx, &[body.clone()], 2, true, false)?;
+            let json = to_json_text(cx, std::slice::from_ref(&body), 2, true, false)?;
             Ok(Some(json))
         }
         other => Ok(Some(cx.to_text(other))),
@@ -286,11 +286,11 @@ fn prepare(cx: &mut dyn CmdletContext, args: &Args) -> Result<Prepared, RuntimeE
             }
         }
         _ => {
-            if let Some(credential) = args.value("Credential") {
-                if let Some((user, password)) = credential_parts(cx, &credential)? {
-                    let encoded = base64_encode(format!("{user}:{password}").as_bytes());
-                    set_header(&mut headers, "Authorization", format!("Basic {encoded}"));
-                }
+            if let Some(credential) = args.value("Credential")
+                && let Some((user, password)) = credential_parts(cx, &credential)?
+            {
+                let encoded = base64_encode(format!("{user}:{password}").as_bytes());
+                set_header(&mut headers, "Authorization", format!("Basic {encoded}"));
             }
         }
     }
@@ -553,13 +553,12 @@ fn parse_xml_value(cx: &mut dyn CmdletContext, text: &str) -> Value {
     };
     match ty.construct(&[], cx) {
         Ok(document) => {
-            if let Value::Instance(instance) = &document {
-                if instance
+            if let Value::Instance(instance) = &document
+                && instance
                     .invoke_method("LoadXml", &[Value::from(text)], cx)
                     .is_ok()
-                {
-                    return document;
-                }
+            {
+                return document;
             }
             Value::from(text)
         }

@@ -65,11 +65,11 @@ nurt-bind = { workspace = true, optional = true }
 nurt-catalog = { workspace = true, optional = true }
 nurt-help = { workspace = true, optional = true }
 nurt-interp-host = { workspace = true }
-nurt-shcompat = { path = "../nurt-shcompat", optional = true }
-nurt-cmd = { path = "../nurt-cmd", optional = true }
-nurt-ps = { path = "../nurt-ps", optional = true }
-nurt-nodehost = { path = "../nurt-nodehost", optional = true }
-nurt-npm = { path = "../nurt-npm", optional = true }
+nurt-shcompat = { workspace = true, optional = true }
+nurt-cmd = { workspace = true, optional = true }
+nurt-ps = { workspace = true, optional = true }
+nurt-nodehost = { workspace = true, optional = true }
+nurt-npm = { workspace = true, optional = true }
 nurt-ext = { workspace = true }
 nurt-tooldef = { workspace = true }
 ciborium = { workspace = true }

@@ -74,13 +74,11 @@ fn event_type(kind: &EventKind) -> Option<&'static str> {
 /// The name that `fs.watch` reports for a changed path: relative to the
 /// watched directory, or the name of the watched file.
 fn reported_name(root: &Path, root_is_dir: bool, changed: &Path) -> Vec<u8> {
-    if root_is_dir {
-        if let Ok(relative) = changed.strip_prefix(root) {
-            if !relative.as_os_str().is_empty() {
+    if root_is_dir
+        && let Ok(relative) = changed.strip_prefix(root)
+            && !relative.as_os_str().is_empty() {
                 return path_bytes(relative);
             }
-        }
-    }
     match changed.file_name().or_else(|| root.file_name()) {
         Some(name) => path_bytes(Path::new(name)),
         None => Vec::new(),
@@ -153,6 +151,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
             Err(error) => return Ok(scope.number(f64::from(uv::from_io_error(&error)))),
         };
         let target = scope.persist(call.this, 1)?;
+        let target_id = target.id();
         let remote = core.remote();
         let root: PathBuf = path.clone();
         let sink = move |result: notify::Result<notify::Event>| match result {
@@ -163,14 +162,14 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
                 for changed in event.paths {
                     let name = reported_name(&root, root_is_dir, &changed);
                     remote.post(Box::new(move |scope: &mut dyn Scope| {
-                        deliver_change(scope, target, 0, Some(kind), name, encoding)
+                        deliver_change(scope, nurt_js::Persistent::from_raw(target_id), 0, Some(kind), name, encoding)
                     }));
                 }
             }
             Err(error) => {
                 let status = watch_errno(&error);
                 remote.post(Box::new(move |scope: &mut dyn Scope| {
-                    deliver_change(scope, target, status, None, Vec::new(), encoding)
+                    deliver_change(scope, nurt_js::Persistent::from_raw(target_id), status, None, Vec::new(), encoding)
                 }));
             }
         };

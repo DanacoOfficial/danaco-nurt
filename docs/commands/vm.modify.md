@@ -55,6 +55,7 @@ The change is a change of the target `vm:<GUID>` from the settings before to the
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` writes the previous name, memory and number of processors. |
+| Operating systems | `windows` |
 
 ## Examples
 
@@ -68,6 +69,12 @@ Rename a machine.
 
 ```nurt example
 vm.modify "web01" new_name: "web01-old"
+```
+
+Set the processors of a machine to two.
+
+```nurt example
+vm.modify "web01" processors: 2
 ```
 
 ## Errors

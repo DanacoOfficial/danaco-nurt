@@ -99,7 +99,7 @@ fn number_custom_formats() {
     assert_eq!(fmt(&double(1234.5), "0.00"), "1234.50");
     assert_eq!(fmt(&double(1_234_567.891), "#,##0"), "1,234,568");
     assert_eq!(fmt(&double(0.5), "0%"), "50%");
-    assert_eq!(fmt(&double(3.14159), "0.##"), "3.14");
+    assert_eq!(fmt(&double(2.34567), "0.##"), "2.35");
     assert_eq!(fmt(&double(2.0), "0.##"), "2");
     assert_eq!(fmt(&int(42, 32), "00000"), "00042");
     assert_eq!(fmt(&double(1234.5), "#,##0.00"), "1,234.50");
@@ -137,10 +137,7 @@ fn number_parsing() {
         parse_number("1e3", &EN_US, &exp).and_then(|p| p.to_f64()),
         Some(1000.0)
     );
-    assert_eq!(
-        parse_number("12,5", &INVARIANT, &Style::from_flags(7 | 32)).is_none(),
-        true
-    );
+    assert!(parse_number("12,5", &INVARIANT, &Style::from_flags(7 | 32)).is_none());
     assert_eq!(
         parse_number("2.50", &EN_US, &Style::number()).and_then(|p| p.to_decimal()),
         Some(Decimal::new(250, 2))

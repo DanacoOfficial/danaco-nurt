@@ -19,7 +19,7 @@
 //!
 //! * a **source text** module (`new ModuleWrap(url, context, source, lineOffset,
 //!   columnOffset, idSymbol)`): the constructor checks the syntax, `getModuleRequests()`
-//!   lists the static requests that [`esm_scan`](crate::esm_scan) finds,
+//!   lists the static requests that [`esm_scan`] finds,
 //!   `link(modules)` records which URL answers each request, and `evaluate()`
 //!   runs the source with the engine. While the engine links the module, its
 //!   module host asks the registry for the URL of every request
@@ -372,11 +372,10 @@ fn set_import_meta_resolve(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
 
 fn throw_if_promise_rejected(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let promise = call.arg(scope, 0);
-    if scope.promise_state(promise) == Some(PromiseState::Rejected) {
-        if let Some(reason) = scope.promise_result(promise) {
+    if scope.promise_state(promise) == Some(PromiseState::Rejected)
+        && let Some(reason) = scope.promise_result(promise) {
             return Err(Thrown::Value(reason));
         }
-    }
     Ok(scope.undefined())
 }
 
@@ -590,11 +589,10 @@ fn namespace_of(scope: &mut dyn Scope, record: &WrapRecord) -> JsResult<Value> {
     if let Some(namespace) = scope.module_namespace(&record.url)? {
         return Ok(namespace);
     }
-    if let WrapSource::Synthetic { exports, .. } = &record.source {
-        if let Some(value) = scope.persistent_get(*exports) {
+    if let WrapSource::Synthetic { exports, .. } = &record.source
+        && let Some(value) = scope.persistent_get(*exports) {
             return Ok(value);
         }
-    }
     Err(Thrown::error_with_code(
         "ERR_MODULE_NOT_INSTANTIATED",
         format!("the module '{}' is not instantiated", record.url),
@@ -661,14 +659,13 @@ fn get_error(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         .evaluation
         .get()
         .and_then(|handle| scope.persistent_get(handle));
-    if let Some(promise) = promise {
-        if scope.promise_state(promise) == Some(PromiseState::Rejected) {
+    if let Some(promise) = promise
+        && scope.promise_state(promise) == Some(PromiseState::Rejected) {
             scope.promise_mark_handled(promise)?;
             if let Some(reason) = scope.promise_result(promise) {
                 return Ok(reason);
             }
         }
-    }
     Ok(scope.undefined())
 }
 

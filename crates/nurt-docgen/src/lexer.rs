@@ -246,7 +246,7 @@ impl Lexer {
             if is_ident_char(c) || (c == '.' && self.peek(1).is_some_and(is_ident_start)) {
                 name.push(c);
                 self.pos += 1;
-            } else {
+            } else if !self.quoted_field(&mut name) {
                 break;
             }
         }
@@ -360,11 +360,44 @@ impl Lexer {
             if is_ident_char(c) || dotted {
                 name.push(c);
                 self.pos += 1;
-            } else {
+            } else if name.is_empty() || !self.quoted_field(&mut name) {
                 break;
             }
         }
         self.push(Kind::Word(name), space);
+        true
+    }
+
+    /// Reads a field name in quotation marks after a dot (`properties."IsActive"`)
+    /// into `name`; false when the text at the position is not one.
+    fn quoted_field(&mut self, name: &mut String) -> bool {
+        if self.peek(0) != Some('.') || self.peek(1) != Some('"') {
+            return false;
+        }
+        let mut offset = 2;
+        let mut field = String::from(".\"");
+        loop {
+            match self.peek(offset) {
+                Some('"') => {
+                    field.push('"');
+                    break;
+                }
+                Some('\\') => {
+                    let Some(next) = self.peek(offset + 1) else {
+                        return false;
+                    };
+                    field.push('\\');
+                    field.push(next);
+                    offset += 2;
+                    continue;
+                }
+                Some(c) if c != '\n' => field.push(c),
+                _ => return false,
+            }
+            offset += 1;
+        }
+        self.pos += offset + 1;
+        name.push_str(&field);
         true
     }
 

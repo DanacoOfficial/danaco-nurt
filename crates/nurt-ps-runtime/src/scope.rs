@@ -110,8 +110,8 @@ impl Interp {
             Some(ScopeQualifier::Global | ScopeQualifier::Script | ScopeQualifier::Local)
             | Some(ScopeQualifier::Private) => {
                 let scope = self.scope_for(qualifier);
-                let found = scope.data.read().vars.get(key).cloned();
-                found
+
+                scope.data.read().vars.get(key).cloned()
             }
             _ => {
                 let top = self.scopes.len() - 1;
@@ -144,10 +144,7 @@ impl Interp {
                     .map(|def| Value::ScriptBlock(def.block)),
                 "variable" => self
                     .find_in_scopes(&fold_case(&path.name), None)
-                    .map(|variable| {
-                        let value = variable.cell.read().clone();
-                        value
-                    }),
+                    .map(|variable| variable.cell.read().clone()),
                 "alias" => self
                     .aliases
                     .get(&fold_case(&path.name))
@@ -155,10 +152,10 @@ impl Interp {
                 _ => None,
             };
         }
-        if path.scope.is_none() {
-            if let Some(special) = self.special_variable(&path.name) {
-                return Some(special);
-            }
+        if path.scope.is_none()
+            && let Some(special) = self.special_variable(&path.name)
+        {
+            return Some(special);
         }
         let variable = self.find_variable(path)?;
         let value = variable.cell.read().clone();
@@ -186,9 +183,14 @@ impl Interp {
             "pid" => Value::Int32(std::process::id() as i32),
             "home" => Value::from(self.home_dir().to_string_lossy().into_owned()),
             "args" => Value::array(self.frame().args.clone()),
+            // Without pipeline input the host may give the script its own
+            // `$input`, such as the lines of the standard input of `pwsh`.
             "input" => match &self.frame().input {
-                Some(items) => Value::array(items.clone()),
-                None => Value::array(Vec::new()),
+                Some(items) if !items.is_empty() => Value::array(items.clone()),
+                _ => self.find_in_scopes(&fold_case("input"), None).map_or_else(
+                    || Value::array(Vec::new()),
+                    |variable| variable.cell.read().clone(),
+                ),
             },
             "psboundparameters" => Value::Hashtable(self.frame().bound.clone()),
             "pscmdlet" => return self.frame().cmdlet.clone(),
@@ -344,10 +346,10 @@ impl Interp {
         };
         let key = fold_case(&path.name);
         let mut data = scope.data.write();
-        if let Some(existing) = data.vars.get(&key) {
-            if existing.options.constant || (existing.options.read_only && !options.force) {
-                return Err(read_only_error(&path.name));
-            }
+        if let Some(existing) = data.vars.get(&key)
+            && (existing.options.constant || (existing.options.read_only && !options.force))
+        {
+            return Err(read_only_error(&path.name));
         }
         let (constraint, validators) = match data.vars.get(&key) {
             Some(existing) => (existing.constraint.clone(), existing.validators.clone()),
@@ -584,8 +586,8 @@ impl Interp {
             | Some(ScopeQualifier::Script)
             | Some(ScopeQualifier::Local) => {
                 let scope = self.scope_for(qualifier);
-                let found = scope.data.read().funcs.get(&key).cloned();
-                found
+
+                scope.data.read().funcs.get(&key).cloned()
             }
             _ => {
                 for scope in self.scopes.iter().rev() {
@@ -705,10 +707,10 @@ impl Interp {
 
 /// Splits `global:name` into the qualifier and the name.
 pub(crate) fn split_function_name(name: &str) -> (Option<ScopeQualifier>, &str) {
-    if let Some((prefix, rest)) = name.split_once(':') {
-        if let Some(qualifier) = ScopeQualifier::from_name(prefix) {
-            return (Some(qualifier), rest);
-        }
+    if let Some((prefix, rest)) = name.split_once(':')
+        && let Some(qualifier) = ScopeQualifier::from_name(prefix)
+    {
+        return (Some(qualifier), rest);
     }
     (None, name)
 }

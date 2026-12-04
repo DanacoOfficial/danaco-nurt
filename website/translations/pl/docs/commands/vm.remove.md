@@ -45,6 +45,7 @@ Maszyna musi być wyłączona; maszyna w innym stanie kończy polecenie błędem
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | Nieodwracalne: definicja maszyny, jej punkty kontrolne i ustawienia przepadają. Podgląd wskazuje maszynę i jej stan; wirtualne dyski twarde nie są usuwane. |
+| Systemy operacyjne | `windows` |
 
 ## Przykłady {#examples}
 
@@ -58,6 +59,12 @@ Zniszczenie definicji maszyny.
 
 ```nurt example
 vm.remove "web02"
+```
+
+Pokaż, która definicja zostałaby usunięta.
+
+```nurt example
+vm.remove "web02" preview: true
 ```
 
 ## Błędy {#errors}

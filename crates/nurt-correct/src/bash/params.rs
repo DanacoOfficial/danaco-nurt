@@ -311,11 +311,7 @@ impl Collector {
                 self.rest = true;
                 return Some((format!("${REST_NAME}"), close + 1));
             }
-            let index = digit
-                .parse::<usize>()
-                .ok()
-                .filter(|n| *n >= 1)?
-                + self.offset;
+            let index = digit.parse::<usize>().ok().filter(|n| *n >= 1)? + self.offset;
             self.raise(index, kind);
             if default.is_some() {
                 self.entry(index).default = default;

@@ -72,7 +72,10 @@ pub(crate) fn executable() -> Option<PathBuf> {
 /// Whether the file name of `path` is `nurt` or the name of an interpreter, in
 /// any case and with or without an extension.
 pub(crate) fn is_nurt_executable(path: &Path) -> bool {
-    let stem = path
+    // A Windows path is read on every system, so both separators count.
+    let text = path.to_string_lossy();
+    let name = text.rsplit(['/', '\\']).next().unwrap_or_default();
+    let stem = Path::new(name)
         .file_stem()
         .map(|stem| stem.to_string_lossy().to_lowercase())
         .unwrap_or_default();

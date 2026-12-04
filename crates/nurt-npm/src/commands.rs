@@ -165,23 +165,39 @@ impl Run {
         for warning in &report.warnings {
             warn(warning);
         }
-        if !frozen && !self.config.flag("no-package-lock") && self.config.get("package-lock") != Some("false") {
+        if !frozen
+            && !self.config.flag("no-package-lock")
+            && self.config.get("package-lock") != Some("false")
+        {
             std::fs::write(&lock_path, manifest::to_json(&wanted.to_lock(&root), "  "))
                 .map_err(|error| format!("{}: {error}", lock_path.display()))?;
         }
         let total = wanted.nodes.len();
         let mut summary = Vec::new();
         if report.added > 0 {
-            summary.push(format!("added {} package{}", report.added, plural(report.added)));
+            summary.push(format!(
+                "added {} package{}",
+                report.added,
+                plural(report.added)
+            ));
         }
         if report.removed > 0 {
-            summary.push(format!("removed {} package{}", report.removed, plural(report.removed)));
+            summary.push(format!(
+                "removed {} package{}",
+                report.removed,
+                plural(report.removed)
+            ));
         }
         if summary.is_empty() {
             summary.push("up to date".to_owned());
         }
         if self.config.get("loglevel") != Some("silent") {
-            println!("\n{}, audited {} package{}", summary.join(", "), total + 1, plural(total + 1));
+            println!(
+                "\n{}, audited {} package{}",
+                summary.join(", "),
+                total + 1,
+                plural(total + 1)
+            );
         }
         Ok(())
     }
@@ -197,7 +213,9 @@ impl Run {
         for event in events {
             let code = scripts::run_event(&context, &root, event, &[])?;
             if code != 0 {
-                return Err(format!("the script {event} of the project failed with the code {code}"));
+                return Err(format!(
+                    "the script {event} of the project failed with the code {code}"
+                ));
             }
         }
         Ok(())
@@ -215,7 +233,16 @@ impl Run {
             let result = self
                 .root_lifecycle(&["preinstall"])
                 .and_then(|()| self.install_project(&self.project, &HashSet::new(), false, false))
-                .and_then(|()| self.root_lifecycle(&["install", "postinstall", "prepublish", "preprepare", "prepare", "postprepare"]));
+                .and_then(|()| {
+                    self.root_lifecycle(&[
+                        "install",
+                        "postinstall",
+                        "prepublish",
+                        "preprepare",
+                        "prepare",
+                        "postprepare",
+                    ])
+                });
             return finish(result);
         }
         finish(self.add_specs(&self.project.clone(), &self.line.args))
@@ -283,7 +310,11 @@ impl Run {
                     let resolved = registry.resolve(&parsed.registry_name, range)?;
                     if exact {
                         resolved.version
-                    } else if Range::parse(range).is_some() && range != "*" && !range.is_empty() && range.chars().any(|c| !c.is_ascii_digit() && c != '.') {
+                    } else if Range::parse(range).is_some()
+                        && range != "*"
+                        && !range.is_empty()
+                        && range.chars().any(|c| !c.is_ascii_digit() && c != '.')
+                    {
                         range.clone()
                     } else {
                         format!("{prefix}{}", resolved.version)
@@ -337,7 +368,16 @@ impl Run {
         let result = self
             .root_lifecycle(&["preinstall"])
             .and_then(|()| self.install_project(&self.project, &HashSet::new(), false, true))
-            .and_then(|()| self.root_lifecycle(&["install", "postinstall", "prepublish", "preprepare", "prepare", "postprepare"]));
+            .and_then(|()| {
+                self.root_lifecycle(&[
+                    "install",
+                    "postinstall",
+                    "prepublish",
+                    "preprepare",
+                    "prepare",
+                    "postprepare",
+                ])
+            });
         finish(result)
     }
 
@@ -398,7 +438,11 @@ impl Run {
             let scripts = root.data.get("scripts").and_then(Value::as_object);
             match scripts {
                 Some(scripts) if !scripts.is_empty() => {
-                    println!("Scripts available in {}@{} via `npm run-script`:", root.name(), root.version());
+                    println!(
+                        "Scripts available in {}@{} via `npm run-script`:",
+                        root.name(),
+                        root.version()
+                    );
                     for (key, value) in scripts {
                         println!("  {key}\n    {}", value.as_str().unwrap_or(""));
                     }
@@ -511,7 +555,10 @@ impl Run {
                 && std::env::var_os("CI").is_none()
                 && self.config.get("yes") != Some("true")
             {
-                eprintln!("Need to install the following packages:\n  {}", wanted.join("\n  "));
+                eprintln!(
+                    "Need to install the following packages:\n  {}",
+                    wanted.join("\n  ")
+                );
                 eprintln!("Ok to proceed? (y) ");
                 let mut answer = String::new();
                 if std::io::stdin().read_line(&mut answer).is_ok() {
@@ -582,13 +629,19 @@ impl Run {
                 line: Line {
                     command: "exec".to_owned(),
                     args: Vec::new(),
-                    options: vec![("package".to_owned(), package.clone()), ("yes".to_owned(), "true".to_owned())],
+                    options: vec![
+                        ("package".to_owned(), package.clone()),
+                        ("yes".to_owned(), "true".to_owned()),
+                    ],
                     rest: Vec::new(),
                 },
                 project: std::env::current_dir().unwrap_or_default(),
                 config: self.config.clone(),
             };
-            let bare = package.split('@').find(|part| !part.is_empty()).unwrap_or(&package);
+            let bare = package
+                .split('@')
+                .find(|part| !part.is_empty())
+                .unwrap_or(&package);
             let command = bare.rsplit('/').next().unwrap_or(bare).to_owned();
             return runner.exec(Some(&command), &self.line.args[1..]);
         }
@@ -717,7 +770,9 @@ impl Run {
                 while let Some(word) = words.next() {
                     match word.split_once('=') {
                         Some((key, value)) => pairs.push((key.to_owned(), value.to_owned())),
-                        None => pairs.push((word.clone(), words.next().cloned().unwrap_or_default())),
+                        None => {
+                            pairs.push((word.clone(), words.next().cloned().unwrap_or_default()))
+                        }
                     }
                 }
                 for (key, value) in pairs {
@@ -825,11 +880,19 @@ impl Run {
             Err(error) => return fail(&error),
         };
         let Some(wanted) = self.line.args.first() else {
-            println!("{{ '{}': '{}', npm: '10.9.2', nurt: '{}' }}", root.name(), root.version(), env!("CARGO_PKG_VERSION"));
+            println!(
+                "{{ '{}': '{}', npm: '10.9.2', nurt: '{}' }}",
+                root.name(),
+                root.version(),
+                env!("CARGO_PKG_VERSION")
+            );
             return 0;
         };
         let Some(current) = Version::parse(root.version()) else {
-            return fail(&format!("the version {} of package.json is not valid", root.version()));
+            return fail(&format!(
+                "the version {} of package.json is not valid",
+                root.version()
+            ));
         };
         let next = match bump(&current, wanted, self.line.option("preid")) {
             Some(next) => next,
@@ -838,7 +901,8 @@ impl Run {
         if let Err(error) = self.root_lifecycle(&["preversion"]) {
             return fail(&error);
         }
-        root.data.insert("version".to_owned(), Value::String(next.clone()));
+        root.data
+            .insert("version".to_owned(), Value::String(next.clone()));
         if let Err(error) = root.write() {
             return fail(&error.to_string());
         }
@@ -915,11 +979,28 @@ impl Run {
         let mut problems = 0;
         let mut json_deps = Map::new();
         let edges = tree::root_edges(&root, true);
-        println!("{}@{} {}", root.name(), root.version(), self.project.display());
+        println!(
+            "{}@{} {}",
+            root.name(),
+            root.version(),
+            self.project.display()
+        );
         let count = edges.len();
         for (index, (name, value, optional, _)) in edges.iter().enumerate() {
             let last = index + 1 == count;
-            problems += list_node(&actual, "", name, value, *optional, 0, depth, last, "", &filter, &mut json_deps);
+            problems += list_node(
+                &actual,
+                "",
+                name,
+                value,
+                *optional,
+                0,
+                depth,
+                last,
+                "",
+                &filter,
+                &mut json_deps,
+            );
         }
         if self.line.flag("json") {
             let out = json!({"name": root.name(), "version": root.version(), "dependencies": Value::Object(json_deps)});
@@ -946,8 +1027,14 @@ impl Run {
                 .visible("", &name)
                 .map(|location| actual.nodes[&location].version.clone())
                 .unwrap_or_else(|| "MISSING".to_owned());
-            let wanted = registry.resolve(&parsed.registry_name, range).map(|r| r.version).unwrap_or_default();
-            let latest = registry.resolve(&parsed.registry_name, "latest").map(|r| r.version).unwrap_or_default();
+            let wanted = registry
+                .resolve(&parsed.registry_name, range)
+                .map(|r| r.version)
+                .unwrap_or_default();
+            let latest = registry
+                .resolve(&parsed.registry_name, "latest")
+                .map(|r| r.version)
+                .unwrap_or_default();
             if current != wanted || current != latest {
                 rows.push([name, current, wanted, latest]);
             }
@@ -955,7 +1042,10 @@ impl Run {
         if rows.is_empty() {
             return 0;
         }
-        println!("{:<30} {:<12} {:<12} {:<12}", "Package", "Current", "Wanted", "Latest");
+        println!(
+            "{:<30} {:<12} {:<12} {:<12}",
+            "Package", "Current", "Wanted", "Latest"
+        );
         for [name, current, wanted, latest] in &rows {
             println!("{name:<30} {current:<12} {wanted:<12} {latest:<12}");
         }
@@ -1008,14 +1098,23 @@ impl Run {
         if let Some(map) = report.as_object() {
             for (name, advisories) in map {
                 for advisory in advisories.as_array().into_iter().flatten() {
-                    let severity = advisory.get("severity").and_then(Value::as_str).unwrap_or("info");
-                    let rank = levels.iter().position(|item| *item == severity).unwrap_or(0);
+                    let severity = advisory
+                        .get("severity")
+                        .and_then(Value::as_str)
+                        .unwrap_or("info");
+                    let rank = levels
+                        .iter()
+                        .position(|item| *item == severity)
+                        .unwrap_or(0);
                     worst = worst.max(rank);
                     *counts.entry(levels[rank]).or_default() += 1;
                     if !self.line.flag("json") {
                         println!(
                             "{name}  {}\nSeverity: {severity}\n{}\nfix available via `npm update {name}` when a fixed version satisfies the range\n",
-                            advisory.get("vulnerable_versions").and_then(Value::as_str).unwrap_or(""),
+                            advisory
+                                .get("vulnerable_versions")
+                                .and_then(Value::as_str)
+                                .unwrap_or(""),
                             advisory.get("title").and_then(Value::as_str).unwrap_or(""),
                         );
                     }
@@ -1027,8 +1126,15 @@ impl Run {
             if total == 0 {
                 println!("found 0 vulnerabilities");
             } else {
-                let parts: Vec<String> = counts.iter().map(|(level, count)| format!("{count} {level}")).collect();
-                println!("{total} vulnerabilit{} ({})", if total == 1 { "y" } else { "ies" }, parts.join(", "));
+                let parts: Vec<String> = counts
+                    .iter()
+                    .map(|(level, count)| format!("{count} {level}"))
+                    .collect();
+                println!(
+                    "{total} vulnerabilit{} ({})",
+                    if total == 1 { "y" } else { "ies" },
+                    parts.join(", ")
+                );
             }
         }
         i32::from(total > 0 && worst >= threshold)
@@ -1065,7 +1171,12 @@ fn bin_exists(folder: &Path, command: &str) -> bool {
     folder.join(command).exists() || folder.join(format!("{command}.cmd")).exists()
 }
 
-fn run_command_in_shell(context: &ScriptContext, project: &Path, command: &str, extra: &[PathBuf]) -> i32 {
+fn run_command_in_shell(
+    context: &ScriptContext,
+    project: &Path,
+    command: &str,
+    extra: &[PathBuf],
+) -> i32 {
     let mut extra_path: Vec<PathBuf> = extra.to_vec();
     extra_path.extend(
         project
@@ -1114,7 +1225,10 @@ fn sync_global_bins(root: &Path, bin_dir: &Path, before: &[(String, PathBuf, Str
     }
     for (command, folder, file) in &after {
         if let Err(error) = install::link_bin(bin_dir, command, folder, file) {
-            warn(&format!("cannot link {command} into {}: {error}", bin_dir.display()));
+            warn(&format!(
+                "cannot link {command} into {}: {error}",
+                bin_dir.display()
+            ));
         }
     }
 }
@@ -1126,8 +1240,12 @@ fn print_summary(data: &Value) {
         text("name"),
         text("version"),
         text("license"),
-        data.get("dependencies").and_then(Value::as_object).map_or(0, Map::len),
-        data.get("versions").and_then(Value::as_array).map_or(0, Vec::len)
+        data.get("dependencies")
+            .and_then(Value::as_object)
+            .map_or(0, Map::len),
+        data.get("versions")
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len)
     );
     if !text("description").is_empty() {
         println!("{}", text("description"));
@@ -1136,9 +1254,18 @@ fn print_summary(data: &Value) {
         println!("{}", text("homepage"));
     }
     if let Some(dist) = data.get("dist") {
-        println!("\ndist\n.tarball: {}", dist.get("tarball").and_then(Value::as_str).unwrap_or(""));
-        println!(".shasum: {}", dist.get("shasum").and_then(Value::as_str).unwrap_or(""));
-        println!(".integrity: {}", dist.get("integrity").and_then(Value::as_str).unwrap_or(""));
+        println!(
+            "\ndist\n.tarball: {}",
+            dist.get("tarball").and_then(Value::as_str).unwrap_or("")
+        );
+        println!(
+            ".shasum: {}",
+            dist.get("shasum").and_then(Value::as_str).unwrap_or("")
+        );
+        println!(
+            ".integrity: {}",
+            dist.get("integrity").and_then(Value::as_str).unwrap_or("")
+        );
     }
     if let Some(dependencies) = data.get("dependencies").and_then(Value::as_object)
         && !dependencies.is_empty()
@@ -1156,7 +1283,10 @@ fn print_summary(data: &Value) {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the call passes every part of the request as its own argument"
+)]
 fn list_node(
     tree: &Tree,
     parent: &str,
@@ -1206,7 +1336,19 @@ fn list_node(
         let count = edges.len();
         let next_indent = format!("{indent}{}", if last { "    " } else { "│   " });
         for (index, (child, range, child_optional)) in edges.iter().enumerate() {
-            problems += list_node(tree, &location, child, range, *child_optional, level + 1, depth, index + 1 == count, &next_indent, filter, &mut children);
+            problems += list_node(
+                tree,
+                &location,
+                child,
+                range,
+                *child_optional,
+                level + 1,
+                depth,
+                index + 1 == count,
+                &next_indent,
+                filter,
+                &mut children,
+            );
         }
     }
     let mut entry = json!({"version": node.version, "resolved": node.resolved});
@@ -1246,7 +1388,8 @@ pub fn bump(current: &Version, wanted: &str, preid: Option<&str>) -> Option<Stri
             let parts: Vec<&str> = tail.split('.').collect();
             match parts.last().and_then(|last| last.parse::<u64>().ok()) {
                 Some(number) if preid.is_empty() || parts[0] == preid => {
-                    let mut parts: Vec<String> = parts.iter().map(|part| (*part).to_owned()).collect();
+                    let mut parts: Vec<String> =
+                        parts.iter().map(|part| (*part).to_owned()).collect();
                     let index = parts.len() - 1;
                     parts[index] = (number + 1).to_string();
                     format!("{head}-{}", parts.join("."))
@@ -1288,17 +1431,36 @@ pub fn pack_files(project: &Path, root: &Manifest) -> Result<Vec<String>, String
         .map(|line| line.trim_matches('/').to_owned())
         .collect();
     let always_ignored = [
-        ".git", "node_modules", ".npmrc", ".DS_Store", "npm-debug.log", ".npmignore",
-        ".gitignore", "package-lock.json", ".svn", ".hg", "CVS",
+        ".git",
+        "node_modules",
+        ".npmrc",
+        ".DS_Store",
+        "npm-debug.log",
+        ".npmignore",
+        ".gitignore",
+        "package-lock.json",
+        ".svn",
+        ".hg",
+        "CVS",
     ];
-    let listed: Option<Vec<String>> = root.data.get("files").and_then(Value::as_array).map(|items| {
-        items
-            .iter()
-            .filter_map(Value::as_str)
-            .map(|item| item.trim_start_matches("./").trim_end_matches('/').to_owned())
-            .collect()
-    });
-    let main = root.string("main").map(|main| main.trim_start_matches("./").to_owned());
+    let listed: Option<Vec<String>> =
+        root.data
+            .get("files")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(|item| {
+                        item.trim_start_matches("./")
+                            .trim_end_matches('/')
+                            .to_owned()
+                    })
+                    .collect()
+            });
+    let main = root
+        .string("main")
+        .map(|main| main.trim_start_matches("./").to_owned());
     let mut out: Vec<String> = all
         .into_iter()
         .filter(|file| {
@@ -1308,13 +1470,18 @@ pub fn pack_files(project: &Path, root: &Manifest) -> Result<Vec<String>, String
             }
             let top = parts[0].to_ascii_lowercase();
             if file == "package.json"
-                || (parts.len() == 1 && (top.starts_with("readme") || top.starts_with("license") || top.starts_with("licence")))
+                || (parts.len() == 1
+                    && (top.starts_with("readme")
+                        || top.starts_with("license")
+                        || top.starts_with("licence")))
                 || main.as_deref() == Some(file.as_str())
             {
                 return true;
             }
             match &listed {
-                Some(listed) => listed.iter().any(|entry| glob_match(entry, file) || file.starts_with(&format!("{entry}/"))),
+                Some(listed) => listed
+                    .iter()
+                    .any(|entry| glob_match(entry, file) || file.starts_with(&format!("{entry}/"))),
                 None => !ignored.iter().any(|pattern| {
                     glob_match(pattern, file)
                         || parts.iter().any(|part| glob_match(pattern, part))
@@ -1360,11 +1527,9 @@ pub fn glob_match(pattern: &str, text: &str) -> bool {
                 let rest = pattern[2..].strip_prefix(b"/").unwrap_or(&pattern[2..]);
                 (0..=text.len()).any(|index| inner(rest, &text[index..]))
             }
-            (Some(b'*'), _) => {
-                (0..=text.len())
-                    .take_while(|index| *index == 0 || text[index - 1] != b'/')
-                    .any(|index| inner(&pattern[1..], &text[index..]))
-            }
+            (Some(b'*'), _) => (0..=text.len())
+                .take_while(|index| *index == 0 || text[index - 1] != b'/')
+                .any(|index| inner(&pattern[1..], &text[index..])),
             (Some(b'?'), Some(c)) if *c != b'/' => inner(&pattern[1..], &text[1..]),
             (Some(p), Some(c)) if p == c => inner(&pattern[1..], &text[1..]),
             _ => false,
@@ -1382,14 +1547,16 @@ pub fn build_tarball(project: &Path, files: &[String]) -> Result<Vec<u8>, String
     let encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
     let mut builder = tar::Builder::new(encoder);
     for file in files {
-        let content = std::fs::read(project.join(file)).map_err(|error| format!("{file}: {error}"))?;
+        let content =
+            std::fs::read(project.join(file)).map_err(|error| format!("{file}: {error}"))?;
         let mut header = tar::Header::new_gnu();
         header.set_size(content.len() as u64);
         let executable = {
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt as _;
-                std::fs::metadata(project.join(file)).is_ok_and(|meta| meta.permissions().mode() & 0o111 != 0)
+                std::fs::metadata(project.join(file))
+                    .is_ok_and(|meta| meta.permissions().mode() & 0o111 != 0)
             }
             #[cfg(not(unix))]
             {
@@ -1419,10 +1586,22 @@ mod tests {
         assert_eq!(bump(&version("1.2.3"), "patch", None).unwrap(), "1.2.4");
         assert_eq!(bump(&version("1.2.3"), "minor", None).unwrap(), "1.3.0");
         assert_eq!(bump(&version("1.2.3"), "major", None).unwrap(), "2.0.0");
-        assert_eq!(bump(&version("1.2.3"), "prerelease", Some("beta")).unwrap(), "1.2.4-beta.0");
-        assert_eq!(bump(&version("1.2.4-beta.0"), "prerelease", None).unwrap(), "1.2.4-beta.1");
-        assert_eq!(bump(&version("1.2.4-beta.1"), "patch", None).unwrap(), "1.2.4");
-        assert_eq!(bump(&version("2.0.0-rc.1"), "major", None).unwrap(), "2.0.0");
+        assert_eq!(
+            bump(&version("1.2.3"), "prerelease", Some("beta")).unwrap(),
+            "1.2.4-beta.0"
+        );
+        assert_eq!(
+            bump(&version("1.2.4-beta.0"), "prerelease", None).unwrap(),
+            "1.2.4-beta.1"
+        );
+        assert_eq!(
+            bump(&version("1.2.4-beta.1"), "patch", None).unwrap(),
+            "1.2.4"
+        );
+        assert_eq!(
+            bump(&version("2.0.0-rc.1"), "major", None).unwrap(),
+            "2.0.0"
+        );
         assert_eq!(bump(&version("1.0.0"), "v3.1.0", None).unwrap(), "3.1.0");
         assert!(bump(&version("1.0.0"), "banana", None).is_none());
     }
@@ -1440,7 +1619,11 @@ mod tests {
     fn pack_takes_the_listed_files_and_the_fixed_ones() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path();
-        std::fs::write(root.join("package.json"), r#"{"name":"@s/p","version":"1.0.0","main":"index.js","files":["lib"]}"#).unwrap();
+        std::fs::write(
+            root.join("package.json"),
+            r#"{"name":"@s/p","version":"1.0.0","main":"index.js","files":["lib"]}"#,
+        )
+        .unwrap();
         std::fs::write(root.join("index.js"), "").unwrap();
         std::fs::write(root.join("README.md"), "").unwrap();
         std::fs::write(root.join("secret.txt"), "").unwrap();
@@ -1452,7 +1635,10 @@ mod tests {
         let files = pack_files(root, &manifest).unwrap();
         assert_eq!(files, ["README.md", "index.js", "lib/a.js", "package.json"]);
         let data = build_tarball(root, &files).unwrap();
-        assert_eq!(install::read_tarball_manifest(&data).unwrap()["name"], "@s/p");
+        assert_eq!(
+            install::read_tarball_manifest(&data).unwrap()["name"],
+            "@s/p"
+        );
     }
 }
 

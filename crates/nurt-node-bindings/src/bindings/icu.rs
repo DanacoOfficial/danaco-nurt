@@ -152,7 +152,7 @@ fn decode_text(encoding: Encoding, bytes: &[u8]) -> String {
         Encoding::Utf8 => String::from_utf8_lossy(bytes).into_owned(),
         Encoding::Utf16Le => {
             let units: Vec<u16> = bytes
-                .chunks_exact(2)
+                .as_chunks::<2>().0.iter()
                 .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
                 .collect();
             String::from_utf16_lossy(&units)
@@ -281,10 +281,10 @@ fn is_invalid(encoding: Encoding, bytes: &[u8]) -> bool {
         Encoding::Utf8 => std::str::from_utf8(bytes).is_err(),
         Encoding::Utf16Le => {
             let units: Vec<u16> = bytes
-                .chunks_exact(2)
+                .as_chunks::<2>().0.iter()
                 .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
                 .collect();
-            String::from_utf16(&units).is_err() || bytes.len() % 2 != 0
+            String::from_utf16(&units).is_err() || !bytes.len().is_multiple_of(2)
         }
     }
 }
@@ -333,11 +333,10 @@ fn decode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mut text = decode_text(converter.encoding, &data);
     if !converter.bom_checked.get() && !data.is_empty() {
         converter.bom_checked.set(true);
-        if !converter.ignore_bom && converter.encoding != Encoding::Windows1252 {
-            if let Some(stripped) = text.strip_prefix('\u{FEFF}') {
+        if !converter.ignore_bom && converter.encoding != Encoding::Windows1252
+            && let Some(stripped) = text.strip_prefix('\u{FEFF}') {
                 text = stripped.to_string();
             }
-        }
     }
     if flush {
         converter.bom_checked.set(false);

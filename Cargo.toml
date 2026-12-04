@@ -104,6 +104,9 @@ nurt-ps-cmdlets = { path = "crates/nurt-ps-cmdlets", version = "0.1.6" }
 nurt-ps-modules = { path = "crates/nurt-ps-modules", version = "0.1.6" }
 nurt-ps-pester = { path = "crates/nurt-ps-pester", version = "0.1.6" }
 nurt-ps-bcl = { path = "crates/nurt-ps-bcl", version = "0.1.6" }
+nurt-ps = { path = "crates/nurt-ps", version = "0.1.6" }
+nurt-nodehost = { path = "crates/nurt-nodehost", version = "0.1.6" }
+nurt-npm = { path = "crates/nurt-npm", version = "0.1.6" }
 
 # Text, search and encodings.
 regex = "1.13.2"

@@ -94,7 +94,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     let origin_micros = wall_clock_micros_at_start();
     let initial = [origin_micros, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, -1.0];
     scope.with_bytes(milestones, &mut |bytes: &mut [u8]| {
-        for (slot, value) in bytes.chunks_exact_mut(8).zip(initial) {
+        for (slot, value) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(initial) {
             slot.copy_from_slice(&value.to_ne_bytes());
         }
     });

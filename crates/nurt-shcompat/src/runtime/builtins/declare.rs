@@ -319,12 +319,12 @@ fn apply_attributes(shell: &mut Shell, name: &str, wanted: &Wanted, early: bool)
         }
         if wanted.array && variable.value.is_none() {
             variable.value = Some(Value::Indexed(BTreeMap::new()));
-        } else if wanted.array {
-            if let Some(Value::Scalar(text)) = variable.value.clone() {
-                let mut map = BTreeMap::new();
-                map.insert(0, text);
-                variable.value = Some(Value::Indexed(map));
-            }
+        } else if wanted.array
+            && let Some(Value::Scalar(text)) = variable.value.clone()
+        {
+            let mut map = BTreeMap::new();
+            map.insert(0, text);
+            variable.value = Some(Value::Indexed(map));
         }
         if wanted.assoc {
             match variable.value.clone() {
@@ -485,6 +485,10 @@ pub(crate) fn declare(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
 }
 
 /// The builtin `unset`.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub(crate) fn unset(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let mut functions = false;
     let mut index = 0;

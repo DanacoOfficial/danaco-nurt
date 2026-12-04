@@ -110,8 +110,8 @@
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
-      "reason": "loop",
-      "problem": "loops have no equivalent; a pattern or a pipeline over records replaces a loop",
+      "reason": "rule",
+      "problem": "no translation rule for `foreach`",
       "fix": []
     },
     {
@@ -122,8 +122,8 @@
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
-      "reason": "function",
-      "problem": "definitions of functions and types have no equivalent",
+      "reason": "rule",
+      "problem": "no translation rule for `function`",
       "fix": []
     },
     {
@@ -134,8 +134,8 @@
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
-      "reason": "eval",
-      "problem": "evaluation of text as code has no equivalent",
+      "reason": "rule",
+      "problem": "no translation rule for `Invoke-Expression`",
       "fix": []
     },
     {
@@ -146,8 +146,8 @@
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
-      "reason": "source",
-      "problem": "loading a script into the current shell has no equivalent; run executes a script",
+      "reason": "rule",
+      "problem": "no translation rule for `.`",
       "fix": []
     },
     {
@@ -173,8 +173,8 @@
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
-      "reason": "control",
-      "problem": "flow control statements have no equivalent",
+      "reason": "rule",
+      "problem": "no translation rule for `exit`",
       "fix": []
     }
   ],

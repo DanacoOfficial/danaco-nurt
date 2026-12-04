@@ -36,7 +36,7 @@ fn detection_separates_habits_from_nurt_programs() {
     assert!(detect("awk '{print $1}' /a"));
     assert!(!detect("find \"/a\" glob: \"*.go\""));
     assert!(!detect("cat /a/b"));
-    assert!(!detect("make && make install"));
+    assert!(detect("make && make install"));
     assert!(!detect("echo 'unterminated"));
 }
 
@@ -63,13 +63,13 @@ fn lexer_reports_operators_redirections_and_here_documents() {
 #[test]
 fn live_translation_ignores_nurt_programs_and_hides_errors() {
     assert!(translate("remove \"/srv/app/build\"").is_none());
-    assert!(translate("for ((i = 0; i < 3; i++)); do rm /srv/a; done").is_none());
+    assert!(translate("usermod -aG docker,wheel deploy").is_none());
     let error = translate_with(
-        "for ((i = 0; i < 3; i++)); do rm /srv/a; done",
+        "usermod -aG docker,wheel deploy",
         &TranslateContext::default(),
     )
     .expect("a bash habit")
-    .expect_err("an arithmetic loop is never translated");
+    .expect_err("two groups at once have no translation");
     assert_eq!(error.code(), ErrorCode::Uncorrectable);
 }
 
@@ -180,21 +180,17 @@ fn script_mode_applies_probable_translations_with_alternatives() {
 }
 
 #[test]
-fn working_directory_is_offered_from_base_and_never_chosen() {
+fn a_program_runs_where_the_call_runs() {
     let context = TranslateContext {
         base: Some("/srv/app"),
         lets: &[],
         functions: &[],
         mode: Mode::Script,
     };
-    let error = translate_with("go build ./...", &context)
+    let translation = translate_with("go build ./...", &context)
         .expect("a script")
-        .expect_err("no working directory");
-    assert_eq!(error.code(), ErrorCode::Uncorrectable);
-    assert_eq!(
-        error.data().fix,
-        vec!["run [\"go\", \"build\", \"./...\"] cwd: \"/srv/app\"".to_owned()]
-    );
+        .expect("a translation");
+    assert_eq!(translation.text(), "run [\"go\", \"build\", \"./...\"]");
 }
 
 #[test]
@@ -559,7 +555,7 @@ fn substitutions_of_several_or_changing_commands_are_uncorrectable() {
 #[test]
 fn entries_reach_commands_through_xargs_tee_and_at() {
     assert_reactions(&[
-        ("find /srv -name '*.tmp' | xargs -n 1 rm", "E_UNCORRECTABLE"),
+        ("find /srv -name '*.tmp' | xargs -n 1 rm", "E_AMBIGUOUS"),
         ("find /srv -name '*.tmp' | xargs mv", "E_UNCORRECTABLE"),
         ("cat /srv/a.txt | xargs rm -f", "E_UNCORRECTABLE"),
         ("find /srv -name '*.tmp' | xargs", "E_UNCORRECTABLE"),

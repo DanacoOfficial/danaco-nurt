@@ -20,7 +20,7 @@ use crate::error::{ErrorCategory, RuntimeError};
 
 fn parse_exception(parsed: &ParsedScript) -> Option<RuntimeError> {
     let first = parsed.errors.first()?;
-    let mut message = format!("{}", first.message);
+    let mut message = first.message.to_string();
     if parsed.errors.len() > 1 {
         for extra in &parsed.errors[1..] {
             message.push('\n');

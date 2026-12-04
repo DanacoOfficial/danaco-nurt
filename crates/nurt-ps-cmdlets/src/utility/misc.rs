@@ -341,16 +341,17 @@ fn range_error(low: f64, high: f64) -> RuntimeError {
 pub(crate) fn resolve_type(cx: &mut dyn CallContext, text: &str) -> Option<TypeRef> {
     let trimmed = text.trim().trim_start_matches('[').trim_end_matches(']');
     let namespaces = vec!["System".to_owned()];
-    if let Some(open) = trimmed.find('[') {
-        if trimmed.ends_with(']') && open > 0 {
-            let definition = &trimmed[..open];
-            let inner = &trimmed[open + 1..trimmed.len() - 1];
-            let mut arguments = Vec::new();
-            for part in split_top_level(inner) {
-                arguments.push(resolve_type(cx, &part)?);
-            }
-            return cx.types().resolve(definition, &arguments, &namespaces);
+    if let Some(open) = trimmed.find('[')
+        && trimmed.ends_with(']')
+        && open > 0
+    {
+        let definition = &trimmed[..open];
+        let inner = &trimmed[open + 1..trimmed.len() - 1];
+        let mut arguments = Vec::new();
+        for part in split_top_level(inner) {
+            arguments.push(resolve_type(cx, &part)?);
         }
+        return cx.types().resolve(definition, &arguments, &namespaces);
     }
     cx.types().resolve(trimmed, &[], &namespaces)
 }

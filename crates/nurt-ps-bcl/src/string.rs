@@ -834,7 +834,7 @@ impl Module for StringModule {
                 })
             }
             "replace" => {
-                if argc < 2 || argc > 4 {
+                if !(2..=4).contains(&argc) {
                     return Err(no_overload("Replace", argc));
                 }
                 let old = needle_units(cx, &args[0], "oldValue")?;

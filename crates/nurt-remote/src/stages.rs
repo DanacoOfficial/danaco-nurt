@@ -238,7 +238,7 @@ fn run_program(ctx: &ExecCtx, asked: &Request) -> Result<Vec<Record>> {
 
 fn run_command(ctx: &ExecCtx, asked: &Request) -> Result<Outcome> {
     match asked.target.via {
-        Via::Ssh => ssh::run(ctx, &asked.target, &[asked.text.clone()], None),
+        Via::Ssh => ssh::run(ctx, &asked.target, std::slice::from_ref(&asked.text), None),
         Via::Winrm => winrm_run(
             ctx,
             &asked.target,

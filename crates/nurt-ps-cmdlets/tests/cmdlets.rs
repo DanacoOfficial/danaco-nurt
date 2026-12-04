@@ -13,6 +13,22 @@
 //! PowerShell 7.5: the objects they write, the text they produce and the
 //! exact programs of the Nurt command language they send to the gateway.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
+#![allow(
+    unused_imports,
+    dead_code,
+    missing_docs,
+    clippy::result_large_err,
+    clippy::large_enum_variant,
+    clippy::approx_constant,
+    reason = "the tests of the PowerShell crates share fixtures and compare the full error record"
+)]
+
 use nurt_ps_cmdlets::clixml::{from_clixml, to_clixml};
 use nurt_ps_cmdlets::testing::{
     FakeContext, Outcome, object, on, property, registry, run, run_in, text, texts,

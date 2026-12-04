@@ -658,10 +658,10 @@ fn ad_object(
 /// the distinguished name of an object, or the text of the value.
 fn identity_of(cx: &mut dyn CmdletContext, value: &Value) -> String {
     for name in ["DistinguishedName", "ObjectGUID", "SamAccountName", "Name"] {
-        if let Some(found) = property(value, name) {
-            if !found.is_null() {
-                return value_text(cx, &found);
-            }
+        if let Some(found) = property(value, name)
+            && !found.is_null()
+        {
+            return value_text(cx, &found);
         }
     }
     value_text(cx, value)
@@ -1149,10 +1149,10 @@ fn search_ad_account(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         if !state.is_empty() {
             program = program.word("state", state);
         }
-        if state == "inactive" {
-            if let Some(days) = days {
-                program = program.int("inactive_days", days);
-            }
+        if state == "inactive"
+            && let Some(days) = days
+        {
+            program = program.int("inactive_days", days);
         }
         program = program.opt("filter", filter);
         if let Some(base) = text(cx, "SearchBase") {

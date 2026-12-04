@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use crate::cmdlet::{CmdletContext, CmdletInstance, ParameterSpec};
-use crate::context::{CallContext, Platform};
+use crate::context::Platform;
 use crate::corelib::{
     FnCmdlet, Handler, Phases, bound_list, bound_text, bound_texts, flag, info, interp_of,
 };
@@ -150,7 +150,7 @@ fn receive_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         let start = if keep { 0 } else { result.delivered };
         outputs.extend(result.output.iter().skip(start).cloned());
         errors.extend(result.errors.iter().skip(result.error_delivered).cloned());
-        messages.extend(result.messages.drain(..));
+        messages.append(&mut result.messages);
         if !keep {
             result.delivered = result.output.len();
             result.error_delivered = result.errors.len();
@@ -657,10 +657,7 @@ fn add_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
                     Some(v) => cx.to_text(v),
                     None => String::new(),
                 };
-                let conversion = match &second {
-                    Some(v) => Some(cx.to_text(v)),
-                    None => None,
-                };
+                let conversion = second.as_ref().map(|v| cx.to_text(v));
                 members.push(PsMember::AliasProperty {
                     name,
                     target: target_name,
@@ -691,10 +688,8 @@ fn add_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
             return cx.write_error(error);
         }
     }
-    if pass_through || !matches!(target, Value::Object(_)) {
-        if pass_through {
-            return cx.write_object(Value::Object(object));
-        }
+    if (pass_through || !matches!(target, Value::Object(_))) && pass_through {
+        return cx.write_object(Value::Object(object));
     }
     Ok(())
 }

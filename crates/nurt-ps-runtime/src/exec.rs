@@ -77,10 +77,10 @@ struct Chain<'a> {
 
 impl Sink for Chain<'_> {
     fn emit(&mut self, ip: &mut Interp, value: Value) -> R<()> {
-        if let Some(&mark) = ip.stop_marks.get(&self.id) {
-            if mark >= self.offset {
-                return Err(Flow::Stop(self.id));
-            }
+        if let Some(&mark) = ip.stop_marks.get(&self.id)
+            && mark >= self.offset
+        {
+            return Err(Flow::Stop(self.id));
         }
         if ip.shared.stop.load(std::sync::atomic::Ordering::Relaxed) {
             return Err(Flow::Stop(self.id));
@@ -354,6 +354,7 @@ impl Interp {
             file: frame.file.clone(),
             session_state: Some(frame.state),
             is_filter: node.is_filter,
+            captured: None,
         });
         self.define_function(&node.name, block, node.is_filter);
     }
@@ -466,10 +467,10 @@ impl Interp {
             self.exec_pipeline_base(init, &mut Discard)?;
         }
         loop {
-            if let Some(condition) = &node.condition {
-                if !self.condition(condition)? {
-                    break;
-                }
+            if let Some(condition) = &node.condition
+                && !self.condition(condition)?
+            {
+                break;
             }
             if !self.run_loop_body(&node.body, node.label.as_deref(), sink)? {
                 break;
@@ -539,18 +540,16 @@ impl Interp {
                     }
                 }
             }
-            if !matched {
-                if let Some(body) = &node.default {
-                    match self.exec_block(body, sink) {
-                        Ok(()) => {}
-                        Err(Flow::Break(None)) => return Ok(()),
-                        Err(Flow::Continue(None)) => continue 'items,
-                        Err(flow) => match loop_action(flow, node.label.as_deref()) {
-                            LoopAction::Next => continue 'items,
-                            LoopAction::Leave => return Ok(()),
-                            LoopAction::Pass(flow) => return Err(flow),
-                        },
-                    }
+            if !matched && let Some(body) = &node.default {
+                match self.exec_block(body, sink) {
+                    Ok(()) => {}
+                    Err(Flow::Break(None)) => return Ok(()),
+                    Err(Flow::Continue(None)) => continue 'items,
+                    Err(flow) => match loop_action(flow, node.label.as_deref()) {
+                        LoopAction::Next => continue 'items,
+                        LoopAction::Leave => return Ok(()),
+                        LoopAction::Pass(flow) => return Err(flow),
+                    },
                 }
             }
         }
@@ -572,6 +571,7 @@ impl Interp {
                 file: frame.file.clone(),
                 session_state: Some(frame.state),
                 is_filter: false,
+                captured: None,
             });
             let output = self.invoke_script_block_values(&value, Some(item.clone()), vec![])?;
             let result = crate::eval::value_of_output(output);
@@ -642,10 +642,10 @@ impl Interp {
             if name == "System.Exception" || name == "System.Object" {
                 return true;
             }
-            if let (Some(thrown), Ok(ty)) = (&error.thrown, &resolved) {
-                if ty.is_instance(thrown) {
-                    return true;
-                }
+            if let (Some(thrown), Ok(ty)) = (&error.thrown, &resolved)
+                && ty.is_instance(thrown)
+            {
+                return true;
             }
         }
         false
@@ -666,6 +666,10 @@ impl Interp {
                 Some(clause) => {
                     let record = self.record_error(&error, None);
                     self.set_plain("_", record);
+                    // The failed statement leaves `$?` false; an empty
+                    // `catch` keeps it so.
+                    self.last_ok = false;
+                    self.failures += 1;
                     self.exec_block(&clause.body, sink)
                 }
                 None => Err(Flow::Error(Box::new(error))),
@@ -700,17 +704,16 @@ impl Interp {
         if let Some(error) = error_of_value(value) {
             return error;
         }
-        if let Value::Instance(instance) = value {
-            if crate::errors::is_exception_instance(instance) {
-                let message = match instance.get_property("Message", self) {
-                    Ok(Some(text)) => self.text_of(&text),
-                    _ => String::new(),
-                };
-                let mut error =
-                    RuntimeError::new(instance.ps_type().full_name().to_owned(), message);
-                error.thrown = Some(value.clone());
-                return error;
-            }
+        if let Value::Instance(instance) = value
+            && crate::errors::is_exception_instance(instance)
+        {
+            let message = match instance.get_property("Message", self) {
+                Ok(Some(text)) => self.text_of(&text),
+                _ => String::new(),
+            };
+            let mut error = RuntimeError::new(instance.ps_type().full_name().to_owned(), message);
+            error.thrown = Some(value.clone());
+            return error;
         }
         let text = match value {
             Value::Null | Value::AutomationNull => "ScriptHalted".to_owned(),
@@ -730,25 +733,31 @@ impl Interp {
             return self.start_background_pipeline(pipeline, sink);
         }
         let elements = &pipeline.pipeline_elements;
-        if elements.len() == 1 {
-            if let CommandBaseAst::Expression(element) = &elements[0] {
-                if element.redirections.is_empty() {
-                    let result = self.eval_expr(&element.expression);
-                    let value = self.at_span(element.span, result)?;
-                    if let ExpressionAst::Unary(unary) = &element.expression {
-                        if matches!(
-                            unary.operator,
-                            UnaryOperator::PlusPlus
-                                | UnaryOperator::MinusMinus
-                                | UnaryOperator::PostfixPlusPlus
-                                | UnaryOperator::PostfixMinusMinus
-                        ) {
-                            return Ok(());
-                        }
-                    }
-                    return self.emit_enumerated(value, sink);
-                }
+        if elements.len() == 1
+            && let CommandBaseAst::Expression(element) = &elements[0]
+            && element.redirections.is_empty()
+        {
+            let failures = self.failures;
+            let result = self.eval_expr(&element.expression);
+            let value = self.at_span(element.span, result)?;
+            // `$?` is true after an expression statement in which no command
+            // failed; it is read before it is set, so `$?` itself reports the
+            // statement before it.
+            if self.failures == failures {
+                self.last_ok = true;
             }
+            if let ExpressionAst::Unary(unary) = &element.expression
+                && matches!(
+                    unary.operator,
+                    UnaryOperator::PlusPlus
+                        | UnaryOperator::MinusMinus
+                        | UnaryOperator::PostfixPlusPlus
+                        | UnaryOperator::PostfixMinusMinus
+                )
+            {
+                return Ok(());
+            }
+            return self.emit_enumerated(value, sink);
         }
         let id = self.next_id();
         let count = elements.len();

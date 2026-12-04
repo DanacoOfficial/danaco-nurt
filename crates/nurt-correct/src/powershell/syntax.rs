@@ -180,6 +180,7 @@ pub(crate) fn parse(tokens: &[Token]) -> Result<Script, SyntaxError> {
         tokens,
         pos: 0,
         depth: 0,
+        in_arguments: false,
     };
     let script = parser.script()?;
     match parser.peek() {
@@ -195,6 +196,7 @@ pub(crate) fn parse_value(tokens: &[Token], pos: usize) -> Result<(Value, usize)
         tokens,
         pos,
         depth: 0,
+        in_arguments: false,
     };
     let value = parser.value(true)?;
     Ok((value, parser.pos))
@@ -208,6 +210,9 @@ struct Parser<'a> {
     tokens: &'a [Token],
     pos: usize,
     depth: usize,
+    /// Set while the arguments of a method call are read: a comma separates
+    /// the arguments and does not make a list.
+    in_arguments: bool,
 }
 
 fn is_terminator(kind: &TokenKind) -> bool {
@@ -576,7 +581,7 @@ impl<'a> Parser<'a> {
 
     fn list_value_expr(&mut self) -> Result<Value, SyntaxError> {
         let first = self.value(true)?;
-        if self.peek_kind() != Some(&TokenKind::Comma) {
+        if self.in_arguments || self.peek_kind() != Some(&TokenKind::Comma) {
             return Ok(first);
         }
         let start = first.start;
@@ -615,7 +620,10 @@ impl<'a> Parser<'a> {
             TokenKind::TypeName(name) => ValueKind::Type(name.clone()),
             TokenKind::OpenBrace => ValueKind::Block(self.block_tokens(token)?),
             TokenKind::OpenParen | TokenKind::SubExprOpen | TokenKind::ArrayOpen => {
-                let script = self.script()?;
+                let outer = std::mem::replace(&mut self.in_arguments, false);
+                let script = self.script();
+                self.in_arguments = outer;
+                let script = script?;
                 self.close(TokenKind::CloseParen, token)?;
                 ValueKind::Paren(script)
             }
@@ -700,8 +708,17 @@ impl<'a> Parser<'a> {
     fn members(&mut self, mut value: Value) -> Result<Value, SyntaxError> {
         let mut accesses = 0_usize;
         while let Some(token) = self.peek() {
-            let TokenKind::Member(name) = &token.kind else {
-                break;
+            // `[Type]::Name`: the lexer gives the operator `::` and the name
+            // as a word; both read as one member access.
+            let (name, skip) = match (&token.kind, self.tokens.get(self.pos + 1)) {
+                (TokenKind::Member(name), _) => (name.clone(), 0),
+                (TokenKind::Operator(op), Some(next)) if op == "::" && next.start == token.end => {
+                    match &next.kind {
+                        TokenKind::Word(word) => (word.clone(), 1),
+                        _ => break,
+                    }
+                }
+                _ => break,
             };
             if token.start != value.end {
                 break;
@@ -710,6 +727,8 @@ impl<'a> Parser<'a> {
             if self.depth + accesses > MAX_NESTING {
                 return Err(too_deep(token));
             }
+            self.pos += skip;
+            let token = &self.tokens[self.pos];
             self.pos += 1;
             let mut end = token.end;
             let args = match self.peek() {
@@ -717,7 +736,10 @@ impl<'a> Parser<'a> {
                     self.pos += 1;
                     let mut args = Vec::new();
                     while self.peek_kind() != Some(&TokenKind::CloseParen) {
-                        args.push(self.expression()?);
+                        let outer = std::mem::replace(&mut self.in_arguments, true);
+                        let arg = self.expression();
+                        self.in_arguments = outer;
+                        args.push(arg?);
                         if self.peek_kind() == Some(&TokenKind::Comma) {
                             self.pos += 1;
                         } else {
@@ -734,7 +756,7 @@ impl<'a> Parser<'a> {
             value = Value {
                 kind: ValueKind::Member {
                     base: Box::new(value),
-                    name: name.clone(),
+                    name,
                     args,
                 },
                 start,
@@ -779,7 +801,6 @@ fn describe(kind: &TokenKind) -> String {
         TokenKind::Operator(op) => format!("operator `{op}`"),
     }
 }
-
 
 /// The operator of `-split` written before its operand, which splits at runs
 /// of white space.
@@ -906,6 +927,7 @@ mod tests {
             tokens: &tokens,
             pos: 0,
             depth: 0,
+            in_arguments: false,
         };
         let value = parser.expression().ok();
         match value.map(|value| value.kind) {

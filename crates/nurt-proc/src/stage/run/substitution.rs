@@ -272,6 +272,7 @@ pub(super) fn plan_sinks(
             &quiet,
             env,
             classifier,
+            false,
             first_index + index,
             command,
             Vec::new(),

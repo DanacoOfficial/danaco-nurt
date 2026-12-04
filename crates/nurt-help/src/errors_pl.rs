@@ -395,6 +395,11 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
         "sprawdź stan poleceniem jobs",
     ),
     note(
+        ErrorCode::Interactive,
+        "program wymaga terminala albo odpowiedzi, której wywołanie nie podało",
+        "podaj terminal: true i answers: albo użyj nieinteraktywnej postaci polecenia",
+    ),
+    note(
         ErrorCode::TestNoFramework,
         "nie rozpoznano szkieletu testowego projektu",
         "podaj framework: albo command:",

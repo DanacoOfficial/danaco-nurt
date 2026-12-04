@@ -39,10 +39,10 @@ pub(crate) struct ExceptionInstance {
 
 /// The exception object of `error`.
 pub(crate) fn exception_value(error: &RuntimeError) -> Value {
-    if let Some(Value::Instance(instance)) = &error.thrown {
-        if instance.ps_type().full_name() == error.exception_type {
-            return Value::Instance(instance.clone());
-        }
+    if let Some(Value::Instance(instance)) = &error.thrown
+        && instance.ps_type().full_name() == error.exception_type
+    {
+        return Value::Instance(instance.clone());
     }
     Value::Instance(Arc::new(ExceptionInstance {
         error: error.clone(),
@@ -157,20 +157,20 @@ pub(crate) fn error_of_value(value: &Value) -> Option<RuntimeError> {
             return Some(exception.error.clone());
         }
     }
-    if let Value::Object(object) = value {
-        if let Some(base) = object.base_value() {
-            return error_of_value(&base);
-        }
+    if let Value::Object(object) = value
+        && let Some(base) = object.base_value()
+    {
+        return error_of_value(&base);
     }
     None
 }
 
 /// The command recorded in an error record.
 pub(crate) fn command_of_value(value: &Value) -> Option<String> {
-    if let Value::Instance(instance) = value {
-        if let Some(record) = instance.as_any().downcast_ref::<ErrorRecordInstance>() {
-            return record.command.clone();
-        }
+    if let Value::Instance(instance) = value
+        && let Some(record) = instance.as_any().downcast_ref::<ErrorRecordInstance>()
+    {
+        return record.command.clone();
     }
     None
 }

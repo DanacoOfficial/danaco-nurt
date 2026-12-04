@@ -58,7 +58,11 @@ enum Actual {
     /// The habit runs as this canonical text.
     Corrected(String),
     /// The habit fails with this code and these ready programs.
-    Failed { code: String, programs: Vec<String> },
+    Failed {
+        code: String,
+        programs: Vec<String>,
+        message: String,
+    },
 }
 
 fn programs_of(error: &Error) -> Vec<String> {
@@ -106,6 +110,7 @@ fn run(habit: &str, os: Os, base: &str) -> Actual {
         Err(error) => Actual::Failed {
             code: error.code().to_string(),
             programs: programs_of(&error),
+            message: error.data().message.clone(),
         },
     }
 }

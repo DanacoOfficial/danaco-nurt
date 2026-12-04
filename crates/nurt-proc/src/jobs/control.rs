@@ -231,6 +231,10 @@ pub(crate) fn withdraw(path: &Path) -> Result<bool> {
 /// # Errors
 ///
 /// Fails with `E_IO` when the request cannot be written.
+#[allow(
+    dead_code,
+    reason = "kept for the platform backends and the next stages of this module"
+)]
 pub(crate) fn post(table: &JobTable, id: &str, action: ControlAction) -> Result<()> {
     post_request(table, id, action).map(|_| ())
 }

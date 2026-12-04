@@ -446,7 +446,7 @@ impl SessionStateId {
 }
 
 /// A script block value: `System.Management.Automation.ScriptBlock`.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ScriptBlockValue {
     /// Syntax tree of the block.
     pub ast: Arc<ScriptBlockAst>,
@@ -460,6 +460,9 @@ pub struct ScriptBlockValue {
     pub session_state: Option<SessionStateId>,
     /// Whether the block is the body of a `filter`.
     pub is_filter: bool,
+    /// Variables that `GetNewClosure()` copied from the scope that created
+    /// the block, by name as written; the block sees them in its own scope.
+    pub captured: Option<Arc<Vec<(String, Value)>>>,
 }
 
 /// A shared script block.

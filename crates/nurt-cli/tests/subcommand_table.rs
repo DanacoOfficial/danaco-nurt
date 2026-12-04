@@ -163,6 +163,7 @@ fn required_dependencies_are_crates_of_the_core_and_the_extensions() {
         [
             "nurt-contracts",
             "nurt-core",
+            "nurt-correct",
             "nurt-ext",
             "nurt-interp-host",
             "nurt-tooldef"

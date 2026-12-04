@@ -137,16 +137,18 @@ impl History {
         while at < marks.len() {
             let (offset, ch, code) = marks[at];
             let escaped = at > 0 && marks[at - 1].1 == '\\';
-            if ch == '!' && code && !escaped {
-                if let Some((text, used)) = self.reference(&line[offset + 1..])? {
-                    result.push_str(&text);
-                    changed = true;
-                    let resume = offset + 1 + used;
-                    while at < marks.len() && marks[at].0 < resume {
-                        at += 1;
-                    }
-                    continue;
+            if ch == '!'
+                && code
+                && !escaped
+                && let Some((text, used)) = self.reference(&line[offset + 1..])?
+            {
+                result.push_str(&text);
+                changed = true;
+                let resume = offset + 1 + used;
+                while at < marks.len() && marks[at].0 < resume {
+                    at += 1;
                 }
+                continue;
             }
             result.push(ch);
             at += 1;

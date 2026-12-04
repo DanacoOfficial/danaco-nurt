@@ -130,16 +130,17 @@ impl Parser {
         }
         let first = self.cond_word(&Stop::Cond)?;
         let first_text = first.plain_text().map(str::to_owned);
-        if let Some(text) = &first_text {
-            if UNARY_OPERATORS.contains(&text.as_str()) && !self.cond_at_end_of_operand() {
-                let next_is_binary = self.cond_next_is_binary();
-                if !next_is_binary {
-                    let arg = self.cond_word(&Stop::Cond)?;
-                    return Ok(CondExpr::Unary {
-                        op: text.clone(),
-                        arg,
-                    });
-                }
+        if let Some(text) = &first_text
+            && UNARY_OPERATORS.contains(&text.as_str())
+            && !self.cond_at_end_of_operand()
+        {
+            let next_is_binary = self.cond_next_is_binary();
+            if !next_is_binary {
+                let arg = self.cond_word(&Stop::Cond)?;
+                return Ok(CondExpr::Unary {
+                    op: text.clone(),
+                    arg,
+                });
             }
         }
         if self.cond_at_end_of_operand() {

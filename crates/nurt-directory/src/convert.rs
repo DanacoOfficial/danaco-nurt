@@ -177,7 +177,7 @@ pub fn sid_to_text(bytes: &[u8]) -> Option<String> {
         .iter()
         .fold(0_u64, |value, byte| (value << 8) | u64::from(*byte));
     let mut text = format!("S-{}-{authority}", bytes[0]);
-    for chunk in bytes[8..].chunks_exact(4) {
+    for chunk in bytes[8..].as_chunks::<4>().0 {
         let part = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
         text.push('-');
         text.push_str(&part.to_string());

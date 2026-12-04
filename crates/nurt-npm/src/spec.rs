@@ -54,7 +54,9 @@ fn is_path(text: &str) -> bool {
         || text.starts_with(".\\")
         || text.starts_with("..\\")
         || text.starts_with('~')
-        || (text.len() > 2 && text.as_bytes()[1] == b':' && text.as_bytes()[0].is_ascii_alphabetic())
+        || (text.len() > 2
+            && text.as_bytes()[1] == b':'
+            && text.as_bytes()[0].is_ascii_alphabetic())
         || text.ends_with(".tgz")
         || text.ends_with(".tar.gz")
         || text == "."
@@ -204,7 +206,10 @@ mod tests {
         assert_eq!(scoped.name, "@types/node");
         assert_eq!(scoped.target, Target::Tag("next".into()));
         let alias = parse("old@npm:lodash@4");
-        assert_eq!((alias.name.as_str(), alias.registry_name.as_str()), ("old", "lodash"));
+        assert_eq!(
+            (alias.name.as_str(), alias.registry_name.as_str()),
+            ("old", "lodash")
+        );
         assert_eq!(alias.target, Target::Range("4".into()));
         assert_eq!(parse("./lib").target, Target::Path("./lib".into()));
         assert!(matches!(parse("github:user/repo").target, Target::Git(_)));

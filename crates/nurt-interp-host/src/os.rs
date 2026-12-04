@@ -37,7 +37,7 @@ pub(crate) fn take_personality_variable() -> Option<OsString> {
     value
 }
 
-/// The command line of the process without argv[0], or `None` outside Windows.
+/// The command line of the process without `argv[0]`, or `None` outside Windows.
 #[cfg(windows)]
 pub(crate) fn raw_command_line() -> Option<OsString> {
     use std::os::windows::ffi::OsStringExt;
@@ -64,7 +64,7 @@ pub(crate) fn raw_command_line() -> Option<OsString> {
     ))
 }
 
-/// The command line of the process without argv[0], or `None` outside Windows.
+/// The command line of the process without `argv[0]`, or `None` outside Windows.
 #[cfg(not(windows))]
 pub(crate) fn raw_command_line() -> Option<OsString> {
     None

@@ -278,7 +278,10 @@ fn read_statement(words: &[String]) -> Option<Vec<Rule>> {
             && let Some(arguments) = &options.arguments
         {
             let normalized = arguments.replace("\\t", "\t");
-            for entry in normalized.split_whitespace() {
+            for entry in normalized
+                .split([' ', '\n'])
+                .filter(|entry| !entry.is_empty())
+            {
                 let (word, description) = match entry.split_once('\t') {
                     Some((word, description)) => (word, Some(description.to_owned())),
                     None => (entry, options.description.clone()),

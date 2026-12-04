@@ -51,10 +51,7 @@ fn tee_object_after_a_program_is_tee_of_its_run() -> Outcome {
         translated.starts_with("run [\"git\", \"status\"]"),
         "{translated}"
     );
-    assert!(
-        translated.contains("tee: [\"/srv/out.txt\"]"),
-        "{translated}"
-    );
+    assert!(translated.contains("tee: [\"out.txt\"]"), "{translated}");
     assert!(!translated.contains("mode:"), "{translated}");
     Ok(())
 }
@@ -62,19 +59,26 @@ fn tee_object_after_a_program_is_tee_of_its_run() -> Outcome {
 #[test]
 fn tee_object_with_append_appends() -> Outcome {
     let translated = text("& git status | Tee-Object -FilePath out.txt -Append")?;
-    assert!(
-        translated.contains("tee: [\"/srv/out.txt\"]"),
-        "{translated}"
-    );
+    assert!(translated.contains("tee: [\"out.txt\"]"), "{translated}");
     assert!(translated.contains("mode: append"), "{translated}");
     Ok(())
 }
 
 #[test]
-fn tee_object_after_records_has_no_form() -> Outcome {
-    let refused = error("Get-ChildItem /srv | Tee-Object out.txt")?;
+fn tee_object_after_records_in_the_middle_has_no_form() -> Outcome {
+    let refused = error("Get-ChildItem /srv | Tee-Object out.txt | Select-Object -First 1")?;
     assert_eq!(refused.code, ErrorCode::Uncorrectable);
     assert_eq!(refused.problem.as_deref(), Some("tee_without_program"));
+    Ok(())
+}
+
+#[test]
+fn tee_object_at_the_end_of_records_is_write() -> Outcome {
+    let translated = text("Get-ChildItem /srv | Tee-Object out.txt")?;
+    assert!(
+        translated.ends_with("|> write \"out.txt\" mode: overwrite"),
+        "{translated}"
+    );
     Ok(())
 }
 
@@ -93,10 +97,7 @@ fn errors_are_merged_with_the_output_of_a_program() -> Outcome {
 #[test]
 fn the_output_of_a_program_is_redirected_to_a_file() -> Outcome {
     let translated = text("& git status > out.txt")?;
-    assert!(
-        translated.contains("stdout: \"/srv/out.txt\""),
-        "{translated}"
-    );
+    assert!(translated.contains("stdout: \"out.txt\""), "{translated}");
     assert!(!translated.contains("mode:"), "{translated}");
     let appended = text("& git status >> out.txt")?;
     assert!(appended.contains("mode: append"), "{appended}");
@@ -106,10 +107,7 @@ fn the_output_of_a_program_is_redirected_to_a_file() -> Outcome {
 #[test]
 fn the_errors_of_a_program_are_redirected_to_a_file() -> Outcome {
     let translated = text("& git status 2> err.txt")?;
-    assert!(
-        translated.contains("stderr: \"/srv/err.txt\""),
-        "{translated}"
-    );
+    assert!(translated.contains("stderr: \"err.txt\""), "{translated}");
     assert!(!translated.contains("stdout:"), "{translated}");
     Ok(())
 }
@@ -117,10 +115,7 @@ fn the_errors_of_a_program_are_redirected_to_a_file() -> Outcome {
 #[test]
 fn every_stream_of_a_program_goes_to_one_file() -> Outcome {
     let translated = text("& git status *> all.txt")?;
-    assert!(
-        translated.contains("stdout: \"/srv/all.txt\""),
-        "{translated}"
-    );
+    assert!(translated.contains("stdout: \"all.txt\""), "{translated}");
     assert!(translated.contains("stderr: stdout"), "{translated}");
     Ok(())
 }
@@ -138,16 +133,10 @@ fn start_process_redirects_its_streams() -> Outcome {
         "Start-Process app.exe -RedirectStandardOutput out.txt -RedirectStandardError err.txt -Wait",
     )?;
     assert!(translated.starts_with("run [\"app.exe\"]"), "{translated}");
-    assert!(
-        translated.contains("stdout: \"/srv/out.txt\""),
-        "{translated}"
-    );
-    assert!(
-        translated.contains("stderr: \"/srv/err.txt\""),
-        "{translated}"
-    );
+    assert!(translated.contains("stdout: \"out.txt\""), "{translated}");
+    assert!(translated.contains("stderr: \"err.txt\""), "{translated}");
     let input = text("Start-Process app.exe -RedirectStandardInput in.txt")?;
-    assert!(input.contains("stdin_file: \"/srv/in.txt\""), "{input}");
+    assert!(input.contains("stdin_file: \"in.txt\""), "{input}");
     Ok(())
 }
 
@@ -169,8 +158,8 @@ fn a_tcp_client_with_a_host_and_a_port_is_net_tcp() -> Outcome {
 
 #[test]
 fn a_udp_client_is_net_udp() -> Outcome {
-    let translated = text("New-Object Net.Sockets.UdpClient(\"10.0.0.5\", 514)")?;
-    assert_eq!(translated, "net.udp \"10.0.0.5\" 514 receive: none");
+    let translated = text("New-Object Net.Sockets.UdpClient(\"192.0.2.5\", 514)")?;
+    assert_eq!(translated, "net.udp \"192.0.2.5\" 514 receive: none");
     Ok(())
 }
 

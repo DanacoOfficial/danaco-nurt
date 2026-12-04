@@ -566,25 +566,25 @@ fn strip_bom(bytes: &[u8], enc: EncData, detect: bool) -> (EncData, usize) {
         e.bom = true;
         return (e, 3);
     }
-    if bytes.starts_with(&[0xFF, 0xFE, 0x00, 0x00]) {
-        if let Some(e) = crate::text::by_name("utf-32") {
-            return (e, 4);
-        }
+    if bytes.starts_with(&[0xFF, 0xFE, 0x00, 0x00])
+        && let Some(e) = crate::text::by_name("utf-32")
+    {
+        return (e, 4);
     }
-    if bytes.starts_with(&[0xFF, 0xFE]) {
-        if let Some(e) = crate::text::by_name("utf-16") {
-            return (e, 2);
-        }
+    if bytes.starts_with(&[0xFF, 0xFE])
+        && let Some(e) = crate::text::by_name("utf-16")
+    {
+        return (e, 2);
     }
-    if bytes.starts_with(&[0xFE, 0xFF]) {
-        if let Some(e) = crate::text::by_name("utf-16be") {
-            return (e, 2);
-        }
+    if bytes.starts_with(&[0xFE, 0xFF])
+        && let Some(e) = crate::text::by_name("utf-16be")
+    {
+        return (e, 2);
     }
-    if bytes.starts_with(&[0x00, 0x00, 0xFE, 0xFF]) {
-        if let Some(e) = crate::text::by_name("utf-32be") {
-            return (e, 4);
-        }
+    if bytes.starts_with(&[0x00, 0x00, 0xFE, 0xFF])
+        && let Some(e) = crate::text::by_name("utf-32be")
+    {
+        return (e, 4);
     }
     (enc, 0)
 }
@@ -925,12 +925,12 @@ fn emit(w: &WriterData, cx: &mut dyn CallContext, text: &str) -> Result<(), Runt
 
 fn flush_sink(w: &WriterData, cx: &mut dyn CallContext) -> Result<(), RuntimeError> {
     let sink = w.sink.lock();
-    if let Sink::Stream { stream, .. } = &*sink {
-        if let Some(s) = stream_of(stream) {
-            let mut g = s.0.lock();
-            if !g.closed {
-                g.flush_with(Some(cx))?;
-            }
+    if let Sink::Stream { stream, .. } = &*sink
+        && let Some(s) = stream_of(stream)
+    {
+        let mut g = s.0.lock();
+        if !g.closed {
+            g.flush_with(Some(cx))?;
         }
     }
     Ok(())
@@ -1049,10 +1049,10 @@ impl Module for WriterModule {
             "close" | "dispose" => {
                 if !*w.closed.lock() {
                     flush_sink(w, cx)?;
-                    if let Sink::Stream { stream, .. } = &*w.sink.lock() {
-                        if let Some(s) = stream_of(stream) {
-                            s.0.lock().closed = true;
-                        }
+                    if let Sink::Stream { stream, .. } = &*w.sink.lock()
+                        && let Some(s) = stream_of(stream)
+                    {
+                        s.0.lock().closed = true;
                     }
                     if matches!(&*w.sink.lock(), Sink::Stream { .. }) {
                         *w.closed.lock() = true;
@@ -1070,15 +1070,14 @@ impl Module for WriterModule {
     }
 
     fn obj_dispose(&self, obj: &BclObject) {
-        if let Some(w) = obj.data::<WriterData>() {
-            if let Sink::Stream { stream, .. } = &*w.sink.lock() {
-                if let Some(s) = stream_of(stream) {
-                    let mut g = s.0.lock();
-                    if !g.closed {
-                        let _ = g.flush_with(None);
-                        g.closed = true;
-                    }
-                }
+        if let Some(w) = obj.data::<WriterData>()
+            && let Sink::Stream { stream, .. } = &*w.sink.lock()
+            && let Some(s) = stream_of(stream)
+        {
+            let mut g = s.0.lock();
+            if !g.closed {
+                let _ = g.flush_with(None);
+                g.closed = true;
             }
         }
     }

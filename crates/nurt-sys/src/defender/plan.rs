@@ -32,6 +32,10 @@ use nurt_contracts::value::Value;
 use crate::cim::invoke::Argument;
 
 /// Namespace of the provider of Microsoft Defender.
+#[allow(
+    dead_code,
+    reason = "kept for the platform backends and the next stages of this module"
+)]
 pub(crate) const NAMESPACE: &str = "root\\Microsoft\\Windows\\Defender";
 
 /// Reason recorded for a scan, which changes no setting.
@@ -388,7 +392,10 @@ fn listed(object: &CimObject, property: &str) -> Vec<String> {
 /// # Errors
 ///
 /// The errors of the provider, and `E_INVALID_VALUE` for an empty value.
-pub(crate) fn plan_exclusion(provider: &mut dyn Provider, request: &ExclusionRequest) -> Result<Plan> {
+pub(crate) fn plan_exclusion(
+    provider: &mut dyn Provider,
+    request: &ExclusionRequest,
+) -> Result<Plan> {
     if request.value.trim().is_empty() {
         return Err(invalid("`value` of `defender.exclusion` is not empty"));
     }
@@ -507,7 +514,8 @@ pub(crate) mod tests {
             arguments: Vec<(String, Argument)>,
         ) -> Result<i64> {
             let names: Vec<String> = arguments.into_iter().map(|(name, _)| name).collect();
-            self.calls.push(format!("{class}.{method}({})", names.join(",")));
+            self.calls
+                .push(format!("{class}.{method}({})", names.join(",")));
             Ok(self.code)
         }
     }
@@ -520,7 +528,12 @@ pub(crate) mod tests {
         };
         object.properties.insert(
             "ExclusionPath".to_owned(),
-            Value::List(paths.iter().map(|path| Value::Text((*path).to_owned())).collect()),
+            Value::List(
+                paths
+                    .iter()
+                    .map(|path| Value::Text((*path).to_owned()))
+                    .collect(),
+            ),
         );
         object
     }

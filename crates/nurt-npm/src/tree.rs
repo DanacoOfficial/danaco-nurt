@@ -85,7 +85,10 @@ impl Node {
                 out.push((name, range, false));
             }
         }
-        let peer_meta = self.meta.get("peerDependenciesMeta").and_then(Value::as_object);
+        let peer_meta = self
+            .meta
+            .get("peerDependenciesMeta")
+            .and_then(Value::as_object);
         for (name, range) in manifest::dependencies_of(&self.meta, "peerDependencies") {
             let optional_peer = peer_meta
                 .and_then(|meta| meta.get(&name))
@@ -154,10 +157,16 @@ pub fn platform_matches(meta: &Map<String, Value>) -> bool {
             return true;
         };
         let entries: Vec<&str> = list.iter().filter_map(Value::as_str).collect();
-        if entries.iter().any(|entry| entry.strip_prefix('!') == Some(current)) {
+        if entries
+            .iter()
+            .any(|entry| entry.strip_prefix('!') == Some(current))
+        {
             return false;
         }
-        let positive: Vec<&&str> = entries.iter().filter(|entry| !entry.starts_with('!')).collect();
+        let positive: Vec<&&str> = entries
+            .iter()
+            .filter(|entry| !entry.starts_with('!'))
+            .collect();
         positive.is_empty() || positive.iter().any(|entry| **entry == current)
     };
     allowed("os", os) && allowed("cpu", cpu)
@@ -212,7 +221,11 @@ impl Tree {
             let flag = |key: &str| entry.get(key).and_then(Value::as_bool).unwrap_or(false);
             let mut meta: Map<String, Value> = KEPT
                 .iter()
-                .filter_map(|key| entry.get(*key).map(|value| ((*key).to_owned(), value.clone())))
+                .filter_map(|key| {
+                    entry
+                        .get(*key)
+                        .map(|value| ((*key).to_owned(), value.clone()))
+                })
                 .collect();
             if let Some(real) = entry.get("name").and_then(Value::as_str)
                 && real != name
@@ -246,7 +259,10 @@ impl Tree {
                 root_entry.insert(key.to_owned(), value.clone());
             }
         }
-        for kind in manifest::KINDS.iter().chain(["peerDependenciesMeta"].iter()) {
+        for kind in manifest::KINDS
+            .iter()
+            .chain(["peerDependenciesMeta"].iter())
+        {
             if let Some(Value::Object(map)) = root.data.get(*kind)
                 && !map.is_empty()
             {
@@ -413,6 +429,10 @@ pub type Warnings = Vec<String>;
 /// # Errors
 ///
 /// The message of the first required dependency that cannot be resolved.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub fn resolve(
     input: &Resolution<'_>,
     registry: &mut Registry,
@@ -444,18 +464,23 @@ pub fn resolve(
             Target::Tag(tag) => tag.clone(),
             _ => String::new(),
         };
-        if let Some(found) = tree.visible(&pending.parent, &pending.name) {
-            let node = tree.nodes.get_mut(&found).expect("visible node");
+        if let Some(found) = tree.visible(&pending.parent, &pending.name)
+            && let Some(node) = tree.nodes.get_mut(&found)
+        {
             let fits = node.link
                 || matches!(spec.target, Target::Tag(_))
                 || satisfies(&node.version, &wanted);
             if fits {
+                let mut changed = false;
                 if !pending.dev && node.dev {
                     node.dev = false;
-                    requeue_flags(&mut tree, &found, &mut queue);
+                    changed = true;
                 }
                 if !pending.optional && node.optional {
                     node.optional = false;
+                    changed = true;
+                }
+                if changed {
                     requeue_flags(&mut tree, &found, &mut queue);
                 }
                 continue;
@@ -468,7 +493,10 @@ pub fn resolve(
         let node = match make_node(input, registry, &spec, &wanted, &preferred) {
             Ok(node) => node,
             Err(error) if pending.optional => {
-                warnings.push(format!("skipping optional dependency {}: {error}", pending.name));
+                warnings.push(format!(
+                    "skipping optional dependency {}: {error}",
+                    pending.name
+                ));
                 continue;
             }
             Err(error) => return Err(error),
@@ -490,7 +518,10 @@ pub fn resolve(
             ));
         }
         if let Some(message) = node.meta.get("deprecated").and_then(Value::as_str) {
-            warnings.push(format!("deprecated {}@{}: {message}", node.name, node.version));
+            warnings.push(format!(
+                "deprecated {}@{}: {message}",
+                node.name, node.version
+            ));
         }
         let edges = node.edges();
         let mut node = node;
@@ -542,7 +573,12 @@ fn make_node(
             let target = Manifest::read(&directory)?;
             let meta: Map<String, Value> = KEPT
                 .iter()
-                .filter_map(|key| target.data.get(*key).map(|value| ((*key).to_owned(), value.clone())))
+                .filter_map(|key| {
+                    target
+                        .data
+                        .get(*key)
+                        .map(|value| ((*key).to_owned(), value.clone()))
+                })
                 .collect();
             Ok(Node {
                 name: spec.name.clone(),
@@ -555,7 +591,12 @@ fn make_node(
                 meta,
             })
         }
-        Target::Path(path) => tarball_node(input, registry, spec, &format!("file://{}", input.project.join(path).display())),
+        Target::Path(path) => tarball_node(
+            input,
+            registry,
+            spec,
+            &format!("file://{}", input.project.join(path).display()),
+        ),
         Target::Url(url) => tarball_node(input, registry, spec, url),
         Target::Range(_) | Target::Tag(_) => {
             if let Some(candidates) = preferred.get(&spec.name)
@@ -601,7 +642,10 @@ fn make_node(
                     resolved.shasum.as_deref().and_then(|hex_sum| {
                         use base64::Engine as _;
                         hex::decode(hex_sum).ok().map(|bytes| {
-                            format!("sha1-{}", base64::engine::general_purpose::STANDARD.encode(bytes))
+                            format!(
+                                "sha1-{}",
+                                base64::engine::general_purpose::STANDARD.encode(bytes)
+                            )
                         })
                     })
                 }),
@@ -624,7 +668,11 @@ fn tarball_node(
     let package = crate::install::read_tarball_manifest(&data)?;
     let meta: Map<String, Value> = KEPT
         .iter()
-        .filter_map(|key| package.get(*key).map(|value| ((*key).to_owned(), value.clone())))
+        .filter_map(|key| {
+            package
+                .get(*key)
+                .map(|value| ((*key).to_owned(), value.clone()))
+        })
         .collect();
     let name = if spec.name.is_empty() {
         package
@@ -673,20 +721,39 @@ mod tests {
     #[test]
     fn locations_nest_and_unnest() {
         assert_eq!(child_location("", "a"), "node_modules/a");
-        assert_eq!(child_location("node_modules/a", "@s/b"), "node_modules/a/node_modules/@s/b");
-        assert_eq!(parent_location("node_modules/a/node_modules/@s/b"), "node_modules/a");
+        assert_eq!(
+            child_location("node_modules/a", "@s/b"),
+            "node_modules/a/node_modules/@s/b"
+        );
+        assert_eq!(
+            parent_location("node_modules/a/node_modules/@s/b"),
+            "node_modules/a"
+        );
         assert_eq!(parent_location("node_modules/a"), "");
     }
 
     #[test]
     fn visibility_walks_up_the_folders() {
         let mut tree = Tree::default();
-        tree.nodes.insert("node_modules/b".into(), node("b", "1.0.0", json!({})));
-        tree.nodes.insert("node_modules/a".into(), node("a", "1.0.0", json!({"b": "^2"})));
-        tree.nodes.insert("node_modules/a/node_modules/b".into(), node("b", "2.0.0", json!({})));
-        assert_eq!(tree.visible("node_modules/a", "b").unwrap(), "node_modules/a/node_modules/b");
+        tree.nodes
+            .insert("node_modules/b".into(), node("b", "1.0.0", json!({})));
+        tree.nodes.insert(
+            "node_modules/a".into(),
+            node("a", "1.0.0", json!({"b": "^2"})),
+        );
+        tree.nodes.insert(
+            "node_modules/a/node_modules/b".into(),
+            node("b", "2.0.0", json!({})),
+        );
+        assert_eq!(
+            tree.visible("node_modules/a", "b").unwrap(),
+            "node_modules/a/node_modules/b"
+        );
         assert_eq!(tree.visible("", "b").unwrap(), "node_modules/b");
-        assert_eq!(tree.visible("node_modules/c", "b").unwrap(), "node_modules/b");
+        assert_eq!(
+            tree.visible("node_modules/c", "b").unwrap(),
+            "node_modules/b"
+        );
     }
 
     #[test]
@@ -699,8 +766,12 @@ mod tests {
         .unwrap();
         let root = Manifest::read(directory.path()).unwrap();
         let mut tree = Tree::default();
-        tree.nodes.insert("node_modules/a".into(), node("a", "1.2.0", json!({"b": "^2"})));
-        tree.nodes.insert("node_modules/b".into(), node("b", "2.1.0", json!({})));
+        tree.nodes.insert(
+            "node_modules/a".into(),
+            node("a", "1.2.0", json!({"b": "^2"})),
+        );
+        tree.nodes
+            .insert("node_modules/b".into(), node("b", "2.1.0", json!({})));
         let lock = tree.to_lock(&root);
         assert_eq!(lock["lockfileVersion"], 3);
         assert!(lock_in_sync(&lock, &root));

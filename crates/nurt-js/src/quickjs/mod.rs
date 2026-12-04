@@ -149,6 +149,7 @@ impl JsEngine for QuickJsEngine {
                 epoch: Cell::new(1),
                 host_data: RefCell::new(HashMap::new()),
                 module_host: RefCell::new(None),
+                syntax_only: Cell::new(false),
                 rejection_hook: RefCell::new(None),
                 promise_hook: RefCell::new(None),
                 interrupt_handler: RefCell::new(None),

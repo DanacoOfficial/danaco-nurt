@@ -68,10 +68,10 @@ pub fn internal_binding(
     let Some(definition) = find_binding(name) else {
         return Err(errors::no_such_binding(name));
     };
-    if let Some(cached) = environment.cached_binding(definition.name) {
-        if let Some(exports) = scope.persistent_get(cached) {
-            return Ok(exports);
-        }
+    if let Some(cached) = environment.cached_binding(definition.name)
+        && let Some(exports) = scope.persistent_get(cached)
+    {
+        return Ok(exports);
     }
     let exports = scope.new_object()?;
     (definition.register)(scope, environment, exports)?;

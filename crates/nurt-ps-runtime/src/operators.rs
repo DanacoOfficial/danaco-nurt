@@ -290,11 +290,15 @@ fn int_class(value: &Value) -> Option<IntClass> {
     })
 }
 
+/// The result of an integer operation in the type of its operands; a result
+/// that overflows that type is a `Double`, as in PowerShell
+/// (`[int]::MaxValue + 1` is `2147483648` of type `Double`).
 fn fit_integer(value: i128, a: IntClass, b: IntClass) -> Value {
     if a == IntClass::Small && b == IntClass::Small {
-        if let Ok(v) = i32::try_from(value) {
-            return Value::Int32(v);
-        }
+        return match i32::try_from(value) {
+            Ok(v) => Value::Int32(v),
+            Err(_) => Value::Double(value as f64),
+        };
     }
     if a != IntClass::Unsigned && b != IntClass::Unsigned {
         if let Ok(v) = i64::try_from(value) {
@@ -603,7 +607,7 @@ fn format_argument(
 
 /// The text of a regular expression match as the object `$matches` and
 /// `-replace` script blocks see.
-pub(crate) fn match_object(caps: &fancy_regex::Captures<'_>, regex: &Regex) -> Value {
+pub(crate) fn match_object(caps: &fancy_regex::Captures<'_, str>, regex: &Regex) -> Value {
     let whole = caps.get(0);
     let object = PsObject::custom();
     object.set_note("Success", Value::Bool(true));
@@ -640,7 +644,7 @@ pub(crate) fn match_object(caps: &fancy_regex::Captures<'_>, regex: &Regex) -> V
 
 fn expand_replacement(
     template: &str,
-    caps: &fancy_regex::Captures<'_>,
+    caps: &fancy_regex::Captures<'_, str>,
     regex: &Regex,
     input: &str,
 ) -> String {
@@ -718,11 +722,11 @@ fn expand_replacement(
                 let mut take = digits.len();
                 let mut chosen: Option<usize> = None;
                 while take > 0 {
-                    if let Ok(number) = digits[..take].parse::<usize>() {
-                        if number < group_count {
-                            chosen = Some(number);
-                            break;
-                        }
+                    if let Ok(number) = digits[..take].parse::<usize>()
+                        && number < group_count
+                    {
+                        chosen = Some(number);
+                        break;
                     }
                     take -= 1;
                 }
@@ -872,10 +876,10 @@ impl Interp {
         if target.is_instance(value) {
             return true;
         }
-        if let Value::Object(object) = value {
-            if let Some(base) = object.base_value() {
-                return target.is_instance(&base);
-            }
+        if let Value::Object(object) = value
+            && let Some(base) = object.base_value()
+        {
+            return target.is_instance(&base);
         }
         let name = target.full_name();
         match value {
@@ -902,17 +906,26 @@ impl Interp {
         if let Some(items) = items {
             let mut selected = Vec::new();
             for item in items {
-                if self.compare_scalar(cmp, cs, &item, &right)? {
+                if self.compare_scalar(cmp, cs, &item, &right, false)? {
                     selected.push(item);
                 }
             }
             return Ok(Value::array(selected));
         }
-        let result = self.compare_scalar(cmp, cs, &left, &right)?;
+        let result = self.compare_scalar(cmp, cs, &left, &right, true)?;
         Ok(Value::Bool(result))
     }
 
-    fn compare_scalar(&mut self, cmp: Cmp, cs: bool, left: &Value, right: &Value) -> R<bool> {
+    /// Compares one value; `set_matches` is false for the elements of an
+    /// array, whose `-match` leaves `$matches` unchanged.
+    fn compare_scalar(
+        &mut self,
+        cmp: Cmp,
+        cs: bool,
+        left: &Value,
+        right: &Value,
+        set_matches: bool,
+    ) -> R<bool> {
         Ok(match cmp {
             Cmp::Eq => self.values_equal(left, right, cs),
             Cmp::Ne => !self.values_equal(left, right, cs),
@@ -939,7 +952,7 @@ impl Interp {
                     ..RegexFlags::default()
                 };
                 let regex = compile_regex(&pattern, flags)?;
-                let captured = match regex.captures(&text) {
+                let captured = match regex.captures(text.as_str()) {
                     Ok(captured) => captured,
                     Err(error) => {
                         return Err(RuntimeError::runtime(format!(
@@ -950,7 +963,7 @@ impl Interp {
                 };
                 match captured {
                     Some(caps) => {
-                        if cmp == Cmp::Match && !matches!(left, Value::Array(_)) {
+                        if cmp == Cmp::Match && set_matches {
                             let table = self.matches_table(&caps, &regex);
                             self.set_plain("matches", Value::Hashtable(table));
                         }
@@ -962,21 +975,25 @@ impl Interp {
         })
     }
 
-    fn matches_table(&mut self, caps: &fancy_regex::Captures<'_>, regex: &Regex) -> PsHashtable {
+    fn matches_table(
+        &mut self,
+        caps: &fancy_regex::Captures<'_, str>,
+        regex: &Regex,
+    ) -> PsHashtable {
         let table = PsHashtable::new(false);
         let names: Vec<Option<&str>> = regex.capture_names().collect();
         for (index, name) in names.iter().enumerate() {
-            if name.is_none() {
-                if let Some(group) = caps.get(index) {
-                    table.insert(Value::Int32(index as i32), Value::from(group.as_str()));
-                }
+            if name.is_none()
+                && let Some(group) = caps.get(index)
+            {
+                table.insert(Value::Int32(index as i32), Value::from(group.as_str()));
             }
         }
         for (index, name) in names.iter().enumerate() {
-            if let Some(name) = name {
-                if let Some(group) = caps.get(index) {
-                    table.insert(Value::from(*name), Value::from(group.as_str()));
-                }
+            if let Some(name) = name
+                && let Some(group) = caps.get(index)
+            {
+                table.insert(Value::from(*name), Value::from(group.as_str()));
             }
         }
         table
@@ -1050,10 +1067,10 @@ impl Interp {
                 }
             }
             (Value::Instance(a), _) => {
-                if let Value::Instance(b) = right {
-                    if Arc::ptr_eq(a, b) {
-                        return true;
-                    }
+                if let Value::Instance(b) = right
+                    && Arc::ptr_eq(a, b)
+                {
+                    return true;
                 }
                 let a = a.clone();
                 a.equals(right, self)
@@ -1135,10 +1152,7 @@ impl Interp {
                 let a = self.number_for(l).unwrap_or(Value::Int32(0));
                 let b = match self.number_for(right) {
                     Some(b) => b,
-                    None => match self.convert_prim(right, crate::convert::Prim::Double) {
-                        Ok(b) => b,
-                        Err(error) => return Err(error),
-                    },
+                    None => self.convert_prim(right, crate::convert::Prim::Double)?,
                 };
                 Ok(self.compare_numbers(&a, &b))
             }
@@ -1773,7 +1787,8 @@ mod tests {
     fn wildcards() {
         assert!(wildcard_match("a*", "Alpha", true));
         assert!(!wildcard_match("a*", "Alpha", false));
-        assert!(wildcard_match("?lp[a-c]a", "Alpha", true));
+        assert!(wildcard_match("?lp[g-i]a", "Alpha", true));
+        assert!(!wildcard_match("?lp[a-c]a", "Alpha", true));
         assert!(wildcard_match("*", "", true));
         assert!(wildcard_match("a`*b", "a*b", true));
         assert!(!wildcard_match("a`*b", "aXb", true));
@@ -1784,7 +1799,7 @@ mod tests {
     fn integers_promote() {
         assert_eq!(
             arithmetic('+', &Value::Int32(i32::MAX), &Value::Int32(1)).ok(),
-            Some(Value::Int64(2_147_483_648))
+            Some(Value::Double(2_147_483_648.0))
         );
         assert_eq!(
             arithmetic('*', &Value::Int64(i64::MAX), &Value::Int32(2)).ok(),
