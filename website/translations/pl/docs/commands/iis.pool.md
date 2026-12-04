@@ -32,7 +32,7 @@ Zmiana jest zmianą celu `iis:pool:<name>`. Plik przechodzi przez dziennik, a `u
 |---|---|---|---|
 | `action` | `enum(create\|remove)` | wymagany | Tworzy pulę albo ją usuwa. |
 | `name` | `text` | wymagany | Nazwa puli. |
-| `runtime` | `text` | `v4.0` | Wersja środowiska .NET, na przykład v4.0, albo none dla braku kodu zarządzanego. |
+| `runtime` | `text` | `"v4.0"` | Wersja środowiska .NET, na przykład v4.0, albo none dla braku kodu zarządzanego. |
 | `pipeline` | `enum(integrated\|classic)` | `integrated` | Tryb potoku żądań. |
 | `config` | `text` | brak | Bezwzględna ścieżka pliku konfiguracji; C:/Windows/System32/inetsrv/config/applicationHost.config, gdy pominięte, co wymaga systemu Windows. |
 

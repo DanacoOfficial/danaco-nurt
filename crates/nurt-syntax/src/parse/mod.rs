@@ -674,31 +674,34 @@ impl<'a> Parser<'a> {
     }
 
     /// Whether the reference at the current token is followed by a binary
-    /// operator; the tokens read ahead are rewound.
+    /// operator or an index; the tokens read ahead are rewound.
     fn reference_precedes_operator(&mut self) -> bool {
         let checkpoint = self.checkpoint();
         let parsed = self.parse_ref();
+        // An index directly after the reference, `@xs[0]`, is an expression.
+        let indexed = self.current.kind == TokenKind::LBracket && !self.current.space_before;
         let follows = parsed.is_ok()
-            && matches!(
-                self.current.kind,
-                TokenKind::Plus
-                    | TokenKind::Minus
-                    | TokenKind::Star
-                    | TokenKind::StarStar
-                    | TokenKind::Percent
-                    | TokenKind::Slash
-                    | TokenKind::EqEq
-                    | TokenKind::NotEq
-                    | TokenKind::Lt
-                    | TokenKind::Le
-                    | TokenKind::Gt
-                    | TokenKind::Ge
-                    | TokenKind::Tilde
-                    | TokenKind::NotTilde
-                    | TokenKind::And
-                    | TokenKind::Or
-                    | TokenKind::In
-            );
+            && (indexed
+                || matches!(
+                    self.current.kind,
+                    TokenKind::Plus
+                        | TokenKind::Minus
+                        | TokenKind::Star
+                        | TokenKind::StarStar
+                        | TokenKind::Percent
+                        | TokenKind::Slash
+                        | TokenKind::EqEq
+                        | TokenKind::NotEq
+                        | TokenKind::Lt
+                        | TokenKind::Le
+                        | TokenKind::Gt
+                        | TokenKind::Ge
+                        | TokenKind::Tilde
+                        | TokenKind::NotTilde
+                        | TokenKind::And
+                        | TokenKind::Or
+                        | TokenKind::In
+                ));
         self.rewind(checkpoint);
         follows
     }

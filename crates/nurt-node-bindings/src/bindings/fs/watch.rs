@@ -67,6 +67,7 @@ fn watcher_state(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<WatcherState
 }
 
 /// What a poll found.
+#[allow(clippy::large_enum_variant, reason = "one value lives per handle and moves rarely")]
 enum Change {
     /// Nothing to report.
     None,

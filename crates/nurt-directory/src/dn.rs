@@ -260,8 +260,10 @@ pub fn unescape(value: &str) -> String {
     let mut at = 0;
     while at < bytes.len() {
         if bytes[at] == b'\\' && at + 1 < bytes.len() {
+            // Two hex digits only: `from_str_radix` would also read `+b`.
             let pair = bytes
                 .get(at + 1..at + 3)
+                .filter(|digits| digits.iter().all(u8::is_ascii_hexdigit))
                 .and_then(|digits| std::str::from_utf8(digits).ok())
                 .and_then(|digits| u8::from_str_radix(digits, 16).ok());
             if let Some(byte) = pair {

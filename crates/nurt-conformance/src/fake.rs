@@ -508,7 +508,7 @@ impl FakeServer {
             "version": env!("CARGO_PKG_VERSION"),
             "formats": {
                 "ast": nurt_contracts::ast::AST_VERSION,
-                "bound": "1.1",
+                "bound": nurt_contracts::bound::BOUND_VERSION,
                 "report": LANGUAGE,
                 "envelope": LANGUAGE,
                 "config": "nurt-config/1",
@@ -1275,7 +1275,7 @@ mod tests {
         assert_eq!(result_of(&init)["protocol"], "nurt-rpc/1");
         let info = fake.handle(&request(2, "info", json!({})));
         assert_eq!(result_of(&info)["version"], env!("CARGO_PKG_VERSION"));
-        assert_eq!(result_of(&info)["formats"]["ast"], "1.1");
+        assert_eq!(result_of(&info)["formats"]["ast"], "1.2");
         assert!(result_of(&info).get("language").is_none());
         let schema = fake.handle(&request(3, "schema", json!({"name": "report"})));
         assert_eq!(result_of(&schema)["title"], "nurt-report/1");
@@ -1625,7 +1625,7 @@ mod tests {
         ));
         let result = result_of(&corrected);
         assert_eq!(result["ran"], "help \"find\"");
-        assert_eq!(result["ast"]["nurt"], "1.1");
+        assert_eq!(result["ast"]["nurt"], "1.2");
         assert!(result.get("program").is_none());
     }
 

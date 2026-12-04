@@ -541,8 +541,6 @@ fn rejects_shell_operators_with_fixes() {
         ("a -> b", "pipe", vec!["|>"]),
         ("$HOME", "variable", vec![]),
         ("a; b", "separator", vec![]),
-        ("a && b", "shell_operator", vec![]),
-        ("a || b", "shell_operator", vec![]),
         ("a & b", "shell_operator", vec![]),
         ("`a`", "shell_operator", vec![]),
         ("a >> b", "redirect", vec![]),

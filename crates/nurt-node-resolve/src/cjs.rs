@@ -230,22 +230,20 @@ impl Resolver {
         let lookup_paths = self.cjs_lookup_paths(request, parent, parent_paths.as_deref(), options);
         let parent_path = parent.filename.as_deref();
 
-        if request.starts_with('#') {
-            if let Some(parent_path) = parent_path {
-                if let Some(package) = self.package_scope(parent_path)? {
-                    if package.imports.is_some() {
-                        return self
-                            .cjs_resolve_imports(request, parent_path, &package, conditions)
-                            .map(CjsResolution::File);
-                    }
-                }
-            }
+        if request.starts_with('#')
+            && let Some(parent_path) = parent_path
+            && let Some(package) = self.package_scope(parent_path)?
+            && package.imports.is_some()
+        {
+            return self
+                .cjs_resolve_imports(request, parent_path, &package, conditions)
+                .map(CjsResolution::File);
         }
 
-        if let Some(parent_path) = parent_path {
-            if let Some(found) = self.cjs_resolve_self(parent_path, request, conditions)? {
-                return Ok(CjsResolution::File(found));
-            }
+        if let Some(parent_path) = parent_path
+            && let Some(found) = self.cjs_resolve_self(parent_path, request, conditions)?
+        {
+            return Ok(CjsResolution::File(found));
         }
 
         if let Some(found) = self.find_path(request, &lookup_paths, options.is_main, conditions)? {
@@ -497,10 +495,10 @@ impl Resolver {
             {
                 continue;
             }
-            if !absolute {
-                if let Some(found) = self.cjs_resolve_exports(directory, request, conditions)? {
-                    return Ok(Some(found));
-                }
+            if !absolute
+                && let Some(found) = self.cjs_resolve_exports(directory, request, conditions)?
+            {
+                return Ok(Some(found));
             }
             let directory_path = style.resolve(&self.options.cwd, directory);
             let base_path = style.resolve(&directory_path, request);

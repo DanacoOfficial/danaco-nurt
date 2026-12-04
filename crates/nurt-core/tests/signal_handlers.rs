@@ -173,7 +173,10 @@ fn no_statement_runs_after_exec() {
         root = world.at(""),
         after = world.at("after"),
     );
-    let response = world.engine.run(&Request::program(program));
+    let mut request = Request::program(program);
+    request.options.script = Some(true);
+    request.options.approve = Some(true);
+    let response = world.engine.run(&request);
     let replacement = nurt_core::take_replacement();
     assert_eq!(
         response.report.status,

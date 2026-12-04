@@ -873,6 +873,7 @@ impl Module for AstModule {
                     file: a.parsed.file.clone(),
                     session_state: None,
                     is_filter: false,
+                    captured: None,
                 };
                 Ok(Some(Value::ScriptBlock(Arc::new(block))))
             }

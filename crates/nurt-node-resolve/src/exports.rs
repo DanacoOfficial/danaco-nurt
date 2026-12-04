@@ -173,19 +173,20 @@ impl Resolver {
             }
         };
 
-        if !package_subpath.contains('*') && !package_subpath.ends_with('/') {
-            if let Some(target) = map.get(package_subpath) {
-                let outcome = self.resolve_package_target(
-                    &context,
-                    target,
-                    "",
-                    package_subpath,
-                    false,
-                    false,
-                    false,
-                )?;
-                return self.exports_result(outcome, package_subpath, &context);
-            }
+        if !package_subpath.contains('*')
+            && !package_subpath.ends_with('/')
+            && let Some(target) = map.get(package_subpath)
+        {
+            let outcome = self.resolve_package_target(
+                &context,
+                target,
+                "",
+                package_subpath,
+                false,
+                false,
+                false,
+            )?;
+            return self.exports_result(outcome, package_subpath, &context);
         }
 
         let mut best_match = String::new();
@@ -211,19 +212,19 @@ impl Resolver {
                     package_subpath[star..package_subpath.len() - trailer.len()].to_string();
             }
         }
-        if !best_match.is_empty() {
-            if let Some(target) = map.get(&best_match) {
-                let outcome = self.resolve_package_target(
-                    &context,
-                    target,
-                    &best_subpath,
-                    &best_match,
-                    true,
-                    false,
-                    package_subpath.ends_with('/'),
-                )?;
-                return self.exports_result(outcome, package_subpath, &context);
-            }
+        if !best_match.is_empty()
+            && let Some(target) = map.get(&best_match)
+        {
+            let outcome = self.resolve_package_target(
+                &context,
+                target,
+                &best_subpath,
+                &best_match,
+                true,
+                false,
+                package_subpath.ends_with('/'),
+            )?;
+            return self.exports_result(outcome, package_subpath, &context);
         }
         Err(self.exports_not_found(package_subpath, &context))
     }
@@ -284,20 +285,20 @@ impl Resolver {
                             best_subpath = name[star..name.len() - trailer.len()].to_string();
                         }
                     }
-                    if !best_match.is_empty() {
-                        if let Some(target) = imports.get(&best_match) {
-                            let outcome = self.resolve_package_target(
-                                &context,
-                                target,
-                                &best_subpath,
-                                &best_match,
-                                true,
-                                true,
-                                false,
-                            )?;
-                            if let Target::Resolved(url) = outcome {
-                                return Ok(url);
-                            }
+                    if !best_match.is_empty()
+                        && let Some(target) = imports.get(&best_match)
+                    {
+                        let outcome = self.resolve_package_target(
+                            &context,
+                            target,
+                            &best_subpath,
+                            &best_match,
+                            true,
+                            true,
+                            false,
+                        )?;
+                        if let Target::Resolved(url) = outcome {
+                            return Ok(url);
                         }
                     }
                 }

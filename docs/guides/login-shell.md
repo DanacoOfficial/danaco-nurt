@@ -73,6 +73,8 @@ nurt bash --version
 
 The first line prints `3 y`, the second the first two `.conf` files of `/etc`, and the third the version line of the emulated bash.
 
+## Packages that replace bash and dash
+
 The archives and `install.sh` create the links `sh`, `bash` and the other names next to `nurt` in the directory of the program. To let the system itself use `nurt` as `/bin/sh` and `/bin/bash`, install the package `nurt-shell` (built by `packaging/deb/build-shell-deb.sh`, and a subpackage of the `.rpm`). It links `/usr/bin/sh`, `/usr/bin/bash`, `/usr/bin/rbash` and `/usr/bin/dash` to `nurt`, lists the shells in `/etc/shells`, and replaces the packages `bash` and `dash`:
 
 ```text
@@ -82,13 +84,12 @@ apt-get install ./nurt_0.1.6_amd64.deb ./nurt-shell_0.1.6_amd64.deb
 After this `apt` removes `bash` and `dash`, and the maintainer scripts of the other packages, `systemd` units, `cron`, `make` and the hooks of `git` run on the interpreter built into `nurt`. The script `tools/shcompat/debian-acceptance.sh` checks this on a Debian 13 machine that can be rebuilt. The way back is `apt-get install bash dash`, which removes `nurt-shell`. Removing the package `nurt-shell` removes its lines from `/etc/shells`; change the shell of the accounts first.
 
 ## Windows
-## Windows
 
 The installer writes the profile "Danaco Nurt" for Windows Terminal (the option "Windows Terminal profile"). To open every new tab with `nurt`, choose the profile as the default in Windows Terminal: Settings, Startup, Default profile, "Danaco Nurt". The profile starts `nurt.exe` on a terminal, which reads the startup file `%APPDATA%\nurt\init.nurt`; the system file is `%PROGRAMDATA%\nurt\init.nurt`. For the console host without Windows Terminal, start `nurt.exe` as the program of a shortcut. The options `-c`, `-l` and `-` and the call as a script (`nurt script.nurt`) work as on Linux; `#!` lines are read by `nurt` and ignored by the system.
 
 ## macOS
 
-The same as Linux: list `nurt` in `/etc/shells` and set it with `accounts.modify`.
+The same as Linux: list `nurt` in `/etc/shells` and set it as the shell of an account with `accounts.modify`. `chsh -s /bin/zsh` returns the account to the shell of the system.
 
 ## Startup files
 

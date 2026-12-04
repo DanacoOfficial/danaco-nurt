@@ -315,13 +315,11 @@ impl Shell {
                 }
             };
         }
-        if use_hash {
-            if let Some(path) = self.hashed.get(name).cloned() {
-                if matches!(classify(&path), FileClass::Executable) {
-                    return Lookup::Found(path);
-                }
-                self.hashed.remove(name);
+        if use_hash && let Some(path) = self.hashed.get(name).cloned() {
+            if matches!(classify(&path), FileClass::Executable) {
+                return Lookup::Found(path);
             }
+            self.hashed.remove(name);
         }
         let search = self
             .state
@@ -374,10 +372,10 @@ impl Shell {
         let mut environment: BTreeMap<String, String> =
             self.state.vars.exported().into_iter().collect();
         for assignment in assignments {
-            if let EvalValue::Scalar(value) = &assignment.value {
-                if assignment.index.is_none() {
-                    environment.insert(assignment.name.clone(), value.clone());
-                }
+            if let EvalValue::Scalar(value) = &assignment.value
+                && assignment.index.is_none()
+            {
+                environment.insert(assignment.name.clone(), value.clone());
             }
         }
         for function in &self.exported_functions {
@@ -444,19 +442,19 @@ impl Shell {
     /// Handles the failure of `exec` in a forked child and returns the status
     /// with which the child ends.
     fn exec_failure(&mut self, path: &str, error: &std::io::Error, args: &[String]) -> i32 {
-        if error.raw_os_error() == Some(libc::ENOEXEC) {
-            if let Ok(bytes) = std::fs::read(path) {
-                let head = &bytes[..bytes.len().min(256)];
-                if !head.contains(&0) {
-                    let text = String::from_utf8_lossy(&bytes).into_owned();
-                    self.enter_subshell();
-                    self.state.positional = args.to_vec();
-                    self.state.arg0 = path.to_owned();
-                    self.source_names = vec![path.to_owned()];
-                    let result = self.run_script_text(&text, true);
-                    let status = self.interrupt_status(result);
-                    return self.run_exit_trap().unwrap_or(status);
-                }
+        if error.raw_os_error() == Some(libc::ENOEXEC)
+            && let Ok(bytes) = std::fs::read(path)
+        {
+            let head = &bytes[..bytes.len().min(256)];
+            if !head.contains(&0) {
+                let text = String::from_utf8_lossy(&bytes).into_owned();
+                self.enter_subshell();
+                self.state.positional = args.to_vec();
+                self.state.arg0 = path.to_owned();
+                self.source_names = vec![path.to_owned()];
+                let result = self.run_script_text(&text, true);
+                let status = self.interrupt_status(result);
+                return self.run_exit_trap().unwrap_or(status);
             }
         }
         let message = super::redirect::os_message(error);

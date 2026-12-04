@@ -1,0 +1,5 @@
+'abcdef'.Substring(2)
+'abcdef'.Substring(1, 3)
+'abcdef'.IndexOf('d')
+'abcabc'.LastIndexOf('b')
+'abcdef'.IndexOf('z')

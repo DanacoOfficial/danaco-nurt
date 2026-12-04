@@ -392,12 +392,18 @@ impl Node for FsItem {
                     "move"
                 };
                 let overwrite = bool_arg(args, 1, true);
-                transfer(cx, command, &[self.path.clone()], &destination, overwrite)?;
+                transfer(
+                    cx,
+                    command,
+                    std::slice::from_ref(&self.path),
+                    &destination,
+                    overwrite,
+                )?;
                 Ok(Some(Value::AutomationNull))
             }
             "delete" => {
                 self.meta()?;
-                remove(cx, &[self.path.clone()])?;
+                remove(cx, std::slice::from_ref(&self.path))?;
                 Ok(Some(Value::AutomationNull))
             }
             "createtextfile" if self.directory => {
@@ -718,14 +724,16 @@ impl Node for FileSystemObject {
                 )
             }
             "getfile" => {
-                let path = resolve(&*cx, &required_text(cx, args, 0, name)?);
+                let text = required_text(cx, args, 0, name)?;
+                let path = resolve(&*cx, &text);
                 if !path.is_file() {
                     return Err(file_not_found(&display(&path)));
                 }
                 file_object(path)
             }
             "getfolder" => {
-                let path = resolve(&*cx, &required_text(cx, args, 0, name)?);
+                let text = required_text(cx, args, 0, name)?;
+                let path = resolve(&*cx, &text);
                 if !path.is_dir() {
                     return Err(folder_not_found(&display(&path)));
                 }

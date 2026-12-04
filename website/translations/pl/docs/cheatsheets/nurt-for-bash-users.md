@@ -86,12 +86,12 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 
 | Reguła | Bash | Nurt | Wynik |
 |---|---|---|---|
-| B29 | `npm run build &` | `run ["npm", "run", "build"] cwd: "/home/user/app" background: true` | błąd bez poprawki: `&` nie jest częścią języka; należy zapisać program z background: true i katalogiem jako cwd |
-| B30 | `timeout 60 make test` | `run ["make", "test"] cwd: "/home/user/app" timeout: 60s` | błąd z poprawką: nie ma katalogu bieżącego; poprawka przekazuje katalog jako cwd lub base |
-| B30b | `nohup make test` | `run ["make", "test"] cwd: "/home/user/app" background: true` | błąd z poprawką: nohup przechodzi w background: true, czyli zadanie procesu nadzorcy, które przeżywa konsolę; nie ma katalogu bieżącego, więc poprawka przekazuje katalog jako cwd lub base |
+| B29 | `npm run build &` | `run ["npm", "run", "build"] background: true` | poprawiane automatycznie: `&` przechodzi w background: true; program działa w katalogu wywołania |
+| B30 | `timeout 60 make test` | `run ["make", "test"] timeout: 1m` | poprawiane automatycznie: limit przechodzi w timeout:; program działa w katalogu wywołania |
+| B30b | `nohup make test` | `run ["make", "test"] background: true` | poprawiane automatycznie: nohup przechodzi w background: true, czyli zadanie procesu nadzorcy, które przeżywa konsolę; program działa w katalogu wywołania |
 | B20 | `cd /home/user/app && make` | `run ["make"] cwd: "/home/user/app"` | poprawiane automatycznie: konwertowana jest tylko zmiana na katalog bezwzględny w tym samym wierszu |
 | B20b | `export FOO=bar` | `session env: {"FOO": "bar"}` | poprawiane automatycznie: samo w wierszu zmienna zostaje dla programów sesji; przed programem w tym samym wierszu staje się parametrem env polecenia run |
-| B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | błąd z poprawką: nie ma katalogu bieżącego; poprawka przekazuje katalog jako cwd lub base |
+| B31 | `CI=1 npm test` | `run ["npm", "test"] env: {"CI": "1"}` | poprawiane automatycznie: przypisanie przechodzi w env:; program działa w katalogu wywołania |
 | B60 | `make test -j4` | `run ["make", "test", "-j4"]` | poprawiane automatycznie: program systemu nie wymaga ani run, ani listy; słowa zachowują cytowanie powłoki |
 | B60b | `^find /home/user/app -name build` | `run ["find", "/home/user/app", "-name", "build"]` | poprawiane automatycznie: program systemu jest uruchamiany tak, jak zapisano, w tym samym wywołaniu; przedrostek ^ uruchamia program, chociaż Nurt ma polecenie o tej nazwie |
 | B61 | `grep --null-data error /home/user/app/a.log` | `run ["grep", "--null-data", "error", "/home/user/app/a.log"]` | poprawiane automatycznie: flaga bez odpowiednika w Nurt nie przerywa wywołania: program jest uruchamiany tak, jak zapisano, bez powłoki, a raport podaje fallback: run |
@@ -145,7 +145,7 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B24 | `make test \| tail -20` | `run ["make", "test"] tail: 20` | poprawiane automatycznie: head, tail i grep po programie to parametry head, tail i filter polecenia run |
 | B17b | `cat /home/user/app/a.log \| sed -n '2,4p'` | `lines "/home/user/app/a.log" \|> filter no >= 2 and no <= 4` | poprawiane automatycznie: sed po poleceniu, które daje wiersze, jest etapem; s/a/b/g to replace, a d i p z adresami to filtry |
 | B16b | `cat /home/user/app/a.log \| sed 's/foo/bar/g'` | `lines "/home/user/app/a.log" \|> replace /foo/ "bar"` | poprawiane automatycznie: bez g sed zamienia pierwsze dopasowanie w każdym wierszu, więc wzorzec jest zakotwiczony do pierwszego dopasowania wiersza |
-| B14b | `find /home/user/app -type f -empty` | `find "/home/user/app" type: file \|> filter size == 0` | poprawiane automatycznie: -empty jest tłumaczone tylko dla plików |
+| B14b | `find /home/user/app -type f -empty` | `find "/home/user/app" type: file \|> filter size == 0b` | poprawiane automatycznie: -empty jest tłumaczone tylko dla plików |
 | B63e | `cat /home/user/app/a.txt \| tr -d '\r'` | `lines "/home/user/app/a.txt" \|> replace /[\r]/ ""` | poprawiane automatycznie: tr po poleceniu, które daje wiersze, jest etapem: -d, -s i pojedyncze znaki to replace |
 | B63f | `cat /home/user/app/a.txt \| tr a-z A-Z` | `lines "/home/user/app/a.txt" \|> select text: upper(text)` | poprawiane automatycznie: tr a-z A-Z i tr [:lower:] [:upper:] to upper(text), a odwrotnie lower(text); upper i lower zmieniają także litery spoza a-z |
 | B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | poprawiane automatycznie: program, który ma polecenie Nurt, jest przez nie zastępowany |

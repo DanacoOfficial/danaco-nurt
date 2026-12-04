@@ -673,7 +673,7 @@ impl Module for FileModule {
                 }
                 Ok(Some(Value::AutomationNull))
             }
-            ("create", 1 | 2 | 3 | 4) => Ok(Some(open_file_stream(cx, &text, 2, 3)?)),
+            ("create", 1..=4) => Ok(Some(open_file_stream(cx, &text, 2, 3)?)),
             ("openread", 1) => Ok(Some(open_file_stream(cx, &text, 3, 1)?)),
             ("openwrite", 1) => Ok(Some(open_file_stream(cx, &text, 4, 2)?)),
             ("open", 2..=4) => {
@@ -845,7 +845,10 @@ impl Module for DirectoryModule {
                 "System.NotSupportedException",
                 "Setting the current directory is not supported in Danaco Nurt; use Set-Location.",
             )),
-            ("getlogicaldrives", 0) => Ok(Some(string_array(cx, &crate::sys::logical_drives(cx)))),
+            ("getlogicaldrives", 0) => {
+                let drives = crate::sys::logical_drives(cx);
+                Ok(Some(string_array(cx, &drives)))
+            }
             (
                 "exists"
                 | "createdirectory"

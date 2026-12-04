@@ -300,26 +300,25 @@ outcome = "corrected"
 id = "B29"
 topic = "Running programs"
 habit = "npm run build &"
-canonical = 'run ["npm", "run", "build"] cwd: "/home/user/app" background: true'
-outcome = "rejected"
-code = "E_LEXICAL"
-note = "`&` is not part of the language; write the program with background: true and the directory as cwd"
+canonical = 'run ["npm", "run", "build"] background: true'
+outcome = "corrected"
+note = "`&` becomes background: true; the program runs in the directory of the call"
 
 [[entry]]
 id = "B30"
 topic = "Running programs"
 habit = "timeout 60 make test"
-canonical = 'run ["make", "test"] cwd: "/home/user/app" timeout: 60s'
-outcome = "error"
-note = "there is no current directory; the fix passes the directory as cwd or base"
+canonical = 'run ["make", "test"] timeout: 1m'
+outcome = "corrected"
+note = "the limit becomes timeout:; the program runs in the directory of the call"
 
 [[entry]]
 id = "B30b"
 topic = "Running programs"
 habit = "nohup make test"
-canonical = 'run ["make", "test"] cwd: "/home/user/app" background: true'
-outcome = "error"
-note = "nohup becomes background: true, a job of a supervisor process that survives the console; there is no current directory, so the fix passes the directory as cwd or base"
+canonical = 'run ["make", "test"] background: true'
+outcome = "corrected"
+note = "nohup becomes background: true, a job of a supervisor process that survives the console; the program runs in the directory of the call"
 
 [[entry]]
 id = "B20"
@@ -333,9 +332,9 @@ note = "only a change to an absolute directory in the same line is converted"
 id = "B31"
 topic = "Running programs"
 habit = "CI=1 npm test"
-canonical = 'run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}'
-outcome = "error"
-note = "there is no current directory; the fix passes the directory as cwd or base"
+canonical = 'run ["npm", "test"] env: {"CI": "1"}'
+outcome = "corrected"
+note = "the assignment becomes env:; the program runs in the directory of the call"
 
 [[entry]]
 id = "B60"
@@ -538,7 +537,7 @@ note = "without g sed replaces the first match of every line, so the pattern is 
 id = "B14b"
 topic = "Files"
 habit = "find /home/user/app -type f -empty"
-canonical = 'find "/home/user/app" type: file |> filter size == 0'
+canonical = 'find "/home/user/app" type: file |> filter size == 0b'
 outcome = "corrected"
 note = "-empty is translated for files only"
 

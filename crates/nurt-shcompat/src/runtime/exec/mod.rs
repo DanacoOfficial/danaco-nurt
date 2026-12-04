@@ -21,7 +21,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 pub(crate) use redirect::{os_message, temporary_file};
-pub(crate) use simple::{EvalAssign, EvalValue, Lookup};
+pub(crate) use simple::Lookup;
 
 use super::shell::{Frame, Shell};
 use super::sys::{self, Disposition, Fork};
@@ -198,6 +198,10 @@ impl Shell {
             .set_value("PIPESTATUS", crate::vars::Value::Indexed(map));
     }
 
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn run_multi_pipeline(&mut self, pipeline: &Pipeline) -> Flow<i32> {
         let count = pipeline.commands.len();
         let lastpipe = self.state.options.shopt("lastpipe") && !self.state.options.monitor;

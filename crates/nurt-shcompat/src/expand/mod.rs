@@ -460,6 +460,10 @@ pub(crate) fn assign_element(
 /// the elements are added to the existing array.
 ///
 /// Returns `Ok(false)` after printing an error when the assignment is refused.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub(crate) fn assign_array(
     host: &mut dyn Host,
     name: &str,
@@ -516,10 +520,7 @@ pub(crate) fn assign_array(
         let mut next = map.keys().next_back().map_or(0, |last| last + 1);
         for (key, value) in values {
             let index = match key {
-                Some(text) => match arithmetic(host, &text) {
-                    Ok(index) => index,
-                    Err(interrupt) => return Err(interrupt),
-                },
+                Some(text) => arithmetic(host, &text)?,
                 None => next,
             };
             map.insert(index, value);

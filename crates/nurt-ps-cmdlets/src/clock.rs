@@ -422,7 +422,7 @@ fn custom_format(date: PsDateTime, pattern: &str) -> String {
                 index += count;
             }
             'h' => {
-                let hour = if civil.hour % 12 == 0 {
+                let hour = if civil.hour.is_multiple_of(12) {
                     12
                 } else {
                     civil.hour % 12
@@ -547,7 +547,7 @@ pub(crate) fn format_ufmt(date: PsDateTime, format: &str) -> String {
         }
         let specifier = chars[index + 1];
         index += 2;
-        let hour12 = if civil.hour % 12 == 0 {
+        let hour12 = if civil.hour.is_multiple_of(12) {
             12
         } else {
             civil.hour % 12

@@ -44,7 +44,7 @@ Hasło jest czytane z `password` albo z `NURT_REMOTE_PASSWORD` i jest maskowane 
 | `identity` | `text` | brak | Plik klucza prywatnego dla ssh; klucze agenta i użytkownika, gdy pominięty. |
 | `verify_tls` | `bool` | `true` | Weryfikuje certyfikat usługi WinRM. |
 | `accept_new_host` | `bool` | `false` | Przy pierwszym połączeniu wpisuje klucz nieznanego hosta ssh do known_hosts. |
-| `nurt` | `text` | `nurt` | Program silnika na zdalnym hoście. |
+| `nurt` | `text` | `"nurt"` | Program silnika na zdalnym hoście. |
 | `wait` | `duration` | `2m` | Czas oczekiwania na zdalny program. |
 
 ## Wejście i wyjście {#input-and-output}
@@ -62,6 +62,7 @@ Hasło jest czytane z `password` albo z `NURT_REMOTE_PASSWORD` i jest maskowane 
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | Zdalny silnik zapisuje własne zmiany w dzienniku: cofnij je na tamtym hoście przez remote.run i undo. Z dry zdalny silnik tylko robi podgląd programu i niczego nie zmienia. |
+| External use | `system_program`: `ssh`; Przez ssh program uruchamia `nurt serve` na zdalnym hoście; WinRM przez HTTPS nie wymaga programu. |
 
 ## Przykłady {#examples}
 

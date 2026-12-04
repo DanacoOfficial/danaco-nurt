@@ -174,10 +174,10 @@ fn connections(cx: &mut dyn CmdletContext) -> Result<Vec<Connection>, RuntimeErr
     let mut user = text(cx, "UserName");
     let key = text(cx, "KeyFilePath");
     let port = int(cx, "Port");
-    if let Some(credential) = raw(cx, "Credential") {
-        if user.is_none() {
-            user = property(&credential, "UserName").map(|value| value_text(cx, &value));
-        }
+    if let Some(credential) = raw(cx, "Credential")
+        && user.is_none()
+    {
+        user = property(&credential, "UserName").map(|value| value_text(cx, &value));
     }
     let mut out = Vec::new();
     if let Some(sessions) = raw(cx, "Session") {
@@ -297,11 +297,9 @@ fn invoke_command(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
                 )?;
             }
         }
-        if !produced {
-            if let Some(stdout) = &result.stdout {
-                for line in stdout.lines() {
-                    out.push(Value::from(line));
-                }
+        if !produced && let Some(stdout) = &result.stdout {
+            for line in stdout.lines() {
+                out.push(Value::from(line));
             }
         }
     }

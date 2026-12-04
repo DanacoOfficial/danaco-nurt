@@ -23,8 +23,8 @@ use crate::app::CliError;
 /// Names of the subcommands, in the order of the documentation.
 pub const SUBCOMMANDS: &[&str] = &[
     "exec", "script", "test", "repl", "check", "fmt", "ast", "schema", "catalog", "help",
-    "history", "undo", "redo", "serve", "mcp", "lsp", "migrate", "service", "journal", "ext",
-    "sh", "bash", "cmd", "pwsh", "node", "npm", "npx", "doctor", "version",
+    "history", "undo", "redo", "serve", "mcp", "lsp", "migrate", "service", "journal", "ext", "sh",
+    "bash", "cmd", "pwsh", "node", "npm", "npx", "doctor", "version",
 ];
 
 /// Options of a program: `exec` and the shortcut `nurt <program>`.

@@ -417,9 +417,7 @@ mod waiting_for_jobs {
 
     fn id_list(ids: &[&str]) -> ArgValue {
         ArgValue::Value(Value::List(
-            ids.iter()
-                .map(|id| Value::Text((*id).to_owned()))
-                .collect(),
+            ids.iter().map(|id| Value::Text((*id).to_owned())).collect(),
         ))
     }
 

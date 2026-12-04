@@ -13,7 +13,7 @@ since: 0.1.0
 ## Składnia {#synopsis}
 
 ```text
-disks [path] [name: value]...
+disks [<path>] [name: value]...
 ```
 
 ## Opis {#description}
@@ -64,8 +64,8 @@ nieosiągalny udział sieciowy, jest pomijany; raport zawiera jedną uwagę
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `path` | `path` | brak | Tylko wolumin zawierający tę istniejącą ścieżkę bezwzględną. Pozycja 1. |
 | `type` | `enum(all\|fixed\|removable\|network)` | `all` | Rodzaj woluminu. |
+| `path` | `path` | brak | Tylko wolumin zawierający tę istniejącą ścieżkę bezwzględną. |
 
 ## Wejście i wyjście {#input-and-output}
 

@@ -91,9 +91,7 @@ fn script_of(
             }))
         }
         Source::Interactive => {
-            if wants_loop {
-                Ok(None)
-            } else if std::io::stdin().is_terminal() {
+            if wants_loop || std::io::stdin().is_terminal() {
                 Ok(None)
             } else {
                 *stdin_used = true;
@@ -215,14 +213,14 @@ pub(crate) fn execute(options: Options) -> i32 {
         write_stdout(&format!("{}\n", version::version_line()));
         return 0;
     }
-    if let Some(directory) = &options.working_directory {
-        if let Err(error) = std::env::set_current_dir(directory) {
-            write_stderr(&format!(
-                "Cannot set the working directory '{}': {error}\n",
-                directory.display()
-            ));
-            return EXIT_USAGE;
-        }
+    if let Some(directory) = &options.working_directory
+        && let Err(error) = std::env::set_current_dir(directory)
+    {
+        write_stderr(&format!(
+            "Cannot set the working directory '{}': {error}\n",
+            directory.display()
+        ));
+        return EXIT_USAGE;
     }
 
     let xml_output = options.output_format == Format::Xml;
@@ -251,13 +249,12 @@ pub(crate) fn execute(options: Options) -> i32 {
             .write(HostStream::Warning, &format!("WARNING: {warning}\n"));
     }
 
-    if let Some(format) = options.input_format {
-        if !stdin_used {
-            if let Err(message) = provide_input(&mut session, format) {
-                write_stderr(&format!("{message}\n"));
-                return EXIT_ERROR;
-            }
-        }
+    if let Some(format) = options.input_format
+        && !stdin_used
+        && let Err(message) = provide_input(&mut session, format)
+    {
+        write_stderr(&format!("{message}\n"));
+        return EXIT_ERROR;
     }
 
     if wants_loop {

@@ -239,18 +239,16 @@ pub(crate) fn cd(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
         && target != "."
         && target != "..";
     let mut candidates = vec![(target.clone(), false)];
-    if relative {
-        if let Some(cdpath) = shell.state.vars.get_scalar("CDPATH") {
-            candidates.clear();
-            for entry in cdpath.split(':') {
-                if entry.is_empty() || entry == "." {
-                    candidates.push((target.clone(), false));
-                } else {
-                    candidates.push((format!("{}/{target}", entry.trim_end_matches('/')), true));
-                }
+    if relative && let Some(cdpath) = shell.state.vars.get_scalar("CDPATH") {
+        candidates.clear();
+        for entry in cdpath.split(':') {
+            if entry.is_empty() || entry == "." {
+                candidates.push((target.clone(), false));
+            } else {
+                candidates.push((format!("{}/{target}", entry.trim_end_matches('/')), true));
             }
-            candidates.push((target.clone(), false));
         }
+        candidates.push((target.clone(), false));
     }
     let mut last_error = None;
     for (candidate, from_path) in candidates {
@@ -569,12 +567,10 @@ pub(crate) fn popd(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     match rest.first() {
         None => {
             let top = shell.dir_stack.remove(0);
-            if !quiet {
-                if let Err(error) = change_directory(shell, &top, false) {
-                    shell.builtin_error(name, &format!("{top}: {}", os_message(&error)));
-                    shell.dir_stack.insert(0, top);
-                    return Ok(1);
-                }
+            if !quiet && let Err(error) = change_directory(shell, &top, false) {
+                shell.builtin_error(name, &format!("{top}: {}", os_message(&error)));
+                shell.dir_stack.insert(0, top);
+                return Ok(1);
             }
         }
         Some(argument) => {

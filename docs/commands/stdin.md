@@ -82,6 +82,7 @@ reads the standard input once and keeps the records with `let`.
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
+| Waits | always blocks the call |
 
 The command only reads. It opens no journal operation, and its static check
 reports that it waits and raises the time limit of the program to `timeout`, as

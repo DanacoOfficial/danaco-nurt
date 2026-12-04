@@ -238,7 +238,8 @@ fn prompt_sets_and_removes_the_variable() {
         "prompt",
         "echo [%prompt%]",
     ]);
-    assert_eq!(outcome.out, "$P$G\r\n[%prompt%]\r\n");
+    // In a batch file a variable that is not defined expands to nothing.
+    assert_eq!(outcome.out, "$P$G\r\n[]\r\n");
 }
 
 #[test]

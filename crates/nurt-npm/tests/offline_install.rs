@@ -14,6 +14,12 @@
 //! lockfile records it, `ci` reproduces it and `uninstall` removes it.
 
 #![cfg(unix)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
 
 use std::path::Path;
 
@@ -27,7 +33,10 @@ fn run(project: &Path, cache: &Path, command: &str, args: &[&str]) -> Run {
         options: vec![
             ("prefix".to_owned(), project.display().to_string()),
             ("cache".to_owned(), cache.display().to_string()),
-            ("userconfig".to_owned(), cache.join("npmrc").display().to_string()),
+            (
+                "userconfig".to_owned(),
+                cache.join("npmrc").display().to_string(),
+            ),
             ("loglevel".to_owned(), "silent".to_owned()),
             ("offline".to_owned(), "true".to_owned()),
         ],
@@ -76,7 +85,10 @@ fn a_local_tarball_is_installed_reproduced_and_removed() {
     assert!(lock.contains("\"lockfileVersion\": 3"));
     assert!(lock.contains("\"node_modules/hello-tool\""));
 
-    assert_eq!(run(&project, &cache, "run-script", &[]).run_script(Some("greet"), &[]), 0);
+    assert_eq!(
+        run(&project, &cache, "run-script", &[]).run_script(Some("greet"), &[]),
+        0
+    );
     let greeting = std::fs::read_to_string(project.join("greeting.txt")).unwrap();
     assert_eq!(greeting.trim(), "hello");
 
@@ -84,7 +96,10 @@ fn a_local_tarball_is_installed_reproduced_and_removed() {
     assert_eq!(run(&project, &cache, "ci", &[]).ci(), 0);
     assert!(installed.join("package.json").is_file());
 
-    assert_eq!(run(&project, &cache, "uninstall", &["hello-tool"]).uninstall(), 0);
+    assert_eq!(
+        run(&project, &cache, "uninstall", &["hello-tool"]).uninstall(),
+        0
+    );
     assert!(!installed.exists());
     assert!(std::fs::symlink_metadata(project.join("node_modules/.bin/hello")).is_err());
 }

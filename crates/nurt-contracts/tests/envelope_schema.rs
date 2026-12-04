@@ -154,6 +154,7 @@ fn options_cover_every_shared_call_parameter() {
         "script",
         "privilege",
         "as_user",
+        "trace",
     ]
     .into_iter()
     .map(str::to_owned)

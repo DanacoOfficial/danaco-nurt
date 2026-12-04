@@ -12,6 +12,11 @@
 //! Tests of `ForEach-Object { $_ -replace 'pattern', 'text' }` as the stage
 //! `replace` over lines.
 
+#![allow(
+    clippy::panic,
+    reason = "a helper of the test fails the test with the input that broke it"
+)]
+
 use nurt_contracts::error::ErrorCode;
 use nurt_correct::powershell::{Mode, TranslateContext, translate_with};
 

@@ -1292,7 +1292,7 @@ impl Module for ProcessModule {
                 let seconds = if milliseconds < 0 {
                     86_400
                 } else {
-                    (u64::try_from(milliseconds).unwrap_or(0) + 999) / 1000
+                    u64::try_from(milliseconds).unwrap_or(0).div_ceil(1000)
                 };
                 let outcome = finish(cx, state, seconds)?;
                 Ok(Some(Value::Bool(outcome.is_some())))

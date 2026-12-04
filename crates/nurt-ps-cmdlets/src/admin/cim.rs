@@ -294,22 +294,23 @@ fn get_cim_class(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     if namespace != "root/cimv2" {
         program = program.str("namespace", &namespace);
     }
-    if let Some(pattern) = &pattern {
-        if !pattern.contains('*') && !pattern.contains('?') {
-            program = program.str(
-                "where",
-                &format!("__CLASS = '{}'", pattern.replace('\'', "''")),
-            );
-        }
+    if let Some(pattern) = &pattern
+        && !pattern.contains('*')
+        && !pattern.contains('?')
+    {
+        program = program.str(
+            "where",
+            &format!("__CLASS = '{}'", pattern.replace('\'', "''")),
+        );
     }
     let result = execute(cx, "windows.cim", &program.build(), false)?;
     let mut out = Vec::new();
     for record in records(&result) {
         let name = record_text(record, &["__CLASS", "CimClassName", "class", "name"]);
-        if let Some(pattern) = &pattern {
-            if !wildcard(pattern, &name) {
-                continue;
-            }
+        if let Some(pattern) = &pattern
+            && !wildcard(pattern, &name)
+        {
+            continue;
         }
         out.push(object_cim(
             vec![

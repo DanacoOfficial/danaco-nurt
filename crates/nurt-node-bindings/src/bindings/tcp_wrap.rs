@@ -164,7 +164,7 @@ fn listen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let id = core.create_handle(HandleKind::Generic, idle);
     core.handle_start(id);
     handle.server.loop_handle.set(Some(id));
-    let target = scope.persist(call.this, 1)?;
+    let target_id = scope.persist(call.this, 1)?.id();
     let remote = core.remote();
     let spawned = std::thread::Builder::new()
         .name("nurt-tcp-accept".to_owned())
@@ -173,7 +173,7 @@ fn listen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
                 match listener.accept() {
                     Ok((stream, _)) => {
                         let _ = stream.set_nonblocking(false);
-                        if !remote.post(Box::new(move |scope: &mut dyn Scope| deliver_connection(scope, target, Ok(stream)))) {
+                        if !remote.post(Box::new(move |scope: &mut dyn Scope| deliver_connection(scope, Persistent::from_raw(target_id), Ok(stream)))) {
                             return;
                         }
                     }
@@ -182,7 +182,7 @@ fn listen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
                     }
                     Err(error) => {
                         let code = uv::from_io_error(&error);
-                        if !remote.post(Box::new(move |scope: &mut dyn Scope| deliver_connection(scope, target, Err(code)))) {
+                        if !remote.post(Box::new(move |scope: &mut dyn Scope| deliver_connection(scope, Persistent::from_raw(target_id), Err(code)))) {
                             return;
                         }
                         std::thread::sleep(Duration::from_millis(10));

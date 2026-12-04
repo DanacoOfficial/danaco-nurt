@@ -12,7 +12,20 @@
 //! Exit codes of [`nurt_ps::run`]: the contract of the personality is the
 //! code of the process.
 
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "tests report a failure by panicking"
+)]
+#![allow(
+    unused_imports,
+    dead_code,
+    missing_docs,
+    clippy::result_large_err,
+    clippy::large_enum_variant,
+    clippy::approx_constant,
+    reason = "the tests of the PowerShell crates share fixtures and compare the full error record"
+)]
 
 use std::ffi::OsString;
 use std::path::PathBuf;

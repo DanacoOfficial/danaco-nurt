@@ -130,18 +130,19 @@ impl Parser {
     }
 
     fn parse_paren_command(&mut self, line: u32) -> Result<Command, ParseError> {
-        if self.dialect == Dialect::Bash && self.peek_at(1) == Some('(') {
-            if let Some(end) = self.scan_double_paren(self.pos + 2) {
-                let text: String = self.src[self.pos + 2..end].iter().collect();
-                self.jump(end + 2);
-                let expression = self.sub_word(&text)?;
-                let redirects = self.parse_trailing_redirects()?;
-                return Ok(Command::Compound(Box::new(CompoundCommand {
-                    kind: Compound::Arith(expression),
-                    redirects,
-                    line,
-                })));
-            }
+        if self.dialect == Dialect::Bash
+            && self.peek_at(1) == Some('(')
+            && let Some(end) = self.scan_double_paren(self.pos + 2)
+        {
+            let text: String = self.src[self.pos + 2..end].iter().collect();
+            self.jump(end + 2);
+            let expression = self.sub_word(&text)?;
+            let redirects = self.parse_trailing_redirects()?;
+            return Ok(Command::Compound(Box::new(CompoundCommand {
+                kind: Compound::Arith(expression),
+                redirects,
+                line,
+            })));
         }
         self.bump();
         let items = self.parse_items(&[], false)?;
@@ -493,11 +494,11 @@ impl Parser {
         let mut declaration = false;
         loop {
             self.skip_blanks();
-            if !self.process_substitution_ahead() {
-                if let Some(redirect) = self.parse_redirect_opt()? {
-                    command.redirects.push(redirect);
-                    continue;
-                }
+            if !self.process_substitution_ahead()
+                && let Some(redirect) = self.parse_redirect_opt()?
+            {
+                command.redirects.push(redirect);
+                continue;
             }
             match self.peek() {
                 None | Some('\n' | ';' | '&' | '|' | ')') => break,
@@ -512,11 +513,9 @@ impl Parser {
                 if self.try_expand_alias() {
                     continue;
                 }
-            } else if declaration {
-                if let Some(word) = self.try_parse_array_argument()? {
-                    command.words.push(word);
-                    continue;
-                }
+            } else if declaration && let Some(word) = self.try_parse_array_argument()? {
+                command.words.push(word);
+                continue;
             }
             let word = self.parse_word()?;
             if word.is_empty() {
@@ -660,12 +659,12 @@ impl Parser {
                 _ => {}
             }
             let mut key = None;
-            if self.peek() == Some('[') {
-                if let Some(close) = self.find_element_key_end() {
-                    let text: String = self.src[self.pos + 1..close].iter().collect();
-                    key = Some(self.sub_word(&text)?);
-                    self.jump(close + 2);
-                }
+            if self.peek() == Some('[')
+                && let Some(close) = self.find_element_key_end()
+            {
+                let text: String = self.src[self.pos + 1..close].iter().collect();
+                key = Some(self.sub_word(&text)?);
+                self.jump(close + 2);
             }
             let parts = self.parse_parts(&Stop::Meta, false, true)?;
             if parts.is_empty() && key.is_none() {

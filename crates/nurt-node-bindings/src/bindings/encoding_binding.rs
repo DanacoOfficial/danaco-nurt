@@ -153,10 +153,10 @@ mod tests {
 
     #[test]
     fn encode_into_keeps_characters_whole() {
-        let units: Vec<u16> = "a€😀".encode_utf16().collect();
+        let units: Vec<u16> = "a€\u{1F600}".encode_utf16().collect();
         assert_eq!(encode_prefix(&units, 3), (b"a".to_vec(), 1));
         assert_eq!(encode_prefix(&units, 4), ("a€".as_bytes().to_vec(), 2));
-        assert_eq!(encode_prefix(&units, 8), ("a€😀".as_bytes().to_vec(), 4));
+        assert_eq!(encode_prefix(&units, 8), ("a€\u{1F600}".as_bytes().to_vec(), 4));
         assert_eq!(encode_prefix(&[0xdc00], 3), ("\u{fffd}".as_bytes().to_vec(), 1));
     }
 }

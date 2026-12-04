@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/crate-graph.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.6, 2026-12-03
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Allowed dependencies between the crates of the workspace.
@@ -229,6 +229,102 @@ area = "process"
 summary = "Package manager of the npm and npx personalities: registry, tree, install, scripts."
 deps = ["nurt-interp-host"]
 
+[crate.nurt-cmd]
+layer = "library"
+area = "process"
+summary = "Interpreter of the cmd batch language."
+deps = ["nurt-interp-host"]
+
+[crate.nurt-directory]
+layer = "component"
+area = "runtime"
+summary = "Directory services (LDAP and Active Directory) for the engine."
+deps = ["nurt-contracts"]
+
+[crate.nurt-remote]
+layer = "component"
+area = "runtime"
+summary = "Remote execution over SSH and WinRM for the engine."
+deps = ["nurt-contracts"]
+
+[crate.nurt-js]
+layer = "library"
+area = "process"
+summary = "Engine-independent JavaScript facade with the QuickJS-ng backend."
+deps = []
+
+[crate.nurt-node-lib]
+layer = "library"
+area = "process"
+summary = "The JavaScript library of Node.js embedded as bytecode."
+deps = ["nurt-js"]
+
+[crate.nurt-node-resolve]
+layer = "library"
+area = "process"
+summary = "Module resolution of Node.js (CommonJS and ES modules)."
+deps = []
+
+[crate.nurt-node-typescript]
+layer = "library"
+area = "process"
+summary = "Type stripping of TypeScript for the node personality."
+deps = []
+
+[crate.nurt-node-bindings]
+layer = "host"
+area = "process"
+summary = "Internal bindings and the event loop of the node personality."
+deps = ["nurt-contracts", "nurt-fs", "nurt-js", "nurt-node-lib"]
+
+[crate.nurt-nodehost]
+layer = "host"
+area = "process"
+summary = "Host of the node personality: bootstrap, loaders and the process object."
+deps = ["nurt-interp-host", "nurt-js", "nurt-node-bindings", "nurt-node-resolve"]
+
+[crate.nurt-ps-syntax]
+layer = "library"
+area = "process"
+summary = "Parser of the PowerShell language."
+deps = []
+
+[crate.nurt-ps-runtime]
+layer = "library"
+area = "process"
+summary = "Runtime of the PowerShell interpreter."
+deps = ["nurt-ps-syntax"]
+
+[crate.nurt-ps-bcl]
+layer = "library"
+area = "process"
+summary = "Subset of the .NET base class library for the PowerShell interpreter."
+deps = ["nurt-ps-runtime", "nurt-ps-syntax"]
+
+[crate.nurt-ps-modules]
+layer = "library"
+area = "process"
+summary = "Module system of the PowerShell interpreter."
+deps = ["nurt-ps-runtime"]
+
+[crate.nurt-ps-pester]
+layer = "library"
+area = "process"
+summary = "Pester test framework support of the PowerShell interpreter."
+deps = ["nurt-ps-runtime"]
+
+[crate.nurt-ps-cmdlets]
+layer = "host"
+area = "process"
+summary = "Cmdlets of the PowerShell interpreter on the engine of Nurt."
+deps = ["nurt-contracts", "nurt-core", "nurt-ps-runtime"]
+
+[crate.nurt-ps]
+layer = "host"
+area = "process"
+summary = "The pwsh personality: front end of the PowerShell interpreter."
+deps = ["nurt-interp-host", "nurt-ps-bcl", "nurt-ps-cmdlets", "nurt-ps-modules", "nurt-ps-runtime", "nurt-ps-syntax"]
+
 [crate.nurt-git-transport]
 layer = "library"
 area = "git"
@@ -395,6 +491,8 @@ deps = [
   "nurt-git",
   "nurt-git-ops",
   "nurt-sys",
+  "nurt-directory",
+  "nurt-remote",
   "nurt-net",
   "nurt-sched",
   "nurt-programs",

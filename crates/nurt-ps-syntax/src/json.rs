@@ -260,7 +260,7 @@ fn named_block(value: &NamedBlockAst) -> J {
             ),
             ("Unnamed", J::Bool(value.unnamed)),
             ("Statements", list(&value.statements, statement)),
-            ("Traps", list(&value.traps, |trap| trap_statement(trap))),
+            ("Traps", list(&value.traps, trap_statement)),
         ],
     )
 }

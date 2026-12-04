@@ -582,6 +582,23 @@ impl<'a> Lexer<'a> {
         if self.pos == start {
             return Err(self.error(LexErrorKind::UnexpectedCharacter, start));
         }
+        // `1..5` is a range: the bounds and the operator are tokens of
+        // their own.
+        if let Some((low, high)) = text.split_once("..")
+            && let (Some(first), Some(second)) = (parse_number(low), parse_number(high))
+            && first.int.is_some()
+            && second.int.is_some()
+        {
+            let end = self.pos;
+            let low_end = start + low.len();
+            self.pos = low_end;
+            self.push(TokenKind::Number(first), start);
+            self.pos = low_end + 2;
+            self.push(TokenKind::Operator("..".to_owned()), low_end);
+            self.pos = end;
+            self.push(TokenKind::Number(second), low_end + 2);
+            return Ok(());
+        }
         let kind = match text.as_str() {
             "=" => TokenKind::Assign,
             "+" | "+=" | "::" | ".." => TokenKind::Operator(text),

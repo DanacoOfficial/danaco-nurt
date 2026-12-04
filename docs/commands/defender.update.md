@@ -55,6 +55,7 @@ defender.update [name: value]...
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | The previous signatures are not kept, so the update cannot be undone. |
+| Operating systems | `windows` |
 
 ## Examples
 
@@ -68,6 +69,12 @@ Update from Microsoft Update.
 
 ```nurt example
 defender.update source: microsoft_update
+```
+
+Update from the Microsoft Malware Protection Center.
+
+```nurt example
+defender.update source: mmpc
 ```
 
 ## Errors

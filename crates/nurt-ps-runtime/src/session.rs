@@ -257,6 +257,7 @@ impl Interp {
             stacks: HashMap::new(),
             env: environment.into_iter().collect(),
             last_ok: true,
+            failures: 0,
             exit_code: None,
             redirects: Vec::new(),
             namespaces: Vec::new(),
@@ -389,11 +390,11 @@ impl Interp {
         );
         let profile = self.profile_path();
         self.set_global("PROFILE", Value::from(profile), VarOptions::default());
-        if let Some(loader) = self.shared.module_loader.clone() {
-            if self.env_get("PSModulePath").is_none() {
-                let path = loader.default_module_path();
-                self.env_set("PSModulePath", Some(path));
-            }
+        if let Some(loader) = self.shared.module_loader.clone()
+            && self.env_get("PSModulePath").is_none()
+        {
+            let path = loader.default_module_path();
+            self.env_set("PSModulePath", Some(path));
         }
     }
 
@@ -412,14 +413,13 @@ impl Interp {
         for statement in &ast.using_statements {
             match statement.kind {
                 UsingStatementKind::Namespace => {
-                    if let Some(name) = &statement.name {
-                        if !self
+                    if let Some(name) = &statement.name
+                        && !self
                             .namespaces
                             .iter()
                             .any(|n| n.eq_ignore_ascii_case(&name.value))
-                        {
-                            self.namespaces.push(name.value.clone());
-                        }
+                    {
+                        self.namespaces.push(name.value.clone());
                     }
                 }
                 UsingStatementKind::Module => {
@@ -460,6 +460,7 @@ impl Interp {
             file: script.file.clone(),
             session_state: Some(SessionStateId::GLOBAL),
             is_filter: false,
+            captured: None,
         });
         let arguments: Vec<Arg> = args.into_iter().map(Arg::Value).collect();
         let is_file = script.file.is_some();
@@ -482,6 +483,7 @@ impl Interp {
         let text = concise_view(error, command.as_deref(), ansi);
         self.host.write(HostStream::Error, &text);
         self.last_ok = false;
+        self.failures += 1;
     }
 }
 
@@ -544,10 +546,10 @@ impl Session {
                         *output.lock() = Some(value);
                     }
                 });
-            if let Ok(handle) = spawned {
-                if let Err(payload) = handle.join() {
-                    std::panic::resume_unwind(payload);
-                }
+            if let Ok(handle) = spawned
+                && let Err(payload) = handle.join()
+            {
+                std::panic::resume_unwind(payload);
             }
         });
         if let Some(value) = output.lock().take() {

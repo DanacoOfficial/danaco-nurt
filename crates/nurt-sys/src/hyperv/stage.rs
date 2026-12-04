@@ -66,7 +66,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     all.extend(
         CHANGING
             .iter()
-            .map(|command| Arc::new(VmChange { command: *command }) as Arc<dyn StageImpl>),
+            .map(|command| Arc::new(VmChange { command }) as Arc<dyn StageImpl>),
     );
     all
 }
@@ -210,6 +210,7 @@ fn checkpoint_request(args: &BoundArgs) -> Result<CheckpointRequest> {
 }
 
 /// What `vm.create` creates, from its parameters.
+#[derive(Debug)]
 enum Creation {
     Machine(CreateMachineRequest),
     Disk(CreateDiskRequest),

@@ -195,7 +195,10 @@ fn emit_match(
     cx.write_object(info)
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the call passes every part of the request as its own argument"
+)]
 fn scan_lines(
     state: &mut Inputs,
     cx: &mut dyn CmdletContext,

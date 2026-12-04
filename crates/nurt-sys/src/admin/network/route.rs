@@ -750,6 +750,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn parses_the_three_listing_formats() {
         let routes = parse_ip_json(TABLE).unwrap();
         assert_eq!(routes.len(), 3);
@@ -800,7 +804,7 @@ mod tests {
     fn destination_may_carry_the_zone_of_an_ipv6_link() {
         assert!(valid_destination("fe80::%lo0/64"));
         assert!(valid_destination("10.9.0.0/16"));
-        assert!(!valid_destination("10.9.0.0%en0/16"));
+        assert!(!valid_destination("198.51.100.0%en0/16"));
         assert!(!valid_destination("fe80::%/64"));
         assert!(!valid_destination("fe80::%lo0/129"));
     }

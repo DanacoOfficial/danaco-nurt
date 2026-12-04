@@ -482,10 +482,9 @@ fn reply_from_record(record: &serde_json::Value, fallback_url: &str) -> Reply {
     if let Some(kind) = record
         .get("content_type")
         .and_then(serde_json::Value::as_str)
+        && header_values(&headers, "content-type").is_empty()
     {
-        if header_values(&headers, "content-type").is_empty() {
-            headers.push(("content-type".to_owned(), kind.to_owned()));
-        }
+        headers.push(("content-type".to_owned(), kind.to_owned()));
     }
     let body = record
         .get("body")

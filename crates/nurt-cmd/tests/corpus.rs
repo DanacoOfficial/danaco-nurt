@@ -71,11 +71,14 @@ struct Outcome {
 
 /// Runs `command_line` as `cmd.exe` would in `directory`.
 fn run_in(directory: &Path, command_line: &str, stdin: &str) -> Outcome {
-    let _guard = DIRECTORY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = DIRECTORY
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let previous = std::env::current_dir().unwrap();
     std::env::set_current_dir(directory).unwrap();
     let captured = Io::captured(stdin);
-    let exit_code = nurt_cmd::run_command_line(command_line, Environment::from_process(), captured.io);
+    let exit_code =
+        nurt_cmd::run_command_line(command_line, Environment::from_process(), captured.io);
     std::env::set_current_dir(previous).unwrap();
     Outcome {
         exit_code,
@@ -142,19 +145,34 @@ fn check_case(directory: &Path, name: &str) -> Vec<String> {
     let expected = |text: &str| text.replace("{CASE_DIR}", &case_text);
     let mut differences = Vec::new();
     if outcome.exit_code != golden.exit_code {
-        differences.push(format!("exit code {} instead of {}", outcome.exit_code, golden.exit_code));
+        differences.push(format!(
+            "exit code {} instead of {}",
+            outcome.exit_code, golden.exit_code
+        ));
     }
     if outcome.stdout != expected(&golden.stdout) {
-        differences.push(format!("stdout {:?} instead of {:?}", outcome.stdout, expected(&golden.stdout)));
+        differences.push(format!(
+            "stdout {:?} instead of {:?}",
+            outcome.stdout,
+            expected(&golden.stdout)
+        ));
     }
     if outcome.stderr != expected(&golden.stderr) {
-        differences.push(format!("stderr {:?} instead of {:?}", outcome.stderr, expected(&golden.stderr)));
+        differences.push(format!(
+            "stderr {:?} instead of {:?}",
+            outcome.stderr,
+            expected(&golden.stderr)
+        ));
     }
     if let Some(cwd) = &golden.cwd
         && let Ok(actual) = std::fs::read_to_string(meta_dir.join("cwd.txt"))
         && actual.trim_end() != expected(cwd)
     {
-        differences.push(format!("cwd {:?} instead of {:?}", actual.trim_end(), expected(cwd)));
+        differences.push(format!(
+            "cwd {:?} instead of {:?}",
+            actual.trim_end(),
+            expected(cwd)
+        ));
     }
     if !golden.env.is_empty()
         && let Ok(listing) = std::fs::read_to_string(meta_dir.join("env.txt"))
@@ -165,7 +183,9 @@ fn check_case(directory: &Path, name: &str) -> Vec<String> {
                 key.eq_ignore_ascii_case(variable).then(|| rest.to_owned())
             });
             if actual.as_deref() != Some(expected(value).as_str()) {
-                differences.push(format!("variable {variable} is {actual:?} instead of {value:?}"));
+                differences.push(format!(
+                    "variable {variable} is {actual:?} instead of {value:?}"
+                ));
             }
         }
     }

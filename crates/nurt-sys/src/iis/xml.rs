@@ -315,11 +315,19 @@ impl Doc {
     }
 
     /// The scanned text.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn text(&self) -> &str {
         &self.text
     }
 
     /// The element at `index`.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn element(&self, index: usize) -> &Element {
         &self.elements[index]
     }
@@ -505,6 +513,10 @@ impl Doc {
 
     /// The text with the attribute set: replaced when the element has it and
     /// added at the end of the start tag otherwise.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn set_attr(&self, index: usize, name: &str, value: &str) -> String {
         let element = &self.elements[index];
         let encoded = encode(value);

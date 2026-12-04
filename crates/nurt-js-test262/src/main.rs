@@ -24,6 +24,13 @@
 //! The exit code is 0, 1 for a regression against the baseline, 2 for a usage
 //! error.
 
+#![allow(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    clippy::cognitive_complexity,
+    reason = "the runner is a command-line program whose report is its output"
+)]
+
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -54,15 +61,27 @@ fn parse_options() -> Result<Options, String> {
     };
     let mut arguments = std::env::args().skip(1);
     while let Some(argument) = arguments.next() {
-        let mut value = || arguments.next().ok_or_else(|| format!("{argument} needs a value"));
+        let mut value = || {
+            arguments
+                .next()
+                .ok_or_else(|| format!("{argument} needs a value"))
+        };
         match argument.as_str() {
             "--root" => options.root = PathBuf::from(value()?),
             "--filter" => options.filters.push(value()?),
             "--baseline" => options.baseline = Some(PathBuf::from(value()?)),
             "--write-baseline" => options.write_baseline = Some(PathBuf::from(value()?)),
-            "--threads" => options.threads = value()?.parse().map_err(|_| "--threads needs a number".to_owned())?,
+            "--threads" => {
+                options.threads = value()?
+                    .parse()
+                    .map_err(|_| "--threads needs a number".to_owned())?
+            }
             "--timeout-ms" => {
-                options.timeout = Duration::from_millis(value()?.parse().map_err(|_| "--timeout-ms needs a number".to_owned())?);
+                options.timeout = Duration::from_millis(
+                    value()?
+                        .parse()
+                        .map_err(|_| "--timeout-ms needs a number".to_owned())?,
+                );
             }
             "--json" => options.json = Some(PathBuf::from(value()?)),
             "--help" | "-h" => return Err(String::new()),
@@ -83,7 +102,9 @@ fn main() {
             if !message.is_empty() {
                 eprintln!("nurt-js-test262: {message}");
             }
-            eprintln!("usage: nurt-js-test262 --root <test262> [--filter <text>] [--baseline <file>] [--write-baseline <file>] [--threads <n>] [--timeout-ms <n>] [--json <file>]");
+            eprintln!(
+                "usage: nurt-js-test262 --root <test262> [--filter <text>] [--baseline <file>] [--write-baseline <file>] [--threads <n>] [--timeout-ms <n>] [--json <file>]"
+            );
             std::process::exit(2);
         }
     };
@@ -108,32 +129,43 @@ fn main() {
         let timeout = options.timeout;
         let skipped: Vec<String> = baseline
             .as_ref()
-            .map(|baseline| baseline.skip.iter().map(|entry| entry.path.clone()).collect())
+            .map(|baseline| {
+                baseline
+                    .skip
+                    .iter()
+                    .map(|entry| entry.path.clone())
+                    .collect()
+            })
             .unwrap_or_default();
         let worker = std::thread::Builder::new()
             .stack_size(64 * 1024 * 1024)
-            .spawn(move || loop {
-                let next = queue.lock().unwrap_or_else(std::sync::PoisonError::into_inner).next();
-                let Some(path) = next else {
-                    return;
-                };
-                let relative = relative_path(&root, &path);
-                let outcome = if skipped.contains(&relative) {
-                    Outcome::Skip("baseline".to_owned())
-                } else {
-                    let test_root = root.clone();
-                    let test_path = path.clone();
-                    std::thread::Builder::new()
-                        .stack_size(64 * 1024 * 1024)
-                        .spawn(move || run_test(&test_root, &test_path, timeout))
-                        .ok()
-                        .and_then(|handle| handle.join().ok())
-                        .unwrap_or_else(|| Outcome::Fail("the engine crashed".to_owned()))
-                };
-                results
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .insert(relative, outcome);
+            .spawn(move || {
+                loop {
+                    let next = queue
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .next();
+                    let Some(path) = next else {
+                        return;
+                    };
+                    let relative = relative_path(&root, &path);
+                    let outcome = if skipped.contains(&relative) {
+                        Outcome::Skip("baseline".to_owned())
+                    } else {
+                        let test_root = root.clone();
+                        let test_path = path.clone();
+                        std::thread::Builder::new()
+                            .stack_size(64 * 1024 * 1024)
+                            .spawn(move || run_test(&test_root, &test_path, timeout))
+                            .ok()
+                            .and_then(|handle| handle.join().ok())
+                            .unwrap_or_else(|| Outcome::Fail("the engine crashed".to_owned()))
+                    };
+                    results
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .insert(relative, outcome);
+                }
             });
         if let Ok(worker) = worker {
             workers.push(worker);
@@ -142,7 +174,10 @@ fn main() {
     for worker in workers {
         let _ = worker.join();
     }
-    let results = results.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    let results = results
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
     let mut passed = 0_u64;
     let mut failed = 0_u64;
     let mut skipped = 0_u64;
@@ -173,27 +208,45 @@ fn main() {
             .map(|(test, outcome)| {
                 let value = match outcome {
                     Outcome::Pass => serde_json::json!({"result": "pass"}),
-                    Outcome::Fail(reason) => serde_json::json!({"result": "fail", "reason": reason}),
-                    Outcome::Skip(reason) => serde_json::json!({"result": "skip", "reason": reason}),
+                    Outcome::Fail(reason) => {
+                        serde_json::json!({"result": "fail", "reason": reason})
+                    }
+                    Outcome::Skip(reason) => {
+                        serde_json::json!({"result": "skip", "reason": reason})
+                    }
                 };
                 (test.clone(), value)
             })
             .collect();
-        if let Err(error) = std::fs::write(path, serde_json::to_string_pretty(&map).unwrap_or_default()) {
+        if let Err(error) =
+            std::fs::write(path, serde_json::to_string_pretty(&map).unwrap_or_default())
+        {
             eprintln!("nurt-js-test262: {}: {error}", path.display());
         }
     }
-    let percent = if core_total == 0 { 0.0 } else { core_passed as f64 * 100.0 / core_total as f64 };
-    println!("passed {passed}, failed {failed}, skipped {skipped}; language and built-ins: {percent:.1} percent");
+    let percent = if core_total == 0 {
+        0.0
+    } else {
+        core_passed as f64 * 100.0 / core_total as f64
+    };
+    println!(
+        "passed {passed}, failed {failed}, skipped {skipped}; language and built-ins: {percent:.1} percent"
+    );
     if let Some(path) = &options.write_baseline {
         let written = Baseline {
             format: "nurt-test262-baseline/1".to_owned(),
-            commit: baseline.as_ref().map(|baseline| baseline.commit.clone()).unwrap_or_default(),
+            commit: baseline
+                .as_ref()
+                .map(|baseline| baseline.commit.clone())
+                .unwrap_or_default(),
             passed,
             skip: results
                 .iter()
                 .filter_map(|(test, outcome)| match outcome {
-                    Outcome::Skip(reason) => Some(Skipped { path: test.clone(), reason: reason.clone() }),
+                    Outcome::Skip(reason) => Some(Skipped {
+                        path: test.clone(),
+                        reason: reason.clone(),
+                    }),
                     _ => None,
                 })
                 .collect(),
@@ -206,7 +259,10 @@ fn main() {
         && options.filters.is_empty()
         && passed < baseline.passed
     {
-        eprintln!("nurt-js-test262: {passed} tests passed, the baseline records {}", baseline.passed);
+        eprintln!(
+            "nurt-js-test262: {passed} tests passed, the baseline records {}",
+            baseline.passed
+        );
         std::process::exit(1);
     }
 }

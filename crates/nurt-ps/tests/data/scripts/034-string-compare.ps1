@@ -1,0 +1,6 @@
+'abc' -eq 'ABC'
+'abc' -ceq 'ABC'
+'abc' -lt 'abd'
+'b' -gt 'a'
+'abc' -ne 'abd'
+'Apple' -clt 'apple'

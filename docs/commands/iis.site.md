@@ -41,9 +41,9 @@ The change is a change of the target `iis:site:<name>`. The file goes through th
 | `name` | `text` | required | Name of the site. |
 | `path` | `text` | none | Directory of the root application of the new site; required for create. |
 | `protocol` | `enum(http\|https)` | `http` | Protocol of the first binding. |
-| `address` | `text` | `*` | IP address of the first binding; `*` is every address. |
+| `address` | `text` | `"*"` | IP address of the first binding; `*` is every address. |
 | `port` | `int` | none | Port of the first binding; 80 for http and 443 for https when omitted. |
-| `host` | `text` | empty | Host name of the first binding; every name when empty. |
+| `host` | `text` | `""` | Host name of the first binding; every name when empty. |
 | `pool` | `text` | none | Application pool of the root application; the default of the server when omitted. |
 | `id` | `int` | none | Identifier of the site; the next free one when omitted. |
 | `start` | `bool` | `true` | Start the site together with the service. |

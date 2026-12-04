@@ -16,7 +16,8 @@
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
-    reason = "tests report a failure by unwrapping"
+    clippy::cognitive_complexity,
+    reason = "tests report a failure by unwrapping and list their cases in one body"
 )]
 
 use std::collections::{BTreeMap, BTreeSet};

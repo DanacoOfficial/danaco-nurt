@@ -51,7 +51,7 @@ A password is read from `password` or from `NURT_REMOTE_PASSWORD` and is masked 
 | `identity` | `text` | none | File of the private key for ssh; the keys of the agent and of the user when omitted. |
 | `verify_tls` | `bool` | `true` | Verify the certificate of the WinRM service. |
 | `accept_new_host` | `bool` | `false` | Take the key of an unknown ssh host into known_hosts at the first connection. |
-| `nurt` | `text` | `nurt` | Program of the engine on the remote host. |
+| `nurt` | `text` | `"nurt"` | Program of the engine on the remote host. |
 | `wait` | `duration` | `2m` | Time to wait for the remote program. |
 
 ## Input and output
@@ -69,6 +69,7 @@ A password is read from `password` or from `NURT_REMOTE_PASSWORD` and is masked 
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | The remote engine journals its own changes: undo them on that host with remote.run and undo. With dry the remote engine only previews the program and changes nothing. |
+| External use | `system_program`: `ssh`; Through ssh the program runs `nurt serve` on the remote host; WinRM over HTTPS needs no program. |
 
 ## Examples
 

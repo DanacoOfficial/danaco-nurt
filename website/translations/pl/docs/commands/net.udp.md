@@ -44,8 +44,8 @@ zewnętrznym, wymienionym wśród skutków nieodwracalnych.
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `host` | `text` | none | Nazwa hosta lub adres, na który datagram jest wysyłany; z listen lokalny adres do związania (127.0.0.1, gdy go brak). |
 | `port` | `int` | wymagany | Port UDP od 1 do 65535; z listen 0 wiąże dowolny wolny port. |
+| `host` | `text` | none | Nazwa hosta lub adres, na który datagram jest wysyłany; z listen lokalny adres do związania (127.0.0.1, gdy go brak). |
 | `send` | `text \| path` | none | Bajty datagramu: tekst albo zawartość pliku. |
 | `listen` | `bool` | `false` | Czeka na jeden datagram i odpowiada jego nadawcy za pomocą send, zamiast wysyłać pierwszy. |
 | `receive` | `enum(all\|line\|none)` | `all` | Czy datagram odpowiedzi jest odczytywany: all i line czytają jeden datagram, none nie czyta niczego. |

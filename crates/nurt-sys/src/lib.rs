@@ -113,9 +113,19 @@ mod tests {
     use nurt_contracts::stage::StageImpl;
 
     /// Catalog files whose commands the crate implements.
-    const CATALOG_FILES: [&str; 3] = ["system.toml", "administration.toml", "package.toml"];
-    /// Commands of [`CATALOG_FILES`] implemented by other crates.
-    const FOREIGN_COMMANDS: [&str; 3] = ["logs", "suspend", "resume"];
+    const CATALOG_FILES: [&str; 6] = [
+        "system.toml",
+        "administration.toml",
+        "package.toml",
+        "defender.toml",
+        "hyperv.toml",
+        "iis.toml",
+    ];
+    /// Commands of [`CATALOG_FILES`] implemented by other crates: the signals,
+    /// priorities, limits and jobs of processes belong to the program host.
+    const FOREIGN_COMMANDS: [&str; 9] = [
+        "logs", "suspend", "resume", "signal", "signals", "renice", "disown", "exec", "limits",
+    ];
 
     /// Names of the `[[command]]` tables of [`CATALOG_FILES`] without
     /// [`FOREIGN_COMMANDS`].

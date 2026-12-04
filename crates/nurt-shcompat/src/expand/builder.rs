@@ -178,9 +178,16 @@ impl Builder {
     }
 
     /// Appends the result of an expansion: split when it is unquoted.
+    ///
+    /// Without splitting, an unquoted result keeps its wildcards active, as
+    /// the value of `$v` in `[[ $x == $v ]]` or `case`, and still makes the
+    /// field exist.
     pub(super) fn push_expansion(&mut self, text: &str, quoted: bool) {
-        if quoted || !self.split {
+        if quoted {
             self.push_text(text, true);
+        } else if !self.split {
+            self.mark_exists();
+            self.push_text(text, false);
         } else {
             self.add_split(text);
         }

@@ -45,6 +45,11 @@ Funkcja zdefiniowana w pliku startowym albo wpisana w sesji jest dostępna w ka�
 | `prompt function`, `prompt default` | Pobiera znak zachęty z funkcji `prompt` albo wraca do `session.prompt` lub do znaku zachęty produktu. |
 | `edit_mode emacs`, `edit_mode vi` | Wybiera tryb edycji; bez argumentu wypisuje tryb. |
 | `bind "klawisz" akcja`, `bind normal "klawisz" akcja` | Przypisuje klawisz; `normal` oznacza stan normalny trybu vi; `bind` wypisuje przypisania i akcje. |
+
+## Pliki, zmienne, katalog i historia {#files-variables-directory-and-history}
+
+| Słowo | Znaczenie |
+|---|---|
 | `source "plik"` | Wykonuje instrukcje pliku; plik inny niż `.nurt` jest tłumaczony. |
 | `export NAZWA=wartość ...`, `export`, `unset NAZWA ...` | Ustawia, wypisuje i usuwa zmienne, które otrzymują programy uruchamiane przez powłokę bez silnika. W wywołaniu `nurt -c` z nazwą sesji są zachowywane dla następnego wywołania. |
 | `cd [katalog]` | Ustawia katalog jako katalog bazowy sesji; bez katalogu wypisuje go. Wywołanie `nurt -c` z nazwą sesji zachowuje go dla następnego wywołania. |
@@ -120,6 +125,8 @@ complete list args: git-branches prefix: "ma"
 | `complete learn PROGRAM`, `complete learn on\|off` | Wczytuje opcje programu z `PROGRAM --help` teraz albo zezwala na czytanie `--help` podczas uzupełniania, albo tego zabrania. |
 | `complete remove PROGRAM` | Usuwa reguły programu. |
 | `complete list [words: "a b"] [args: ŹRÓDŁO] [prefix: TEKST]` | Wypisuje słowa, które źródła dają dla prefiksu. |
+
+## Źródła argumentów i pomoc programów {#sources-of-arguments-and-the-help-of-programs}
 
 Źródła `args:` to `files`, `directories`, `commands` (programy z `PATH`), `git-branches`, `git-tags`, `git-remotes` (repozytorium zawierającego katalog bazowy), `ssh-hosts` (`~/.ssh/config` i `~/.ssh/known_hosts`) oraz `variables`. Słowo zaczynające się od `$` jest uzupełniane do nazw zmiennych, a tekst programu do ścieżek. Argument programu bez reguł jest uzupełniany do plików katalogu.
 

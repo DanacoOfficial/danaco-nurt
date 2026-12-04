@@ -95,10 +95,10 @@ fn editor() -> Reedline {
     let Some(file) = history_file() else {
         return editor;
     };
-    if let Some(parent) = file.parent() {
-        if std::fs::create_dir_all(parent).is_err() {
-            return editor;
-        }
+    if let Some(parent) = file.parent()
+        && std::fs::create_dir_all(parent).is_err()
+    {
+        return editor;
     }
     match FileBackedHistory::with_file(HISTORY_SIZE, file) {
         Ok(history) => editor.with_history(Box::new(history)),
@@ -115,10 +115,16 @@ pub(crate) fn is_incomplete(parsed: &ParsedScript) -> bool {
     let end = parsed.source.trim_end().len();
     parsed.errors.iter().any(|error| {
         let id: &str = &error.id;
+        let at_end = (error.span.start.offset as usize) >= end;
+        // An operand that is missing in the middle (`1 + * 2`) is an error of
+        // the line; only a missing operand at the end waits for more input.
+        if id.starts_with("MissingExpression") {
+            return at_end;
+        }
         id.starts_with("Missing")
             || id.starts_with("Incomplete")
             || id.starts_with("Terminator")
-            || (error.span.start.offset as usize) >= end
+            || at_end
     })
 }
 
@@ -160,7 +166,7 @@ pub(crate) fn run(session: &mut Session) -> i32 {
                     return session.exit_code();
                 }
             }
-            Ok(Signal::CtrlC) => pending.clear(),
+            Ok(Signal::CtrlC(_)) => pending.clear(),
             Ok(Signal::CtrlD) | Err(_) => return 0,
             Ok(_) => {}
         }

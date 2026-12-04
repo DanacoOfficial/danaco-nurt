@@ -261,9 +261,8 @@ fn get_constructor_name(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
     for _ in 0..256 {
         if let Some(descriptor) =
             scope.get_own_property_descriptor(current, PropertyKey::Name("constructor"))?
-        {
-            if let Some(constructor) = descriptor.value {
-                if scope.kind(constructor) == ValueKind::Function {
+            && let Some(constructor) = descriptor.value
+                && scope.kind(constructor) == ValueKind::Function {
                     let name = scope.get_named(constructor, "name")?;
                     if scope.kind(name) == ValueKind::String {
                         let text = scope.as_string(name).unwrap_or_default();
@@ -272,8 +271,6 @@ fn get_constructor_name(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
                         }
                     }
                 }
-            }
-        }
         let prototype = scope.get_prototype(current)?;
         if !matches!(
             scope.kind(prototype),
@@ -678,26 +675,24 @@ fn define_weak_reference(scope: &mut dyn Scope, exports: Value) -> JsResult<()> 
     let increment = native_fn(|scope: &mut dyn Scope, call: &CallInfo<'_>| {
         let state = weak_state(scope, call.this)?;
         state.count.set(state.count.get() + 1);
-        if state.count.get() == 1 {
-            if let Some(reference) = scope.persistent_get(state.weak) {
+        if state.count.get() == 1
+            && let Some(reference) = scope.persistent_get(state.weak) {
                 let deref = scope.get_named(reference, "deref")?;
                 let target = scope.call(deref, reference, &[])?;
                 if scope.kind(target) != ValueKind::Undefined {
                     state.strong.set(Some(scope.persist(target, 1)?));
                 }
             }
-        }
         Ok(scope.undefined())
     });
     let decrement = native_fn(|scope: &mut dyn Scope, call: &CallInfo<'_>| {
         let state = weak_state(scope, call.this)?;
         let count = state.count.get().saturating_sub(1);
         state.count.set(count);
-        if count == 0 {
-            if let Some(strong) = state.strong.take() {
+        if count == 0
+            && let Some(strong) = state.strong.take() {
                 scope.persistent_delete(strong);
             }
-        }
         Ok(scope.undefined())
     });
     let class = scope.new_class(

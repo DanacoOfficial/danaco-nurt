@@ -99,7 +99,7 @@ fn format_time(args: &Args, ctx: &CallCtx<'_>) -> Result<Value> {
     let Some(instant) = instant("format_time", args, &tz)? else {
         return Ok(Value::Null);
     };
-    let zoned = timestamp("format_time", instant)?.to_zoned(tz);
+    let zoned = timestamp("format_time", instant)?.to_zoned_datetime(tz);
     let mut written = String::new();
     write!(written, "{}", zoned.strftime(layout))
         .map_err(|_| invalid_argument("format_time", "the layout is not a layout of time"))?;
@@ -116,7 +116,7 @@ fn time_parts(args: &Args, ctx: &CallCtx<'_>) -> Result<Value> {
         return Ok(Value::Null);
     };
     let stamp = timestamp("time_parts", instant)?;
-    let zoned = stamp.to_zoned(tz);
+    let zoned = stamp.to_zoned_datetime(tz);
     let mut parts = Fields::new();
     parts.insert("year".to_owned(), Value::Int(i64::from(zoned.year())));
     parts.insert("month".to_owned(), Value::Int(i64::from(zoned.month())));

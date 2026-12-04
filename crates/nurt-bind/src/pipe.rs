@@ -172,7 +172,7 @@ pub(crate) fn merge_chain(pipeline: &Pipeline) -> Option<Pipeline> {
         open_head = false;
         stages.push(stage.clone());
     }
-    merged.then(|| Pipeline {
+    merged.then_some(Pipeline {
         head,
         stages,
         span: pipeline.span,

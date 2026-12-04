@@ -92,7 +92,7 @@ impl Binder<'_> {
             && (lo.is_none() || hi.is_none())
         {
             return Err(BindError::new(
-                ErrorCode::Arg,
+                ErrorCode::InvalidValue,
                 "a range that `each` visits has both bounds, as in `1..10`",
             )
             .at(crate::cast::expr_span(&construct.source)));

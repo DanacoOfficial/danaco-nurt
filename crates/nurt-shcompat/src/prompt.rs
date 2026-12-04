@@ -244,12 +244,12 @@ pub(crate) fn expand(state: &State, text: &str) -> String {
             'A' => out.push_str(&strftime("%R", &at)),
             'd' => out.push_str(&strftime("%a %b %d", &at)),
             'D' => {
-                if chars.get(i) == Some(&'{') {
-                    if let Some(close) = chars[i..].iter().position(|&ch| ch == '}') {
-                        let format: String = chars[i + 1..i + close].iter().collect();
-                        out.push_str(&strftime(&format, &at));
-                        i += close + 1;
-                    }
+                if chars.get(i) == Some(&'{')
+                    && let Some(close) = chars[i..].iter().position(|&ch| ch == '}')
+                {
+                    let format: String = chars[i + 1..i + close].iter().collect();
+                    out.push_str(&strftime(&format, &at));
+                    i += close + 1;
                 }
             }
             '0'..='7' => {

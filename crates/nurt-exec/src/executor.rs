@@ -22,8 +22,8 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::{MutationTx, RollbackReason};
 use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry, ReportPart, ReportStatus};
 use nurt_contracts::stage::{
-    BoundArgs, CancelReason, CancelToken, EffectPlan, Event, ExecCtx, ExecFinished, ExecStarted,
-    ExecStep, Extensions, StageFrame, StageImpl, StageInput,
+    BoundArgs, CancelToken, EffectPlan, Event, ExecCtx, ExecFinished, ExecStarted, ExecStep,
+    Extensions, StageFrame, StageImpl, StageInput,
 };
 use nurt_contracts::value::{Fields, Instant, Record, RecordKind, Value};
 use nurt_plan::{ConstructPlan, OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
@@ -461,6 +461,10 @@ impl<'e> Execution<'e> {
         Ok(fork)
     }
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the parts of an executor are independent"
+    )]
     fn build(
         plan: &'e Plan,
         env: &'e ExecEnv,

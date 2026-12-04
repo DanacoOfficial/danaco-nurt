@@ -213,6 +213,15 @@ impl ExprBinding {
                 BoundExpr::Null => ArgValue::Absent,
                 BoundExpr::Sub { p } => ArgValue::Pipeline(p.clone()),
                 expr if is_per_record(expr) => ArgValue::Expr(expr.clone()),
+                // `evaluate @name` of a named result that holds one value is
+                // that value, as the operand of an operator is.
+                BoundExpr::Ref(reference)
+                    if stage.name == "evaluate" && reference.fields.is_empty() =>
+                {
+                    ArgValue::Value(nurt_types::single_value(
+                        self.evaluate(&arg.value, None, clock)?,
+                    ))
+                }
                 expr => ArgValue::Value(self.evaluate(expr, None, clock)?),
             };
             args.insert(arg.name.clone(), value, arg.default);

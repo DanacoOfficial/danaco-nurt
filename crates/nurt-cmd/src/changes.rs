@@ -176,8 +176,14 @@ mod tests {
         changes.rename(&copy, &moved).unwrap();
         assert_eq!(std::fs::read(&moved).unwrap(), b"data");
         changes.remove_file(&moved).unwrap();
-        assert!(changes.remove_directory(&directory.path().join("a"), false).is_err());
-        changes.remove_directory(&directory.path().join("a"), true).unwrap();
+        assert!(
+            changes
+                .remove_directory(&directory.path().join("a"), false)
+                .is_err()
+        );
+        changes
+            .remove_directory(&directory.path().join("a"), true)
+            .unwrap();
         assert!(!directory.path().join("a").exists());
     }
 }

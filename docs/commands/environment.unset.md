@@ -66,6 +66,12 @@ Remove a variable of the machine:
 environment.unset "JAVA_HOME" scope: machine privilege: elevated
 ```
 
+Show the change without making it:
+
+```nurt example
+environment.unset "HTTP_PROXY" preview: true
+```
+
 ## Errors
 
 | Code | Meaning | Typical fix |

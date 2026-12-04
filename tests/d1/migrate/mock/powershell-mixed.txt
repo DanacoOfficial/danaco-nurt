@@ -23,25 +23,25 @@ statements 13: translated 3, assumption 2, impossible 8, error 0
 7:57 translated: P36
   source: Write-Output "copied"
   output: evaluate "copied"
-9:1 impossible: E_UNCORRECTABLE (loop)
+9:1 impossible: E_UNCORRECTABLE (rule)
   source: foreach ($f in $files) { Remove-Item $f.FullName }
-  problem: loops have no equivalent; a pattern or a pipeline over records replaces a loop
-10:1 impossible: E_UNCORRECTABLE (function)
+  problem: no translation rule for `foreach`
+10:1 impossible: E_UNCORRECTABLE (rule)
   source: function Get-Size { param($p) (Get-Item $p).Length }
-  problem: definitions of functions and types have no equivalent
-11:1 impossible: E_UNCORRECTABLE (eval)
+  problem: no translation rule for `function`
+11:1 impossible: E_UNCORRECTABLE (rule)
   source: Invoke-Expression "Get-Date"
-  problem: evaluation of text as code has no equivalent
-12:1 impossible: E_UNCORRECTABLE (source)
+  problem: no translation rule for `Invoke-Expression`
+12:1 impossible: E_UNCORRECTABLE (rule)
   source: . .\settings.ps1
-  problem: loading a script into the current shell has no equivalent; run executes a script
+  problem: no translation rule for `.`
 16:1 impossible: E_AMBIGUOUS (rule)
   source: Start-Process -FilePath git -ArgumentList "status --short" -Wait
   problem: the argument list is one text; the division into arguments is not determined
   fix: run ["git", "status", "--short"] wait: forever
   fix: run ["git", "status --short"] wait: forever
-17:1 impossible: E_UNCORRECTABLE (control)
+17:1 impossible: E_UNCORRECTABLE (rule)
   source: exit 1
-  problem: flow control statements have no equivalent
+  problem: no translation rule for `exit`
 untranslated: lines 5, 6, 9, 10, 11, 12, 16, 17
 base: "C:\\proj"

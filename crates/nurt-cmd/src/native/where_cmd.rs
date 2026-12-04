@@ -263,7 +263,7 @@ fn timestamp(time: SystemTime) -> String {
     let Ok(instant) = jiff::Timestamp::try_from(time) else {
         return String::new();
     };
-    let zoned = instant.to_zoned(jiff::tz::TimeZone::system());
+    let zoned = instant.to_zoned_datetime(jiff::tz::TimeZone::system());
     let hour = zoned.hour();
     let (twelve, suffix) = match hour {
         0 => (12, "AM"),

@@ -969,10 +969,10 @@ pub(crate) fn parse_exact_list(
         text
     };
     for format in formats {
-        if let Some(parts) = parse_pattern(candidate, format, c) {
-            if let Some(found) = finish_parts(&parts, styles) {
-                return Some(found);
-            }
+        if let Some(parts) = parse_pattern(candidate, format, c)
+            && let Some(found) = finish_parts(&parts, styles)
+        {
+            return Some(found);
         }
     }
     None
@@ -1062,10 +1062,10 @@ pub(crate) fn parse_flexible_parts(text: &str, c: &Culture) -> Option<DateParts>
     }
     let attempt = |culture: &Culture| -> Option<DateParts> {
         for format in &formats {
-            if let Some(parts) = parse_pattern(text, format, culture) {
-                if finish_parts(&parts, 0).is_some() {
-                    return Some(parts);
-                }
+            if let Some(parts) = parse_pattern(text, format, culture)
+                && finish_parts(&parts, 0).is_some()
+            {
+                return Some(parts);
             }
         }
         None

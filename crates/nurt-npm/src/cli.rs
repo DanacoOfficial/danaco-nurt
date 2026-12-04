@@ -141,7 +141,9 @@ pub fn parse(arguments: &[String]) -> Line {
             && letters.chars().all(|c| short(c).is_some())
         {
             for letter in letters.chars() {
-                let (key, fixed) = short(letter).expect("known letter");
+                let Some((key, fixed)) = short(letter) else {
+                    continue;
+                };
                 let value = match fixed {
                     Some(value) => value.to_owned(),
                     None if VALUED.contains(&key) => words
@@ -169,21 +171,31 @@ pub fn parse(arguments: &[String]) -> Line {
 pub fn parse_npx(arguments: &[String]) -> Line {
     let mut forwarded = vec!["exec".to_owned()];
     let mut words = arguments.iter();
-    let mut command_found = false;
-    for word in words.by_ref() {
-        if !command_found && word.starts_with('-') {
-            forwarded.push(word.clone());
-            continue;
-        }
-        if !command_found {
-            forwarded.push(word.clone());
-            command_found = true;
+    while let Some(word) = words.next() {
+        forwarded.push(word.clone());
+        if !word.starts_with('-') {
             break;
+        }
+        if takes_value(word)
+            && let Some(value) = words.next()
+        {
+            forwarded.push(value.clone());
         }
     }
     let mut line = parse(&forwarded);
     line.rest.extend(words.cloned());
     line
+}
+
+/// Whether an option word of npx takes the next word as its value.
+fn takes_value(word: &str) -> bool {
+    if let Some(long) = word.strip_prefix("--") {
+        return !long.contains('=') && VALUED.contains(&long);
+    }
+    word.strip_prefix('-')
+        .and_then(|letters| letters.chars().last())
+        .and_then(short)
+        .is_some_and(|(key, fixed)| fixed.is_none() && VALUED.contains(&key))
 }
 
 #[cfg(test)]
@@ -196,7 +208,9 @@ mod tests {
 
     #[test]
     fn commands_options_and_aliases_are_read() {
-        let line = parse(&words("i -DE left-pad --registry https://r.test/ --no-audit"));
+        let line = parse(&words(
+            "i -DE left-pad --registry https://r.test/ --no-audit",
+        ));
         assert_eq!(line.command, "install");
         assert_eq!(line.args, ["left-pad"]);
         assert!(line.flag("save-dev"));

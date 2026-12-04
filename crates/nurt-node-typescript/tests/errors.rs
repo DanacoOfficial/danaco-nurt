@@ -15,6 +15,13 @@
 //! `test/es-module/test-typescript.mjs` of Node.js checks the enum, namespace
 //! and decorator cases by the text of the message.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
+
 use nurt_node_typescript::{
     Position, StripOptions, TypeScriptError, TypeScriptErrorCode, strip_types,
 };

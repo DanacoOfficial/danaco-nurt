@@ -86,8 +86,8 @@ fn read_info(scope: &mut dyn Scope, handle: Persistent) -> Option<[u32; 3]> {
     let view = scope.persistent_get(handle)?;
     let mut words = [0u32; 3];
     let read = scope.with_bytes(view, &mut |bytes| {
-        for (word, chunk) in words.iter_mut().zip(bytes.chunks_exact(4)) {
-            *word = u32::from_ne_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+        for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
+            *word = u32::from_ne_bytes(*chunk);
         }
     });
     read.then_some(words)
@@ -141,11 +141,10 @@ fn check_immediates(scope: &mut dyn Scope, timers: &TimersState) -> JsResult<()>
         let receiver = scope.undefined();
         scope.call(callback, receiver, &[])?;
     }
-    if let Some(after) = read_info(scope, timers.immediate_info) {
-        if after[IMMEDIATE_REF_COUNT] == 0 {
+    if let Some(after) = read_info(scope, timers.immediate_info)
+        && after[IMMEDIATE_REF_COUNT] == 0 {
             timers.set_immediate_ref(false);
         }
-    }
     Ok(())
 }
 

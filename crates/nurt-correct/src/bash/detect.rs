@@ -37,7 +37,21 @@ pub(crate) fn is_habit(table: &BashTable, tokens: &[PosixToken]) -> bool {
     if !table.is_habit(&first.raw) {
         return starts_with_assignment(tokens);
     }
-    table.is_shell_only(&first.raw) || has_shell_feature(tokens)
+    table.is_shell_only(&first.raw)
+        || has_shell_feature(tokens)
+        || pipes_into_shell_only(table, tokens)
+}
+
+/// Whether a stage after `|` is a program that exists only in the shell:
+/// `cat a.txt | tr a-z A-Z`.
+fn pipes_into_shell_only(table: &BashTable, tokens: &[PosixToken]) -> bool {
+    tokens.windows(2).any(|pair| {
+        matches!(
+            (&pair[0].kind, &pair[1].kind),
+            (PosixTokenKind::Operator(super::lex::Operator::Pipe), PosixTokenKind::Word(word))
+                if table.is_shell_only(&word.raw)
+        )
+    })
 }
 
 /// Whether the statement starts with a habit word and shows no Nurt
@@ -297,7 +311,7 @@ mod tests {
 
     #[test]
     fn first_word_outside_the_habit_set_is_not_a_habit() {
-        assert!(!habit("go test ./... && echo ok"));
+        assert!(!habit("mytool test ./... && echo ok"));
         assert!(!habit(""));
     }
 

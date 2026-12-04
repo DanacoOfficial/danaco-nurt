@@ -276,10 +276,10 @@ fn target_paths(
             if exclude.iter().any(|pattern| wildcard_match(pattern, &leaf)) {
                 continue;
             }
-            if let Some(filter) = &filter {
-                if !wildcard_match(filter, &leaf) {
-                    continue;
-                }
+            if let Some(filter) = &filter
+                && !wildcard_match(filter, &leaf)
+            {
+                continue;
             }
             if must_exist && entry_info(cx, &path)?.is_none() {
                 cx.write_error(not_found(&path))?;
@@ -480,10 +480,9 @@ fn render_items(cx: &mut dyn CmdletContext, items: &[Value], width: Option<i64>)
         if let Ok(output) = cx
             .session()
             .invoke_command("Out-String", arguments, items.to_vec())
+            && let Some(first) = output.first()
         {
-            if let Some(first) = output.first() {
-                return cx.to_text(first);
-            }
+            return cx.to_text(first);
         }
     }
     let separator = newline(cx.platform());

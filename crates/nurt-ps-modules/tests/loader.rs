@@ -15,6 +15,15 @@
     clippy::panic,
     reason = "test code"
 )]
+#![allow(
+    unused_imports,
+    dead_code,
+    missing_docs,
+    clippy::result_large_err,
+    clippy::large_enum_variant,
+    clippy::approx_constant,
+    reason = "the tests of the PowerShell crates share fixtures and compare the full error record"
+)]
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -280,7 +289,7 @@ fn data_reads_nested_tables_in_arrays() {
 fn data_reads_comma_lists_and_escapes() {
     let data = parse_manifest_data("@{ A = 'a', 'b'; B = \"t`tx\"; C = 'it''s' }").unwrap();
     assert_eq!(data.get("A").unwrap().items().len(), 2);
-    assert_eq!(data.get("B").and_then(ManifestValue::as_str), Some("t\ttx"));
+    assert_eq!(data.get("B").and_then(ManifestValue::as_str), Some("t\tx"));
     assert_eq!(data.get("C").and_then(ManifestValue::as_str), Some("it's"));
 }
 

@@ -172,10 +172,10 @@ fn convert(
             Ok(Json::Object(entries))
         }
         Value::Object(object) => {
-            if let Some(base) = object.base_value() {
-                if scalar(cx, &base).is_some() {
-                    return convert(cx, &base, level, settings);
-                }
+            if let Some(base) = object.base_value()
+                && scalar(cx, &base).is_some()
+            {
+                return convert(cx, &base, level, settings);
             }
             let mut entries = Vec::new();
             for name in member_names(value) {
@@ -416,10 +416,11 @@ pub(crate) fn json_to_value(json: &serde_json::Value, as_hashtable: bool) -> Val
             }
         }
         serde_json::Value::String(text) => {
-            if text.len() >= 19 && text.as_bytes().get(10) == Some(&b'T') {
-                if let Some(date) = parse_iso(text) {
-                    return Value::DateTime(date);
-                }
+            if text.len() >= 19
+                && text.as_bytes().get(10) == Some(&b'T')
+                && let Some(date) = parse_iso(text)
+            {
+                return Value::DateTime(date);
             }
             Value::from(text.as_str())
         }

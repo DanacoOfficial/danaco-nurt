@@ -810,7 +810,7 @@ pub(crate) struct RegexModule;
 impl Module for RegexModule {
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args.len() {
-            1 | 2 | 3 => {
+            1..=3 => {
                 if args[0].is_null() {
                     return Err(arg_null("pattern"));
                 }
@@ -1339,7 +1339,7 @@ impl Module for CollectionModule {
             }
             ("containskey", 1) => {
                 let key = text_arg(cx, &args[0]);
-                Ok(Some(Value::Bool(l.names.iter().any(|n| *n == key))))
+                Ok(Some(Value::Bool(l.names.contains(&key))))
             }
             _ => Ok(None),
         }

@@ -48,6 +48,7 @@ Zmiana jest zmianą celu `vm:<GUID>` z ustawień przed na ustawienia po, zapisan
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` zapisuje poprzednią nazwę, pamięć i liczbę procesorów. |
+| Systemy operacyjne | `windows` |
 
 ## Przykłady {#examples}
 
@@ -61,6 +62,12 @@ Zmiana nazwy maszyny.
 
 ```nurt example
 vm.modify "web01" new_name: "web01-old"
+```
+
+Ustaw dwa procesory maszyny.
+
+```nurt example
+vm.modify "web01" processors: 2
 ```
 
 ## Błędy {#errors}

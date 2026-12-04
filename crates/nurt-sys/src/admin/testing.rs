@@ -449,7 +449,10 @@ impl FakeNative {
             }
             NativeOp::TimezoneSet(zone) => *self.timezone.lock().expect("timezone") = zone.clone(),
             NativeOp::NtpSet(on) => *self.ntp.lock().expect("ntp") = *on,
-            NativeOp::Power(_) | NativeOp::PowerCancel | NativeOp::ClockSet(_) => {}
+            NativeOp::Power(_)
+            | NativeOp::PowerCancel
+            | NativeOp::ClockSet(_)
+            | NativeOp::PasswordSet { .. } => {}
         }
     }
 }

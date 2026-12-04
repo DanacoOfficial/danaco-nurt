@@ -13,6 +13,13 @@
 //! store. This test binary never installs one, so the state is
 //! `Unavailable`, and a change still happens, without an entry.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
+
 use nurt_node_bindings::bindings::fs::codec::Encoding;
 use nurt_node_bindings::bindings::fs::constants;
 use nurt_node_bindings::bindings::fs::ops::{self, Reply};

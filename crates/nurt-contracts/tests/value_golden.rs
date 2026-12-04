@@ -177,7 +177,7 @@ fn every_typed_kind_has_a_golden_record() {
 /// Names in `input` and `output` of the catalog that are not record kinds.
 const NOT_RECORD_KINDS: &[&str] = &[
     "none", "any", "same", "text", "int", "number", "bool", "path", "glob", "regex", "size",
-    "duration", "instant", "key", "bytes",
+    "duration", "instant", "key", "bytes", "map",
 ];
 
 #[test]

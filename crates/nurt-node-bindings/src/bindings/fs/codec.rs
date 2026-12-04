@@ -102,7 +102,7 @@ fn hex_value(digit: u8) -> Option<u8> {
 /// Node does.
 pub fn hex_decode(text: &str) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(text.len() / 2);
-    for pair in text.as_bytes().chunks_exact(2) {
+    for pair in text.as_bytes().as_chunks::<2>().0 {
         match (hex_value(pair[0]), hex_value(pair[1])) {
             (Some(high), Some(low)) => bytes.push((high << 4) | low),
             _ => break,
@@ -221,7 +221,7 @@ pub(crate) fn encode_bytes(
         }
         Encoding::Ucs2 => {
             let units: Vec<u16> = bytes
-                .chunks_exact(2)
+                .as_chunks::<2>().0.iter()
                 .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
                 .collect();
             scope.string_from_utf16(&units)

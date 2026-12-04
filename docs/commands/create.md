@@ -69,7 +69,7 @@ junction is the alternative for directories.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `type` | `enum(file\|directory\|link\|junction\|fifo\|device)` | required | Kind of entry; there is no default. fifo (named pipe) and device (device node) exist on Linux and macOS; a device needs privilege elevated. |
+| `type` | `enum(file\|directory\|link\|junction\|fifo\|device)` | required | Kind of entry; there is no default. fifo (named pipe) and device (device node) exist on Linux and macOS; a device node needs elevated privilege. |
 | `path` | `list<path>` | none | Paths to create; with temporary, the directory of the new entry. |
 | `target` | `text` | none | Target of a link or junction. |
 | `hard` | `bool` | `false` | Create a hard link instead of a symbolic link. |

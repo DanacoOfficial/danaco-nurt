@@ -133,7 +133,7 @@ pub(crate) fn is_null(value: &Value) -> bool {
 fn f64_to_i64(number: f64) -> Result<i64, RuntimeError> {
     let rounded = number.round_ties_even();
     if rounded.is_finite()
-        && (-9.223_372_036_854_775_8e18..9.223_372_036_854_775_8e18).contains(&rounded)
+        && (-9.223_372_036_854_776e18..9.223_372_036_854_776e18).contains(&rounded)
     {
         Ok(rounded as i64)
     } else {

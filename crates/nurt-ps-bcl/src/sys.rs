@@ -182,7 +182,7 @@ pub(crate) fn machine_name(cx: &dyn CallContext) -> String {
     if let Some(name) = cx.env_var("COMPUTERNAME") {
         return name;
     }
-    if let Some(name) = sysinfo::System::host_name().ok() {
+    if let Ok(name) = sysinfo::System::host_name() {
         return name;
     }
     cx.env_var("HOSTNAME").unwrap_or_default()
@@ -535,7 +535,8 @@ pub(crate) fn console_text(
             } else {
                 rest.to_vec()
             };
-            composite_format(cx, crate::culture::current(cx), &format, &items)
+            let culture = crate::culture::current(cx);
+            composite_format(cx, culture, &format, &items)
         }
     }
 }

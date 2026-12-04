@@ -306,7 +306,11 @@ mod tests {
     fn the_refusal_without_a_terminal_gives_the_parameter_form() {
         let error = without_terminal("Name: ", &[]);
         assert_eq!(error.code(), ErrorCode::Interactive);
-        assert!(error.message.contains("params"), "{}", error.message);
+        assert!(
+            error.message.contains("a parameter of the script"),
+            "{}",
+            error.message
+        );
         let menu = without_terminal("Colour? ", &menu());
         assert!(menu.message.contains("enum(red, green, blue)"));
     }

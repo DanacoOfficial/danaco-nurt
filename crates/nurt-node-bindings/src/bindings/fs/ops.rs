@@ -39,6 +39,7 @@ use crate::uv::{self, UvException};
 /// result that is more than data (a handle object, for instance). The code
 /// travels from the thread pool, so it holds no engine value, only
 /// [`Persistent`](nurt_js::Persistent) handles and plain data.
+#[allow(clippy::type_complexity, reason = "the closure type is the whole contract of the builder")]
 pub struct Builder(pub Box<dyn FnOnce(&mut dyn Scope) -> JsResult<Value> + Send>);
 
 impl std::fmt::Debug for Builder {
@@ -286,11 +287,11 @@ pub fn extensionless_format(path: &Path) -> i64 {
     let Ok(fd) = fdio::open(path, flags::O_RDONLY, 0) else {
         return 0;
     };
-    let mut magic = [0u8; 4];
-    let read = fdio::read(fd, &mut magic, Some(0));
+    let mut signature = [0u8; 4];
+    let read = fdio::read(fd, &mut signature, Some(0));
     let _ = fdio::close(fd);
     match read {
-        Ok(4) if magic == [0x00, 0x61, 0x73, 0x6d] => 1,
+        Ok(4) if signature == [0x00, 0x61, 0x73, 0x6d] => 1,
         _ => 0,
     }
 }
@@ -911,11 +912,10 @@ pub fn read_dir_recursive(path: &Path, encoding: Encoding, with_types: bool) -> 
         } else {
             path.join(super::codec::path_from_bytes(relative.clone()))
         };
-        if let Ok(real) = std::fs::canonicalize(&directory) {
-            if !visited.insert(real) {
+        if let Ok(real) = std::fs::canonicalize(&directory)
+            && !visited.insert(real) {
                 continue;
             }
-        }
         let entries =
             scan_dir(&directory).map_err(|error| io_failure(&error, "scandir", &directory))?;
         counts.push(entries.len() as u32);

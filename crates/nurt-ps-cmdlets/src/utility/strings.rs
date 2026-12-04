@@ -364,39 +364,37 @@ fn inline_markdown(text: &str) -> String {
     let mut index = 0;
     while index < chars.len() {
         let rest: String = chars[index..].iter().collect();
-        if let Some(after) = rest.strip_prefix("**") {
-            if let Some(end) = after.find("**") {
-                out.push_str(&format!("<strong>{}</strong>", &after[..end]));
-                index += 2 + after[..end].chars().count() + 2;
-                continue;
-            }
+        if let Some(after) = rest.strip_prefix("**")
+            && let Some(end) = after.find("**")
+        {
+            out.push_str(&format!("<strong>{}</strong>", &after[..end]));
+            index += 2 + after[..end].chars().count() + 2;
+            continue;
         }
-        if let Some(after) = rest.strip_prefix('`') {
-            if let Some(end) = after.find('`') {
-                out.push_str(&format!("<code>{}</code>", &after[..end]));
-                index += 1 + after[..end].chars().count() + 1;
-                continue;
-            }
+        if let Some(after) = rest.strip_prefix('`')
+            && let Some(end) = after.find('`')
+        {
+            out.push_str(&format!("<code>{}</code>", &after[..end]));
+            index += 1 + after[..end].chars().count() + 1;
+            continue;
         }
-        if let Some(after) = rest.strip_prefix('*') {
-            if let Some(end) = after.find('*') {
-                if end > 0 {
-                    out.push_str(&format!("<em>{}</em>", &after[..end]));
-                    index += 1 + after[..end].chars().count() + 1;
-                    continue;
-                }
-            }
+        if let Some(after) = rest.strip_prefix('*')
+            && let Some(end) = after.find('*')
+            && end > 0
+        {
+            out.push_str(&format!("<em>{}</em>", &after[..end]));
+            index += 1 + after[..end].chars().count() + 1;
+            continue;
         }
-        if let Some(after) = rest.strip_prefix('[') {
-            if let Some(close) = after.find("](") {
-                if let Some(end) = after[close + 2..].find(')') {
-                    let label = &after[..close];
-                    let target = &after[close + 2..close + 2 + end];
-                    out.push_str(&format!("<a href=\"{target}\">{label}</a>"));
-                    index += 1 + label.chars().count() + 2 + target.chars().count() + 1;
-                    continue;
-                }
-            }
+        if let Some(after) = rest.strip_prefix('[')
+            && let Some(close) = after.find("](")
+            && let Some(end) = after[close + 2..].find(')')
+        {
+            let label = &after[..close];
+            let target = &after[close + 2..close + 2 + end];
+            out.push_str(&format!("<a href=\"{target}\">{label}</a>"));
+            index += 1 + label.chars().count() + 2 + target.chars().count() + 1;
+            continue;
         }
         out.push(chars[index]);
         index += 1;

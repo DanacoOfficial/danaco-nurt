@@ -105,9 +105,6 @@ const SECOND_UNIT: &str = "s";
 /// Regex flag that ignores case.
 const IGNORE_CASE_FLAG: &str = "i";
 
-/// Command that runs a program.
-const RUN_COMMAND: &str = "run";
-
 /// Entry of the table used for redirections, `> F` and `>> F`.
 const REDIRECTION_CMDLET: &str = "Out-File";
 
@@ -966,6 +963,15 @@ impl<'a> Session<'a> {
             ] if name.eq_ignore_ascii_case("path") || name.eq_ignore_ascii_case("literalpath") => {
                 value
             }
+            // `-Path env:NAME`: the value follows the parameter name.
+            [
+                RawArg::Param {
+                    name, value: None, ..
+                },
+                RawArg::Value(value),
+            ] if name.eq_ignore_ascii_case("path") || name.eq_ignore_ascii_case("literalpath") => {
+                value
+            }
             _ => return None,
         };
         let (ValueKind::Bare(word) | ValueKind::Literal(word)) = &target.kind else {
@@ -1470,7 +1476,7 @@ impl<'a> Session<'a> {
             Some(Handler::ForEach) => self.foreach_object(command, cmdlet, chain),
             Some(Handler::Attrib) => self.attrib(command, cmdlet, chain),
             Some(Handler::Icacls) => self.icacls(command, cmdlet, chain),
-            Some(Handler::Tee) => self.tee_object(command, cmdlet, chain),
+            Some(Handler::Tee) => self.tee_object(command, cmdlet, continued, chain),
             Some(Handler::NewObject) => self.new_object(command, cmdlet, chain),
             Some(Handler::Schtasks) => self.schtasks(command, cmdlet, chain),
             None => self.cmdlet_command(command, cmdlet, continued, chain),
@@ -1970,6 +1976,13 @@ impl<'a> Session<'a> {
                 Some(name) => (name, true),
                 None => (after.get(..close)?, false),
             };
+            // Braces that hold no parameter name belong to the program: the
+            // block of `while ... { sleep 1s }`.
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric()) {
+                out.push('{');
+                rest = after;
+                continue;
+            }
             let value = bound.text_of(name)?;
             let text = if verbatim {
                 value
@@ -3435,6 +3448,7 @@ impl<'a> Session<'a> {
         &mut self,
         command: &Command,
         cmdlet: &Cmdlet,
+        continued: bool,
         chain: &mut Chain,
     ) -> Result<(), Error> {
         let span = self.span(command.start, command.end);
@@ -3494,6 +3508,43 @@ impl<'a> Session<'a> {
                 "help run",
             ));
         };
+        // At the end of a pipeline the copy is the only output that remains:
+        // `write` the records to the file.
+        if !continued
+            && chain
+                .last_mut()
+                .is_some_and(|stage| stage.name != RUN_COMMAND)
+        {
+            let file = self.path_expr(&path)?;
+            let mode = if append { "append" } else { "overwrite" };
+            let write = NurtStage {
+                name: "write".to_owned(),
+                args: vec![
+                    Arg {
+                        name: None,
+                        value: file,
+                        span: Some(span),
+                    },
+                    named(
+                        "mode",
+                        Expr::Ident {
+                            v: mode.to_owned(),
+                            span: Some(span),
+                        },
+                    ),
+                ],
+                span: Some(span),
+            };
+            let to = fragment_text(std::slice::from_ref(&write));
+            chain.push(write);
+            self.command_correction(
+                cmdlet.rule,
+                Class::Certain,
+                (command.start, command.end),
+                to,
+            );
+            return Ok(());
+        }
         if chain
             .last_mut()
             .is_none_or(|stage| stage.name != RUN_COMMAND)
@@ -3703,6 +3754,11 @@ impl<'a> Session<'a> {
         let mut words = Vec::with_capacity(command.args.len());
         for arg in &command.args {
             let word = match arg {
+                // A count such as `/mo 15` is read as a number.
+                RawArg::Value(Value {
+                    kind: ValueKind::Number(number),
+                    ..
+                }) if number.exponent == 0 => number.int.map(|int| int.to_string()),
                 RawArg::Value(value) => value.plain_text(),
                 RawArg::Param { .. } => None,
             };
@@ -3886,7 +3942,9 @@ fn value_items(value: &Value) -> Vec<Value> {
                     [Element::Expression(inner)] => value_items(inner),
                     _ => vec![value.clone()],
                 },
-                StatementKind::Assign { .. } => vec![value.clone()],
+                StatementKind::Assign { .. } | StatementKind::AssignMember { .. } => {
+                    vec![value.clone()]
+                }
             },
             _ => vec![value.clone()],
         },

@@ -165,7 +165,10 @@ mod tests {
         let metadata = parse(source);
         assert_eq!(
             metadata.negative,
-            Some(Negative { phase: Phase::Parse, error_type: "SyntaxError".to_owned() })
+            Some(Negative {
+                phase: Phase::Parse,
+                error_type: "SyntaxError".to_owned()
+            })
         );
         assert!(metadata.has_flag("module"));
     }

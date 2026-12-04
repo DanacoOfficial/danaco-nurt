@@ -33,9 +33,9 @@ Zmiana jest zmianą celu `iis:binding:<site>/<protocol>/<address:port:host>`. Pl
 | `action` | `enum(add\|remove)` | wymagany | Dodaje powiązanie albo je usuwa. |
 | `site` | `text` | wymagany | Nazwa witryny. |
 | `protocol` | `enum(http\|https)` | `http` | Protokół powiązania. |
-| `address` | `text` | `*` | Adres IP powiązania; `*` oznacza każdy adres. |
+| `address` | `text` | `"*"` | Adres IP powiązania; `*` oznacza każdy adres. |
 | `port` | `int` | brak | Port powiązania; 80 dla http i 443 dla https, gdy pominięty. |
-| `host` | `text` | pusty | Nazwa hosta powiązania; każda nazwa, gdy pusta. |
+| `host` | `text` | `""` | Nazwa hosta powiązania; każda nazwa, gdy pusta. |
 | `config` | `text` | brak | Bezwzględna ścieżka pliku konfiguracji; C:/Windows/System32/inetsrv/config/applicationHost.config, gdy pominięte, co wymaga systemu Windows. |
 
 ## Wejście i wyjście {#input-and-output}

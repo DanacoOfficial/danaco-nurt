@@ -1101,11 +1101,13 @@ fn environment_defaults_give_utc_and_no_names() {
     );
 }
 
-
 #[test]
 fn tz_names_the_zone_of_the_evaluation() {
     let value = eval_ok(&call("tz", Vec::new()));
-    assert!(matches!(value, Value::Text(ref name) if !name.is_empty()), "{value:?}");
+    assert!(
+        matches!(value, Value::Text(ref name) if !name.is_empty()),
+        "{value:?}"
+    );
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

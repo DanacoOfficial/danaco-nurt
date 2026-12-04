@@ -607,7 +607,10 @@ fn match_value(span: &MatchSpan) -> Value {
 /// A `MatchInfo`. `path` is `None` for a line of the pipeline
 /// (`Filename` is then `InputStream`).
 #[must_use]
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the call passes every part of the request as its own argument"
+)]
 pub fn match_info_object(
     path: Option<&str>,
     line_number: i64,

@@ -109,7 +109,10 @@ fn namespace(cx: &mut dyn CallContext, argument: &Value) -> Result<Value, Runtim
                 Some(path) => path,
                 None => return Ok(Value::Null),
             },
-            None => normalize(&cx.resolve_path(&cx.to_text(other))),
+            None => {
+                let text = cx.to_text(other);
+                normalize(&cx.resolve_path(&text))
+            }
         },
     };
     if path.is_dir() {

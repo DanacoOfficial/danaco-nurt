@@ -45,7 +45,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// Reads the records of a fixture file: a JSON array of objects.
-pub fn fixture(name: &str) -> Vec<serde_json::Value> {
+pub(crate) fn fixture(name: &str) -> Vec<serde_json::Value> {
     let path = format!("{}/tests/admin_fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
@@ -65,7 +65,7 @@ enum Answer {
 
 /// Gateway that records programs and answers from fixtures.
 #[derive(Default)]
-pub struct MockGateway {
+pub(crate) struct MockGateway {
     calls: Mutex<Vec<(String, bool)>>,
     answers: Mutex<Vec<(String, Answer)>>,
 }
@@ -73,22 +73,22 @@ pub struct MockGateway {
 impl MockGateway {
     /// Answers the programs that start with `prefix` with the records of
     /// the fixture file `file`.
-    pub fn respond(&self, prefix: &str, file: &str) {
+    pub(crate) fn respond(&self, prefix: &str, file: &str) {
         lock(&self.answers).push((prefix.to_owned(), Answer::Records(fixture(file))));
     }
 
     /// Answers the programs that start with `prefix` with these records.
-    pub fn respond_with(&self, prefix: &str, records: Vec<serde_json::Value>) {
+    pub(crate) fn respond_with(&self, prefix: &str, records: Vec<serde_json::Value>) {
         lock(&self.answers).push((prefix.to_owned(), Answer::Records(records)));
     }
 
     /// Answers the programs that start with `prefix` with an error.
-    pub fn fail(&self, prefix: &str, error: RuntimeError) {
+    pub(crate) fn fail(&self, prefix: &str, error: RuntimeError) {
         lock(&self.answers).push((prefix.to_owned(), Answer::Failure(error)));
     }
 
     /// The programs run so far with their `preview` flag.
-    pub fn calls(&self) -> Vec<(String, bool)> {
+    pub(crate) fn calls(&self) -> Vec<(String, bool)> {
         lock(&self.calls).clone()
     }
 }
@@ -121,7 +121,7 @@ impl SystemGateway for MockGateway {
 }
 
 /// The error of the engine for a command it does not know.
-pub fn unknown_command(name: &str) -> RuntimeError {
+pub(crate) fn unknown_command(name: &str) -> RuntimeError {
     RuntimeError::new(
         "System.IO.IOException",
         format!("E_UNKNOWN_COMMAND: `{name}` is not a command"),
@@ -239,7 +239,7 @@ impl SessionAccess for Session {
 }
 
 /// The context of one running cmdlet.
-pub struct Context {
+pub(crate) struct Context {
     registry: TypeRegistry,
     bound: BoundParameters,
     gateway: Option<Arc<MockGateway>>,
@@ -401,7 +401,7 @@ impl CmdletContext for Context {
 }
 
 /// What one run of a cmdlet produced.
-pub struct Outcome {
+pub(crate) struct Outcome {
     /// The objects written to the success stream.
     pub outputs: Vec<Value>,
     /// The non-terminating errors.
@@ -416,17 +416,17 @@ pub struct Outcome {
 
 impl Outcome {
     /// The text of the programs run, one per entry.
-    pub fn texts(&self) -> Vec<String> {
+    pub(crate) fn texts(&self) -> Vec<String> {
         self.programs.iter().map(|(text, _)| text.clone()).collect()
     }
 
     /// The Nurt code of the terminating error, if there is one.
-    pub fn code(&self) -> Option<&'static str> {
+    pub(crate) fn code(&self) -> Option<&'static str> {
         self.result.as_ref().err().and_then(|error| error.nurt_code)
     }
 
     /// The message of the terminating error, empty when there is none.
-    pub fn message(&self) -> String {
+    pub(crate) fn message(&self) -> String {
         self.result
             .as_ref()
             .err()
@@ -435,14 +435,14 @@ impl Outcome {
     }
 
     /// The single program run.
-    pub fn program(&self) -> String {
+    pub(crate) fn program(&self) -> String {
         assert_eq!(self.programs.len(), 1, "programs: {:?}", self.programs);
         self.programs[0].0.clone()
     }
 }
 
 /// A cmdlet run under construction.
-pub struct Harness {
+pub(crate) struct Harness {
     platform: Platform,
     gateway: Option<Arc<MockGateway>>,
     bound: Vec<(String, Value)>,
@@ -454,7 +454,7 @@ pub struct Harness {
 
 impl Harness {
     /// A run on Windows with a gateway that answers with no records.
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Harness {
             platform: Platform::Windows,
             gateway: Some(Arc::new(MockGateway::default())),
@@ -467,35 +467,35 @@ impl Harness {
     }
 
     /// Sets the system.
-    pub fn platform(mut self, platform: Platform) -> Self {
+    pub(crate) fn platform(mut self, platform: Platform) -> Self {
         self.platform = platform;
         self
     }
 
     /// Runs without a gateway.
-    pub fn no_gateway(mut self) -> Self {
+    pub(crate) fn no_gateway(mut self) -> Self {
         self.gateway = None;
         self
     }
 
     /// Binds a parameter.
-    pub fn arg(mut self, name: &str, value: Value) -> Self {
+    pub(crate) fn arg(mut self, name: &str, value: Value) -> Self {
         self.bound.push((name.to_owned(), value));
         self
     }
 
     /// Binds a text parameter.
-    pub fn text(self, name: &str, value: &str) -> Self {
+    pub(crate) fn text(self, name: &str, value: &str) -> Self {
         self.arg(name, Value::from(value))
     }
 
     /// Binds a switch.
-    pub fn switch(self, name: &str) -> Self {
+    pub(crate) fn switch(self, name: &str) -> Self {
         self.arg(name, Value::Switch(true))
     }
 
     /// Binds a text array.
-    pub fn texts(self, name: &str, values: &[&str]) -> Self {
+    pub(crate) fn texts(self, name: &str, values: &[&str]) -> Self {
         self.arg(
             name,
             Value::array(values.iter().map(|v| Value::from(*v)).collect()),
@@ -503,25 +503,25 @@ impl Harness {
     }
 
     /// Runs under `-WhatIf`.
-    pub fn what_if(mut self) -> Self {
+    pub(crate) fn what_if(mut self) -> Self {
         self.what_if = true;
         self
     }
 
     /// Defines a variable of the session.
-    pub fn variable(mut self, name: &str, value: Value) -> Self {
+    pub(crate) fn variable(mut self, name: &str, value: Value) -> Self {
         self.variables.push((name.to_owned(), value));
         self
     }
 
     /// Sets the pipeline object.
-    pub fn input(mut self, value: Value) -> Self {
+    pub(crate) fn input(mut self, value: Value) -> Self {
         self.input = Some(value);
         self
     }
 
     /// Answers the programs that start with `prefix` from a fixture file.
-    pub fn respond(self, prefix: &str, file: &str) -> Self {
+    pub(crate) fn respond(self, prefix: &str, file: &str) -> Self {
         if let Some(gateway) = &self.gateway {
             gateway.respond(prefix, file);
         }
@@ -529,7 +529,7 @@ impl Harness {
     }
 
     /// Answers the programs that start with `prefix` with these records.
-    pub fn respond_with(self, prefix: &str, records: Vec<serde_json::Value>) -> Self {
+    pub(crate) fn respond_with(self, prefix: &str, records: Vec<serde_json::Value>) -> Self {
         if let Some(gateway) = &self.gateway {
             gateway.respond_with(prefix, records);
         }
@@ -537,7 +537,7 @@ impl Harness {
     }
 
     /// Answers the programs that start with `prefix` with an error.
-    pub fn fail(self, prefix: &str, error: RuntimeError) -> Self {
+    pub(crate) fn fail(self, prefix: &str, error: RuntimeError) -> Self {
         if let Some(gateway) = &self.gateway {
             gateway.fail(prefix, error);
         }
@@ -548,7 +548,7 @@ impl Harness {
     /// parameters of the harness; for the functions that the cmdlets
     /// publish, such as the helpers of the `IIS:` provider. Returns the
     /// result and the programs run through the gateway.
-    pub fn call<R>(
+    pub(crate) fn call<R>(
         self,
         function: impl FnOnce(&mut dyn CmdletContext) -> R,
     ) -> (R, Vec<(String, bool)>) {
@@ -582,7 +582,7 @@ impl Harness {
     }
 
     /// Runs the cmdlet `name` from the administration modules.
-    pub fn run(self, name: &str) -> Outcome {
+    pub(crate) fn run(self, name: &str) -> Outcome {
         let mut registry = CommandRegistry::new();
         nurt_ps_cmdlets::register_admin(&mut registry, self.platform);
         let Some(cmdlet) = registry.get(name) else {
@@ -631,7 +631,7 @@ impl Harness {
 }
 
 /// The value of the property `name` of an object value, as text.
-pub fn prop(value: &Value, name: &str) -> String {
+pub(crate) fn prop(value: &Value, name: &str) -> String {
     match value {
         Value::Object(object) => match object.member(name) {
             Some(nurt_ps_runtime::PsMember::NoteProperty { value, .. }) => match value {
@@ -649,17 +649,17 @@ pub fn prop(value: &Value, name: &str) -> String {
 }
 
 /// A text value.
-pub fn s(text: &str) -> Value {
+pub(crate) fn s(text: &str) -> Value {
     Value::from(text)
 }
 
 /// An `object[]` of texts.
-pub fn arr(items: &[&str]) -> Value {
+pub(crate) fn arr(items: &[&str]) -> Value {
     Value::array(items.iter().map(|item| Value::from(*item)).collect())
 }
 
 /// A hashtable of texts and values.
-pub fn table(entries: Vec<(&str, Value)>) -> Value {
+pub(crate) fn table(entries: Vec<(&str, Value)>) -> Value {
     let table = nurt_ps_runtime::PsHashtable::new(false);
     for (key, value) in entries {
         table.insert(Value::from(key), value);
@@ -668,7 +668,7 @@ pub fn table(entries: Vec<(&str, Value)>) -> Value {
 }
 
 /// The first type name of an object value.
-pub fn first_type(value: &Value) -> String {
+pub(crate) fn first_type(value: &Value) -> String {
     match value {
         Value::Object(object) => object.type_names().first().cloned().unwrap_or_default(),
         _ => String::new(),

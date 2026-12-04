@@ -395,7 +395,7 @@ fn full_returns_the_cut_lines_whole() {
 #[test]
 fn two_continuations_are_used_alternately() {
     let home = tempfile::tempdir().unwrap();
-    run_sh(home.path(), "seq 1 3000; exit 1");
+    run_sh(home.path(), "seq 1 5000; exit 1");
     let second = run_sh(home.path(), "seq 5001 8000; exit 1");
     assert_eq!(continuation(&second).unwrap()["id"], "c2");
     let first_part = nurt_page(home.path(), "next c1");
@@ -739,8 +739,9 @@ fn an_expired_continuation_exits_with_the_argument_status() {
 fn a_program_with_two_runs_continues_the_first_cut_one() {
     let home = tempfile::tempdir().unwrap();
     let cwd = home.path().display();
+    // Two runs are two changes of the world: they go in one `steps` block.
     let program = format!(
-        r#"run ["sh", "-c", "seq 1 3000"] cwd: "{cwd}" |> run ["sh", "-c", "seq 5001 8000"] cwd: "{cwd}""#
+        "steps {{\n    run [\"sh\", \"-c\", \"seq 1 3000\"] cwd: \"{cwd}\"\n    run [\"sh\", \"-c\", \"seq 5001 8000\"] cwd: \"{cwd}\"\n}}"
     );
     let first = nurt(home.path(), &program);
     let again = nurt(home.path(), &program);

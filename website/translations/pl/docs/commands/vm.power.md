@@ -59,6 +59,7 @@ Zmiana jest zmianą celu `vm:<GUID>` ze stanu przed na stan po. `undo` wykonuje 
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` wykonuje zmianę przeciwną: stop po start, start po stop lub save, resume po pause. Reset odrzuca pamięć maszyny i nie można go cofnąć; zapisany stan, który odrzuca stop, przepada. |
+| Systemy operacyjne | `windows` |
 
 | Akcja | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|

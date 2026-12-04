@@ -207,14 +207,14 @@ impl crate::interp::Interp {
         match value {
             Value::Object(object) => {
                 for member in object.members() {
-                    if let PsMember::MemberSet { name, members } = &member {
-                        if name.eq_ignore_ascii_case("PSStandardMembers") {
-                            for inner in members {
-                                if let PsMember::PropertySet { name, properties } = inner {
-                                    if name.eq_ignore_ascii_case("DefaultDisplayPropertySet") {
-                                        return properties.clone();
-                                    }
-                                }
+                    if let PsMember::MemberSet { name, members } = &member
+                        && name.eq_ignore_ascii_case("PSStandardMembers")
+                    {
+                        for inner in members {
+                            if let PsMember::PropertySet { name, properties } = inner
+                                && name.eq_ignore_ascii_case("DefaultDisplayPropertySet")
+                            {
+                                return properties.clone();
                             }
                         }
                     }
@@ -225,10 +225,10 @@ impl crate::interp::Interp {
                     .filter(|m| m.is_property())
                     .map(|m| m.name().to_owned())
                     .collect();
-                if let Some(base) = object.base_value() {
-                    if names.is_empty() {
-                        names = self.property_names_of(&base);
-                    }
+                if let Some(base) = object.base_value()
+                    && names.is_empty()
+                {
+                    names = self.property_names_of(&base);
                 }
                 names
             }
@@ -648,11 +648,7 @@ impl crate::interp::Interp {
             text.push_str(&format!("{} -----\n", pad("----", name_width, false)));
             for (key, value) in rows {
                 let value = value.replace(['\r', '\n'], " ");
-                text.push_str(
-                    &format!("{} {}\n", pad(&key, name_width, false), value)
-                        .trim_end()
-                        .to_owned(),
-                );
+                text.push_str(format!("{} {}\n", pad(&key, name_width, false), value).trim_end());
                 text.push('\n');
             }
             text.push('\n');
@@ -900,24 +896,22 @@ impl crate::interp::Interp {
                 _ => {}
             }
         }
-        if options.columns.is_empty() {
-            if let Value::Object(object) = first {
-                if object
-                    .type_names()
-                    .first()
-                    .is_some_and(|n| n == "Microsoft.PowerShell.Commands.MemberDefinition")
-                {
-                    let mut forced = options.clone();
-                    forced.columns = vec![
-                        crate::format::column("Name"),
-                        crate::format::column("MemberType"),
-                        crate::format::column("Definition"),
-                    ];
-                    forced.group_by = Some(crate::format::column("TypeName"));
-                    forced.kind = ViewKind::Table;
-                    return self.format_group(items, &forced, width);
-                }
-            }
+        if options.columns.is_empty()
+            && let Value::Object(object) = first
+            && object
+                .type_names()
+                .first()
+                .is_some_and(|n| n == "Microsoft.PowerShell.Commands.MemberDefinition")
+        {
+            let mut forced = options.clone();
+            forced.columns = vec![
+                crate::format::column("Name"),
+                crate::format::column("MemberType"),
+                crate::format::column("Definition"),
+            ];
+            forced.group_by = Some(crate::format::column("TypeName"));
+            forced.kind = ViewKind::Table;
+            return self.format_group(items, &forced, width);
         }
         let known = if options.columns.is_empty() {
             self.known_view(items)
@@ -1007,14 +1001,14 @@ impl crate::interp::Interp {
 
     fn directory_of(&mut self, item: &Value) -> String {
         for name in ["PSParentPath", "DirectoryName", "Parent"] {
-            if let Ok(Some(value)) = self.try_get_member(item, name) {
-                if !value.is_null() {
-                    let text = self.text_of(&value);
-                    return text
-                        .strip_prefix("Microsoft.PowerShell.Core\\FileSystem::")
-                        .unwrap_or(&text)
-                        .to_owned();
-                }
+            if let Ok(Some(value)) = self.try_get_member(item, name)
+                && !value.is_null()
+            {
+                let text = self.text_of(&value);
+                return text
+                    .strip_prefix("Microsoft.PowerShell.Core\\FileSystem::")
+                    .unwrap_or(&text)
+                    .to_owned();
             }
         }
         String::new()
@@ -1084,10 +1078,10 @@ pub(crate) fn format_text_value(text: String) -> Value {
 }
 
 fn format_text_of(value: &Value) -> Option<String> {
-    if let Value::Instance(instance) = value {
-        if let Some(formatted) = instance.as_any().downcast_ref::<FormatText>() {
-            return Some(formatted.text.clone());
-        }
+    if let Value::Instance(instance) = value
+        && let Some(formatted) = instance.as_any().downcast_ref::<FormatText>()
+    {
+        return Some(formatted.text.clone());
     }
     None
 }

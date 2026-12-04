@@ -45,6 +45,11 @@ A function defined in the startup file, or typed in the session, is available in
 | `prompt function`, `prompt default` | Take the prompt from the function `prompt`, or return to `session.prompt` or the prompt of the product. |
 | `edit_mode emacs`, `edit_mode vi` | Choose the edit mode; without an argument it writes the mode. |
 | `bind "key" action`, `bind normal "key" action` | Bind a key; `normal` is the normal state of the vi mode; `bind` lists the bindings and the actions. |
+
+## Files, variables, directory and history
+
+| Word | Meaning |
+|---|---|
 | `source "file"` | Run the statements of a file; a file that is not `.nurt` is translated. |
 | `export NAME=value ...`, `export`, `unset NAME ...` | Set, list and remove the variables that the programs started by the shell without the engine receive. In a call of `nurt -c` with a session name they are kept for the next call. |
 | `cd [directory]` | Make a directory the base directory of the session; without a directory, write it. A call of `nurt -c` with a session name keeps it for the next call. |
@@ -120,6 +125,8 @@ complete list args: git-branches prefix: "ma"
 | `complete learn PROGRAM`, `complete learn on\|off` | Read the flags of a program from `PROGRAM --help` now, or allow or forbid reading it while completing. |
 | `complete remove PROGRAM` | Remove the rules of a program. |
 | `complete list [words: "a b"] [args: SOURCE] [prefix: TEXT]` | Write the words that the sources give for a prefix. |
+
+## Sources of arguments and the help of programs
 
 The sources of `args:` are `files`, `directories`, `commands` (the programs of `PATH`), `git-branches`, `git-tags`, `git-remotes` (of the repository that holds the base directory), `ssh-hosts` (`~/.ssh/config` and `~/.ssh/known_hosts`) and `variables`. A word that starts with `$` completes to the names of the variables, and a text of a program completes to paths. An argument of a program without rules completes to the files of the directory.
 

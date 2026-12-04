@@ -78,7 +78,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     });
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the call passes every part of the request as its own argument"
+)]
 fn object_xml(
     cx: &mut dyn CmdletContext,
     value: &Value,
@@ -94,10 +97,8 @@ fn object_xml(
     if let Some(name) = name {
         attributes.push_str(&format!(" Name=\"{}\"", xml_escape(name)));
     }
-    if typed {
-        if let Some(type_name) = value.type_name() {
-            attributes.push_str(&format!(" Type=\"{}\"", xml_escape(&type_name)));
-        }
+    if typed && let Some(type_name) = value.type_name() {
+        attributes.push_str(&format!(" Type=\"{}\"", xml_escape(&type_name)));
     }
     let names = match value {
         Value::Object(_) | Value::Hashtable(_) | Value::Instance(_) => member_names(value),

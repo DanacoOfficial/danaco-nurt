@@ -113,6 +113,25 @@ pub(crate) fn lookup(name: &str) -> Option<NativeProgram> {
         .map(|(_, run)| *run)
 }
 
+/// Whether `argument` is a switch (`/C`, `/C:text`) rather than an operand.
+///
+/// Outside Windows an absolute path also starts with a slash: an argument
+/// with a second slash before any colon (`/tmp/in.txt`) is a path, while
+/// `/C:/tmp/a` stays a switch with a value.
+pub(crate) fn is_switch(argument: &str) -> bool {
+    let Some(body) = argument.strip_prefix('/') else {
+        return false;
+    };
+    if body.is_empty() {
+        return false;
+    }
+    if cfg!(windows) {
+        return true;
+    }
+    let head = body.split(':').next().unwrap_or_default();
+    !head.contains('/')
+}
+
 /// Splits `raw` into arguments with the rules of `CommandLineToArgvW` and the
 /// Microsoft C runtime.
 ///
