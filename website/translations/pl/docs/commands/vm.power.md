@@ -94,7 +94,7 @@ vm.power "web01" action: save
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_OS_ONLY` | System nie jest Windows. | Uruchom polecenie na hoście przez `ssh` lub `remote`. |
+| `E_OS_ONLY` | System nie jest Windows. | Uruchom polecenie na hoście przez `remote.run` lub `remote.exec`. |
 | `E_MISSING_PARAM` | Brakuje `name` lub `action`. | Podaj parametr. |
 | `E_NOT_FOUND` | Żadna maszyna nie ma tej nazwy. | Sprawdź nazwę za pomocą `vm.list`. |
 | `E_INVALID_VALUE` | Nazwa pasuje do kilku maszyn albo stan nie dopuszcza akcji. | Użyj GUID; odczytaj stan za pomocą `vm.list`. |

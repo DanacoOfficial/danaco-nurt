@@ -89,7 +89,7 @@ vm.checkpoint "web01" "before-update" action: remove
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_OS_ONLY` | System nie jest Windows. | Uruchom polecenie na hoście przez `ssh` lub `remote`. |
+| `E_OS_ONLY` | System nie jest Windows. | Uruchom polecenie na hoście przez `remote.run` lub `remote.exec`. |
 | `E_MISSING_PARAM` | `apply` lub `remove` nie ma `checkpoint`. | Wskaż punkt kontrolny. |
 | `E_NOT_FOUND` | Żadna maszyna ani żaden punkt kontrolny nie ma tej nazwy. | Sprawdź za pomocą `vm.list`. |
 | `E_INVALID_VALUE` | Nazwa pasuje do kilku obiektów albo maszyna jest w trakcie przejścia stanu. | Użyj GUID lub InstanceID; poczekaj. |

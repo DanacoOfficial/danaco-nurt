@@ -6,7 +6,7 @@
 // Responsibility:   Correction records as shown in the effect report.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction records as shown in the effect report.
@@ -44,7 +44,7 @@ pub enum RuleFamily {
     Value,
     /// Translation of shell habits (`B01`–`B40`).
     Bash,
-    /// Translation of PowerShell habits (`P01`–`P42`).
+    /// Translation of PowerShell habits (`P01`–`P43`).
     PowerShell,
 }
 

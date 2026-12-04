@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents vm.create. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # vm.create
@@ -84,7 +84,7 @@ vm.create disk path: "D:/vm/data.vhdx" size: 100gib dynamic: false
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_OS_ONLY` | The system is not Windows. | Run the command on the host through `ssh` or `remote`. |
+| `E_OS_ONLY` | The system is not Windows. | Run the command on the host through `remote.run` or `remote.exec`. |
 | `E_MISSING_PARAM` | `name` of a machine, or `path` or `size` of a disk, is missing. | Give the parameter. |
 | `E_INVALID_VALUE` | The name, the generation, the memory, the processors or the path is not valid. | Read the message; the limits are listed there. |
 | `E_EXISTS` | The machine or the file exists already. | Choose another name or path. |

@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The group `defender` manages Microsoft Defender through the provider
+  `root\Microsoft\Windows\Defender` of WMI, without the PowerShell module:
+  `defender.status` reads the state, the settings, the threats and the
+  detections, `defender.scan` runs a quick, full or custom scan,
+  `defender.update` updates the signatures and `defender.exclusion` adds or
+  removes an excluded path, extension or process, which `undo` reverses.
 - An index written right after a value, `@xs[0]` or `@m.items[-1]`, is the
   call `at(list, index)`: the item at a position counted from 0, from the end
   when negative.

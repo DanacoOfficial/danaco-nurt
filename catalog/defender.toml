@@ -1,0 +1,114 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           catalog/defender.toml
+# Responsibility:   Configuration or catalog data of catalog/defender.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+format = "nurt-catalog/1"
+group = "defender"
+summary = "Microsoft Defender status, scans, signature updates and exclusions through WMI, without the PowerShell module."
+
+[[command]]
+name = "defender.status"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["cim_object"]
+summary = "Read the state of Microsoft Defender, its settings, the threats found or their detections."
+os = ["windows"]
+
+[[command.param]]
+name = "kind"
+type = "enum(status|preference|threat|detection)"
+position = 1
+default = "status"
+values = ["status", "preference", "threat", "detection"]
+summary = "What to read."
+
+[[command.param]]
+name = "properties"
+type = "list<text>"
+summary = "Properties to return; the usual ones when omitted."
+
+[[command]]
+name = "defender.scan"
+category = "change"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Start a quick, full or custom scan of Microsoft Defender and wait for its end."
+os = ["windows"]
+reversibility_note = "A scan reads files and may quarantine the threats it finds; it changes no setting that undo could restore."
+
+[[command.param]]
+name = "kind"
+type = "enum(quick|full|custom)"
+position = 1
+default = "quick"
+values = ["quick", "full", "custom"]
+summary = "The kind of the scan."
+
+[[command.param]]
+name = "path"
+type = "path"
+summary = "File or directory of a custom scan."
+
+[[command]]
+name = "defender.update"
+category = "change"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Update the signatures of Microsoft Defender."
+os = ["windows"]
+reversibility_note = "The previous signatures are not kept, so the update cannot be undone."
+
+[[command.param]]
+name = "source"
+type = "enum(server|microsoft_update|mmpc|share)"
+values = ["server", "microsoft_update", "mmpc", "share"]
+summary = "Source of the signatures; the order of the settings when omitted."
+
+[[command]]
+name = "defender.exclusion"
+category = "change"
+reversibility = "reversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Add or remove an exclusion of Microsoft Defender: a path, a file name extension or a process."
+os = ["windows"]
+reversibility_note = "`undo` makes the opposite change: it removes an added exclusion and adds a removed one."
+
+[[command.param]]
+name = "value"
+type = "text"
+position = 1
+required = true
+summary = "The path, the extension (such as `log`) or the program of the exclusion."
+
+[[command.param]]
+name = "kind"
+type = "enum(path|extension|process)"
+default = "path"
+values = ["path", "extension", "process"]
+summary = "The list of exclusions."
+
+[[command.param]]
+name = "action"
+type = "enum(add|remove)"
+default = "add"
+values = ["add", "remove"]
+summary = "Add the value to the list or remove it."

@@ -6,7 +6,7 @@
 // Responsibility:   File name of the catalog index.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::fs;
@@ -52,6 +52,7 @@ const EMBEDDED_FILES: &[(&str, &str)] = &[
     embedded_catalog_file!("system.toml"),
     embedded_catalog_file!("administration.toml"),
     embedded_catalog_file!("directory.toml"),
+    embedded_catalog_file!("defender.toml"),
     embedded_catalog_file!("hyperv.toml"),
     embedded_catalog_file!("iis.toml"),
     embedded_catalog_file!("remote.toml"),

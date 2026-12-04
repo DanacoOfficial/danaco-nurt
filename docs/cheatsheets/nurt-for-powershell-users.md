@@ -9,7 +9,7 @@ title: Nurt for PowerShell users
 <!-- Responsibility:   Documents Nurt for PowerShell users. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Nurt for PowerShell users
 
@@ -109,6 +109,7 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 |---|---|---|---|
 | P26 | `Start-Sleep -Seconds 5` | `sleep 5s` | corrected automatically |
 | P04b | `Get-Process \| Tee-Object C:\Users\user\p.txt -Append` | `processes \|> write "C:/Users/user/p.txt" mode: append` | corrected automatically: Tee-Object at the end of a pipeline is Out-File; in the middle of one it has no translation |
+| P43 | `Add-MpPreference -ExclusionPath C:\Users\user\build` | `defender.exclusion "C:/Users/user/build"` | corrected automatically: the cmdlets of the module Defender become the group defender: Get-MpComputerStatus, Get-MpPreference, Get-MpThreat, Start-MpScan, Update-MpSignature and Remove-MpPreference |
 | P41 | `Disable-ScheduledTask -TaskName Backup` | `schedule.pause "Backup"` | corrected automatically: a scheduled task is a schedule; Start, Unregister and Enable give schedule.run, schedule.remove and schedule.resume |
 | P41b | `schtasks /create /tn Backup /tr C:\Users\user\backup.cmd /sc daily /st 03:00` | `schedule.create "Backup" cron: "0 3 * * *" action: (run ["C:/Users/user/backup.cmd"])` | corrected automatically: schtasks /create with a daily, hourly or minute schedule becomes schedule.create; the program of /tr is split at white space |
 | P19 | `Get-Content C:\Users\user\a.txt \| ForEach-Object { $_ -replace 'a', 'b' }` | `lines "C:/Users/user/a.txt" \|> replace /a/i "b"` | corrected automatically: -replace ignores case, as the flag i of the pattern does; -creplace keeps the case |
