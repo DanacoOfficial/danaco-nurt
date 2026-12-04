@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of bound expressions: operators, fields, named results and built-in functions.
 // Dependencies:     jiff, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of bound expressions: operators, fields, named results and
@@ -1058,7 +1058,7 @@ fn random_functions_are_reproducible_for_a_seed() {
 
 #[test]
 fn every_listed_function_is_known_and_others_are_not() {
-    assert_eq!(FUNCTIONS.len(), 71);
+    assert_eq!(FUNCTIONS.len(), 72);
     for function in FUNCTIONS {
         let result = eval(&call(
             function,
@@ -1099,6 +1099,13 @@ fn environment_defaults_give_utc_and_no_names() {
             .unwrap(),
         Value::Instant(instant("1970-01-02T00:00:00Z"))
     );
+}
+
+
+#[test]
+fn tz_names_the_zone_of_the_evaluation() {
+    let value = eval_ok(&call("tz", Vec::new()));
+    assert!(matches!(value, Value::Text(ref name) if !name.is_empty()), "{value:?}");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

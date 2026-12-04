@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- An index written right after a value, `@xs[0]` or `@m.items[-1]`, is the
+  call `at(list, index)`: the item at a position counted from 0, from the end
+  when negative.
+- The function `tz()` gives the IANA name of the time zone of the
+  evaluation, `"UTC"` unless the environment names another.
 - The corrections of bash translate `${10}` and the higher braced positional
   parameters of a script like `$1` to `$9`, and refuse `${PIPESTATUS[n]}`
   and `$PIPESTATUS` with a hint to the field `pipe_status` of the result of
