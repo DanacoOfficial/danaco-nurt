@@ -163,12 +163,6 @@ The settings come, from the weakest to the strongest, from the user file
 | 1 | a failure, with a message `npm error ...` on the error stream; `ls` with missing or invalid dependencies; `outdated` with outdated packages; `audit` with advisories at or above `audit-level` |
 | other | the exit code of the script or command run by `run`, `test`, `exec`, `npx` |
 
-## Not supported
-
-Git dependencies (`github:user/repo`, `git+https://...`), workspaces,
-`publish`, `login` and native addons built with `node-gyp`. A git dependency
-stops the installation with a message that names it.
-
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -162,13 +162,6 @@ komentarz; `${NAZWA}` jest zastępowane zmienną środowiska.
 | 1 | błąd z komunikatem `npm error ...` na strumieniu błędów; `ls` z brakującymi albo niezgodnymi zależnościami; `outdated` z nieaktualnymi pakietami; `audit` z ostrzeżeniami na poziomie `audit-level` lub wyższym |
 | inny | kod wyjścia skryptu albo polecenia uruchomionego przez `run`, `test`, `exec`, `npx` |
 
-## Ograniczenia
-
-Nie są obsługiwane: zależności git (`github:user/repo`, `git+https://...`),
-przestrzenie robocze (workspaces), `publish`, `login` i natywne dodatki
-budowane przez `node-gyp`. Zależność git przerywa instalację komunikatem, który
-ją wskazuje.
-
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

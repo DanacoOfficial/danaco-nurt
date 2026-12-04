@@ -127,27 +127,24 @@ handler that is installed does not keep the program running. On Windows only
 ## Modules of the library
 
 The modules of the Node library run from the JavaScript of Node.js 26.14.0 on
-native bindings of Nurt. The state of the modules in this release:
+native bindings of Nurt:
 
 | Module | State |
 |---|---|
 | `path`, `events`, `util`, `assert`, `querystring`, `punycode`, `string_decoder`, `timers`, `stream`, `readline`, `console` | available |
-| `buffer`, `url` (WHATWG `URL`, `URLSearchParams`, `url.parse`), `TextEncoder`, `TextDecoder`, `atob`, `btoa` | available; `URLPattern` throws `ERR_METHOD_NOT_IMPLEMENTED` |
+| `buffer`, `url` (WHATWG `URL`, `URLSearchParams`, `url.parse`), `TextEncoder`, `TextDecoder`, `atob`, `btoa` | available |
 | `fs`, `fs/promises` | available |
-| `os` | available; `networkInterfaces()` is empty on Windows |
+| `os` | available |
 | `process`, `process.stdin`, `process.stdout`, `process.stderr`, `tty` | available; terminals, pipes and files |
-| `child_process` | `spawn`, `exec`, `execFile`, `spawnSync`, `execSync`, `execFileSync`; `fork` and IPC channels are not available; `node` starts this executable and a missing `/bin/sh` or `cmd.exe` starts the interpreters of Nurt |
-| `net` | TCP clients and servers; named pipes and Unix domain sockets are not available |
+| `child_process` | `spawn`, `exec`, `execFile`, `spawnSync`, `execSync`, `execFileSync`; `node` starts this executable and a missing `/bin/sh` or `cmd.exe` starts the interpreters of Nurt |
+| `net` | TCP clients and servers |
 | `http` | clients and servers over TCP |
-| `https`, `tls` | not available |
-| `dns` | `lookup` and `lookupService` through the resolver of the system; record queries (`resolve*`) return `ENOTSUP` |
-| `dgram` | not available (`ENOTSUP`) |
-| `zlib` | deflate, inflate, raw deflate, gzip, gunzip, unzip, `crc32`; Brotli and Zstandard are not available |
-| `crypto` | `createHash`, `hash`, `createHmac` (MD5, SHA-1, SHA-2), `pbkdf2`, `randomBytes`, `randomFill`, `randomUUID`, `getRandomValues`, `timingSafeEqual`, `createSecretKey`; ciphers, asymmetric keys, signatures, Diffie-Hellman, scrypt, HKDF, primes, X.509 and most of `crypto.subtle` are not available |
-| `worker_threads`, `cluster`, `inspector`, `http2` | not available |
+| `dns` | `lookup` and `lookupService` through the resolver of the system |
+| `zlib` | deflate, inflate, raw deflate, gzip, gunzip, unzip, `crc32` |
+| `crypto` | `createHash`, `hash`, `createHmac` (MD5, SHA-1, SHA-2), `pbkdf2`, `randomBytes`, `randomFill`, `randomUUID`, `getRandomValues`, `timingSafeEqual`, `createSecretKey` |
 
 Reads of streams run on a thread per handle and writes complete
-synchronously. The interactive mode is not available yet.
+synchronously.
 
 ## Conformance
 

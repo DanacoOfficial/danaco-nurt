@@ -152,6 +152,6 @@ PATCH, a jego scalenie jest publikowane jako to wydanie w tym samym kroku, tak a
 `main` pozostało równe bieżącemu wydaniu. Otwarta gałąź `release-X.Y.Z` bierze
 wtedy `main` przez scalenie i kontynuuje bez zmian.
 
-Opublikowany znacznik i opublikowane wydanie nie są zmieniane. Wada znaleziona po
-publikacji jest wymieniana pod `### Known issues` w sekcji wydania w
-[CHANGELOG.md](../../CHANGELOG.md) do wydania, które ją poprawia.
+Opublikowany znacznik i opublikowane wydanie nie są zmieniane. Poprawka wady
+znalezionej po publikacji jest opisana pod `### Fixed` w sekcji wydania, które
+ją zawiera, w [CHANGELOG.md](../../CHANGELOG.md).
