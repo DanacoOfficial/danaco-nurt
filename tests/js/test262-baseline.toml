@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tests/js/test262-baseline.toml
+# Responsibility:   Baseline of the test262 runner: commit, passed count and skipped tests.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.7, 2026-12-04
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# The runner `nurt-js-test262` reads this file with `--baseline`: the tests
+# under `skip` are not run, and a full run that passes fewer tests than
+# `passed` fails. `--write-baseline` writes the file after a run.
+
+format = "nurt-test262-baseline/1"
+commit = "b0d6185d13764bb1aef168218a1a034d646a70a3"
+passed = 0
+skip = []
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
