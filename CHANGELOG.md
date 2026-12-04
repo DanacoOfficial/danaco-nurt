@@ -66,7 +66,8 @@ their own version numbers, described in the specification.
 - `[Environment]::OSVersion.Platform` of the PowerShell personality is `Unix`
   on macOS, as in PowerShell 7, instead of the Silverlight value `MacOSX`.
 - `watch` does not report the creation of a watched path, which FSEvents
-  on macOS may deliver for a directory created just before the watch starts.
+  on macOS may deliver for a directory created shortly before the watch
+  starts.
 - The tests run on macOS: names that differ only in case are replaced in the
   tests of globs and of the nearest name, the temporary directory is compared
   in canonical form (`/private/var`), the tests use `/usr/bin/true`, read the
