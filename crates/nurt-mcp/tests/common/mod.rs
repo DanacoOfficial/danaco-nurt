@@ -6,7 +6,7 @@
 // Responsibility:   Test support: a mock engine and a client on an in-memory stream.
 // Dependencies:     nurt_contracts, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support: a mock engine and a client on an in-memory stream.

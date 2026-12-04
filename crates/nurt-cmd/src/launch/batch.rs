@@ -6,7 +6,7 @@
 // Responsibility:   Running a .bat or .cmd file in a frame of the same interpreter, and the Ctrl+C prompt of batch files.
 // Dependencies:     interp, os, reader, limits
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running batch files from a script.

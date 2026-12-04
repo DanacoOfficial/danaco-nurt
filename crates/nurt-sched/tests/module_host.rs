@@ -6,7 +6,7 @@
 // Responsibility:   The schedule module under a test host: start and stop, control requests, remote action kinds, busy runs, stopped runs and undo of a removal.
 // Dependencies:     nurt_contracts, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The schedule module under a test host: start and stop, control requests,

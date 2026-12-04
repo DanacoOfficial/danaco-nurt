@@ -6,7 +6,7 @@
 // Responsibility:   The JavaScript library of Node.js, embedded as bytecode or text, and the registry of built-in modules.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The JavaScript library of Node.js for the Node layer of Danaco Nurt.

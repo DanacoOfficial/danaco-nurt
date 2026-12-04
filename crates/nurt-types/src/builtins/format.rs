@@ -6,7 +6,7 @@
 // Responsibility:   Values written as text: `to_text` and `format` with its templates.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values written as text: `to_text` and `format` with its templates.

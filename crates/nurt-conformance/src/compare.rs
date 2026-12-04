@@ -6,7 +6,7 @@
 // Responsibility:   Comparison of expected and actual values and `ast_hash`.
 // Dependencies:     nurt_contracts, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comparison of expected and actual values and `ast_hash`.

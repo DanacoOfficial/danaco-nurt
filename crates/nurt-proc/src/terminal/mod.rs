@@ -6,7 +6,7 @@
 // Responsibility:   Pseudoterminals for programs that need a terminal, and the jobs they form.
 // Dependencies:     attachment, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pseudoterminals for programs that need a terminal, and the jobs they form.

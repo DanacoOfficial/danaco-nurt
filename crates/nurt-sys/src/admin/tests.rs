@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the administration commands on the in-memory system: the plan, the programs, the recorded states and the undo of every command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the administration commands on the in-memory system: the plan,

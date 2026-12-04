@@ -6,7 +6,7 @@
 // Responsibility:   The table of subcommands, the dispatcher, the usage text and the documentation list the same subcommands.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The table of subcommands, the dispatcher, the usage text and the
@@ -27,6 +27,7 @@ const TABLE: &str = include_str!("../../../tables/cli-subcommands.toml");
 const REFERENCE: &str = include_str!("../../../docs/cli/nurt.md");
 const EXIT_CODES: &str = include_str!("../../../docs/cli/exit-codes.md");
 const MANIFEST: &str = include_str!("../Cargo.toml");
+const WORKSPACE_MANIFEST: &str = include_str!("../../../Cargo.toml");
 
 fn table() -> Vec<toml::Table> {
     let document: toml::Table = toml::from_str(TABLE).unwrap();
@@ -188,14 +189,21 @@ fn interpreter_features_link_the_crates_of_the_contract() {
     assert_eq!(linked("pwsh"), ["dep:nurt-ps"]);
     assert_eq!(linked("node"), ["dep:nurt-nodehost", "dep:nurt-npm"]);
     let dependencies = manifest["dependencies"].as_table().unwrap();
+    let workspace: toml::Table = toml::from_str(WORKSPACE_MANIFEST).unwrap();
+    let shared = workspace["workspace"]["dependencies"].as_table().unwrap();
     for (name, path) in [
-        ("nurt-shcompat", "../nurt-shcompat"),
-        ("nurt-cmd", "../nurt-cmd"),
-        ("nurt-ps", "../nurt-ps"),
-        ("nurt-nodehost", "../nurt-nodehost"),
-        ("nurt-npm", "../nurt-npm"),
+        ("nurt-shcompat", "crates/nurt-shcompat"),
+        ("nurt-cmd", "crates/nurt-cmd"),
+        ("nurt-ps", "crates/nurt-ps"),
+        ("nurt-nodehost", "crates/nurt-nodehost"),
+        ("nurt-npm", "crates/nurt-npm"),
     ] {
-        assert_eq!(dependencies[name]["path"].as_str(), Some(path), "{name}");
+        assert_eq!(
+            dependencies[name]["workspace"].as_bool(),
+            Some(true),
+            "{name}"
+        );
+        assert_eq!(shared[name]["path"].as_str(), Some(path), "{name}");
         assert_eq!(
             dependencies[name]["optional"].as_bool(),
             Some(true),

@@ -6,7 +6,7 @@
 // Responsibility:   Waiting of `jobs` for several jobs, the verdict of a finished job and the session of repeated jobs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Waiting of `jobs` for several jobs, the verdict of a finished job and the

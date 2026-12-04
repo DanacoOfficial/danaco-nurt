@@ -6,7 +6,7 @@
 // Responsibility:   POSIX sh and bash compatible interpreter built into Danaco Nurt.
 // Dependencies:     ansic, api, arith, ast, brace, cli, dialect, error, expand, flow, glob, parser, pattern, prompt, request, runtime, state, vars
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! POSIX sh and bash compatible interpreter built into Danaco Nurt.

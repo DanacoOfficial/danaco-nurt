@@ -83,6 +83,19 @@ The lockfile is `package-lock.json` version 3 (`npm-shrinkwrap.json` is read
 when present); the placed tree is also recorded in
 `node_modules/.package-lock.json`.
 
+## Journal and undo
+
+`install`, `ci`, `uninstall`, `update` and `prune` of a project run as one
+program `run` of Nurt with the project folder watched, so the changes of
+`node_modules`, `package.json` and `package-lock.json`, the lifecycle scripts
+included, are one operation of the journal, and `nurt undo` restores the
+files the command changed, such as `package.json` and `package-lock.json`. The
+output of npm appears when the command ends. `--global`, `--dry-run` and the
+commands that only read run without the journal. The
+variable `NURT_NPM_JOURNAL=off` turns the journal off; the journal is inactive
+on memory-backed volumes such as `tmpfs`, where the changes are reported as
+irreversible.
+
 ## Executables and scripts
 
 The executables of a package (`bin`, or the files of `directories.bin`) are
@@ -149,12 +162,6 @@ The settings come, from the weakest to the strongest, from the user file
 | 0 | success |
 | 1 | a failure, with a message `npm error ...` on the error stream; `ls` with missing or invalid dependencies; `outdated` with outdated packages; `audit` with advisories at or above `audit-level` |
 | other | the exit code of the script or command run by `run`, `test`, `exec`, `npx` |
-
-## Not supported
-
-Git dependencies (`github:user/repo`, `git+https://...`), workspaces,
-`publish`, `login` and native addons built with `node-gyp`. A git dependency
-stops the installation with a message that names it.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

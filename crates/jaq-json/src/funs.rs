@@ -6,7 +6,7 @@
 // Responsibility:   Native filters of the JSON value type: length, indices, contains, has, tojson, fromjson, tobytes and bsearch.
 // Dependencies:     bstr, bytes, jaq_core, jaq_std
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use crate::{Error, Val, ValR, ValX, read};

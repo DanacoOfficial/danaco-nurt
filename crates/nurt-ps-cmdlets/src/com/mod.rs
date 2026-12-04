@@ -6,7 +6,7 @@
 // Responsibility:   COM objects of Windows scripts emulated on Nurt commands: WScript.Shell, Scripting.FileSystemObject, Shell.Application.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! COM objects of Windows scripts, emulated on the commands of the Nurt
