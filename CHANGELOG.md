@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The `node` personality has the internal binding `crypto`: `createHash`,
+  `crypto.hash` and `createHmac` with MD5, SHA-1 and the SHA-2 family,
+  `pbkdf2`, `randomBytes`, `randomFill`, `randomUUID`, `getRandomValues`,
+  `timingSafeEqual`, `createSecretKey` and the classes `KeyObject` and
+  `CryptoKey`. Ciphers, asymmetric keys, signatures, Diffie-Hellman,
+  scrypt, HKDF, primes and X.509 are not available.
 - The `node` personality has the internal bindings `buffer`,
   `string_decoder`, `url`, `url_pattern`, `encoding_binding` and `os` that
   the bootstrap of Node.js loads: the encodings, search, comparison, fill
