@@ -108,7 +108,7 @@ export const en = {
     },
     ai: {
       title: 'AI',
-      lead: 'What model makers and builders of agent engines get from Danaco Nurt: one tool with a published definition, checked programs, structured reports, an undo journal, training data and a benchmark of tasks.',
+      lead: 'What model makers and builders of agent engines get from Danaco Nurt: one tool with a published definition, checked programs, reports, undo and a benchmark.',
     },
     quality: {
       title: 'Quality',

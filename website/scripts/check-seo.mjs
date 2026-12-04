@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           website.scripts.check-seo
-// Responsibility:   Checks the built site the way a search engine reads it: every page has one title of at most 60 characters and one description of 70 to 160 characters, no two pages of one language share a title, every page open to indexing is in the sitemap with its canonical address, and the sitemap holds no page closed to indexing or missing from the build. The search pages and the error pages are left out. An argument names another directory than dist.
+// Responsibility:   Checks the built site the way a search engine reads it: every page has one title of at most 60 characters and one description of 70 to 160 characters that is not cut with an ellipsis, no two pages of one language share a title, every page open to indexing is in the sitemap with its canonical address, and the sitemap holds no page closed to indexing or missing from the build. The search pages and the error pages are left out. An argument names another directory than dist.
 // Dependencies:     node:fs, node:path
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -69,7 +69,10 @@ for (const file of htmlFiles(dist)) {
   } else {
     const { length } = descriptions[0];
     if (length < limits.descriptionMin || length > limits.descriptionMax) {
-      errors.push(`${address}: description has ${length} characters (${limits.descriptionMin} to ${limits.descriptionMax})`);
+      errors.push(`${address}: description has ${length} characters (${limits.descriptionMin} to ${limits.descriptionMax}); write one in src/data/docs-descriptions.ts`);
+    }
+    if (/(\.\.\.|…)$/.test(descriptions[0])) {
+      errors.push(`${address}: description is cut with an ellipsis: ${descriptions[0]}`);
     }
   }
   if (!canonical) {

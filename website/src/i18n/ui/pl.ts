@@ -110,7 +110,7 @@ export const pl: UiStrings = {
     },
     ai: {
       title: 'AI',
-      lead: 'Co twórcy modeli i silników agentowych zyskują dzięki Danaco Nurt: jedno narzędzie z opublikowaną definicją, programy sprawdzane przed uruchomieniem, raporty skutków, dziennik cofania, dane treningowe i benchmark zadań.',
+      lead: 'Co twórcy modeli i silników agentowych zyskują dzięki Danaco Nurt: narzędzie z opublikowaną definicją, sprawdzane programy, raporty, cofanie i benchmark.',
     },
     quality: {
       title: 'Jakość',
