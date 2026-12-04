@@ -6,7 +6,7 @@
 // Responsibility:   Statement structure of PowerShell text: statements, pipelines, commands with raw arguments and values.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statement structure of PowerShell text: statements, pipelines, commands
@@ -305,6 +305,63 @@ impl<'a> Parser<'a> {
                 end,
             });
         }
+        if let TokenKind::Variable(var) = &first.kind
+            && let Some(operator) = self
+                .tokens
+                .get(self.pos + 1)
+                .and_then(|token| compound_operator(&token.kind))
+        {
+            let operator_start = self.tokens[self.pos + 1].start;
+            let operator_end = self.tokens[self.pos + 1].end;
+            self.pos += 2;
+            while self.peek_kind() == Some(&TokenKind::Newline) {
+                self.pos += 1;
+            }
+            let value = self.pipeline()?;
+            let end = value.end;
+            let current = Value {
+                kind: ValueKind::Variable(var.clone()),
+                start: first.start,
+                end: first.end,
+            };
+            let operand = match value.elements.as_slice() {
+                [Element::Expression(single)] => single.clone(),
+                _ => Value {
+                    kind: ValueKind::Paren(Script {
+                        statements: vec![Statement {
+                            kind: StatementKind::Pipeline(value.clone()),
+                            start: value.start,
+                            end: value.end,
+                        }],
+                    }),
+                    start: value.start,
+                    end: value.end,
+                },
+            };
+            let combined = Value {
+                kind: ValueKind::Binary {
+                    op: operator.to_owned(),
+                    left: Box::new(current),
+                    right: Box::new(operand),
+                },
+                start: operator_start,
+                end: operator_end.max(end),
+            };
+            return Ok(Statement {
+                kind: StatementKind::Assign {
+                    var: var.clone(),
+                    var_start: first.start,
+                    var_end: first.end,
+                    value: Pipeline {
+                        elements: vec![Element::Expression(combined)],
+                        start: value.start,
+                        end,
+                    },
+                },
+                start,
+                end,
+            });
+        }
         let pipeline = self.pipeline()?;
         if self.peek_kind() == Some(&TokenKind::Assign)
             && let [Element::Expression(target)] = pipeline.elements.as_slice()
@@ -459,7 +516,32 @@ impl<'a> Parser<'a> {
     /// A value followed by binary operators and further values, as in
     /// expression mode.
     fn expression(&mut self) -> Result<Value, SyntaxError> {
-        let mut left = self.list_value_expr()?;
+        let mut left = match self.peek() {
+            Some(Token {
+                kind: TokenKind::Parameter { name, .. },
+                start,
+                ..
+            }) if name.eq_ignore_ascii_case("split") => {
+                let start = *start;
+                self.pos += 1;
+                let operand = self.list_value_expr()?;
+                let end = operand.end;
+                Value {
+                    kind: ValueKind::Binary {
+                        op: UNARY_SPLIT.to_owned(),
+                        left: Box::new(operand),
+                        right: Box::new(Value {
+                            kind: ValueKind::Literal(String::new()),
+                            start: end,
+                            end,
+                        }),
+                    },
+                    start,
+                    end,
+                }
+            }
+            _ => self.list_value_expr()?,
+        };
         let mut operators = 0_usize;
         while let Some(token) = self.peek() {
             let op = match &token.kind {
@@ -695,6 +777,28 @@ fn describe(kind: &TokenKind) -> String {
         TokenKind::HashOpen => "`@{`".to_owned(),
         TokenKind::Redirect(_) => "redirection".to_owned(),
         TokenKind::Operator(op) => format!("operator `{op}`"),
+    }
+}
+
+
+/// The operator of `-split` written before its operand, which splits at runs
+/// of white space.
+pub(crate) const UNARY_SPLIT: &str = "-split(unary)";
+
+/// The arithmetic operator of a compound assignment token (`+=`, `-=`, `*=`,
+/// `/=`, `%=`), when the token is one.
+fn compound_operator(kind: &TokenKind) -> Option<&'static str> {
+    let text = match kind {
+        TokenKind::Operator(text) | TokenKind::Word(text) => text.as_str(),
+        _ => return None,
+    };
+    match text {
+        "+=" => Some("+"),
+        "-=" => Some("-"),
+        "*=" => Some("*"),
+        "/=" => Some("/"),
+        "%=" => Some("%"),
+        _ => None,
     }
 }
 

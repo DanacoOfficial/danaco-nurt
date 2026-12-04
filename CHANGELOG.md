@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The corrections of PowerShell translate the compound assignments
+  `$x += v`, `-=`, `*=`, `/=` and `%=` into `let x = evaluate @x + v` and the
+  other operators, `-like` and `-notlike` into an anchored pattern that
+  ignores case, and `-split` before its operand into
+  `split(trim(@text), /\s+/)`.
 - The `cmd` personality runs batch files and command lines without
   `cmd.exe`: `nurt cmd`, the names `cmd` and `cmd.exe`, the switches of
   `cmd.exe` up to `/C` and `/K` with its quote rule, and the interactive
