@@ -33,7 +33,7 @@ use crate::link::Link;
 pub const KERBEROS_AVAILABLE: bool = cfg!(any(windows, feature = "gssapi"));
 
 /// Whether this build can authenticate with NTLM.
-pub const NTLM_AVAILABLE: bool = cfg!(any(windows, feature = "ntlm"));
+pub const NTLM_AVAILABLE: bool = false;
 
 /// Time that one connection and each operation may take.
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -252,15 +252,7 @@ impl Settings {
     pub fn choose_auth(&self) -> Result<Auth> {
         let credentials = self.bind_user.is_some() && self.bind_password.is_some();
         let chosen = match self.auth {
-            Auth::Auto if credentials => {
-                if self.secure() {
-                    Auth::Simple
-                } else if NTLM_AVAILABLE {
-                    Auth::Ntlm
-                } else {
-                    Auth::Simple
-                }
-            }
+            Auth::Auto if credentials => Auth::Simple,
             Auth::Auto if KERBEROS_AVAILABLE => Auth::Kerberos,
             Auth::Auto => {
                 return Err(Error::new(
@@ -278,7 +270,7 @@ impl Settings {
             )),
             Auth::Ntlm if !NTLM_AVAILABLE => Err(unsupported(
                 "NTLM is not built into this program",
-                "use `auth: simple` over LDAPS, or a build with the feature `ntlm`",
+                "use `auth: simple` over LDAPS with `bind_user` and `bind_password`, or `auth: kerberos`",
             )),
             Auth::Simple | Auth::Ntlm if !credentials => Err(Error::new(
                 ErrorCode::MissingParam,
