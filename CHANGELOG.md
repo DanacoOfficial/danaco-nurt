@@ -99,6 +99,9 @@ their own version numbers, described in the specification.
 - On Windows the wait for a list of jobs no longer drops a running job whose
   file the supervisor replaces at that moment; the read of a job file is
   repeated when the file is briefly missing or locked.
+- The smoke test of the container images pulls an image that is not present
+  before it runs it; the message of the pull reached the check of the version
+  output, so the publication of the images of 0.1.7 failed.
 
 ## [0.1.7] - 2026-12-04
 
