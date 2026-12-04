@@ -1,11 +1,11 @@
 ---
 title: Interfejs C i wiązania
-description: Biblioteka współdzielona libnurt i nagłówek nurt.h, reguły ABI i numery wersji, mechanizm rozszerzeń oraz wiązania dla Go, Node.js, .NET, Javy i Pythona wraz ze sposobem docierania do silnika.
+description: "Biblioteka libnurt i nagłówek nurt.h w Danaco Nurt: reguły ABI, numery wersji, rozszerzenia oraz wiązania dla Go, Node.js, .NET, Javy i Pythona."
 section: architecture
 order: 4
 eyebrow: Architektura
 lead: Skrzynka nurt-ffi eksportuje silnik przez ABI języka C, a wiązania wywołują albo tę bibliotekę, albo proces potomny uruchamiający nurt serve.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [architecture/protocols, architecture/engine, product/integrations]
 keywords: [libnurt, nurt.h, ABI, wiązania, rozszerzenia, wasm]
 ---
@@ -49,7 +49,7 @@ Eksportowane funkcje tworzą grupy: wersja i informacje (`nurt_abi_version`, `nu
 
 ## Numery wersji
 
-Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji, odrębne od wersji produktu 0.1.2; zmiana między wersjami 0.x jest zapisywana w dzienniku zmian.
+Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji, odrębne od wersji produktu 0.1.6; zmiana między wersjami 0.x jest zapisywana w dzienniku zmian.
 
 | Interfejs | Wersja | Reguła |
 |---|---|---|

@@ -5,7 +5,7 @@ section: product
 order: 1
 eyebrow: Product
 lead: Danaco Nurt is a command shell and language where every change can be undone, built for people and AI agents.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [product/journal-and-undo, product/language, product/ai-agents]
 keywords: [shell, language, journal, undo, agents]
 ---
@@ -67,7 +67,7 @@ The command line program covers the whole language. `nurt check` validates a pro
 
 ## Release and versions
 
-The current release is <Badge tone="accent">0.1.2</Badge>, dated 28 November 2026. It adds a setup wizard for Windows and has archives for Linux and Windows; macOS is built from source. It removes the quadratic cost of search and replace with a regular expression on one line: 20,000 matches on a line of 60,000 bytes are replaced in about 0.1 s instead of 2.5 s. On macOS the journal is active for the paths of the data volume, `max_memory` measures the resident memory, and a program whose process group has ended can be suspended, resumed and stopped. The [release notes](/project/releases/) list the content of every release.
+The current release is <Badge tone="accent">0.1.6</Badge>, dated 3 December 2026, a release of fixes: protected paths are refused through links and with elevated rights, an effect in a pipeline argument no longer bypasses the approval, a connection to a local address needs an approval, and comparisons of values of different types are errors. Release 0.1.5 of 30 November 2026 added the permanent removal [`erase`](/docs/commands/erase/) with a confirmation, the [`session`](/docs/commands/session/) whose changes can be listed, summarised and undone as a whole, [`recipe`](/docs/commands/recipe/), [`project.check`](/docs/commands/project.check/) and a [`verify`](/docs/commands/verify/) over several steps. A large change, or a change outside the project, waits for an approval, a change that does not fit the free space is refused before its first write, and every result begins with the verdict `OK`, `ERROR` or `DECISION`. The release has archives for Linux and Windows and the setup wizard for Windows; macOS is built from source. The [release notes](/project/releases/) list the content of every release.
 
 The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the changelog. The rules of compatibility are on the [versioning](/project/versioning/) page.
 

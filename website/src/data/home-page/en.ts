@@ -40,9 +40,9 @@ export const homeEn: HomeContent = {
     lead: 'A program is a pipeline of stages joined by the pipe operator. Every stage takes records and returns records.',
     programTitle: 'nurt: list the 20 largest Go files changed during the last day',
     program: 'find "/home/user/project" glob: "**/*.go"\n  |> filter size > 1mb and modified > ago(24h)\n  |> sort size order: desc\n  |> first 20',
-    sessionTitle: 'nurt 0.1.2: change three files, then undo',
+    sessionTitle: 'nurt 0.1.6: change three files, then undo',
     sessionReplay: 'Play again',
-    sessionCaption: 'From a session of nurt 0.1.2: a replacement in three files and its undo.',
+    sessionCaption: 'From a session of nurt 0.1.6: a replacement in three files and its undo.',
     points: [
       { title: 'Check', text: 'The program is parsed and checked against the catalog. A mistake in a name, a parameter or a type stops the program before anything changes.' },
       { title: 'Run', text: 'Stages exchange typed records. The operations are implemented in the program, on all three operating systems.' },

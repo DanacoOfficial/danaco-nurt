@@ -11,6 +11,12 @@ import type { UiStrings } from './en';
 export const pl: UiStrings = {
   skipToContent: 'Przejdź do treści',
   siteDescription: 'Powłoka poleceń i język, w których każdą zmianę można cofnąć',
+  seo: {
+    homeTitle: 'Powłoka, w której każdą zmianę można cofnąć',
+    commandTitle: 'Polecenie {name}',
+    commandDescription: 'Polecenie {name} w Danaco Nurt. {summary} Składnia, parametry, skutek, przykłady i błędy.',
+    docsSupplement: 'Dział „{section}” dokumentacji Danaco Nurt.',
+  },
   nav: {
     label: 'Nawigacja główna',
     product: 'Produkt',
@@ -104,7 +110,7 @@ export const pl: UiStrings = {
     },
     ai: {
       title: 'AI',
-      lead: 'Co twórcy modeli i silników agentowych zyskują dzięki Danaco Nurt: jedno narzędzie z opublikowaną definicją, programy sprawdzane przed uruchomieniem, raporty skutków, dziennik cofania, dane treningowe i benchmark zadań.',
+      lead: 'Co twórcy modeli i silników agentowych zyskują dzięki Danaco Nurt: narzędzie z opublikowaną definicją, sprawdzane programy, raporty, cofanie i benchmark.',
     },
     quality: {
       title: 'Jakość',
@@ -120,11 +126,11 @@ export const pl: UiStrings = {
     },
     project: {
       title: 'Projekt',
-      lead: 'Wydania, stan, wersjonowanie, wkład, licencja i kontakt.',
+      lead: 'Wydania, stan, wersjonowanie, wkład, licencja i kontakt projektu Danaco Nurt, powłoki poleceń, w której każdą zmianę można cofnąć.',
     },
     legal: {
       title: 'Informacje prawne',
-      lead: 'Zasady prywatności i deklaracja dostępności tej witryny.',
+      lead: 'Zasady prywatności i deklaracja dostępności witryny Danaco Nurt: co witryna zapisuje i wysyła oraz jak służy każdemu czytelnikowi.',
     },
   },
   docs: {
@@ -173,16 +179,16 @@ export const pl: UiStrings = {
     },
     sectionLeads: {
       guide: 'Instalacja, pierwsze kroki, język, wiersz poleceń, raport skutków, dziennik, konfiguracja i integracja.',
-      guides: 'Dłuższe poradniki do jednego zadania lub jednego nawyku: administracja, dokumenty, kodowania, Git, przejście z basha i PowerShella, refaktoryzacja, harmonogramy i inne.',
+      guides: 'Dłuższe poradniki do jednego zadania lub nawyku: administracja, dokumenty, kodowania, Git, przejście z basha i PowerShella, refaktoryzacja i harmonogramy.',
       cookbook: 'Gotowe programy do typowych zadań, pogrupowane według tego, na czym pracują.',
       commands: 'Strona opisu każdego polecenia katalogu.',
       groups: 'Opcjonalne grupy poleceń: administracja, Git, sieć, pakiety, programy, harmonogramy i system.',
-      cheatsheets: 'Nawyki basha i PowerShella oraz ich postać w Nurcie.',
+      cheatsheets: 'Nawyki basha i PowerShella oraz ich postać w Nurcie: zestawienia dla osób, które pracują w jednej z tych powłok i przechodzą na Nurt.',
       reference: 'Interfejs C, rozszerzenia, format wyjścia raportu i protokół polecenia serve.',
       integrators: 'Dla autorów narzędzi i platform, które wywołują Nurt: definicje narzędzi, wywołania, polityka, zdarzenia i wersjonowanie.',
-      architectureDocs: 'Graf skrzynek i interfejs C.',
-      cli: 'Program nurt, jego tryb usługi i kody wyjścia.',
-      providers: 'Rejestr dostawców.',
+      architectureDocs: 'Notatki o budowie silnika: graf skrzynek przestrzeni roboczej i interfejs C, przez który docierają do niego wiązania i rozszerzenia.',
+      cli: 'Plik wykonywalny nurt w wierszu poleceń: uruchamianie programów, sesja interaktywna, serwery protokołów, usługa działająca w tle i kody wyjścia.',
+      providers: 'Dostawcy ścieżek, na przykład registry:, pokazujący rejestr Windows jako drzewo ścieżek dla list, find, read, write i innych poleceń plikowych.',
       conventions: 'Styl kodu, commity, licencjonowanie i nazewnictwo w repozytorium.',
       specification: 'Język, drzewo składni, katalog, rekordy, etapy, raport, dziennik, błędy i konfiguracja.',
     },

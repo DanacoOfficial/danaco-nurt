@@ -5,7 +5,7 @@ section: product
 order: 2
 eyebrow: Produkt
 lead: Co potrafi Danaco Nurt, pogrupowane według tego, na czym polecenia pracują, wraz z grupami poleceń obejmującymi każdy obszar.
-updated: 2026-11-28
+updated: 2026-12-03
 related: [product/commands, product/journal-and-undo, product/language, product/ai-agents]
 keywords: [możliwości, polecenia, pliki, git, procesy, administracja, harmonogramy]
 ---
@@ -114,10 +114,14 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 | Warunki, pętle, funkcje, `steps` i parametry skryptu (od wersji 0.1.1) | [Język](/pl/product/language/) |
 | Raport skutków każdego uruchomienia | [Raporty skutków](/pl/product/effect-reports/) |
 | Przeglądanie, cofanie i ponawianie zmian | [Dziennik i cofanie](/pl/product/journal-and-undo/) |
+| Sesja z katalogiem bazowym, znacznikami, wypadkowymi zmianami, podsumowaniem i cofnięciem całej sesji (od wersji 0.1.5) | [`session`](/pl/docs/commands/session/), [Dziennik i cofanie](/pl/product/journal-and-undo/) |
+| Programy zapisane pod nazwą i uruchamiane ponownie (od wersji 0.1.5) | [`recipe`](/pl/docs/commands/recipe/) |
+| Formatowanie, budowa, lint i testy projektu w jednym wywołaniu oraz `verify` obejmujące kilka kroków (od wersji 0.1.5) | [`project.check`](/pl/docs/commands/project.check/), [`verify`](/pl/docs/commands/verify/) |
+| Zatwierdzanie dużych zmian i zmian poza projektem (od wersji 0.1.5) | [Nurt dla agentów AI](/pl/product/ai-agents/) |
 | Użycie przez programy: `nurt serve`, `nurt mcp`, `nurt lsp` i interfejs C | [Nurt dla agentów AI](/pl/product/ai-agents/) |
 | Tłumaczenie skryptów Bash i PowerShell (`nurt migrate`) | [Migracja](/pl/product/migration/) |
 
-Wydanie 0.1.2 działa w Linuksie, Windows i macOS. W macOS dziennik jest aktywny dla ścieżek woluminu danych, `max_memory` mierzy pamięć rezydentną, a program, którego grupa procesów się zakończyła, jest wstrzymywany, wznawiany i zatrzymywany bez błędu. Strona o [platformach](/pl/product/platforms/) wymienia różnice między systemami.
+Wydanie 0.1.6 działa w Linuksie, Windows i macOS. W macOS dziennik jest aktywny dla ścieżek woluminu danych od wersji 0.1.2, `max_memory` mierzy pamięć rezydentną, a program, którego grupa procesów się zakończyła, jest wstrzymywany, wznawiany i zatrzymywany bez błędu. Strona o [platformach](/pl/product/platforms/) wymienia różnice między systemami.
 
 ## Dokąd dalej
 
