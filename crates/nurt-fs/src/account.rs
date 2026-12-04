@@ -23,7 +23,9 @@
 //! [`AccountFs`] works in one of two modes.
 //!
 //! - **File system identity** (Linux, the default there). A call that concerns
-//!   a path of the account (the journal directories `.nurt-journal` and the
+//!   a path of the account (the directories of the journal `.nurt`,
+//!   `.nurt.trash`, `nurt.log` and `nurt.trash`, those of earlier releases
+//!   `.nurt-journal`, and the
 //!   state directory of the account) runs with the file system user and group
 //!   (`fsuid`, `fsgid`) of the calling thread set to the account, so the
 //!   kernel checks every component of the path, a link included, with the
@@ -84,9 +86,6 @@ use nurt_contracts::fs::{
 };
 
 use crate::account_secure::{self, NodeKind, Owner, RenameHow};
-
-/// Name that marks a journal directory.
-const JOURNAL_DIR: &str = ".nurt-journal";
 
 /// User and group of an account, and the state directory of the account.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -197,7 +196,7 @@ fn is_account_path(identity: &AccountIdentity, path: &AbsPath) -> bool {
         || path
             .as_path()
             .components()
-            .any(|part| part.as_os_str().to_string_lossy().starts_with(JOURNAL_DIR))
+            .any(|part| account_secure::is_journal_name(part.as_os_str()))
 }
 
 /// Whether `info` describes a directory that only the administrator can
@@ -340,10 +339,10 @@ impl AccountFs {
         let Ok((parent, name)) = account_secure::split(path.as_path()) else {
             return false;
         };
-        name.to_string_lossy().starts_with(JOURNAL_DIR)
+        account_secure::is_journal_name(name)
             && !parent
                 .components()
-                .any(|part| part.as_os_str().to_string_lossy().starts_with(JOURNAL_DIR))
+                .any(|part| account_secure::is_journal_name(part.as_os_str()))
             && !parent.starts_with(self.identity.state_dir.as_path())
             && administrator_dir(parent)
     }
@@ -893,6 +892,12 @@ impl Fs for AccountFs {
                 Ok(mode & 0o300 == 0o300)
             }
         }
+    }
+
+    /// The journal and the state directory belong to the account, not to the
+    /// administrator that runs the process.
+    fn journal_owner(&self) -> Option<u32> {
+        Some(self.identity.uid)
     }
 }
 

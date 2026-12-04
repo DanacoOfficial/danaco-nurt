@@ -901,14 +901,15 @@ mod tests {
         world.clock.advance(Duration::from_millis(500));
         module.tick();
         module.stop();
+        let holder = if cfg!(target_os = "macos") {
+            format!("{}.noindex", nurt_journal::volumes::location::FALLBACK_NAME)
+        } else {
+            nurt_journal::volumes::location::FALLBACK_NAME.to_owned()
+        };
         let calibrate = format!(
-            "calibrate {home} {home}/{name}/calibration.tmp",
+            "calibrate {home} {home}/{holder}/{trash}/calibration.tmp",
             home = nurt_testkit::paths::abs("/home"),
-            name = if cfg!(target_os = "macos") {
-                nurt_journal::layout::DIR_NAME_MACOS
-            } else {
-                nurt_journal::layout::DIR_NAME
-            }
+            trash = nurt_journal::volumes::location::TRASH_NAME
         );
         assert_eq!(
             events_of(&events),

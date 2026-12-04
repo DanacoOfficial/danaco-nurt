@@ -54,6 +54,45 @@ The term change is defined in the [glossary](glossary.md#change).
 Operation numbers form one sequence per account, starting at 1. Reads and
 previews do not consume numbers. Numbers are unique but not necessarily dense.
 
+### 2.1 Command log and trash
+
+The journal has two parts. The command log (`nurt.log`) holds the sequence of
+operation numbers (`seq`), the index of the operations of the account
+(`ops.jsonl`, one line per command) and the lock of the account
+(`account.lock`). The trash (`nurt.trash`) is the journal directory of one
+volume: it holds the entries with the previous content of every changed,
+moved or removed target. Content enters the trash by renaming, which works
+only within one file system, so every volume has a trash of its own; the
+command log is one directory per account.
+
+| Part | System directory (after `sudo nurt setup`) | Without the system directory |
+|---|---|---|
+| command log | `/var/lib/nurt.log/<uid>` (Linux), `/Library/Application Support/Nurt/nurt.log/<uid>` (macOS) | `.nurt/nurt.log` at the highest writable directory of the volume of the state directory |
+| trash of the system volume | `/var/lib/nurt.trash/<uid>` (Linux), `/.nurt.trash/<uid>` (macOS) | `.nurt/nurt.trash` at the mount point when the account may write there, otherwise at the highest writable directory of the target on the volume |
+| trash of another volume | `<mount>/.nurt.trash/<uid>` | as above |
+
+`nurt setup`, run once by the administrator, creates the roots with the user
+and group `0` and mode `0711` and the directory of the calling account
+(`SUDO_UID`) with mode `0700`. The journal prefers a system directory as soon
+as it exists and moves the entries of the directory used before into it, one
+rename per entry and only while no transaction of that directory is open. The
+registry of the account (`volumes.json`) records the earlier directory, so
+that the directory a manifest or an index row names is translated to the
+current one. Journal directories of earlier releases (`.nurt-journal`,
+`.nurt-journal.noindex` on macOS) are emptied into the trash the same way, and
+the files `seq` and `ops.jsonl` move from the state directory into the command
+log. The key `journal.dir_name` (default `.nurt`) names the directory that
+holds `nurt.log` and `nurt.trash` without the system directories; Windows
+always uses it.
+
+The journal writes only directories of the user it writes as: the effective
+user of the process, or the account whose journal a process of the
+administrator keeps (`privilege: elevated`). A state directory or a journal
+directory of another user is refused, so a process of the administrator
+started with the state directory of an account never writes files of its own
+into that journal. A file of an entry that the process may not read is a
+damaged entry (`E_JOURNAL_CORRUPT`): the other entries stay usable.
+
 The journal directory of a volume is shared by every account that works on the
 volume. An entry and its tombstone record the account that made it (the state
 directory of the account). `history`, `undo` and `redo` see only the entries of

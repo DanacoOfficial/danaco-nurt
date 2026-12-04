@@ -256,9 +256,9 @@
           "default": 1000
         },
         "dir_name": {
-          "description": "Key `journal.dir_name`: name of the journal directory on each volume.\nDefault `.nurt-journal`.",
+          "description": "Key `journal.dir_name`: name of the directory that holds the command\nlog (`nurt.log`) and the trash (`nurt.trash`) on a volume without the\nsystem directories that `nurt setup` prepares. Default `.nurt`.",
           "type": "string",
-          "default": ".nurt-journal"
+          "default": ".nurt"
         },
         "volumes": {
           "description": "Keys `journal.volumes.*`: journal on network and removable volumes.",
@@ -1866,7 +1866,7 @@
         "overwrite": "exchange",
         "count_undo_as_op": true,
         "history_keep": 1000,
-        "dir_name": ".nurt-journal",
+        "dir_name": ".nurt",
         "volumes": {
           "network": false,
           "removable": false

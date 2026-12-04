@@ -727,6 +727,22 @@ Example:
 nurt doctor
 ```
 
+## `setup`
+
+Prepares the system directories of the journal on Linux; the administrator runs it once. It creates the roots `/var/lib/nurt.log` (command log), `/var/lib/nurt.trash` (trash of the system volume) and `<mount>/.nurt.trash` (trash of every other volume) with the user and group `0` and mode `0711`, and in every root the directory of the account that called `sudo` (`SUDO_UID`, `SUDO_GID`) with mode `0700`. Without arguments the volumes are the local mounts of `/proc/self/mounts` (ext4, ext3, xfs, btrfs, f2fs, zfs, bcachefs) outside `/boot`, `/snap`, `/proc`, `/sys`, `/dev` and `/run`; mount points given as arguments replace them. Every line of the result names a directory as `created` or `kept`. A second run changes nothing that is already right. The journal of the account uses the directories at its next operation and moves its earlier entries there. Run by an account that is not the administrator, the command fails with exit code 2; on macOS and Windows it reports that the journal keeps `.nurt/nurt.log` and `.nurt/nurt.trash` on each volume.
+
+Syntax:
+
+```
+sudo nurt setup [MOUNT...]
+```
+
+Example:
+
+```
+sudo nurt setup /danaco-nexus
+```
+
 ## `version`
 
 Prints the full version, the same text as `nurt --version`.

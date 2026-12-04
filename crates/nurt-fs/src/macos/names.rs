@@ -15,7 +15,7 @@
 ///
 /// Spotlight skips every directory whose name ends with `.noindex`, together
 /// with its content, so the journal directory of a macOS volume carries this
-/// suffix (`.nurt-journal.noindex`). The suffix is part of the stored name:
+/// suffix (`.nurt.noindex`). The suffix is part of the stored name:
 /// renaming, identity keys and the hidden flag treat it like any other
 /// character sequence.
 pub const NOINDEX_SUFFIX: &str = ".noindex";

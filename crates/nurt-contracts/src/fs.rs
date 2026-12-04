@@ -1415,6 +1415,17 @@ pub trait Fs: Send + Sync {
     /// Fails with [`FsErrorKind::NotFound`] or [`FsErrorKind::NotADirectory`].
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool>;
 
+    /// Numeric user that owns what this file system writes in the journal
+    /// and in the state directory: the effective user of the process, or the
+    /// account whose journal a process of the administrator keeps. The journal
+    /// refuses a journal directory or a state directory of another user, so
+    /// that a process of the administrator never writes files of its own into
+    /// the journal of an account. `None` where ownership is not compared
+    /// (Windows, file systems of tests).
+    fn journal_owner(&self) -> Option<u32> {
+        None
+    }
+
     /// Entity tag of an entry, without content hash.
     ///
     /// # Errors

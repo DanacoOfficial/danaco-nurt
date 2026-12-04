@@ -55,6 +55,45 @@ Termin zmiana jest zdefiniowany w [słowniku](glossary.md#change).
 Numery operacji tworzą jeden ciąg na konto, zaczynający się od 1. Odczyty i
 podglądy nie zużywają numerów. Numery są unikalne, ale niekoniecznie gęste.
 
+### 2.1 Dziennik poleceń i kosz
+
+Dziennik ma dwie części. Dziennik poleceń (`nurt.log`) przechowuje sekwencję
+numerów operacji (`seq`), indeks operacji konta (`ops.jsonl`, jeden wiersz na
+polecenie) i blokadę konta (`account.lock`). Kosz (`nurt.trash`) jest
+katalogiem dziennika jednego woluminu: przechowuje wpisy z poprzednią
+zawartością każdego zmienionego, przeniesionego lub usuniętego celu.
+Zawartość trafia do kosza przez zmianę nazwy, która działa tylko w obrębie
+jednego systemu plików, dlatego każdy wolumin ma własny kosz, a dziennik
+poleceń jest jednym katalogiem konta.
+
+| Część | Katalog systemowy (po `sudo nurt setup`) | Bez katalogu systemowego |
+|---|---|---|
+| dziennik poleceń | `/var/lib/nurt.log/<uid>` (Linux), `/Library/Application Support/Nurt/nurt.log/<uid>` (macOS) | `.nurt/nurt.log` w najwyżej położonym zapisywalnym katalogu woluminu katalogu stanu |
+| kosz woluminu systemowego | `/var/lib/nurt.trash/<uid>` (Linux), `/.nurt.trash/<uid>` (macOS) | `.nurt/nurt.trash` w punkcie montowania, gdy konto może w nim pisać, w przeciwnym razie w najwyżej położonym zapisywalnym katalogu celu na woluminie |
+| kosz innego woluminu | `<punkt montowania>/.nurt.trash/<uid>` | jak wyżej |
+
+`nurt setup`, uruchamiane jednorazowo przez administratora, zakłada katalogi
+główne z użytkownikiem i grupą `0` oraz trybem `0711`, a katalog konta
+wywołującego (`SUDO_UID`) z trybem `0700`. Dziennik wybiera katalog systemowy,
+gdy tylko on istnieje, i przenosi do niego wpisy katalogu używanego wcześniej:
+jedna zmiana nazwy na wpis i tylko wtedy, gdy w tamtym katalogu nie ma
+otwartej transakcji. Rejestr konta (`volumes.json`) zapisuje wcześniejszy
+katalog, dzięki czemu katalog wskazany w manifeście lub w wierszu indeksu jest
+tłumaczony na bieżący. Katalogi dziennika wcześniejszych wydań
+(`.nurt-journal`, w macOS `.nurt-journal.noindex`) są w ten sam sposób
+opróżniane do kosza, a pliki `seq` i `ops.jsonl` przechodzą z katalogu stanu
+do dziennika poleceń. Klucz `journal.dir_name` (domyślnie `.nurt`) nazywa
+katalog z `nurt.log` i `nurt.trash` używany bez katalogów systemowych; Windows
+używa go zawsze.
+
+Dziennik zapisuje wyłącznie katalogi użytkownika, jako który pisze:
+efektywnego użytkownika procesu albo konta, którego dziennik prowadzi proces
+administratora (`privilege: elevated`). Katalog stanu lub katalog dziennika
+innego użytkownika jest odrzucany, więc proces administratora uruchomiony
+z katalogiem stanu konta nigdy nie zapisuje własnych plików w dzienniku tego
+konta. Plik wpisu, którego proces nie może odczytać, oznacza wpis uszkodzony
+(`E_JOURNAL_CORRUPT`); pozostałe wpisy pozostają dostępne.
+
 Katalog dziennika woluminu jest wspólny dla każdego konta pracującego na
 woluminie. Wpis i jego nagrobek zapisują konto, które je utworzyło (katalog
 stanu konta). `history`, `undo` i `redo` widzą tylko wpisy konta

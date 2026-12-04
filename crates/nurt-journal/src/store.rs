@@ -75,6 +75,14 @@ pub trait VolumeJournals: Send + Sync {
     /// Journal directories of all volumes known to the account with an
     /// active journal.
     fn active(&self) -> Vec<AbsPath>;
+
+    /// Current journal directory of a directory recorded in a manifest or in
+    /// the index. A journal directory whose entries were moved into the trash
+    /// of the account is translated to that trash; any other directory is
+    /// returned as it is.
+    fn current_dir(&self, recorded: &AbsPath) -> AbsPath {
+        recorded.clone()
+    }
 }
 
 /// Effective retention limits of each volume.
@@ -435,6 +443,14 @@ impl JournalBuilder {
     #[must_use]
     pub fn overwrite(mut self, strategy: OverwriteStrategy) -> Self {
         self.ctx.settings.overwrite = strategy;
+        self
+    }
+
+    /// Keeps the command log of the account (sequence, index, account lock)
+    /// in `dir` instead of the state directory. The directory must exist.
+    #[must_use]
+    pub fn log_dir(mut self, dir: AbsPath) -> Self {
+        self.ctx.state = self.ctx.state.clone().with_log(dir);
         self
     }
 

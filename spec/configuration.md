@@ -238,7 +238,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 | `journal.overwrite` | `exchange`, `clone_or_copy` | `exchange` | keeping overwritten files |
 | `journal.count_undo_as_op` | boolean | `true` | an undo counts as a step |
 | `journal.history_keep` | integer | `1000` | expired entries whose metrics are kept for `history` |
-| `journal.dir_name` | text | `.nurt-journal` | name of the journal directory on each volume |
+| `journal.dir_name` | text | `.nurt` | directory that holds `nurt.log` and `nurt.trash` on a volume without the system directories of `nurt setup` |
 | `journal.volumes.network` | boolean | `false` | keep a journal on network volumes |
 | `journal.volumes.removable` | boolean | `false` | keep a journal on removable volumes |
 | `journal.volume` | table by mount point | empty | settings of one volume: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; absent keys are inherited |

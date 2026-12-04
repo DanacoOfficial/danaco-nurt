@@ -56,6 +56,7 @@ const CORPUS: &[(&[&str], Expect)] = &[
     (&["migrate"], Sub("migrate")),
     (&["service"], Sub("service")),
     (&["journal"], Sub("journal")),
+    (&["setup"], Sub("setup")),
     (&["ext"], Sub("ext")),
     (&["sh"], Sub("sh")),
     (&["bash"], Sub("bash")),

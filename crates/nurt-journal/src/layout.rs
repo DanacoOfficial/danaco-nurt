@@ -11,8 +11,14 @@
 
 //! On-disk layout of a volume journal.
 //!
+//! The journal of a volume is the trash of the account on that volume
+//! (`nurt.trash`): the system directory `/var/lib/nurt.trash/<uid>` or
+//! `<mount>/.nurt.trash/<uid>`, otherwise `.nurt/nurt.trash` at the highest
+//! writable directory of the volume (see `volumes::location`). Earlier
+//! releases named it `.nurt-journal`. Its content:
+//!
 //! ```text
-//! .nurt-journal/        (.nurt-journal.noindex on macOS)
+//! nurt.trash/
 //!   VERSION  vol.json  service.hb  pins.json
 //!   lock/journal.lock   journal-wide maintenance
 //!   lock/<N>.lock       held by the transaction of entry <N>
@@ -54,9 +60,10 @@
 use nurt_contracts::fs::{AbsPath, Fs, FsErrorKind, FsResult};
 use nurt_contracts::journal::{OpId, TargetIndex};
 
-/// Default name of the journal directory.
+/// Name of the journal directory of earlier releases, recognised when its
+/// entries move into the trash.
 pub const DIR_NAME: &str = ".nurt-journal";
-/// Name of the journal directory on macOS, excluded from Spotlight indexing.
+/// Name of the journal directory of earlier releases on macOS.
 pub const DIR_NAME_MACOS: &str = ".nurt-journal.noindex";
 /// Name of the format version file.
 pub const VERSION_FILE: &str = "VERSION";
@@ -113,8 +120,7 @@ pub const VOLUMES_FILE: &str = "volumes.json";
 /// the account index across processes.
 pub const ACCOUNT_LOCK_FILE: &str = "account.lock";
 
-/// Name of the journal directory used on the host system when the
-/// configuration does not name one.
+/// Name of the journal directory of earlier releases on the host system.
 #[must_use]
 pub fn default_dir_name() -> &'static str {
     if cfg!(target_os = "macos") {
@@ -629,17 +635,40 @@ impl EntryLayout {
     }
 }
 
-/// Paths inside the account state directory.
+/// Paths inside the account state directory and the command log of the
+/// account (`nurt.log`).
+///
+/// The command log holds the sequence, the index and the lock of the
+/// account. It is the state directory itself unless [`StateLayout::with_log`]
+/// names another directory.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct StateLayout {
     root: AbsPath,
+    log: AbsPath,
 }
 
 impl StateLayout {
-    /// Layout of the account state directory `root`.
+    /// Layout of the account state directory `root`, which also holds the
+    /// command log.
     #[must_use]
     pub fn new(root: AbsPath) -> Self {
-        Self { root }
+        Self {
+            log: root.clone(),
+            root,
+        }
+    }
+
+    /// The same layout with the command log in `log`.
+    #[must_use]
+    pub fn with_log(mut self, log: AbsPath) -> Self {
+        self.log = log;
+        self
+    }
+
+    /// Directory of the command log.
+    #[must_use]
+    pub fn log(&self) -> &AbsPath {
+        &self.log
     }
 
     /// Account state directory.
@@ -665,7 +694,7 @@ impl StateLayout {
     /// Fails with [`FsErrorKind::InvalidPath`] when the state directory is not
     /// a valid base for file names; this applies to every path method.
     pub fn seq(&self) -> FsResult<AbsPath> {
-        self.root.join_name(SEQ_FILE)
+        self.log.join_name(SEQ_FILE)
     }
 
     /// Account index.
@@ -674,7 +703,7 @@ impl StateLayout {
     ///
     /// As [`StateLayout::seq`].
     pub fn index(&self) -> FsResult<AbsPath> {
-        self.root.join_name(INDEX_FILE)
+        self.log.join_name(INDEX_FILE)
     }
 
     /// Volume registry.
@@ -692,7 +721,7 @@ impl StateLayout {
     ///
     /// As [`StateLayout::seq`].
     pub fn account_lock(&self) -> FsResult<AbsPath> {
-        self.root.join_name(ACCOUNT_LOCK_FILE)
+        self.log.join_name(ACCOUNT_LOCK_FILE)
     }
 }
 
