@@ -6,7 +6,7 @@
 // Responsibility:   PowerShell expressions as Nurt expressions: arithmetic, comparisons, `-f`, `-replace`, `-split`, `-join`, string methods and `[math]::` functions.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! PowerShell expressions as Nurt expressions: arithmetic, comparisons,
@@ -286,6 +286,27 @@ impl Session<'_> {
             "-notcontains" => negated_not(node(BinOp::In, right, left)),
             "-in" => node(BinOp::In, left, right),
             "-notin" => negated_not(node(BinOp::In, left, right)),
+            "-like" => node(
+                BinOp::Match,
+                left,
+                wildcard_regex(right).ok_or_else(|| fail("a wildcard pattern that is not a text"))?,
+            ),
+            "-notlike" => node(
+                BinOp::NotMatch,
+                left,
+                wildcard_regex(right).ok_or_else(|| fail("a wildcard pattern that is not a text"))?,
+            ),
+            super::syntax::UNARY_SPLIT => call(
+                "split",
+                vec![
+                    call("trim", vec![left]),
+                    Expr::Regex {
+                        v: "\\s+".to_owned(),
+                        flags: String::new(),
+                        span: None,
+                    },
+                ],
+            ),
             "-join" => call("join", vec![left, right]),
             "-replace" => {
                 let (pattern, replacement) = pair_of(right);
@@ -561,6 +582,71 @@ fn pair_of(expr: Expr) -> (Expr, Option<Expr>) {
 }
 
 /// A regular expression that ignores case, from a text pattern.
+
+/// The anchored regular expression, without regard to case, of a wildcard
+/// pattern of `-like`: `*` is any run, `?` one character, `[...]` a class,
+/// and every other character stands for itself.
+fn wildcard_regex(pattern: Expr) -> Option<Expr> {
+    let Expr::Text { v, .. } = pattern else {
+        return None;
+    };
+    let mut regex = String::from("^");
+    let mut chars = v.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '*' => regex.push_str(".*"),
+            '?' => regex.push('.'),
+            '[' => {
+                let mut class = String::new();
+                let mut closed = false;
+                for inner in chars.by_ref() {
+                    if inner == ']' {
+                        closed = true;
+                        break;
+                    }
+                    if inner == '\\' {
+                        class.push('\\');
+                    }
+                    class.push(inner);
+                }
+                if closed && !class.is_empty() {
+                    regex.push('[');
+                    regex.push_str(&class);
+                    regex.push(']');
+                } else {
+                    regex.push_str("\\[");
+                    regex.push_str(&regex_escape_text(&class));
+                }
+            }
+            '`' => {
+                if let Some(escaped) = chars.next() {
+                    regex.push_str(&regex_escape_text(&escaped.to_string()));
+                }
+            }
+            other => regex.push_str(&regex_escape_text(&other.to_string())),
+        }
+    }
+    regex.push('$');
+    Some(Expr::Regex {
+        v: regex,
+        flags: IGNORE_CASE.to_owned(),
+        span: None,
+    })
+}
+
+/// `text` with the characters that a regular expression reads as syntax
+/// escaped.
+fn regex_escape_text(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for c in text.chars() {
+        if PATTERN_CHARACTERS.contains(c) {
+            escaped.push('\\');
+        }
+        escaped.push(c);
+    }
+    escaped
+}
+
 fn regex_of(pattern: Expr) -> Option<Expr> {
     match pattern {
         Expr::Text { v, .. } => Some(Expr::Regex {
