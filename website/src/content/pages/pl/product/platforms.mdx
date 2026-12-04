@@ -20,74 +20,74 @@ keywords: [instalacja, Linux, Windows, macOS, glibc, musl, pakiety, kontenery]
   <Fact id="platforms" />
 </Stats>
 
-Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` w systemach Linux i macOS, `nurt.exe` w systemie Windows. Plik wykonywalny nie ma zależności w czasie działania poza samym systemem. Wydanie 0.1.7 dostarcza plik wykonywalny dla systemów Linux i Windows na architekturach x86-64 i aarch64, a dla Linuksa w postaci glibc i w postaci musl. Ten sam plik wykonywalny działa jako `sh`, `bash`, `cmd`, `pwsh`, `powershell`, `node`, `npm` i `npx`, gdy zostaje uruchomiony pod jedną z tych nazw.
+Danaco Nurt jest dostarczany jako pojedynczy plik wykonywalny dla każdego systemu operacyjnego: `nurt` w systemach Linux i macOS oraz `nurt.exe` w systemie Windows. Plik wykonywalny nie wymaga do działania żadnych komponentów poza systemem operacyjnym. Wydanie 0.1.7 obejmuje pliki wykonywalne dla systemów Linux i Windows na architekturach x86-64 i aarch64, a dla systemu Linux w wariantach glibc i musl. Uruchomiony pod nazwą `sh`, `bash`, `cmd`, `pwsh`, `powershell`, `node`, `npm` lub `npx`, plik wykonywalny przyjmuje rolę odpowiedniego programu.
 
-| Kompilacja dla Linuksa | Łączenie |
+| Kompilacja dla systemu Linux | Konsolidacja |
 |---|---|
-| glibc | łączy dynamicznie `libc.so.6`, `libm.so.6` i `libgcc_s.so.1`; pakiety `.deb` i `.rpm` je deklarują |
-| musl | łączona statycznie, jako plik static-pie bez wpisów `NEEDED` |
+| glibc | dynamiczna z bibliotekami `libc.so.6`, `libm.so.6` i `libgcc_s.so.1`, zadeklarowanymi w pakietach `.deb` i `.rpm` |
+| musl | statyczna, jako plik static-pie bez wpisów `NEEDED` |
 
-Kompilacja glibc łączy liblzma statycznie od 0.1.1, więc działa w systemie bez `liblzma.so.5`. Skrypt `tools/ci/check-dependencies.sh` odczytuje sekcję dynamiczną pliku ELF i przepuszcza go, gdy wymienia on wyłącznie `libc.so.6`, `libm.so.6`, `libgcc_s.so.1` i dynamiczny ładowacz; workflow wydania uruchamia go na `nurt` i `libnurt.so.1` z obu archiwów glibc przed podpisaniem sum kontrolnych. Osobne archiwum zawiera bibliotekę C (`libnurt.so.1` lub `nurt.dll`, wraz z `nurt.h`); dla celów musl zawiera ono statyczną `libnurt.a` z `nurt.pc`, więc `pkg-config --static --libs nurt` linkuje program w C. Szczegóły: [instalacja](/pl/docs/guide/installation/).
+Od wersji 0.1.1 kompilacja glibc zawiera statycznie skonsolidowaną bibliotekę liblzma i działa w systemach bez `liblzma.so.5`. Skrypt `tools/ci/check-dependencies.sh` analizuje sekcję dynamiczną pliku ELF i akceptuje plik wyłącznie wtedy, gdy wymienia on `libc.so.6`, `libm.so.6`, `libgcc_s.so.1` i dynamiczny program ładujący; proces wydania wykonuje tę kontrolę dla plików `nurt` i `libnurt.so.1` z obu archiwów glibc przed podpisaniem sum kontrolnych. Odrębne archiwum zawiera bibliotekę C (`libnurt.so.1` lub `nurt.dll` wraz z nagłówkiem `nurt.h`); dla platform musl zawiera ono statyczną bibliotekę `libnurt.a` i plik `nurt.pc`, a polecenie `pkg-config --static --libs nurt` dostarcza parametry konsolidacji programu w C. Szczegóły opisuje strona [instalacja](/pl/docs/guide/installation/).
 
 ## Obsługiwane systemy i archiwa
 
-Obsługiwane są systemy Linux, macOS i Windows, każdy na architekturach x86_64 i aarch64 ([wersjonowanie i wsparcie](/pl/docs/guide/versioning/)). Ciągła integracja buduje, sprawdza lintem i testuje przestrzeń roboczą na `ubuntu-latest`, `macos-latest` i `windows-latest`. Skrypt `tools/release/build-release.sh` buduje archiwa `nurt-<version>-<target>` i `nurt-lib-<version>-<target>` dla tych celów, przy czym `zig cc` buduje cele linuksowe, których nie buduje kompilator hosta, a `cargo-xwin` buduje cele Windows:
+Obsługiwane są systemy Linux, macOS i Windows na architekturach x86_64 i aarch64 ([wersjonowanie i wsparcie](/pl/docs/guide/versioning/)). Ciągła integracja buduje projekt, przeprowadza analizę statyczną i wykonuje testy w środowiskach `ubuntu-latest`, `macos-latest` i `windows-latest`. Skrypt `tools/release/build-release.sh` tworzy archiwa `nurt-<version>-<target>` i `nurt-lib-<version>-<target>` dla poniższych platform; platformy Linux nieobsługiwane przez kompilator systemu budującego są kompilowane za pomocą `zig cc`, a platformy Windows za pomocą `cargo-xwin`:
 
 | Cel | Archiwum |
 |---|---|
 | `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` | `.tar.gz` |
 | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | `.tar.gz` |
-| `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `.zip` oraz kreator instalacji `nurt-<version>-<target>-setup.exe` |
+| `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `.zip` oraz instalator `nurt-<version>-<target>-setup.exe` |
 
-Wydanie 0.1.7 publikuje archiwa dla Linuksa i Windows; w macOS program buduje się ze źródeł ([instalacja](/pl/docs/guide/installation/)).
+Wydanie 0.1.7 obejmuje archiwa dla systemów Linux i Windows; w systemie macOS program jest kompilowany ze źródeł ([instalacja](/pl/docs/guide/installation/)).
 
-Każde wydanie zawiera `checksums.txt` z sumami SHA-256 i podpis odłączony `checksums.txt.asc`. Archiwum programu dla Linuksa zawiera `nurt`, dowiązania `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx` do niego, teksty licencji, strony podręcznika, skrypty uzupełniania dla Basha, Zsh, Fish, PowerShella i Elvisha oraz dokumentację jako witrynę działającą bez sieci; archiwum dla Windows zawiera `nurt.exe`, teksty licencji, skrypty uzupełniania i dokumentację, a kreator instalacji umieszcza nazwy interpreterów obok `nurt.exe`.
+Każde wydanie zawiera plik `checksums.txt` z sumami SHA-256 oraz odłączony podpis `checksums.txt.asc`. Archiwum programu dla systemu Linux zawiera plik `nurt`, dowiązania `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx`, teksty licencji, strony podręcznika, skrypty uzupełniania dla bash, Zsh, Fish, PowerShell i Elvish oraz dokumentację w postaci witryny dostępnej bez połączenia z siecią; archiwum dla systemu Windows zawiera plik `nurt.exe`, teksty licencji, skrypty uzupełniania i dokumentację, a instalator tworzy pliki interpreterów obok `nurt.exe`.
 
-Archiwa 0.1.7 przechodzą kontrolę czystego systemu w kontenerach `debian:stable-slim` (glibc) i `alpine:latest` (musl), a na czystym Debianie 13 zaliczono 19 scenariuszy z archiwum `gnu` (wersja 0.1.7, 4 grudnia 2026). Przebieg dla Linuksa to 20 102 testów zaliczonych (wersja 0.1.7, Linux, 4 grudnia 2026). Szczegóły są na stronie [testowanie](/pl/quality/testing/).
+Archiwa wydania 0.1.7 przeszły kontrolę na czystych systemach w kontenerach `debian:stable-slim` (glibc) i `alpine:latest` (musl), a na czystej instalacji Debian 13 zaliczono 19 scenariuszy z archiwum `gnu` (4 grudnia 2026). W systemie Linux zaliczono 20 102 testy (wersja 0.1.7, 4 grudnia 2026). Szczegóły opisuje strona [testowanie](/pl/quality/testing/).
 
 ## Instalatory
 
 | | `install.sh` (Linux, macOS) | `install.ps1` (Windows) |
 |---|---|---|
 | Polecenie | `curl -fsSL https://nurt.danaco-group.pl/install.sh \| sh` | `irm https://nurt.danaco-group.pl/install.ps1 \| iex` |
-| Domyślny cel | `$HOME/.local/bin`, bez uprawnień | `%LOCALAPPDATA%\Programs\Nurt\bin`, bez praw administratora |
-| Dla całego systemu | uruchomienie jako root z `--bin-dir /usr/local/bin` | `NURT_SCOPE=machine` z terminala administratora, do `%ProgramFiles%\Nurt` |
-| `PATH` | skrypt zgłasza, gdy katalog nie jest w `PATH` | katalog dodawany do `PATH` użytkownika, a dla `machine` — do `PATH` komputera; `NURT_NO_PATH_UPDATE=1` pozostawia go bez zmian |
+| Domyślny katalog | `$HOME/.local/bin`, bez podwyższonych uprawnień | `%LOCALAPPDATA%\Programs\Nurt\bin`, bez uprawnień administratora |
+| Instalacja systemowa | uruchomienie z uprawnieniami root i parametrem `--bin-dir /usr/local/bin` | `NURT_SCOPE=machine` w terminalu z uprawnieniami administratora, do katalogu `%ProgramFiles%\Nurt` |
+| `PATH` | skrypt informuje, jeżeli katalogu nie ma w `PATH` | katalog jest dodawany do `PATH` użytkownika, a w trybie `machine` do `PATH` systemu; `NURT_NO_PATH_UPDATE=1` pozostawia `PATH` bez zmian |
 | Weryfikacja | SHA-256 archiwum względem `checksums.txt` | SHA-256 archiwum względem `checksums.txt` |
 
-`install.sh` w systemie Linux bierze statyczne archiwum musl, gdy wydanie je zawiera, a w przeciwnym razie archiwum glibc; maszyna z musl bierze archiwum musl. Z `--public-key` i `gpg` weryfikuje `checksums.txt.asc`. Oba skrypty czytają `NURT_VERSION` i `NURT_INSTALL_DIR`, a także `NURT_RELEASES_URL` dla innej lokalizacji wydań ([README pakietów](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/packaging/README.md)). `nurt.exe` nie żąda podniesienia uprawnień: jego manifest deklaruje poziom `asInvoker`, obsługę długich ścieżek i UTF-8 jako stronę kodową procesu. Polecenie `nurt version` wypisuje zainstalowaną wersję, a `nurt doctor` zgłasza właściwości systemu plików, uprawnienia, usługę i serwery języka.
+W systemie Linux skrypt `install.sh` instaluje statyczne archiwum musl, jeżeli wydanie je zawiera, a w przeciwnym razie archiwum glibc; w systemach opartych na musl instalowane jest archiwum musl. Z parametrem `--public-key` i programem `gpg` skrypt weryfikuje podpis `checksums.txt.asc`. Oba skrypty uwzględniają zmienne `NURT_VERSION` i `NURT_INSTALL_DIR` oraz `NURT_RELEASES_URL`, określającą alternatywną lokalizację wydań ([README pakietów](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/packaging/README.md)). Plik `nurt.exe` nie żąda podniesienia uprawnień: jego manifest deklaruje poziom `asInvoker`, obsługę długich ścieżek oraz UTF-8 jako stronę kodową procesu. Polecenie `nurt version` wyświetla zainstalowaną wersję, a `nurt doctor` raportuje właściwości systemu plików, uprawnienia, stan usługi i dostępne serwery języka.
 
-Od wersji 0.1.2 Windows ma też kreator instalacji, jeden plik zawierający archiwum programu. Kreator prowadzi przez wymagania, licencję, zakres (bieżący użytkownik albo wszyscy użytkownicy) i integrację: `PATH`, skróty, profil Windows Terminal, uzupełnianie w PowerShellu i pierwszy `nurt.toml`. Każda zmiana trafia do dziennika `setup-journal.jsonl` w folderze instalacji; naprawa, aktualizacja i cofnięcie ją odwracają, a `/S` instaluje bez okna. Wydanie podpisuje `nurt.exe` i pliki kreatora podpisem Authenticode.
+Od wersji 0.1.2 dla systemu Windows dostępny jest instalator w postaci pojedynczego pliku zawierającego archiwum programu. Instalator weryfikuje wymagania, prezentuje licencję, pozwala wybrać zakres instalacji (bieżący użytkownik lub wszyscy użytkownicy) oraz integrację z systemem: ścieżkę `PATH`, skróty, profil Windows Terminal, uzupełnianie poleceń w PowerShell i początkowy plik `nurt.toml`. Każda zmiana jest rejestrowana w dzienniku `setup-journal.jsonl` w katalogu instalacji, co umożliwia naprawę, aktualizację i odinstalowanie; parametr `/S` wykonuje instalację bez interfejsu graficznego. Pliki `nurt.exe` i pliki instalatora są podpisane podpisem Authenticode.
 
 ## Pakiety
 
-Katalog `packaging/` zawiera definicje; `render.py` wypełnia szablony skrótami z `checksums.txt`.
+Katalog `packaging/` zawiera definicje pakietów; skrypt `render.py` uzupełnia szablony sumami kontrolnymi z pliku `checksums.txt`.
 
 | Pakiet | Polecenie | Definicja |
 |---|---|---|
 | Debian, Ubuntu | `apt install nurt` po dodaniu repozytorium | `build-deb.sh` buduje `nurt`, `libnurt1` i `libnurt-dev`; `apt-repo/mkrepo.py` generuje repozytorium |
 | Fedora, RHEL | `dnf install nurt` | `rpm/nurt.spec.in` dla `nurt`, `libnurt`, `libnurt-devel` |
-| macOS, Linux | `brew install DanacoOfficial/tap/nurt` | formuła z archiwów wydania; druga formuła buduje ze źródeł |
+| macOS, Linux | `brew install DanacoOfficial/tap/nurt` | formuła instalująca archiwa wydania; druga formuła kompiluje program ze źródeł |
 | Windows | `winget install Danaco.Nurt` | przenośny plik zip, x64 i arm64 |
 | Windows | `scoop install nurt` | manifest z `checkver` i `autoupdate` |
 | Windows | `choco install nurt` | `nurt.nuspec.in` |
 
-Te same dane wejściowe i `SOURCE_DATE_EPOCH` dają identyczne pliki `.deb`. Workflow `release.yml` publikuje pakiety, a workflow `packaging.yml` instaluje je w czystych kontenerach Debiana, Ubuntu i Fedory.
+Identyczne dane wejściowe i wartość `SOURCE_DATE_EPOCH` dają identyczne pliki `.deb`. Proces `release.yml` publikuje pakiety, a proces `packaging.yml` weryfikuje ich instalację w czystych kontenerach Debian, Ubuntu i Fedora.
 
 ## Kontenery i ciągła integracja
 
-W `integrations/containers` zdefiniowano trzy obrazy: `ghcr.io/danacoofficial/nurt` (baza `scratch`, zawierająca `nurt`, `LICENSE` i `NOTICE`), `nurt-ci` (Debian bookworm slim z `git` i `ca-certificates`) oraz `nurt-devcontainer` (bazowy obraz Dev Containers na bookworm z `nurt`, `git` i rekomendacją rozszerzenia `danaco.nurt`). Wszystkie są budowane dla `linux/amd64` i `linux/arm64`, a `NURT_STATE_DIR` to `/var/lib/nurt`; dziennik działa tam na warstwie kontenera, a wolumin zamontowany w tym miejscu zachowuje dziennik między kontenerami. Akcja GitHub `setup-nurt` działa na runnerach Linux, macOS i Windows i domyślnie weryfikuje skrót SHA-256; dla Linuksa pobiera archiwum musl. Zobacz [integracje](/pl/product/integrations/).
+Katalog `integrations/containers` definiuje trzy obrazy: `ghcr.io/danacoofficial/nurt` (obraz bazowy `scratch` z plikami `nurt`, `LICENSE` i `NOTICE`), `nurt-ci` (Debian bookworm slim z pakietami `git` i `ca-certificates`) oraz `nurt-devcontainer` (obraz bazowy Dev Containers na Debian bookworm z programami `nurt` i `git` oraz rekomendacją rozszerzenia `danaco.nurt`). Wszystkie obrazy są budowane dla platform `linux/amd64` i `linux/arm64`, a zmienna `NURT_STATE_DIR` wskazuje katalog `/var/lib/nurt`; dziennik jest przechowywany w warstwie kontenera, a wolumin zamontowany w tym katalogu zachowuje dziennik między kontenerami. Akcja GitHub Actions `setup-nurt` działa w środowiskach Linux, macOS i Windows i domyślnie weryfikuje sumę SHA-256; w systemie Linux pobiera archiwum musl. Szczegóły opisuje strona [Integracje](/pl/product/integrations/).
 
 ## Polecenia właściwe dla platformy
 
-| Platforma | Zachowanie | Źródło |
+| Platforma | Funkcje | Źródło |
 |---|---|---|
-| Linux, macOS | usługi to jednostki systemd i zadania launchd; `package.install` używa `apt`, `dnf`, `pacman`, `zypper` lub `brew`; `create` tworzy potoki nazwane (`type: fifo`) i węzły urządzeń (`type: device`) | [przewodnik dla Uniksa](/pl/docs/guides/unix/), CHANGELOG 0.1.1 |
+| Linux, macOS | usługi są zarządzane jako jednostki systemd i zadania launchd; `package.install` używa `apt`, `dnf`, `pacman`, `zypper` lub `brew`; `create` tworzy potoki nazwane (`type: fifo`) i węzły urządzeń (`type: device`) | [przewodnik dla Uniksa](/pl/docs/guides/unix/), CHANGELOG 0.1.1 |
 | Linux | `max_memory` ogranicza przestrzeń adresową (`RLIMIT_AS`) | CHANGELOG 0.1.2 |
-| macOS | `max_memory` mierzy pamięć rezydentną; dziennik obejmuje ścieżki woluminu danych `/System/Volumes/Data`; zaporą jest `pf` | CHANGELOG 0.1.1 i 0.1.2 |
-| Windows | rejestr jest ścieżką z przedrostkiem `registry:`; `windows.cim` odpytuje klasy CIM i wywołuje ich metody; zaporą jest Windows Defender Firewall; pliki w stronach kodowych takich jak 852 lub 1250 odczytuje się z parametrem `encoding` | [przewodnik dla Windows](/pl/docs/guides/windows/), CHANGELOG 0.1.1 |
-| Linux | polecenia zapory działają na nftables, firewalld i ufw | CHANGELOG 0.1.1 |
-| Windows | `cmd` i `cmd.exe` uruchamiają pliki wsadowe; kreator instalacji rejestruje typy plików `.bat` i `.cmd`, a z opcją `--replace-cmd` uruchamia Nurt w miejsce `cmd.exe`; grupy `iis`, `hyperv` i `defender` zarządzają usługami IIS, Hyper-V i programem Microsoft Defender | [Pliki wsadowe](/pl/docs/guide/cmd/), CHANGELOG 0.1.7 |
-| Linux, macOS, Windows | `pwsh` uruchamia skrypty PowerShell bez PowerShella i .NET, `node` i `npm` uruchamiają programy Node.js i pakiety npm bez Node.js, a `directory` pracuje na Active Directory i innych serwerach LDAP | [Przewodnik PowerShell](/pl/docs/guides/powershell-migration/), [Programy Node.js](/pl/docs/guide/node/), CHANGELOG 0.1.7 |
+| macOS | `max_memory` dotyczy pamięci rezydentnej; dziennik obejmuje ścieżki woluminu danych `/System/Volumes/Data`; zapora sieciowa jest obsługiwana przez `pf` | CHANGELOG 0.1.1 i 0.1.2 |
+| Windows | rejestr jest dostępny jako ścieżka z przedrostkiem `registry:`; `windows.cim` wykonuje zapytania do klas CIM i wywołuje ich metody; zapora sieciowa jest obsługiwana przez Windows Defender Firewall; pliki w stronach kodowych, takich jak 852 lub 1250, są odczytywane z parametrem `encoding` | [przewodnik dla Windows](/pl/docs/guides/windows/), CHANGELOG 0.1.1 |
+| Linux | polecenia zapory sieciowej obsługują nftables, firewalld i ufw | CHANGELOG 0.1.1 |
+| Windows | `cmd` i `cmd.exe` uruchamiają pliki wsadowe; instalator rejestruje typy plików `.bat` i `.cmd`, a z opcją `--replace-cmd` konfiguruje Nurt w miejsce `cmd.exe`; grupy `iis`, `hyperv` i `defender` zarządzają usługami IIS, Hyper-V i programem Microsoft Defender | [Pliki wsadowe](/pl/docs/guide/cmd/), CHANGELOG 0.1.7 |
+| Linux, macOS, Windows | `pwsh` uruchamia skrypty PowerShell bez PowerShella i .NET, `node` i `npm` uruchamiają programy Node.js i pakiety npm bez Node.js, a grupa `directory` obsługuje Active Directory i inne serwery LDAP | [Przewodnik PowerShell](/pl/docs/guides/powershell-migration/), [Programy Node.js](/pl/docs/guide/node/), CHANGELOG 0.1.7 |
 
-Dokumentację ścieżek i usług w każdym systemie opisują przewodniki dla systemów [Unix](/pl/docs/guides/unix/) i [Windows](/pl/docs/guides/windows/).
+Obsługę ścieżek i usług w poszczególnych systemach opisują przewodniki dla systemów [Unix](/pl/docs/guides/unix/) i [Windows](/pl/docs/guides/windows/).
