@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Language
 
@@ -149,9 +149,10 @@ The commands `sort` and `summarize` work on records; these functions work on a l
 | `sum(list)` | the sum of integers (an `int`) or of numbers (a `number`); `0` for an empty list; an overflow is `E_INVALID_VALUE` |
 | `sort(list)`, `sort(list, "desc")` | the items in ascending or descending order; items of different families are `E_TYPE` |
 | `reverse(list)` | the items in the opposite order |
-| `at(list, index)` | the item at a position counted from 0, from the end when negative, `null` outside the list |
+| `at(list, index)`, `list[index]` | the item at a position counted from 0, from the end when negative, `null` outside the list; `@xs[0]` written right after a value is `at(@xs, 0)` |
 | `format_time(instant, layout)`, `format_time(instant, layout, zone)` | the instant written by a `strftime` layout such as `%Y-%m-%d %H:%M`; the zone is an IANA name such as `"Europe/Warsaw"`, UTC without it |
 | `time_parts(instant)`, `time_parts(instant, zone)` | a map with `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 is Monday), `day_of_year` and `unix` |
+| `tz()` | the IANA name of the time zone of the evaluation, `"UTC"` unless the environment says otherwise |
 | `url_encode(text)` | the text as a part of a URL: every byte but a letter, a digit, `-`, `_`, `.` and `~` is `%` and two hexadecimal digits |
 
 ### Facts of the running program
