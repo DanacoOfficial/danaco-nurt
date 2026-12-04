@@ -4,7 +4,7 @@ description: "The Danaco Nurt change report in text, JSON and Markdown: the publ
 section: product
 order: 6
 eyebrow: Product
-lead: "Every execution returns a detailed description of the changes made, in a machine-readable format, rather than only a completion status."
+lead: "Every program execution returns a detailed description of the changes made, in a machine-readable format, rather than only a completion status."
 updated: 2026-12-04
 related: [product/journal-and-undo, product/language, product/ai-agents, architecture/protocols]
 keywords: [report, effect, json, markdown, schema, run, output, continuation]
@@ -14,24 +14,24 @@ keywords: [report, effect, json, markdown, schema, run, output, continuation]
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## What a report contains
+## Report contents
 
-The format is `nurt-report/1`. The report shows the effect, not only the fact that something ran. It lists the targets, the changed and deleted files with their number and total size, sizes and hashes before and after, a sample of differences, a summary of bulk operations and the unusual effects. Lists are omitted when empty and optional fields when absent, so the report of an ordinary effect stays short.
+The report uses the `nurt-report/1` format and describes the changes made, not merely the fact that execution completed. It contains the list of objects, the changed and deleted files with their number and total size, the sizes and content hashes before and after the change, selected differences, a summary of mass operations, and changes that require attention. Empty lists and absent optional fields are omitted, which keeps the report of a typical operation concise.
 
-The report carries the operation number `op`, which connects the run to its journal entry (see below). The [report specification](/docs/specification/report/) lists every field.
+The report contains the operation number `op`, which links the program execution to its journal entry. All fields are described in the [report specification](/docs/specification/report/).
 
 ## Report formats
 
-The call parameter `format` selects the form of the rendered result.
+The call parameter `format` determines the form of the output.
 
-| Form | Content |
+| Format | Content |
 |---|---|
-| `text` (default) | one block per part of the report in a fixed order, without ANSI sequences in a response |
-| `json` | the reduced report as one line of JSON that validates against `nurt-report/1` |
-| `markdown` | headings, pipe tables and fenced blocks for differences |
+| `text` (default) | one block for each part of the report in a fixed order, without ANSI control sequences |
+| `json` | the report on a single JSON line, conforming to the `nurt-report/1` schema |
+| `markdown` | headings, tables and code blocks with differences |
 | `compact` | one record per line, without headings |
 
-Text, JSON and Markdown are the forms for readers and programs. The first line of a text result is the verdict, `OK`, `ERROR` or `DECISION`, followed by the command, the effect in short, the codes of the warnings, the number of the operation for `undo` and the next step. The text form of a replacement looks like this; the [report output reference](/docs/reference/report-output/) documents every form:
+The text, JSON and Markdown formats are intended for both users and programs. The first line of the text output contains the verdict `OK`, `ERROR` or `DECISION`, followed by the command name, a summary of the changes, warning codes, the operation number for `undo`, and the next step. The text report of a replace operation is shown below; all formats are described in the [report output reference](/docs/reference/report-output/):
 
 ```text
 OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18 · next: cursor c_5d2e
@@ -44,58 +44,58 @@ notable
   ! many_per_file  /srv/app/src/c/d.go  2  many replacements in one file
 ```
 
-Headings and labels of the text, Markdown and compact forms are keywords and stay English whatever the parameter `language` is.
+The headings and labels of the text, Markdown and compact formats are keywords and remain in English regardless of the value of the `language` parameter.
 
-## The schema
+## Schema
 
-`nurt-report/1` is published as `schemas/nurt-report-1.schema.json` in the specification, together with the schemas of the request and the response. The command `nurt schema report` prints it. Within major version 1 the formats only gain optional fields and new values of code enumerations, and a reader ignores fields it does not know. Fields marked `x-nurt-volatile` (`op`, `result_file`, `next_cursor`, `timing`) differ between runs of the same program and are ignored when reports are compared.
+The `nurt-report/1` schema is published in the specification as `schemas/nurt-report-1.schema.json`, together with the request and response schemas; the command `nurt schema report` displays it. Within major version 1, the format may be extended only with optional fields and new enumeration values, and a reading program ignores unknown fields. Fields marked `x-nurt-volatile` (`op`, `result_file`, `next_cursor`, `timing`) take different values in successive executions of the same program and are excluded when reports are compared.
 
 ## Field reference
 
 | Field | Meaning |
 |---|---|
-| `status` | `ok`, `planned` (a preview, nothing changed), `running`, `partial`, `rolled_back` or `failed` |
-| `kind` | the changing command, or the source command of a reading program |
-| `op` | the number of the journal entry; absent for reads, previews and programs without targets |
-| `targets`, `summary` | counts of files, directories and bytes; counts of creations, modifications, deletions and replacements |
-| `changes` | changed targets on the page, each with an `action` such as `create`, `modify`, `delete` or `rename`; `state` marks a change outside the file system |
-| `notable` | unusual effects by severity (`info`, `notice`, `warning`, `alert`); it informs and does not stop the program |
-| `irreversible` | effects that undo cannot reverse, with a reason such as `service_changed` or `package_changed` |
-| `error` | `code`, `message`, `at`, `fix` and `candidates` of a failed program |
-| `corrections`, `ran` | corrections applied to the program text, and the canonical text that ran |
-| `parts` | the parts of a control construct in order (branch, iteration, step), each with its `ok`, `rolled_back` and `irreversible` marks |
-| `elevated`, `backend` | present when the operation ran with elevated rights, and the backend that ran it |
-| `continuation`, `next_cursor` | what a shortened response leaves out, and the cursor of the next page |
+| `status` | `ok`, `planned` (preview without changes), `running`, `partial`, `rolled_back` or `failed` |
+| `kind` | the modifying command, or the source command of a reading program |
+| `op` | the journal entry number; absent for read and preview operations and for programs without objects |
+| `targets`, `summary` | the number of files, directories and bytes; the number of creations, modifications, deletions and replacements |
+| `changes` | the changed objects on the current page, each with an `action` field such as `create`, `modify`, `delete` or `rename`; the `state` field denotes a change outside the file system |
+| `notable` | changes that require attention, by severity (`info`, `notice`, `warning`, `alert`); they are informational and do not stop the program |
+| `irreversible` | changes that `undo` cannot roll back, with the reason, such as `service_changed` or `package_changed` |
+| `error` | the fields `code`, `message`, `at`, `fix` and `candidates` of a program that ended with an error |
+| `corrections`, `ran` | the corrections applied to the program text and the canonical text that was executed |
+| `parts` | the successive parts of a control construct (branch, iteration, step), each with the markers `ok`, `rolled_back` and `irreversible` |
+| `elevated`, `backend` | present when the operation ran with elevated privileges, together with the mechanism that performed it |
+| `continuation`, `next_cursor` | the range of data omitted from a shortened response and the cursor of the next page |
 
-An operation from 200 targets (`report.mass_threshold`) is a bulk operation: at `normal` verbosity the report shows totals, the largest directories and extensions, and a few targets from the start and the end, and the full list stays available through the cursor. A check that fails after the effect, such as `assert exit_code: 0` after `run`, gives status `ok` with an `error`: the effect remains.
+An operation on 200 or more objects (`report.mass_threshold`) is a mass operation: at the `normal` verbosity level, the report contains totals, the largest directories and extensions, and selected objects from the beginning and end of the list, while the full list is available through the cursor. A verification that fails after a modification, such as `assert exit_code: 0` after `run`, results in the status `ok` with the `error` field populated; the changes made remain in effect.
 
-Verbosity is `quiet`, `normal` (default) or `detailed`, `limit` sets the page size (50 by default), and `save_to` writes the full result to a file named by `result_file`.
+The verbosity takes the values `quiet`, `normal` (the default) or `detailed`, the `limit` parameter sets the page size (50 by default), and `save_to` writes the full result to the file given in the `result_file` field.
 
 ## The report and the change journal
 
-The report names the operation with `op`. The state of the entry, `available`, `partial`, `expired` or `undone`, is shown by `history`, and `irreversible` lists the effects that undo cannot reverse. The report of `undo` and `redo` is an ordinary change report. See [journal and undo](/product/journal-and-undo/).
+The report identifies the operation by the number `op`. The state of the entry (`available`, `partial`, `expired` or `undone`) is displayed by the `history` command, and the `irreversible` field lists the changes that `undo` cannot roll back. The reports of the `undo` and `redo` commands are standard change reports. Details are given on the [Journal and rollback](/product/journal-and-undo/) page.
 
 ## Output of `run` and paging
 
-Since 0.1.1 the response of [`run`](/docs/commands/run/) is short by default. The full output is kept in a spool file, and the response shapes it:
+Since version 0.1.1, the response of the [`run`](/docs/commands/run/) command is shortened by default. The complete program output is stored in a spool file, and the response is shaped according to the following rules:
 
-| Rule | Default |
+| Rule | Default value |
 |---|---|
-| text of all streams together | at most `max_bytes`, 4096 bytes (key `output.max_bytes`, `0` is no limit) |
-| a line longer than 400 characters | cut, ending with `… [+N characters]` |
-| repeated lines | collapsed (`dedupe`), also lines that differ only in numbers or versions |
-| after exit code 0 | the last 5 lines and the field `digest` |
-| after a failure with more than 20 lines | the output of `cargo`/`rustc` and `pytest` is recognised: `diagnostics` holds the counts and the first 10 distinct errors; the text keeps the last 10 lines |
-| output of one program | `run.spool_max` is `1gib`; beyond it output is counted, hashed and noted `spool_limit` |
+| total length of the text of all streams | at most `max_bytes`, 4,096 bytes (key `output.max_bytes`; `0` means no limit) |
+| a line longer than 400 characters | shortened, ending with `… [+N characters]` |
+| repeated lines | collapsed (`dedupe`), including lines that differ only in numbers or version numbers |
+| after exit code 0 | the last 5 lines and the `digest` field |
+| after a failure with more than 20 lines of output | `cargo`/`rustc` and `pytest` output is recognised: the `diagnostics` field contains the counts and the first 10 distinct errors; the text contains the last 10 lines |
+| output of a single program | the `run.spool_max` limit is `1gib`; beyond it, the output is counted, hashed and marked as `spool_limit` |
 
-The diagnostics cover the output of `cargo`/`rustc` and `pytest` after a failure with longer output, and `dedupe: false`, `max_bytes: 0` or `head` and `tail` return the earlier shape of the response.
+The parameters `dedupe: false`, `max_bytes: 0`, `head` and `tail` restore the full form of the response.
 
-Since 0.1.1 the command `next` and the field `continuation` replace the former `read_hint`. A response that leaves lines, records or the end of long lines out carries `continuation` (`id`, `unit`, `shown`, `remaining`, `cut_lines`), and its text ends with `more: next`. `next`, `next 200`, `next all` and `next full` return the next part from the output file, from the kept result of a reading command or from the cursor of `logs`, without running the program again. Kept results expire after `continuation.max_age` (1 hour) and are limited by `continuation.max_count` (50) and `continuation.max_size` (256 MiB); an expired continuation ends with `E_CONTINUATION_EXPIRED`.
+Since version 0.1.1, the `next` command and the `continuation` field replace the former `read_hint` field. A response in which lines, records or the ends of long lines were omitted contains the `continuation` field (`id`, `unit`, `shown`, `remaining`, `cut_lines`), and its text ends with the hint `more: next`. The commands `next`, `next 200`, `next all` and `next full` return the next part of the result from the spool file, from the retained result of a reading command or from the `logs` cursor, without running the program again. Retained results expire after `continuation.max_age` (1 hour), and their number and size are limited by `continuation.max_count` (50) and `continuation.max_size` (256 MiB); a reference to an expired result ends with the error `E_CONTINUATION_EXPIRED`.
 
-<Callout type="note" title="Version of the report format">
-  The format version is `1.0`, written `"nurt": "1.0"`. The report format carries its own version number; a change between 0.x versions is recorded in the changelog.
+<Callout type="note" title="Report format version">
+  The report format version is `1.0`, written as `"nurt": "1.0"`. The report format has its own version number; changes between 0.x versions are described in the changelog.
 </Callout>
 
 ## See also
 
-[The language](/product/language/) page explains how a program is checked before a report exists. The reference on [report output](/docs/reference/report-output/) lists every option, and [Nurt for AI agents](/product/ai-agents/) describes how a host program reads reports.
+The verification of a program that precedes the creation of the report is described on the [Language](/product/language/) page. All output options are listed in the [report output reference](/docs/reference/report-output/), and the processing of reports by a host application is described on the [Nurt for AI agents](/product/ai-agents/) page.
