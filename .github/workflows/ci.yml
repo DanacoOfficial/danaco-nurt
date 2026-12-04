@@ -166,6 +166,12 @@ jobs:
       - name: Install mandoc
         if: env.FULL_BUILD == 'true' && (runner.os == 'Linux')
         run: sudo apt-get install -y --no-install-recommends mandoc
+      - name: Free disk space for the journal tests
+        if: env.FULL_BUILD == 'true' && (runner.os == 'Linux')
+        run: |
+          df -h .
+          sudo rm -rf /usr/local/lib/android /opt/ghc
+          df -h .
       - name: Build
         if: env.FULL_BUILD == 'true'
         run: cargo build --workspace --all-targets --locked

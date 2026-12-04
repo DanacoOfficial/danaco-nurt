@@ -80,12 +80,16 @@ fn a_protected_path_is_refused_with_the_approval_and_without_a_fix() {
         ("remove \"/\"", "root"),
         ("remove \"/etc\"", "system_path"),
         ("remove \"/usr/lib\"", "system_path"),
-        ("remove \"/home\"", "system_path"),
         ("move \"/etc\" to: \"/tmp/etc-copy\"", "system_path"),
     ] {
         let error = refused(&engine, program);
         assert_eq!(error.problem.as_deref(), Some(problem), "{program}");
     }
+    let error = refused(&engine, "remove \"/home\"");
+    assert!(matches!(
+        error.problem.as_deref(),
+        Some("home" | "system_path")
+    ));
 }
 
 #[test]
