@@ -6,7 +6,7 @@
 // Responsibility:   Options of the cmd.exe command for /f and the split of its lines into tokens.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Options of the cmd.exe command `for /f` and the split of its lines into tokens.
@@ -43,11 +43,6 @@
 //! character and the order of the `eol` check and of the skip of the leading
 //! delimiters are provisional until the recording of the reference
 //! interpreter (oracle) confirms them.
-
-#![allow(
-    dead_code,
-    reason = "the items are consumed by the for command, which is added by a later change"
-)]
 
 use std::collections::BTreeSet;
 
