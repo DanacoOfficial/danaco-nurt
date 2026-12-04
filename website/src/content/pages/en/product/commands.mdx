@@ -4,7 +4,7 @@ description: "The Danaco Nurt command catalog: core commands and optional groups
 section: product
 order: 5
 eyebrow: Product
-lead: "A single catalog defines every command. Program validation, help, the tool definition for AI models, the documentation and the conformance tests all use it."
+lead: "All commands are defined in a single catalog. It is used by program validation, help, the tool definition for AI models, the documentation and the conformance tests."
 updated: 2026-12-04
 related: [product/features, product/language, architecture/engine, quality/conformance]
 keywords: [catalog, commands, groups, signatures, types, validation]
@@ -16,7 +16,7 @@ keywords: [catalog, commands, groups, signatures, types, validation]
 
 ## Catalog definition
 
-The command catalog is the single source of command signatures. The binder, the built-in help, the model description, the reference documentation, the tool definitions and the conformance suite all read it, as the [catalog specification](/docs/specification/catalog/) defines. It consists of TOML files in the format `nurt-catalog/1`: `core.toml` for the core commands, one file for each optional group, and an index (`_index.toml`) that lists the files and the expected number of commands.
+The command catalog is the single source of command signatures. It is used by program verification, the built-in help, the tool description for models, the reference documentation, the tool definitions and the conformance tests, as defined in the [catalog specification](/docs/specification/catalog/). The catalog consists of TOML files in the `nurt-catalog/1` format: `core.toml` with the core commands, a separate file for each optional group, and the index `_index.toml`, which lists all files and the expected number of commands.
 
 <Stats>
   <Fact id="commands" />
@@ -24,7 +24,7 @@ The command catalog is the single source of command signatures. The binder, the 
   <Fact id="optionalGroups" />
 </Stats>
 
-Each command entry states its name, its category (`source`, `transform`, `check`, `change`, `run`, `system`, `journal` or `help`), its reversibility (`read`, `reversible`, `reversible_if_preserved` or `irreversible`), the input and output record kinds, and its parameters with type, position, default and a summary. A command can belong to one operating system; on another system binding answers with `E_OS_ONLY`.
+The definition of each command specifies its name, its category (`source`, `transform`, `check`, `change`, `run`, `system`, `journal` or `help`), its reversibility (`read`, `reversible`, `reversible_if_preserved` or `irreversible`), the kinds of input and output records, and its parameters with type, position, default value and description. A command may be available on only one operating system; on other systems, verification returns the code `E_OS_ONLY`.
 
 ```toml
 [[command]]
@@ -38,90 +38,90 @@ output = ["effect"]
 summary = "Set values at key paths, preserving layout."
 ```
 
-Changes made by a command are recorded in the [journal](/product/journal-and-undo/) according to the reversibility stated here.
+Changes made by a command are recorded in the [journal](/product/journal-and-undo/) in accordance with the reversibility specified in its definition.
 
 ## Core commands and optional groups
 
-The 37 core commands are always described to a model. They cover files (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), text (`search`, `replace`, `insert`, `edit`), records (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), checks (`assert`, `verify`), programs (`run`, `jobs`, `stop`, `retry`, `recipe`), the journal (`history`, `undo`, `redo`), the state of a session (`session`), continuation of a shortened response (`next`) and `help`. The other commands belong to optional groups, described on request.
+The 37 core commands are always made available to the model. They cover operations on files (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), text (`search`, `replace`, `insert`, `edit`) and records (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), verification (`assert`, `verify`), program execution (`run`, `jobs`, `stop`, `retry`, `recipe`), the journal (`history`, `undo`, `redo`), session state (`session`), paging of shortened responses (`next`) and help (`help`). The remaining commands belong to optional groups whose definitions are provided on request.
 
-| Group | Commands | Covers | Documentation |
+| Group | Commands | Scope | Documentation |
 |---|---|---|---|
 | core | 37 | files, text, records, programs, the journal and help | [command pages](/docs/commands/) |
-| documents | 3 | structured documents by key and SQLite databases | [`set`](/docs/commands/set/) |
-| text | 13 | differences, patches, hashes, encodings, expressions and record operations | [`diff`](/docs/commands/diff/) |
+| documents | 3 | structured data by key path and SQLite databases | [`set`](/docs/commands/set/) |
+| text | 13 | differences, patches, hashes, character encodings, expressions and record operations | [`diff`](/docs/commands/diff/) |
 | code | 15 | symbols, definitions, references, diagnostics, renaming, repository profile | [`code.symbols`](/docs/commands/code.symbols/) |
-| notebook | 10 | cells of Jupyter notebooks | [`notebook.cells`](/docs/commands/notebook.cells/) |
-| git | 23 | Git repositories | [group git](/docs/groups/git/) |
+| notebook | 10 | Jupyter notebook cells | [`notebook.cells`](/docs/commands/notebook.cells/) |
+| git | 23 | Git repositories | [git group](/docs/groups/git/) |
 | archive | 5 | archives and compression | [`archive.list`](/docs/commands/archive.list/) |
-| system | 21 | processes, ports, disks, host, environment, system logs, signals, priorities, limits, suspension | [group system](/docs/groups/system/) |
-| administration | 34 | services, accounts, groups, mounts, kernel parameters, power, disks, the registry provider, CIM, the firewall, routes, DNS and the clock | [group administration](/docs/groups/administration/) |
-| directory | 7 | users, groups, computers and organizational units in Active Directory and LDAP | [`directory.find`](/docs/commands/directory.find/) |
-| defender | 4 | Microsoft Defender: status, scans, signature updates and exclusions | [`defender.status`](/docs/commands/defender.status/) |
-| package | 5 | system package managers | [group package](/docs/groups/package/) |
-| network | 9 | HTTP requests and server, WebSocket, downloads, name resolution, ping, interfaces, sockets | [group network](/docs/groups/network/) |
-| schedule | 7 | schedules of pipelines | [group schedule](/docs/groups/schedule/) |
-| journal | 8 | the journal: space, limits, state, pinned entries, purge; the changes, marks and summary of a session | [`journal.status`](/docs/commands/journal.status/) |
+| system | 21 | processes, ports, disks, the host, environment variables, system logs, signals, priorities, limits, process suspension | [system group](/docs/groups/system/) |
+| administration | 34 | services, accounts, groups, mounts, kernel parameters, power, disks, the Windows registry, CIM, the firewall, routes, DNS and system time | [administration group](/docs/groups/administration/) |
+| directory | 7 | users, groups, computers and organisational units in Active Directory and LDAP | [`directory.find`](/docs/commands/directory.find/) |
+| defender | 4 | Microsoft Defender: status, scanning, signature updates and exclusions | [`defender.status`](/docs/commands/defender.status/) |
+| package | 5 | system package managers | [package group](/docs/groups/package/) |
+| network | 9 | HTTP requests and server, WebSocket, file downloads, name resolution, ping, interfaces, sockets | [network group](/docs/groups/network/) |
+| schedule | 7 | program execution schedules | [schedule group](/docs/groups/schedule/) |
+| journal | 8 | the journal: space used, limits, state, pinned entries, cleanup; session changes, marks and summary | [`journal.status`](/docs/commands/journal.status/) |
 | iis | 6 | Internet Information Services: sites, application pools, bindings, applications, virtual directories | [`iis.list`](/docs/commands/iis.list/) |
 | hyperv | 6 | Hyper-V virtual machines, checkpoints, virtual hard disks and switches | [`vm.list`](/docs/commands/vm.list/) |
-| remote | 2 | programs run on another host through ssh or WinRM | [`remote.exec`](/docs/commands/remote.exec/) |
-| program | 4 | installed programs: lookup, search, descriptions | [group program](/docs/groups/program/) |
-| verify | 9 | tests and code analysis through typed wrappers, the check of a whole project | [`test.run`](/docs/commands/test.run/) |
+| remote | 2 | running programs on a remote host over SSH or WinRM | [`remote.exec`](/docs/commands/remote.exec/) |
+| program | 4 | installed programs: lookup and descriptions | [program group](/docs/groups/program/) |
+| verify | 9 | code testing and analysis with typed results, whole-project checks | [`test.run`](/docs/commands/test.run/) |
 
-The group pages describe scope, records, platform differences and reversibility; the other groups are described on the pages of their commands. The administration group holds 34 commands since 0.1.1; the groups directory, defender, iis, hyperv and remote were added in 0.1.7.
+The group pages describe the scope, record kinds, platform differences and reversibility of operations; the remaining groups are described on the pages of their commands. The administration group has comprised 34 commands since version 0.1.1, and the directory, defender, iis, hyperv and remote groups were introduced in version 0.1.7.
 
 ## Structure of a command page
 
-Every command of the catalog has one page, and every page belongs to a command. A page has a fixed order of sections, set out in the [conventions of the command documentation](/docs/commands/):
+Every command in the catalog has exactly one documentation page, and every page documents one command. The order of the sections is fixed and specified in the [command documentation conventions](/docs/commands/):
 
 | Section | Source |
 |---|---|
 | Synopsis | generated from the catalog |
-| Description | written |
-| Parameters (name, type, default, description) | generated, descriptions can be extended |
+| Description | written manually |
+| Parameters (name, type, default value, description) | generated; descriptions may be extended |
 | Input and output | generated |
-| Effect (category, reversibility and its conditions) | generated, notes written |
-| Examples (at least three) | written |
-| Errors and Related | written |
+| Effect (category, reversibility and its conditions) | generated; notes written manually |
+| Examples (at least three) | written manually |
+| Errors and Related | written manually |
 
-The first three examples are the ones that `help <command>` shows.
+The command `help <command>` displays the first three examples of the page.
 
 ## Documentation verification
 
-The documentation build verifies that:
+During the documentation build, the following is verified:
 
-- every command has a page and every page belongs to a command;
-- the front matter (`command`, `group`, `summary`) equals the catalog;
-- a generated section equals the text generated from the catalog;
-- a page has at least three `nurt example` blocks;
-- every example parses, binds, runs on a virtual file system and yields the expected fragment;
-- a command or parameter name in backticks exists in the catalog.
+- every command has a page, and every page documents an existing command;
+- the header fields (`command`, `group`, `summary`) match the catalog;
+- the generated sections match the text generated from the catalog;
+- the page contains at least three `nurt example` blocks;
+- every example passes parsing and verification, executes on a virtual file system and returns the expected fragment of the result;
+- every command or parameter name written as code exists in the catalog.
 
-The test suite checks every file of `catalog/`: names are valid and unique, every type expression parses, a required parameter has no default, and the index lists every file with the right number of commands, summing to its `total`.
+Automated tests check every file in the `catalog/` directory: the validity and uniqueness of names, the validity of all type expressions, the absence of default values for required parameters, and the consistency of the index with the files and the number of commands, whose sum equals the `total` value.
 
 ## Validation of names, parameters and types
 
-Binding runs before any effect. A program that cannot be valid is refused with a code that names the problem, and the error lists the nearest names or the accepted types, so the correction is part of the answer.
+Program verification is performed before any change is made. A program containing an error is rejected with a code that identifies the problem, and the message lists the closest valid names or permitted types, so that the response includes a proposed correction.
 
 | Code | Problem |
 |---|---|
-| `E_UNKNOWN_COMMAND`, `E_UNKNOWN_PARAM` | unknown name; `expected` lists up to eight nearest names |
+| `E_UNKNOWN_COMMAND`, `E_UNKNOWN_PARAM` | unknown name; the `expected` field lists up to eight closest names |
 | `E_MISSING_PARAM` | a required parameter is missing |
-| `E_PARAM_CONFLICT` | parameters that exclude each other were given together |
-| `E_TYPE` | a value or a record stream has a type the place does not accept |
-| `E_UNKNOWN_VALUE` | an enumeration value that does not exist |
+| `E_PARAM_CONFLICT` | mutually exclusive parameters were given together |
+| `E_TYPE` | a value or record stream has a type not permitted at that position |
+| `E_UNKNOWN_VALUE` | a non-existent enumeration value |
 
-Types are written as expressions such as `path | list<path>`, `enum(report|force|abort)` or `stream<entry>`. A quoted text is converted to `path`, `glob`, `instant`, `key`, `size` or `duration` in a place of that type. Each bound tree records a `catalog_rev`, the SHA-256 of the canonical catalog, so any change of a command, parameter or description changes the revision.
+Types are written as expressions such as `path | list<path>`, `enum(report|force|abort)` or `stream<entry>`. Quoted text given in place of a specific type is converted into a value of type `path`, `glob`, `instant`, `key`, `size` or `duration`. Every verified syntax tree records the value `catalog_rev`, the SHA-256 hash of the catalog in canonical form; every change to a command, parameter or description changes this value.
 
-<Callout type="note" title="Versioning of the catalog">
-  Within `nurt-catalog/1` the catalog grows by new commands, optional parameters, enumeration values and keys. Removing or renaming a command or changing a type incompatibly is a change of the major version. A change between 0.x versions is recorded in the changelog.
+<Callout type="note" title="Catalog versioning">
+  Within version `nurt-catalog/1`, the catalog may be extended with new commands, optional parameters, enumeration values and keys. Removing or renaming a command, or an incompatible type change, requires a new major version. Changes between 0.x versions are described in the changelog.
 </Callout>
 
 ## All commands
 
-The index below lists every command with its summary. Each name leads to the page of the command, with its synopsis, parameters, effects, errors and examples.
+The index below lists all commands with their descriptions. Each name links to the command page with its syntax, parameters, effects, errors and examples.
 
 <CommandCatalog level={3} />
 
 ## See also
 
-The [features](/product/features/) page groups the commands by what they work on, and [the language](/product/language/) page explains how a program is checked. The [cookbook](/docs/cookbook/) and the [command pages](/docs/commands/) hold the programs.
+The [Features](/product/features/) page presents the commands by area of application, and the [Language](/product/language/) page describes program verification. Ready-made programs are provided in the [cookbook](/docs/cookbook/) and on the [command pages](/docs/commands/).

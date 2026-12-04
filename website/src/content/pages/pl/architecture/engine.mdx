@@ -20,7 +20,7 @@ Nurt wykonuje i zapisuje drzewo składni, nigdy tekst programu. Moduł `nurt-syn
 
 Parsowanie daje **drzewo powierzchniowe** `nurt-ast/1`. Powiązanie go z katalogiem poleceń (`nurt-bind`) daje **drzewo powiązane** `nurt-bound/1`, w którym każdy etap ma kanoniczną nazwę polecenia, argumenty z wartościami domyślnymi i fazę. Dziennik i raport zmian zapisują drzewo powiązane. Oba drzewa mają wersję 1.1, dokumenty w wersji 1.0 są odczytywane bez zmian, a oba opisuje [specyfikacja drzewa składni](/pl/docs/specification/syntax-tree/).
 
-Potok zawiera najwyżej jeden polecenie modyfikujące (faza `mutate`) albo uruchamia program (faza `run`). Etapy fazy `after` stoją wyłącznie za nim, a `verify`, jeśli występuje, jest ostatnim etapem. Każdy inny polecenie wykonywane po modyfikacji jest odrzucany z błędem `E_ONE_EFFECT`.
+Potok zawiera najwyżej jedno polecenie modyfikujące (faza `mutate`) albo uruchamia program (faza `run`). Etapy fazy `after` stoją wyłącznie za nim, a `verify`, jeśli występuje, jest ostatnim etapem. Każde inne polecenie wykonywane po modyfikacji jest odrzucane z błędem `E_ONE_EFFECT`.
 
 Wersja 1.1 drzew wprowadza konstrukcje sterujące `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` i `params` ([gramatyka](/pl/docs/specification/grammar/)). Program z taką konstrukcją to jedna operacja i jeden wpis dziennika, w całości albo wcale. Transakcja dziennika ma w tym celu opcję `allow_incremental`, która pozwala zachować kolejne cele po pierwszej zmianie.
 
