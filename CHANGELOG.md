@@ -27,6 +27,18 @@ their own version numbers, described in the specification.
   other operators, `-like` and `-notlike` into an anchored pattern that
   ignores case, and `-split` before its operand into
   `split(trim(@text), /\s+/)`.
+- The `cmd` personality runs batch files and command lines without
+  `cmd.exe`: `nurt cmd`, the names `cmd` and `cmd.exe`, the switches of
+  `cmd.exe` up to `/C` and `/K` with its quote rule, and the interactive
+  session. `for` runs in all its forms (`/d`, `/r`, `/l`, `/f` over files,
+  texts and the output of a command) with the `%~` modifiers of its variable.
+  The file commands `dir`, `type`, `copy`, `move`, `del`, `erase`, `ren`,
+  `rename`, `md`, `mkdir`, `rd`, `rmdir`, `mklink`, `cd`, `pushd` and `popd`
+  are internal; their changes go through the journal, so `nurt undo` reverses
+  them, unless `NURT_CMD_JOURNAL=off`. The page `docs/site/cmd.md` describes
+  the personality, and the tests of `nurt-cmd` run the corpus of batch files,
+  the command lines of npm, Rust, Python, MSBuild and `vcvarsall.bat`, and the
+  arguments that batch files receive.
 - The crate `nurt-ps-bcl` emulates the network, cryptography, XML and process
   types that PowerShell scripts use: `System.Net.WebClient`,
   `System.Net.Http.HttpClient` with its messages and content, `Dns`,
