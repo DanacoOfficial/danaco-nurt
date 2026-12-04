@@ -131,8 +131,6 @@ impl ExprBinding {
         self.names().get(name).cloned()
     }
 
-    /// Stores the snapshot of a named result; a later definition of the same
-    /// name replaces it.
     /// Replaces every name, returning the names that were defined: a
     /// function sees its parameters and nothing of its caller.
     pub fn replace_names(&self, names: Fields) -> Arc<Fields> {
@@ -168,7 +166,8 @@ impl ExprBinding {
         *current = Arc::new(restored);
     }
 
-    /// Defines a name for the value, replacing a name of the same spelling.
+    /// Stores the snapshot of a named result; a later definition of the same
+    /// name replaces it.
     pub fn define(&self, name: impl Into<String>, value: Value) {
         let mut names = self.names.write().unwrap_or_else(PoisonError::into_inner);
         Arc::make_mut(&mut names).insert(name.into(), value);

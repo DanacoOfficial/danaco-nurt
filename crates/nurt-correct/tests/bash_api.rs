@@ -618,6 +618,7 @@ fn find_predicates_outside_the_table_are_uncorrectable() {
         ("find /srv -name", "E_UNCORRECTABLE"),
         ("find /srv -exec rm {}", "E_UNCORRECTABLE"),
         ("find /srv -exec rm \\;", "E_UNCORRECTABLE"),
+        ("find /srv -exec cp {} /backup \\;", "E_UNCORRECTABLE"),
         ("find /srv -name 'a/b'", "E_UNCORRECTABLE"),
         ("find /srv -type q", "E_UNCORRECTABLE"),
         (
