@@ -6,7 +6,7 @@
 // Responsibility:   The PowerShell correction corpus and the consistency of the PowerShell translation table with the command catalog.
 // Dependencies:     nurt_contracts, nurt_syntax, serde_json, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The PowerShell correction corpus and the consistency of the PowerShell
@@ -31,7 +31,7 @@ use toml_edit::DocumentMut;
 type Loaded<T> = Result<T, Box<dyn std::error::Error>>;
 
 /// Rules of the PowerShell translation table.
-const RULES: std::ops::RangeInclusive<u8> = 1..=42;
+const RULES: std::ops::RangeInclusive<u8> = 1..=43;
 
 /// Smallest number of cases of every rule.
 const MIN_CASES_PER_RULE: usize = 3;
