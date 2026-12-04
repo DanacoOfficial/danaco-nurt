@@ -1276,24 +1276,56 @@ impl Binder<'_> {
         pipeline: &Pipeline,
         span: Option<Span>,
     ) -> Result<BoundExpr, BindError> {
+        self.value_pipeline_of(pipeline, span, false)
+    }
+
+    /// Binds a pipeline written in parentheses where an argument takes a
+    /// text or a path: its value is the output of the pipeline. Besides a
+    /// reading pipeline it may be a `run`, whose value is its standard output.
+    pub(crate) fn output_pipeline(
+        &mut self,
+        pipeline: &Pipeline,
+        span: Option<Span>,
+    ) -> Result<BoundExpr, BindError> {
+        let value = self.value_pipeline_of(pipeline, span, true)?;
+        Ok(BoundExpr::Call {
+            function: nurt_contracts::bound::OUTPUT_OF.to_owned(),
+            args: vec![value],
+        })
+    }
+
+    fn value_pipeline_of(
+        &mut self,
+        pipeline: &Pipeline,
+        span: Option<Span>,
+        allow_run: bool,
+    ) -> Result<BoundExpr, BindError> {
         let bound = self.sub_pipeline(pipeline)?;
         let calls_changing = matches!(
             &bound.head,
             nurt_contracts::bound::BoundHead::Call(call)
                 if self.functions.iter().any(|known| known.name == call.name && known.changes)
         );
-        let unknown_action = self.stage_with_open_action(&bound);
-        let changing = calls_changing
-            || unknown_action
-            || bound
-                .head_phase()
-                .into_iter()
-                .chain(bound.stages.iter().map(|stage| stage.phase))
-                .any(Phase::is_effect);
+        let head_stage = match &bound.head {
+            nurt_contracts::bound::BoundHead::Stage(stage) => Some(stage),
+            _ => None,
+        };
+        let effects: Vec<&nurt_contracts::bound::BoundStage> = head_stage
+            .into_iter()
+            .chain(&bound.stages)
+            .filter(|stage| stage.phase.is_effect())
+            .collect();
+        let only_run = allow_run && effects.iter().all(|stage| stage.name == "run");
+        let unknown_action = !only_run && self.stage_with_open_action(&bound);
+        let changing = calls_changing || unknown_action || (!effects.is_empty() && !only_run);
         if changing {
             return Err(BindError::new(
                 ErrorCode::Type,
-                "a pipeline in an expression only reads; move the change to a statement",
+                if allow_run {
+                    "a pipeline in parentheses where a text is taken only reads or runs a program; move the change to a statement"
+                } else {
+                    "a pipeline in an expression only reads; move the change to a statement"
+                },
             )
             .at(span));
         }

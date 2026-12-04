@@ -6,7 +6,7 @@
 // Responsibility:   The engine: one configured instance serving requests.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_exec, nurt_fs, nurt_help, nurt_lspclient, nurt_plan, nurt_proc, nurt_report, nurt_sys, nurt_testkit, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The engine: one configured instance serving requests.
@@ -929,6 +929,15 @@ impl Engine {
         self.execute(request, &CancelToken::new(), None)
     }
 
+    /// Handles one request that the caller can cancel with `cancel`, and
+    /// returns its response. The command line uses it so that a signal the
+    /// process receives cancels the program with the reason of the signal,
+    /// which the handlers `on_signal` of the program match.
+    #[must_use]
+    pub fn run_cancellable(&self, request: &Request, cancel: &CancelToken) -> Response {
+        self.execute(request, cancel, None)
+    }
+
     /// Starts a request on its own thread and delivers its events to
     /// `listener`, from `exec.started` to `exec.finished`.
     #[must_use]
@@ -993,7 +1002,7 @@ impl Engine {
         let prepared = self.prepare(request)?;
         let compiled = match request
             .input()
-            .map_err(|error| envelope_error(&error, request))?
+            .map_err(|error| envelope_error(&error, request, &self.inner.host.info().temp))?
         {
             RequestInput::Program { text, variant } => self.compile(text, variant, &prepared),
             RequestInput::Ast(document) => self.bind(document, &prepared),
@@ -1296,7 +1305,11 @@ impl Engine {
                 early.unwrap_or_else(|| self.bind(document, &prepared))
             }
             Ok(_) => Err(Error::new(ErrorCode::Arg, "unsupported request input")),
-            Err(error) => Err(envelope_error(&error, request)),
+            Err(error) => Err(envelope_error(
+                &error,
+                request,
+                &self.inner.host.info().temp,
+            )),
         };
         let reports = self.report_context(prepared.config.config());
         let compiled = match compiled {
@@ -1564,6 +1577,7 @@ impl Engine {
         report
             .notable
             .extend(crate::shell_notice::notices(&compiled.bound));
+        report.sort_notable();
         Ok((report, stages))
     }
 
@@ -2005,7 +2019,14 @@ impl Engine {
             &config.continuation,
             self.now(),
         ) {
-            let summary = part_summary(&continuation, Some((head.lines().count(), lines)));
+            let header = usize::from(response.report.kind == "read");
+            let summary = part_summary(
+                &continuation,
+                Some((
+                    head.lines().count().saturating_sub(header),
+                    lines.saturating_sub(header),
+                )),
+            );
             rendered.text = format!("{head}\n{summary}");
             response.report.continuation = Some(continuation);
         }
@@ -2149,7 +2170,7 @@ impl Engine {
     pub(crate) fn prepare(&self, request: &Request) -> Result<Prepared, Error> {
         request
             .validate()
-            .map_err(|error| envelope_error(&error, request))?;
+            .map_err(|error| envelope_error(&error, request, &self.inner.host.info().temp))?;
         let mut config = self.config_for(request.options.base.as_deref())?;
         let session = self.session_for(&request.options, config.config())?;
         // A call without `base` takes the base directory of the state of its
@@ -2859,6 +2880,8 @@ fn report_of(
             format!("the report of the program breaks a rule of the format: {violation}"),
         )
     })?;
+    let mut report = report;
+    report.projected = !several && ends_in_select(&compiled.bound);
     Ok((report, pipelines))
 }
 
@@ -2882,6 +2905,21 @@ fn trace_lines(entries: &[TraceEntry], text: Option<&str>) -> Vec<String> {
                 .to_owned()
         })
         .collect()
+}
+
+/// Whether the last pipeline of a bound program has a `select` stage, so its
+/// records hold exactly the fields the program named.
+fn ends_in_select(bound: &BoundDocument) -> bool {
+    bound
+        .program
+        .statements
+        .iter()
+        .rev()
+        .find_map(|statement| match statement {
+            BoundStatement::Pipeline(pipeline) => Some(pipeline),
+            _ => None,
+        })
+        .is_some_and(|pipeline| pipeline.stages.iter().any(|stage| stage.name == "select"))
 }
 
 /// Adds to the report of a script with several pipelines what belongs to the
@@ -4032,7 +4070,8 @@ mod tests {
         // The header line, ten lines and the summary line.
         assert_eq!(head.lines().count(), 11);
         assert_eq!(head, whole.lines().take(11).collect::<Vec<_>>().join("\n"));
-        assert!(summary.contains("11 of 31 lines"), "{summary}");
+        // The header line is not a line of the file.
+        assert!(summary.contains("10 of 30 lines"), "{summary}");
         let continuation = given.report.continuation.as_ref().expect("a continuation");
         assert_eq!(continuation.unit, ContinuationUnit::Chars);
         let total = u64::try_from(whole.chars().count()).unwrap();
@@ -4050,6 +4089,18 @@ mod tests {
         let given = fitted(&engine, response, &request);
         assert!(given.report.continuation.is_none());
         assert_eq!(text_of(&given).lines().count(), 11);
+    }
+
+    #[test]
+    fn the_summary_counts_the_lines_of_the_file_and_not_the_header() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let mut request = Request::program("read \"/a/f\"");
+        request.options.limit = Some(10);
+        let response = read_response(&request.options, 100, 20);
+        let given = fitted(&engine, response, &request);
+        let (_, summary) = text_of(&given).rsplit_once('\n').unwrap();
+        assert!(summary.contains("10 of 100 lines"), "{summary}");
     }
 
     #[test]

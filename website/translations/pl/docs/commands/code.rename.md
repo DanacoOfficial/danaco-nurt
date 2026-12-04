@@ -23,7 +23,10 @@ Zmienia nazwę jednego symbolu i każdego odwołania do niego. Postać źródła
 wskazuje symbol za pomocą `path` z `line` i `column` albo za pomocą `symbol`,
 czyli nazwy lub nazwy kwalifikowanej, takiej jak `Parser.parse`. Bez `column`
 używany jest pierwszy identyfikator wiersza `line`. Postać etapu zmienia nazwę
-każdego wejściowego rekordu `symbol`.
+symbolu każdego wejściowego rekordu `symbol` w `path` i `line` rekordu, z tym
+samym wyborem serwera języka co postać źródła. Rekordy wskazujące ten sam
+symbol więcej niż raz, jak powtórzony rekord, są zmieniane raz: rekord, którego
+nazwa leży w edycji zaplanowanej dla wcześniejszego rekordu, jest pomijany.
 
 Edycje pochodzą z serwera języka (`source: lsp`) albo z analizy składniowej
 (`source: syntax`), która zastępuje cały identyfikator w kodzie plików tej samej

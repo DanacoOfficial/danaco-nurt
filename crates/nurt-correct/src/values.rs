@@ -6,7 +6,7 @@
 // Responsibility:   Correction of names in typed places.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction of names in typed places: commands, parameters, enumeration
@@ -26,13 +26,15 @@ use crate::tables::Tables;
 
 /// Functions of the expression language, used when the caller has no other
 /// list.
-pub const FUNCTIONS: [&str; 62] = [
+pub const FUNCTIONS: [&str; 71] = [
     "lower",
     "upper",
     "trim",
     "len",
     "abs",
     "round",
+    "int",
+    "number",
     "min",
     "max",
     "contains",
@@ -89,6 +91,13 @@ pub const FUNCTIONS: [&str; 62] = [
     "hostname",
     "elapsed",
     "env",
+    "sum",
+    "sort",
+    "reverse",
+    "at",
+    "format_time",
+    "time_parts",
+    "url_encode",
 ];
 
 /// A name correction found by [`resolve`].

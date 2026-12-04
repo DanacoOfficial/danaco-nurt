@@ -45,6 +45,8 @@ pub(crate) enum StatementKind {
         var_end: usize,
         value: Pipeline,
     },
+    /// `$name.Property = <pipeline>`: a property of a value is set.
+    AssignMember { target: Value, value: Pipeline },
 }
 
 /// Elements joined with `|`.
@@ -304,6 +306,23 @@ impl<'a> Parser<'a> {
             });
         }
         let pipeline = self.pipeline()?;
+        if self.peek_kind() == Some(&TokenKind::Assign)
+            && let [Element::Expression(target)] = pipeline.elements.as_slice()
+            && matches!(target.kind, ValueKind::Member { args: None, .. })
+        {
+            let target = target.clone();
+            self.pos += 1;
+            while self.peek_kind() == Some(&TokenKind::Newline) {
+                self.pos += 1;
+            }
+            let value = self.pipeline()?;
+            let end = value.end;
+            return Ok(Statement {
+                kind: StatementKind::AssignMember { target, value },
+                start,
+                end,
+            });
+        }
         let end = pipeline.end;
         Ok(Statement {
             kind: StatementKind::Pipeline(pipeline),
@@ -745,6 +764,20 @@ mod tests {
             StatementKind::Assign { var, value, .. } => {
                 assert_eq!(var.name, "files");
                 assert_eq!(value.elements.len(), 2);
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_property_assignment_keeps_the_member_and_the_value() {
+        let parsed = script("$p.PriorityClass = 'High'");
+        match &parsed.statements[0].kind {
+            StatementKind::AssignMember { target, value } => {
+                assert!(
+                    matches!(&target.kind, ValueKind::Member { name, args: None, .. } if name == "PriorityClass")
+                );
+                assert_eq!(value.elements.len(), 1);
             }
             other => panic!("unexpected {other:?}"),
         }

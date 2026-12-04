@@ -13,7 +13,8 @@ summary: Procesy, porty, dyski, host, środowisko, dzienniki systemowe, sygnały
 Grupa zgłasza stan komputera: uruchomione procesy, porty sieciowe,
 zamontowane woluminy, informacje o hoście, zmienne środowiskowe, konta, pliki
 otwarte przez procesy i dziennik systemowy. `sleep` należy do grupy, ponieważ
-czeka według zegara programu i niczego nie odczytuje.
+czeka według zegara programu i niczego nie odczytuje, a `watch`, ponieważ zgłasza
+zmiany systemu plików w chwili, gdy zachodzą, i niczego nie zmienia; `stdin` odczytuje standardowe wejście procesu.
 
 Polecenia działające na stanie zgłaszanym tutaj należą do innych grup:
 
@@ -30,7 +31,7 @@ uruchamiają programy i nimi sterują.
 
 ## Polecenia {#commands}
 
-Każde polecenie źródłowe nie przyjmuje wejścia i daje rekordy jednego rodzaju.
+Każde polecenie źródłowe nie przyjmuje wejścia i daje rekordy jednego rodzaju; `environment.set` i `environment.unset` zmieniają trwałe zmienne i dają `effect`.
 
 | Polecenie | Kategoria | Wejście i wyjście | Odwracalność | Strona |
 |---|---|---|---|---|
@@ -39,9 +40,13 @@ Każde polecenie źródłowe nie przyjmuje wejścia i daje rekordy jednego rodza
 | `disks` | source | brak do `disk` | read | [disks](../commands/disks.md) |
 | `host` | source | brak do `host` | read | [host](../commands/host.md) |
 | `environment` | source | brak do `environment_variable` | read | [environment](../commands/environment.md) |
+| `environment.set` | change | brak do `effect` | reversible | [environment.set](../commands/environment.set.md) |
+| `environment.unset` | change | brak do `effect` | reversible | [environment.unset](../commands/environment.unset.md) |
 | `open_files` | source | brak do `process` | read | [open_files](../commands/open_files.md) |
 | `accounts` | source | brak do `account` | read | [accounts](../commands/accounts.md) |
 | `sleep` | run | brak do brak | read | [sleep](../commands/sleep.md) |
+| `watch` | source | brak do `map` | read | [watch](../commands/watch.md) |
+| `stdin` | source | brak do `map` | read | [stdin](../commands/stdin.md) |
 | `logs` | source | brak do `log_event` | read | [logs](../commands/logs.md) |
 | `signals` | source | brak do any | read | [signals](../commands/signals.md) |
 | `limits` | source | brak do any | read | [limits](../commands/limits.md) |

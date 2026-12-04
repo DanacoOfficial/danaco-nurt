@@ -6,7 +6,7 @@
 // Responsibility:   The examples of the `list` page of the command documentation, run on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The examples of the `list` page of the command documentation, run on the
@@ -19,7 +19,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nurt_contracts::record::{Entry, EntryType};
-use nurt_contracts::stage::{ArgValue, BoundArgs, RenderHint, StageImpl, StageInput};
+use nurt_contracts::stage::{
+    ArgValue, BoundArgs, Demand, FieldDemand, RenderHint, StageFrame, StageImpl, StageInput,
+};
 use nurt_contracts::value::{Size, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::vfs::test_path;
@@ -185,6 +187,58 @@ fn example_lists_files_most_recently_modified_first() {
     assert_eq!(render, None);
     assert_eq!(relatives(&entries), ["version.go", "main.go"]);
     assert!(entries.iter().all(|entry| entry.kind == EntryType::File));
+}
+
+fn run_with(test: &TestContext, args: &BoundArgs, demand: Demand) -> Vec<Entry> {
+    let ctx = test
+        .builder()
+        .frame(StageFrame {
+            demand,
+            ..StageFrame::default()
+        })
+        .build();
+    let list_stage = stage("list");
+    let output = list_stage
+        .as_read()
+        .expect("list reads")
+        .execute(args, StageInput::none(), &ctx)
+        .expect("the listing runs");
+    StageInput::from(output)
+        .into_records()
+        .expect("list produces records")
+        .map(|item| {
+            Entry::try_from(item.expect("every record is produced"))
+                .expect("every record is an entry")
+        })
+        .collect()
+}
+
+#[test]
+fn owner_and_group_are_listed_when_a_later_stage_names_them() {
+    let test = application();
+    let args = list("/home/user/app", &[]);
+    let (plain, _) = run(&test, &args);
+    assert!(
+        plain
+            .iter()
+            .all(|entry| entry.owner.is_none() && entry.group.is_none())
+    );
+    let named = Demand {
+        fields: FieldDemand::Only(
+            ["mode", "owner", "group", "name"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+        ),
+        ..Demand::default()
+    };
+    let entries = run_with(&test, &args, named);
+    assert!(!entries.is_empty());
+    assert!(
+        entries
+            .iter()
+            .all(|entry| entry.owner.is_some() && entry.group.is_some())
+    );
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

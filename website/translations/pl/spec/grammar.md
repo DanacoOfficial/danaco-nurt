@@ -172,9 +172,13 @@ sum         = product , { ( "+" | "-" ) , product } ;
 product     = power , { ( "*" | "/" | "%" ) , power } ;
 power       = unary , [ "**" , power ] ;
 unary       = [ "-" ] , postfix ;
-postfix     = operand , { "." , IDENT } ;
+postfix     = operand , { "." , ( IDENT | TEXT ) } ;
 operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , ")" | list | map ;
 ```
+
+Pole, którego nazwa nie jest `IDENT` (zawiera myślnik albo wielką literę), zapisuje
+się jako tekst po kropce: `headers."content-type"`. Przed tekstem nie ma spacji,
+a tekst jest nazwą pola. `a-b` pozostaje odejmowaniem pól `a` i `b`.
 
 Potok w nawiasach jest wartością: w warunku lub źródle jest wykonywany i daje
 jedyne pole jedynego rekordu, jedyny rekord albo listę rekordów. Potok postaci
@@ -264,3 +268,21 @@ programów.
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
+
+## 10. Programy zapisane jako tekst {#programs-written-as-text}
+
+Parametr `line` polecenia `run` jest tekstem, który Nurt czyta jako programy, potoki i przekierowania, bez powłoki. Jego gramatyka, na znakach tekstu:
+
+```text
+line        = ws , program , { ws , "|" , ws , program } , { ws , redirect } , ws ;
+program     = word , { ws , word } ;
+redirect    = ( ">" | ">>" | "2>" | "<" ) , ws , word | "2>&1" ;
+word        = piece , { piece } ;
+piece       = char | "'" , { any - "'" } , "'"
+            | '"' , { any - '"' - "\" - "$" - "`" | "\" , ( '"' | "\" ) } , '"'
+            | "\" , any ;
+char        = any - ws - "|" - ">" - "<" - "$" - "`" - ";" - "&" - "(" - ")"
+              - "*" - "?" - "[" - "]" - "{" - "}" - "~" ;
+```
+
+`#` na początku słowa również nie jest `char`. Przekierowania opisują cały potok: `>`, `>>` i `2>` to `stdout`, `stderr` i `mode`, `2>&1` to `merge_stderr`, a `<` to `stdin_file` pierwszego programu; przekierowanie wejścia po `|` jest błędem. Wiersz jest tekstem parametru, a nie składnią języka: drzewo powierzchniowe zawiera `run` z argumentem `line: "…"`, a wykonawca zamienia go na `command` i przekierowania przed zaplanowaniem programu. Wiersz jest najkrótszą formą potoku programów; zmierzone rozmiary są w `docs/commands/run.md`.

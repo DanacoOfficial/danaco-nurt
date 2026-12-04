@@ -149,8 +149,8 @@
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
-      "reason": "eval",
-      "problem": "evaluation of text as code has no equivalent",
+      "reason": "rule",
+      "problem": "no translation rule for `eval`",
       "fix": []
     },
     {
@@ -161,8 +161,8 @@
       "rules": [],
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
-      "reason": "source",
-      "problem": "loading a script into the current shell has no equivalent; run executes a script",
+      "reason": "rule",
+      "problem": "no translation rule for `source`",
       "fix": []
     },
     {

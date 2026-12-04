@@ -113,6 +113,13 @@ fn go_profile_counts_statements_once_per_block() {
 }
 
 #[test]
+fn go_profile_blocks_on_the_same_lines_with_other_columns_are_distinct() {
+    let text = "mode: set\na.go:3.2,5.10 1 1\na.go:3.20,5.30 1 0\n";
+    let coverage = parse(text, CoverageFormat::Go, Path::new("/p")).unwrap();
+    assert!((coverage.lines_pct - 50.0).abs() < f64::EPSILON);
+}
+
+#[test]
 fn go_profile_without_mode_line_is_rejected() {
     assert!(parse("a.go:1.1,2.2 1 1\n", CoverageFormat::Go, Path::new("/p")).is_err());
 }

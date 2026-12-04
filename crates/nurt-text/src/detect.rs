@@ -6,7 +6,7 @@
 // Responsibility:   Detection of the character encoding of text and of binary content.
 // Dependencies:     encoding_rs, nurt_contracts, oem_cp
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of the character encoding of text and of binary content.
@@ -33,6 +33,13 @@
 //!    text in `windows-1252`, whose letter U+00E4 reads as U+0144 in `ibm852`.
 //! 6. Content whose decoded sample consists of more than one control
 //!    character in twenty is binary.
+//!
+//! Before the statistical detector runs, content that has at least one valid
+//! multi-byte UTF-8 sequence and also invalid bytes is UTF-8 with invalid
+//! bytes. It is reported as `utf-8`, and decoding it fails with `E_ENCODING`
+//! at the first invalid byte, so a legacy reading never mixes with the valid
+//! UTF-8 sequences. A legacy encoding is chosen only for content without any
+//! valid multi-byte UTF-8 sequence.
 //!
 //! The chosen legacy encoding is always one that [`codec`](crate::codec)
 //! decodes: `windows-1250`, `ibm852`, `iso-8859-2` or `windows-1252`.
@@ -336,7 +343,8 @@ fn detect_sample(bytes: &[u8], is_prefix: bool, options: &DetectOptions) -> Dete
             if memchr::memchr(0, sample.bytes).is_some() {
                 Detection::Binary
             } else {
-                detect_legacy(sample, &options.legacy_encodings)
+                detect_damaged_utf8(sample)
+                    .unwrap_or_else(|| detect_legacy(sample, &options.legacy_encodings))
             }
         })
 }
@@ -358,6 +366,41 @@ fn detect_utf8(sample: Sample<'_>) -> Option<Detection> {
     }
     Some(text_or_binary(
         is_textual(&text),
+        whatwg_label(UTF_8),
+        false,
+    ))
+}
+
+/// Recognises UTF-8 text that contains invalid bytes.
+///
+/// Content with at least one valid multi-byte UTF-8 sequence next to invalid
+/// bytes is UTF-8, whatever the share of the invalid bytes: a legacy encoding
+/// is chosen only for content without any valid multi-byte UTF-8 sequence, so
+/// that a change never mixes two encodings in one file. Decoding the content
+/// fails with `E_ENCODING` at the first invalid byte.
+fn detect_damaged_utf8(sample: Sample<'_>) -> Option<Detection> {
+    let mut multibyte = 0_usize;
+    let mut invalid = 0_usize;
+    let mut readable = String::new();
+    let mut chunks = sample.bytes.utf8_chunks().peekable();
+    while let Some(chunk) = chunks.next() {
+        let text = chunk.valid();
+        multibyte += text.chars().filter(|ch| !ch.is_ascii()).count();
+        readable.push_str(text);
+        let broken = chunk.invalid();
+        let cut_by_sample = sample.truncated
+            && chunks.peek().is_none()
+            && broken.len() <= UTF8_MAX_SEQUENCE_TAIL
+            && broken.first().is_some_and(|byte| *byte >= 0xc2);
+        if !broken.is_empty() && !cut_by_sample {
+            invalid += 1;
+        }
+    }
+    if multibyte == 0 || invalid == 0 {
+        return None;
+    }
+    Some(text_or_binary(
+        is_textual(&readable),
         whatwg_label(UTF_8),
         false,
     ))
@@ -736,6 +779,36 @@ mod tests {
     #[test]
     fn invalid_utf8_inside_sample_is_not_utf8() {
         assert_eq!(label(b"pi\xb3ka no\xbfna"), Some("windows-1250".to_owned()));
+    }
+
+    /// Polish text in UTF-8 with the invalid bytes `ff fe` in the middle.
+    const DAMAGED_UTF8: &[u8] = b"Za\xc5\xbc\xc3\xb3\xc5\x82\xc4\x87 g\xc4\x99\xc5\x9bl\xc4\x85 \xff\xfe \xc5\xbc\xc3\xb3\xc5\x82w koniec\n";
+
+    #[test]
+    fn utf8_with_invalid_bytes_is_not_a_legacy_encoding() {
+        assert_eq!(label(DAMAGED_UTF8), Some("utf-8".to_owned()));
+        let mut text = DAMAGED_UTF8.to_vec();
+        text.extend_from_slice(b"pi\xc5\x82ka \xb3\xb9ka\n");
+        assert_eq!(label(&text), Some("utf-8".to_owned()));
+    }
+
+    #[test]
+    fn invalid_bytes_cut_by_the_end_of_a_prefix_do_not_count() {
+        let cut = &"\u{142}\u{f3}d\u{17a}".as_bytes()[..5];
+        assert_eq!(
+            detect_prefix(cut, &DetectOptions::default())
+                .encoding()
+                .map(|encoding| encoding.label.as_str()),
+            Some("utf-8")
+        );
+    }
+
+    #[test]
+    fn content_without_valid_multibyte_utf8_stays_a_legacy_encoding() {
+        assert_eq!(
+            label(b"Zielona \xb3\xb9ka i \xbf\xf3\xb3ty \x9cwierszcz\nkoniec\n"),
+            Some("windows-1250".to_owned())
+        );
     }
 
     #[test]

@@ -33,6 +33,15 @@ fs_after = "unchanged"
 expect = { report = { status = "ok", kind = "query", records = { matched = 1 } } }
 
 [[case]]
+id = "exec/documents/query/path-first"
+kind = "exec"
+summary = "query also takes the path first and the jq filter second, like the other commands."
+fs_before = { entries = [{ path = "p.json", type = "file", content_utf8 = "{\"name\": \"app\", \"deps\": [\"a\", \"b\"]}\n" }] }
+program = 'query "./p.json" ".deps | length"'
+fs_after = "unchanged"
+expect = { report = { status = "ok", kind = "query", records = { matched = 1 } } }
+
+[[case]]
 id = "exec/documents/query/invalid-filter"
 kind = "exec"
 summary = "query with a filter that does not compile fails with E_QUERY."
@@ -681,6 +690,15 @@ fs_before = { entries = [] }
 program = "sleep 50ms"
 fs_after = "unchanged"
 expect = { report = { status = "ok", kind = "sleep" } }
+
+[[case]]
+id = "exec/system/watch/quiet"
+kind = "exec"
+summary = "watch of an empty directory reports nothing before its duration ends."
+fs_before = { entries = [] }
+program = 'watch "${base}" duration: 200ms |> assert count: 0'
+fs_after = "unchanged"
+expect = { report = { status = "ok" } }
 
 [[case]]
 id = "exec/system/sleep/timeout"

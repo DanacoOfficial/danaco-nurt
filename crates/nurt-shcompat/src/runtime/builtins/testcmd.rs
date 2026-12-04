@@ -1,0 +1,234 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-shcompat::runtime::builtins::testcmd
+// Responsibility:   The builtins `test` and `[`.
+// Dependencies:     set, shell, testexpr
+// Author:           Danaco Official
+// Version:          0.1.6, 2026-12-03
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! The builtins `test` and `[`.
+
+use super::set::option_enabled;
+use crate::flow::Flow;
+use crate::runtime::shell::Shell;
+use crate::runtime::testexpr::{compare_numbers, file_compare, file_test, parse_integer};
+
+const UNARY_OPERATORS: [&str; 26] = [
+    "-a", "-b", "-c", "-d", "-e", "-f", "-g", "-h", "-k", "-p", "-r", "-s", "-t", "-u", "-w", "-x",
+    "-G", "-L", "-N", "-O", "-S", "-z", "-n", "-o", "-v", "-R",
+];
+
+const BINARY_OPERATORS: [&str; 14] = [
+    "=", "==", "!=", "<", ">", "-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-nt", "-ot", "-ef",
+];
+
+type TestResult = Result<bool, String>;
+
+struct Evaluator<'a> {
+    shell: &'a mut Shell,
+    tokens: &'a [String],
+    pos: usize,
+}
+
+impl Evaluator<'_> {
+    fn remaining(&self) -> usize {
+        self.tokens.len() - self.pos
+    }
+
+    fn peek(&self, offset: usize) -> Option<&str> {
+        self.tokens.get(self.pos + offset).map(String::as_str)
+    }
+
+    fn is_binary(&self, offset: usize) -> bool {
+        self.peek(offset)
+            .is_some_and(|token| BINARY_OPERATORS.contains(&token))
+    }
+
+    fn or(&mut self) -> TestResult {
+        let mut value = self.and()?;
+        while self.peek(0) == Some("-o") {
+            self.pos += 1;
+            let right = self.and()?;
+            value = value || right;
+        }
+        Ok(value)
+    }
+
+    fn and(&mut self) -> TestResult {
+        let mut value = self.not()?;
+        while self.peek(0) == Some("-a") {
+            self.pos += 1;
+            let right = self.not()?;
+            value = value && right;
+        }
+        Ok(value)
+    }
+
+    fn not(&mut self) -> TestResult {
+        if self.peek(0) == Some("!") && self.remaining() > 1 {
+            self.pos += 1;
+            return Ok(!self.not()?);
+        }
+        self.primary()
+    }
+
+    fn primary(&mut self) -> TestResult {
+        let Some(token) = self.peek(0).map(str::to_owned) else {
+            return Err("argument expected".to_owned());
+        };
+        if token == "(" && self.remaining() >= 3 {
+            self.pos += 1;
+            let value = self.or()?;
+            if self.peek(0) != Some(")") {
+                return Err("`)' expected".to_owned());
+            }
+            self.pos += 1;
+            return Ok(value);
+        }
+        if self.remaining() >= 3 && self.is_binary(1) {
+            let operator = self.tokens[self.pos + 1].clone();
+            let right = self.tokens[self.pos + 2].clone();
+            self.pos += 3;
+            return self.binary(&token, &operator, &right);
+        }
+        if UNARY_OPERATORS.contains(&token.as_str()) && self.remaining() >= 2 {
+            let argument = self.tokens[self.pos + 1].clone();
+            self.pos += 2;
+            return self.unary(&token, &argument);
+        }
+        self.pos += 1;
+        Ok(!token.is_empty())
+    }
+
+    fn unary(&mut self, operator: &str, argument: &str) -> TestResult {
+        Ok(match operator {
+            "-z" => argument.is_empty(),
+            "-n" => !argument.is_empty(),
+            "-v" => self.shell.variable_is_set(argument),
+            "-o" => option_enabled(self.shell, argument) == Some(true),
+            "-R" => self
+                .shell
+                .state
+                .vars
+                .snapshot(argument)
+                .is_some_and(|variable| variable.nameref && variable.value.is_some()),
+            other => file_test(other, argument)
+                .ok_or_else(|| format!("{other}: unary operator expected"))?,
+        })
+    }
+
+    fn binary(&mut self, left: &str, operator: &str, right: &str) -> TestResult {
+        Ok(match operator {
+            "=" | "==" => left == right,
+            "!=" => left != right,
+            "<" => left < right,
+            ">" => left > right,
+            "-nt" | "-ot" | "-ef" => file_compare(operator, left, right).unwrap_or(false),
+            _ => {
+                let a = parse_integer(left)
+                    .ok_or_else(|| format!("{left}: integer expression expected"))?;
+                let b = parse_integer(right)
+                    .ok_or_else(|| format!("{right}: integer expression expected"))?;
+                compare_numbers(operator, a, b)
+                    .ok_or_else(|| format!("{operator}: binary operator expected"))?
+            }
+        })
+    }
+}
+
+/// Evaluates the arguments of `test`; the result is the status.
+fn evaluate(shell: &mut Shell, name: &str, tokens: &[String]) -> i32 {
+    if tokens.is_empty() {
+        return 1;
+    }
+    let mut evaluator = Evaluator {
+        shell,
+        tokens,
+        pos: 0,
+    };
+    let outcome = match tokens {
+        [single] => Ok(!single.is_empty()),
+        _ => evaluator.or().and_then(|value| {
+            if evaluator.pos < tokens.len() {
+                Err("too many arguments".to_owned())
+            } else {
+                Ok(value)
+            }
+        }),
+    };
+    match outcome {
+        Ok(true) => 0,
+        Ok(false) => 1,
+        Err(message) => {
+            evaluator.shell.builtin_error(name, &message);
+            2
+        }
+    }
+}
+
+/// The builtin `test`.
+pub(crate) fn test(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
+    Ok(evaluate(shell, name, args))
+}
+
+/// The builtin `[`.
+pub(crate) fn bracket(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
+    match args.last() {
+        Some(last) if last == "]" => Ok(evaluate(shell, name, &args[..args.len() - 1])),
+        _ => {
+            shell.builtin_error(name, "missing `]'");
+            Ok(2)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::dialect::Dialect;
+    use crate::runtime::shell::Shell;
+
+    fn status(args: &[&str]) -> i32 {
+        let mut shell = Shell::new(Dialect::Bash, "test", Some(Vec::new()));
+        let tokens: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+        super::evaluate(&mut shell, "test", &tokens)
+    }
+
+    #[test]
+    fn evaluates_strings_and_integers() {
+        assert_eq!(status(&[]), 1);
+        assert_eq!(status(&["x"]), 0);
+        assert_eq!(status(&[""]), 1);
+        assert_eq!(status(&["-n", "x"]), 0);
+        assert_eq!(status(&["-z", "x"]), 1);
+        assert_eq!(status(&["a", "=", "a"]), 0);
+        assert_eq!(status(&["a", "!=", "a"]), 1);
+        assert_eq!(status(&["3", "-lt", "10"]), 0);
+        assert_eq!(status(&["3", "-gt", "10"]), 1);
+        assert_eq!(status(&["abc", "<", "abd"]), 0);
+    }
+
+    #[test]
+    fn evaluates_logic_and_grouping() {
+        assert_eq!(status(&["!", "x"]), 1);
+        assert_eq!(status(&["!", "-z", "x"]), 0);
+        assert_eq!(status(&["a", "=", "a", "-a", "b", "=", "b"]), 0);
+        assert_eq!(status(&["a", "=", "b", "-o", "b", "=", "b"]), 0);
+        assert_eq!(status(&["(", "a", "=", "b", ")", "-o", "x"]), 0);
+        assert_eq!(status(&["-n"]), 0);
+        assert_eq!(status(&["!"]), 0);
+    }
+
+    #[test]
+    fn reports_errors_with_status_two() {
+        assert_eq!(status(&["abc", "-eq", "1"]), 2);
+        assert_eq!(status(&["a", "b"]), 2);
+        assert_eq!(status(&["-f", "/nonexistent/x"]), 1);
+    }
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

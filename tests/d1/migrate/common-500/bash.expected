@@ -1,4 +1,4 @@
-translated without error: 224 of 250
+translated without error: 228 of 250
 translated	rm /tmp/build.log	remove "/tmp/build.log" on_missing: error
 translated	rm -f /var/tmp/app.pid	remove "/var/tmp/app.pid"
 translated	rm -rf /srv/app/build	remove "/srv/app/build"
@@ -62,7 +62,7 @@ translated	head -n 20 /srv/app/data.csv	read "/srv/app/data.csv" lines: ..20
 translated	head -5 /etc/passwd	read "/etc/passwd" lines: ..5
 translated	tail /var/log/syslog	read "/var/log/syslog" last: 10
 translated	tail -n 100 /var/log/nginx/access.log	read "/var/log/nginx/access.log" last: 100
-failed	tail -f /var/log/app.log	E_UNCORRECTABLE: flag `-f` of `tail` has no equivalent; parameters of `read`: path, lines, last, around, context, symbol, section, cell, targets, key, depth, view, pages, mode, encoding, decompress, unchanged_since, since, known, line_numbers, max_line (flag_without_equivalent)
+failed	tail -f /var/log/app.log	E_UNCORRECTABLE: Nurt 0.1.6 has no command that follows a file: `read` returns the lines present now; run the program as a job with `run ["tail", "-f", "<absolute path>"] background: true` and read it with `jobs` (tail_follow)
 translated	tail -n 50 /srv/app/logs/error.log	read "/srv/app/logs/error.log" last: 50
 translated	head -n 1 /srv/app/data.csv	read "/srv/app/data.csv" lines: ..1
 failed	tail -n +2 /srv/app/data.csv	E_UNCORRECTABLE: `+2` is not a non-negative integer (invalid_number)
@@ -73,16 +73,16 @@ failed	wc -w /home/dev/essay.txt	E_UNCORRECTABLE: flag `-w` of `wc` has no equiv
 translated	wc -c /srv/app/blob.bin	info "/srv/app/blob.bin" |> select size
 translated	cat /var/log/syslog | wc -l	lines "/var/log/syslog" |> count
 translated	ls /srv/app	list "/srv/app" hidden: false
-translated	ls -l /srv/app	list "/srv/app" hidden: false
-translated	ls -la /home/dev	list "/home/dev"
-translated	ls -lh /var/log	list "/var/log" hidden: false
+translated	ls -l /srv/app	list "/srv/app" hidden: false |> select [mode, owner, group, size, modified, name]
+translated	ls -la /home/dev	list "/home/dev" |> select [mode, owner, group, size, modified, name]
+translated	ls -lh /var/log	list "/var/log" hidden: false |> select [mode, owner, group, size, modified, name]
 translated	ls -a /etc	list "/etc"
-translated	ls -lt /srv/app/logs	list "/srv/app/logs" sort: modified order: desc hidden: false
+translated	ls -lt /srv/app/logs	list "/srv/app/logs" sort: modified order: desc hidden: false |> select [mode, owner, group, size, modified, name]
 translated	ls -R /srv/app/src	find "/srv/app/src" type: any hidden: false
 translated	ls /srv/app/*.log	find "/srv/app" glob: "*.log" depth: 1 hidden: false
-translated	ls -lS /data/export	list "/data/export" sort: size order: desc hidden: false
-translated	ls -ltr /var/log	list "/var/log" sort: modified order: asc hidden: false
-translated	ls -alh /tmp	list "/tmp"
+translated	ls -lS /data/export	list "/data/export" sort: size order: desc hidden: false |> select [mode, owner, group, size, modified, name]
+translated	ls -ltr /var/log	list "/var/log" sort: modified order: asc hidden: false |> select [mode, owner, group, size, modified, name]
+translated	ls -alh /tmp	list "/tmp" |> select [mode, owner, group, size, modified, name]
 translated	ls /etc/nginx/sites-enabled	list "/etc/nginx/sites-enabled" hidden: false
 translated	find /srv/app -name "*.log"	find "/srv/app" glob: "**/*.log" type: any
 translated	find /srv/app -name '*.go'	find "/srv/app" glob: "**/*.go" type: any
@@ -149,7 +149,7 @@ translated	test -e /tmp/lock	info "/tmp/lock" |> assert all: exists
 translated	mkdir -p /srv/out && cp /srv/a.txt /srv/out/	steps {     create "/srv/out" type: directory     copy "/srv/a.txt" into: "/srv/out" preserve: false }
 translated	rm -rf /srv/app/build && mkdir /srv/app/build	steps {     remove "/srv/app/build"     create "/srv/app/build" type: directory parents: false }
 translated	cp /etc/hosts /tmp/hosts && chmod 644 /tmp/hosts	steps {     copy "/etc/hosts" to: "/tmp/hosts" preserve: false     attributes "/tmp/hosts" mode: "644" }
-failed	ls /srv/app/out || echo "missing"	E_UNCORRECTABLE: `||` has no translation: a program has no alternative branch; check the condition with `assert` and run the alternative as a separate step (alternative_branch)
+translated	ls /srv/app/out || echo "missing"	list "/srv/app/out" hidden: false || evaluate "missing"
 failed	echo $USER	E_UNCORRECTABLE: `$USER` is not substituted; the account is the field `user` of `host` (host_variable)
 failed	ls $HOME	E_UNCORRECTABLE: `$HOME` is not substituted; the home directory is the field `home` of `host` (host_variable)
 translated	FILES=$(find /srv/app -name "*.go")	let files = find "/srv/app" glob: "**/*.go" type: any
@@ -179,7 +179,7 @@ translated	unzip -l /tmp/file.zip	archive.list "/tmp/file.zip"
 translated	ps aux	processes
 translated	ps -ef	processes
 translated	df -h	disks
-failed	df -h /srv	E_UNCORRECTABLE: too many operands of `df` for one translation (too_many_operands)
+translated	df -h /srv	disks "/srv"
 translated	uname -a	host
 translated	whoami	host
 translated	hostname	host
@@ -199,12 +199,12 @@ translated	diff /srv/app/a.txt /srv/app/b.txt	diff "/srv/app/a.txt" "/srv/app/b.
 translated	diff -u /etc/app/old.conf /etc/app/new.conf	diff "/etc/app/old.conf" "/etc/app/new.conf"
 translated	sort /srv/app/names.txt	lines "/srv/app/names.txt" |> sort text
 translated	sort -u /srv/app/emails.txt	lines "/srv/app/emails.txt" |> sort text |> distinct text
-failed	sort -n /srv/app/numbers.txt	E_UNCORRECTABLE: flag `-n` of `sort` has no equivalent; parameters of `sort`: by, order (flag_without_equivalent)
+failed	sort -n /srv/app/numbers.txt	E_UNCORRECTABLE: `sort -n` with these flags has no translation (no_translation)
 translated	sort -r /srv/app/names.txt	lines "/srv/app/names.txt" |> sort text order: desc
 translated	uniq /srv/app/sorted.txt	lines "/srv/app/sorted.txt" |> distinct text
 translated	uniq -c /srv/app/sorted.txt	lines "/srv/app/sorted.txt" |> group by: text
 translated	du -sh /srv/app	find "/srv/app" |> summarize size
-failed	du -h /var/log	E_UNCORRECTABLE: `du` with these flags has no translation (no_translation)
+translated	du -h /var/log	list "/var/log" depth: 1 type: directory view: sizes
 translated	stat /etc/hosts	info "/etc/hosts"
 translated	file /usr/bin/ls	info "/usr/bin/ls" details: [text]
 translated	sha256sum /tmp/release.tar.gz	hash "/tmp/release.tar.gz"
@@ -231,7 +231,7 @@ translated	git -C /srv/app stash	git.stash "/srv/app" action: push
 translated	git -C /srv/app reset --hard HEAD	git.reset "/srv/app" revision: "HEAD" mode: hard
 translated	git -C /srv/app tag v1.4.2	git.tag "/srv/app" name: "v1.4.2"
 translated	git clone https://github.com/example/app.git /srv/app	git.clone "https://github.com/example/app.git" "/srv/app"
-failed	git status	E_UNCORRECTABLE: the repository is not given; write `git -C <absolute path>` or `cd <absolute path> &&` before it (repository_directory)
+failed	git status	E_UNCORRECTABLE: the repository is not given; write `git -C <absolute path>`, or give the path of the repository to the git command (repository_directory)
 translated	systemctl restart nginx	services name: "nginx" |> restart
 translated	systemctl status nginx	services name: "nginx"
 translated	systemctl start docker	services name: "docker" |> start
@@ -246,6 +246,6 @@ translated	sleep 5	sleep 5s
 failed	date +%Y-%m-%d	E_UNCORRECTABLE: too many operands of `date` for one translation (too_many_operands)
 translated	find /srv/app -name "*.tmp" | xargs rm	find "/srv/app" glob: "**/*.tmp" type: any |> remove on_missing: error
 translated	echo "x" | tee /tmp/x.txt	write "/tmp/x.txt" "x\n" mode: overwrite
-failed	nohup /srv/app/bin/server &	E_UNCORRECTABLE: the working directory of the program is not given; write `cd <absolute path> &&` before it or use one of the fixes (working_directory)
+failed	nohup /srv/app/bin/server &	E_UNCORRECTABLE: the working directory of the program is not given; give `cwd: "<absolute path>"` to `run` or use one of the fixes (working_directory)
 translated	timeout 10 curl https://example.com	http.request "https://example.com" follow_redirects: false timeout: 10s
 translated	for f in /srv/app/*.log; do gzip "$f"; done	each (find "/srv/app" glob: "*.log" depth: 1 hidden: false) as f {     compress @f.path keep: false }

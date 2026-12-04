@@ -6,7 +6,7 @@
 // Responsibility:   File system interface.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system interface.
@@ -490,6 +490,119 @@ impl Etag {
             && self.modified_ns == other.modified_ns
             && self.file_id == other.file_id
             && hashes_agree
+    }
+
+    /// Text form of the tag, as records carry it:
+    /// `<size>-<modified>-<volume>-<id low>-<id high>` in lower-case
+    /// hexadecimal, with the modification time as its 64-bit two's
+    /// complement, followed by `-sha256:<hex>` when the tag holds a hash.
+    #[must_use]
+    pub fn to_text(&self) -> String {
+        let modified = u64::from_ne_bytes(self.modified_ns.to_ne_bytes());
+        let mut text = format!(
+            "{:x}-{modified:x}-{:x}-{:x}-{:x}",
+            self.size, self.file_id.volume, self.file_id.low, self.file_id.high
+        );
+        if let Some(hash) = &self.hash {
+            text.push('-');
+            text.push_str(&hash.to_string());
+        }
+        text
+    }
+
+    /// Parses the text form of [`Etag::to_text`]; `None` when `text` is not a
+    /// tag in that form.
+    #[must_use]
+    pub fn parse_text(text: &str) -> Option<Etag> {
+        let mut parts = text.split('-');
+        let mut numbers = [0_u64; 5];
+        for slot in &mut numbers {
+            let part = parts.next().filter(|part| {
+                !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })?;
+            *slot = u64::from_str_radix(part, 16).ok()?;
+        }
+        let hash = match parts.next() {
+            Some(part) => Some(ContentHash::parse(part).ok()?),
+            None => None,
+        };
+        if parts.next().is_some() {
+            return None;
+        }
+        let [size, modified, volume, low, high] = numbers;
+        Some(Etag {
+            size,
+            modified_ns: i64::from_ne_bytes(modified.to_ne_bytes()),
+            file_id: FileId { volume, low, high },
+            hash,
+        })
+    }
+}
+
+/// State a caller expects of a file, as `if_match` states it: a full tag in
+/// the text form of [`Etag::to_text`], or the content hash alone
+/// (`sha256:<hex>`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum EtagExpectation {
+    /// Tag of size, modification time and identity, optionally with a hash.
+    Tag(Etag),
+    /// Content hash only.
+    Hash(ContentHash),
+}
+
+impl EtagExpectation {
+    /// Parses either form; `None` when `text` is neither.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        match ContentHash::parse(text) {
+            Ok(hash) => Some(Self::Hash(hash)),
+            Err(_) => Etag::parse_text(text).map(Self::Tag),
+        }
+    }
+
+    /// Content hash the expectation holds, when it holds one.
+    #[must_use]
+    pub fn hash(&self) -> Option<ContentHash> {
+        match self {
+            Self::Tag(tag) => tag.hash,
+            Self::Hash(hash) => Some(*hash),
+        }
+    }
+
+    /// Whether `actual` denotes the expected state. A hash-only expectation
+    /// needs the hash in `actual`.
+    #[must_use]
+    pub fn matches(&self, actual: &Etag) -> bool {
+        match self {
+            Self::Tag(tag) => tag.matches(actual),
+            Self::Hash(hash) => actual.hash.as_ref() == Some(hash),
+        }
+    }
+
+    /// Text of the expectation in the form it was given.
+    #[must_use]
+    pub fn to_text(&self) -> String {
+        match self {
+            Self::Tag(tag) => tag.to_text(),
+            Self::Hash(hash) => hash.to_string(),
+        }
+    }
+
+    /// Text of `actual` in the form of this expectation, so that it can be
+    /// given back as the new `if_match`: the hash alone for a hash-only
+    /// expectation whose actual hash is known, the tag without a hash for a
+    /// tag given without one (the form of `info`), the full tag otherwise.
+    #[must_use]
+    pub fn render_actual(&self, actual: &Etag) -> String {
+        match (self, &actual.hash) {
+            (Self::Hash(_), Some(hash)) => hash.to_string(),
+            (Self::Tag(tag), _) if tag.hash.is_none() => Etag {
+                hash: None,
+                ..actual.clone()
+            }
+            .to_text(),
+            _ => actual.to_text(),
+        }
     }
 }
 

@@ -204,7 +204,13 @@ fn exec_words(
     };
     let command: Vec<Located<Word>> = words[start..end].to_vec();
     let placeholders = command.iter().filter(|word| word.value.raw == "{}").count();
-    if placeholders != 1 || command.first().is_none_or(|word| word.value.raw == "{}") {
+    // The entries are delivered after the words of the command, so `{}` has
+    // to be its last word; anywhere else the arguments would change order.
+    let placeholder_last = command.last().is_some_and(|word| word.value.raw == "{}");
+    if placeholders != 1
+        || !placeholder_last
+        || command.first().is_none_or(|word| word.value.raw == "{}")
+    {
         return Err(session.error(
             ErrorCode::Uncorrectable,
             "unsupported_find_predicate",

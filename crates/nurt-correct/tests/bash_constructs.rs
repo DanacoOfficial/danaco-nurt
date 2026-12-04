@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the translation of every row of section 11 of the language brief from the bash form.
 // Dependencies:     nurt-correct, nurt-syntax, nurt-contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of the bash forms of the language 1.1 and of the
@@ -103,6 +103,24 @@ fn conditions_translate() {
         (
             "case \"$1\" in\n  rel-*) mkdir -p /srv/rel;;\nesac",
             "params {\n    arg1: text\n}\nwhen @arg1 ~ /^rel-.*$/ {\n    create \"/srv/rel\" type: directory\n}",
+        ),
+    ]);
+}
+
+#[test]
+fn shell_variables_of_a_run_are_read_in_conditions() {
+    check(&[
+        (
+            "if [ $? -ne 0 ]; then rm /srv/a; fi",
+            "when exit_code != 0 {\n    remove \"/srv/a\" on_missing: error\n}",
+        ),
+        (
+            "if [ \"$?\" -eq 0 ]; then rm /srv/a; fi",
+            "when exit_code == 0 {\n    remove \"/srv/a\" on_missing: error\n}",
+        ),
+        (
+            "if [ $SECONDS -gt 60 ]; then rm /srv/a; fi",
+            "when to_int(elapsed() / 1s) > 60 {\n    remove \"/srv/a\" on_missing: error\n}",
         ),
     ]);
 }
@@ -403,6 +421,48 @@ fn sql_translate() {
         "sqlite3 /srv/app.db \"DELETE FROM t\"",
         "sql \"/srv/app.db\" \"DELETE FROM t\"",
     )]);
+}
+
+#[test]
+fn counting_the_matches_of_grep_o_with_sort_and_uniq_translates() {
+    check(&[
+        (
+            "grep -o 'ab.' /srv/words.txt",
+            "search /ab./ \"/srv/words.txt\" only_matching: true",
+        ),
+        (
+            "grep -o 'ab.' /srv/words.txt | sort | uniq -c",
+            "search /ab./ \"/srv/words.txt\" only_matching: true\n|> sort text\n|> group by: text",
+        ),
+        (
+            "grep -o 'ab.' /srv/words.txt | sort | uniq -c | sort -rn",
+            "search /ab./ \"/srv/words.txt\" only_matching: true\n|> sort text\n|> group by: text\n|> sort count order: desc",
+        ),
+        (
+            "grep -o 'ab.' /srv/words.txt | sort | uniq -c | sort -nr | head -5",
+            "search /ab./ \"/srv/words.txt\" only_matching: true\n|> sort text\n|> group by: text\n|> sort count order: desc\n|> first 5",
+        ),
+        (
+            "grep -o 'ab.' /srv/words.txt | sort | uniq -c | sort -n | head -n 3",
+            "search /ab./ \"/srv/words.txt\" only_matching: true\n|> sort text\n|> group by: text\n|> sort count\n|> first 3",
+        ),
+    ]);
+}
+
+#[test]
+fn a_command_condition_binds_its_exit_code_inside_steps() {
+    let context = SCRIPT;
+    assert_eq!(
+        translated(
+            "if sudo nft add table inet filter; then rm /srv/a; fi",
+            &context
+        ),
+        "steps {\n    let r1 = run [\"nft\", \"add\", \"table\", \"inet\", \"filter\"] cwd: \"/\" privilege: elevated\n    when @r1.exit_code == 0 {\n        remove \"/srv/a\" on_missing: error\n    }\n}"
+    );
+    assert_eq!(
+        translated("sudo nft add table inet filter || rm /srv/a", &context),
+        "steps {\n    let r1 = run [\"nft\", \"add\", \"table\", \"inet\", \"filter\"] cwd: \"/\" privilege: elevated\n    when not @r1.exit_code == 0 {\n        remove \"/srv/a\" on_missing: error\n    }\n}"
+    );
 }
 
 #[test]

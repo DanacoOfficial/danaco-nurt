@@ -6,7 +6,7 @@
 // Responsibility:   Translation of a command by its table entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of a command by its table entry: flags are mapped to
@@ -119,6 +119,7 @@ pub(crate) fn generic(
     input: Option<&str>,
 ) -> Result<Variants, Error> {
     let parsed = parse_options(session, entry, words)?;
+    super::protect::refuse(entry, &parsed)?;
     if input.is_none() {
         check_count(session, entry, simple, &parsed)?;
     }
@@ -710,6 +711,20 @@ fn unknown_flag(
         .cloned()
         .unwrap_or_default();
     let list = params.join(", ");
+    let follows = entry.words.len() == 1
+        && entry.words[0] == "tail"
+        && (text == "--follow"
+            || text.starts_with("--follow=")
+            || text == "-F"
+            || (text.len() > 1
+                && text.starts_with('-')
+                && !text.starts_with("--")
+                && text[1..].contains('f')));
+    if follows {
+        return session
+            .error(ErrorCode::Uncorrectable, "tail_follow", word.span, &[])
+            .with_help("help run");
+    }
     session
         .error(
             ErrorCode::Uncorrectable,

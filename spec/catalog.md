@@ -273,7 +273,9 @@ than 16 levels), each with the byte offset of the problem.
 
 The kind `effect` is the effect report of a changing or running stage seen as
 a record; the stages after an effect (`assert`, `filter`, `select`, `first`,
-`last`, `skip`, `count`, `sort`, `verify`) consume it.
+`last`, `skip`, `count`, `sort`, `group`, `verify`) consume it. The kind `exec`
+is also the input of `lines`, which reads the file of the standard output of a
+finished run, and so `lines`, `parse` and `split` follow `run`.
 
 ## 5. Forms of polymorphic commands
 

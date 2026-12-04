@@ -21,7 +21,7 @@
       ],
       "assumptions": [],
       "fix": [],
-      "output": "list \"/srv/app\""
+      "output": "list \"/srv/app\"\n|> select [mode, owner, group, size, modified, name]"
     },
     {
       "line": 6,

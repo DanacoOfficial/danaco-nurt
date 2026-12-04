@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents query. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # query
@@ -30,7 +30,13 @@ query <expression> path: <path>
 record per result. Filters are compiled and run in-process; the `jq` program
 is not needed.
 
-In the source form the document is the file `path`. In the stage form every
+In the source form the document is the file `path`. The source form also takes
+the path first and the filter second, as the other commands do:
+`query "/home/user/app/package.json" ".dependencies | keys[]"`. Two texts are
+read this way when the first is written like a path (it starts with `/`, `~/`,
+`./`, `../` or a drive letter, or holds a separator and nothing a filter
+holds) and the second is not; every other pair keeps the filter first. In the
+stage form every
 input record supplies the value given to the filter:
 
 | Input | Value given to the filter |

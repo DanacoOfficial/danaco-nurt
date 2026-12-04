@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents remove. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remove
@@ -145,7 +145,7 @@ lines "/home/user/notes.txt" 2..3 |> remove
 | `E_MISSING_PARAM` | the source form has no path | give `path` |
 | `E_NOT_FOUND` | a path does not exist with `on_missing: error` | check the path or use `on_missing: skip` |
 | `E_STALE` | an entry or file changed since it was read, or a line or match is no longer where the record says | read or search the file again |
-| `E_INVALID_VALUE` | a file is removed and edited in the same call, or a path has `..` after a symbolic link | remove the file or its lines, not both, or write the path without `..` |
+| `E_INVALID_VALUE` | a file is removed and edited in the same call, a path has `..` after a symbolic link, or a target is a protected path (a root, a home directory, a system directory, the journal or a mount point; see [Protected paths](../site/effect-report.md#protected-paths)) | remove the file or its lines, not both, or write the path without `..`; a protected path is refused with `approve` and with `privilege: elevated` as well, so name a path below it |
 | `E_TYPE` | a record of a kind `remove` does not accept, or a `line` or `match` record without its number fields | pass records of `list`, `find`, `lines`, `read` or `search` |
 | `E_IN_USE` | Windows: an entry is open in another process; the error lists the processes | close the entry there |
 | `E_PATH_RELATIVE` | a relative path without a base directory | give an absolute path or set `base` |

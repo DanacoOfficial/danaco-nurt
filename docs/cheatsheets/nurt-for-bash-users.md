@@ -9,7 +9,7 @@ title: Nurt for bash users
 <!-- Responsibility:   Documents Nurt for bash users. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Nurt for bash users
 
@@ -23,6 +23,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 |---|---|---|---|
 | B01 | `rm -rf /home/user/app/build` | `remove "/home/user/app/build"` | corrected automatically: recursion is implicit and a missing path is skipped |
 | B01 | `rm -f /home/user/app/{a,b}.tmp` | `remove "/home/user/app/a.tmp" "/home/user/app/b.tmp"` | corrected automatically: a brace expansion is expanded as the shell does; `for i in {1..10}` is `each 1..10 as i { … }` |
+| B01b | `rm -- /home/user/app/a.txt` | `remove "/home/user/app/a.txt" on_missing: error` | corrected automatically: `--` ends the options in `rm`, `cp`, `mv`, `mkdir`, `touch` and `cat`; the words after it are paths |
 | B02 | `rm /home/user/app/build/*.tmp` | `find "/home/user/app/build" glob: "*.tmp" depth: 1 hidden: false \|> remove on_missing: error` | corrected automatically: the glob is expanded as bash would, without recursion |
 | B03 | `mv /home/user/a.txt /home/user/archive` | `move "/home/user/a.txt" to: "/home/user/archive"` | corrected automatically |
 | B04 | `cp -r /home/user/app /home/user/backup` | `copy "/home/user/app" to: "/home/user/backup" preserve: false` | corrected automatically |
@@ -30,7 +31,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B06 | `touch /home/user/app/a.txt` | `create "/home/user/app/a.txt" type: file on_exists: touch` | corrected automatically |
 | B07 | `chmod -R 755 /home/user/app/bin` | `attributes "/home/user/app/bin" mode: "755" recursive: true` | corrected automatically |
 | B09 | `ln -s /home/user/app/src /home/user/link` | `create "/home/user/link" type: link target: "/home/user/app/src"` | corrected automatically |
-| B13 | `ls -la /home/user/app` | `list "/home/user/app"` | corrected automatically |
+| B13 | `ls -la /home/user/app` | `list "/home/user/app" \|> select [mode, owner, group, size, modified, name]` | corrected automatically |
 | B14 | `find /home/user/app -name '*.go' -type f` | `find "/home/user/app" glob: "**/*.go" type: file` | corrected automatically |
 | B37 | `stat /home/user/app/a.txt` | `info "/home/user/app/a.txt"` | corrected automatically |
 
@@ -46,6 +47,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B17 | `sed -n '10,20p' /home/user/app/a.go` | `read "/home/user/app/a.go" lines: 10..20` | corrected automatically |
 | B37b | `sha256sum /home/user/app/a.tar.gz` | `hash "/home/user/app/a.tar.gz"` | corrected automatically |
 | B37c | `diff /home/user/a.txt /home/user/b.txt` | `diff "/home/user/a.txt" "/home/user/b.txt"` | corrected automatically |
+| B37d | `du -h /home/user/app` | `list "/home/user/app" depth: 1 type: directory view: sizes` | corrected automatically: the subdirectories of the first level with their totals |
 
 ## Writing text
 
@@ -66,6 +68,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 |---|---|---|---|
 | B35a | `ps aux` | `processes` | corrected automatically |
 | B35b | `df -h` | `disks` | corrected automatically |
+| B35f | `df -h /home/user` | `disks "/home/user"` | corrected automatically |
 | B35c | `ss -ltnp` | `ports protocol: tcp` | corrected automatically |
 | B35d | `printenv` | `environment` | corrected automatically |
 | B35e | `which git` | `program.find "git"` | corrected automatically |
@@ -85,7 +88,9 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 |---|---|---|---|
 | B29 | `npm run build &` | `run ["npm", "run", "build"] cwd: "/home/user/app" background: true` | error without fix: `&` is not part of the language; write the program with background: true and the directory as cwd |
 | B30 | `timeout 60 make test` | `run ["make", "test"] cwd: "/home/user/app" timeout: 60s` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
+| B30b | `nohup make test` | `run ["make", "test"] cwd: "/home/user/app" background: true` | error with fix: nohup becomes background: true, a job of a supervisor process that survives the console; there is no current directory, so the fix passes the directory as cwd or base |
 | B20 | `cd /home/user/app && make` | `run ["make"] cwd: "/home/user/app"` | corrected automatically: only a change to an absolute directory in the same line is converted |
+| B20b | `export FOO=bar` | `session env: {"FOO": "bar"}` | corrected automatically: alone in the line the variable stays for the programs of the session; before a program in the same line it becomes the parameter env of run |
 | B31 | `CI=1 npm test` | `run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"}` | error with fix: there is no current directory; the fix passes the directory as cwd or base |
 | B60 | `make test -j4` | `run ["make", "test", "-j4"]` | corrected automatically: a program of the system needs neither run nor a list; the words keep the quoting of the shell |
 | B60b | `^find /home/user/app -name build` | `run ["find", "/home/user/app", "-name", "build"]` | corrected automatically: a program of the system runs as written, in the same call; the prefix ^ runs the program although Nurt has a command of that name |
@@ -96,6 +101,7 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
 | B32 | `curl -s https://example.com/health` | `http.request "https://example.com/health" follow_redirects: false` | corrected automatically |
+| B32c | `curl -s https://example.com/a \| grep foo` | `http.request "https://example.com/a" follow_redirects: false find: /foo/ find_context: 0` | corrected automatically: `find` keeps the paragraphs of the page that match, not single lines |
 | B32b | `wget -O /home/user/a.tar.gz https://example.com/a.tar.gz` | `http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz"` | corrected automatically |
 
 ## Git
@@ -115,6 +121,9 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 
 | Rule | Bash | Nurt | Result |
 |---|---|---|---|
+| B41 | `while read line; do gzip "$line"; done < /home/user/app/files.txt` | `each (lines "/home/user/app/files.txt") as line {     compress @line.text keep: false }` | corrected automatically: the loop is `each (lines "/home/user/app/files.txt") as line { compress @line.text keep: false }`: a `read` loop with `done < file` or `cat file \|` before it is an `each` over the lines, and the line is the field text |
+| B41b | `tail -f /home/user/app/a.log` | `run ["tail", "-f", "/home/user/app/a.log"] background: true` | error without fix: Nurt 0.1.6 has no command that follows a file; run the program as a job and read it with `jobs` |
+| B26b | `echo "version: $(cat /home/user/app/VERSION)"` | `let version = read "/home/user/app/VERSION"` | error without fix: the result of a program is not substituted inside text; bind it with `let` and pass `@version` |
 | B22 | `mkdir /home/user/out && cp /home/user/a.txt /home/user/out` | `create "/home/user/out" type: directory parents: false` | error with fix: two changing commands are not run in one program; the fix is one call per change, this is the first |
 | B25 | `rm -rf "$BUILD"/*` | `find "/home/user/app/build" glob: "*" depth: 1 \|> remove` | error without fix: the variable BUILD is not defined; assign it before (`BUILD=/home/user/app/build`) or write the directory |
 | B26 | `DIR=/home/user/app` | `let dir = evaluate "/home/user/app"` | corrected automatically: `NAME=value` on its own line is a `let` with the lower-case name; `$DIR` is then `@dir`, in text `"{@dir}/src"` |
@@ -122,6 +131,10 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B25 | `TAG="build-$$"` | `let tag = evaluate format("build-{}", pid())` | corrected automatically: `$$`, `$PPID`, `$HOSTNAME`, `$RANDOM` and, in a script, `$#` are `pid()`, `parent_pid()`, `hostname()`, `random(0..32767)` and `len(@args)` |
 | B31 | `export CI=1` | `session env: {"CI": "1"}` | corrected automatically: without a program after it, `export` sets the variable for the later runs of the session; `unset NAME` gives `null`; before a program the variable stays in the run (`env:`) |
 | B28 | `sudo systemctl restart nginx` | `services name: "nginx" \|> restart privilege: elevated` | corrected automatically: the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user |
+| B50a | `for ((i=1; i<=9; i+=2)); do mkdir -p /home/user/out; done` | `each 1..9 as i step: 2 {     create "/home/user/out" type: directory }` | corrected automatically |
+| B50b | `while read line; do mkdir -p /home/user/out; done < /home/user/list.txt` | `each (lines "/home/user/list.txt") as line {     create "/home/user/out" type: directory }` | corrected automatically |
+| B50c | `read -p "Name: " name` | `let name = ask "Name: "` | corrected automatically: the answer is the record of the question; $name becomes @name.value |
+| B50d | `select c in red green; do mkdir -p /home/user/out; break; done` | `repeat until: false {     let c = ask "#? " choices: ["red", "green"]     create "/home/user/out" type: directory     break }` | corrected automatically |
 
 ## Programs of the system
 
@@ -131,8 +144,10 @@ The paths are those of a Linux host, and the call parameter `base` is `/home/use
 | B62b | `docker ps -a` | `run ["docker", "ps", "-a"]` | corrected automatically |
 | B24 | `make test \| tail -20` | `run ["make", "test"] tail: 20` | corrected automatically: head, tail and grep after a program are the parameters head, tail and filter of run |
 | B17b | `cat /home/user/app/a.log \| sed -n '2,4p'` | `lines "/home/user/app/a.log" \|> filter no >= 2 and no <= 4` | corrected automatically: sed after a command that gives lines is a stage; s/a/b/g is replace, d and p with addresses are filters |
+| B16b | `cat /home/user/app/a.log \| sed 's/foo/bar/g'` | `lines "/home/user/app/a.log" \|> replace /foo/ "bar"` | corrected automatically: without g sed replaces the first match of every line, so the pattern is anchored to the first match of a line |
 | B14b | `find /home/user/app -type f -empty` | `find "/home/user/app" type: file \|> filter size == 0` | corrected automatically: -empty is translated for files only |
 | B63e | `cat /home/user/app/a.txt \| tr -d '\r'` | `lines "/home/user/app/a.txt" \|> replace /[\r]/ ""` | corrected automatically: tr after a command that gives lines is a stage: -d, -s and single characters are replace |
+| B63f | `cat /home/user/app/a.txt \| tr a-z A-Z` | `lines "/home/user/app/a.txt" \|> select text: upper(text)` | corrected automatically: tr a-z A-Z and tr [:lower:] [:upper:] are upper(text), and the reverse is lower(text); upper and lower also change letters outside a-z |
 | B63 | `ping -c 3 example.org` | `network.ping "example.org" count: 3` | corrected automatically: a program with a command of Nurt is replaced by it |
 | B63b | `journalctl -u nginx -n 50` | `logs unit: "nginx" limit: 50` | corrected automatically |
 | B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | corrected automatically: xz removes the source file unless -k is given |

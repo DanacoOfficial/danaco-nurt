@@ -6,7 +6,7 @@
 // Responsibility:   Runner of pipeline arguments (`verify check:`, `write from:`).
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runner of pipeline arguments (`verify check:`, `write from:`).
@@ -24,6 +24,9 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::Value;
 
+use nurt_plan::PlannedStage;
+
+use crate::approval::{self, ApprovalTotals};
 use crate::effect::{ProgramSource, apply_effect};
 use crate::eval::ExprBinding;
 use crate::flow::{
@@ -42,7 +45,11 @@ use crate::outcome::ResultData;
 /// returned. An effect stage in a pipeline argument (for example `run` in a
 /// `verify` check) is planned and applied as an operation of its own in the
 /// journal of the context; in a preview it is only planned and its preview
-/// records are its output.
+/// records are its output. Before it is applied it is judged like the effect
+/// stage of the main pipeline: the zones, the external and irreversible
+/// effects, the elevated rights and the thresholds of a large change, which
+/// count its targets and bytes with those of the whole program; without the
+/// approval it stops with `E_APPROVAL_REQUIRED` and changes nothing.
 ///
 /// [`Limits::max_records`]: nurt_contracts::stage::Limits::max_records
 pub struct SubpipelineRunner {
@@ -52,6 +59,7 @@ pub struct SubpipelineRunner {
     corr_rev: String,
     corrections: Vec<Correction>,
     preserve_budget: Option<Duration>,
+    approvals: Arc<ApprovalTotals>,
 }
 
 impl SubpipelineRunner {
@@ -66,7 +74,16 @@ impl SubpipelineRunner {
             corr_rev: String::new(),
             corrections: Vec::new(),
             preserve_budget: None,
+            approvals: Arc::new(ApprovalTotals::default()),
         }
+    }
+
+    /// Shares the sum of the effects of the program with the main pipeline,
+    /// so that the thresholds of a large change apply to both together.
+    #[must_use]
+    pub(crate) fn with_approvals(mut self, approvals: Arc<ApprovalTotals>) -> Self {
+        self.approvals = approvals;
+        self
     }
 
     /// Sets the catalog and correction revisions and the corrections stored
@@ -117,7 +134,7 @@ impl SubpipelineRunner {
         let stage_ctx = ctx.for_stage(frame.clone());
         let args = self
             .binding
-            .bind(stage, ctx.clock())
+            .bind_stage(stage, ctx)
             .map_err(|error| at_step(error, step))?;
         let max = ctx.limits().max_records;
         let selection = resolve(&self.registry, &stage.name, input, None, max)
@@ -143,6 +160,10 @@ impl SubpipelineRunner {
             .map_err(|error| at_step(error, ExecStep::Plan))?;
         if ctx.options().preview == Some(true) {
             return Ok(ResultData::from_records(plan.preview));
+        }
+        let planned = PlannedStage::for_bound(&self.registry, stage, index)?;
+        if let Some(error) = approval::required(ctx, &self.approvals, &planned, &plan) {
+            return Err(at_step(error, ExecStep::Plan));
         }
         let journal = ctx.journal().ok_or_else(|| {
             Error::new(

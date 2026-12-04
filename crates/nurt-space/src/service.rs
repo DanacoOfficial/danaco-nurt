@@ -6,7 +6,7 @@
 // Responsibility:   Space module of the service process.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_journal, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Space module of the service process.
@@ -902,8 +902,13 @@ mod tests {
         module.tick();
         module.stop();
         let calibrate = format!(
-            "calibrate {home} {home}/.nurt-journal/calibration.tmp",
-            home = nurt_testkit::paths::abs("/home")
+            "calibrate {home} {home}/{name}/calibration.tmp",
+            home = nurt_testkit::paths::abs("/home"),
+            name = if cfg!(target_os = "macos") {
+                nurt_journal::layout::DIR_NAME_MACOS
+            } else {
+                nurt_journal::layout::DIR_NAME
+            }
         );
         assert_eq!(
             events_of(&events),

@@ -6,7 +6,7 @@
 // Responsibility:   Effect kinds, execution phases, waiting and the rule of one effect.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect kinds, execution phases, waiting and the rule of one effect.
@@ -31,8 +31,9 @@ use crate::literal::duration_ms;
 use crate::signature::Bound;
 
 /// Commands admitted after the effect stage, on the records it produced.
-pub(crate) const AFTER_STAGES: [&str; 9] = [
-    "assert", "filter", "select", "first", "last", "skip", "count", "sort", "group",
+pub(crate) const AFTER_STAGES: [&str; 12] = [
+    "assert", "filter", "select", "first", "last", "skip", "count", "sort", "group", "lines",
+    "parse", "split",
 ];
 
 /// Command that checks the effect and rolls it back on failure.
@@ -330,13 +331,20 @@ impl<'p> Walk<'p> {
         let error = BindError::new(
             ErrorCode::OneEffect,
             format!(
-                "the pipeline of `let {let_name}` cannot change the world and `{name}` changes it; run the pipeline as a separate statement"
+                "the pipeline of `let {let_name}` cannot change the world and `{name}` changes it; outside `steps` run it as a separate statement, inside a `steps {{ … }}` block `let {let_name} = {name} …` is allowed and the later steps read `@{let_name}`"
             ),
         )
         .at(surface.and_then(|stage| stage.span))
         .found(name.to_owned())
         .help("let");
-        self.with_steps(error, [Some(self.pipeline.clone())])
+        let steps = print_pipeline(self.pipeline.clone()).map(|text| {
+            let body = text.replace('\n', "\n    ");
+            format!("steps {{\n    let {let_name} = {body}\n}}")
+        });
+        match steps {
+            Some(program) => error.next_step(program),
+            None => error,
+        }
     }
 
     fn with_steps<const N: usize>(

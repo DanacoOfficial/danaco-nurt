@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Ethernet",
+    "index": 12,
+    "state": "up",
+    "mac": "00-15-5D-01-02-03",
+    "mtu": 1500,
+    "kind": "wired",
+    "addresses": ["192.0.2.10/24", "fe80::1/64"]
+  },
+  {
+    "name": "Wi-Fi",
+    "index": 15,
+    "state": "down",
+    "mac": "AA-BB-CC-DD-EE-FF",
+    "mtu": 1500,
+    "kind": "wireless",
+    "addresses": ["198.51.100.3/16"]
+  }
+]

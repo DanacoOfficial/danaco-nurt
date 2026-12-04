@@ -125,6 +125,11 @@
         "default": false,
         "description": "Script mode: several pipelines, each its own operation."
       },
+      "trace": {
+        "type": "boolean",
+        "default": false,
+        "description": "Write the trace of the execution into the member trace of the report."
+      },
       "privilege": {
         "enum": [
           "account",

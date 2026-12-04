@@ -6,7 +6,7 @@
 // Responsibility:   Binding rules: signature order and defaults, casts, expansion of source forms, phases and the rule of one effect, and the errors of stage `1`.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding rules: signature order and defaults, casts, expansion of source
@@ -409,7 +409,11 @@ fn let_pipeline_has_no_effect() {
         ),
     )]));
     assert_eq!(error.code(), ErrorCode::OneEffect);
-    assert_eq!(error.error().next_steps.len(), 1);
+    assert_eq!(
+        error.error().next_steps,
+        ["steps {\n    let gone = find \"/srv/a\"\n    |> remove\n}"]
+    );
+    assert!(error.error().message.contains("`steps"));
 }
 
 #[test]
@@ -799,8 +803,15 @@ fn the_rejected_literal_is_reported_at_its_place() {
 }
 
 #[test]
-fn an_ordering_with_a_literal_of_another_family_is_a_type_error() {
+fn a_comparison_with_a_literal_of_another_family_is_a_type_error() {
     for program in [
+        "find \"/tmp\" |> filter size == 0",
+        "find \"/tmp\" |> filter size != 0",
+        "find \"/tmp\" |> filter 0 == size",
+        "find \"/tmp\" |> filter name == 5",
+        "jobs |> filter exit_code == \"abc\"",
+        "jobs |> filter elapsed == 5",
+        "jobs |> filter elapsed != 3600",
         "find \"/tmp\" |> filter size > 5",
         "find \"/tmp\" |> filter name > 5",
         "find \"/tmp\" |> filter exists > 1",
@@ -818,18 +829,36 @@ fn an_ordering_with_a_literal_of_another_family_is_a_type_error() {
 }
 
 #[test]
+fn a_size_or_duration_compared_with_a_bare_number_gets_the_literal_with_a_unit() {
+    for (program, fix) in [
+        ("find \"/tmp\" |> filter size == 0", "size == 0b"),
+        ("find \"/tmp\" |> filter size != 0", "size != 0b"),
+        ("find \"/tmp\" |> filter size > 5", "size > 5b"),
+        ("find \"/tmp\" |> filter 7 <= size", "7b <= size"),
+        ("jobs |> filter elapsed == 3600", "elapsed == 3600s"),
+    ] {
+        let error = failed(&parsed(program));
+        assert_eq!(error.code(), ErrorCode::Type, "{program}");
+        assert_eq!(error.error().fix, [fix], "{program}");
+    }
+}
+
+#[test]
 fn a_literal_that_can_be_compared_with_the_field_binds() {
     for program in [
         "find \"/tmp\" |> filter size > \"1mb\"",
         "find \"/tmp\" |> filter size > 5mb",
         "find \"/tmp\" |> filter modified > \"2026-01-01\"",
-        "find \"/tmp\" |> filter name == 5",
+        "find \"/tmp\" |> filter name == \"a\"",
+        "find \"/tmp\" |> filter size == 0b",
+        "find \"/tmp\" |> filter size != \"0b\"",
         "find \"/tmp\" |> filter name > \"a\"",
         "find \"/tmp\" |> filter exists == true",
         "find \"/tmp\" |> filter path == \"/tmp/a\"",
         "jobs |> filter elapsed > 5s",
         "jobs |> filter elapsed > \"5s\"",
-        "jobs |> filter exit_code == \"abc\"",
+        "jobs |> filter exit_code == 0",
+        "jobs |> filter elapsed == 5s",
         "jobs |> filter exit_code > 1",
         "processes |> filter cpu > 1",
         "processes |> filter cpu > 1.5",
@@ -971,6 +1000,8 @@ fn fields_of_lists_maps_bytes_and_ranges_are_checked_against_a_literal() {
         "find \"/tmp\" |> filter flags > 5",
         "find \"/tmp\" |> filter flags ~ /a/",
         "find \"/tmp\" |> filter xattrs < 5",
+        "find \"/tmp\" |> filter xattrs == 5",
+        "find \"/tmp\" |> filter raw_name == \"abc\"",
         "find \"/tmp\" |> filter raw_name > \"abc\"",
         "find \"/tmp\" |> filter raw_name < 5",
         "find \"/tmp\" |> filter name in flags + 1",
@@ -982,8 +1013,6 @@ fn fields_of_lists_maps_bytes_and_ranges_are_checked_against_a_literal() {
     for program in [
         "find \"/tmp\" |> filter flags == [\"a\"]",
         "find \"/tmp\" |> filter flags != null",
-        "find \"/tmp\" |> filter xattrs == 5",
-        "find \"/tmp\" |> filter raw_name == \"abc\"",
         "read \"/tmp/a\" |> filter range == 1..2",
         "read \"/tmp/a\" |> filter 3 in range",
     ] {

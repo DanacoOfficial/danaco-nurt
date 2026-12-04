@@ -6,7 +6,7 @@
 // Responsibility:   Approval of changes that reach the thresholds of a large change.
 // Dependencies:     nurt_contracts, nurt_exec, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval of changes that reach the thresholds of a large change.
@@ -30,7 +30,7 @@ use common::{
     ORIGINAL, SIZED, SizedWrite, Source, World, count_stage, entry, error_of, pipeline, plan,
     registry, single, sized_plan, stage,
 };
-use nurt_contracts::bound::Phase;
+use nurt_contracts::bound::{BoundArg, BoundExpr, BoundHead, BoundPipeline, Phase};
 use nurt_contracts::config::{Config, SizeSetting};
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::ErrorCode;
@@ -39,6 +39,7 @@ use nurt_contracts::value::{Record, Value};
 use nurt_exec::{APPROVAL_ENV, ApprovalPolicy, ExecEnv, Executor, Outcome};
 use nurt_plan::{OperationPlan, PlanStatement};
 use nurt_testkit::host::TestHost;
+use nurt_testkit::vfs::test_path;
 
 const LIST: &str = "mock.list";
 const SECOND: &str = "mock.second";
@@ -147,6 +148,12 @@ fn the_refusal_gives_the_numbers_and_the_way_to_approve() {
     assert_eq!(error.details["approve"]["option"]["approve"], true);
     assert_eq!(error.details["approve"]["flag"], "--approve");
     assert!(error.message.contains("--approve"), "{}", error.message);
+    assert!(error.message.contains("call option approve: true"));
+    assert!(
+        error
+            .message
+            .contains("not a parameter written inside the program")
+    );
     assert!(
         error.message.contains("nothing was changed"),
         "{}",
@@ -463,6 +470,169 @@ fn the_defaults_leave_ordinary_calls_alone() {
     );
     let outcome = run(&env);
     assert!(outcome.is_ok(), "{:?}", outcome.error);
+}
+
+/// The plan of `LIST |> SIZED |> verify check: (SECOND |> SIZED)`: the effect
+/// in the check is the effect of a pipeline argument.
+fn verified_plan() -> nurt_plan::Plan {
+    let check = BoundPipeline {
+        head: BoundHead::Stage(stage(SECOND, Phase::Source, Vec::new())),
+        stages: vec![stage(SIZED, Phase::Mutate, Vec::new())],
+        span: None,
+    };
+    single(pipeline(
+        None,
+        vec![
+            stage(LIST, Phase::Source, Vec::new()),
+            stage(SIZED, Phase::Mutate, Vec::new()),
+            stage(
+                "verify",
+                Phase::Verify,
+                vec![BoundArg::given("check", BoundExpr::Sub { p: check })],
+            ),
+        ],
+    ))
+}
+
+/// An environment whose main pipeline writes `main` and whose check writes
+/// `nested`.
+fn nested_env(
+    world: &World,
+    main: Vec<Record>,
+    nested: Vec<Record>,
+    config: Arc<Config>,
+    options: RequestOptions,
+) -> ExecEnv {
+    let registry = registry(
+        &[LIST, SECOND, SIZED],
+        vec![
+            Arc::new(Source::new(LIST, main)),
+            Arc::new(Source::new(SECOND, nested)),
+            Arc::new(SizedWrite),
+        ],
+    );
+    ExecEnv::new(
+        registry,
+        world.vfs.clone(),
+        world.journal.clone(),
+        world.clock.clone(),
+        Arc::new(TestHost::linux()),
+    )
+    .with_config(config)
+    .with_options(Arc::new(options))
+}
+
+fn approving(approve: bool) -> RequestOptions {
+    RequestOptions {
+        approve: Some(approve),
+        base: Some("/data".to_owned()),
+        ..RequestOptions::default()
+    }
+}
+
+fn nested_files(world: &World, count: usize) -> Vec<String> {
+    (0..count)
+        .map(|index| world.file(&format!("n{index}.txt")))
+        .collect()
+}
+
+#[test]
+fn the_effects_of_a_pipeline_argument_count_in_the_sum_of_the_program() {
+    // Two targets in the main pipeline and two in the check: neither reaches
+    // three targets alone, the program does with the check.
+    let world = World::new();
+    let main = new_files(&world, 2);
+    let nested = nested_files(&world, 2);
+    let env = nested_env(
+        &world,
+        records(&main, 100),
+        records(&nested, 100),
+        config(3, 0),
+        approving(false),
+    );
+    let outcome = Executor::new().run(&verified_plan(), &env);
+    // The check fails the verification, which rolls the main effect back.
+    let error = error_of(&outcome);
+    assert_eq!(error.code(), ErrorCode::RolledBack, "{error:?}");
+    let cause = error.cause.as_ref().expect("the cause of the rollback");
+    assert_eq!(cause.code(), ErrorCode::ApprovalRequired, "{cause:?}");
+    assert_eq!(cause.details["targets"], 4);
+    assert_eq!(cause.details["effect_targets"], 2);
+    for file in &main {
+        assert_eq!(world.content(file), ORIGINAL, "{file} was rolled back");
+    }
+    for file in &nested {
+        assert_eq!(world.content(file), ORIGINAL, "{file} was not changed");
+    }
+}
+
+#[test]
+fn an_approved_call_applies_the_effects_of_a_pipeline_argument() {
+    let world = World::new();
+    let main = new_files(&world, 2);
+    let nested = nested_files(&world, 2);
+    let env = nested_env(
+        &world,
+        records(&main, 100),
+        records(&nested, 100),
+        config(3, 0),
+        approving(true),
+    );
+    let outcome = Executor::new().run(&verified_plan(), &env);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    for file in main.iter().chain(&nested) {
+        assert_eq!(world.content(file).len(), 100, "{file}");
+    }
+}
+
+#[test]
+fn an_effect_of_a_pipeline_argument_outside_the_free_zone_needs_approval() {
+    let world = World::new();
+    let main = new_files(&world, 1);
+    let outside = "/srv/other/n.txt";
+    world
+        .vfs
+        .create_dir_all(&test_path("/srv/other").unwrap())
+        .unwrap();
+    world
+        .vfs
+        .write_file(&test_path(outside).unwrap(), ORIGINAL)
+        .unwrap();
+    let held = nested_env(
+        &world,
+        records(&main, 100),
+        vec![entry(outside, 100)],
+        Arc::new(Config::default()),
+        approving(false),
+    );
+    let outcome = Executor::new().run(&verified_plan(), &held);
+    let error = error_of(&outcome);
+    assert_eq!(error.code(), ErrorCode::RolledBack, "{error:?}");
+    let cause = error.cause.as_ref().expect("the cause of the rollback");
+    assert_eq!(cause.code(), ErrorCode::ApprovalRequired, "{cause:?}");
+    assert_eq!(cause.details["zone"], "approval");
+    assert_eq!(world.content(outside), ORIGINAL, "nothing was changed");
+
+    let world_approved = World::new();
+    let main = new_files(&world_approved, 1);
+    world_approved
+        .vfs
+        .create_dir_all(&test_path("/srv/other").unwrap())
+        .unwrap();
+    world_approved
+        .vfs
+        .write_file(&test_path(outside).unwrap(), ORIGINAL)
+        .unwrap();
+    let approved = nested_env(
+        &world_approved,
+        records(&main, 100),
+        vec![entry(outside, 100)],
+        Arc::new(Config::default()),
+        approving(true),
+    );
+    let outcome = Executor::new().run(&verified_plan(), &approved);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    assert_eq!(world_approved.content(outside).len(), 100);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

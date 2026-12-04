@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the navigation and diagnostics stages of the code group.
 // Dependencies:     nurt_contracts, u14_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the navigation and diagnostics stages of the code group:
@@ -668,7 +668,7 @@ fn definition_answers_from_the_server() {
     );
     assert_eq!(found[0].signature.as_deref(), Some("def scale(value)"));
     assert_eq!(project.relative(found[0].path.as_str()), "shapes.py");
-    assert!(found[0].etag.starts_with("sha256:"), "{}", found[0].etag);
+    assert!(found[0].etag.contains("-sha256:"), "{}", found[0].etag);
     assert_eq!(script.asked_at.lock().unwrap()[0].position, position(5, 12));
     assert!(fallback_details(&ctx).is_empty());
 }
