@@ -15,7 +15,7 @@
 //! [`LoopCore::submit_work`](crate::LoopCore::submit_work): asynchronous file
 //! system calls, name resolution, key derivation, compression. Threads start
 //! on demand, up to the configured size, and stay alive until the pool is
-//! dropped. A finished unit of work posts its output to a [`CompletionSink`];
+//! dropped. A finished unit of work posts its output to a `CompletionSink`;
 //! the loop reads the sink in its poll phase and runs the completion callback
 //! on the loop thread.
 

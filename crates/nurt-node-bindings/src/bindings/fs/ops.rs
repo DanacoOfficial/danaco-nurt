@@ -14,7 +14,7 @@
 //! Every function takes owned arguments and returns a [`Reply`] or an
 //! [`FsFailure`]. They touch no JavaScript value, so the same function runs
 //! inline for a synchronous call and on the thread pool for a callback or a
-//! promise. [`request`](super::request) turns the reply into a JavaScript
+//! promise. `request` of the parent module turns the reply into a JavaScript
 //! value on the thread of the loop.
 
 use std::fs::Metadata;

@@ -24,7 +24,7 @@
 //! are the exception: they run inside the process and are not searched for.
 //!
 //! The name is looked for in the current directory and in the directories of
-//! `PATH` with the extensions of `PATHEXT` ([`resolve`]). A process receives
+//! `PATH` with the extensions of `PATHEXT` (module `resolve`). A process receives
 //! the arguments as the script wrote them: on Windows through `CreateProcessW`
 //! with a raw command line, elsewhere split by the quoting rule of Windows
 //! programs. The exit code of a process is the ERRORLEVEL.
