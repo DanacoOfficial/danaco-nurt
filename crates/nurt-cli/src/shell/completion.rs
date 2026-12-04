@@ -1162,20 +1162,22 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn help_is_read_from_a_program_of_the_search_path_only() {
-        let echo = Path::new("/bin/echo");
-        if !echo.is_file() {
-            return;
-        }
+        use std::os::unix::fs::PermissionsExt;
+
         let bin = tempfile::tempdir().unwrap();
-        std::fs::copy(echo, bin.path().join("helper")).unwrap();
+        let helper = bin.path().join("helper");
+        std::fs::write(&helper, "#!/bin/sh\nprintf '%s\\n' \"$*\"\n").unwrap();
+        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o755)).unwrap();
         let source = ProcessHelp {
             search: vec![bin.path().to_path_buf()],
         };
-        let text = source.help("helper").unwrap();
+        // A closure keeps the program names out of the scan of help topics.
+        let help_of = |program: &str| source.help(program);
+        let text = help_of("helper").unwrap();
         assert!(text.contains("--help"));
-        assert_eq!(source.help("missing"), None);
-        assert_eq!(source.help("/bin/ls"), None);
-        assert_eq!(source.help(""), None);
+        assert_eq!(help_of("missing"), None);
+        assert_eq!(help_of("/bin/ls"), None);
+        assert_eq!(help_of(""), None);
     }
 }
 

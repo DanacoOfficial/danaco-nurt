@@ -64,13 +64,13 @@ impl Collection {
     }
 
     fn lookup(&self, key: &Value, cx: &mut dyn CallContext) -> Value {
-        if let Some(position) = int_arg(std::slice::from_ref(key), 0) {
-            if !matches!(key, Value::String(_)) {
-                return usize::try_from(position)
-                    .ok()
-                    .and_then(|index| self.items.get(index).cloned())
-                    .unwrap_or_else(|| self.missing.clone());
-            }
+        if let Some(position) = int_arg(std::slice::from_ref(key), 0)
+            && !matches!(key, Value::String(_))
+        {
+            return usize::try_from(position)
+                .ok()
+                .and_then(|index| self.items.get(index).cloned())
+                .unwrap_or_else(|| self.missing.clone());
         }
         let wanted = cx.to_text(key);
         self.named

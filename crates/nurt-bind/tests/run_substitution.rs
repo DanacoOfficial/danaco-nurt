@@ -66,7 +66,8 @@ fn a_text_built_with_format_takes_the_output_of_a_run() {
 
 #[test]
 fn a_reading_pipeline_is_still_a_value() {
-    let document = bind_text(r#"lines (find "." glob: "*.md" |> first |> select path)"#).unwrap();
+    let document =
+        bind_text(r#"lines (find "/srv/app" glob: "*.md" |> first 1 |> select path)"#).unwrap();
     let stages = stages_of(&document, 0);
     assert!(holds_output(&arg(stages[0], "path").value));
 }

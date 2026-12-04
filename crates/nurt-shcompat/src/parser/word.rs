@@ -376,14 +376,14 @@ impl Parser {
         match self.peek_at(1) {
             Some('(') => {
                 flush(parts, literal);
-                if self.peek_at(2) == Some('(') {
-                    if let Some(end) = self.scan_double_paren(self.pos + 3) {
-                        let text: String = self.src[self.pos + 3..end].iter().collect();
-                        self.jump(end + 2);
-                        let expression = self.sub_word(&text)?;
-                        parts.push(WordPart::Arith(expression));
-                        return Ok(());
-                    }
+                if self.peek_at(2) == Some('(')
+                    && let Some(end) = self.scan_double_paren(self.pos + 3)
+                {
+                    let text: String = self.src[self.pos + 3..end].iter().collect();
+                    self.jump(end + 2);
+                    let expression = self.sub_word(&text)?;
+                    parts.push(WordPart::Arith(expression));
+                    return Ok(());
                 }
                 self.bump();
                 self.bump();
@@ -480,6 +480,10 @@ impl Parser {
         Ok(name)
     }
 
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn parse_param_brace(&mut self, quoted: bool) -> Result<ParamExp, ParseError> {
         let mut length = false;
         let mut indirect = false;
@@ -727,6 +731,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn reads_parameter_forms() {
         let w = words("echo ${a:-b} ${#a} ${a[@]} ${a[1]} ${!a} ${a//x/y} ${a:1:2} ${a^^} ${a@Q}");
         let op = |index: usize| match &w[index].parts[0] {

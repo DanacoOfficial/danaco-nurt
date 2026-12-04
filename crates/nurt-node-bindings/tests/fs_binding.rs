@@ -16,6 +16,13 @@
 //! ends, also when an assertion fails. The journal is a process wide setting,
 //! so every test takes the same lock and starts with the journal off.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 

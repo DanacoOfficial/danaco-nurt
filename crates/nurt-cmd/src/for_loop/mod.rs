@@ -241,11 +241,19 @@ fn run_numeric(interpreter: &mut Interpreter, statement: &ForCommand, set: &str)
     let end = items.get(2).map_or(0, |text| loop_number(text));
     let mut value = start;
     loop {
-        let inside = if step >= 0 { value <= end } else { value >= end };
+        let inside = if step >= 0 {
+            value <= end
+        } else {
+            value >= end
+        };
         if !inside {
             return Flow::Next;
         }
-        let flow = iterate(interpreter, statement, &vec![(statement.variable, value.to_string())]);
+        let flow = iterate(
+            interpreter,
+            statement,
+            &vec![(statement.variable, value.to_string())],
+        );
         if flow != Flow::Next {
             return flow;
         }
@@ -282,7 +290,12 @@ fn source_of(set: &str, usebackq: bool) -> Source {
         if let Some(text) = inner('\'') {
             return Source::Text(text);
         }
-        return Source::Files(split_set(trimmed).into_iter().map(|name| name.trim_matches('"').to_owned()).collect());
+        return Source::Files(
+            split_set(trimmed)
+                .into_iter()
+                .map(|name| name.trim_matches('"').to_owned())
+                .collect(),
+        );
     }
     if let Some(command) = inner('\'') {
         return Source::Command(command);
@@ -294,12 +307,14 @@ fn source_of(set: &str, usebackq: bool) -> Source {
 }
 
 /// Runs `command` as `cmd /C` does in a copy of the interpreter and returns
-/// its standard output. The standard error stays the one of the loop.
+/// its standard output. The standard error stays the one of the loop. The
+/// line of the loop has already lost its escaping carets, as in `cmd.exe`:
+/// `'echo a^& echo b'` runs two commands.
 fn command_output(interpreter: &mut Interpreter, command: &str) -> String {
     let mut captured = Io::captured("");
     captured.io.copy_from(2, interpreter.io(), 2);
     let mut child = interpreter.fork(captured.io);
-    let _ = child.run_command_line(command);
+    let _ = child.run_command_line(&crate::parse::lexer::strip_carets(command));
     String::from_utf8_lossy(&captured.stdout.contents()).into_owned()
 }
 
@@ -324,6 +339,12 @@ fn run_lines(
     set: &str,
     options_text: Option<&str>,
 ) -> Flow {
+    // The options are written in quotation marks: `for /f "tokens=1,3" ...`.
+    let options_text = options_text.map(|text| {
+        text.strip_prefix('"')
+            .map(|inner| inner.strip_suffix('"').unwrap_or(inner))
+            .unwrap_or(text)
+    });
     let options = match ForFOptions::parse(options_text.unwrap_or("")) {
         Ok(options) => options,
         Err(error) => {
@@ -348,7 +369,10 @@ fn run_lines(
                     Ok(bytes) => {
                         let text = String::from_utf8_lossy(&bytes);
                         let read = lines_of(&text);
-                        lines.extend(read.into_iter().skip(usize::try_from(options.skip).unwrap_or(usize::MAX)));
+                        lines.extend(
+                            read.into_iter()
+                                .skip(usize::try_from(options.skip).unwrap_or(usize::MAX)),
+                        );
                     }
                     Err(_) => {
                         interpreter.write_error(&file_not_found(unquoted));
@@ -378,11 +402,7 @@ fn run_tokens(
         let Some(tokens) = tokenize_line(line, options) else {
             continue;
         };
-        let bindings: Bindings = names
-            .iter()
-            .copied()
-            .zip(tokens)
-            .collect();
+        let bindings: Bindings = names.iter().copied().zip(tokens).collect();
         let flow = iterate(interpreter, statement, &bindings);
         if flow != Flow::Next {
             return flow;
@@ -556,13 +576,19 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn the_source_of_for_f_depends_on_the_quotes_and_usebackq() {
         assert!(matches!(source_of("'dir /b'", false), Source::Command(c) if c == "dir /b"));
         assert!(matches!(source_of("\"a b\"", false), Source::Text(t) if t == "a b"));
         assert!(matches!(source_of("a.txt b.txt", false), Source::Files(f) if f.len() == 2));
         assert!(matches!(source_of("`dir`", true), Source::Command(c) if c == "dir"));
         assert!(matches!(source_of("'text'", true), Source::Text(t) if t == "text"));
-        assert!(matches!(source_of("\"my file.txt\"", true), Source::Files(f) if f == vec!["my file.txt"]));
+        assert!(
+            matches!(source_of("\"my file.txt\"", true), Source::Files(f) if f == vec!["my file.txt"])
+        );
     }
 
     #[test]

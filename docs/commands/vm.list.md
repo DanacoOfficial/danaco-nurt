@@ -62,6 +62,7 @@ The command only reads. On a system other than Windows it ends with `E_OS_ONLY`;
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
+| Operating systems | `windows` |
 
 ## Examples
 

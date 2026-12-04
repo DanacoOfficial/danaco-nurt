@@ -52,6 +52,7 @@ A machine must be off; a machine in another state ends the command with `E_INVAL
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | Irreversible: the definition of the machine, its checkpoints and its settings are lost. The preview names the machine and its state; the virtual hard disks are not deleted. |
+| Operating systems | `windows` |
 
 ## Examples
 
@@ -61,8 +62,16 @@ Turn a machine off and destroy its definition.
 vm.power "web02" action: stop force: true
 ```
 
+Destroy the definition of the machine.
+
 ```nurt example
 vm.remove "web02"
+```
+
+Show which definition would be removed.
+
+```nurt example
+vm.remove "web02" preview: true
 ```
 
 ## Errors

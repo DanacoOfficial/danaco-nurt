@@ -324,6 +324,25 @@ impl Reader<'_> {
         self.statements(true)
     }
 
+    /// Whether a block that starts with `param(...)` stands at the position.
+    fn param_block_follows(&self) -> bool {
+        let mut index = self.pos;
+        let mut next = || {
+            while matches!(
+                self.tokens.get(index).map(|token| &token.kind),
+                Some(TokenKind::Newline)
+            ) {
+                index += 1;
+            }
+            let kind = self.tokens.get(index).map(|token| &token.kind);
+            index += 1;
+            kind
+        };
+        next() == Some(&TokenKind::OpenBrace)
+            && matches!(next(), Some(TokenKind::Word(word)) if word.eq_ignore_ascii_case("param"))
+            && next() == Some(&TokenKind::OpenParen)
+    }
+
     /// The text between the parentheses that stand at the position.
     fn parenthesized(&mut self) -> Result<Part, Error> {
         self.skip_newlines();
@@ -627,12 +646,22 @@ impl Reader<'_> {
             end: token.end,
         });
         self.pos += 1;
-        let params = if self.peek() == Some(&TokenKind::OpenParen) {
+        let mut params = if self.peek() == Some(&TokenKind::OpenParen) {
             Some(self.parenthesized()?)
         } else {
             None
         };
-        let body = self.block()?;
+        let body = if params.is_none() && self.param_block_follows() {
+            // `function F { param($a) ... }`: the declaration opens the body.
+            self.skip_newlines();
+            self.pos += 1;
+            self.skip_newlines();
+            self.pos += 1;
+            params = Some(self.parenthesized()?);
+            self.statements(true)?
+        } else {
+            self.block()?
+        };
         match name {
             Some(name) => Ok(Node::Function { name, params, body }),
             None => Err(self.fail(self.tokens.get(self.pos), "the function has no name")),

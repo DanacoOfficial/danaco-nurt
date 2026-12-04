@@ -21,7 +21,7 @@
 //! answered with `A required privilege is not held by the client.` and
 //! ERRORLEVEL 1, the answer of a process without the privilege.
 
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 
 use crate::builtins::Invocation;
 use crate::builtins::core::trim_blanks;
@@ -31,18 +31,18 @@ use crate::interp::{Flow, Interpreter, LEVEL_FAILURE};
 const PRIVILEGE_NOT_HELD: &str = "A required privilege is not held by the client.";
 
 /// The date as `date /t` writes it.
-fn short_date(now: &Zoned) -> String {
+fn short_date(now: &ZonedDateTime) -> String {
     now.strftime("%a %m/%d/%Y").to_string()
 }
 
 /// The time as `time /t` writes it.
-fn short_time(now: &Zoned) -> String {
+fn short_time(now: &ZonedDateTime) -> String {
     now.strftime("%I:%M %p").to_string()
 }
 
 /// The time as the prompt of `time` shows it: hours in 24-hour form without
 /// a leading zero, minutes, seconds and hundredths.
-fn long_time(now: &Zoned) -> String {
+fn long_time(now: &ZonedDateTime) -> String {
     format!(
         "{}:{:02}:{:02}.{:02}",
         now.hour(),
@@ -83,7 +83,7 @@ fn ask(
 /// The `date` command.
 pub(crate) fn date(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -> Flow {
     let operand = trim_blanks(invocation.arguments);
-    let now = Zoned::now();
+    let now = ZonedDateTime::now();
     if is_show_only(operand) {
         let _ = invocation.io.write_line(1, &short_date(&now));
         return interpreter.finish(0);
@@ -103,7 +103,7 @@ pub(crate) fn date(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
 /// The `time` command.
 pub(crate) fn time(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -> Flow {
     let operand = trim_blanks(invocation.arguments);
-    let now = Zoned::now();
+    let now = ZonedDateTime::now();
     if is_show_only(operand) {
         let _ = invocation.io.write_line(1, &short_time(&now));
         return interpreter.finish(0);
@@ -127,10 +127,10 @@ mod tests {
     use jiff::civil::date;
     use jiff::tz::TimeZone;
 
-    fn evening() -> Zoned {
+    fn evening() -> ZonedDateTime {
         date(2026, 12, 3)
             .at(19, 5, 7, 250_000_000)
-            .to_zoned(TimeZone::UTC)
+            .to_zoned_datetime(TimeZone::UTC)
             .unwrap()
     }
 

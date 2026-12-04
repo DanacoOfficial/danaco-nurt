@@ -39,7 +39,7 @@ The change is a change of the target `iis:pool:<name>`. The file goes through th
 |---|---|---|---|
 | `action` | `enum(create\|remove)` | required | Create the pool or remove it. |
 | `name` | `text` | required | Name of the pool. |
-| `runtime` | `text` | `v4.0` | Version of the .NET runtime such as v4.0, or none for no managed code. |
+| `runtime` | `text` | `"v4.0"` | Version of the .NET runtime such as v4.0, or none for no managed code. |
 | `pipeline` | `enum(integrated\|classic)` | `integrated` | Mode of the request pipeline. |
 | `config` | `text` | none | Absolute path of the configuration file; C:/Windows/System32/inetsrv/config/applicationHost.config when omitted, which needs Windows. |
 

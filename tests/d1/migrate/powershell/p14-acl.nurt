@@ -11,4 +11,4 @@ info "C:/data"
 # translated: P14, L19
 attributes "C:/data/a.txt" readonly: true
 # untranslated: E_UNCORRECTABLE: Get-Acl C:\a | Set-Acl C:\b
-#   problem: an access control object has no Nurt form; change the entries with attributes acl: (acl_object)
+#   problem: an access control object has no Nurt form; on Linux change the entries with attributes acl: (a list of entries), on Windows protect a file with attributes readonly: true (acl_object)

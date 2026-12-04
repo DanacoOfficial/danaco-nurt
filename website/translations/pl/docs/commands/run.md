@@ -13,7 +13,7 @@ since: 0.1.0
 ## Składnia {#synopsis}
 
 ```text
-run <command> [name: value]...
+run [<command>] [name: value]...
 ```
 
 ## Opis {#description}
@@ -111,6 +111,88 @@ Każde zadanie uruchomienia, partii lub `retry` emituje `job.started`, następni
 run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 ```
 
+### Wyjście programu jako wartość {#output-of-a-program-as-a-value}
+
+Potok w nawiasach, zapisany tam, gdzie argument przyjmuje tekst lub ścieżkę, jest wartością tego argumentu, tak jak `$(…)` w powłoce:
+
+```
+run ["git", "tag", "release", (run ["git", "rev-parse", "HEAD"])]
+run ["echo", format("{}/bin", (run ["git", "rev-parse", "--show-toplevel"]))]
+lines (run ["git", "rev-parse", "--show-toplevel"])
+```
+
+* Wartością wewnętrznego `run` jest jego standardowe wyjście jako jeden tekst, bez znaków końca wiersza na końcu. Tekst jest jednym słowem polecenia zewnętrznego: nigdy nie jest dzielony na spacjach ani odczytywany jako wzorzec, co odróżnia go od `$(…)` bez cudzysłowów w powłoce.
+* Program wewnętrzny, który kończy się kodem innym niż 0, kończy podstawienie błędem `E_STAGE_FAILED`, a etap zewnętrzny nie startuje. Bash kontynuuje z pustym słowem; Nurt zatrzymuje się, bo wartość pobrana z nieudanego programu nie jest wartością, którą program miał dać.
+* Wyjście jest czytane z pliku, który zawiera całe standardowe wyjście wewnętrznego `run`, do 16 MiB; większe wyjście kończy się błędem `E_LIMIT`.
+* Potokiem wewnętrznym może być `run` albo potok odczytu (`find`, `git.branch`, `lines` …); jego wartością jest jedyne pole jedynego rekordu. Potok zmieniający pliki jest odrzucany przy wiązaniu programu: `E_TYPE`.
+* Potoki wewnętrzne działają przed powiązaniem etapu zewnętrznego, w kolejności zapisu. W podglądzie wewnętrzny `run` nie jest uruchamiany, a jego wartością jest pusty tekst.
+* Forma jest dostępna dla parametrów typu `text` i `path`, dla elementu listy takich parametrów (`command`) oraz dla argumentu `format`. W warunku `when`, `while` i `verify` wartościami są tylko potoki odczytu.
+
+### Deskryptory powyżej 2 {#descriptors-above-2}
+
+`fds` przekazuje programowi pliki jako deskryptory powyżej 2, tak jak w powłoce `3>file`, `3>>file`, `3<file` i `3<>file`:
+
+```
+run ["tool", "--status-fd=3"] fds: {"3": ">status.log"}
+run ["tool", "--key-fd=4"] fds: {"4": "<key.bin"}
+```
+
+* Kluczem jest numer deskryptora, od 3 do 255; 0, 1 i 2 przekazują `stdin`, `stdout` i `stderr`.
+* Wartość to operator i plik: `>file` tworzy plik i opróżnia go, `>>file` tworzy go i zapisuje na jego końcu, `<file` otwiera istniejący plik do odczytu, `<>file` otwiera go do odczytu i zapisu i zachowuje jego zawartość. Plik względny jest liczony od `cwd`.
+* Pliki są otwierane przed startem programu; plik, którego nie da się otworzyć, kończy się błędem `E_SPAWN`, a program nie startuje. Program, który nie używa deskryptora, nie zauważa go, a deskryptor, który nie został podany, jest w programie zamknięty.
+* Plik zapisywany przez deskryptor jest zmianą uruchomienia: `undo` przywraca jego poprzednią zawartość.
+* W potoku programów `fds` należy do programu, dla którego jest zapisane: do pierwszego w `run [["a"], ["b"]]` i do programu własnego `run` w łańcuchu.
+* W Linuksie i macOS deskryptory są kopiowane przez `dup2` między `fork` a `exec`. W Windows są podawane w tablicy dziedziczonych deskryptorów biblioteki uruchomieniowej C (`lpReserved2` informacji o starcie) i na liście uchwytów `STARTUPINFOEX` (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`); widzą je tylko programy zbudowane z biblioteką uruchomieniową C firmy Microsoft, inne programy je pomijają.
+
+### Potok zapisany jako jeden tekst {#a-pipe-written-as-one-text}
+
+`line` zapisuje programy, potoki i przekierowania wywołania jako jeden tekst, który czyta Nurt i którego nie uruchamia żadna powłoka:
+
+```
+run line: "git log --oneline | grep fix | wc -l"
+run line: "sort data.txt | uniq -c > counts.txt 2>&1" cwd: "/srv/app"
+run line: "gzip -dc a.tar.gz | tar -t"
+```
+
+* Słowa oddziela biały znak. `'…'` zachowuje każdy znak; `"…"` zachowuje każdy znak poza `\"` i `\\`; ukośnik wsteczny poza cudzysłowami czyni następny znak częścią słowa.
+* Niecytowany `|` kończy program. `> F`, `>> F`, `2> F` i `2>&1` to parametry `stdout`, `mode`, `stderr` i `merge_stderr` całego potoku, a `< F` to `stdin_file` pierwszego programu; wywołanie, które podaje też taki parametr, kończy się błędem `E_INVALID_VALUE`.
+* Nic nie jest rozwijane. Znak, który powłoka by rozwinęła lub wykonała, czyli niecytowany `$`, `` ` ``, `;`, `&`, `(`, `)`, `*`, `?`, `[`, `]`, `{`, `}`, `~` lub `#`, oraz `$` lub `` ` `` wewnątrz `"…"`, kończy się błędem `E_INVALID_VALUE`, żeby wiersz nigdy nie znaczył czegoś innego, niż się czyta. `'$HOME'` to pięć znaków.
+* Jeden program to `run ["git", "log"]`; dwa lub więcej to potok `run [["git", "log"], ["wc", "-l"]]`, z tym samym `pipefail`, `pipe_status` i plikami co ta forma. `line` razem z `command` to `E_ARG`.
+
+Wiersz jest najkrótszym tekstem potoku programów: dla `producer --all | filter -x | consumer -n 5` (42 znaki w powłoce) łańcuch `run [...] |> run [...] input: stdin` zajmuje 106 znaków, lista list 70, a wiersz 54; dla `tar -cf - src | gzip -9 | sha256sum` te same formy zajmują 35, 63 i 47. Żadna forma nie dojdzie do 70% tekstu powłoki, bo słowa programów są tekstem powłoki; wiersz dodaje `run line: ""` i odstępy potoku.
+
+### Programy czytające plik zapisywany przez program {#programs-that-read-a-file-the-program-writes}
+
+`as_sink` to `>(...)` powłoki. Program otrzymuje ścieżkę pliku tymczasowego tam, gdzie stoi `<name>`, a program odbiorcy czyta ten plik jako swoje standardowe wejście:
+
+```
+run ["tool", "--log", "<log>"] as_sink: {log: ["gzip", "-c"]}
+run ["tool", "--log", "<log>"] as_sink: {log: {command: ["gzip", "-c"], stdout: "tool.log.gz"}}
+```
+
+* Powłoka uruchamia czytelnika od razu i przesyła mu dane strumieniem. Tutaj odbiorca startuje po zakończeniu programu i czyta cały plik, więc nie nadaje się program, który potrzebuje działającego czytelnika w czasie zapisu albo który zapisuje bez końca. Dla każdego innego programu wynik jest taki sam.
+* Na program czeka się do jego końca, jak przy `wait: forever`; `background` z `as_sink` jest odrzucane.
+* Wyjście odbiorcy jest odrzucane, chyba że odbiorca jest mapą z `stdout`: plik dostaje je wtedy, a `undo` przywraca jego poprzednią zawartość.
+* Odbiorca, który kończy się kodem innym niż 0, kończy wywołanie błędem `E_STAGE_FAILED`, już po zakończeniu programu głównego.
+* Nazwa, której nie używa żaden argument, to `E_ARG`. `as_sink` nie dotyczy potoku programów, uruchomienia na rekordach wejściowych ani pliku wsadowego.
+
+### Program, który działa między wywołaniami {#a-program-that-stays-running}
+
+`coproc` to koproces powłoki. Pierwsze wywołanie z nazwą uruchamia program; kolejne wywołania z tą samą nazwą i tym samym poleceniem rozmawiają z nim:
+
+```
+run ["bc", "-l"] coproc: "calc" send: "1/3" receive: 1
+run ["bc", "-l"] coproc: "calc" send: ["2+2", "3*3"] receive: 2
+run ["bc", "-l"] coproc: "calc" close: true
+```
+
+* `send` to wiersz albo lista wierszy; znak końca wiersza jest dodawany. `receive: N` czyta `N` wierszy; `until: /pattern/` czyta do pierwszego pasującego wiersza, razem z nim. Oba kończą się na `timeout`, a bez niego po 10 sekundach; tak zakończony odczyt nie jest błędem: `timed_out` ma wartość `true`, odczytane dotąd wiersze są zwracane, a następne wywołanie czyta resztę.
+* `close: true` zamyka wejście, czyta resztę wyjścia i czeka na zakończenie programu do `timeout`; program, który się nie kończy, jest kończony.
+* Wynikiem jest jeden rekord `map`: `coproc`, `pid`, `started` (wywołanie uruchomiło program), `sent`, `received`, `lines`, `matched`, `timed_out`, `exited` i `exit_code`.
+* Program żyje w procesie, który wykonuje program Nurt: w skrypcie, sesji, programie z kilku instrukcji. Wywołanie `nurt` z jedną instrukcją kończy się razem z nią i zabiera program ze sobą.
+* Standardowy strumień błędów programu jest odrzucany. Program nie jest zadaniem: nie ma innych ograniczeń niż `timeout` odczytu i nie jest wymieniany przez `jobs`.
+* Nazwa uruchomiona z innym poleceniem to `E_ARG`. Nazwa składa się z liter, cyfr, `_` i `-`. `coproc` nie łączy się z `pipe`, `as_file`, `as_sink`, `input`, `batch` i `shell`.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |
@@ -121,7 +203,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `env` | `map<text>` | none | Zmienne środowiskowe do ustawienia. |
 | `inherit_env` | `enum(all\|none)` | `all` | Dziedziczy środowisko konsoli lub zaczyna od pustego. |
 | `stdin` | `text \| path` | none | Tekst lub plik podany na standardowe wejście; w przeciwnym razie wejście jest puste. |
-| `terminal` | `bool` | decyduje wiersz poleceń | Uruchom program na pseudoterminalu: terminalu użytkownika w sesji interaktywnej, w przeciwnym razie przechwyconym. |
+| `terminal` | `bool` | brak | Uruchom program na pseudoterminalu: terminalu użytkownika w sesji interaktywnej, w przeciwnym razie przechwyconym. Gdy parametr pominięto, znany program interaktywny dostaje terminal w sesji. |
 | `answers` | `list<map<any>>` | none | Odpowiedzi na pytania programu na przechwyconym terminalu: lista `{prompt: /regex/, text: "odpowiedź"}`; pytanie, do którego nie pasuje żadna odpowiedź, kończy uruchomienie błędem `E_INTERACTIVE`. |
 | `timeout` | `duration` | `0s` | Limit czasu programu; 0s oznacza brak limitu. |
 | `idle_timeout` | `duration` | `60s` | Limit czasu bez wyjścia. |
@@ -160,7 +242,7 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `stdin_file` | `path` | none | Plik, którego zawartość jest standardowym wejściem programu. |
 | `fds` | `map<text>` | none | Pliki przekazane programowi jako deskryptory powyżej 2: kluczem jest numer, od 3 do 255, wartością `>file`, `>>file`, `<file` lub `<>file`, tak jak `3>file`, `3>>file`, `3<file` i `3<>file` w powłoce. W Windows deskryptory widzą tylko programy zbudowane z biblioteką uruchomieniową C firmy Microsoft. |
 | `input` | `enum(args\|stdin)` | `args` | Sposób użycia rekordów wejściowych: args przekazuje ich ścieżki jako argumenty; stdin zapisuje jeden wiersz tekstu na rekord na standardowe wejście programu. |
-| `pipe` | `list<map>` | none | Programy po pierwszym w potoku, każdy jako mapa jego parametrów (command, cwd, env, timeout, merge_stderr); zapisywane jako `run [...] \|> run [...] input: stdin`. |
+| `pipe` | `list<map<any>>` | none | Programy po pierwszym w potoku, każdy jako mapa jego parametrów (command, cwd, env, timeout, merge_stderr); zapisywane jako `run [...] \|> run [...] input: stdin`. |
 | `pipefail` | `bool` | `false` | Kodem zakończenia potoku jest kod ostatniego programu, który zawiódł, a nie ostatniego programu. |
 | `as_file` | `map<list<text>>` | none | Programy, których standardowe wyjście jest zapisywane do plików tymczasowych; `<name>` w argumencie command jest zastępowane ścieżką pliku o danej nazwie, tak jak `<(...)` w powłoce. |
 | `as_sink` | `map<any>` | none | Programy, które czytają plik zapisywany przez program, tak jak `>(...)` w powłoce: `<name>` w argumencie command jest zastępowane ścieżką pliku tymczasowego, a po zakończeniu programu program o danej nazwie czyta ten plik jako swoje standardowe wejście. Wartością jest polecenie albo mapa `command` i `stdout`, czyli pliku, który otrzymuje wyjście odbiorcy. |
@@ -177,88 +259,6 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `retry_on` | `enum(transient\|codes)` | `transient` | Powtarzane niepowodzenie: wyjście ze znaną przyczyną przejściową albo kody zakończenia z retry_codes. |
 | `retry_codes` | `list<int>` | none | Kody zakończenia powtarzane z retry_on: codes. |
 | `retry_delay` | `duration` | `2s` | Przerwa przed pierwszą powtórzoną próbą; podwajana przy każdej kolejnej, najwyżej 30s. |
-
-## Wyjście programu jako wartość {#output-of-a-program-as-a-value}
-
-Potok w nawiasach, zapisany tam, gdzie argument przyjmuje tekst lub ścieżkę, jest wartością tego argumentu, tak jak `$(…)` w powłoce:
-
-```
-run ["git", "tag", "release", (run ["git", "rev-parse", "HEAD"])]
-run ["echo", format("{}/bin", (run ["git", "rev-parse", "--show-toplevel"]))]
-lines (run ["git", "rev-parse", "--show-toplevel"])
-```
-
-* Wartością wewnętrznego `run` jest jego standardowe wyjście jako jeden tekst, bez znaków końca wiersza na końcu. Tekst jest jednym słowem polecenia zewnętrznego: nigdy nie jest dzielony na spacjach ani odczytywany jako wzorzec, co odróżnia go od `$(…)` bez cudzysłowów w powłoce.
-* Program wewnętrzny, który kończy się kodem innym niż 0, kończy podstawienie błędem `E_STAGE_FAILED`, a etap zewnętrzny nie startuje. Bash kontynuuje z pustym słowem; Nurt zatrzymuje się, bo wartość pobrana z nieudanego programu nie jest wartością, którą program miał dać.
-* Wyjście jest czytane z pliku, który zawiera całe standardowe wyjście wewnętrznego `run`, do 16 MiB; większe wyjście kończy się błędem `E_LIMIT`.
-* Potokiem wewnętrznym może być `run` albo potok odczytu (`find`, `git.branch`, `lines` …); jego wartością jest jedyne pole jedynego rekordu. Potok zmieniający pliki jest odrzucany przy wiązaniu programu: `E_TYPE`.
-* Potoki wewnętrzne działają przed powiązaniem etapu zewnętrznego, w kolejności zapisu. W podglądzie wewnętrzny `run` nie jest uruchamiany, a jego wartością jest pusty tekst.
-* Forma jest dostępna dla parametrów typu `text` i `path`, dla elementu listy takich parametrów (`command`) oraz dla argumentu `format`. W warunku `when`, `while` i `verify` wartościami są tylko potoki odczytu.
-
-## Deskryptory powyżej 2 {#descriptors-above-2}
-
-`fds` przekazuje programowi pliki jako deskryptory powyżej 2, tak jak w powłoce `3>file`, `3>>file`, `3<file` i `3<>file`:
-
-```
-run ["tool", "--status-fd=3"] fds: {"3": ">status.log"}
-run ["tool", "--key-fd=4"] fds: {"4": "<key.bin"}
-```
-
-* Kluczem jest numer deskryptora, od 3 do 255; 0, 1 i 2 przekazują `stdin`, `stdout` i `stderr`.
-* Wartość to operator i plik: `>file` tworzy plik i opróżnia go, `>>file` tworzy go i zapisuje na jego końcu, `<file` otwiera istniejący plik do odczytu, `<>file` otwiera go do odczytu i zapisu i zachowuje jego zawartość. Plik względny jest liczony od `cwd`.
-* Pliki są otwierane przed startem programu; plik, którego nie da się otworzyć, kończy się błędem `E_SPAWN`, a program nie startuje. Program, który nie używa deskryptora, nie zauważa go, a deskryptor, który nie został podany, jest w programie zamknięty.
-* Plik zapisywany przez deskryptor jest zmianą uruchomienia: `undo` przywraca jego poprzednią zawartość.
-* W potoku programów `fds` należy do programu, dla którego jest zapisane: do pierwszego w `run [["a"], ["b"]]` i do programu własnego `run` w łańcuchu.
-* W Linuksie i macOS deskryptory są kopiowane przez `dup2` między `fork` a `exec`. W Windows są podawane w tablicy dziedziczonych deskryptorów biblioteki uruchomieniowej C (`lpReserved2` informacji o starcie) i na liście uchwytów `STARTUPINFOEX` (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`); widzą je tylko programy zbudowane z biblioteką uruchomieniową C firmy Microsoft, inne programy je pomijają.
-
-## Potok zapisany jako jeden tekst {#a-pipe-written-as-one-text}
-
-`line` zapisuje programy, potoki i przekierowania wywołania jako jeden tekst, który czyta Nurt i którego nie uruchamia żadna powłoka:
-
-```
-run line: "git log --oneline | grep fix | wc -l"
-run line: "sort data.txt | uniq -c > counts.txt 2>&1" cwd: "/srv/app"
-run line: "gzip -dc a.tar.gz | tar -t"
-```
-
-* Słowa oddziela biały znak. `'…'` zachowuje każdy znak; `"…"` zachowuje każdy znak poza `\"` i `\\`; ukośnik wsteczny poza cudzysłowami czyni następny znak częścią słowa.
-* Niecytowany `|` kończy program. `> F`, `>> F`, `2> F` i `2>&1` to parametry `stdout`, `mode`, `stderr` i `merge_stderr` całego potoku, a `< F` to `stdin_file` pierwszego programu; wywołanie, które podaje też taki parametr, kończy się błędem `E_INVALID_VALUE`.
-* Nic nie jest rozwijane. Znak, który powłoka by rozwinęła lub wykonała, czyli niecytowany `$`, `` ` ``, `;`, `&`, `(`, `)`, `*`, `?`, `[`, `]`, `{`, `}`, `~` lub `#`, oraz `$` lub `` ` `` wewnątrz `"…"`, kończy się błędem `E_INVALID_VALUE`, żeby wiersz nigdy nie znaczył czegoś innego, niż się czyta. `'$HOME'` to pięć znaków.
-* Jeden program to `run ["git", "log"]`; dwa lub więcej to potok `run [["git", "log"], ["wc", "-l"]]`, z tym samym `pipefail`, `pipe_status` i plikami co ta forma. `line` razem z `command` to `E_ARG`.
-
-Wiersz jest najkrótszym tekstem potoku programów: dla `producer --all | filter -x | consumer -n 5` (42 znaki w powłoce) łańcuch `run [...] |> run [...] input: stdin` zajmuje 106 znaków, lista list 70, a wiersz 54; dla `tar -cf - src | gzip -9 | sha256sum` te same formy zajmują 35, 63 i 47. Żadna forma nie dojdzie do 70% tekstu powłoki, bo słowa programów są tekstem powłoki; wiersz dodaje `run line: ""` i odstępy potoku.
-
-## Programy czytające plik zapisywany przez program {#programs-that-read-a-file-the-program-writes}
-
-`as_sink` to `>(...)` powłoki. Program otrzymuje ścieżkę pliku tymczasowego tam, gdzie stoi `<name>`, a program odbiorcy czyta ten plik jako swoje standardowe wejście:
-
-```
-run ["tool", "--log", "<log>"] as_sink: {log: ["gzip", "-c"]}
-run ["tool", "--log", "<log>"] as_sink: {log: {command: ["gzip", "-c"], stdout: "tool.log.gz"}}
-```
-
-* Powłoka uruchamia czytelnika od razu i przesyła mu dane strumieniem. Tutaj odbiorca startuje po zakończeniu programu i czyta cały plik, więc nie nadaje się program, który potrzebuje działającego czytelnika w czasie zapisu albo który zapisuje bez końca. Dla każdego innego programu wynik jest taki sam.
-* Na program czeka się do jego końca, jak przy `wait: forever`; `background` z `as_sink` jest odrzucane.
-* Wyjście odbiorcy jest odrzucane, chyba że odbiorca jest mapą z `stdout`: plik dostaje je wtedy, a `undo` przywraca jego poprzednią zawartość.
-* Odbiorca, który kończy się kodem innym niż 0, kończy wywołanie błędem `E_STAGE_FAILED`, już po zakończeniu programu głównego.
-* Nazwa, której nie używa żaden argument, to `E_ARG`. `as_sink` nie dotyczy potoku programów, uruchomienia na rekordach wejściowych ani pliku wsadowego.
-
-## Program, który działa między wywołaniami {#a-program-that-stays-running}
-
-`coproc` to koproces powłoki. Pierwsze wywołanie z nazwą uruchamia program; kolejne wywołania z tą samą nazwą i tym samym poleceniem rozmawiają z nim:
-
-```
-run ["bc", "-l"] coproc: "calc" send: "1/3" receive: 1
-run ["bc", "-l"] coproc: "calc" send: ["2+2", "3*3"] receive: 2
-run ["bc", "-l"] coproc: "calc" close: true
-```
-
-* `send` to wiersz albo lista wierszy; znak końca wiersza jest dodawany. `receive: N` czyta `N` wierszy; `until: /pattern/` czyta do pierwszego pasującego wiersza, razem z nim. Oba kończą się na `timeout`, a bez niego po 10 sekundach; tak zakończony odczyt nie jest błędem: `timed_out` ma wartość `true`, odczytane dotąd wiersze są zwracane, a następne wywołanie czyta resztę.
-* `close: true` zamyka wejście, czyta resztę wyjścia i czeka na zakończenie programu do `timeout`; program, który się nie kończy, jest kończony.
-* Wynikiem jest jeden rekord `map`: `coproc`, `pid`, `started` (wywołanie uruchomiło program), `sent`, `received`, `lines`, `matched`, `timed_out`, `exited` i `exit_code`.
-* Program żyje w procesie, który wykonuje program Nurt: w skrypcie, sesji, programie z kilku instrukcji. Wywołanie `nurt` z jedną instrukcją kończy się razem z nią i zabiera program ze sobą.
-* Standardowy strumień błędów programu jest odrzucany. Program nie jest zadaniem: nie ma innych ograniczeń niż `timeout` odczytu i nie jest wymieniany przez `jobs`.
-* Nazwa uruchomiona z innym poleceniem to `E_ARG`. Nazwa składa się z liter, cyfr, `_` i `-`. `coproc` nie łączy się z `pipe`, `as_file`, `as_sink`, `input`, `batch` i `shell`.
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -339,37 +339,37 @@ run ["cargo", "test"] cwd: "/home/user/app" merge_stderr: true tail: 20
 Zliczenie plików archiwum bez pliku między programami; wynik wymienia status obu programów:
 
 ```nurt example
-run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
+run ["gzip", "-dc", "/home/user/backup/app.tar.gz"] cwd: "/home/user" |> run ["tar", "-t"] input: stdin |> select pipe_status
 ```
 
 Ten sam potok jako lista poleceń, z werdyktem ostatniego programu, który zawiódł:
 
 ```nurt example
-run [["cat", "/var/log/app.log"], ["grep", "ERROR"], ["wc", "-l"]] cwd: "/srv" pipefail: true
+run [["cat", "/home/user/app/app.log"], ["grep", "ERROR"], ["wc", "-l"]] cwd: "/home/user" pipefail: true
 ```
 
 Zapis wyjścia i błędu kompilacji do plików, z dopisywaniem do dziennika:
 
 ```nurt example
-run ["make"] cwd: "/srv/app" stdout: "/srv/app/build.log" stderr: "/srv/app/build.err" mode: append
+run ["make"] cwd: "/home/user/app" stdout: "/home/user/app/build.log" stderr: "/home/user/app/build.err" mode: append
 ```
 
 Przekierowanie błędu tam, dokąd idzie wyjście, z zachowaniem kopii wyjścia:
 
 ```nurt example
-run ["make"] cwd: "/srv/app" stderr: stdout tee: ["/srv/app/copy.log"]
+run ["make"] cwd: "/home/user/app" stderr: stdout tee: ["/home/user/app/copy.log"]
 ```
 
 Porównanie posortowanej zawartości dwóch plików, tak jak `diff <(sort x.txt) <(sort y.txt)`:
 
 ```nurt example
-run ["diff", "<a>", "<b>"] cwd: "/srv/app" as_file: {a: ["sort", "x.txt"], b: ["sort", "y.txt"]}
+run ["diff", "<a>", "<b>"] cwd: "/home/user/app" as_file: {a: ["sort", "x.txt"], b: ["sort", "y.txt"]}
 ```
 
 Odczyt wierszy wyjścia programu jako rekordów:
 
 ```nurt example
-run ["git", "rev-parse", "HEAD"] cwd: "/srv/app" |> lines |> first 1
+run ["git", "rev-parse", "HEAD"] cwd: "/home/user/app" |> lines |> first 1
 ```
 
 Zakończenie niepowodzeniem, gdy program kończy się kodem innym niż zero:

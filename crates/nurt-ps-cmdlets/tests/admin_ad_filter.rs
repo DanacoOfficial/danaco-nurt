@@ -11,6 +11,22 @@
 
 //! Tests of the translation of `-Filter` to LDAP filters on 90 filters.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
+#![allow(
+    unused_imports,
+    dead_code,
+    missing_docs,
+    clippy::result_large_err,
+    clippy::large_enum_variant,
+    clippy::approx_constant,
+    reason = "the tests of the PowerShell crates share fixtures and compare the full error record"
+)]
+
 use nurt_ps_cmdlets::admin::ad_filter::{ldap_attribute, translate_filter};
 use nurt_ps_runtime::value::DateTimeKind;
 use nurt_ps_runtime::{PsDateTime, PsHashtable, Value};

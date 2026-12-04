@@ -109,8 +109,8 @@ fn a_connection_with_text_written_and_read_is_one_exchange() {
 
 #[test]
 fn a_connection_that_is_only_written_to_does_not_wait_for_an_answer() {
-    let text = text_of("exec 3<>/dev/tcp/10.0.0.5/9000\necho ping >&3\nexec 3>&-");
-    assert!(text.starts_with("net.tcp \"10.0.0.5\" 9000"), "{text}");
+    let text = text_of("exec 3<>/dev/tcp/192.0.2.5/9000\necho ping >&3\nexec 3>&-");
+    assert!(text.starts_with("net.tcp \"192.0.2.5\" 9000"), "{text}");
     assert!(text.contains("send: \"ping\\n\""), "{text}");
     assert!(text.contains("receive: none"), "{text}");
 }
@@ -123,8 +123,11 @@ fn a_connection_that_is_only_opened_is_a_check_of_the_connection() {
 
 #[test]
 fn a_datagram_connection_is_udp() {
-    let text = text_of("exec 4<>/dev/udp/10.0.0.5/514\necho hello >&4\ncat <&4");
-    assert!(text.starts_with("net.udp \"10.0.0.5\" 514 send:"), "{text}");
+    let text = text_of("exec 4<>/dev/udp/192.0.2.5/514\necho hello >&4\ncat <&4");
+    assert!(
+        text.starts_with("net.udp \"192.0.2.5\" 514 send:"),
+        "{text}"
+    );
 }
 
 #[test]

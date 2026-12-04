@@ -34,6 +34,16 @@
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
+#![allow(
+    dead_code,
+    clippy::result_large_err,
+    clippy::cognitive_complexity,
+    clippy::type_complexity,
+    clippy::new_ret_no_self,
+    clippy::should_implement_trait,
+    clippy::wrong_self_convention,
+    reason = "the PowerShell runtime grows in stages: its error carries the full record, its evaluators follow the grammar, and parts wait for the cmdlets that use them"
+)]
 
 pub mod cmdlet;
 pub mod context;

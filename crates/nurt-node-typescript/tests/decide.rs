@@ -17,6 +17,13 @@
 //! a package private, a private package bundled in a public one is refused,
 //! and a public package is refused with or without the flag.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
+
 use std::path::Path;
 
 use nurt_node_typescript::{

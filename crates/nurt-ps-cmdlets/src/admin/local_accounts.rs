@@ -400,10 +400,10 @@ fn get_local_group_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError
         };
         for member in members {
             let name = super::support::json_text(member);
-            if let Some(filter) = &member_filter {
-                if !super::support::wildcard(filter, &name) {
-                    continue;
-                }
+            if let Some(filter) = &member_filter
+                && !super::support::wildcard(filter, &name)
+            {
+                continue;
             }
             out.push(object(
                 vec![

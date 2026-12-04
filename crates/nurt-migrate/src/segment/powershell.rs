@@ -111,21 +111,33 @@ fn block_comment(inner: &str) -> Vec<String> {
 }
 
 fn analyze(builder: &Builder<'_>, node: Node<'_>) -> Analysis {
+    let source = builder.source();
+    // The grammar misreads some valid control statements, such as a function
+    // whose `param(...)` is followed by a command on the same line; the
+    // translator reads them with its own parser and reports a real error.
+    if node.is_error() && starts_with_control_keyword(node_text(source, node)) {
+        return Analysis::Statement(Statement {
+            parts: vec![builder.part(node)],
+            joins: Vec::new(),
+        });
+    }
     if node.is_error() {
         return builder.invalid(node);
     }
-    let source = builder.source();
     if let Some(reason) = find_construct(node, &construct, &descend) {
         return Analysis::Construct(reason);
     }
-    if let Some(invalid) = builder.syntax_error(node, &|error| multiplier_suffix(source, error)) {
-        return invalid;
-    }
+    // A control statement goes to the translator, whose parser reads its
+    // structure: the grammar misreads some valid bodies, such as `param(...)`
+    // followed by a command on the same line of a function.
     if is_control(node) {
         return Analysis::Statement(Statement {
             parts: vec![builder.part(node)],
             joins: Vec::new(),
         });
+    }
+    if let Some(invalid) = builder.syntax_error(node, &|error| multiplier_suffix(source, error)) {
+        return invalid;
     }
     if node.kind() != "pipeline" {
         return builder.invalid(node);
@@ -155,6 +167,23 @@ fn analyze(builder: &Builder<'_>, node: Node<'_>) -> Analysis {
         }
     }
     Analysis::Statement(statement)
+}
+
+/// Keywords that start a control statement of PowerShell.
+const CONTROL_KEYWORDS: [&str; 10] = [
+    "function", "filter", "if", "foreach", "for", "while", "do", "switch", "try", "trap",
+];
+
+/// Returns `true` when `text` starts with a keyword of [`CONTROL_KEYWORDS`]
+/// followed by a space or a bracket.
+fn starts_with_control_keyword(text: &str) -> bool {
+    let word: String = text
+        .chars()
+        .take_while(char::is_ascii_alphabetic)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    CONTROL_KEYWORDS.contains(&word.as_str())
+        && text[word.len()..].starts_with([' ', '\t', '(', '{'])
 }
 
 /// Returns `true` for a statement of the control of the program, also when the

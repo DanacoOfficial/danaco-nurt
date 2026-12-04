@@ -89,7 +89,9 @@ impl Version {
             Some(pre) if !pre.is_empty() => pre
                 .split('.')
                 .map(|part| match part.parse::<u64>() {
-                    Ok(number) if !part.starts_with('0') || part == "0" => Identifier::Number(number),
+                    Ok(number) if !part.starts_with('0') || part == "0" => {
+                        Identifier::Number(number)
+                    }
                     _ => Identifier::Text(part.to_owned()),
                 })
                 .collect(),
@@ -128,12 +130,14 @@ impl Ord for Version {
     fn cmp(&self, other: &Self) -> Ordering {
         (self.major, self.minor, self.patch)
             .cmp(&(other.major, other.minor, other.patch))
-            .then_with(|| match (self.prerelease.is_empty(), other.prerelease.is_empty()) {
-                (true, true) => Ordering::Equal,
-                (true, false) => Ordering::Greater,
-                (false, true) => Ordering::Less,
-                (false, false) => self.prerelease.cmp(&other.prerelease),
-            })
+            .then_with(
+                || match (self.prerelease.is_empty(), other.prerelease.is_empty()) {
+                    (true, true) => Ordering::Equal,
+                    (true, false) => Ordering::Greater,
+                    (false, true) => Ordering::Less,
+                    (false, false) => self.prerelease.cmp(&other.prerelease),
+                },
+            )
     }
 }
 
@@ -308,7 +312,11 @@ fn tilde(text: &str) -> Option<Vec<Comparator>> {
         return Some(Vec::new());
     };
     let lower = full.unwrap_or_else(|| {
-        Version::new(major, written.minor.unwrap_or(0), written.patch.unwrap_or(0))
+        Version::new(
+            major,
+            written.minor.unwrap_or(0),
+            written.patch.unwrap_or(0),
+        )
     });
     let upper = match written.minor {
         None => Version::new(major + 1, 0, 0),
@@ -348,7 +356,11 @@ fn hyphen(low: &str, high: &str) -> Option<Vec<Comparator>> {
         set.push(cmp(
             Op::Ge,
             low_full.unwrap_or_else(|| {
-                Version::new(major, low_written.minor.unwrap_or(0), low_written.patch.unwrap_or(0))
+                Version::new(
+                    major,
+                    low_written.minor.unwrap_or(0),
+                    low_written.patch.unwrap_or(0),
+                )
             }),
         ));
     }
@@ -385,7 +397,11 @@ impl Range {
                 && dash + 1 < tokens.len()
             {
                 set.extend(hyphen(&tokens[dash - 1], &tokens[dash + 1])?);
-                for token in tokens.iter().take(dash - 1).chain(tokens.iter().skip(dash + 2)) {
+                for token in tokens
+                    .iter()
+                    .take(dash - 1)
+                    .chain(tokens.iter().skip(dash + 2))
+                {
                     set.extend(expand(token)?);
                 }
             } else {
@@ -446,7 +462,9 @@ mod tests {
     use super::*;
 
     fn ok(range: &str, version: &str) -> bool {
-        Range::parse(range).unwrap().matches(&Version::parse(version).unwrap())
+        Range::parse(range)
+            .unwrap()
+            .matches(&Version::parse(version).unwrap())
     }
 
     #[test]
@@ -478,7 +496,9 @@ mod tests {
         assert!(!ok("^1.0.0", "1.1.0-beta.1"));
         assert!(ok(">=1.1.0-beta.0 <2.0.0", "1.1.0-beta.1"));
         assert!(Version::parse("1.0.0-alpha").unwrap() < Version::parse("1.0.0").unwrap());
-        assert!(Version::parse("1.0.0-alpha.2").unwrap() < Version::parse("1.0.0-alpha.10").unwrap());
+        assert!(
+            Version::parse("1.0.0-alpha.2").unwrap() < Version::parse("1.0.0-alpha.10").unwrap()
+        );
     }
 
     #[test]

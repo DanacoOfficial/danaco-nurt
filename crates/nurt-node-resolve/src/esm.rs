@@ -383,14 +383,15 @@ impl Resolver {
     fn locate_package(&self, specifier: &str, base: &Url) -> Result<PackageLocation, ResolveError> {
         let (name, subpath, scoped) = self.parse_package_name(specifier, base)?;
         let base_path = self.url_to_path(base)?;
-        if let Some(scope) = self.package_scope(&base_path)? {
-            if scope.exports.is_some() && scope.name.as_deref() == Some(name.as_str()) {
-                return Ok(PackageLocation {
-                    package_json_url: self.path_to_url(&scope.path)?,
-                    package_json_path: scope.path.clone(),
-                    package_subpath: subpath,
-                });
-            }
+        if let Some(scope) = self.package_scope(&base_path)?
+            && scope.exports.is_some()
+            && scope.name.as_deref() == Some(name.as_str())
+        {
+            return Ok(PackageLocation {
+                package_json_url: self.path_to_url(&scope.path)?,
+                package_json_path: scope.path.clone(),
+                package_subpath: subpath,
+            });
         }
         let mut package_json_url = base
             .join(&format!("./node_modules/{name}/package.json"))
@@ -635,12 +636,12 @@ impl Resolver {
         specifier: &str,
         parent_url: &Url,
     ) -> ResolveError {
-        if let Some(found) = self.resolve_as_commonjs_for_hint(specifier, parent_url) {
-            if found != specifier {
-                error
-                    .message
-                    .push_str(&format!("\nDid you mean to import {}?", json_quote(&found)));
-            }
+        if let Some(found) = self.resolve_as_commonjs_for_hint(specifier, parent_url)
+            && found != specifier
+        {
+            error
+                .message
+                .push_str(&format!("\nDid you mean to import {}?", json_quote(&found)));
         }
         error
     }

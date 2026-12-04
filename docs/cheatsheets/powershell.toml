@@ -259,10 +259,10 @@ outcome = "corrected"
 note = "the -Value of a link is its target"
 
 [[entry]]
-id = "P22b"
+id = "P22g"
 topic = "Processes and services"
 habit = "Wait-Process -Name nginx"
-canonical = 'while (processes name: "nginx" |> count) > 0 limit: 1h { sleep 1s }'
+canonical = "while (processes name: \"nginx\" |> count) > 0 limit: 1h {\n    sleep 1s\n}"
 outcome = "error"
 note = "no command waits for a process; the fix is the loop that checks the process list"
 
@@ -349,7 +349,7 @@ outcome = "corrected"
 note = "schtasks /create with a daily, hourly or minute schedule becomes schedule.create; the program of /tr is split at white space"
 
 [[entry]]
-id = "P19"
+id = "P19b"
 topic = "Files and directories"
 habit = "Get-Content C:\\Users\\user\\a.txt | ForEach-Object { $_ -replace 'a', 'b' }"
 canonical = 'lines "C:/Users/user/a.txt" |> replace /a/i "b"'

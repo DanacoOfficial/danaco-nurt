@@ -63,6 +63,7 @@ Nurt does not know what the command changes on the remote host, so the call is n
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | Irreversible: Nurt does not know what the command changes on the remote host. |
+| External use | `system_program`: `ssh`; Through ssh the command line is run by the shell of the remote login; through WinRM by cmd.exe. |
 
 ## Examples
 

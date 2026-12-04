@@ -1437,7 +1437,7 @@ mod jobs_stop_job {
         let (ctx, _) = context(dir.path());
         let components = components();
         let job = background(&ctx, &components, request(dir.path(), 10_000, 0, 0));
-        let args = BoundArgs::new("stop").with("signal", word("usr1"), false);
+        let args = BoundArgs::new("stop").with("signal", word("bogus"), false);
         let error = effect_on(&components, &ctx, "stop", &args, vec![job]).unwrap_err();
         assert_eq!(error.code, ErrorCode::InvalidValue);
         stop_all(&ctx, &components);

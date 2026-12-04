@@ -260,17 +260,17 @@ fn select_step(state: &mut SelectState, cx: &mut dyn CmdletContext, args: &Args)
         if wanted.contains(&position) {
             emit(state, cx, args, &item)?;
         }
-        if let Some(max) = wanted.iter().max() {
-            if position >= *max {
-                cx.stop_upstream();
-            }
+        if let Some(max) = wanted.iter().max()
+            && position >= *max
+        {
+            cx.stop_upstream();
         }
         return Ok(());
     }
-    if let Some(skip) = args.int("Skip") {
-        if position < skip {
-            return Ok(());
-        }
+    if let Some(skip) = args.int("Skip")
+        && position < skip
+    {
+        return Ok(());
     }
     if let Some(last) = args.int("Last") {
         state.tail.push_back(item);

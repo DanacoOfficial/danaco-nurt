@@ -448,6 +448,14 @@ fn construct_need(
     if operator(Operator::Or) || (context.mode == Mode::Script && operator(Operator::And)) {
         return ConstructNeed::Soft;
     }
+    // `read -p "Name: " name` asks the user: the construct `ask`.
+    let first_word = tokens.iter().find_map(|token| match &token.kind {
+        PosixTokenKind::Word(word) => Some(word.raw.as_str()),
+        _ => None,
+    });
+    if first_word == Some("read") {
+        return ConstructNeed::Soft;
+    }
     ConstructNeed::None
 }
 
@@ -603,6 +611,10 @@ impl<'a> Session<'a> {
 
     /// Translates every step after `cd`, `export` and `test … &&` prefixes
     /// were applied; each result is one pipeline with its interpretations.
+    #[allow(
+        clippy::cognitive_complexity,
+        reason = "the function handles the cases of the syntax or of the command one after another"
+    )]
     fn statements(&self, steps: &[Step<'_>]) -> Result<Vec<(Variants, Span)>, Error> {
         let mut env: Vec<(String, Bound)> = Vec::new();
         let mut results = Vec::new();
@@ -1122,7 +1134,13 @@ impl<'a> Session<'a> {
             }
             "su" => return Err(self.elevated_session(simple.span, &name)),
             "fg" | "bg" | "wait" => return self.job_control(&name, first.span, words),
-            "kill" if words.get(1).is_some_and(names_job) => {
+            // `kill %1` and `kill -9 %2`: the first operand after the flags.
+            "kill"
+                if words[1..]
+                    .iter()
+                    .find(|word| !word.value.raw.starts_with('-'))
+                    .is_some_and(names_job) =>
+            {
                 return self.job_control(&name, first.span, words);
             }
             "time" | "nohup" if words.len() > 1 => {
@@ -1157,7 +1175,10 @@ impl<'a> Session<'a> {
             }
             "timeout" if words.len() > 2 => {
                 let mut options = options.clone();
-                options.timeout = Some(self.operand(&words[1])?);
+                let timeout = self.operand(&words[1])?;
+                // A limit that is not a duration is refused, not dropped.
+                self.convert(&timeout, Conversion::Duration)?;
+                options.timeout = Some(timeout);
                 let inner = self.nested_words(simple, &words[2..], input, &options)?;
                 self.record(
                     "B30",
@@ -4128,11 +4149,9 @@ mod tests {
     fn a_word_without_a_form_in_the_line_makes_the_list() {
         let folded = fold_programs(chain(&[&["echo", "it's \"x\""], &["cat"]]));
         assert_eq!(folded.stages.len(), 1);
-        assert!(
-            written(&folded).starts_with("run [["),
-            "{}",
-            written(&folded)
-        );
+        let text = written(&folded);
+        let compact: String = text.split_whitespace().collect();
+        assert!(compact.starts_with("run[[\"echo\""), "{text}");
     }
 
     #[test]

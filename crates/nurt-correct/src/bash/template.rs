@@ -109,6 +109,8 @@ enum Tok {
     Name(String),
     Text(String),
     Int(i64),
+    /// A size literal such as `0b` or `1mib`, in bytes.
+    Size(u64),
     Regex(String, String),
     Slot(Slot),
     Pipe,
@@ -265,6 +267,7 @@ impl Parser {
         match token {
             Tok::Text(v) => Ok(Node::Const(Expr::Text { v, span: None })),
             Tok::Int(v) => Ok(Node::Const(Expr::Int { v, span: None })),
+            Tok::Size(v) => Ok(Node::Const(Expr::Size { v, span: None })),
             Tok::Regex(v, flags) => Ok(Node::Const(Expr::Regex {
                 v,
                 flags,
@@ -459,6 +462,12 @@ fn read_word(chars: &[char], start: usize) -> (String, usize) {
 
 fn read_int(chars: &[char], start: usize) -> Result<(Tok, usize), TemplateError> {
     let (digits, i) = read_word(chars, start);
+    if digits.ends_with(|c: char| c.is_ascii_alphabetic()) {
+        return match nurt_syntax::lex::parse_size(&digits) {
+            Ok(Expr::Size { v, .. }) => Ok((Tok::Size(v), i)),
+            _ => Err(TemplateError(format!("invalid size `{digits}`"))),
+        };
+    }
     let value = digits
         .parse()
         .map_err(|_| TemplateError(format!("invalid integer `{digits}`")))?;

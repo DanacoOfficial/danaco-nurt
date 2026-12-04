@@ -60,6 +60,11 @@ The preview of `apply` and `remove` names the irreversible effect before anythin
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` removes a checkpoint that was taken. Applying a checkpoint discards the changes made since it was taken and removing one merges it into the disks; neither can be undone. |
+| Operating systems | `windows` |
+| Action | Effect | Reversibility | Note |
+|---|---|---|---|
+| `apply` | `external` | `irreversible` | Applies when action is apply. |
+| `remove` | `external` | `irreversible` | Applies when action is remove. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|

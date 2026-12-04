@@ -58,7 +58,7 @@
       "assumptions": [],
       "code": "E_UNCORRECTABLE",
       "reason": "rule",
-      "problem": "an access control object has no Nurt form; change the entries with attributes acl: (acl_object)",
+      "problem": "an access control object has no Nurt form; on Linux change the entries with attributes acl: (a list of entries), on Windows protect a file with attributes readonly: true (acl_object)",
       "fix": []
     }
   ],

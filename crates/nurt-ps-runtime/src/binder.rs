@@ -661,10 +661,10 @@ impl Interp {
                 if value.is_null() {
                     return Err("The argument is null. Provide a valid value for the argument, and then try the command again.".to_owned());
                 }
-                if let Value::Array(array) = value {
-                    if array.to_vec().iter().any(Value::is_null) {
-                        return Err("The argument is null. Provide a valid value for the argument, and then try the command again.".to_owned());
-                    }
+                if let Value::Array(array) = value
+                    && array.to_vec().iter().any(Value::is_null)
+                {
+                    return Err("The argument is null. Provide a valid value for the argument, and then try the command again.".to_owned());
                 }
             }
             Validator::NotNullOrEmpty => {
@@ -897,17 +897,18 @@ impl Interp {
         if value.is_null() && !meta.allow_null && meta.validators.is_empty() {
             return Ok(());
         }
-        if let Value::String(text) = value {
-            if text.is_empty() && !meta.allow_empty_string && meta.attrs.iter().any(|a| a.mandatory)
-            {
-                return Err(bind_error(
-                    "ParameterArgumentValidationErrorEmptyStringNotAllowed",
-                    format!(
-                        "Cannot bind argument to parameter '{}' because it is an empty string.",
-                        meta.name
-                    ),
-                ));
-            }
+        if let Value::String(text) = value
+            && text.is_empty()
+            && !meta.allow_empty_string
+            && meta.attrs.iter().any(|a| a.mandatory)
+        {
+            return Err(bind_error(
+                "ParameterArgumentValidationErrorEmptyStringNotAllowed",
+                format!(
+                    "Cannot bind argument to parameter '{}' because it is an empty string.",
+                    meta.name
+                ),
+            ));
         }
         for validator in meta.validators.clone() {
             if let Err(detail) = self.check_validator(&validator, value) {
@@ -1096,10 +1097,10 @@ impl Interp {
         if candidates.len() == 1 {
             return candidates[0].clone();
         }
-        if let Some(default) = &meta.default_set {
-            if candidates.iter().any(|c| c.eq_ignore_ascii_case(default)) {
-                return default.clone();
-            }
+        if let Some(default) = &meta.default_set
+            && candidates.iter().any(|c| c.eq_ignore_ascii_case(default))
+        {
+            return default.clone();
         }
         candidates
             .first()

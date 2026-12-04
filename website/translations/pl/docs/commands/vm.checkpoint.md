@@ -53,6 +53,7 @@ Podgląd `apply` i `remove` wskazuje skutek nieodwracalny, zanim cokolwiek się 
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` usuwa utworzony punkt kontrolny. Zastosowanie punktu odrzuca zmiany wykonane od jego utworzenia, a usunięcie scala go z dyskami; żadnego z nich nie można cofnąć. |
+| Systemy operacyjne | `windows` |
 
 | Akcja | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|

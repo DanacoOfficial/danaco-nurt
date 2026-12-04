@@ -403,10 +403,10 @@ impl QjsScope {
         if Self::is_exception(error) {
             return error;
         }
-        if let Some(code) = &spec.code {
-            if !self.set_prop(error, "code", self.new_string_value(code)) {
-                return self.fail_build(error);
-            }
+        if let Some(code) = &spec.code
+            && !self.set_prop(error, "code", self.new_string_value(code))
+        {
+            return self.fail_build(error);
         }
         for (key, value) in &spec.properties {
             if !self.set_prop(error, key, self.plain_to_js(value)) {

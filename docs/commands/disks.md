@@ -20,7 +20,7 @@ since: 0.1.0
 ## Synopsis
 
 ```text
-disks [path] [name: value]...
+disks [<path>] [name: value]...
 ```
 
 ## Description
@@ -71,8 +71,8 @@ of such volumes.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `path` | `path` | none | Only the volume that contains this existing absolute path. Position 1. |
 | `type` | `enum(all\|fixed\|removable\|network)` | `all` | Kind of volume. |
+| `path` | `path` | none | Only the volume that contains this existing absolute path. |
 
 ## Input and output
 

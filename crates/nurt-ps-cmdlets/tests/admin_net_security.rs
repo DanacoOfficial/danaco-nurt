@@ -11,6 +11,22 @@
 
 //! Tests of the `NetSecurity` cmdlets.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
+#![allow(
+    unused_imports,
+    dead_code,
+    missing_docs,
+    clippy::result_large_err,
+    clippy::large_enum_variant,
+    clippy::approx_constant,
+    reason = "the tests of the PowerShell crates share fixtures and compare the full error record"
+)]
+
 #[path = "admin_harness/mod.rs"]
 mod harness;
 

@@ -231,7 +231,7 @@ pub(crate) fn encode_units(units: &[u16], encoding: EncodingId) -> Vec<u8> {
 fn hex_decode_prefix(text: &str) -> Vec<u8> {
     let digits = text.as_bytes();
     let mut out = Vec::with_capacity(digits.len() / 2);
-    for pair in digits.chunks_exact(2) {
+    for pair in digits.as_chunks::<2>().0 {
         let high = (pair[0] as char).to_digit(16);
         let low = (pair[1] as char).to_digit(16);
         match (high, low) {
@@ -256,7 +256,7 @@ pub(crate) fn decode_bytes(scope: &mut dyn Scope, bytes: &[u8], encoding: Encodi
         }
         EncodingId::Ucs2 => {
             let units: Vec<u16> = bytes
-                .chunks_exact(2)
+                .as_chunks::<2>().0.iter()
                 .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
                 .collect();
             scope.string_from_utf16(&units)
@@ -609,7 +609,7 @@ pub(crate) fn forgiving_base64(units: &[u16]) -> Result<Vec<u8>, i32> {
             _ => return Err(-2),
         }
     }
-    if text.len() % 4 == 0 {
+    if text.len().is_multiple_of(4) {
         if text.ends_with(b"==") {
             text.truncate(text.len() - 2);
         } else if text.ends_with(b"=") {
@@ -786,12 +786,14 @@ mod tests {
         assert_eq!(search(text, b"", 2, true, 1), 2);
         let wide = [b'a', 0, b'b', 0];
         assert_eq!(search(&wide, &[b'b', 0], 0, true, 2), 2);
-        assert_eq!(search(&[0, b'a', 0, b'a'], &[b'a', 0], 0, true, 2), 2);
+        // An odd byte position is never a UTF-16 position.
+        assert_eq!(search(&[0, b'a', 0, b'a'], &[b'a', 0], 0, true, 2), -1);
+        assert_eq!(search(&[0, b'a', b'a', 0], &[b'a', 0], 0, true, 2), 2);
     }
 
     #[test]
     fn utf8_lengths_and_prefixes_keep_characters_whole() {
-        let units: Vec<u16> = "aé€😀".encode_utf16().collect();
+        let units: Vec<u16> = "aé€\u{1F600}".encode_utf16().collect();
         assert_eq!(utf8_length(&units), 1 + 2 + 3 + 4);
         assert_eq!(utf8_prefix(&units, 5), "aé".as_bytes());
         assert_eq!(utf8_length(&[0xd800]), 3);

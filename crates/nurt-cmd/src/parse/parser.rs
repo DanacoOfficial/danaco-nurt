@@ -286,7 +286,15 @@ impl Parser {
             }
             "rem" => {
                 self.lexer.skip(3);
-                Ok(CommandKind::Rem(self.lexer.rest_of_line()))
+                let mut text = self.lexer.rest_of_line();
+                // In a block a closing parenthesis at the end of the remark
+                // is dropped; it does not close the block.
+                if self.depth > 0
+                    && let Some(kept) = text.strip_suffix(')')
+                {
+                    text = kept.to_owned();
+                }
+                Ok(CommandKind::Rem(text))
             }
             _ => self.simple().map(CommandKind::Simple),
         }

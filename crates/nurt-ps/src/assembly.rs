@@ -36,6 +36,16 @@ pub(crate) struct Assembled {
 
 /// Builds the session of the process around `host`.
 pub(crate) fn build(host: Box<dyn PsHost>) -> Assembled {
+    let (options, warnings) = options(host);
+    Assembled {
+        session: Session::new(options),
+        warnings,
+    }
+}
+
+/// The options of a session of the process around `host` and the warnings
+/// met while assembling them.
+pub(crate) fn options(host: Box<dyn PsHost>) -> (SessionOptions, Vec<String>) {
     let platform = Platform::current();
     let mut warnings = Vec::new();
 
@@ -63,11 +73,7 @@ pub(crate) fn build(host: Box<dyn PsHost>) -> Assembled {
             error.message
         )),
     }
-
-    Assembled {
-        session: Session::new(options),
-        warnings,
-    }
+    (options, warnings)
 }
 
 #[cfg(test)]

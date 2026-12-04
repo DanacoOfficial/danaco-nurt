@@ -105,12 +105,11 @@ pub fn parse_data(source: &str) -> Result<DataValue, ParseError> {
 }
 
 fn convert_statement(statement: &StatementAst) -> Result<DataValue, ParseError> {
-    if let StatementAst::Pipeline(PipelineBaseAst::Pipeline(pipeline)) = statement {
-        if let [CommandBaseAst::Expression(element)] = pipeline.pipeline_elements.as_slice() {
-            if element.redirections.is_empty() {
-                return convert(&element.expression);
-            }
-        }
+    if let StatementAst::Pipeline(PipelineBaseAst::Pipeline(pipeline)) = statement
+        && let [CommandBaseAst::Expression(element)] = pipeline.pipeline_elements.as_slice()
+        && element.redirections.is_empty()
+    {
+        return convert(&element.expression);
     }
     Err(reject(
         "Only literal values are allowed in a data file.",

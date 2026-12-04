@@ -12,6 +12,22 @@
 //! Parser tests. Every case names a source text, fragments that the compact
 //! JSON of the tree must contain and the exact list of error identifiers.
 
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests report a failure by panicking"
+)]
+#![allow(
+    unused_imports,
+    dead_code,
+    missing_docs,
+    clippy::result_large_err,
+    clippy::large_enum_variant,
+    clippy::approx_constant,
+    reason = "the tests of the PowerShell crates share fixtures and compare the full error record"
+)]
+
 use nurt_ps_syntax::{TokenKind, ast_to_json, parse_file, parse_input, tokenize};
 
 struct Case {

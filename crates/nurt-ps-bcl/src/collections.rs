@@ -419,10 +419,7 @@ impl CollectionModule {
 fn pairs_from(cx: &mut dyn CallContext, source: &Value) -> Vec<(Value, Value)> {
     match source {
         Value::Hashtable(table) => table.entries(),
-        Value::Instance(instance) => match instance.dictionary_entries() {
-            Some(e) => e,
-            None => Vec::new(),
-        },
+        Value::Instance(instance) => instance.dictionary_entries().unwrap_or_default(),
         other => {
             let _ = cx;
             let _ = other;
@@ -1067,7 +1064,7 @@ fn list_call(
             }
             new_coll(ty, Store::Items(items[i..i + n].to_vec()), c.case_sensitive).map(Some)
         }
-        ("copyto", 1 | 2 | 3) => {
+        ("copyto", 1..=3) => {
             let Value::Array(target) = &args[0] else {
                 return Err(arg_null("array"));
             };
@@ -1728,10 +1725,10 @@ impl Module for HashtableModule {
                     }
                 }
                 other => {
-                    if let Some(n) = plain_i128(other) {
-                        if n < 0 {
-                            return Err(arg_range("capacity"));
-                        }
+                    if let Some(n) = plain_i128(other)
+                        && n < 0
+                    {
+                        return Err(arg_range("capacity"));
                     }
                 }
             }

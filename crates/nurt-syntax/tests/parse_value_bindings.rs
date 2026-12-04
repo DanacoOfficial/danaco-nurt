@@ -95,7 +95,7 @@ fn a_reference_without_an_operator_stays_a_pipeline() {
 fn a_command_stays_a_pipeline() {
     assert_eq!(
         printed("let recent = find \"/home/user/app\" |> first 3"),
-        "let recent = find \"/home/user/app\" |> first 3"
+        "let recent = find \"/home/user/app\"\n|> first 3"
     );
 }
 

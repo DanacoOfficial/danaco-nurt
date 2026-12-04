@@ -270,11 +270,11 @@ pub(crate) fn spawn(
     drop(command);
 
     let mut pumps = Vec::new();
-    if input == Route::Pipe {
-        if let Some(stdin) = child.stdin.take() {
-            let source = io.clone();
-            let _ = thread::Builder::new().spawn(move || pump_input(stdin, &source));
-        }
+    if input == Route::Pipe
+        && let Some(stdin) = child.stdin.take()
+    {
+        let source = io.clone();
+        let _ = thread::Builder::new().spawn(move || pump_input(stdin, &source));
     }
     if let Some(reader) = merged_reader {
         let target = io.clone();
@@ -282,24 +282,22 @@ pub(crate) fn spawn(
             pumps.push(pump);
         }
     } else {
-        if out == Route::Pipe {
-            if let Some(stdout) = child.stdout.take() {
-                let target = io.clone();
-                if let Ok(pump) =
-                    thread::Builder::new().spawn(move || pump_output(stdout, &target, 1))
-                {
-                    pumps.push(pump);
-                }
+        if out == Route::Pipe
+            && let Some(stdout) = child.stdout.take()
+        {
+            let target = io.clone();
+            if let Ok(pump) = thread::Builder::new().spawn(move || pump_output(stdout, &target, 1))
+            {
+                pumps.push(pump);
             }
         }
-        if err == Route::Pipe {
-            if let Some(stderr) = child.stderr.take() {
-                let target = io.clone();
-                if let Ok(pump) =
-                    thread::Builder::new().spawn(move || pump_output(stderr, &target, 2))
-                {
-                    pumps.push(pump);
-                }
+        if err == Route::Pipe
+            && let Some(stderr) = child.stderr.take()
+        {
+            let target = io.clone();
+            if let Ok(pump) = thread::Builder::new().spawn(move || pump_output(stderr, &target, 2))
+            {
+                pumps.push(pump);
             }
         }
     }

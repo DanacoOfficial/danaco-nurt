@@ -459,6 +459,10 @@ impl Response {
     }
 
     /// A response with a JSON body.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn json(status: u16, value: &serde_json::Value) -> Self {
         let mut response = Self::empty(status);
         response.body = Body::Bytes(serde_json::to_vec(value).unwrap_or_else(|_| b"null".to_vec()));

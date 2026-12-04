@@ -22,8 +22,6 @@
 //! more line and any other key shows the next page; the end of the keyboard
 //! input shows the next page.
 
-use std::io::Read;
-
 use super::glob;
 use super::text::{self, Line};
 use super::{NativeContext, NativeIo};
@@ -100,7 +98,7 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
         files: Vec::new(),
     };
     for argument in args {
-        if argument.starts_with('/') && argument.chars().count() > 1 {
+        if super::is_switch(argument) {
             let upper = argument.to_ascii_uppercase();
             match upper.as_str() {
                 "/?" => return Ok(Parsed::Help),

@@ -123,12 +123,12 @@ rekord z licznikami przebiegu.
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `port` | `int` | wymagany | Port nasłuchu, od 0 do 65535; 0 pozwala systemowi wybrać wolny port. |
-| `host` | `text` | `127.0.0.1` | Nazwa hosta lub adres do związania; 127.0.0.1 przyjmuje tylko połączenia lokalne. |
+| `host` | `text` | `"127.0.0.1"` | Nazwa hosta lub adres do związania; 127.0.0.1 przyjmuje tylko połączenia lokalne. |
 | `root` | `path` | brak | Katalog plików statycznych, udostępnianych dla żądań GET i HEAD. |
-| `index` | `text` | `index.html` | Plik udostępniany dla żądania o katalog. |
+| `index` | `text` | `"index.html"` | Plik udostępniany dla żądania o katalog. |
 | `handler` | `pipeline` | brak | Potok odpowiadający na pozostałe żądania; dostaje rekord żądania i zwraca odpowiedź. |
 | `websocket` | `pipeline` | brak | Potok odpowiadający na zdarzenia punktu końcowego WebSocket: open, text, binary i close. |
-| `ws_path` | `text` | `/ws` | Ścieżka punktu końcowego WebSocket. |
+| `ws_path` | `text` | `"/ws"` | Ścieżka punktu końcowego WebSocket. |
 | `on_listen` | `pipeline` | brak | Potok uruchamiany raz, gdy serwer nasłuchuje; dostaje rekord adresu. |
 | `cert` | `path` | brak | Łańcuch certyfikatów w formacie PEM; razem z key przełącza serwer na HTTPS. |
 | `key` | `path` | brak | Klucz prywatny w formacie PEM. |

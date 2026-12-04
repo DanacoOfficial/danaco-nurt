@@ -201,13 +201,13 @@ pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
         let mut names = shell.state.vars.names();
         names.sort();
         for variable_name in names {
-            if let Some(variable) = shell.state.vars.snapshot(&variable_name) {
-                if variable.value.is_some() {
-                    shell.out(&format!(
-                        "{}\n",
-                        declaration_plain(&variable_name, &variable)
-                    ));
-                }
+            if let Some(variable) = shell.state.vars.snapshot(&variable_name)
+                && variable.value.is_some()
+            {
+                shell.out(&format!(
+                    "{}\n",
+                    declaration_plain(&variable_name, &variable)
+                ));
             }
         }
         return Ok(0);
@@ -271,6 +271,10 @@ pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
 }
 
 /// The builtin `shopt`.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub(crate) fn shopt(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let mut set_on = false;
     let mut set_off = false;

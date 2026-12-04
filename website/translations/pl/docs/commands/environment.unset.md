@@ -59,6 +59,12 @@ Usunięcie zmiennej komputera:
 environment.unset "JAVA_HOME" scope: machine privilege: elevated
 ```
 
+Pokaż zmianę bez jej wykonania:
+
+```nurt example
+environment.unset "HTTP_PROXY" preview: true
+```
+
 ## Błędy {#errors}
 
 | Kod | Znaczenie | Typowa poprawka |

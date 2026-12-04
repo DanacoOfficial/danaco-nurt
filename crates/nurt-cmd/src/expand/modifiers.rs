@@ -391,10 +391,12 @@ fn render(subject: &str, modifiers: &Modifiers, paths: &dyn PathQuery) -> String
 
 /// The path part of a reference: the whole path for `f`, `s` and `$VAR:`
 /// alone, otherwise the requested pieces in the order drive, directory,
-/// name, extension. `None` when only `a`, `t` or `z` is requested.
+/// name, extension. `None` when only `a`, `t` or `z` is requested, also
+/// together with `$VAR:` (`%~z$PATH:1` is the size of the file found).
 fn name_part(subject: &str, modifiers: &Modifiers) -> Option<String> {
-    let whole = modifiers.full
-        || (!modifiers.has_name_part() && (modifiers.short || modifiers.search.is_some()));
+    let facts = modifiers.attributes || modifiers.time || modifiers.size;
+    let search_alone = modifiers.search.is_some() && !facts;
+    let whole = modifiers.full || (!modifiers.has_name_part() && (modifiers.short || search_alone));
     if whole {
         return Some(subject.to_owned());
     }

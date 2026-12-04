@@ -296,7 +296,7 @@ impl Directory for LdapDirectory {
             self.connection
                 .with_search_options(SearchOptions::new().sizelimit(size));
         }
-        let adapters: Vec<Box<dyn Adapter<_, _>>> = vec![
+        let adapters: Vec<Box<dyn Adapter<'_, _, _>>> = vec![
             Box::new(EntriesOnly::new()),
             Box::new(PagedResults::new(PAGE_SIZE)),
         ];

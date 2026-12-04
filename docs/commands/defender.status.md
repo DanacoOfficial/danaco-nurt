@@ -20,7 +20,7 @@ since: 0.1.7
 ## Synopsis
 
 ```text
-defender.status [kind] [name: value]...
+defender.status [<kind>] [name: value]...
 ```
 
 ## Description
@@ -55,6 +55,7 @@ defender.status [kind] [name: value]...
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
+| Operating systems | `windows` |
 
 ## Examples
 
@@ -73,7 +74,7 @@ defender.status preference properties: ["ExclusionPath", "ExclusionExtension", "
 List the active threats.
 
 ```nurt example
-defender.status threat |> filter properties.IsActive == true
+defender.status threat |> filter properties."IsActive" == true
 ```
 
 ## Errors

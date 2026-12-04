@@ -658,6 +658,36 @@ systems = ["linux", "windows", "macos"]
 crate = "nurt-net"
 test = "a_silent_server_ends_with_a_timeout_that_counts_the_messages"
 
+# net.tcp, net.udp
+
+[[case]]
+command = "net.tcp"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "tcp_client_sends_and_reads_one_line"
+
+[[case]]
+command = "net.tcp"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "tcp_server_reads_the_request_and_answers"
+
+[[case]]
+command = "net.udp"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "udp_client_gets_the_reply_datagram"
+
+[[case]]
+command = "net.udp"
+level = "native"
+systems = ["linux", "windows", "macos"]
+crate = "nurt-net"
+test = "udp_server_answers_the_sender"
+
 # network.*
 
 [[case]]

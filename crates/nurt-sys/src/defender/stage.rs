@@ -27,9 +27,7 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Record, Value};
 
-use super::plan::{
-    self, ExclusionKind, ExclusionRequest, Plan, Provider, ScanKind, StatusKind,
-};
+use super::plan::{self, ExclusionKind, ExclusionRequest, Plan, Provider, ScanKind, StatusKind};
 use crate::admin::effects::{effect_record, marker, state_change, unchanged};
 
 /// Name of the command that reads.
@@ -50,7 +48,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     all.extend(
         CHANGING
             .iter()
-            .map(|command| Arc::new(DefenderChange { command: *command }) as Arc<dyn StageImpl>),
+            .map(|command| Arc::new(DefenderChange { command }) as Arc<dyn StageImpl>),
     );
     all
 }
@@ -124,7 +122,9 @@ fn update_source(args: &BoundArgs) -> Result<Option<i64>> {
         Some("mmpc") => Some(3),
         Some("share") => Some(4),
         Some(other) => {
-            return Err(invalid(format!("`{other}` is not a source of signatures")).with_found(other));
+            return Err(
+                invalid(format!("`{other}` is not a source of signatures")).with_found(other)
+            );
         }
     })
 }
@@ -163,7 +163,11 @@ fn exclusion_request(args: &BoundArgs) -> Result<ExclusionRequest> {
 /// # Errors
 ///
 /// The error of the planning of the command.
-pub(crate) fn plan_command(command: &str, provider: &mut dyn Provider, args: &BoundArgs) -> Result<Plan> {
+pub(crate) fn plan_command(
+    command: &str,
+    provider: &mut dyn Provider,
+    args: &BoundArgs,
+) -> Result<Plan> {
     match command {
         SCAN => {
             let (kind, path) = scan_request(args)?;
@@ -411,7 +415,10 @@ mod tests {
 
     #[test]
     fn the_source_of_an_update_is_a_known_word() {
-        assert_eq!(update_source(&args(UPDATE, &[("source", word("mmpc"))])).unwrap(), Some(3));
+        assert_eq!(
+            update_source(&args(UPDATE, &[("source", word("mmpc"))])).unwrap(),
+            Some(3)
+        );
         assert!(update_source(&args(UPDATE, &[("source", word("web"))])).is_err());
     }
 

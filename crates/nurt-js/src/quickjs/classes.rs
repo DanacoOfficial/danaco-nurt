@@ -35,6 +35,10 @@ use crate::{Finalizer, NativeFn, Thrown};
 /// Payload of a `NurtFunction` object.
 pub(crate) struct NativePayload {
     pub(crate) cb: NativeFn,
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) ctor: bool,
 }
 
@@ -109,10 +113,10 @@ unsafe extern "C" fn host_finalizer(rt: *mut JSRuntime, val: JSValue) {
             return;
         }
         let payload = Box::from_raw(payload as *mut HostPayload);
-        if let HostPayload::Finalizers(finalizers) = *payload {
-            if !globals.shutting_down.get() {
-                globals.finalizer_queue.borrow_mut().extend(finalizers);
-            }
+        if let HostPayload::Finalizers(finalizers) = *payload
+            && !globals.shutting_down.get()
+        {
+            globals.finalizer_queue.borrow_mut().extend(finalizers);
         }
     }
 }

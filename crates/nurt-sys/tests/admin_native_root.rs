@@ -284,7 +284,7 @@ fn a_shutdown_is_scheduled_and_cancelled_through_logind() {
         "power.shutdown",
         &[(
             "delay",
-            Value::Duration(nurt_contracts::value::Duration::from_secs(1200)),
+            Value::Duration(nurt_contracts::value::Duration::from_millis(1_200_000)),
         )],
     );
     assert!(std::path::Path::new(scheduled).exists());
@@ -303,8 +303,7 @@ fn a_missing_program_names_the_package_that_installs_it() {
         admin_support::no_input(),
         &context(),
     )
-    .err()
-    .expect("the programs are not on the search path");
+    .expect_err("the programs are not on the search path");
     assert_eq!(error.code(), ErrorCode::ExternalMissing);
     assert!(!error.data().fix.is_empty(), "{error:?}");
 }

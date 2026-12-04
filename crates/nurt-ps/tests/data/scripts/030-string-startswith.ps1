@@ -1,0 +1,5 @@
+'filename.txt'.EndsWith('.txt')
+'filename.txt'.StartsWith('file')
+'abc'.Contains('b')
+'abc'.Contains('B')
+'ABC'.StartsWith('a')

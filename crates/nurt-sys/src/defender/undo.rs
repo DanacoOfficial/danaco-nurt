@@ -31,7 +31,10 @@ use crate::admin::undo::Undo;
 /// ```
 #[must_use]
 pub fn handles(kind: &str) -> bool {
-    matches!(kind, "defender.scan" | "defender.update" | "defender.exclusion")
+    matches!(
+        kind,
+        "defender.scan" | "defender.update" | "defender.exclusion"
+    )
 }
 
 fn quoted(text: &str) -> Option<String> {
@@ -69,7 +72,7 @@ pub fn derive(kind: &str, changes: &[Change]) -> Option<Undo> {
 }
 
 fn exclusion(change: &Change) -> Option<String> {
-    let rest = change.path.strip_prefix(EXCLUSION_PREFIX)?;
+    let rest = change.path.as_str().strip_prefix(EXCLUSION_PREFIX)?;
     let (kind, value) = rest.split_once(':')?;
     let action = match (change.before.as_deref(), change.after.as_deref()) {
         (Some("absent"), Some("present")) => "remove",
@@ -90,7 +93,10 @@ mod tests {
 
     #[test]
     fn an_added_exclusion_is_removed() {
-        let mut change = Change::new("defender:exclusion:path:C:\\build".to_owned(), ChangeAction::State);
+        let mut change = Change::new(
+            "defender:exclusion:path:C:\\build".to_owned(),
+            ChangeAction::State,
+        );
         change.before = Some("absent".to_owned());
         change.after = Some("present".to_owned());
         let Some(Undo::Programs(programs)) = derive("defender.exclusion", &[change]) else {
@@ -104,7 +110,10 @@ mod tests {
 
     #[test]
     fn a_scan_is_irreversible() {
-        assert!(matches!(derive("defender.scan", &[]), Some(Undo::Irreversible(_))));
+        assert!(matches!(
+            derive("defender.scan", &[]),
+            Some(Undo::Irreversible(_))
+        ));
         assert!(derive("defender.status", &[]).is_none());
     }
 }

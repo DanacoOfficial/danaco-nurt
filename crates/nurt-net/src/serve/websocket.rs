@@ -161,6 +161,10 @@ pub(crate) enum Incoming {
 
 /// A stream that returns `prefix` before it reads `inner`: the bytes that
 /// were read together with the head of the handshake.
+#[allow(
+    dead_code,
+    reason = "kept for the platform backends and the next stages of this module"
+)]
 pub(crate) struct Prefixed<S> {
     prefix: Vec<u8>,
     position: usize,
@@ -169,6 +173,10 @@ pub(crate) struct Prefixed<S> {
 
 impl<S> Prefixed<S> {
     /// Wraps `inner` with the bytes that were read ahead.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn new(prefix: Vec<u8>, inner: S) -> Self {
         Self {
             prefix,
@@ -249,6 +257,10 @@ impl<S: Read + Write> WsConnection<S> {
     }
 
     /// Ends the connection and returns its stream.
+    #[allow(
+        dead_code,
+        reason = "kept for the platform backends and the next stages of this module"
+    )]
     pub(crate) fn into_inner(self) -> S {
         self.stream
     }

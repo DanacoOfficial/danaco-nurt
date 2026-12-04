@@ -120,11 +120,10 @@ fn native_errno(code: i32) -> i32 {
 /// operating system when the error carries one, otherwise the code of its
 /// kind.
 pub fn fs_errno(error: &FsError) -> i32 {
-    if let Some(code) = error.os_code {
-        if code > 0 {
+    if let Some(code) = error.os_code
+        && code > 0 {
             return native_errno(code);
         }
-    }
     named(match error.kind {
         FsErrorKind::NotFound => "ENOENT",
         FsErrorKind::PermissionDenied => "EACCES",

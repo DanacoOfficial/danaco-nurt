@@ -24,7 +24,6 @@
 //! `assert` and `verify` of the language: a test fails with the error of the
 //! first one that does not hold.
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 

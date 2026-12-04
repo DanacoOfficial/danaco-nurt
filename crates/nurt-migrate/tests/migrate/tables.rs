@@ -354,7 +354,7 @@ fn program_with_a_long_script_path_parses() {
             ScriptLanguage::Bash,
         ),
         (
-            "Remove-Item C:\\build -Recurse\nforeach ($f in $x) { $f }\n",
+            "Remove-Item C:\\build -Recurse\nInvoke-Expression $command\n",
             ScriptLanguage::PowerShell,
         ),
     ] {
@@ -370,11 +370,7 @@ fn program_with_a_long_script_path_parses() {
 
 #[test]
 fn untranslated_statement_is_named_by_its_place_in_the_script() {
-    let migration = run(
-        "for ((i = 0; i < 3; i++)); do gzip \"/srv/$i.log\"; done\n",
-        ScriptLanguage::Bash,
-        "/srv/zip.sh",
-    );
+    let migration = run("eval \"$CMD\"\n", ScriptLanguage::Bash, "/srv/zip.sh");
     assert_eq!(migration.report.untranslated.as_deref(), Some("line 1"));
 }
 

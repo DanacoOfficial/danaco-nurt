@@ -31,7 +31,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::builtins::Invocation;
-use crate::builtins::core::{native_path, trim_blanks};
+use crate::builtins::core::native_path;
 use crate::builtins::directory::{PATH_NOT_FOUND, resolve_directory, shown_directory};
 use crate::changes::LinkKind;
 use crate::interp::{Flow, Interpreter, Io, LEVEL_FAILURE};
@@ -151,7 +151,11 @@ fn selected_files(spec: &str) -> Vec<PathBuf> {
     let (directory_part, name_part) = pattern::split_dir_and_pattern(spec);
     if !pattern::has_wildcards(name_part) {
         let path = full(spec);
-        return if path.is_file() { vec![path] } else { Vec::new() };
+        return if path.is_file() {
+            vec![path]
+        } else {
+            Vec::new()
+        };
     }
     let directory = if directory_part.is_empty() {
         full(".")
@@ -182,7 +186,9 @@ fn error_message(error: &std::io::Error) -> &'static str {
     match error.kind() {
         std::io::ErrorKind::NotFound => FILE_NOT_FOUND,
         std::io::ErrorKind::PermissionDenied => "Access is denied.",
-        std::io::ErrorKind::AlreadyExists => "A duplicate file name exists, or the file\ncannot be found.",
+        std::io::ErrorKind::AlreadyExists => {
+            "A duplicate file name exists, or the file\ncannot be found."
+        }
         std::io::ErrorKind::DirectoryNotEmpty => "The directory is not empty.",
         _ => "The system cannot find the path specified.",
     }
@@ -193,7 +199,7 @@ fn grouped(value: u64) -> String {
     let digits = value.to_string();
     let mut result = String::with_capacity(digits.len() + digits.len() / 3);
     for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index) % 3 == 0 {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
             result.push(',');
         }
         result.push(digit);
@@ -282,7 +288,11 @@ fn sort_entries(entries: &mut [Entry], order: &str) {
                 'g' => b.is_directory.cmp(&a.is_directory),
                 _ => std::cmp::Ordering::Equal,
             };
-            let ordering = if *reverse { ordering.reverse() } else { ordering };
+            let ordering = if *reverse {
+                ordering.reverse()
+            } else {
+                ordering
+            };
             if ordering != std::cmp::Ordering::Equal {
                 return ordering;
             }
@@ -298,7 +308,9 @@ fn extension(name: &str) -> String {
 }
 
 fn modified(path: &Path) -> Option<std::time::SystemTime> {
-    std::fs::metadata(path).and_then(|metadata| metadata.modified()).ok()
+    std::fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .ok()
 }
 
 /// The entries of `directory` that `name_pattern` selects, with their sizes.
@@ -343,6 +355,10 @@ struct Totals {
 
 /// Lists one directory; with `/S` also the directories below it. Returns
 /// the totals of what was listed.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 fn list_directory(
     interpreter: &Interpreter,
     io: &Io,
@@ -404,7 +420,10 @@ fn list_directory(
                 };
                 let _ = io.write_line(
                     1,
-                    &format!("{}    {size} {name}", listing_time(interpreter, &entry.path)),
+                    &format!(
+                        "{}    {size} {name}",
+                        listing_time(interpreter, &entry.path)
+                    ),
                 );
             }
         }
@@ -479,7 +498,14 @@ pub(crate) fn dir(interpreter: &mut Interpreter, invocation: &Invocation<'_>) ->
             interpreter.write_error(PATH_NOT_FOUND);
             return interpreter.finish(LEVEL_FAILURE);
         }
-        list_directory(interpreter, &invocation.io, &directory, &name_pattern, &options, &mut totals);
+        list_directory(
+            interpreter,
+            &invocation.io,
+            &directory,
+            &name_pattern,
+            &options,
+            &mut totals,
+        );
     }
     if totals.files + totals.directories == 0 {
         interpreter.write_error(DIR_NOT_FOUND);
@@ -577,10 +603,17 @@ fn confirms(interpreter: &Interpreter, arguments: &Arguments) -> bool {
     if arguments.has("-y") {
         return true;
     }
-    match interpreter.environment().get("COPYCMD").map(str::to_lowercase) {
+    match interpreter
+        .environment()
+        .get("COPYCMD")
+        .map(str::to_lowercase)
+    {
         Some(value) if value.contains("/-y") => true,
         Some(value) if value.contains("/y") => false,
-        _ => interpreter.frames.last().is_some_and(|frame| frame.is_line()),
+        _ => interpreter
+            .frames
+            .last()
+            .is_some_and(|frame| frame.is_line()),
     }
 }
 
@@ -674,7 +707,11 @@ pub(crate) fn copy(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
     let _ = invocation
         .io
         .write_line(1, &format!("{copied:>9} file(s) copied."));
-    interpreter.finish(if failed && copied == 0 { LEVEL_FAILURE } else { 0 })
+    interpreter.finish(if failed && copied == 0 {
+        LEVEL_FAILURE
+    } else {
+        0
+    })
 }
 
 /// `move`: moves files and directories, or renames a directory.
@@ -746,6 +783,10 @@ pub(crate) fn move_command(interpreter: &mut Interpreter, invocation: &Invocatio
 }
 
 /// `del`, `erase`: removes files.
+#[allow(
+    clippy::cognitive_complexity,
+    reason = "the function handles the cases of the syntax or of the command one after another"
+)]
 pub(crate) fn del(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -> Flow {
     let arguments = parse_arguments(invocation.arguments);
     if arguments.operands.is_empty() {
@@ -829,7 +870,10 @@ pub(crate) fn del(interpreter: &mut Interpreter, invocation: &Invocation<'_>) ->
             }
         }
         if !found {
-            interpreter.write_error(&format!("Could Not Find {}", shown(&directory.join(&name_pattern))));
+            interpreter.write_error(&format!(
+                "Could Not Find {}",
+                shown(&directory.join(&name_pattern))
+            ));
         }
     }
     if access_error {
@@ -891,11 +935,11 @@ pub(crate) fn apply_rename_pattern(name: &str, rename_pattern: &str) -> String {
     while index < new.len() {
         match new[index] {
             '?' => {
-                if let Some(c) = old.get(position) {
-                    if *c != '.' {
-                        result.push(*c);
-                        position += 1;
-                    }
+                if let Some(c) = old.get(position)
+                    && *c != '.'
+                {
+                    result.push(*c);
+                    position += 1;
                 }
             }
             '*' => {

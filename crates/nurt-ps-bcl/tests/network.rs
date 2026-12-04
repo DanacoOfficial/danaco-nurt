@@ -25,6 +25,13 @@
     missing_docs,
     reason = "the tests assert on results and share a context module with the unit tests"
 )]
+#![allow(
+    unused_imports,
+    clippy::result_large_err,
+    clippy::large_enum_variant,
+    clippy::approx_constant,
+    reason = "the tests of the PowerShell crates share fixtures and compare the full error record"
+)]
 
 #[path = "../src/testing.rs"]
 mod testing;
@@ -251,7 +258,7 @@ fn hmac_matches_the_published_vectors() {
     for (name, expected) in rows {
         let ty = format!("{CRYPTO}.{name}");
         let mac = must(c.new_object(&ty, &[text_bytes("key")]));
-        let result = must(c.call(&mac, "ComputeHash", &[message.clone()]));
+        let result = must(c.call(&mac, "ComputeHash", std::slice::from_ref(&message)));
         assert_eq!(hex(&result), expected, "{name}");
         let direct = must(c.static_call(&ty, "HashData", &[text_bytes("key"), message.clone()]));
         assert_eq!(hex(&direct), expected, "{name} HashData");
@@ -489,7 +496,7 @@ fn random_number_generator_fills_and_bounds() {
     };
     assert_eq!(items.len(), 16);
     let buffer = Value::array((0..32).map(|_| Value::Byte(0)).collect());
-    must(c.static_call(&ty, "Fill", &[buffer.clone()]));
+    must(c.static_call(&ty, "Fill", std::slice::from_ref(&buffer)));
     assert_ne!(hex(&buffer), "00".repeat(32));
     for _ in 0..50 {
         let n = must(c.static_call(&ty, "GetInt32", &[i(10)]));
@@ -615,7 +622,7 @@ fn xml_editing() {
     let added = must(c.call(&doc, "CreateElement", &[s("d")]));
     must(c.call(&added, "SetAttribute", &[s("k"), s("v")]));
     set(&mut c, &added, "InnerText", s("four & more"));
-    must(c.call(&root, "AppendChild", &[added.clone()]));
+    must(c.call(&root, "AppendChild", std::slice::from_ref(&added)));
     let outer = must(c.prop(&added, "OuterXml"));
     assert_eq!(c.text(&outer), "<d k=\"v\">four &amp; more</d>");
     let count = must(c.call(&doc, "SelectNodes", &[s("/root/*")]));
@@ -633,7 +640,7 @@ fn xml_editing() {
     must(c.call(&stranger, "LoadXml", &[s("<o/>")]));
     let foreign = must(c.call(&stranger, "CreateElement", &[s("f")]));
     fails(
-        c.call(&root, "AppendChild", &[foreign.clone()]),
+        c.call(&root, "AppendChild", std::slice::from_ref(&foreign)),
         "ArgumentException",
     );
     let imported = must(c.call(&doc, "ImportNode", &[foreign, b(true)]));
@@ -1139,7 +1146,7 @@ fn interlocked_updates_references() {
     let cell = new_cell(Value::Int32(5));
     let target = Value::Reference(PsReference { cell: cell.clone() });
     let ty = "System.Threading.Interlocked";
-    let up = must(c.static_call(ty, "Increment", &[target.clone()]));
+    let up = must(c.static_call(ty, "Increment", std::slice::from_ref(&target)));
     assert_eq!(c.text(&up), "6");
     let added = must(c.static_call(ty, "Add", &[target.clone(), i(10)]));
     assert_eq!(c.text(&added), "16");

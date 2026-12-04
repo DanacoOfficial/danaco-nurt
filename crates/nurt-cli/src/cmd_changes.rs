@@ -154,8 +154,8 @@ impl FileChanges for EngineChanges {
 /// `off` or the engine cannot be opened; `None` keeps the direct changes.
 #[must_use]
 pub fn journaled_changes() -> Option<Arc<dyn FileChanges>> {
-    let switched_off = std::env::var(JOURNAL_VARIABLE)
-        .is_ok_and(|value| value.eq_ignore_ascii_case("off"));
+    let switched_off =
+        std::env::var(JOURNAL_VARIABLE).is_ok_and(|value| value.eq_ignore_ascii_case("off"));
     if switched_off {
         return None;
     }

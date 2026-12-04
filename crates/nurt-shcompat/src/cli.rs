@@ -16,6 +16,10 @@ use crate::request::{Request, ShellOptions, Source};
 
 /// The result of reading the command line of a shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "one command line is read per shell"
+)]
 pub enum CommandLine {
     /// Run the request.
     Run(Request),

@@ -105,10 +105,7 @@ impl Registry {
                 Ok(mut response) => {
                     let status = response.status().as_u16();
                     let mut body = Vec::new();
-                    let read = response
-                        .body_mut()
-                        .as_reader()
-                        .read_to_end(&mut body);
+                    let read = response.body_mut().as_reader().read_to_end(&mut body);
                     if let Err(error) = read {
                         last = format!("{url}: {error}");
                         continue;
@@ -139,7 +136,11 @@ impl Registry {
         if self.offline {
             return Err(format!("{path}: the request is not allowed with --offline"));
         }
-        let url = format!("{}{}", self.config.registry_for(""), path.trim_start_matches('/'));
+        let url = format!(
+            "{}{}",
+            self.config.registry_for(""),
+            path.trim_start_matches('/')
+        );
         let mut request = self
             .agent
             .post(&url)
@@ -225,9 +226,8 @@ impl Registry {
                 .and_then(Value::as_str)
                 .map(str::to_owned)
         };
-        let version = chosen.ok_or_else(|| {
-            format!("No matching version found for {name}@{wanted}")
-        })?;
+        let version =
+            chosen.ok_or_else(|| format!("No matching version found for {name}@{wanted}"))?;
         let manifest = versions
             .get(&version)
             .and_then(Value::as_object)

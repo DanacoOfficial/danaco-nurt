@@ -149,11 +149,7 @@ fn read_record(options: &ReadOptions) -> (Vec<Unit>, bool, bool) {
     if options.count == Some(0) {
         return (units, true, false);
     }
-    loop {
-        let byte = match sys::read_byte(options.fd) {
-            Ok(Some(byte)) => byte,
-            Ok(None) | Err(_) => break,
-        };
+    while let Ok(Some(byte)) = sys::read_byte(options.fd) {
         any = true;
         if !options.exact && Some(byte) == options.delimiter {
             terminated = true;
@@ -263,10 +259,10 @@ pub(crate) fn read(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
             return Ok(1);
         }
     }
-    if let Some(prompt) = &options.prompt {
-        if sys::isatty(options.fd) {
-            shell.err_text(prompt);
-        }
+    if let Some(prompt) = &options.prompt
+        && sys::isatty(options.fd)
+    {
+        shell.err_text(prompt);
     }
     if let Some(seconds) = options.timeout {
         let milliseconds = (seconds * 1000.0).round().clamp(0.0, f64::from(i32::MAX)) as i32;

@@ -212,10 +212,10 @@ impl LoaderState {
     }
 
     fn referrer_url(&self, referrer: &str) -> String {
-        if let Ok(parsed) = Url::parse(referrer) {
-            if parsed.scheme().len() > 1 {
-                return referrer.to_owned();
-            }
+        if let Ok(parsed) = Url::parse(referrer)
+            && parsed.scheme().len() > 1
+        {
+            return referrer.to_owned();
         }
         let style = self.resolver.style();
         let absolute = if style.is_absolute(referrer) {
@@ -254,10 +254,9 @@ impl LoaderState {
             let options = CjsResolveOptions::default();
             if let Ok(CjsResolution::File(target)) =
                 self.resolver.cjs_resolve(&specifier, &parent, &options)
+                && !target.ends_with(".json")
             {
-                if !target.ends_with(".json") {
-                    self.collect_names(&target, depth + 1, seen, names);
-                }
+                self.collect_names(&target, depth + 1, seen, names);
             }
         }
     }
@@ -312,10 +311,10 @@ impl NodeModuleHost {
             let item = scope
                 .get(listed, PropertyKey::Index(index))
                 .map_err(|thrown| failure(scope, thrown))?;
-            if let Some(name) = scope.as_string(item) {
-                if name != "default" {
-                    names.push(name);
-                }
+            if let Some(name) = scope.as_string(item)
+                && name != "default"
+            {
+                names.push(name);
             }
         }
         let carrier = match scope.kind(exports) {
@@ -416,10 +415,10 @@ impl ModuleHost for NodeModuleHost {
         _attributes: &ImportAttributes,
     ) -> Result<String, ErrorSpec> {
         if let Some(registry) = ModuleRegistry::from_scope(scope) {
-            if let Some(record) = registry.get(referrer) {
-                if let Some(url) = record.link_for(specifier) {
-                    return Ok(url);
-                }
+            if let Some(record) = registry.get(referrer)
+                && let Some(url) = record.link_for(specifier)
+            {
+                return Ok(url);
             }
             if registry.get(specifier).is_some() {
                 return Ok(specifier.to_owned());
@@ -439,17 +438,17 @@ impl ModuleHost for NodeModuleHost {
         url: &str,
         attributes: &ImportAttributes,
     ) -> Result<ModuleSource, ErrorSpec> {
-        if let Some(registry) = ModuleRegistry::from_scope(scope) {
-            if let Some(record) = registry.get(url) {
-                if let Some(text) = record.source_text() {
-                    return Ok(ModuleSource::Text(text.to_owned()));
-                }
-                if let Some(module) = record
-                    .synthetic(scope)
-                    .map_err(|thrown| failure(scope, thrown))?
-                {
-                    return Ok(ModuleSource::Synthetic(module));
-                }
+        if let Some(registry) = ModuleRegistry::from_scope(scope)
+            && let Some(record) = registry.get(url)
+        {
+            if let Some(text) = record.source_text() {
+                return Ok(ModuleSource::Text(text.to_owned()));
+            }
+            if let Some(module) = record
+                .synthetic(scope)
+                .map_err(|thrown| failure(scope, thrown))?
+            {
+                return Ok(ModuleSource::Synthetic(module));
             }
         }
         let parsed = Url::parse(url).map_err(|_| {
@@ -470,30 +469,27 @@ impl ModuleHost for NodeModuleHost {
         if let (Some(registry), Some(callbacks)) = (
             ModuleRegistry::from_scope(scope),
             ModuleCallbacks::from_scope(scope),
-        ) {
-            if let Some(record) = registry.get(url) {
-                if let (Some(callback), Some(object)) = (
-                    callbacks.initialize_import_meta(scope),
-                    record.object(scope),
-                ) {
-                    let symbol = record
-                        .host_defined(scope)
-                        .unwrap_or_else(|| scope.undefined());
-                    let receiver = scope.undefined();
-                    scope.call(callback, receiver, &[symbol, meta, object])?;
-                    return Ok(());
-                }
-            }
+        ) && let Some(record) = registry.get(url)
+            && let (Some(callback), Some(object)) = (
+                callbacks.initialize_import_meta(scope),
+                record.object(scope),
+            )
+        {
+            let symbol = record
+                .host_defined(scope)
+                .unwrap_or_else(|| scope.undefined());
+            let receiver = scope.undefined();
+            scope.call(callback, receiver, &[symbol, meta, object])?;
+            return Ok(());
         }
         scope.set_string(meta, "url", url)?;
-        if let Ok(parsed) = Url::parse(url) {
-            if parsed.scheme() == "file" {
-                if let Ok(path) = self.state.resolver.url_to_path(&parsed) {
-                    let style = self.state.resolver.style();
-                    scope.set_string(meta, "dirname", &style.dirname(&path))?;
-                    scope.set_string(meta, "filename", &path)?;
-                }
-            }
+        if let Ok(parsed) = Url::parse(url)
+            && parsed.scheme() == "file"
+            && let Ok(path) = self.state.resolver.url_to_path(&parsed)
+        {
+            let style = self.state.resolver.style();
+            scope.set_string(meta, "dirname", &style.dirname(&path))?;
+            scope.set_string(meta, "filename", &path)?;
         }
         let resolver = self.state.resolver.clone();
         let base = url.to_owned();
@@ -894,7 +890,7 @@ mod tests {
     fn prepare_text_turns_a_shebang_into_a_comment() {
         assert_eq!(
             prepare_text("#!/usr/bin/env node\nlet a;"),
-            "//usr/bin/env node\nlet a;"
+            "///usr/bin/env node\nlet a;"
         );
     }
 

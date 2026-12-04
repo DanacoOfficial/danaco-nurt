@@ -134,12 +134,12 @@ impl Interp {
             }
         }
         let relative = Path::new(&spec.name);
-        if relative.extension().is_some() && !relative.is_absolute() {
-            if let Some(file) = self.frame().file.clone() {
-                if let Some(parent) = file.parent() {
-                    spec.name = parent.join(relative).to_string_lossy().into_owned();
-                }
-            }
+        if relative.extension().is_some()
+            && !relative.is_absolute()
+            && let Some(file) = self.frame().file.clone()
+            && let Some(parent) = file.parent()
+        {
+            spec.name = parent.join(relative).to_string_lossy().into_owned();
         }
         let options = ImportOptions {
             global: false,
@@ -296,6 +296,7 @@ impl Interp {
                 file: Some(script.clone()),
                 session_state: Some(self.frame().state),
                 is_filter: false,
+                captured: None,
             });
             self.run_block_simple(
                 &block,
@@ -397,6 +398,7 @@ impl Interp {
                 file: Some(path.clone()),
                 session_state: Some(state),
                 is_filter: false,
+                captured: None,
             });
             let mut frame = crate::interp::Frame::new(
                 parsed.source.clone(),
@@ -513,6 +515,7 @@ impl Interp {
             file: block.file.clone(),
             session_state: Some(state),
             is_filter: false,
+            captured: None,
         });
         self.export_requests.push(ExportRequest::default());
         let saved_scopes = std::mem::take(&mut self.scopes);

@@ -116,9 +116,9 @@ fn command_entries(commands: &[Command]) -> Vec<NameEntry> {
 }
 
 #[test]
-fn commands_have_one_pair_at_distance_one_and_thirty_at_two() {
+fn commands_have_four_pairs_at_distance_one_and_thirty_seven_at_two() {
     let commands = catalog();
-    assert_eq!(commands.len(), 206);
+    assert_eq!(commands.len(), 228);
     let pairs = close_pairs(&command_entries(&commands), 2);
     let at = |distance| -> Vec<String> {
         pairs
@@ -127,12 +127,18 @@ fn commands_have_one_pair_at_distance_one_and_thirty_at_two() {
             .map(|pair| format!("{}-{}", pair.a, pair.b))
             .collect()
     };
-    assert_eq!(at(1), ["count-mount", "last-list"]);
+    assert_eq!(
+        at(1),
+        ["count-mount", "last-list", "patch-watch", "signal-signals"]
+    );
     assert_eq!(
         at(2),
         [
+            "ask-hash",
+            "ask-last",
             "assert-insert",
             "compress-decompress",
+            "environment.set-environment.unset",
             "erase-parse",
             "first-list",
             "git.log-git.tag",
@@ -144,17 +150,21 @@ fn commands_have_one_pair_at_distance_one_and_thirty_at_two() {
             "host-last",
             "host-list",
             "host-sort",
+            "iis.site-iis.state",
             "info-undo",
             "jobs-logs",
             "modules.load-modules.unload",
             "mount-unmount",
             "move-remove",
+            "net.tcp-net.udp",
             "next-set",
             "notebook.copy-notebook.ops",
             "notebook.move-notebook.remove",
             "ports-sort",
             "read-redo",
+            "recipe-renice",
             "redo-undo",
+            "rename-renice",
             "rename-resume",
             "restart-start",
             "set-sort",
@@ -168,8 +178,19 @@ fn commands_have_one_pair_at_distance_one_and_thirty_at_two() {
 #[test]
 fn command_names_conflict_only_in_the_documented_exception() {
     let entries = command_entries(&catalog());
-    assert_eq!(check_names(&entries, &[]).len(), 2);
-    assert!(check_names(&entries, &[("list", "last"), ("count", "mount")]).is_empty());
+    assert_eq!(check_names(&entries, &[]).len(), 4);
+    assert!(
+        check_names(
+            &entries,
+            &[
+                ("list", "last"),
+                ("count", "mount"),
+                ("patch", "watch"),
+                ("signal", "signals"),
+            ]
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -218,8 +239,16 @@ fn values_of_one_parameter_conflict_only_in_documented_pairs() {
             "archive.create.format tar_gz-tar_xz",
             "write.format csv-tsv",
             "write.value_type dword-qword",
+            "stop.signal ill-kill",
+            "stop.signal usr1-usr2",
             "set.format csv-tsv",
             "set.format json-jsonc",
+            "iis.site.protocol http-https",
+            "iis.binding.protocol http-https",
+            "signal.signal ill-kill",
+            "signal.signal usr1-usr2",
+            "signals.signal ill-kill",
+            "signals.signal usr1-usr2",
         ]
     );
 }
@@ -285,12 +314,16 @@ fn synonyms_and_habits_close_to_commands_are_documented_ties() {
 /// Synonyms and habit words at distance 1 from a command other than their
 /// target. A string at distance 1 from both is a tie and is not corrected;
 /// the written word itself resolves exactly.
-const DOCUMENTED_COMMAND_TIES: [&str; 8] = [
+const DOCUMENTED_COMMAND_TIES: [&str; 12] = [
+    "ask-awk",
+    "group-groups",
     "head-read",
+    "limit-limits",
     "mount-umount",
     "ren-run",
     "run-run0",
     "sed-set",
+    "seq-set",
     "sl-sql",
     "start-stat",
     "umount-unmount",

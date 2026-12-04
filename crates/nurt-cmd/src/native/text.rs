@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn code_page_852_decodes_central_european_letters() {
-        assert_eq!(decode_input(&[0x88, 0xA5], 852), "\u{142}\u{104}");
+        assert_eq!(decode_input(&[0x88, 0xA4], 852), "\u{142}\u{104}");
     }
 
     #[test]
@@ -262,7 +262,7 @@ mod tests {
     #[test]
     fn output_encoding_round_trips_code_page_852() {
         let bytes = encode_output("\u{142}\u{104}", 852);
-        assert_eq!(bytes, [0x88, 0xA5]);
+        assert_eq!(bytes, [0x88, 0xA4]);
     }
 
     #[test]

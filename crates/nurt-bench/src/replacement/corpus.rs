@@ -354,7 +354,7 @@ mod tests {
             &directory.path().join("agent-commands/skipped.txt"),
             "not json",
         )?;
-        let records = load_commands(directory.path())?;
+        let records = load_commands(directory.path(), &[])?;
         let rows: Vec<(&str, Shell, u64)> = records
             .iter()
             .map(|record| (record.command.as_str(), record.shell, record.count))
@@ -377,7 +377,7 @@ mod tests {
             &directory.path().join("agent-commands/bad.jsonl"),
             "{\"command\":1}\n",
         )?;
-        let message = load_commands(directory.path())
+        let message = load_commands(directory.path(), &[])
             .err()
             .map(|error| error.to_string());
         assert!(message.is_some_and(|text| text.contains("line 1")));

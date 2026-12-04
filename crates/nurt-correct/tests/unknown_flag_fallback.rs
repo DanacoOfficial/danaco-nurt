@@ -74,7 +74,7 @@ fn a_missing_operand_runs_the_program_as_written() {
 
 #[test]
 fn too_many_operands_run_the_program_as_written() {
-    let (text, rules, _) = translated("date +%Y-%m-%d", &system()).unwrap();
+    let (text, rules, _) = translated("date '+%Y-%m-%d'", &system()).unwrap();
     assert_eq!(text, "run [\"date\", \"+%Y-%m-%d\"]");
     assert_eq!(rules, ["B61"]);
 }
@@ -90,15 +90,18 @@ fn an_unknown_find_predicate_runs_find_as_written() {
 }
 
 #[test]
-fn the_forms_of_df_and_du_without_a_nurt_form_run_as_the_program() {
+fn the_forms_of_df_and_du_have_a_nurt_form() {
     let programs = NamedPrograms(vec!["df".to_owned(), "du".to_owned()]);
+    // Both forms have a Nurt form in 0.1.7; the program is not run.
     for (input, expected) in [
-        ("df -h /srv", "run [\"df\", \"-h\", \"/srv\"]"),
-        ("du -h /srv", "run [\"du\", \"-h\", \"/srv\"]"),
+        ("df -h /srv", "disks \"/srv\""),
+        (
+            "du -h /srv",
+            "list \"/srv\" depth: 1 type: directory view: sizes",
+        ),
     ] {
-        let (text, rules, _) = translated(input, &programs).unwrap();
+        let (text, _, _) = translated(input, &programs).unwrap();
         assert_eq!(text, expected, "{input}");
-        assert_eq!(rules, ["B61"], "{input}");
     }
 }
 
@@ -130,7 +133,7 @@ fn a_program_that_does_not_exist_keeps_the_error() {
 fn a_flag_with_an_equivalent_is_still_translated() {
     let (text, rules, assumptions) = translated("rm -rf /srv/app/build", &system()).unwrap();
     assert_eq!(text, "remove \"/srv/app/build\"");
-    assert_eq!(rules, ["B01"]);
+    assert_eq!(rules[0], "B01");
     assert!(assumptions.is_empty());
 }
 

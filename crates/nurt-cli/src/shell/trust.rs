@@ -109,6 +109,7 @@ fn verify(
 }
 
 #[cfg(all(test, unix))]
+#[allow(clippy::unwrap_used, reason = "tests report a failure by panicking")]
 mod tests {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
 

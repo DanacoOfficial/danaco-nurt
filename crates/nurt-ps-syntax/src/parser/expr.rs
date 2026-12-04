@@ -436,10 +436,10 @@ impl<'a> Parser<'a> {
         };
         if let Some(operator) = operator {
             self.bump(Mode::Expression);
-            if operator == UnaryOperator::Minus {
-                if let Some(folded) = self.fold_negative(&token) {
-                    return folded;
-                }
+            if operator == UnaryOperator::Minus
+                && let Some(folded) = self.fold_negative(&token)
+            {
+                return folded;
             }
             if !self.operand_follows() {
                 return self.missing_operand(&token);
@@ -567,7 +567,7 @@ impl<'a> Parser<'a> {
                 } else if token.flags.command_mode
                     && !token
                         .text
-                        .starts_with(|c| matches!(c, '"' | '\u{201C}' | '\u{201D}' | '\u{201E}'))
+                        .starts_with(['"', '\u{201C}', '\u{201D}', '\u{201E}'])
                 {
                     StringConstantType::BareWord
                 } else {
@@ -969,11 +969,13 @@ impl<'a> Parser<'a> {
         let next = self.peek(Mode::Expression);
         let mut generic_type_arguments = Vec::new();
         let mut invoke = next.kind == TokenKind::LParen && !next.flags.preceded_by_space;
-        if !invoke && next.kind == TokenKind::LBracket && !next.flags.preceded_by_space {
-            if let Some(arguments) = self.try_parse_generic_arguments() {
-                generic_type_arguments = arguments;
-                invoke = true;
-            }
+        if !invoke
+            && next.kind == TokenKind::LBracket
+            && !next.flags.preceded_by_space
+            && let Some(arguments) = self.try_parse_generic_arguments()
+        {
+            generic_type_arguments = arguments;
+            invoke = true;
         }
         if invoke {
             self.bump(Mode::Expression);

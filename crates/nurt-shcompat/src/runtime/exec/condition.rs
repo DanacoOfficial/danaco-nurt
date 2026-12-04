@@ -78,34 +78,34 @@ impl Shell {
 
     /// Returns whether a variable or an array element is set.
     pub(crate) fn variable_is_set(&mut self, text: &str) -> bool {
-        if let Some(open) = text.find('[') {
-            if let Some(subscript) = text[open + 1..].strip_suffix(']') {
-                let name = &text[..open];
-                if subscript == "@" || subscript == "*" {
-                    return self
-                        .state
-                        .vars
-                        .get(name)
-                        .is_some_and(|variable| variable.value.is_some());
-                }
-                let assoc = matches!(
-                    self.state
-                        .vars
-                        .get(name)
-                        .and_then(|variable| variable.value.as_ref()),
-                    Some(Value::Assoc(_))
-                );
-                if assoc {
-                    return self.state.vars.element_by_key(name, subscript).is_some();
-                }
-                let Ok(mut index) = arithmetic(self, subscript) else {
-                    return false;
-                };
-                if index < 0 {
-                    index += self.state.vars.max_index(name).unwrap_or(-1) + 1;
-                }
-                return self.state.vars.element_by_index(name, index).is_some();
+        if let Some(open) = text.find('[')
+            && let Some(subscript) = text[open + 1..].strip_suffix(']')
+        {
+            let name = &text[..open];
+            if subscript == "@" || subscript == "*" {
+                return self
+                    .state
+                    .vars
+                    .get(name)
+                    .is_some_and(|variable| variable.value.is_some());
             }
+            let assoc = matches!(
+                self.state
+                    .vars
+                    .get(name)
+                    .and_then(|variable| variable.value.as_ref()),
+                Some(Value::Assoc(_))
+            );
+            if assoc {
+                return self.state.vars.element_by_key(name, subscript).is_some();
+            }
+            let Ok(mut index) = arithmetic(self, subscript) else {
+                return false;
+            };
+            if index < 0 {
+                index += self.state.vars.max_index(name).unwrap_or(-1) + 1;
+            }
+            return self.state.vars.element_by_index(name, index).is_some();
         }
         if !text.is_empty() && text.chars().all(|c| c.is_ascii_digit()) {
             return text

@@ -51,7 +51,7 @@ use nurt_contracts::bound::{
     BoundStatement, Phase,
 };
 use nurt_contracts::fs::{
-    AbsPath, FileKind, FileMeta, Follow, Fs, FsError, FsErrorKind, FsWrite, LinkKind, MetaChange,
+    AbsPath, FileKind, FileMeta, Follow, FsError, FsErrorKind, FsWrite, LinkKind, MetaChange,
     RenameMode, ScopePurpose, TxScope,
 };
 use nurt_contracts::journal::{
@@ -451,11 +451,10 @@ fn step_ops(fs: &dyn FsWrite, step: &Step) -> Result<Vec<FileOp>, i32> {
         Step::Mkdir { path, mode } => FileOp::create_dir(abs(path)?, effective_mode(*mode)),
         Step::RemoveFile { path } => {
             let target = abs(path)?;
-            if let Some(meta) = probe(fs, &target, Follow::NoFollow)? {
-                if meta.kind == FileKind::Directory {
+            if let Some(meta) = probe(fs, &target, Follow::NoFollow)?
+                && meta.kind == FileKind::Directory {
                     return Err(named("EISDIR"));
                 }
-            }
             FileOp::remove(target)
         }
         Step::RemoveDir { path } => {
@@ -555,11 +554,10 @@ fn run_direct_step(fs: &dyn FsWrite, scope: &TxScope, step: &Step) -> Result<(),
             .map_err(fs_fail),
         Step::RemoveFile { path } => {
             let target = abs(path)?;
-            if let Some(meta) = probe(fs, &target, Follow::NoFollow)? {
-                if meta.kind == FileKind::Directory {
+            if let Some(meta) = probe(fs, &target, Follow::NoFollow)?
+                && meta.kind == FileKind::Directory {
                     return Err(named("EISDIR"));
                 }
-            }
             fs.remove_file(scope, &target).map_err(fs_fail)
         }
         Step::RemoveDir { path } => {
@@ -701,11 +699,10 @@ fn direct_copy(
             )
             .map_err(fs_fail);
     }
-    if let Some(existing) = destination {
-        if existing.kind == FileKind::Directory {
+    if let Some(existing) = destination
+        && existing.kind == FileKind::Directory {
             return Err(named("EISDIR"));
         }
-    }
     let directory = dst.parent().ok_or_else(|| named("EINVAL"))?;
     let temporary = unique_name(dst);
     let staged = directory
@@ -756,19 +753,17 @@ fn files_to_create(steps: &[Step]) -> Vec<(PathBuf, u32)> {
         } = step
         {
             let wanted = *mode & 0o7777;
-            if open_flags & flags::O_CREAT != 0 && wanted != 0o666 {
-                if let Ok(absolute) = absolute_path(path) {
-                    if std::fs::symlink_metadata(&absolute).is_err() {
+            if open_flags & flags::O_CREAT != 0 && wanted != 0o666
+                && let Ok(absolute) = absolute_path(path)
+                    && std::fs::symlink_metadata(&absolute).is_err() {
                         created.push((absolute, wanted));
                     }
-                }
-            }
         }
     }
     created
 }
 
-/// Gives the files that a write step has just created the permission bits
+/// Gives the files that a write step has created the permission bits
 /// that the call asked for. The creation is already recorded, so undoing it
 /// removes the file; the later change of the bits needs no entry.
 fn apply_created_modes(created: &[(PathBuf, u32)]) {

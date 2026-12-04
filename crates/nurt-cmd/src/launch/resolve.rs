@@ -171,14 +171,14 @@ pub(crate) fn resolve(name: &str, context: &SearchContext<'_>) -> Resolved {
     let extensions = path_extensions(context.pathext);
     let names = candidates(name, &extensions);
     let mut places: Vec<PathBuf> = vec![context.directory.to_path_buf()];
-    if !has_path_part(name) {
-        if let Some(path) = context.path {
-            places.extend(
-                path_entries(path)
-                    .into_iter()
-                    .map(|entry| context.directory.join(native_path(entry))),
-            );
-        }
+    if !has_path_part(name)
+        && let Some(path) = context.path
+    {
+        places.extend(
+            path_entries(path)
+                .into_iter()
+                .map(|entry| context.directory.join(native_path(entry))),
+        );
     }
     for place in &places {
         for candidate in &names {

@@ -44,11 +44,19 @@ A program that Nurt has no command for needs neither `run` nor a list. A line th
 
 The order of precedence is the prefix `^`, a command of Nurt, a habit that the table translates, a program in `PATH`. `find /a -name x` is therefore translated to the command `find`, and `^find /a -name x` is `run ["find", "/a", "-name", "x"]`. A program that is not in `PATH` is not run: the line gets the usual correction of a name.
 
+## Programs that the table runs as written
+
 The table knows the following programs and runs them as written (`B62`), so that they need neither `PATH` nor a working directory in a script that `nurt migrate` translates: `tee`, `seq`, `ssh`, `scp`, `rsync`, `jq`, `yq`, `watch`, `yes`, `nl`, `column`, `paste`, `join`, `comm`, `split`, `fold`, `rev`, `shuf`, `tac`, `base64`, `xxd`, `od`, `hexdump`, `bc`, `expr`, `realpath`, `readlink`, `mktemp`, `install`, `truncate`, `sync`, `flock`, `envsubst`, `getent`, `id`, `groups`, `who`, `w`, `last`, `free`, `vmstat`, `lscpu`, `lsblk`, `findmnt`, `dmesg`, `nc`, `traceroute`, `7z`, `rg`, `fd`, `fzf`, `host`, `make`, `cmake`, `npm`, `npx`, `pnpm`, `yarn`, `node`, `python`, `python3`, `pip`, `pip3`, `cargo`, `go`, `dotnet`, `java`, `mvn`, `gradle`, `docker`, `kubectl` and `gh`. Every flag is passed to the program. A program of this list after a pipe has no translation, because the records of the previous stage are not its input. `git` commands that have no command of Nurt run as `run ["git", …]` in the repository.
+
+## Shortening the output of a program
 
 `head`, `tail` and `grep` after a program shorten its output with the parameters of `run` (`B24`): `make test | tail -20` is `run ["make", "test"] tail: 20`, `docker ps | head -n 5` is `head: 5` and `docker ps | grep -i web` is `filter: /web/i`. The forms are `-n N`, `-N`, no count (10), `-i` and `-E`; a pattern must be a plain regular expression (the same in the basic and the extended notation unless `-E` is given), and a parameter that the program already has is not repeated. Only the filters at the end of the pipe are folded, because the parameters shorten the text of the output and not the input of a later program: `a | grep x | b` is not translated this way. Every other form (`tail -f`, `tail -n +5`, `grep -v`, a file operand, a redirection of the stage) is an error.
 
+## `sed` over lines
+
 `sed` after a command that gives lines (`cat F | sed …`) is a stage over the lines (`B16`, `B17`): `s/a/b/g` is `replace /a/ "b"` (without `g` the pattern is anchored to the first match of each line), `-n '5p'` is `filter no == 5`, `-n '2,4p'` is `filter no >= 2 and no <= 4`, `-n '$p'` is `last 1`, `-n '/re/p'` is `filter text ~ /re/`, `5d`, `2,4d` and `3,$d` are the filters of the other lines, and `/re/d` is `filter text !~ /re/`. A script with several commands, `-i`, a file operand and `$d` have no stage form. `find DIR -type f -empty` is `find "DIR" type: file |> filter size == 0`; `-empty` without `-type f` has no translation, because the size of a directory says nothing about its entries, and runs as the program when the system has it (`B61`).
+
+## Programs with a command of Nurt
 
 For some programs Nurt has a command, and the table translates their usual flags (`B63`):
 
@@ -60,9 +68,15 @@ For some programs Nurt has a command, and the table translates their usual flags
 | `cut -d, -f1,3 F` | `lines "F"`, then `split "," names: ["f1", "f2", "f3"]` and `select cells.f1 cells.f3`; after a stage that gives lines (`cat F \| cut …`) without `lines` |
 | `zstd F`, `xz F`, `bzip2 F` | `compress "F" algorithm: zstd` (`xz`, `bzip2`); `-d` gives `decompress`; `xz` and `bzip2` remove the source unless `-k` is given |
 
+## `tr` over lines
+
 `tr` after a command that gives lines (`cat F | tr …`) is a stage (`B63`): `tr -d SET` is `replace /[SET]/ ""`, `tr -s C` for one character is `replace /C+/ "C"`, and `tr A B` for single characters, or two lists of the same length that share no character, is one `replace` per pair. A range in the first list is a character class of the pattern (`a-c_` is `[a-c_]`, `[:digit:]` is `[0-9]`). The change of case is `select text: upper(text)` for `tr a-z A-Z` and `tr '[:lower:]' '[:upper:]'`, and `select text: lower(text)` for the reverse; `upper` and `lower` also change letters outside `a-z`, which `tr` leaves as they are, and the report says so. Another range in the second list, `-c`, a set with a newline and `tr` at the head of a pipeline have no translation.
 
+## Dates, disks and sizes
+
 `date` without a format is `evaluate now()`. `df -h PATH` is `disks "PATH"`, the volume that contains the path. A format (`date +%F`) and `du -h` without a directory have no Nurt form, because the language has no function that formats an instant and Nurt has no current directory; the line runs as the program when the system has it (`B61`). `du -h DIR` without `-s` is `list "DIR" depth: 1 type: directory view: sizes`, the subdirectories of the first level with the total size of each; `du -sh DIR` is `find "DIR" |> summarize size`. `wc -l`, `sort -u` and `uniq -c` are translated (`count`, `sort` and `distinct`, `group by: text`).
+
+## `cut` and `xargs`
 
 `cut` translates a delimiter of one character (a tab without `-d`) and a list of numbers, commas and closed ranges (`-f1`, `-f1,3`, `-f2-4`). The forms with characters or bytes (`-c`, `-b`), an open range (`-f2-`), `-s` and a longer delimiter have no translation and run as the program when the system has it. A form with more operands or another flag than the translation has (`dig +short A HOST`, `ping -W 2 HOST`) runs as the program when the system has it (`B61`).
 
@@ -75,6 +89,8 @@ For some programs Nurt has a command, and the table translates their usual flags
 ## Terminal programs and jobs
 
 A program that needs a terminal is an ordinary `run`: `vim notes.txt`, `less app.log`, `top`, `ssh host`, `python3` and `mysql` become `run ["vim", "notes.txt"] cwd: "..."` and so on, and in an interactive session (`nurt repl`) the program gets the terminal of the user without a parameter: raw mode, the size of the window, Ctrl-C, Ctrl-Z, `sudo` and `ssh` password prompts and the editor that `git commit` opens all work. Outside a terminal the same call ends with `E_INTERACTIVE` and the form that works without one; `terminal: true` with `answers:` runs the program on a captured terminal and replies to its questions.
+
+## Jobs of the shell
 
 The jobs of the shell have the same words in the session, and in a script they become the commands of the jobs of Nurt, which are named `j1`, `j2` and so on:
 
@@ -127,6 +143,11 @@ A pipe between programs that Nurt does not run as commands, and the redirections
 | `A &> F` | `run ["A"] stdout: "F" stderr: stdout` |
 | `A < F` | `run ["A"] stdin_file: "F"` |
 | `A 3> F`, `A 3>> F`, `A 3< F`, `A 3<> F` | `run ["A"] fds: {"3": ">F"}`, `{"3": ">>F"}`, `{"3": "<F"}`, `{"3": "<>F"}` |
+
+## Copies, process substitution and coprocesses
+
+| Bash | Nurt |
+|---|---|
 | `A \| tee F` | `run ["A"] tee: ["F"]` |
 | `A \| tee -a F1 F2` | `run ["A"] tee: ["F1", "F2"] mode: append` |
 | `set -C; A > F` | `run ["A"] stdout: "F" mode: create` |
@@ -137,11 +158,13 @@ A pipe between programs that Nurt does not run as commands, and the redirections
 
 The files of a redirection are changes of the run: `undo` restores their previous content.
 
-### Assignments, text and arithmetic
+## Assignments, text and arithmetic
 
 `NAME=value` alone on a line is `let name = evaluate "value"`; the name is the lower-case variable. A value of bare digits is a number (`i=0` is `let i = evaluate 0`), any other value is text. Another variable inside the value or inside a word is a place for its value, written `"{@name}"`: `DIR="$BASE/app"` is `let dir = evaluate "{@base}/app"`. The value is one piece of text, so there is no word splitting and no expansion of patterns, as in a shell word with the quotes. A variable that no earlier `let` or assignment defines keeps its error. `FOO=1 program` on one line is the parameter `env:` of `run`.
 
 `export NAME=value` and `unset NAME` with no program after them are `session env: {"NAME": "value"}` and `session env: {"NAME": null}`: the session keeps the variable, and every later `run` of the session gets it. Before a program the variable stays in that run (`env:`), as with `FOO=1 program`. `export NAME` without a value has no translation. Persistent variables of the account or of the machine are not changed by `session`; on Windows they are written with `write "registry:/HKCU/Environment/NAME"`.
+
+## Arithmetic and parameter expansions
 
 `$(( … ))` is an expression: `+ - * % **`, the comparisons, `&& || !`, `<< >> & | ^ ~` and `a ? b : c` are translated, and the integer division `/` is `quotient(a, b)` because `/` of Nurt gives a number. `i=$((i + 1))` is `let i = evaluate @i + 1`. Octal and hexadecimal literals, assignments inside the expression and `$1` are not translated.
 
@@ -157,7 +180,11 @@ The parameter expansions are translated to the functions of the expression langu
 | `${v^^}`, `${v,,}`, `${v^}`, `${v,}` | `upper(@v)`, `lower(@v)`, `upper_first(@v)`, `lower_first(@v)` |
 | `${v:-x}`, `${v:?msg}`, `${v:+x}` | `default(@v, "x")`, `require(@v, "msg")`, `choose(default(@v, "") != "", "x", "")` |
 
+## Variables set by the shell
+
 The variables that the shell sets itself are facts of the running program: `$$` is `pid()`, `$PPID` is `parent_pid()`, `$HOSTNAME` is `hostname()`, `$RANDOM` is `random(0..32767)` and, in a script, `$#` is `len(@args)`. A variable of the script with the same name wins. `$HOME`, `$USER`, `$PWD` and `$TMPDIR` keep their error with the hint to `host` and `base`, `$?` is the name `exit_code` that a condition of `when` and `while` reads, and `$SECONDS` is `to_int(elapsed() / 1s)`, the whole seconds of the run, in a value, in arithmetic and in a condition. `${PIPESTATUS[n]}` is not translated; its error points to the field `pipe_status` of the result of `run` (`let r = run […]`, then `@r.pipe_status`).
+
+## Assignment while reading
 
 `${v:=x}` assigns while it reads: it becomes the statement `let v = evaluate default(@v, "x")` before the command, and the expansion reads `@v`; `: ${v:=x}` is only that statement. An assignment inside arithmetic does the same: `$((i += 2))` becomes `let i = evaluate @i + 2` and reads `@i`, `$((++i))` and `$((i++))` step the value and read it after or before the step, and the operators `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `<<=`, `>>=`, `&=`, `|=`, `^=` and `**=` are read. A pattern with `*`, `?` or `[` is a glob for `#` and `%` and is refused for `/`.
 
@@ -168,6 +195,8 @@ let i = 0
 let i = @i + 1
 let name = evaluate strip_suffix("report.txt", ".txt")
 ```
+
+## Descriptors and connections
 
 The translation writes the forms of this table, and these two more:
 
@@ -185,6 +214,8 @@ A pipe `A | B` becomes `A |> B` when both sides translate. `find D -name P -dele
 A command substitution `$(CMD)` in an argument is a pipeline in parentheses: `git tag v1 "$(git rev-parse HEAD)"` is `run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`. The output is one word without the line breaks at its end, as in `"$(…)"`, and it is never split at spaces; an inner program that fails stops the outer one, where bash would continue with an empty word. The translator does not write this form yet.
 
 `grep -o P F | sort | uniq -c`, with `| sort -rn` and `| head -N` after it, counts the matches: it becomes `search /P/ "F" only_matching: true |> sort text |> group by: text`, then `|> sort count order: desc` and `|> first N`. `sort -n` without `-r` ends with `sort count`.
+
+## Lists as one block of steps
 
 A list `A && B && C` or `A ; B` with several changing commands becomes one `steps` block: the steps run in order, the block is one journal entry, and a failure in any step rolls back the earlier ones (a `run` step is listed as not reversible). In a single call, the answer is `E_ONE_EFFECT`; `candidates` has the `steps` block as the first program and `next_steps` has the separate calls.
 
@@ -211,22 +242,32 @@ Commands that control processes translate to Nurt commands, not to a shell:
 | `kill -USR1 4132`, `kill -s USR1 4132`, `kill -n 10 4132` | `processes pid: 4132 \|> signal usr1` (a number is read as `kill` reads it, on the running system) |
 | `kill -l` | `signals` |
 | `killall -HUP nginx`, `pkill -USR1 nginx` | `processes name: "nginx" \|> stop signal: hangup`, `processes name: "nginx" \|> signal usr1` (`pkill` matches the name, not the whole command line, and is a probable translation) |
+
+## Limits and priorities
+
+| Bash | Nurt |
+|---|---|
 | `ulimit -n 4096`, `-u`, `-c 0`, `-t`, `-v`, `-s`, `-f` | `session max_open_files: 4096`, `max_processes:`, `core_dump: false`, `max_cpu:`, `max_memory:`, `max_stack:`, `max_file_size:` (kibibytes and seconds are converted); `ulimit -a` is `limits` |
 | `umask 022` | `session umask: "022"`; `umask` alone is `limits` |
 | `nice -n 10 CMD`, `nice -10 CMD` | `run [...] priority: 10` (the translation of `CMD` with the parameter `priority`; `CMD` must be a program) |
 | `ionice -c 3 CMD`, `ionice -c 2 -n 7 CMD` | `run [...] io_priority: idle`, `io_priority: low` |
 | `renice -n 10 -p 4132`, `renice 10 4132` | `processes pid: 4132 \|> renice 10` |
 | `ionice -c 3 -p 4132` | `processes pid: 4132 \|> renice io_priority: idle` |
-| `nohup CMD`, `nohup CMD &` | `run [...] background: true`; the supervisor of the job is detached from the terminal and from the session, so no hang-up reaches the program; a `CMD` that is not a program is translated without the prefix |
-| `disown`, `disown %1` | `jobs state: running \|> disown`, `jobs "j1" \|> disown` |
-| `wait`, `wait %1` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h`; the records carry the exit codes |
-| `exec CMD ARGS` | `exec [...] cwd: "D"`: the process is replaced after the program ended (see `exec`) |
 
 `ulimit` and `umask` typed alone change the shell, so they become the state of
 the session; `limits` reads what the programs inherit. A limit in kibibytes is
 converted to a size, and `unlimited` has no translation. A flag that has no
 parameter, such as `ulimit -l`, ends with `E_UNCORRECTABLE` that lists the
 parameters.
+
+## Detached programs, jobs and `exec`
+
+| Bash | Nurt |
+|---|---|
+| `nohup CMD`, `nohup CMD &` | `run [...] background: true`; the supervisor of the job is detached from the terminal and from the session, so no hang-up reaches the program; a `CMD` that is not a program is translated without the prefix |
+| `disown`, `disown %1` | `jobs state: running \|> disown`, `jobs "j1" \|> disown` |
+| `wait`, `wait %1` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h`; the records carry the exit codes |
+| `exec CMD ARGS` | `exec [...] cwd: "D"`: the process is replaced after the program ended (see `exec`) |
 
 ## Conditions
 
@@ -242,6 +283,8 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 }
 ```
 
+## `case` and conditional lists
+
 `case` becomes the same chain: every pattern is `==` for a literal and `~` for a pattern with `*`, `?` or `[…]`, `a|b)` is `or`, `*)` is `otherwise`.
 
 `test -f F || CMD` and `[ … ] || CMD` become `when not (…) { CMD }`. `CMD || true` is `CMD` with the assumption that its failure is no longer ignored. Any other `A || B`, and a list that mixes `&&` and `||`, becomes a chain of the language, `A || B` or `A && B || C`, when every member translates to one line: `make || exit 2` is `run ["make"] cwd: "/srv/app" || exit 2`. A member that is a compound command has no translation: the error lists the members as separate programs. `[ … ] && CMD` is `when … { CMD }`.
@@ -251,6 +294,8 @@ when exists("/srv/a") and ((info "/srv/a" |> first 1)).type == "file" {
 `for x in PATTERN; do … done` becomes `each (find … ) as x { … }`: the variable is a record and `$x` becomes `@x.path`. `for x in $(CMD)` is `each (CMD) as x` when `CMD` reads records. `for x in a b c` is `each ["a", "b", "c"] as x`. `for x in "$@"` is `each @args as x` with the script parameter `args`. `while [ … ]; do … done` becomes `while … { … }`, and `until [ … ]; do …; sleep N; done` becomes `repeat until: … every: Ns { … }` (the body runs once before the first test, which the translation reports as an assumption). `break` and `continue` stay as they are.
 
 A brace expansion is expanded as the shell does before the program runs: `rm -f /srv/{a,b}.tmp` is `remove "/srv/a.tmp" "/srv/b.tmp"`, and `{1..3}`, `{01..10}`, `{1..10..2}` and `{a..e}` give their items. Several groups give every combination, left to right, as in bash. A group in quotes, a group without a comma or `..` (`{}`, `{a}`) and a word of more than 1000 expanded items are not expanded. In `for`, `for i in {1..10}` is `each 1..10 as i { … }`, and any other list is the list of its words.
+
+## Counted loops and `select`
 
 The arithmetic `for ((i=A; i<=B; i+=S))` with whole-number bounds becomes `each A..B as i step: S { … }` (`i<B` ends at `B - 1`). `select v in a b; do … done` becomes `repeat until: false { let v = ask "#? " choices: ["a", "b"] … }`, which a `break` in the body ends. `while read l; do … done < FILE` becomes `each (lines "FILE") as l { … }`. Not translated: an arithmetic `for` whose bounds are not whole numbers written out, a loop body that uses `$x` inside a longer text (write `@x.path`), and a pipe into `while read`.
 
@@ -361,7 +406,11 @@ See [parallel-tasks](parallel-tasks.md).
 
 ## Exit, return, source and trap
 
-`exit N` is `exit N`: the exit code of the process `nurt`, which the cleanups below do not change. `exit` inside a function ends the script in bash and is refused here; end the function with `return`. `return N` is `return N`, the value of the function and not an exit status that fails the caller, so the translation is probable and names the assumption. `source F` and `. F` with a written-out file are `import "F"`: the functions of the file are loaded before the program is bound. `trap 'CMD' EXIT` is `on_exit { CMD }`, and `trap 'CMD' INT`, `TERM` and `HUP` are `on_signal interrupt { CMD }`, `on_signal terminate { CMD }` and `on_signal hangup { CMD }`; a trap on `ERR` is rejected, because the form of the language is `try { … } on_error { … }` around the commands. A group `{ …; }` with several changing commands is a `steps` block. `set -e`, `set -u` and `set -o pipefail` are the behaviour of the language: a program stops at the first error, an unknown name is an error before any effect, and a pipeline fails when one of its stages fails. `set -x` … `set +x` is the block `with trace: true { … }`, and `set -x` at the start of a script is the option `--trace`; the trace is the report member `trace`, one line for every statement, branch and iteration.
+`exit N` is `exit N`: the exit code of the process `nurt`, which the cleanups below do not change. `exit` inside a function ends the script in bash and is refused here; end the function with `return`. `return N` is `return N`, the value of the function and not an exit status that fails the caller, so the translation is probable and names the assumption. `source F` and `. F` with a written-out file are `import "F"`: the functions of the file are loaded before the program is bound.
+
+## Traps, groups and options of the shell
+
+`trap 'CMD' EXIT` is `on_exit { CMD }`, and `trap 'CMD' INT`, `TERM` and `HUP` are `on_signal interrupt { CMD }`, `on_signal terminate { CMD }` and `on_signal hangup { CMD }`; a trap on `ERR` is rejected, because the form of the language is `try { … } on_error { … }` around the commands. A group `{ …; }` with several changing commands is a `steps` block. `set -e`, `set -u` and `set -o pipefail` are the behaviour of the language: a program stops at the first error, an unknown name is an error before any effect, and a pipeline fails when one of its stages fails. `set -x` … `set +x` is the block `with trace: true { … }`, and `set -x` at the start of a script is the option `--trace`; the trace is the report member `trace`, one line for every statement, branch and iteration.
 
 ```text
 trap 'rm -f /srv/app/.lock' EXIT
@@ -396,6 +445,11 @@ The statements of `~/.bashrc` and `~/.inputrc` that configure an interactive she
 | `PS1='\u@\h:\w\$ '` | `prompt "{user}@{host}:{dir}{sigil} "`; `\W`, `\t`, `\j`, `\n`, `\e[…m` colours and `$(__git_ps1 " (%s)")` are translated, any other substitution is dropped |
 | `bind '"\C-x": clear-screen'`, `bind -m vi-command '"x": undo'`, `bind '"\C-g": "git status"'` | `bind "ctrl-x" clear-screen`, `bind normal "x" undo`, `bind "ctrl-g" insert "git status"`; `\M-x` and `\ex` are `alt-x` |
 | `set -o vi`, `set -o emacs`, `bind 'set editing-mode vi'` | `edit_mode vi`, `edit_mode emacs` |
+
+## History and completion
+
+| Bash | Nurt |
+|---|---|
 | `history 20`, `fc -ln -5`, `fc -s old=new cmd` | `shell_history 20`, `fc -l -n -5`, `fc -s old=new cmd` |
 | `!!`, `!$`, `!n`, `!prefix`, `^old^new` | The same forms in an interactive session |
 | `complete -W 'a b' cmd`, `complete -f cmd`, `complete -A hostname ssh` | `complete cmd words: "a b"`, `complete cmd args: files`, `complete ssh args: ssh-hosts` |

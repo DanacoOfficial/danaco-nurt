@@ -333,7 +333,12 @@ fn split_path_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> 
     };
     for text in texts {
         if args.flag("Resolve") {
-            let found = crate::management::common::resolve_texts(cx, &[text.clone()], false, true)?;
+            let found = crate::management::common::resolve_texts(
+                cx,
+                std::slice::from_ref(&text),
+                false,
+                true,
+            )?;
             for target in found {
                 let native = target.native(platform);
                 let part = split_part(cx, args, platform, &native)?;

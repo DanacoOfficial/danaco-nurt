@@ -285,10 +285,10 @@ fn a_complex_firewall_rule_runs_with_the_elevated_privilege() {
 }
 
 #[test]
-fn eval_and_subshells_stay_without_translation() {
+fn forms_that_depend_on_the_shell_stay_without_translation() {
     let options = MigrateOptions::new().with_script("script.sh");
     let migration = match migrate(
-        "eval \"$CMD\"\n(cd /a && make)\nfor ((i = 0; i < 3; i++)); do echo; done\n",
+        "eval \"$CMD\"\nread -s secret\nread a b\n",
         ScriptLanguage::Bash,
         &options,
     ) {

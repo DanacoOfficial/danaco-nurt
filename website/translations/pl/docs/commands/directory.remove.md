@@ -68,7 +68,7 @@ directory.remove "alice" kind: user
 Podgląd usunięcia jednostki organizacyjnej ze wszystkim, co zawiera.
 
 ```nurt example
-directory.remove "OU=Sales,OU=Staff,DC=corp,DC=example" recursive: true preview
+directory.remove "OU=Sales,OU=Staff,DC=corp,DC=example" recursive: true preview: true
 ```
 
 Usunięcie konta komputera według nazwy.

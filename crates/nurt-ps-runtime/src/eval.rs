@@ -139,14 +139,13 @@ impl Interp {
 
     /// The value of a statement used as an expression.
     pub(crate) fn statement_value(&mut self, statement: &StatementAst) -> R<Value> {
-        if let StatementAst::Pipeline(PipelineBaseAst::Pipeline(pipeline)) = statement {
-            if pipeline.pipeline_elements.len() == 1 && !pipeline.background {
-                if let CommandBaseAst::Expression(element) = &pipeline.pipeline_elements[0] {
-                    if element.redirections.is_empty() {
-                        return self.eval_expr(&element.expression);
-                    }
-                }
-            }
+        if let StatementAst::Pipeline(PipelineBaseAst::Pipeline(pipeline)) = statement
+            && pipeline.pipeline_elements.len() == 1
+            && !pipeline.background
+            && let CommandBaseAst::Expression(element) = &pipeline.pipeline_elements[0]
+            && element.redirections.is_empty()
+        {
+            return self.eval_expr(&element.expression);
         }
         let mut sink = Collect::default();
         self.exec_statement(statement, &mut sink)?;
@@ -157,14 +156,13 @@ impl Interp {
         if let PipelineBaseAst::Assignment(assignment) = pipeline {
             return self.exec_assignment(assignment);
         }
-        if let PipelineBaseAst::Pipeline(inner) = pipeline {
-            if inner.pipeline_elements.len() == 1 && !inner.background {
-                if let CommandBaseAst::Expression(element) = &inner.pipeline_elements[0] {
-                    if element.redirections.is_empty() {
-                        return self.eval_expr(&element.expression);
-                    }
-                }
-            }
+        if let PipelineBaseAst::Pipeline(inner) = pipeline
+            && inner.pipeline_elements.len() == 1
+            && !inner.background
+            && let CommandBaseAst::Expression(element) = &inner.pipeline_elements[0]
+            && element.redirections.is_empty()
+        {
+            return self.eval_expr(&element.expression);
         }
         let items = self.collect_pipeline(pipeline)?;
         Ok(value_of_output(items))
@@ -208,15 +206,43 @@ impl Interp {
                         cell: new_cell(value),
                     }));
                 }
-                if type_name == "ordered" {
-                    if let ExpressionAst::Hashtable(table) = node.child.as_ref() {
-                        return self.eval_hashtable(table, true);
-                    }
+                if type_name == "ordered"
+                    && let ExpressionAst::Hashtable(table) = node.child.as_ref()
+                {
+                    return self.eval_hashtable(table, true);
+                }
+                // `[pscustomobject]@{...}` builds a new object from the
+                // literal in its order; a cast of a hashtable variable wraps
+                // the hashtable, as in PowerShell.
+                if type_name == "pscustomobject"
+                    && let ExpressionAst::Hashtable(table) = node.child.as_ref()
+                {
+                    let ordered = self.eval_hashtable(table, true)?;
+                    let result = self.to_custom_object(&ordered);
+                    return self.at_span(node.span, result.map_err(Flow::from));
                 }
                 let result = (|| -> R<Value> {
                     let ty = self.resolve_type(&node.type_constraint.type_name)?;
                     let value = self.eval_expr(&node.child)?;
-                    Ok(self.convert_value(&value, &ty)?)
+                    // A failed cast in an expression is a `RuntimeException`
+                    // that carries the `PSInvalidCastException`, so that
+                    // `catch [RuntimeException]` catches it as in PowerShell.
+                    self.convert_value(&value, &ty).map_err(|error| -> Flow {
+                        if error.exception_type
+                            == "System.Management.Automation.PSInvalidCastException"
+                        {
+                            RuntimeError::new(
+                                "System.Management.Automation.RuntimeException",
+                                error.message.clone(),
+                            )
+                            .with_id(&error.error_id)
+                            .with_category(error.category)
+                            .with_inner(error)
+                            .into()
+                        } else {
+                            error.into()
+                        }
+                    })
                 })();
                 self.at_span(node.span, result)
             }
@@ -280,6 +306,7 @@ impl Interp {
                     file: frame.file.clone(),
                     session_state: Some(frame.state),
                     is_filter: false,
+                    captured: None,
                 })))
             }
             ExpressionAst::Paren(node) => self.pipeline_value(&node.pipeline),
@@ -563,12 +590,11 @@ impl Interp {
             ExpressionAst::Convert(node) => self.resolve_place(&node.child),
             ExpressionAst::Attributed(node) => self.resolve_place(&node.child),
             ExpressionAst::Paren(node) => {
-                if let PipelineBaseAst::Pipeline(pipeline) = node.pipeline.as_ref() {
-                    if let Some(CommandBaseAst::Expression(element)) =
+                if let PipelineBaseAst::Pipeline(pipeline) = node.pipeline.as_ref()
+                    && let Some(CommandBaseAst::Expression(element)) =
                         pipeline.pipeline_elements.first()
-                    {
-                        return self.resolve_place(&element.expression);
-                    }
+                {
+                    return self.resolve_place(&element.expression);
                 }
                 Err(rt_err("The expression is not a valid assignment target."))
             }
@@ -678,18 +704,18 @@ impl Interp {
         if matches!(value, Value::AutomationNull) {
             value = Value::Null;
         }
-        if let Some((ty, validators)) = constraint {
-            if let Place::Var(path) = &place {
-                if let Some(ty) = &ty {
-                    value = self.convert_value(&value, ty)?;
-                }
-                for validator in &validators {
-                    self.run_validator(validator, &mut value)?;
-                }
-                self.assign_var(path, value.clone())?;
-                self.constrain_var(&path.name, ty, validators);
-                return Ok(value);
+        if let Some((ty, validators)) = constraint
+            && let Place::Var(path) = &place
+        {
+            if let Some(ty) = &ty {
+                value = self.convert_value(&value, ty)?;
             }
+            for validator in &validators {
+                self.run_validator(validator, &mut value)?;
+            }
+            self.assign_var(path, value.clone())?;
+            self.constrain_var(&path.name, ty, validators);
+            return Ok(value);
         }
         self.write_place(&place, value.clone())?;
         Ok(value)
@@ -697,7 +723,10 @@ impl Interp {
 
     /// The type constraint and validators written before an assignment
     /// target: `[int]$x = 1`, `[ValidateRange(1,3)][int]$x = 1`.
-    #[allow(clippy::type_complexity)]
+    #[allow(
+        clippy::type_complexity,
+        reason = "the constraint and its validators are returned together only here"
+    )]
     fn constraint_of_target(
         &mut self,
         target: &ExpressionAst,

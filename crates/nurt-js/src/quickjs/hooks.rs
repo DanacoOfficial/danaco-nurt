@@ -43,7 +43,7 @@ pub(crate) unsafe extern "C" fn interrupt_callback(
     };
     let stop = match shared.interrupt_handler.try_borrow_mut() {
         Ok(mut slot) => match slot.as_mut() {
-            Some(handler) => catch_unwind(AssertUnwindSafe(|| handler())).unwrap_or(false),
+            Some(handler) => catch_unwind(AssertUnwindSafe(handler)).unwrap_or(false),
             None => false,
         },
         Err(_) => false,
@@ -148,6 +148,15 @@ fn read_attributes(scope: &QjsScope, attributes: JSValue) -> ImportAttributes {
     result
 }
 
+/// Prefix of the module names a syntax check gives to the requests of the
+/// checked module.
+const SYNTAX_CHECK_PREFIX: &str = "nurt-syntax-check:";
+
+/// Initializer of a placeholder module: it has no exports and no effect.
+unsafe extern "C" fn placeholder_init(_ctx: *mut JSContext, _module: *mut JSModuleDef) -> c_int {
+    0
+}
+
 fn raise_missing_host(scope: &QjsScope, name: &str) {
     scope.raise(Thrown::Error(
         ErrorSpec::error(format!(
@@ -171,12 +180,24 @@ pub(crate) unsafe extern "C" fn normalize_callback(
         };
         let base_text = CStr::from_ptr(base).to_string_lossy().into_owned();
         let name_text = CStr::from_ptr(name).to_string_lossy().into_owned();
+        // A syntax check compiles the module, and the engine loads every
+        // request while compiling; the requests then resolve to placeholder
+        // names that never meet a real module of the context.
+        if shared.syntax_only.get() {
+            let placeholder = format!("{SYNTAX_CHECK_PREFIX}{name_text}");
+            return js_strndup(
+                ctx,
+                placeholder.as_ptr() as *const c_char,
+                placeholder.len() as size_t,
+            );
+        }
         let host = shared.module_host.borrow().clone();
-        let mut scope = QjsScope::enter(shared, ctx);
+        // Without a host the name stays as written: compiling a module only
+        // records its requests, and loading one reports the missing host.
         let Some(host) = host else {
-            raise_missing_host(&scope, &name_text);
-            return std::ptr::null_mut();
+            return js_strndup(ctx, name, name_text.len() as size_t);
         };
+        let mut scope = QjsScope::enter(shared, ctx);
         let attribute_set = read_attributes(&scope, attributes);
         let dyn_scope: &mut dyn Scope = &mut scope;
         let outcome = catch_unwind(AssertUnwindSafe(|| {
@@ -212,6 +233,9 @@ pub(crate) unsafe extern "C" fn loader_callback(
             return std::ptr::null_mut();
         };
         let name_text = CStr::from_ptr(name).to_string_lossy().into_owned();
+        if shared.syntax_only.get() && name_text.starts_with(SYNTAX_CHECK_PREFIX) {
+            return JS_NewCModule(ctx, name, Some(placeholder_init));
+        }
         let host = shared.module_host.borrow().clone();
         let mut scope = QjsScope::enter(shared, ctx);
         let Some(host) = host else {

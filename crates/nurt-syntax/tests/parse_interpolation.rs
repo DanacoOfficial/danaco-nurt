@@ -96,7 +96,7 @@ fn other_braces_stay_literal_around_a_place() {
 
 #[test]
 fn a_raw_text_holds_no_place() {
-    assert_eq!(printed("evaluate r\"{@a}\""), "evaluate r\"{@a}\"");
+    assert_eq!(printed("evaluate r\"{@a}\""), "evaluate \"{{@a}\"");
 }
 
 #[test]

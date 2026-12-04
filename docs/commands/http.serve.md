@@ -132,12 +132,12 @@ with the counters of the run.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `port` | `int` | required | Port to listen on, from 0 to 65535; 0 lets the system pick a free port. |
-| `host` | `text` | `127.0.0.1` | Host name or address to bind; 127.0.0.1 accepts local connections only. |
+| `host` | `text` | `"127.0.0.1"` | Host name or address to bind; 127.0.0.1 accepts local connections only. |
 | `root` | `path` | none | Directory of static files, served for GET and HEAD requests. |
-| `index` | `text` | `index.html` | File served for a request of a directory. |
+| `index` | `text` | `"index.html"` | File served for a request of a directory. |
 | `handler` | `pipeline` | none | Pipeline that answers the other requests; it receives the request record and returns the response. |
 | `websocket` | `pipeline` | none | Pipeline that answers the events of the WebSocket endpoint: open, text, binary and close. |
-| `ws_path` | `text` | `/ws` | Path of the WebSocket endpoint. |
+| `ws_path` | `text` | `"/ws"` | Path of the WebSocket endpoint. |
 | `on_listen` | `pipeline` | none | Pipeline that runs once when the server listens; it receives the record of the address. |
 | `cert` | `path` | none | Certificate chain in PEM format; together with key it switches the server to HTTPS. |
 | `key` | `path` | none | Private key in PEM format. |

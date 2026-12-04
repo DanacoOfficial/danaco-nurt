@@ -288,10 +288,10 @@ fn get_event_log(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         {
             continue;
         }
-        if let Some(pattern) = &message_filter {
-            if !super::support::wildcard(pattern, &record_text(record, &["message"])) {
-                continue;
-            }
+        if let Some(pattern) = &message_filter
+            && !super::support::wildcard(pattern, &record_text(record, &["message"]))
+        {
+            continue;
         }
         out.push(shape(
             record,

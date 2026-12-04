@@ -82,6 +82,18 @@ impl CallContext for Interp {
         self.lookup_var(name)
     }
 
+    fn local_variables(&self) -> Vec<(String, Value)> {
+        self.scopes.last().map_or_else(Vec::new, |scope| {
+            scope
+                .data
+                .read()
+                .vars
+                .values()
+                .map(|variable| (variable.name.clone(), variable.cell.read().clone()))
+                .collect()
+        })
+    }
+
     fn strict_mode(&self) -> u32 {
         self.strict_version()
     }
@@ -148,7 +160,10 @@ pub(crate) struct CmdletCx<'a> {
 
 impl<'a> CmdletCx<'a> {
     /// Creates the context for one call of a cmdlet block.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the call passes every part of the request as its own argument"
+    )]
     pub(crate) fn new(
         ip: &'a mut Interp,
         out: &'a mut dyn Sink,
@@ -218,6 +233,10 @@ impl CallContext for CmdletCx<'_> {
 
     fn get_variable(&self, name: &str) -> Option<Value> {
         self.ip.lookup_var(name)
+    }
+
+    fn local_variables(&self) -> Vec<(String, Value)> {
+        CallContext::local_variables(&*self.ip)
     }
 
     fn strict_mode(&self) -> u32 {
@@ -322,10 +341,10 @@ impl CmdletContext for CmdletCx<'_> {
             return;
         }
         let record = record_object(Stream::Information, &text, Some(data));
-        if tags.iter().any(|tag| tag.eq_ignore_ascii_case("NoNewLine")) {
-            if let Value::Object(object) = &record {
-                object.set_note("NoNewLine", Value::Bool(true));
-            }
+        if tags.iter().any(|tag| tag.eq_ignore_ascii_case("NoNewLine"))
+            && let Value::Object(object) = &record
+        {
+            object.set_note("NoNewLine", Value::Bool(true));
         }
         self.ip.write_stream(Stream::Information, record);
     }

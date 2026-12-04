@@ -52,6 +52,7 @@ vm.create <kind> [<name>] [name: value]...
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | `undo` usuwa zdefiniowaną maszynę albo plik utworzonego dysku. |
+| Systemy operacyjne | `windows` |
 
 ## Przykłady {#examples}
 

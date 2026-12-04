@@ -148,7 +148,7 @@ fn parse(args: &[String]) -> Result<Parsed, &'static str> {
     let mut options = Options::default();
     for argument in args {
         match argument.strip_prefix('/') {
-            Some(body) if !body.is_empty() => {
+            Some(body) if super::is_switch(argument) => {
                 if apply_switch(body, &mut options)? {
                     return Ok(Parsed::Help);
                 }
@@ -357,7 +357,7 @@ pub(crate) fn run(args: &[String], ctx: &NativeContext<'_>, io: &mut NativeIo<'_
         matched = scan(None, &bytes, &patterns, &options, false, ctx, io);
     } else {
         let targets = expand_targets(ctx, &options, &plan.specs);
-        let prefix = options.recursive || targets.len() > 1;
+        let prefix = options.recursive || !options.dirs.is_empty() || targets.len() > 1;
         for target in targets {
             match target {
                 Target::Found(file) => match std::fs::read(&file.path) {

@@ -270,10 +270,10 @@ fn build_editor(shell: &Shell, data: Arc<Mutex<CompletionData>>) -> Reedline {
         .get_scalar("HISTSIZE")
         .and_then(|text| text.trim().parse::<usize>().ok())
         .unwrap_or(DEFAULT_HISTORY_SIZE);
-    if let Some(path) = history_file(shell) {
-        if let Ok(history) = FileBackedHistory::with_file(size, path) {
-            editor = editor.with_history(Box::new(history));
-        }
+    if let Some(path) = history_file(shell)
+        && let Ok(history) = FileBackedHistory::with_file(size, path)
+    {
+        editor = editor.with_history(Box::new(history));
     }
     editor
 }

@@ -34,9 +34,9 @@ Zmiana jest zmianą celu `iis:site:<name>`. Plik przechodzi przez dziennik: `und
 | `name` | `text` | wymagany | Nazwa witryny. |
 | `path` | `text` | brak | Katalog aplikacji głównej nowej witryny; wymagany dla create. |
 | `protocol` | `enum(http\|https)` | `http` | Protokół pierwszego powiązania. |
-| `address` | `text` | `*` | Adres IP pierwszego powiązania; `*` oznacza każdy adres. |
+| `address` | `text` | `"*"` | Adres IP pierwszego powiązania; `*` oznacza każdy adres. |
 | `port` | `int` | brak | Port pierwszego powiązania; 80 dla http i 443 dla https, gdy pominięty. |
-| `host` | `text` | pusty | Nazwa hosta pierwszego powiązania; każda nazwa, gdy pusta. |
+| `host` | `text` | `""` | Nazwa hosta pierwszego powiązania; każda nazwa, gdy pusta. |
 | `pool` | `text` | brak | Pula aplikacji aplikacji głównej; domyślna pula serwera, gdy pominięta. |
 | `id` | `int` | brak | Identyfikator witryny; następny wolny, gdy pominięty. |
 | `start` | `bool` | `true` | Uruchamia witrynę razem z usługą. |

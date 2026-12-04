@@ -83,19 +83,32 @@ fn is_construct_frame(line: &str) -> bool {
     line.ends_with('{')
         && matches!(
             first,
-            "steps" | "when" | "each" | "while" | "repeat" | "define" | "otherwise"
+            "steps"
+                | "when"
+                | "each"
+                | "while"
+                | "repeat"
+                | "define"
+                | "otherwise"
+                | "try"
+                | "on_exit"
         )
 }
 
 fn check_stage(catalog: &Catalog, stage: &str, problems: &mut Vec<String>) {
     let words = split_words(stage);
     let mut words = words.as_slice();
+    let mut bound = false;
     if words.len() >= 3 && words[0] == "let" && words[2] == "=" {
         words = &words[3..];
+        bound = true;
     }
     let Some(first) = words.first() else {
         return;
     };
+    if bound && starts_an_expression(first) {
+        return;
+    }
     if first.starts_with('@') || first.starts_with("...") {
         return;
     }
@@ -131,6 +144,15 @@ fn check_stage(catalog: &Catalog, stage: &str, problems: &mut Vec<String>) {
             ));
         }
     }
+}
+
+/// Whether the right side of a `let` is an expression rather than a
+/// pipeline: it starts with a literal, `-`, `not`, `(`, `[` or `{`.
+fn starts_an_expression(word: &str) -> bool {
+    word.starts_with(|ch: char| ch.is_ascii_digit() || "\"-([{".contains(ch))
+        || word.starts_with("r\"")
+        || word.starts_with("r#")
+        || matches!(word, "not" | "true" | "false" | "null")
 }
 
 fn is_parameter_name(text: &str) -> bool {

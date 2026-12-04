@@ -88,6 +88,7 @@ fn collect<R: Read + Send + 'static>(
     })
 }
 
+#[allow(clippy::cognitive_complexity, reason = "the options of spawnSync are read in the order of Node.js")]
 fn spawn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let options = call.arg(scope, 0);
     let file = field(scope, options, "file")?;
