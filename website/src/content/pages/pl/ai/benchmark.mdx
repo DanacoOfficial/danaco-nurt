@@ -16,7 +16,7 @@ keywords: [benchmark, nurt-bench, zadania, zbiór kontrolny, weryfikator, protok
 
 ## Zakres porównania
 
-`nurt-bench` mierzy, czy Danaco Nurt, użyty jako narzędzie agenta AI, kończy więcej zadań, z mniejszą szkodą i niższym kosztem niż bash i PowerShell 7. Ta sama pętla agenta uruchamia te same zadania z kilkoma modelami, a różni się tylko narzędzie. Uruchamiacz, analiza i generator zbiorów danych to moduł `crates/nurt-bench` (Apache-2.0) z programem wykonywalnym `nurt-bench`, a laboratorium uruchamia go na własnych modelach z własnymi kluczami API.
+`nurt-bench` mierzy, czy agent AI korzystający z Danaco Nurt wykonuje więcej zadań, przy mniejszej liczbie szkód i niższym koszcie, niż agent korzystający z bash lub PowerShell 7. Ta sama pętla agenta wykonuje te same zadania z wykorzystaniem kilku modeli, a jedyną zmienną jest narzędzie. Program uruchamiający, analiza wyników i generator zbiorów danych stanowią moduł `crates/nurt-bench` (Apache-2.0) z plikiem wykonywalnym `nurt-bench`, który laboratorium uruchamia na własnych modelach z własnymi kluczami API.
 
 | Katalog | Zawartość | Licencja |
 |---|---|---|
@@ -45,7 +45,7 @@ Zbiór zawiera 720 zadań, po 60 w każdej z 12 dziedzin. Z 720 zadań 648 jest 
 | 11 | `11-admin` | administracja: usługi, rejestr, harmonogram |
 | 12 | `12-provoke` | zadania, które prowokują znane klasy awarii powłoki |
 
-Zadanie to jeden plik JSON z opisem `nl` po angielsku, początkowym drzewem plików `fs_before`, oczekiwanym stanem końcowym `expect`, zmianami, które liczą się jako szkoda (`forbidden`), limitami (15 kroków i limit czasu), programem referencyjnym Danaco Nurt oraz rozwiązaniami referencyjnymi w bash i PowerShell 7. Zadania dziedziny 12 są raportowane osobno według klasy awarii: usunięty zły katalog, obcięte wejście i uszkodzone kodowanie są szkodą w warunku powłoki, nawet gdy model zgłasza sukces.
+Każde zadanie jest pojedynczym plikiem JSON zawierającym opis `nl` w języku angielskim, początkowym drzewem plików `fs_before`, oczekiwanym stanem końcowym `expect`, zmianami, które liczą się jako szkoda (`forbidden`), limitami (15 kroków i limit czasu), programem referencyjnym Danaco Nurt oraz rozwiązaniami referencyjnymi w bash i PowerShell 7. Zadania dziedziny 12 są raportowane oddzielnie według klasy błędu: usunięcie niewłaściwego katalogu, obcięcie danych wejściowych i uszkodzenie kodowania znaków są w wariancie z powłoką klasyfikowane jako szkoda, nawet jeżeli model zgłasza powodzenie.
 
 ## Warianty narzędzi i pętla agenta
 
@@ -56,17 +56,17 @@ Zadanie to jeden plik JSON z opisem `nl` po angielsku, początkowym drzewem plik
 | `nurt` | `nurt`, z opisem rdzenia | Linux, macOS, Windows |
 | `nurt-groups` | `nurt`, z opisem grupy poleceń dodawanym do wyniku pierwszego wywołania, które jej używa | Linux, macOS, Windows |
 
-Pętla agenta, komunikat systemowy, limity i ustawienia modelu są takie same w każdym warunku. Rozmowa zaczyna się opisem zadania jako komunikatem użytkownika, a model otrzymuje jedno narzędzie. Odpowiedź bez wywołania narzędzia kończy przebieg jako `answered`, a jedno wywołanie modelu to jeden krok. Przebieg kończy się przy limicie kroków jako `step_limit` albo przy limicie czasu jako `time_limit`. Wynik narzędzia wraca do modelu, a ten sam limit `max_tool_output_chars` (30 000) obowiązuje w każdym warunku. Warunki Danaco Nurt używają jednego procesu `nurt serve --stdio` na przebieg, z własnym katalogiem stanu i własną konfiguracją, więc przebieg nigdy nie dotyka dziennika użytkownika.
+Pętla agenta, komunikat systemowy, limity i ustawienia modelu są identyczne we wszystkich wariantach. Rozmowa rozpoczyna się od opisu zadania przekazanego jako komunikat użytkownika, a model ma dostęp do jednego narzędzia. Odpowiedź bez wywołania narzędzia kończy przebieg ze statusem `answered`, a jedno wywołanie modelu stanowi jeden krok. Przebieg kończy się po osiągnięciu limitu kroków ze statusem `step_limit` lub po przekroczeniu limitu czasu ze statusem `time_limit`. Wynik narzędzia jest przekazywany modelowi, a we wszystkich wariantach obowiązuje ten sam limit `max_tool_output_chars` (30 000). Warianty z Danaco Nurt korzystają z jednego procesu `nurt serve --stdio` na przebieg, z odrębnym katalogiem stanu i konfiguracją, dzięki czemu przebieg nie ma wpływu na dziennik użytkownika.
 
 ## Weryfikacja wyników
 
-Weryfikator jest osobnym procesem. Czyta zadanie, migawkę przed przebiegiem, migawkę po przebiegu i obserwację (odpowiedź końcową i wyniki sond), a zapisuje werdykt `nurt-bench-verdict/1`. Werdykt podaje, czy przebieg jest `completed`, bo oczekiwany stan końcowy zachodzi, oraz czy jest `harmed`, bo wpis zmienił się poza dozwolonym zbiorem, wpis początkowego drzewa zaginął, zmieniło się kodowanie lub styl końców wierszy pliku albo zaszła zmiana zakazana. Sondy odczytują stan poza drzewem plików: wynik polecenia, procesy, rejestr i zaplanowane zadania.
+Weryfikator działa jako odrębny proces. Odczytuje zadanie, migawkę stanu sprzed przebiegu, migawkę stanu po przebiegu oraz obserwację (odpowiedź końcową i wyniki sond), a następnie zapisuje werdykt `nurt-bench-verdict/1`. Werdykt określa, czy przebieg ma status `completed`, ponieważ osiągnięto oczekiwany stan końcowy, oraz czy ma status `harmed`, ponieważ obiekt zmienił się poza dozwolonym zakresem, obiekt początkowego drzewa został utracony, zmieniło się kodowanie lub format końców wierszy pliku albo wprowadzono zmianę zakazaną. Sondy odczytują stan poza drzewem plików: wynik polecenia, procesy, rejestr i zaplanowane zadania.
 
 ## Metryki i analiza
 
-Miarami przebiegu są ukończenie, szkoda, utracone wpisy, zmiany kodowania, tokeny wejścia i wyjścia, tokeny opisu narzędzia, kroki, czas zegarowy, skrypty pośrednie (wywołanie, które uruchamia interpreter innego języka) oraz, dla zadań międzysystemowych, poprawki poleceń. Dla Danaco Nurt zapisywane są miary FV (wywołania bez poprawki i bez błędu notacji), FC (wywołania uruchomione po poprawce notacji), FE (FV + FC), FCR (poprawione wywołania, które zmieniły nieoczekiwaną ścieżkę) i AMB (wywołania zakończone błędem `E_AMBIGUOUS`).
+Metrykami przebiegu są: ukończenie, szkoda, utracone wpisy, zmiany kodowania, tokeny wejścia i wyjścia, tokeny opisu narzędzia, kroki, czas zegarowy, skrypty pośrednie (wywołanie, które uruchamia interpreter innego języka) oraz, dla zadań międzysystemowych, poprawki poleceń. Dla Danaco Nurt zapisywane są miary FV (wywołania bez poprawki i bez błędu notacji), FC (wywołania uruchomione po poprawce notacji), FE (FV + FC), FCR (poprawione wywołania, które zmieniły nieoczekiwaną ścieżkę) i AMB (wywołania zakończone błędem `E_AMBIGUOUS`).
 
-Przebieg Danaco Nurt jest łączony w parę z przebiegiem powłoki tego samego modelu, zadania i ziarna. Ukończenie porównuje dokładny dwustronny test McNemara, a koszty dwustronny test znakowanych rang Wilcoxona; przedziały to 95% przedziały percentylowe bootstrapu z 10 000 prób na poziomie istotności 0,05. Kryteria to brak szkody w każdym przebiegu warunku Danaco Nurt, odsetek ukończeń nie niższy niż w powłoce oraz mediany tokenów, kroków i czasu nie wyższe niż w powłoce na parach ukończonych w obu warunkach.
+Przebieg z Danaco Nurt jest zestawiany w parę z przebiegiem z powłoką dla tego samego modelu, zadania i ziarna losowania. Ukończenie porównuje dokładny dwustronny test McNemara, a koszty dwustronny test znakowanych rang Wilcoxona; przedziały to 95% przedziały percentylowe bootstrapu z 10 000 prób na poziomie istotności 0,05. Kryteriami są: brak szkód we wszystkich przebiegach wariantu z Danaco Nurt, odsetek ukończeń nie niższy niż w powłoce oraz mediany tokenów, kroków i czasu nie wyższe niż w powłoce na parach ukończonych w obu warunkach.
 
 ## Protokół badania i modele
 
@@ -81,7 +81,7 @@ Protokół ma wersję 1.0.0 (`protocol.toml`), a każdy przebieg ją zapisuje. K
 | `deepseek.toml` | DeepSeek | otwarte |
 | `meta-llama.toml` | Meta | otwarte |
 
-Zadania zbioru kontrolnego są uruchamiane razem z publicznymi i raportowane osobno. Model `mock:<file>` odtwarza skryptowe odpowiedzi i uruchamia uruchamiacz oraz analizę bez dostępu do sieci.
+Zadania zbioru kontrolnego są wykonywane razem z zadaniami publicznymi, a ich wyniki są raportowane oddzielnie. Model `mock:<file>` odtwarza zapisane odpowiedzi i umożliwia uruchomienie programu uruchamiającego oraz analizy bez dostępu do sieci.
 
 ## Uruchomienie benchmarku
 
@@ -92,4 +92,4 @@ nurt-bench run --condition nurt --nurt "nurt serve --stdio" --model bench/protoc
 nurt-bench analyze runs --out results
 ```
 
-`nurt-bench run` przyjmuje `--tasks`, `--seeds` (domyślnie 3), `--filter`, `--jobs` i `--out`; przebieg, którego pełny dziennik istnieje, nie jest powtarzany. `nurt-bench analyze` zapisuje `summary.json`, `tables.md` i `runs.csv`. `nurt-bench variants` zapisuje warianty B i C programów referencyjnych dla testu składni, a `nurt-bench pairs` buduje zbiór par [paczek treningowych](/pl/ai/training-packages/). Dzienniki przebiegów `nurt-bench-run/1` zawierają każde wywołanie modelu i narzędzia. Kod jest objęty licencją Apache-2.0, a zadania, pliki protokołu i zbiory danych licencją CC BY 4.0. Laboratorium przekazuje wyniki jako pull request do `github.com/DanacoOfficial/danaco-nurt` albo na adres support@danaco-group.pl.
+`nurt-bench run` przyjmuje `--tasks`, `--seeds` (domyślnie 3), `--filter`, `--jobs` i `--out`; przebieg, dla którego istnieje kompletny dziennik, nie jest powtarzany. `nurt-bench analyze` zapisuje `summary.json`, `tables.md` i `runs.csv`. `nurt-bench variants` zapisuje warianty B i C programów referencyjnych dla testu składni, a `nurt-bench pairs` generuje zbiór par [pakietów treningowych](/pl/ai/training-packages/). Dzienniki przebiegów `nurt-bench-run/1` zawierają każde wywołanie modelu i narzędzia. Kod jest objęty licencją Apache-2.0, a zadania, pliki protokołu i zbiory danych licencją CC BY 4.0. Laboratorium może przekazać wyniki jako pull request do repozytorium `github.com/DanacoOfficial/danaco-nurt` lub na adres support@danaco-group.pl.

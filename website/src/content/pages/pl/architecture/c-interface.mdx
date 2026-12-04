@@ -32,7 +32,7 @@ Eksportowane funkcje tworzą grupy: wersja i informacje (`nurt_abi_version`, `nu
 ## Reguły ABI
 
 - **Dane.** Napisy są w UTF-8 i zakończone zerem. Wartości złożone to JSON w opublikowanych formatach (`nurt-ast/1`, `nurt-bound/1`, `nurt-request/1`, `nurt-response/1`, `nurt-config/1`, zdarzenia, błędy). Wyniki wracają w `nurt_buf { ptr, len, cap }` zwalnianym przez `nurt_buf_free`. Gdy wywołanie się nie powiedzie, jego bufory wyjściowe pozostają puste.
-- **Dwa rodzaje niepowodzeń.** `nurt_status` zgłasza tylko niepowodzenia samego wywołania. Błąd języka (składnia, powiązanie, asercja, nieaktualny cel) zwraca `NURT_OK` i przychodzi w wyniku JSON jako `error` ze stabilnym kodem `E_*`.
+- **Dwa rodzaje niepowodzeń.** `nurt_status` zgłasza tylko niepowodzenia samego wywołania. Błąd języka (składnia, powiązanie, asercja, nieaktualny cel) zwraca `NURT_OK` i przychodzi w wyniku JSON jako `error` ze stałym kodem `E_*`.
 - **Paniki.** Każda eksportowana funkcja działa wewnątrz granicy paniki; panika jest przechwytywana i zgłaszana jako `NURT_E_INTERNAL`. Biblioteka jest z tego powodu budowana z `panic = "unwind"`.
 - **Wątki.** Każda funkcja jest bezpieczna wątkowo, a w jednym procesie działa obok siebie kilka silników. Zdarzenia wykonania trafiają do `nurt_event_cb` z jednego wątku biblioteki na wykonanie, z rosnącym `seq`, i kończą się zdarzeniem `exec.finished`.
 - **Silnik testowy.** Przy włączonej cesze cargo `stub` silnik jest zastępowany atrapą odpowiadającą z nagranych przypadków; kompilacje wydania mają tę cechę wyłączoną.

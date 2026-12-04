@@ -147,7 +147,7 @@ export const sectionPagesPl: SectionPagesContent = {
           icon: 'database',
           title: 'Pakiety treningowe',
           points: ['pairs: 1457 zweryfikowanych par zadanie–program oraz 629 programów odrzuconych z kodem błędu.', 'chat i tool-calls: zweryfikowane pary w formie rozmów, 1309 treningowych i 148 walidacyjnych.', 'tools: definicja narzędzia w 8 formatach i 2 językach.', 'corpus: 251 dokumentów dokumentacji i specyfikacji.'],
-          action: 'Paczki treningowe',
+          action: 'Pakiety treningowe',
           path: '/ai/training-packages/',
         },
         {

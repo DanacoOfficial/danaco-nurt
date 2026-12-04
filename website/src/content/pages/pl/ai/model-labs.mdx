@@ -16,7 +16,7 @@ keywords: [laboratoria modeli, trenowanie, ocena, definicja narzędzia, kody bł
 
 ## Definicja narzędzia
 
-Laboratorium, które uczy model wywoływać narzędzie albo ocenia, jak model je wywołuje, otrzymuje definicję narzędzia `nurt` od zainstalowanego programu. Polecenie `nurt schema tool` generuje ją w ośmiu formatach i dwóch językach:
+Laboratorium, które trenuje model w zakresie wywoływania narzędzia lub ocenia sposób jego wywoływania, otrzymuje definicję narzędzia `nurt` z zainstalowanego programu. Polecenie `nurt schema tool` generuje ją w ośmiu formatach i dwóch językach:
 
 ```sh
 nurt schema tool --format anthropic --language en
@@ -24,39 +24,39 @@ nurt schema tool --format openai-responses-strict --language pl --groups core,gi
 nurt schema tool --format gemini --groups all
 ```
 
-Formaty to `anthropic`, `openai`, `openai-strict`, `openai-responses`, `openai-responses-strict`, `gemini`, `mcp` i `json-schema`. Opcja `--language` przyjmuje `en` lub `pl`, a `--groups` przyjmuje `core`, `all` albo listę grup poleceń. Wynik jest deterministyczny dla tych samych danych wejściowych, więc definicja, która trafia do zbioru treningowego, jest odtwarzana dokładnie przez tę samą wersję programu. Nazwa narzędzia to `nurt` w każdym formacie, a argumenty są takie same w każdym formacie: dokładnie jedno z pól `program`, `ast`, `cursor` i `accept` oraz opcje wywołania. [Opis definicji narzędzia](/pl/docs/integrators/tool-definition/) wymienia reguły, które dostosowują schemat do każdej platformy.
+Formaty to `anthropic`, `openai`, `openai-strict`, `openai-responses`, `openai-responses-strict`, `gemini`, `mcp` i `json-schema`. Opcja `--language` przyjmuje `en` lub `pl`, a `--groups` przyjmuje `core`, `all` albo listę grup poleceń. Wynik jest deterministyczny dla tych samych danych wejściowych, dzięki czemu definicja umieszczona w zbiorze treningowym jest odtwarzana bez zmian przez tę samą wersję programu. W każdym formacie narzędzie ma nazwę `nurt` i te same argumenty: dokładnie jedno z pól `program`, `ast`, `cursor` i `accept` oraz opcje wywołania. Reguły dostosowania schematu do poszczególnych platform opisuje strona [definicja narzędzia](/pl/docs/integrators/tool-definition/).
 
 ## Opis języka w definicji narzędzia
 
-Opis narzędzia zawiera opis języka: notację programu, potok poleceń przetwarzających rekordy, polecenia grupy rdzenia i reguły poprawek. Model, który otrzymuje definicję, otrzymuje to, czego potrzebuje do napisania programu. Grupa rdzenia jest zawsze obecna, a opis innej grupy poleceń dodaje się opcją `--groups` albo tekstem `describe` dla tej grupy. Opis istnieje po angielsku i po polsku, więc laboratorium trenuje i ocenia model w obu językach instrukcji.
+Opis narzędzia zawiera opis języka: notację programu, potok poleceń przetwarzających rekordy, polecenia podstawowe i reguły automatycznych poprawek. Definicja dostarcza więc modelowi wszystkich informacji niezbędnych do napisania programu. Polecenia podstawowe są zawsze uwzględnione, a opis innej grupy poleceń dodaje opcja `--groups` lub tekst `describe` dla tej grupy. Opis jest dostępny w języku angielskim i polskim, co umożliwia trenowanie i ocenę modelu w obu językach instrukcji.
 
 ## Kody błędów w procesie uczenia
 
-Każdy błąd języka ma stabilny kod z przedrostkiem `E_`, komunikat, etap, położenie w programie (`line`, `column`, `length`) i gotowe zamienniki tekstu programu w `fix`, w uszeregowanej kolejności. `E_UNKNOWN_COMMAND` wymienia do ośmiu najbliższych nazw, `E_UNKNOWN_VALUE` wymienia dopuszczalne wartości, a `E_AMBIGUOUS` wymienia uszeregowanych kandydatów, których kolejne wywołanie przyjmuje po identyfikatorze. Kody są tylko dodawane w obrębie wersji głównej, a znaczenie kodu nigdy się nie zmienia. [Specyfikacja błędów](/pl/docs/specification/errors/) jest ich listą.
+Każdy błąd języka ma stały kod z przedrostkiem `E_`, komunikat, numer kroku, lokalizację w programie (`line`, `column`, `length`) oraz uszeregowane propozycje zastąpienia tekstu programu w polu `fix`. Błąd `E_UNKNOWN_COMMAND` wymienia do ośmiu najbliższych nazw, `E_UNKNOWN_VALUE` wymienia dopuszczalne wartości, a `E_AMBIGUOUS` wymienia uszeregowane propozycje, które kolejne wywołanie przyjmuje według identyfikatora. W ramach wersji głównej kody są wyłącznie dodawane, a znaczenie istniejącego kodu nie ulega zmianie. Pełny wykaz kodów zawiera [specyfikacja błędów](/pl/docs/specification/errors/).
 
-Błąd etapów `parse` i `bind` nie wprowadza żadnych zmian. Opisuje pomyłkę w programie i sposób jej poprawienia, więc para „błędny program, obiekt błędu, poprawiony program” jest przykładem treningowym, a kolejne wywołanie modelu, który czyta `fix`, jest oceną wykorzystania informacji zwrotnej. Plik `rejected.jsonl` paczki `pairs` zawiera programy odrzucone przez silnik, każdy z kodem i komunikatem.
+Błąd zgłoszony w krokach `parse` i `bind` nie wprowadza żadnych zmian. Opisuje pomyłkę w programie i sposób jej usunięcia, dzięki czemu zestaw „błędny program, obiekt błędu, poprawiony program” stanowi przykład treningowy, a kolejne wywołanie modelu wykorzystującego pole `fix` pozwala ocenić wykorzystanie informacji zwrotnej. Plik `rejected.jsonl` pakietu `pairs` zawiera programy odrzucone przez silnik, każdy z kodem błędu i komunikatem.
 
 ## Pakiety treningowe
 
-[Paczki treningowe](/pl/ai/training-packages/) zawierają 1457 przyjętych par „wejście → program Danaco Nurt”, te same pary jako rozmowy czatu i jako rozmowy z wywołaniami narzędzia, definicje narzędzia oraz korpus 251 dokumentów dokumentacji i specyfikacji. Silnik wydania 0.1.2 sprawdził każdy program par względem katalogu poleceń. Paczki są dzielone stałą regułą na część treningową i walidacyjną.
+[Pakiety treningowe](/pl/ai/training-packages/) zawierają 1457 przyjętych par zadanie–program Danaco Nurt, te same pary w postaci rozmów czatu i rozmów z wywołaniami narzędzia, definicje narzędzia oraz korpus 251 dokumentów dokumentacji i specyfikacji. Każdy program został zweryfikowany przez silnik wydania 0.1.2 względem katalogu poleceń. Pakiety są dzielone na część treningową i walidacyjną według stałej reguły.
 
 ## Zbiór kontrolny
 
-Benchmark zawiera 720 zadań, z których 72 należą do zbioru kontrolnego. Plik `holdout.json` wymienia je z identyfikatorem i skrótem treści. Pary w paczkach treningowych powstają z 648 zadań publicznych, więc model trenowany na parach jest oceniany na zbiorze kontrolnym programem `nurt-bench`. Protokół uruchamia zadania zbioru kontrolnego razem z publicznymi i raportuje je osobno; istotna różnica między obiema częściami wskazuje, że zbiór zadań trafił do danych treningowych. [Strona benchmarku](/pl/ai/benchmark/) opisuje warunki, miary i polecenia.
+Benchmark obejmuje 720 zadań, z których 72 należą do zbioru kontrolnego. Plik `holdout.json` wymienia je wraz z identyfikatorem i skrótem treści. Pary w pakietach treningowych są tworzone wyłącznie z 648 zadań publicznych, dzięki czemu model trenowany na parach może być oceniany na zbiorze kontrolnym za pomocą programu `nurt-bench`. Protokół wykonuje zadania zbioru kontrolnego razem z zadaniami publicznymi i raportuje ich wyniki oddzielnie; istotna różnica między wynikami obu części wskazuje na przedostanie się zadań do danych treningowych. Warianty narzędzi, metryki i polecenia opisuje strona [Benchmark zadań](/pl/ai/benchmark/).
 
 ## Licencje
 
-Dane paczek treningowych, zadania i pliki protokołu są objęte licencją CC BY 4.0, a licencja zbioru danych wyraźnie zezwala na użycie do trenowania i oceny modeli uczenia maszynowego. Wiersz atrybucji to „nurt-bench pairs, Danaco Holding Group Sp. z o.o., CC BY 4.0”. Kod, dokumentacja, definicje narzędzia i korpus dokumentacji są objęte licencją Apache-2.0. Karta danych par podaje źródła, walidację i pochodzenie każdego rekordu.
+Dane pakietów treningowych, zadania i pliki protokołu są objęte licencją CC BY 4.0, która wprost dopuszcza wykorzystanie danych do trenowania i oceny modeli uczenia maszynowego. Wiersz atrybucji to „nurt-bench pairs, Danaco Holding Group Sp. z o.o., CC BY 4.0”. Kod, dokumentacja, definicje narzędzia i korpus dokumentacji są objęte licencją Apache-2.0. Karta danych par określa źródła, sposób weryfikacji i pochodzenie każdego rekordu.
 
 ## Wersjonowanie interfejsów
 
-Każdy interfejs ma własny numer wersji, więc laboratorium podaje wersję, na którą celuje model:
+Każdy interfejs ma własny numer wersji, więc laboratorium może określić wersję, z którą zgodny jest model:
 
 | Element | Postać wersji | Reguła |
 |---|---|---|
-| Język | `language MAJOR.MINOR` | w obrębie wersji głównej język tylko rośnie; wycofanie jest oznaczone w `help`, a usunięcie następuje nie wcześniej niż po 24 miesiącach |
-| Drzewo składni | `nurt-ast/MAJOR` | nowa wersja podrzędna tylko dodaje; poprzednia wersja główna jest przyjmowana przez 24 miesiące |
+| Język | `language MAJOR.MINOR` | w ramach wersji głównej język jest wyłącznie rozszerzany; wycofanie funkcji jest oznaczane w `help`, a jej usunięcie następuje nie wcześniej niż po 24 miesiącach |
+| Drzewo składni | `nurt-ast/MAJOR` | nowa wersja podrzędna wprowadza wyłącznie rozszerzenia; poprzednia wersja główna jest obsługiwana przez 24 miesiące |
 | Katalog poleceń | `catalog_version` | nowe polecenia i parametry opcjonalne są dodawane w obrębie wersji głównej |
-| Raport i żądanie | `nurt: "MAJOR.MINOR"` | wersja podrzędna dodaje pola opcjonalne; czytnik ignoruje nieznane pola opcjonalne |
+| Raport i żądanie | `nurt: "MAJOR.MINOR"` | wersja podrzędna dodaje pola opcjonalne; program odczytujący ignoruje nieznane pola opcjonalne |
 
-Manifest paczek treningowych zapisuje wydanie (0.1.2) i rewizję katalogu silnika, który sprawdził programy (`ad74233c7b6b`), a definicja narzędzia niesie wersję katalogu jako `catalog_version` (format `json-schema`) lub `_meta["pl.danaco-group/nurt-catalog"]` (format `mcp`). Strony [wersjonowanie](/pl/docs/guide/versioning/) i [wersje i zgodność](/pl/docs/integrators/versioning/) zawierają reguły, a dziennik zmian zapisuje każdą zmianę między wersjami 0.x.
+Manifest pakietów treningowych zawiera numer wydania (0.1.2) i rewizję katalogu silnika, który zweryfikował programy (`ad74233c7b6b`), a definicja narzędzia zawiera wersję katalogu jako `catalog_version` (format `json-schema`) lub `_meta["pl.danaco-group/nurt-catalog"]` (format `mcp`). Strony [wersjonowanie](/pl/docs/guide/versioning/) i [wersje i zgodność](/pl/docs/integrators/versioning/) zawierają zasady wersjonowania, a rejestr zmian opisuje zmiany między wersjami 0.x.
