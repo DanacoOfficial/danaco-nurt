@@ -84,6 +84,38 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
   '/docs/specification/records/': {
     pl: 'Wartości i rekordy Danaco Nurt: typy wartości, ich postać JSON nurt-value/1 oraz każdy rodzaj rekordu z polami, sprawdzane względem generowanego schematu.',
   },
+  '/docs/specification/cmd/': {
+    en: 'The batch interpreter of Nurt: how it runs .bat and .cmd files and the command lines of the forms cmd /C, cmd /K and cmd /R.',
+    pl: 'Interpreter wsadowy Nurt: jak wykonuje pliki .bat i .cmd oraz wiersze poleceń w postaci cmd /C, cmd /K i cmd /R.',
+  },
+  '/docs/specification/node/': {
+    en: 'How nurt runs JavaScript and TypeScript under the names node, npx and npm, so that Node.js scripts and packages work without Node.js installed.',
+    pl: 'Jak nurt uruchamia JavaScript i TypeScript pod nazwami node, npx i npm, aby skrypty i pakiety Node.js działały bez zainstalowanego Node.js.',
+  },
+  '/docs/specification/node-engine-benchmark/': {
+    en: 'The measurement that chooses the engine of the Node layer: start, compute and install time, test262 conformance and size of QuickJS-NG, Boa and denocore.',
+    pl: 'Pomiar, który wybiera silnik warstwy Node: czas startu, obliczeń i instalacji, zgodność z test262 i rozmiar dla QuickJS-NG, Boa i denocore.',
+  },
+  '/docs/conventions/shell-replacement-measures/': {
+    en: 'The three measures of the goal of release 0.1.6, computed by the program shell-replacement of nurt-bench on the corpus tests/corpus and the built nurt.',
+    pl: 'Trzy miary celu wydania 0.1.6, które program shell-replacement z nurt-bench oblicza na korpusie tests/corpus i na zbudowanym programie nurt.',
+  },
+  '/docs/groups/network/': {
+    en: 'The network group of Danaco Nurt: HTTP requests, HTTP, HTTPS and WebSocket servers, downloads, DNS, response times, network interfaces, TCP and UDP sockets.',
+    pl: 'Grupa network w Danaco Nurt: żądania i serwer HTTP, HTTPS i WebSocket, pobieranie plików, DNS, czasy odpowiedzi, interfejsy sieciowe oraz gniazda TCP i UDP.',
+  },
+  '/docs/guide/node-typescript/': {
+    en: 'The Node host of Danaco Nurt runs TypeScript files the way Node.js 26 does: it removes the type syntax and runs the JavaScript that remains.',
+    pl: 'Host Node programu Danaco Nurt uruchamia pliki TypeScript tak jak Node.js 26: usuwa składnię typów i wykonuje pozostały kod JavaScript.',
+  },
+  '/docs/guides/functions/': {
+    en: 'Functions in Nurt programs: define, results and return, recursion, calls in expressions and in stage arguments, closures and the call of a function by name.',
+    pl: 'Funkcje w programach Nurt: define, wyniki i return, rekurencja, wywołania w wyrażeniach i argumentach etapów, domknięcia i wywołanie funkcji po nazwie.',
+  },
+  '/docs/guides/interactive-shell/': {
+    en: 'The interactive session of Nurt as the daily shell: startup file, aliases, functions, prompt, edit modes, history, fc and completion of program arguments.',
+    pl: 'Sesja interaktywna Nurt jako codzienna powłoka: plik startowy, aliasy, funkcje, znak zachęty, tryby edycji, historia, fc i uzupełnianie argumentów.',
+  },
   '/docs/specification/syntax-tree/': {
     pl: 'Drzewa składni Danaco Nurt: tekst programu staje się drzewem nurt-ast/1, a po powiązaniu z katalogiem drzewem nurt-bound/1; Nurt wykonuje drzewo, nie tekst.',
   },
