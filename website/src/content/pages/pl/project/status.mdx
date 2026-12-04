@@ -4,40 +4,63 @@ description: Aktualna wersja Danaco Nurt, systemy i architektury, na których dz
 section: project
 order: 2
 eyebrow: Projekt
-lead: Danaco Nurt ma wersję 0.1.2, wydaną 28 listopada 2026.
-updated: 2026-11-28
+lead: Danaco Nurt ma wersję 0.1.7, wydaną 4 grudnia 2026.
+updated: 2026-12-04
 related: [project/releases, project/versioning, quality/testing, product/platforms]
-keywords: [stan bieżący, wersja 0.1.2, systemy, architektury, interfejsy, katalog poleceń]
+keywords: [stan bieżący, wersja 0.1.7, systemy, architektury, interfejsy, katalog poleceń]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Wersja 0.1.2
+## Wersja 0.1.7
 
-Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.2 z datą 28 listopada 2026. Front-end języka, silnik, katalog poleceń, dziennik cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
+Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.7 z datą 4 grudnia 2026; wydania 0.1.4 nie było. Front-end języka, silnik, katalog poleceń, dziennik cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
 
-Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
+Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
 
-Wersja 0.1.2 przynosi kreator instalacji dla Windows, wyszukiwanie i zamianę wyrażeniem regularnym działające w czasie proporcjonalnym do liczby dopasowań, kontrolę statyczną przyjmującą każdy poprawny literał oraz dziennik działający na woluminie danych macOS.
+Wersja 0.1.7 przyniosła:
+
+- `cmd` i `cmd.exe`, które uruchamiają pliki wsadowe i wiersze poleceń według reguł `cmd.exe` ([pliki wsadowe](/pl/docs/guide/cmd/));
+- `pwsh` i `powershell`, które uruchamiają skrypty języka PowerShell 7.5 bez PowerShell i bez .NET, z `-WhatIf` jako podglądem i `nurt undo` dla skryptu ([przewodnik PowerShell](/pl/docs/guides/powershell-migration/));
+- `node`, `npm` i `npx`, które uruchamiają programy JavaScript i instalują pakiety rejestru npm bez Node.js ([programy Node.js](/pl/docs/guide/node/), [pakiety](/pl/docs/guide/npm/));
+- `sh`, `bash`, `dash` i `ash`, które wskazują `nurt` jako zastępcę powłoki systemu ([powłoka logowania](/pl/docs/guides/login-shell/));
+- wersję 1.2 drzewa składni z konstrukcjami 0.1.7.
+
+Wersja 0.1.6 poprawiła 0.1.5:
+
+- ścieżki chronione, takie jak korzeń systemu plików, katalogi domowe i katalogi systemowe, są odrzucane przez każde polecenie, które usuwa, przenosi albo kopiuje, także przez dowiązanie oraz przy zatwierdzeniu albo podniesionych uprawnieniach;
+- skutek w argumencie potoku nie omija już zatwierdzenia, a połączenie z adresem lokalnym go wymaga;
+- `==` i `!=` między wartościami różnych typów są błędem;
+- `undo` z `on_conflict: force` cofa tylko zmiany operacji;
+- `help` z `language: pl` odpowiada po polsku.
+
+Wersja 0.1.5 przyniosła:
+
+- trwałe usuwanie [`erase`](/pl/docs/commands/erase/) z potwierdzeniem;
+- polecenie [`session`](/pl/docs/commands/session/) z katalogiem bazowym, znacznikami, wypadkowymi zmianami i podsumowaniem oraz cofnięcie całej sesji albo zadania;
+- [`recipe`](/pl/docs/commands/recipe/), [`project.check`](/pl/docs/commands/project.check/) i [`verify`](/pl/docs/commands/verify/) obejmujące kilka kroków jako jedną transakcję;
+- zatwierdzanie dużych zmian i zmian poza projektem oraz kontrolę wolnego miejsca przed zapisem;
+- pierwszy wiersz z werdyktem `OK`, `ERROR` albo `DECISION` w każdym wyniku.
+
+Wersja 0.1.3 wprowadziła odpowiedzi w częściach, które czyta dalej [`next`](/pl/docs/commands/next/), oraz katalog bazowy sesji interaktywnej.
 
 ## Liczby
 
 <Stats>
   <Fact id="commands" />
   <Fact id="tests" />
-  <Fact id="windowsTests" />
   <Fact id="scenarios" />
 </Stats>
 
-Liczby testów dotyczą wersji 0.1.1; zakres testów opisuje strona [testowanie](/pl/quality/testing/).
+Liczby testów dotyczą wersji 0.1.7; zakres testów opisuje strona [testowanie](/pl/quality/testing/).
 
 ## Systemy i architektury
 
 Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` w Linuksie i macOS, `nurt.exe` w Windows. Plik wykonywalny nie ma zależności uruchomieniowych poza samym systemem.
 
-| System | Architektury | Archiwa wydania 0.1.2 |
+| System | Architektury | Archiwa wydania 0.1.7 |
 |---|---|---|
 | Linux | x86-64, aarch64 | glibc i statyczne musl |
 | Windows | x86-64, aarch64 | MSVC, jako archiwum i jako kreator instalacji |
@@ -49,19 +72,19 @@ W Linuksie plik wykonywalny łączy liblzma statycznie i działa w systemie bez 
 
 | Interfejs | Identyfikator | Wersja |
 |---|---|---|
-| Program | `nurt` | 0.1.2, Semantic Versioning 2.0.0 |
-| Drzewo składni | `nurt-ast/1` | 1.1; dokumenty wersji 1.0 są czytane bez zmian |
+| Program | `nurt` | 0.1.7, Semantic Versioning 2.0.0 |
+| Drzewo składni | `nurt-ast/1` | 1.2; dokumenty wersji 1.1 są czytane bez zmian |
 | Drzewo powiązane | `nurt-bound/1` | 1 |
 | Katalog poleceń | `nurt-catalog/1` | 1 |
 | Raport, żądanie, odpowiedź | `nurt-report/1`, `nurt-request/1`, `nurt-response/1` | 1 |
 | Protokół | `nurt-rpc/1` | 1 |
 | Interfejs C | `libnurt`, `nurt.h`, `libnurt.so.1` | `NURT_ABI_MAJOR` 1, `NURT_ABI_MINOR` 0 |
 
-Program wiersza poleceń ma podpolecenia `exec`, `script`, `check`, `fmt`, `ast`, `schema`, `catalog`, `help`, `history`, `undo`, `redo`, `serve`, `mcp`, `lsp`, `migrate`, `service`, `journal` i `ext`. `nurt mcp` uruchamia serwer Model Context Protocol przez standardowe wejście i wyjście lub przez HTTP, a `nurt lsp` uruchamia serwer języka. Wiązania dla Pythona, Go, Node, Javy i .NET czytają odpowiedzi silnika w kształcie, w jakim je zwraca.
+Program wiersza poleceń ma podpolecenia `exec`, `script`, `test`, `repl`, `check`, `fmt`, `ast`, `schema`, `catalog`, `help`, `history`, `undo`, `redo`, `serve`, `mcp`, `lsp`, `migrate`, `service`, `journal`, `ext`, `doctor` i `version` oraz interpretery `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` i `npx`. `nurt mcp` uruchamia serwer Model Context Protocol przez standardowe wejście i wyjście lub przez HTTP, a `nurt lsp` uruchamia serwer języka. Wiązania dla Pythona, Go, Node, Javy i .NET czytają odpowiedzi silnika w kształcie, w jakim je zwraca.
 
 ## Katalog poleceń
 
-Katalog jest podzielony na 37 poleceń rdzenia i 19 opcjonalnych grup. Każde polecenie ma jedną stronę ze składnią, parametrami, wejściem i wyjściem, skutkiem, opisem, przykładami, błędami i poleceniami powiązanymi. Nazwy, typy, wartości domyślne i wartości wyliczeń polecenia pochodzą z katalogu, a budowa dokumentacji uruchamia każdy przykład z każdej strony polecenia.
+Katalog ma 228 poleceń, zorganizowanych w 37 poleceń rdzenia i 19 opcjonalnych grup. Każde polecenie ma jedną stronę ze składnią, parametrami, wejściem i wyjściem, skutkiem, opisem, przykładami, błędami i poleceniami powiązanymi. Nazwy, typy, wartości domyślne i wartości wyliczeń polecenia pochodzą z katalogu, a budowa dokumentacji uruchamia każdy przykład z każdej strony polecenia.
 
 Pełna lista jest w [opisie poleceń](/pl/docs/commands/) i na stronie [polecenia](/pl/product/commands/). Katalog obejmuje pliki, tekst, archiwa, notatniki, dokumenty strukturalne, analizę kodu źródłowego, procesy, testy i analizę, kontrolę wersji, system, sieć, harmonogramy, usługi i programy oraz administrację zaporą sieciową, siecią, zegarem, kontami, grupami, montowaniami, jądrem, zasilaniem i dyskami. Polecenia rejestru i `windows.cim` działają w Windows; `create` potoku nazwanego lub pliku urządzenia działa w Linuksie i macOS.
 

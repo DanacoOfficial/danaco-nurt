@@ -27,6 +27,7 @@ export const homePl: HomeContent = {
       { icon: 'file-text', title: 'Raport z każdego uruchomienia', text: 'Każde uruchomienie zwraca raport skutków w postaci tekstu, JSON albo Markdown. Schemat raportu jest opublikowany w specyfikacji.', path: '/product/effect-reports/', shell: false, program: 'replace /oldName\\(/ "newName(" in: ["/home/user/app/src"] glob: "**/*.go"' },
       { icon: 'bot', title: 'Stworzony dla agentów AI', text: 'Ten sam silnik działa jako program wiersza poleceń, serwer Model Context Protocol, serwer JSON-RPC, serwer języka i biblioteka C.', path: '/product/ai-agents/', shell: true, program: 'nurt mcp --stdio\nnurt serve --stdio' },
       { icon: 'boxes', title: 'Jeden plik wykonywalny, nic do doinstalowania', text: 'Operacje na plikach, tekście, archiwach, dokumentach, kodzie, kontroli wersji, sieci i systemie są zaimplementowane w programie i nie wywołują zewnętrznych narzędzi.', path: '/product/platforms/', shell: false, program: 'git.status "/home/user/app"\narchive.list "/home/user/dl/data.zip"\nhttp.request "https://example.com/health" |> assert count: 1' },
+      { icon: 'terminal', title: 'Uruchamia skrypty, które już masz', text: 'Ten sam plik wykonywalny uruchamia pliki wsadowe jako cmd, skrypty PowerShell jako pwsh, programy JavaScript jako node i pakiety npm jako npm, bez PowerShell, .NET i Node.js. Zmiany plików wsadowych, skryptów PowerShell i instalacji npm trafiają do dziennika.', path: '/product/features/', shell: true, program: 'pwsh -Command "Remove-Item /tmp/x.txt"\nnurt undo' },
     ],
   },
   statement: {
@@ -40,9 +41,9 @@ export const homePl: HomeContent = {
     lead: 'Program to potok etapów połączonych operatorem potoku. Każdy etap przyjmuje rekordy i zwraca rekordy.',
     programTitle: 'nurt: 20 największych plików Go zmienionych w ciągu ostatniej doby',
     program: 'find "/home/user/project" glob: "**/*.go"\n  |> filter size > 1mb and modified > ago(24h)\n  |> sort size order: desc\n  |> first 20',
-    sessionTitle: 'nurt 0.1.2: zmiana trzech plików i jej cofnięcie',
+    sessionTitle: 'nurt 0.1.7: zmiana trzech plików i jej cofnięcie',
     sessionReplay: 'Odtwórz ponownie',
-    sessionCaption: 'Z sesji nurt 0.1.2: zamiana w trzech plikach i jej cofnięcie.',
+    sessionCaption: 'Z sesji nurt 0.1.7: zamiana w trzech plikach i jej cofnięcie.',
     points: [
       { title: 'Sprawdzenie', text: 'Program jest analizowany i sprawdzany względem katalogu. Błąd w nazwie, parametrze lub typie zatrzymuje program, zanim cokolwiek się zmieni.' },
       { title: 'Uruchomienie', text: 'Etapy wymieniają typowane rekordy. Operacje są zaimplementowane w programie, na wszystkich trzech systemach.' },

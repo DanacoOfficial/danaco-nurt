@@ -5,7 +5,7 @@ section: architecture
 order: 1
 eyebrow: Architektura
 lead: Silnik jest biblioteką Rust. Program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C to punkty wejścia do tego jednego silnika.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [architecture/engine, architecture/crates, architecture/c-interface]
 keywords: [architektura, skrzynki, warstwy, repozytorium, silnik]
 ---
@@ -16,7 +16,7 @@ keywords: [architektura, skrzynki, warstwy, repozytorium, silnik]
 
 ## Kształt systemu
 
-Danaco Nurt to przestrzeń robocza Cargo. Manifest deklaruje wersję 0.1.2, edycję 2024, minimalną wersję Rust 1.98 i licencję Apache-2.0, a każdy katalog w `crates/` jest jej członkiem. Lint przestrzeni roboczej `unsafe_code` ma wartość `deny`. Skrzynka, która wywołuje interfejsy systemu operacyjnego, rezygnuje z tego lintu (`nurt-fs` robi to na początku swojego `lib.rs`), a każdy blok `unsafe` ma komentarz `// SAFETY:`; `nurt-types` na przykład całkowicie zabrania kodu `unsafe`. Linty przestrzeni roboczej wymagają także dokumentacji każdego elementu publicznego, zgłaszają element `pub`, którego `lib.rs` nie udostępnia, i oznaczają `unwrap`, `expect`, `panic`, `dbg!`, `todo!` oraz bezpośrednie drukowanie w kodzie bibliotek.
+Danaco Nurt to przestrzeń robocza Cargo. Manifest deklaruje wersję 0.1.7, edycję 2024, minimalną wersję Rust 1.98 i licencję Apache-2.0, a każdy katalog w `crates/` jest jej członkiem. Lint przestrzeni roboczej `unsafe_code` ma wartość `deny`. Skrzynka, która wywołuje interfejsy systemu operacyjnego, bibliotekę zewnętrzną albo silnik JavaScript, zezwala na nie dla skrzynki, modułu albo funkcji wykonującej wywołanie (`nurt-fs` robi to na początku swojego `lib.rs`); `nurt-types` na przykład całkowicie zabrania kodu `unsafe`. Linty przestrzeni roboczej wymagają także dokumentacji każdego elementu publicznego, zgłaszają element `pub`, którego `lib.rs` nie udostępnia, i oznaczają `unwrap`, `expect`, `panic`, `dbg!`, `todo!` oraz bezpośrednie drukowanie w kodzie bibliotek.
 
 <Stats>
   <Fact id="crates" />
@@ -34,7 +34,8 @@ Tabela wymienia skrzynki każdej warstwy funkcjonalnej. Skrzynka `nurt-contracts
 | Warstwa wejściowa języka | analizator leksykalny, parsery trzech wariantów zapisu, drukarka kanoniczna, korekta zapisu, pomoc, migracja skryptów powłoki | `nurt-syntax`, `nurt-correct`, `nurt-help`, `nurt-migrate` |
 | Katalog, sprawdzanie i planowanie | rejestr poleceń, wiązanie drzew składni z katalogiem, planowanie wykonania | `nurt-catalog`, `nurt-bind`, `nurt-plan` |
 | Moduł wykonawczy | strumieniowy moduł wykonawczy potoków i etapy rekordów | `nurt-exec` |
-| Implementacje poleceń | pliki, tekst, archiwa, notatniki, dokumenty, kod źródłowy, testy i analiza, programy i zadania, kontrola wersji, system, sieć, harmonogramy, zainstalowane programy, rozszerzenia | `nurt-files`, `nurt-text`, `nurt-archive`, `nurt-notebook`, `nurt-doc`, `nurt-code`, `nurt-lspclient`, `nurt-verify`, `nurt-proc`, `nurt-git`, `nurt-git-ops`, `nurt-git-transport`, `nurt-sys`, `nurt-syslog`, `nurt-net`, `nurt-sched`, `nurt-programs`, `nurt-ext` |
+| Implementacje poleceń | pliki, tekst, archiwa, notatniki, dokumenty, kod źródłowy, testy i analiza, programy i zadania, kontrola wersji, system, sieć, harmonogramy, zainstalowane programy, rozszerzenia | `nurt-files`, `nurt-text`, `nurt-archive`, `nurt-notebook`, `nurt-doc`, `nurt-code`, `nurt-lspclient`, `nurt-verify`, `nurt-proc`, `nurt-git`, `nurt-git-ops`, `nurt-git-transport`, `nurt-sys`, `nurt-syslog`, `nurt-net`, `nurt-sched`, `nurt-programs`, `nurt-ext`, `nurt-directory`, `nurt-remote` |
+| Interpretery innych powłok i środowisk | `sh` i `bash`, `cmd`, `pwsh`, `node`, `npm` i `npx` pod własnymi nazwami, wybór interpretera według nazwy programu | `nurt-interp-host`, `nurt-shcompat`, `nurt-cmd`, `nurt-ps`, `nurt-ps-syntax`, `nurt-ps-runtime`, `nurt-ps-bcl`, `nurt-ps-modules`, `nurt-ps-cmdlets`, `nurt-ps-pester`, `nurt-nodehost`, `nurt-node-bindings`, `nurt-node-lib`, `nurt-node-resolve`, `nurt-node-typescript`, `nurt-js`, `nurt-npm` |
 | Dziennik i system plików | dziennik operacji, wolne miejsce dla dziennika, warstwa systemu plików zależna od platformy | `nurt-journal`, `nurt-space`, `nurt-fs` |
 | Raport | model raportu skutków i jego renderery | `nurt-report` |
 | Silnik i usługa | fasada silnika, usługa w tle | `nurt-core`, `nurt-service` |
@@ -43,7 +44,7 @@ Tabela wymienia skrzynki każdej warstwy funkcjonalnej. Skrzynka `nurt-contracts
 | Serwer języka | diagnostyka, uzupełnianie i formatowanie plików `.nurt` | `nurt-langserver` |
 | Interfejs C i wiązania | ABI języka C i dodatek Node.js; pozostałe wiązania są w `bindings/` | `nurt-ffi`, `nurt-node` |
 
-Skrzynki wsparcia i narzędzi to `nurt-testkit`, `nurt-conformance`, `nurt-bench`, `nurt-git-difftest`, `nurt-crashfs`, `nurt-docgen` oraz dwie dołączone skrzynki zewnętrzne, `jaq-json` i `nurt-pdf-extract`. Strona o [skrzynkach](/pl/architecture/crates/) wymienia każdą skrzynkę z jej opisem.
+Skrzynki wsparcia i narzędzi to `nurt-testkit`, `nurt-conformance`, `nurt-bench`, `nurt-git-difftest`, `nurt-crashfs`, `nurt-docgen`, `nurt-js-test262` oraz dwie dołączone skrzynki zewnętrzne, `jaq-json` i `nurt-pdf-extract`. Strona o [skrzynkach](/pl/architecture/crates/) wymienia każdą skrzynkę z jej opisem.
 
 ## Reguły grafu zależności
 

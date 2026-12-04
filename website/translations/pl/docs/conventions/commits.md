@@ -55,7 +55,7 @@ repozytorium:
 
 | Zakres | Zawartość |
 |---|---|
-| `contracts`, `syntax`, `journal`, `git-ops`, … | crate `nurt-<scope>` w `crates/` |
+| `contracts`, `syntax`, `journal`, `git-ops` i nazwa każdej innej skrzynki | crate `nurt-<scope>` w `crates/` |
 | `workspace` | główny manifest, plik blokady, plik zestawu narzędzi |
 | `deps` | aktualizacje zależności |
 | `ci` | przepływy pracy i skrypty ciągłej integracji |

@@ -1,11 +1,11 @@
 ---
 title: Raporty skutków
-description: Co zawiera raport skutków uruchomienia Danaco Nurt, jego postacie tekstowa, JSON i Markdown, gdzie opublikowano schemat, jak czytać pola i jak raport łączy się z dziennikiem.
+description: "Raport skutków uruchomienia Danaco Nurt: postacie tekstowa, JSON i Markdown, opublikowany schemat, znaczenie pól i powiązanie z dziennikiem."
 section: product
 order: 6
 eyebrow: Produkt
 lead: Każde uruchomienie zwraca opis swojego skutku, a nie tylko informację, że coś się wykonało, w formacie czytelnym dla programu.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [product/journal-and-undo, product/language, product/ai-agents, architecture/protocols]
 keywords: [raport, skutek, json, markdown, schemat, uruchomienie, wyjście, kontynuacja]
 ---
@@ -31,11 +31,10 @@ Parametr wywołania `format` wybiera postać renderowanego wyniku.
 | `markdown` | nagłówki, tabele z kreskami pionowymi i bloki kodu dla różnic |
 | `compact` | jeden rekord w wierszu, bez nagłówków |
 
-Tekst, JSON i Markdown to postacie dla czytelników i programów. Tekstowa postać zamiany wygląda następująco; [dokumentacja referencyjna wyjścia raportu](/pl/docs/reference/report-output/) opisuje każdą postać:
+Tekst, JSON i Markdown to postacie dla czytelników i programów. Pierwszym wierszem wyniku tekstowego jest werdykt `OK`, `ERROR` albo `DECISION`, a po nim polecenie, krótki opis skutku, kody ostrzeżeń, numer operacji dla `undo` i następny krok. Tekstowa postać zamiany wygląda następująco; [dokumentacja referencyjna wyjścia raportu](/pl/docs/reference/report-output/) opisuje każdą postać:
 
 ```text
-op 18  replace  ok
-targets 3 files · replacements 7 · lines +7 −7 · 41.2kib → 41.3kib
+OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18 · next: cursor c_5d2e
   /srv/app/src/a.go    3 repl  1.1kib → 1.1kib    1a2b3c4d → 9f8e7d6c
 diff (3 hunks)
   /srv/app/src/a.go:12
@@ -43,7 +42,6 @@ diff (3 hunks)
     + func newName(x int) {
 notable
   ! many_per_file  /srv/app/src/c/d.go  2  many replacements in one file
-next cursor c_5d2e
 ```
 
 Nagłówki i etykiety postaci tekstowej, Markdown i compact są słowami kluczowymi i pozostają angielskie bez względu na wartość parametru `language`.

@@ -1,11 +1,11 @@
 ---
 title: Engineering standards
-description: The code style, commit convention, naming and licence-header rules of the Danaco Nurt repository, and the checks that enforce them automatically in CI and before a pull request.
+description: "Code style, commit convention, naming and licence headers in the Danaco Nurt repository, and the CI checks that enforce them before a pull request."
 section: quality
 order: 8
 eyebrow: Quality
 lead: The rules for code, commits and files in the repository, and the checks that apply them.
-updated: 2026-11-28
+updated: 2026-12-04
 related: [quality/supply-chain, project/contributing, quality/testing]
 keywords: [clippy, rustfmt, conventional commits, DCO, hygiene, headers, CI, review]
 ---
@@ -58,7 +58,7 @@ The licence of the product is stated only in `LICENSE` (Apache-2.0). Source file
 | `style` | `promotional-word`, `hedging`, `reader-address`, `boilerplate` (headings and introductions), `tool-mention`, `emoji`, `allow-attribute` (lint suppressions without a reason), `history-comment`, `placeholder-macro` |
 | `headers` | `producer-header` (missing header), `spdx-line` (per-file licence identifier lines), `tool-mark` |
 
-The hygiene check found 0 matches in 10,566 files (version 0.1.1, 27 November 2026).
+The checks `content`, `style` and `headers` of version 0.1.7 passed (4 December 2026).
 
 ## Review and CI workflows
 
@@ -75,8 +75,8 @@ bash tools/ci/repo-hygiene.sh
 bash tools/ci/check-commits.sh origin/main..HEAD
 ```
 
-The workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/.github/workflows/ci.yml) has the jobs Format, Clippy, Test (three operating systems), Coverage, Documentation, Dependency policy and a check of four more targets, and a daily scheduled run. Coverage is measured with `cargo-llvm-cov`: at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` and `nurt-ffi`. The scheduled run sets `NURT_PROPTEST_FULL=1` for property tests (100,000 cases for most properties). The workflows `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` and `release` cover the bindings, integrations, benchmarks and packages.
+The workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/ci.yml) has the jobs Format, Clippy, Test (three operating systems), Coverage, Documentation, Dependency policy and a check of four more targets, and a daily scheduled run. Coverage is measured with `cargo-llvm-cov`: at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` and `nurt-ffi`. The scheduled run sets `NURT_PROPTEST_FULL=1` for property tests (100,000 cases for most properties). The workflows `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` and `release` cover the bindings, integrations, benchmarks and packages.
 
-Review: a maintainer reviews every pull request; commits are merged as they are, so each one must pass the commit and sign-off rules ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/release-0.1.2/CONTRIBUTING.md)). A pull request stays on one change, and user-visible changes are recorded in the `Unreleased` section of the changelog.
+Review: a maintainer reviews every pull request; commits are merged as they are, so each one must pass the commit and sign-off rules ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CONTRIBUTING.md)). A pull request stays on one change, and user-visible changes are recorded in the `Unreleased` section of the changelog.
 
 See [supply chain and releases](/quality/supply-chain/) for dependency and signing rules, and [contributing](/project/contributing/) for the process.

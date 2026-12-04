@@ -9,6 +9,12 @@
 export const en = {
   skipToContent: 'Skip to the content',
   siteDescription: 'Command shell and language where every change can be undone',
+  seo: {
+    homeTitle: 'The shell where every change can be undone',
+    commandTitle: '{name} command',
+    commandDescription: 'The {name} command of Danaco Nurt. {summary} Synopsis, parameters, effect, examples and errors.',
+    docsSupplement: 'From the {section} section of the Danaco Nurt documentation.',
+  },
   nav: {
     label: 'Main navigation',
     product: 'Product',
@@ -102,7 +108,7 @@ export const en = {
     },
     ai: {
       title: 'AI',
-      lead: 'What model makers and builders of agent engines get from Danaco Nurt: one tool with a published definition, checked programs, structured reports, an undo journal, training data and a benchmark of tasks.',
+      lead: 'What model makers and builders of agent engines get from Danaco Nurt: one tool with a published definition, checked programs, reports, undo and a benchmark.',
     },
     quality: {
       title: 'Quality',
@@ -118,16 +124,16 @@ export const en = {
     },
     project: {
       title: 'Project',
-      lead: 'Releases, status, versioning, contribution, license and contact.',
+      lead: 'Releases, status, versioning, contribution, license and contact of Danaco Nurt, the command shell where every change can be undone.',
     },
     legal: {
       title: 'Legal',
-      lead: 'The privacy rules and the accessibility statement of this site.',
+      lead: 'The privacy rules and the accessibility statement of the Danaco Nurt website: what the site stores and sends, and how it serves every reader.',
     },
   },
   docs: {
     title: 'Documentation',
-    lead: 'The documentation of Danaco Nurt is published from the repository: the guide, the command pages, the cookbook, the cheat sheets, the reference and the specification.',
+    lead: 'The Danaco Nurt documentation, published from the repository: the guide, the command pages, the cookbook, the cheat sheets, the reference and the specification.',
     sidebarLabel: 'Documentation sections',
     sectionsLabel: 'Sections of the documentation',
     englishOnlyTitle: 'Documentation in English',
@@ -175,12 +181,12 @@ export const en = {
       cookbook: 'Ready programs for common tasks, grouped by what they work on.',
       commands: 'The reference page of every command of the catalog.',
       groups: 'The optional groups of commands: administration, Git, network, packages, programs, scheduling and system.',
-      cheatsheets: 'The habits of bash and PowerShell and their forms in Nurt.',
+      cheatsheets: 'The habits of bash and PowerShell and their forms in Nurt: side-by-side tables for readers who already work in one of these shells and move to Nurt.',
       reference: 'The C interface, extensions, the format of report output and the protocol of the serve command.',
       integrators: 'For authors of tools and platforms that call Nurt: tool definitions, tool calls, policy, events and versioning.',
-      architectureDocs: 'The graph of the crates and the C interface.',
-      cli: 'The nurt program, its service mode and its exit codes.',
-      providers: 'The registry of providers.',
+      architectureDocs: 'Notes on the structure of the engine: the graph of the crates of the workspace and the C interface through which the bindings and the extensions reach it.',
+      cli: 'The nurt executable on the command line: running programs, the interactive session, the protocol servers, the background service and the exit codes.',
+      providers: 'Path providers, such as registry:, which shows the Windows registry as a tree of paths that list, find, read, write and the other file commands accept.',
       conventions: 'Code style, commits, licensing and naming in the repository.',
       specification: 'The language, the syntax tree, the catalog, the records, the stages, the report, the journal, errors and configuration.',
     },
