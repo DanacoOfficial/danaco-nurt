@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The tool `nurt-js-test262` runs the conformance suite test262 on the
+  JavaScript engine of Nurt: the directories `language`, `built-ins`,
+  `annexB` and `harness`, strict, sloppy and module forms, negative and
+  asynchronous tests, `$262` and a time limit per test, in parallel, with
+  the baseline file `tests/js/test262-baseline.toml` that guards the count
+  of passed tests.
 - The `node` personality has the binding `http_parser`, an incremental
   HTTP/1.1 parser for requests and responses with `Content-Length`,
   chunked and read-to-end bodies, keep-alive and upgrades, so the modules
