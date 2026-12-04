@@ -258,7 +258,7 @@ mod imp {
         let mut spec: libc::timespec = unsafe { std::mem::zeroed() };
         let whole = seconds.floor();
         let nanos = ((seconds - whole) * 1e9).round().clamp(0.0, 999_999_999.0);
-        spec.tv_sec = whole as libc::time_t;
+        spec.tv_sec = whole as _;
         spec.tv_nsec = nanos as _;
         spec
     }
