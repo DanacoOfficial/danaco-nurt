@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents analyze.tools. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # analyze.tools
@@ -29,8 +29,12 @@ Lists one `analyze_tool` record for every analyzer and formatter that the
 project configuration selects: TypeScript (`tsc`, ESLint, Biome, Prettier),
 Python (Ruff, mypy), Go (`go vet`, `gofmt`) and Rust (Clippy, `rustfmt`).
 Detection uses configuration files and the extensions of the files in scope.
-A program installed in `node_modules/.bin` is preferred to the program on the
-search path. Versions are read with `--version`, in parallel.
+A program installed in `node_modules/.bin` (or in `.venv/bin` or `venv/bin` of
+a Python project) is preferred to the program on the search path. The search
+path is the `PATH` of the process, followed by `$GOBIN`, `$GOROOT/bin`, the
+`bin` directory of each entry of `$GOPATH`, `$CARGO_HOME/bin`, and `go/bin`,
+`.cargo/bin` and `.local/bin` in the home directory. Versions are read with
+`--version`, in parallel.
 
 ## Parameters
 

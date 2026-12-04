@@ -6,7 +6,7 @@
 // Responsibility:   Construction of the language errors raised by this crate.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of the language errors raised by this crate.
@@ -24,6 +24,26 @@ pub(crate) fn type_error(context: &str, expected: &[&str], found: &Value) -> Err
         ErrorCode::Type,
         format!(
             "{context} expects {}, found {}",
+            type_list(expected),
+            found.type_name()
+        ),
+    )
+    .with_expected(json!(expected))
+    .with_actual(json!(found.type_name()))
+}
+
+/// `E_TYPE` as [`type_error`], with `hint` appended to the message to show
+/// how to write the operand that has the accepted type.
+pub(crate) fn type_error_with_hint(
+    context: &str,
+    expected: &[&str],
+    found: &Value,
+    hint: &str,
+) -> Error {
+    Error::new(
+        ErrorCode::Type,
+        format!(
+            "{context} expects {}, found {}; {hint}",
             type_list(expected),
             found.type_name()
         ),

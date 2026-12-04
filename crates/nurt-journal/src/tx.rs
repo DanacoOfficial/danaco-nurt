@@ -6,7 +6,7 @@
 // Responsibility:   Mutation transaction implementation.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutation transaction implementation.
@@ -107,6 +107,13 @@ const INLINE_MIN_TARGETS: usize = 64;
 
 /// Largest previous content kept in the manifest.
 const INLINE_MAX_BYTES: u64 = 4096;
+
+/// Largest file whose content after a change is kept in the manifest for the
+/// merge of `undo` with `on_conflict: force`.
+const AFTER_CONTENT_LIMIT: u64 = 64 * 1024;
+
+/// Largest total of the content after the change kept for one operation.
+const AFTER_CONTENT_BUDGET: u64 = 256 * 1024;
 
 /// Write permission bit of the account of a file; a file without it cannot be
 /// reopened for writing to flush it.
@@ -584,6 +591,7 @@ fn after_record(
             mode: Some(meta.mode),
             hash,
             modified_ns: Some(meta.modified_ns),
+            content: None,
         }),
         Err(error) if error.kind == FsErrorKind::NotFound => Ok(AfterRecord::default()),
         Err(error) => Err(error),
@@ -2134,7 +2142,10 @@ impl Tx<'_> {
         let index = self.targets[position].index();
         let after = match self.targets[position].path.clone() {
             Some(path) => {
-                after_record(self.ctx, &path, hash).map_err(|error| target_error(index, error))?
+                let mut after = after_record(self.ctx, &path, hash)
+                    .map_err(|error| target_error(index, error))?;
+                after.content = self.kept_content(position, &path, &after);
+                after
             }
             None => AfterRecord {
                 exists: true,
@@ -2147,6 +2158,38 @@ impl Tx<'_> {
             index,
             after: state,
         })
+    }
+
+    /// Content of the file after a change of its content, kept in the manifest
+    /// as the common ancestor of the merge that `undo` makes when the file
+    /// changed later. Only small text files are kept, within a budget per
+    /// operation; `None` for every other target.
+    fn kept_content(
+        &self,
+        position: usize,
+        path: &AbsPath,
+        after: &AfterRecord,
+    ) -> Option<Vec<u8>> {
+        if !matches!(
+            self.targets[position].spec.action,
+            TargetAction::Modify | TargetAction::Append | TargetAction::Truncate
+        ) || after.kind != Some(FileKind::File)
+        {
+            return None;
+        }
+        let size = after.size.filter(|size| *size <= AFTER_CONTENT_LIMIT)?;
+        let kept: u64 = self
+            .targets
+            .iter()
+            .filter_map(|target| target.record.after.as_ref()?.content.as_ref())
+            .map(|content| u64::try_from(content.len()).unwrap_or(u64::MAX))
+            .sum();
+        if kept.saturating_add(size) > AFTER_CONTENT_BUDGET {
+            return None;
+        }
+        let bytes = manifest::read_bytes(self.ctx.fs.as_ref(), path).ok()?;
+        let unchanged = Some(ContentHash(Sha256::digest(&bytes).into())) == after.hash;
+        (unchanged && !bytes.contains(&0) && std::str::from_utf8(&bytes).is_ok()).then_some(bytes)
     }
 
     fn provider(&mut self, position: usize, change: ProviderChange) -> Result<Applied> {

@@ -6,7 +6,7 @@
 // Responsibility:   `rename`: renames entries within their directory.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `rename`: renames entries within their directory.
@@ -53,6 +53,7 @@ use super::conflict::{
 };
 use crate::common::params::{self, OnMissing};
 use crate::common::path::PATH_FIELD;
+use crate::common::protect;
 use crate::walk::{KindFilter, WalkItem, WalkOptions, Walker};
 
 const COMMAND: &str = "rename";
@@ -361,6 +362,7 @@ impl EffectStage for Rename {
             if index % CHECKPOINT_INTERVAL == 0 {
                 ctx.checkpoint()?;
             }
+            protect::check(ctx, &source.path)?;
             let meta = source.require(fs)?;
             let name = source
                 .path
@@ -711,6 +713,17 @@ mod tests {
         assert_eq!(run.summary("renamed"), Some(1));
         assert_journaled(&test);
         assert!(Rename.descriptor().input.accepts(RecordKind::Entry));
+    }
+
+    #[test]
+    fn a_protected_directory_is_not_renamed() {
+        let test = TestContext::new();
+        dir(&test, "/etc");
+        let error = run(&Rename, &test, &named(&abs("/etc"), "etc2"), None).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert_eq!(error.problem.as_deref(), Some("system_path"));
+        assert!(test.fs().exists(&abs("/etc")));
+        assert_untouched(&test);
     }
 
     #[test]

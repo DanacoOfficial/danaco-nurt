@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents archive.list. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # archive.list
@@ -37,7 +37,8 @@ the modification time, the permissions in octal, the target of a link, the
 compression method, whether the content is encrypted, the CRC-32 checksum
 when the format records it, and the format of the archive. Paths and names
 are in NFC; a name stored with bytes that are not valid UTF-8 is shown with
-U+FFFD in their place.
+U+FFFD in their place. The text view writes the path of every member in full,
+as the archive stores it, also when all members lie under one directory.
 
 `glob` selects members by path. A pattern without `/` is matched against the
 last component of the member path, a pattern with `/` against the whole

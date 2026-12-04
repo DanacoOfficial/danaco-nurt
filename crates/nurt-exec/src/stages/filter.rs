@@ -6,13 +6,14 @@
 // Responsibility:   The stages `filter` and `select`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages `filter` and `select`.
 
+use nurt_contracts::ast::BinOp;
 use nurt_contracts::bound::BoundExpr;
-use nurt_contracts::error::Result;
+use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::stage::{
     ArgValue, BoundArgs, CheckCtx, ExecCtx, InputKinds, ReadStage, StageDescriptor, StageImpl,
     StageInput, StageOutput, StaticInfo,
@@ -153,12 +154,53 @@ fn columns_of_expr(args: &BoundArgs, expr: &BoundExpr, columns: &mut Vec<Column>
             }));
         }
         other => {
-            let path = field_path(other)
-                .ok_or_else(|| type_error(args, FIELDS, COLUMN_TYPES, "expression"))?;
+            let path = field_path(other).ok_or_else(|| {
+                let error = type_error(args, FIELDS, COLUMN_TYPES, "expression");
+                match hyphenated_path(other) {
+                    Some(path) => error.with_fix(format!("select {}", quoted_path(&path))),
+                    None => error,
+                }
+            })?;
             columns.push(Column::keep(path));
         }
     }
     Ok(())
+}
+
+/// The path that a subtraction of fields reads as when the field name has a
+/// hyphen: `headers.content-type` is read as `headers.content - type`.
+fn hyphenated_path(expr: &BoundExpr) -> Option<Vec<String>> {
+    let BoundExpr::Bin { op, l, r } = expr else {
+        return None;
+    };
+    if *op != BinOp::Sub {
+        return None;
+    }
+    let mut path = field_path(l).or_else(|| hyphenated_path(l))?;
+    let tail = field_path(r)?;
+    let [name] = tail.as_slice() else {
+        return None;
+    };
+    let last = path.pop()?;
+    path.push(format!("{last}-{name}"));
+    Some(path)
+}
+
+/// A field path written so that each segment that is not a plain name is quoted.
+fn quoted_path(path: &[String]) -> String {
+    path.iter()
+        .map(|segment| {
+            if segment
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            {
+                segment.clone()
+            } else {
+                format!("{segment:?}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 fn columns_of_value(args: &BoundArgs, value: &Value, columns: &mut Vec<Column>) -> Result<()> {
@@ -185,11 +227,16 @@ fn columns_of_value(args: &BoundArgs, value: &Value, columns: &mut Vec<Column>) 
     Ok(())
 }
 
+/// Builds the output record of `select`. A named field that an earlier record
+/// of the same kind had and this one lacks (a value that could not be read) is
+/// `null` instead of an error or a missing column. A record of another kind
+/// that lacks the field is a different shape and fails with `E_UNKNOWN_FIELD`.
 fn project(
     columns: &[Column],
     kind: Option<RecordKind>,
     record: &Record,
     ctx: &ExecCtx,
+    seen: &mut [Option<RecordKind>],
 ) -> Result<Record> {
     let kind = kind.unwrap_or_else(|| {
         if columns.iter().all(|column| column.keeps_own_field(record)) {
@@ -199,9 +246,21 @@ fn project(
         }
     });
     let mut output = Record::new(kind);
-    for column in columns {
-        let (name, value) = column.value(record, ctx)?;
-        output.set(name, value);
+    for (index, column) in columns.iter().enumerate() {
+        match column.value(record, ctx) {
+            Ok((name, value)) => {
+                seen[index] = Some(record.kind);
+                output.set(name, value);
+            }
+            Err(error)
+                if error.code == ErrorCode::UnknownField && seen[index] == Some(record.kind) =>
+            {
+                if let Column::Keep { name, .. } = column {
+                    output.set(name, Value::Null);
+                }
+            }
+            Err(error) => return Err(error),
+        }
     }
     Ok(output)
 }
@@ -244,11 +303,10 @@ impl ReadStage for Select {
         let columns = columns(args)?;
         let kind = (!columns.iter().all(Column::keeps_field)).then_some(RecordKind::Map);
         let parts = Parts::of(input, ctx)?;
-        let records = fused(
-            parts
-                .records
-                .map(move |item| item.and_then(|record| project(&columns, kind, &record, ctx))),
-        );
+        let mut seen = vec![None; columns.len()];
+        let records = fused(parts.records.map(move |item| {
+            item.and_then(|record| project(&columns, kind, &record, ctx, &mut seen))
+        }));
         let description = Description {
             header: parts.header,
             ..Description::default()

@@ -22,9 +22,12 @@ Wyświetla jeden rekord `analyze_tool` dla każdego analizatora i formatera
 wybranego przez konfigurację projektu: TypeScript (`tsc`, ESLint, Biome,
 Prettier), Python (Ruff, mypy), Go (`go vet`, `gofmt`) i Rust (Clippy,
 `rustfmt`). Wykrywanie korzysta z plików konfiguracyjnych i rozszerzeń plików
-w zakresie. Program zainstalowany w `node_modules/.bin` jest preferowany
-względem programu ze ścieżki wyszukiwania. Wersje są odczytywane za pomocą
-`--version`, równolegle.
+w zakresie. Program zainstalowany w `node_modules/.bin` (albo w `.venv/bin` lub
+`venv/bin` projektu Python) jest preferowany względem programu ze ścieżki
+wyszukiwania. Ścieżką wyszukiwania jest `PATH` procesu, a po nim `$GOBIN`,
+`$GOROOT/bin`, katalog `bin` każdego wpisu `$GOPATH`, `$CARGO_HOME/bin` oraz
+`go/bin`, `.cargo/bin` i `.local/bin` w katalogu domowym. Wersje są odczytywane
+za pomocą `--version`, równolegle.
 
 ## Parametry {#parameters}
 

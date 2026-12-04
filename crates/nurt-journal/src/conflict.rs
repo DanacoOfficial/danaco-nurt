@@ -6,7 +6,7 @@
 // Responsibility:   Undo check: comparison of the current state of items with the journal.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo check: comparison of the current state of items with the journal.
@@ -77,6 +77,117 @@ pub(crate) trait TargetProbe {
         op: OpId,
         indexes: &[TargetIndex],
     ) -> Result<HashMap<TargetIndex, ContentHash>>;
+
+    /// Contents that the merge of an undo needs for the item `target` of
+    /// entry `op`. Without a store of contents there is nothing to merge.
+    fn merge_source(&self, _op: OpId, _target: &TargetOutcome) -> Result<MergeSource> {
+        Ok(MergeSource::NotApplicable)
+    }
+}
+
+/// Contents of a file for the merge that undoes the changes of one operation
+/// inside the current content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum MergeSource {
+    /// The item is no change of the content of a file that exists now, so
+    /// there is nothing to merge.
+    NotApplicable,
+    /// The content after the operation was not kept (large or binary content,
+    /// or an entry written before the journal kept it).
+    NotKept,
+    /// The content before and after the operation and the content now.
+    Texts {
+        /// Content before the operation.
+        before: Vec<u8>,
+        /// Content after the operation, the common ancestor.
+        after: Vec<u8>,
+        /// Content now.
+        current: Vec<u8>,
+    },
+}
+
+/// Largest file that the merge reads, in bytes.
+const MERGE_READ_LIMIT: u64 = 8 * 1024 * 1024;
+
+/// Why the merge of `on_conflict: force` cannot undo an item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Refusal {
+    /// Later changes touch the changes of the operation: the lines of the
+    /// current content, first and last, counted from 1.
+    Overlap(Vec<(usize, usize)>),
+    /// The content is binary, not UTF-8 or too large.
+    NotText,
+    /// The journal kept no content after the operation.
+    NotKept,
+    /// Several operations of the selection changed the file.
+    SeveralOperations,
+}
+
+/// Item that the merge of `on_conflict: force` cannot undo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Refused {
+    /// Entry whose item cannot be merged.
+    pub(crate) op: OpId,
+    /// Item.
+    pub(crate) path: TargetPath,
+    /// Reason.
+    pub(crate) reason: Refusal,
+}
+
+/// Lines as shown to the language: `4` or `4-6`.
+pub(crate) fn lines_text(lines: &[(usize, usize)]) -> String {
+    let parts: Vec<String> = lines
+        .iter()
+        .map(|&(first, last)| {
+            if first == last {
+                first.to_string()
+            } else {
+                format!("{first}-{last}")
+            }
+        })
+        .collect();
+    parts.join(", ")
+}
+
+/// `E_JOURNAL_CONFLICT` for items that the merge of `on_conflict: force`
+/// cannot undo, with the lines that overlap; nothing changed.
+pub(crate) fn merge_refused_error(refused: &[Refused], fixes: &[String]) -> Error {
+    let overlapping = refused
+        .iter()
+        .any(|found| matches!(found.reason, Refusal::Overlap(_)));
+    let message = format!(
+        "{} changed after the operation where the operation also changed it, or cannot be merged; nothing changed, \
+         on_conflict: restore restores the whole file and removes the later changes",
+        count_phrase(refused.len(), "item")
+    );
+    let listed: Vec<serde_json::Value> = refused
+        .iter()
+        .map(|found| {
+            let (reason, lines) = match &found.reason {
+                Refusal::Overlap(lines) => ("overlap", lines_text(lines)),
+                Refusal::NotText => ("not_text", String::new()),
+                Refusal::NotKept => ("content_not_kept", String::new()),
+                Refusal::SeveralOperations => ("several_operations", String::new()),
+            };
+            serde_json::json!({
+                "op": found.op.0,
+                "path": display_path(&found.path),
+                "reason": reason,
+                "lines": lines,
+            })
+        })
+        .collect();
+    let mut error = Error::new(ErrorCode::JournalConflict, message)
+        .with_problem(if overlapping {
+            "overlap"
+        } else {
+            "not_mergeable"
+        })
+        .with_detail("overlaps", serde_json::Value::from(listed));
+    for fix in fixes {
+        error = error.with_fix(fix.replace("on_conflict: force", "on_conflict: restore"));
+    }
+    error
 }
 
 /// Hashes of preserved content by entry and target index.
@@ -446,6 +557,61 @@ impl TargetProbe for JournalCtx {
         }
         Ok(hashes)
     }
+
+    fn merge_source(&self, op: OpId, target: &TargetOutcome) -> Result<MergeSource> {
+        let TargetPath::Fs(path) = &target.path else {
+            return Ok(MergeSource::NotApplicable);
+        };
+        let changes_content = matches!(
+            target.action,
+            TargetAction::Modify | TargetAction::Append | TargetAction::Truncate
+        );
+        if !changes_content || !target.before.exists {
+            return Ok(MergeSource::NotApplicable);
+        }
+        let size = match self.fs.metadata(path, Follow::NoFollow) {
+            Ok(meta) if meta.kind == FileKind::File => meta.size,
+            Ok(_) => return Ok(MergeSource::NotApplicable),
+            Err(error) if error.kind == FsErrorKind::NotFound => {
+                return Ok(MergeSource::NotApplicable);
+            }
+            Err(error) => return Err(error.into()),
+        };
+        let (parts, _) = history::stored_parts(self, op)?;
+        let records = history::record_index(&parts);
+        let Some((entry, record)) = records.get(&target.index).copied() else {
+            return Ok(MergeSource::NotApplicable);
+        };
+        let Some(after) = record
+            .after
+            .as_ref()
+            .and_then(|after| after.content.clone())
+        else {
+            return Ok(MergeSource::NotKept);
+        };
+        if size > MERGE_READ_LIMIT {
+            return Ok(MergeSource::NotKept);
+        }
+        let before = if let Some(inline) = &record.before.inline {
+            inline.clone()
+        } else if record.before.store == PreserveMode::Append {
+            let kept = usize::try_from(record.before.size.unwrap_or(0)).unwrap_or(usize::MAX);
+            match after.get(..kept) {
+                Some(prefix) => prefix.to_vec(),
+                None => return Ok(MergeSource::NotKept),
+            }
+        } else if let Some(name) = record.before.blob.as_deref() {
+            crate::manifest::read_bytes(self.fs.as_ref(), &entry.resolve(name)?)?
+        } else {
+            return Ok(MergeSource::NotKept);
+        };
+        let current = crate::manifest::read_bytes(self.fs.as_ref(), path)?;
+        Ok(MergeSource::Texts {
+            before,
+            after,
+            current,
+        })
+    }
 }
 
 /// `E_JOURNAL_NOOP` for an entry that cannot be undone or redone in its
@@ -606,7 +772,7 @@ fn state_value(state: EntryState) -> Value {
     }
 }
 
-fn count_phrase(count: usize, noun: &str) -> String {
+pub(crate) fn count_phrase(count: usize, noun: &str) -> String {
     if count == 1 {
         format!("1 {noun}")
     } else {

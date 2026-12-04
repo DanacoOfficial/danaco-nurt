@@ -6,7 +6,7 @@
 // Responsibility:   `patch`: application of a unified or git diff to the files under a root directory, in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `patch`: application of a unified or git diff to the files under a root
@@ -62,7 +62,7 @@ use serde_json::json;
 
 use super::diff::{hunk_record, join_relative};
 use crate::commands::validate::{Validate, check_change, validate_param};
-use crate::common::etag::{Observed, check_if_match, observe};
+use crate::common::etag::{Observed, check_expectation, observe};
 use crate::common::mutation::{apply_changes, planned_change};
 use crate::common::notable::{at_path, preserved_text};
 use crate::common::params::{EncodingParam, IfMatch, if_match_param};
@@ -292,12 +292,12 @@ impl Settings {
             .as_ref()
             .and_then(|tags| tags.expected(&original.path));
         match &original.file {
-            Some(file) => check_if_match(
+            Some(file) => check_expectation(
                 &original.path,
                 &Observed::Present(file.meta.clone(), Some(file.hash)),
                 expected,
             ),
-            None => check_if_match(&original.path, &original.observed, expected),
+            None => check_expectation(&original.path, &original.observed, expected),
         }
     }
 }

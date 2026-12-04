@@ -6,7 +6,7 @@
 // Responsibility:   Stage implementation interface, record streams and execution context.
 // Dependencies:     indexmap, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage implementation interface, record streams and execution context.
@@ -1779,6 +1779,7 @@ pub struct ExecCtx {
     frame: StageFrame,
     notes: Arc<Mutex<Vec<NotableEntry>>>,
     end: Arc<AtomicBool>,
+    foreground: bool,
 }
 
 impl ExecCtx {
@@ -1812,6 +1813,37 @@ impl ExecCtx {
             frame,
             ..self.clone()
         }
+    }
+
+    /// The same context for a stage that other stages of the program depend
+    /// on, such as a stage inside `steps` or one followed by a stage that
+    /// reads its result. A program started by such a stage is waited for until
+    /// it ends or the time limit passes; it does not move to the background
+    /// after the default `wait`.
+    #[must_use]
+    pub fn with_foreground(&self, foreground: bool) -> Self {
+        Self {
+            foreground,
+            ..self.clone()
+        }
+    }
+
+    /// The same context without a journal store, for a program whose changes
+    /// the caller records in a transaction of its own: the program keeps no
+    /// journal entry of its own.
+    #[must_use]
+    pub fn without_journal(&self) -> Self {
+        Self {
+            journal: None,
+            ..self.clone()
+        }
+    }
+
+    /// Returns `true` when the running stage must be waited for until it ends,
+    /// see [`with_foreground`](ExecCtx::with_foreground).
+    #[must_use]
+    pub fn foreground(&self) -> bool {
+        self.foreground
     }
 
     /// The same context with another cancellation token, for work that must
@@ -2244,6 +2276,7 @@ impl ExecCtxBuilder {
             frame: self.frame,
             notes: Arc::new(Mutex::new(Vec::new())),
             end: Arc::new(AtomicBool::new(false)),
+            foreground: false,
         }
     }
 }

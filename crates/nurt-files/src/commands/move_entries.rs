@@ -6,7 +6,7 @@
 // Responsibility:   `move`: moves files, links and directory trees.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `move`: moves files, links and directory trees.
@@ -32,11 +32,13 @@ use serde_json::Value as Json;
 use super::conflict::{
     Destination, Occupant, OnConflict, Placer, Source, Step, TO, destination,
     directory_exists_error, effect_output, exists_error, into_itself_error, is_case_variant,
-    kind_mismatch_error, missing_state, on_conflict_param, require_shared_directory, run_steps,
-    same_entry_error, sources, walk_tree,
+    kind_mismatch_error, lies_inside, missing_state, on_conflict_param, require_shared_directory,
+    run_steps, same_entry_error, sources, walk_tree,
 };
+use crate::common::access::ensure_parents_writable;
 use crate::common::mutation::planned_change;
 use crate::common::path::PATH_FIELD;
+use crate::common::protect;
 use crate::registry;
 
 const COMMAND: &str = "move";
@@ -116,6 +118,7 @@ impl EffectStage for Move {
             on_conflict,
             placer: Placer::new(fs),
             steps: Vec::new(),
+            touched: Vec::new(),
             summary: Summary::default(),
         };
         for (index, source) in sources.iter().enumerate() {
@@ -128,6 +131,7 @@ impl EffectStage for Move {
             }
             planner.move_entry(source, &destination)?;
         }
+        ensure_parents_writable(fs, planner.touched.iter())?;
         Ok(planner.finish())
     }
 
@@ -202,17 +206,22 @@ struct Planner<'a> {
     on_conflict: OnConflict,
     placer: Placer<'a>,
     steps: Vec<Step>,
+    /// Sources and targets of the planned renames: the directories that hold
+    /// them are changed.
+    touched: Vec<AbsPath>,
     summary: Summary,
 }
 
 impl Planner<'_> {
     fn move_entry(&mut self, source: &Source, destination: &Destination) -> Result<()> {
+        protect::check(self.ctx, &source.path)?;
         let meta = source.require(self.fs)?;
         let target = self.placer.place(&source.path, destination)?.path;
+        protect::check_target(self.ctx, &target)?;
         if target == source.path {
             return Err(same_entry_error(&source.path));
         }
-        if meta.kind == FileKind::Directory && target.starts_with(&source.path) {
+        if meta.kind == FileKind::Directory && lies_inside(self.fs, &source.path, &target) {
             return Err(into_itself_error(&source.path, &target));
         }
         self.placer.claim(&target, &source.path)?;
@@ -261,6 +270,8 @@ impl Planner<'_> {
                 Some(target.to_language_string()),
             );
         }
+        self.touched.push(source.path.clone());
+        self.touched.push(target.clone());
         let op = FileOp::rename(source.path.clone(), target, replace)
             .expect(Expect::Etag(meta.etag()))
             .size_hint(meta.size);
@@ -349,6 +360,29 @@ mod tests {
     }
 
     #[test]
+    fn a_plan_that_changes_a_directory_that_cannot_be_written_fails_with_permission() {
+        let test = TestContext::new();
+        let locked = file(&test, "/locked/a.txt", b"abc");
+        let open = file(&test, "/open/b.txt", b"abc");
+        test.fs().set_mode(&abs("/locked"), 0o555).unwrap();
+        let ctx = test.ctx();
+        let from_locked = to(args(&[&locked]), &abs("/open/c.txt"));
+        let error = Move
+            .plan(&from_locked, StageInput::none(), &ctx)
+            .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Permission);
+        assert_eq!(error.problem.as_deref(), Some("parent_not_writable"));
+        let into_locked = to(args(&[&open]), &abs("/locked/c.txt"));
+        let error = Move
+            .plan(&into_locked, StageInput::none(), &ctx)
+            .unwrap_err();
+        assert_eq!(error.problem.as_deref(), Some("parent_not_writable"));
+        assert!(test.fs().exists(&locked));
+        let free = to(args(&[&open]), &abs("/open/d.txt"));
+        Move.plan(&free, StageInput::none(), &ctx).unwrap();
+    }
+
+    #[test]
     fn moves_a_file_through_one_rename() {
         let test = TestContext::new();
         let source = file(&test, "/data/a.txt", b"alpha");
@@ -403,6 +437,35 @@ mod tests {
                     .starts_with(&nurt_testkit::paths::abs("/out"))
             );
         }
+    }
+
+    #[test]
+    fn a_link_to_a_protected_directory_is_not_moved() {
+        let test = TestContext::new();
+        dir(&test, "/etc");
+        dir(&test, "/data/out");
+        test.fs()
+            .symlink(abs("/etc").as_path(), &abs("/data/to-etc"))
+            .unwrap();
+        let moved = to(args(&[&abs("/data/to-etc")]), &abs("/data/out/moved"));
+        let error = run(&Move, &test, &moved, None).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert_eq!(error.problem.as_deref(), Some("system_path"));
+        assert!(test.fs().exists(&abs("/etc")));
+    }
+
+    #[test]
+    fn a_protected_directory_is_not_moved() {
+        let test = TestContext::new();
+        dir(&test, "/etc");
+        dir(&test, "/data/out");
+        let moved = to(args(&[&abs("/etc")]), &abs("/data/out/etc"));
+        let error = run(&Move, &test, &moved, None).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert_eq!(error.problem.as_deref(), Some("system_path"));
+        assert!(error.fix.is_empty());
+        assert!(test.fs().exists(&abs("/etc")));
+        assert_untouched(&test);
     }
 
     #[test]
@@ -690,6 +753,23 @@ mod tests {
             run(&Move, &test, &nested, None).unwrap_err().code(),
             ErrorCode::InvalidValue
         );
+        assert_untouched(&test);
+    }
+
+    #[test]
+    fn a_directory_cannot_be_moved_into_itself_through_a_link() {
+        let test = TestContext::new();
+        file(&test, "/data/tree/a.txt", b"a");
+        test.fs().symlink("tree", &abs("/data/alias")).unwrap();
+        let error = run(
+            &Move,
+            &test,
+            &to(args(&[&abs("/data/tree")]), &abs("/data/alias/moved")),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert!(error.message.contains("lies inside"));
         assert_untouched(&test);
     }
 

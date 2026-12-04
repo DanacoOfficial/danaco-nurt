@@ -6,7 +6,7 @@
 // Responsibility:   `erase`: permanent removal of files and directory trees without the journal, after a preview and a confirmation token.
 // Dependencies:     nurt_contracts, nurt_report, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `erase`: permanent removal of files and directory trees without the
@@ -62,6 +62,7 @@ use super::conflict::{
 use crate::common::mutation::{applied_change, planned_change};
 use crate::common::params::{OnMissing, on_missing_param};
 use crate::common::path::{PATH_FIELD, path_list_arg_for_change};
+use crate::common::protect;
 
 const COMMAND: &str = "erase";
 const PATH: &str = "path";
@@ -655,45 +656,16 @@ fn protected(path: &AbsPath, problem: &str, why: &str) -> Error {
     .with_detail(PATH_FIELD, Json::from(text))
 }
 
-/// Refuses the targets that must never be erased.
+/// Refuses the targets that must never be erased: the protected paths shared
+/// by every command that removes, and, because `erase` cannot be undone, also
+/// everything that lies in a system directory.
 fn check_protected(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
-    if path.parent().is_none() {
-        return Err(protected(path, "root", "is the root of a file system"));
-    }
-    if let Ok(home) = AbsPath::new(ctx.host().info().home.clone())
-        && home.starts_with(path)
-    {
-        return Err(protected(
-            path,
-            "home",
-            "is the home directory of the account or one of its parents",
-        ));
-    }
+    protect::lexical(ctx, path)?;
     if is_system_path(ctx.host().info().os, &path.to_language_string()) {
         return Err(protected(
             path,
             "system_path",
             "is a system path or lies in one",
-        ));
-    }
-    if let Some(state) = ctx.state_dir().and_then(|dir| AbsPath::new(dir).ok())
-        && (state.starts_with(path) || path.starts_with(&state))
-    {
-        return Err(protected(
-            path,
-            "journal",
-            "is, holds or lies in the state directory of the product",
-        ));
-    }
-    if path
-        .as_path()
-        .components()
-        .any(|component| is_journal_name(component.as_os_str()))
-    {
-        return Err(protected(
-            path,
-            "journal",
-            "is or lies in a journal directory",
         ));
     }
     Ok(())
@@ -1362,12 +1334,29 @@ mod tests {
     #[test]
     fn protected_targets_are_refused_with_the_name_of_the_check() {
         let test = TestContext::new();
-        file(&test, "/home/user/notes.txt", b"n");
+        // The home directory is the one of the host of the tests: it differs per system.
+        let host_home = test
+            .ctx()
+            .host()
+            .info()
+            .home
+            .to_string_lossy()
+            .replace('\\', "/");
+        let home = host_home
+            .strip_prefix(nurt_testkit::paths::ROOT)
+            .unwrap_or(&host_home)
+            .to_owned();
+        let home_parent = home
+            .rsplit_once('/')
+            .map_or("/", |(parent, _)| parent)
+            .to_owned();
+        let notes = format!("{home}/notes.txt");
+        file(&test, &notes, b"n");
         file(&test, "/etc/hosts", b"h");
         for (path, problem) in [
             ("/", "root"),
-            ("/home/user", "home"),
-            ("/home", "home"),
+            (home.as_str(), "home"),
+            (home_parent.as_str(), "home"),
             ("/etc", "system_path"),
             ("/etc/hosts", "system_path"),
             ("/usr/local/share/x", "system_path"),
@@ -1381,7 +1370,7 @@ mod tests {
             assert_eq!(error.found.as_deref(), Some(path), "{path}");
         }
         assert!(test.fs().exists(&abs("/etc/hosts")));
-        assert!(test.fs().exists(&abs("/home/user/notes.txt")));
+        assert!(test.fs().exists(&abs(&notes)));
         assert_untouched(&test);
     }
 
@@ -1458,13 +1447,13 @@ mod tests {
     fn a_mount_point_is_refused() {
         let test = TestContext::new();
         test.fs()
-            .add_volume(&abs("/mnt/disk"), VolumeConfig::default())
+            .add_volume(&abs("/vol/disk"), VolumeConfig::default())
             .unwrap();
-        file(&test, "/mnt/disk/a.bin", b"a");
-        let error = run(&Erase, &test, &args(&[&abs("/mnt/disk")]), None).unwrap_err();
+        file(&test, "/vol/disk/a.bin", b"a");
+        let error = run(&Erase, &test, &args(&[&abs("/vol/disk")]), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
         assert_eq!(error.problem.as_deref(), Some("mount_point"));
-        assert!(test.fs().exists(&abs("/mnt/disk/a.bin")));
+        assert!(test.fs().exists(&abs("/vol/disk/a.bin")));
     }
 
     fn meta_on(volume: u64, kind: FileKind) -> FileMeta {

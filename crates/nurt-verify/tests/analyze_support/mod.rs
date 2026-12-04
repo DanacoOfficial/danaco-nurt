@@ -6,7 +6,7 @@
 // Responsibility:   Execution context, test project and tool programs for the tests of the analysis commands.
 // Dependencies:     nurt_contracts, nurt_testkit, services
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution context, test project and tool programs for the tests of the
@@ -195,6 +195,13 @@ impl Workspace {
         self.builder(self.bin.path().as_os_str()).build()
     }
 
+    /// Context whose process environment has the given variables besides
+    /// the search path.
+    pub(crate) fn context_with_vars(&self, vars: &[(&str, &std::ffi::OsStr)]) -> ExecCtx {
+        self.builder_with(self.bin.path().as_os_str(), self.project.path(), vars)
+            .build()
+    }
+
     /// Context that registers the finishers of the background runs of the
     /// crate and records the events of the commands.
     pub(crate) fn tracked(&self) -> (ExecCtx, Arc<EventLog>) {
@@ -224,6 +231,17 @@ impl Workspace {
         if let Some(git) = git {
             services = services.with_git_query(Arc::new(git));
         }
+        self.builder(self.bin.path().as_os_str())
+            .services(Arc::new(services))
+            .build()
+    }
+
+    /// Context whose file listing is `files`.
+    pub(crate) fn listed_by(
+        &self,
+        files: Arc<dyn nurt_contracts::services::FileListService>,
+    ) -> ExecCtx {
+        let services = Services::new().with_file_list(files);
         self.builder(self.bin.path().as_os_str())
             .services(Arc::new(services))
             .build()
@@ -265,7 +283,19 @@ impl Workspace {
         path: &std::ffi::OsStr,
         base: &Path,
     ) -> nurt_contracts::stage::ExecCtxBuilder {
-        let host = TestHost::native().with_var("PATH", path);
+        self.builder_with(path, base, &[])
+    }
+
+    fn builder_with(
+        &self,
+        path: &std::ffi::OsStr,
+        base: &Path,
+        vars: &[(&str, &std::ffi::OsStr)],
+    ) -> nurt_contracts::stage::ExecCtxBuilder {
+        let host = vars.iter().fold(
+            TestHost::native().with_var("PATH", path),
+            |host, (name, value)| host.with_var(*name, *value),
+        );
         let options = RequestOptions {
             base: Some(base.to_string_lossy().into_owned()),
             ..RequestOptions::default()

@@ -6,7 +6,7 @@
 // Responsibility:   Scan of the watched directories.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scan of the watched directories: one entry per path with the state that
@@ -240,12 +240,19 @@ pub(super) struct Scope<'a> {
 }
 
 impl Scope<'_> {
-    /// Whether `path` lies under a root and below an ignored name.
-    pub(super) fn is_ignored(&self, path: &Path) -> bool {
-        self.root_of(path).is_some_and(|root| {
-            path.strip_prefix(root)
-                .is_ok_and(|relative| has_name(relative, self.ignore))
-        })
+    /// The first entry on the way from a root to `path` (or `path` itself)
+    /// that carries an ignored name.
+    pub(super) fn ignored_top(&self, path: &Path) -> Option<PathBuf> {
+        let root = self.root_of(path)?;
+        let relative = path.strip_prefix(root).ok()?;
+        let mut top = root.to_path_buf();
+        for component in relative.components() {
+            top.push(component);
+            if has_name(Path::new(component.as_os_str()), self.ignore) {
+                return Some(top);
+            }
+        }
+        None
     }
 
     /// Root that contains `path`.
@@ -277,12 +284,16 @@ pub(super) struct Scanned {
     pub(super) stop: Option<Stop>,
     /// Directories on other volumes that were not entered.
     pub(super) foreign: u64,
+    /// Entries that carry an ignored name; they are not entered and their
+    /// content is not in `entries`.
+    pub(super) ignored_tops: BTreeSet<PathBuf>,
 }
 
 impl Scanned {
     fn merge(&mut self, other: Self) {
         self.entries.extend(other.entries);
         self.denied += other.denied;
+        self.ignored_tops.extend(other.ignored_tops);
     }
 }
 
@@ -436,6 +447,7 @@ impl Work<'_> {
                 .iter()
                 .any(|name| entry.name == name.as_str())
             {
+                scanned.ignored_tops.insert(dir.as_path().join(&entry.name));
                 continue;
             }
             let Ok(path) = AbsPath::new(dir.as_path().join(&entry.name)) else {
@@ -526,16 +538,42 @@ fn remove_tree(snapshot: &mut Snapshot, path: &Path) {
     }
 }
 
+/// Scans `top`, an entry with an ignored name that did not exist before the
+/// run, completely and without ignoring any name below it, and puts what it
+/// finds into `entries`: the entry and its content are then recorded like any
+/// other created path.
+pub(super) fn expand_created(fs: &dyn Fs, scope: Scope<'_>, top: &Path, entries: &mut Snapshot) {
+    let Ok(abs) = AbsPath::new(top) else {
+        return;
+    };
+    remove_tree(entries, top);
+    let roots = [abs];
+    let created = scan(
+        fs,
+        Scope {
+            roots: &roots,
+            ignore: &[],
+            racy: None,
+            ..scope
+        },
+    );
+    entries.extend(created.entries);
+}
+
 /// Updates `snapshot` for the paths reported by file system events: every
 /// touched path is read again, and a directory that appeared is scanned
-/// completely. Returns the number of touched paths below ignored names.
+/// completely. An entry with an ignored name that did not exist before the run
+/// (`before_tops`) is scanned completely as well. Returns the number of touched
+/// paths below ignored names that existed before the run.
 pub(super) fn refresh(
     fs: &dyn Fs,
     scope: Scope<'_>,
     snapshot: &mut Snapshot,
     touched: &BTreeSet<PathBuf>,
+    before_tops: &BTreeSet<PathBuf>,
 ) -> u64 {
     let mut ignored = 0;
+    let mut expanded = BTreeSet::new();
     for path in touched {
         if scope.bound.is_some_and(Bound::check) {
             break;
@@ -543,8 +581,12 @@ pub(super) fn refresh(
         if scope.root_of(path).is_none() {
             continue;
         }
-        if scope.is_ignored(path) {
-            ignored += 1;
+        if let Some(top) = scope.ignored_top(path) {
+            if before_tops.contains(&top) {
+                ignored += 1;
+            } else if expanded.insert(top.clone()) {
+                expand_created(fs, scope, &top, snapshot);
+            }
             continue;
         }
         let Ok(abs) = AbsPath::new(path) else {

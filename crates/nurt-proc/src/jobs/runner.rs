@@ -6,7 +6,7 @@
 // Responsibility:   The cycle of one run, executed by a job thread.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cycle of one run, executed by a job thread.
@@ -352,6 +352,12 @@ impl JobRun {
         cancel: &CancelToken,
     ) -> ProcessEnd {
         loop {
+            // The time limit of the program is a cancellation of the call: a
+            // run that the call waits for ends with it, and the whole group
+            // of its processes is stopped before the call goes on.
+            if !job.file.detached {
+                let _ = self.ctx.checkpoint();
+            }
             // The cancellation goes first: a call cancelled in the cycle in
             // which its wait elapses must stop the run, not leave it in the
             // background.

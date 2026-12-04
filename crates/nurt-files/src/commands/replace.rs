@@ -6,7 +6,7 @@
 // Responsibility:   The `replace` command: replacement of text in files, in input lines or content, and of input matches.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `replace` command: replacement of text in files, in input lines or
@@ -21,7 +21,8 @@
 //! A literal pattern is matched with the tolerance of `whitespace`, and its
 //! replacement takes the indentation and line endings of the place it
 //! replaces. A regular expression is matched exactly, `^` and `$` match at
-//! line boundaries, and without `multiline` a match does not span lines.
+//! line boundaries, and without `multiline` a match does not span lines,
+//! unless the expression names a line break (`\n` or `\r`).
 //! `with` is a template for regular expressions and input matches: `$1`,
 //! `${1}` and `${name}` insert groups, `$$` inserts `$`.
 //!
@@ -50,6 +51,7 @@ use nurt_contracts::value::{self, Range, RecordKind, RegexFlags, Value};
 use nurt_text::codec::Codec;
 use nurt_text::edit_plan::Pattern;
 use nurt_text::fuzzy_match::{self, Adapter, MatchOptions, Whitespace};
+use nurt_text::search::regex_crosses_lines;
 use nurt_text::template::{CaptureSource, Groups, Template};
 use serde_json::Value as Json;
 
@@ -59,7 +61,7 @@ use super::edit::{
     regex_pattern, template_error, type_error, unknown_value, whitespace_param,
 };
 use super::validate::{self, Validate};
-use crate::common::etag::{Observed, check_if_match};
+use crate::common::etag::{Observed, check_expectation};
 use crate::common::notable::{at_path, counted, replaced_without_expect};
 use crate::common::params::{self, EncodingParam, IfMatch, OnMissing};
 use crate::common::path::{path_list_arg_for_change, record_path};
@@ -238,8 +240,9 @@ struct Options {
 impl Options {
     fn from_args(args: &BoundArgs) -> Result<Self> {
         let case_sensitive = args.bool(CASE_SENSITIVE)?.unwrap_or(true);
-        let multiline = args.bool(MULTILINE)?.unwrap_or(false);
-        let pattern = pattern_param(args, case_sensitive, multiline)?;
+        let explicit_multiline = args.bool(MULTILINE)?.unwrap_or(false);
+        let pattern = pattern_param(args, case_sensitive, explicit_multiline)?;
+        let multiline = explicit_multiline || names_line_break(args)?;
         let with = match args.require(WITH)? {
             Value::Text(text) => text.clone(),
             _ => return Err(type_error(COMMAND, WITH, "a text")),
@@ -297,6 +300,19 @@ impl Options {
             _ => None,
         }
     }
+}
+
+/// Whether the pattern is a regular expression that names a line break: it
+/// can only match across lines, so `replace` treats it as `multiline`.
+fn names_line_break(args: &BoundArgs) -> Result<bool> {
+    let mode = choice(args, MODE, &MODE_VALUES)?;
+    Ok(match (args.value(PATTERN), mode) {
+        (Some(Value::Text(text)), Some("regex")) => regex_crosses_lines(text),
+        (Some(Value::Regex(pattern)), None | Some("regex")) => {
+            regex_crosses_lines(&pattern.pattern)
+        }
+        _ => false,
+    })
 }
 
 fn pattern_param(
@@ -1099,7 +1115,7 @@ impl<'o> Run<'o> {
         self.files += 1;
         self.last_read = Some(file.path.clone());
         if let Some(if_match) = if_match {
-            check_if_match(
+            check_expectation(
                 &target.path,
                 &Observed::Present(file.meta.clone(), Some(file.hash)),
                 if_match.expected(&target.path),
