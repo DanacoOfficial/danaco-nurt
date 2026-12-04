@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the ScheduledTasks cmdlets: the Nurt programs they build and the objects they return.
 // Dependencies:     nurt_ps_cmdlets, nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `ScheduledTasks` cmdlets.
@@ -43,8 +43,39 @@ fn listed() -> Harness {
 fn get_scheduled_task_lists_every_schedule() {
     let outcome = listed().run("Get-ScheduledTask");
     assert!(outcome.result.is_ok());
-    assert_eq!(outcome.texts(), vec!["schedule.list"]);
+    assert_eq!(
+        outcome.texts(),
+        vec![
+            "schedule.list",
+            "windows.cim \"MSFT_ScheduledTask\" namespace: \"Root/Microsoft/Windows/TaskScheduler\""
+        ]
+    );
     assert_eq!(outcome.outputs.len(), 2);
+}
+
+#[test]
+fn get_scheduled_task_lists_the_tasks_of_windows() {
+    let outcome = listed()
+        .respond_with(
+            "windows.cim",
+            vec![serde_json::json!({
+                "class": "MSFT_ScheduledTask",
+                "properties": {
+                    "TaskName": "Scheduled Start",
+                    "TaskPath": "\\Microsoft\\Windows\\WindowsUpdate\\",
+                    "State": 3
+                }
+            })],
+        )
+        .run("Get-ScheduledTask");
+    assert_eq!(outcome.outputs.len(), 3);
+    assert_eq!(prop(&outcome.outputs[2], "TaskName"), "Scheduled Start");
+    assert_eq!(
+        prop(&outcome.outputs[2], "TaskPath"),
+        "\\Microsoft\\Windows\\WindowsUpdate\\"
+    );
+    assert_eq!(prop(&outcome.outputs[2], "State"), "Ready");
+    assert_eq!(first_type(&outcome.outputs[2]), TASK_TYPE);
 }
 
 #[test]
@@ -111,6 +142,7 @@ fn get_scheduled_task_without_gateway_is_not_implemented() {
 fn get_scheduled_task_exists_on_every_system() {
     let outcome = listed().platform(Platform::Linux).run("Get-ScheduledTask");
     assert_eq!(outcome.outputs.len(), 2);
+    assert_eq!(outcome.texts(), vec!["schedule.list"]);
 }
 
 #[test]

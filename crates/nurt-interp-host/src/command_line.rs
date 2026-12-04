@@ -6,7 +6,7 @@
 // Responsibility:   Removal of argv[0] from a Windows command line by the rules of CommandLineToArgvW.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Removal of the program name from a Windows command line.
@@ -43,6 +43,68 @@ pub fn strip_program_name(command_line: &[u16]) -> &[u16] {
         .position(|&unit| unit != SPACE && unit != TAB)
         .unwrap_or(after_name.len());
     &after_name[start..]
+}
+
+/// Returns the command line without the path of the program, in UTF-16 code
+/// units, where an unquoted path may hold blanks.
+///
+/// A quoted name follows [`strip_program_name`]. An unquoted name ends, as
+/// `CreateProcessW` reads it, at the first space or tab before which the text
+/// names an existing file according to `exists`; a caller such as Python
+/// `subprocess` with `shell=True` writes `C:\Program Files\...\cmd.exe /c ...`
+/// without quotes. Without such a blank the name ends at the first space or
+/// tab, as in [`strip_program_name`].
+pub fn strip_program_path<'a>(
+    command_line: &'a [u16],
+    exists: &dyn Fn(&[u16]) -> bool,
+) -> &'a [u16] {
+    if command_line.first() != Some(&QUOTE) {
+        let blanks = command_line
+            .iter()
+            .enumerate()
+            .filter(|&(_, &unit)| unit == SPACE || unit == TAB)
+            .map(|(index, _)| index);
+        for end in blanks {
+            if exists(&command_line[..end]) {
+                let after_name = &command_line[end..];
+                let start = after_name
+                    .iter()
+                    .position(|&unit| unit != SPACE && unit != TAB)
+                    .unwrap_or(after_name.len());
+                return &after_name[start..];
+            }
+        }
+    }
+    strip_program_name(command_line)
+}
+
+/// Whether the UTF-16 text names an existing file, as given or with `.exe`
+/// appended; a text without a directory separator or a drive is not probed.
+#[cfg(windows)]
+pub fn names_a_file(units: &[u16]) -> bool {
+    use std::os::windows::ffi::OsStringExt;
+
+    let separators = [u16::from(b'\\'), u16::from(b'/'), u16::from(b':')];
+    if !units.iter().any(|unit| separators.contains(unit)) {
+        return false;
+    }
+    let path = std::ffi::OsString::from_wide(units);
+    let mut with_extension = path.clone();
+    with_extension.push(".exe");
+    std::path::Path::new(&path).is_file() || std::path::Path::new(&with_extension).is_file()
+}
+
+/// Removes the path of the program from a raw command line held as an
+/// operating system string, by the rule of [`strip_program_path`].
+///
+/// Used for the image path that Windows passes to the debugger of
+/// `cmd.exe` (Image File Execution Options).
+#[cfg(windows)]
+pub fn strip_first_path(rest: &std::ffi::OsStr) -> std::ffi::OsString {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+
+    let units: Vec<u16> = rest.encode_wide().collect();
+    std::ffi::OsString::from_wide(strip_program_path(&units, &names_a_file))
 }
 
 /// Removes the first element of a raw command line held as an operating system
@@ -112,6 +174,39 @@ mod tests {
     #[test]
     fn quote_directly_followed_by_text_keeps_the_text() {
         assert_eq!(strip(r#""nurt"x y"#), "x y");
+    }
+
+    fn strip_path(text: &str, existing: &str) -> String {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let existing: Vec<u16> = existing.encode_utf16().collect();
+        String::from_utf16_lossy(strip_program_path(&units, &|name| name == existing))
+    }
+
+    #[test]
+    fn unquoted_path_with_spaces_ends_after_the_existing_file() {
+        assert_eq!(
+            strip_path(
+                r#"C:\Program Files\Nurt\bin\cmd.exe /c "echo %COMSPEC%""#,
+                r"C:\Program Files\Nurt\bin\cmd.exe"
+            ),
+            r#"/c "echo %COMSPEC%""#
+        );
+    }
+
+    #[test]
+    fn unquoted_path_without_an_existing_file_ends_at_the_first_space() {
+        assert_eq!(
+            strip_path(r"C:\Program Files\cmd.exe /c dir", ""),
+            r"Files\cmd.exe /c dir"
+        );
+    }
+
+    #[test]
+    fn quoted_path_is_not_probed() {
+        assert_eq!(
+            strip_path(r#""C:\Program Files\cmd.exe" /c dir"#, r"C:\Program"),
+            "/c dir"
+        );
     }
 
     #[test]

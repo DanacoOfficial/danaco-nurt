@@ -6,7 +6,7 @@
 // Responsibility:   Raw command line of the process on Windows.
 // Dependencies:     command_line
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Raw command line of the process on Windows (`GetCommandLineW`); `None` on
@@ -60,7 +60,7 @@ pub(crate) fn raw_command_line() -> Option<OsString> {
         std::slice::from_raw_parts(start, length)
     };
     Some(OsString::from_wide(
-        crate::command_line::strip_program_name(units),
+        crate::command_line::strip_program_path(units, &crate::command_line::names_a_file),
     ))
 }
 

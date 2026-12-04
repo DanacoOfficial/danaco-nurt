@@ -97,12 +97,32 @@ fn for_f_with_star_takes_the_rest_of_the_line() {
 }
 
 #[test]
-fn for_f_leaves_a_missing_token_as_written() {
+fn for_f_gives_a_missing_token_the_empty_text() {
     let (out, _) = run(&[
         "@echo off",
-        "for /f \"tokens=1,2\" %%a in (\"only\") do echo %%a %%b",
+        "for /f \"tokens=1,2\" %%a in (\"only\") do echo [%%a] [%%b]",
+        "for /f \"tokens=1,2 delims==\" %%1 in (\"-no_logo\") do echo [%%1] [%%2]",
     ]);
-    assert_eq!(output_lines(&out), vec!["only %b"]);
+    assert_eq!(output_lines(&out), vec!["[only] []", "[-no_logo] []"]);
+}
+
+#[test]
+fn for_f_with_tokens_1_and_star_walks_a_list_to_its_end() {
+    let (out, _) = run(&[
+        "@echo off",
+        "set \"list=-arch=x64 -no_logo\"",
+        ":loop",
+        "for /f \"tokens=1,* delims= \" %%a in (\"%list%\") do (",
+        "    for /f \"tokens=1,2 delims==\" %%1 in (\"%%a\") do echo {%%1} {%%2}",
+        "    set \"list=%%b\"",
+        "    goto :loop",
+        ")",
+        "echo done",
+    ]);
+    assert_eq!(
+        output_lines(&out),
+        vec!["{-arch} {x64}", "{-no_logo} {}", "done"]
+    );
 }
 
 #[test]
