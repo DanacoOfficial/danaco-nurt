@@ -17,8 +17,8 @@
 //! | `outline/<language>` | one nested sample of every language | outline at depth 0 and in full, qualified lookups |
 //! | `local/<language>` | samples of the languages with scope rules | definitions with their uses, unresolved names, calls, syntax issues |
 //!
-//! The language of a sample is detected from its file name. Snapshots are
-//! written with `NURT_BLESS=1`.
+//! The language of a sample is named by its directory. Snapshots are written
+//! with `NURT_BLESS=1`.
 
 // Tests report failures by panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -38,7 +38,7 @@ use nurt_contracts::services::LanguageId;
 use nurt_testkit::golden::{GoldenCase, GoldenError, GoldenRunner};
 use serde_json::{Value, json};
 
-use u11_support::{corpus_dir, position, symbol_line};
+use u11_support::{corpus_dir, language, position, symbol_line};
 
 /// Smallest number of symbol samples per language.
 const MIN_SYMBOL_SAMPLES: usize = 10;
@@ -68,9 +68,13 @@ fn registry() -> &'static Registry {
 
 fn sample(case: &GoldenCase) -> (Vec<u8>, LanguageId) {
     let bytes = fs::read(&case.input_path).unwrap();
-    let language = registry()
-        .detect(Some(&case.input_path), &bytes)
-        .unwrap_or_else(|| panic!("no language for {}", case.input_path.display()));
+    let language = case
+        .input_path
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(|name| name.to_str())
+        .map(language)
+        .unwrap_or_else(|| panic!("no language directory for {}", case.input_path.display()));
     (bytes, language)
 }
 
