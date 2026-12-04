@@ -20,6 +20,37 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- The journal has two parts: the command log `nurt.log` (sequence, index of
+  the operations and lock of the account) and the trash `nurt.trash` (the
+  entries with the previous content, one per volume). After `sudo nurt setup`
+  they lie in `/var/lib/nurt.log/<uid>`, `/var/lib/nurt.trash/<uid>` and
+  `<mount>/.nurt.trash/<uid>`; without it in `.nurt/nurt.log` and
+  `.nurt/nurt.trash` at the highest writable directory of the volume.
+- The subcommand `nurt setup` prepares the system directories of the command
+  log and of the trash: roots of the administrator with mode `0711` and the
+  directory of the calling account with mode `0700`.
+
+### Changed
+
+- The journal moves the entries of a journal directory of an earlier release
+  (`.nurt-journal`), and of `.nurt/nurt.trash` once the system trash exists,
+  into the new trash by renaming; the registry of the account translates the
+  directories recorded in manifests and in the index. The files `seq` and
+  `ops.jsonl` move from the state directory into the command log.
+- The default of `journal.dir_name` is `.nurt`.
+
+### Fixed
+
+- A file of a journal entry that the process may not read, such as a state
+  file written by a process of the administrator, makes that entry damaged
+  instead of stopping the journal, `undo`, `journal.status` and
+  `journal.purge` of the account.
+- A process of the administrator refuses a state directory or a journal
+  directory of another user, so it never writes files of its own into the
+  journal of an account.
+
 ## [0.1.7] - 2026-12-04
 
 ### Added

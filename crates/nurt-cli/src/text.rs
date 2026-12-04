@@ -65,7 +65,7 @@ pub fn usage() -> String {
          Commands:\n\
          \x20 exec, script, test, repl, check, fmt, ast, schema, catalog, help,\n\
          \x20 history, undo, redo, serve, mcp, lsp, migrate, service, journal,\n\
-         \x20 ext, sh, bash, cmd, pwsh, node, npm, npx, doctor, version\n\n\
+         \x20 ext, sh, bash, cmd, pwsh, node, npm, npx, doctor, setup, version\n\n\
          Compatibility interpreters:\n\
          \x20 nurt sh|bash|cmd|pwsh|node|npm|npx [ARGS]   run the interpreter of that name;\n\
          \x20 the executable does the same when started under the name or with\n\
@@ -257,6 +257,11 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
         &["[arguments of npx]"],
     ),
     ("doctor", "Check the installation.", &[]),
+    (
+        "setup",
+        "Prepare the system directories of the command log and the trash (run with sudo).",
+        &["[MOUNT...]"],
+    ),
     (
         "version",
         "Print the full version, the same text as `nurt --version`.",

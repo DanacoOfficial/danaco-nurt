@@ -180,6 +180,11 @@ description = "Check the installation."
 arguments = []
 
 [[subcommand]]
+name = "setup"
+description = "Prepare the system directories of the command log and the trash (run with sudo)."
+arguments = ["[MOUNT...]"]
+
+[[subcommand]]
 name = "version"
 description = "Print the full version, the same text as `nurt --version`."
 arguments = []

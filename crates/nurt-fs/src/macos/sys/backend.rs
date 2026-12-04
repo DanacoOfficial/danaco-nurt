@@ -265,6 +265,10 @@ impl Fs for MacosFs {
             Err(errno) => Err(plain(OP, dir)(errno)),
         }
     }
+
+    fn journal_owner(&self) -> Option<u32> {
+        Some(rustix::process::geteuid().as_raw())
+    }
 }
 
 impl FsWrite for MacosFs {

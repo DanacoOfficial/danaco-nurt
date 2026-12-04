@@ -43,8 +43,26 @@ use rustix::fs::{AtFlags, Dir, FileType, FlockOperation, RenameFlags};
 use rustix::io::Errno;
 use xattr::FileExt;
 
-/// Name that marks a journal directory.
-const JOURNAL_DIR: &str = ".nurt-journal";
+/// Prefix of the journal directories of earlier releases (`.nurt-journal`,
+/// `.nurt-journal.noindex`).
+const LEGACY_JOURNAL_DIR: &str = ".nurt-journal";
+
+/// Names that mark a directory of the journal of an account: the directory
+/// `.nurt` with its command log and trash, the roots of the trash at a mount
+/// point and the roots of the system directories.
+const JOURNAL_NAMES: [&str; 5] = [
+    ".nurt",
+    ".nurt.noindex",
+    ".nurt.trash",
+    "nurt.log",
+    "nurt.trash",
+];
+
+/// Whether a path component names a directory of the journal of an account.
+pub(crate) fn is_journal_name(name: &std::ffi::OsStr) -> bool {
+    let name = name.to_string_lossy();
+    name.starts_with(LEGACY_JOURNAL_DIR) || JOURNAL_NAMES.contains(&name.as_ref())
+}
 
 /// The account that owns the journal.
 #[derive(Debug, Clone, Copy)]
@@ -100,9 +118,9 @@ fn strict_from(owner: &Owner<'_>, path: &Path) -> Option<usize> {
     let by_state = path
         .starts_with(owner.state_dir)
         .then(|| owner.state_dir.components().count().saturating_sub(1));
-    let by_journal = names.iter().position(|part| {
-        matches!(part, Component::Normal(name) if name.to_string_lossy().starts_with(JOURNAL_DIR))
-    });
+    let by_journal = names
+        .iter()
+        .position(|part| matches!(part, Component::Normal(name) if is_journal_name(name)));
     match (by_state, by_journal) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),

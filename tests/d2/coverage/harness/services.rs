@@ -38,6 +38,7 @@ use nurt_fs::failpoint::NoFailpoints;
 use nurt_journal::layout::JournalLayout;
 use nurt_journal::manifest::read_state;
 use nurt_journal::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
+use nurt_journal::volumes::location::TRASH_NAME;
 use nurt_journal::volumes::{JournalDirectories, Registry, evaluate_eligibility};
 use nurt_journal::{ConfiguredLimits, Journal, JournalBuilder};
 use nurt_space::admission::{ServiceLink, SpaceAdmission};
@@ -99,15 +100,23 @@ pub(crate) fn bind(
     let raw = volumes.fs();
     let mut anchored = volumes.roots().to_vec();
     anchored.push(volumes.state_dir().clone());
-    let journal_dirs = journal_dirs(raw.as_ref(), &anchored, &options.journal);
+    let holders = journal_dirs(raw.as_ref(), &anchored, &options.journal);
+    let trash: Vec<AbsPath> = holders
+        .iter()
+        .map(|holder| {
+            holder
+                .join_name(TRASH_NAME)
+                .expect("trash directory name is a single component")
+        })
+        .collect();
     let audit = Arc::new(AuditFs::new(
         raw.clone(),
         Arc::new(EntryStates {
             fs: raw.clone(),
-            dirs: journal_dirs.clone(),
+            dirs: trash,
         }),
     ));
-    for dir in journal_dirs {
+    for dir in holders {
         audit.add_internal_root(dir);
     }
     audit.add_internal_root(volumes.state_dir().clone());
@@ -187,8 +196,9 @@ pub(crate) fn journal_dir_name(config: &JournalConfig) -> String {
     }
 }
 
-/// Journal directory of every volume: the directory of the configured name
-/// at the mount point, where the journal anchors it.
+/// Directory of the configured name at the mount point of every volume, where
+/// the journal keeps the command log and the trash (`nurt.log`,
+/// `nurt.trash`) when no system directory exists.
 fn journal_dirs(fs: &dyn Fs, roots: &[AbsPath], config: &JournalConfig) -> Vec<AbsPath> {
     let name = journal_dir_name(config);
     roots

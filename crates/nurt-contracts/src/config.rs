@@ -1492,8 +1492,9 @@ pub struct JournalConfig {
     /// Key `journal.history_keep`: number of expired entries whose metrics are
     /// kept for `history`. Default `1000`.
     pub history_keep: u32,
-    /// Key `journal.dir_name`: name of the journal directory on each volume.
-    /// Default `.nurt-journal`.
+    /// Key `journal.dir_name`: name of the directory that holds the command
+    /// log (`nurt.log`) and the trash (`nurt.trash`) on a volume without the
+    /// system directories that `nurt setup` prepares. Default `.nurt`.
     pub dir_name: String,
     /// Keys `journal.volumes.*`: journal on network and removable volumes.
     pub volumes: VolumeClasses,
@@ -1521,7 +1522,7 @@ impl Default for JournalConfig {
             overwrite: OverwriteStrategy::Exchange,
             count_undo_as_op: true,
             history_keep: 1000,
-            dir_name: ".nurt-journal".to_owned(),
+            dir_name: ".nurt".to_owned(),
             volumes: VolumeClasses::default(),
             volume: IndexMap::new(),
         }

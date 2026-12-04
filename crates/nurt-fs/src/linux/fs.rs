@@ -425,6 +425,10 @@ impl Fs for LinuxFs {
             Err(errno) => Err(sys_error(errno, OP, dir.as_path())),
         }
     }
+
+    fn journal_owner(&self) -> Option<u32> {
+        Some(rustix::process::geteuid().as_raw())
+    }
 }
 
 impl FsWrite for LinuxFs {

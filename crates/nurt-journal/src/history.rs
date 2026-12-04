@@ -358,7 +358,13 @@ pub(crate) fn stored_parts(ctx: &JournalCtx, op: OpId) -> Result<(Vec<StoredPart
     }
     let order: Vec<AbsPath> = parts
         .first()
-        .map(|part| part.manifest.parts.iter().map(|p| p.dir.clone()).collect())
+        .map(|part| {
+            part.manifest
+                .parts
+                .iter()
+                .map(|p| ctx.journals.current_dir(&p.dir))
+                .collect()
+        })
         .unwrap_or_default();
     parts.sort_by_key(|part| order.iter().position(|dir| dir == &part.root));
     Ok((parts, damaged))

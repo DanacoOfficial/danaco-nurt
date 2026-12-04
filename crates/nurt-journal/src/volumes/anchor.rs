@@ -144,7 +144,9 @@ fn feature_names(features: &FsFeatures) -> Vec<&'static str> {
 /// `within` the path itself and its ancestors from the top. A candidate is
 /// used when it is a directory (not a link) of the same volume and mount, the
 /// account may write in it, and the journal directory in it is a writable
-/// directory or can be created.
+/// directory or can be created. The journal itself uses [`select_nested`];
+/// this form keeps the order of the candidates under test.
+#[cfg(test)]
 pub(crate) fn select(
     fs: &dyn FsWrite,
     volume: &VolumeInfo,
@@ -163,6 +165,85 @@ pub(crate) fn select(
         }
     }
     Ok(None)
+}
+
+/// Selects the anchor of `volume` as [`select`] does and keeps the journal
+/// directory `name` inside the directory `holder` there, which is created
+/// first. The journal of the account then lies next to its command log, for
+/// example `/data/.nurt/nurt.trash` next to `/data/.nurt/nurt.log`.
+pub(crate) fn select_nested(
+    fs: &dyn FsWrite,
+    volume: &VolumeInfo,
+    within: &[AbsPath],
+    holder: &str,
+    name: &str,
+    os: Os,
+) -> FsResult<Option<AbsPath>> {
+    for candidate in candidates(volume, within) {
+        if !is_candidate(fs, &candidate, volume)? {
+            continue;
+        }
+        let outer = match ensure_holder(fs, &candidate, holder) {
+            Ok(outer) => outer,
+            Err(error) if rejects_anchor(error.kind) => continue,
+            Err(error) => return Err(error),
+        };
+        match ensure_journal_dir(fs, &outer, name, os, volume) {
+            Ok(dir) => return Ok(Some(dir)),
+            Err(error) if rejects_anchor(error.kind) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(None)
+}
+
+/// Selects the anchor of `volume` as [`select_nested`] does and keeps the
+/// plain directory `name` inside the directory `holder` there. The command
+/// log of the account uses it: it has no journal layout of its own.
+pub(crate) fn select_plain(
+    fs: &dyn FsWrite,
+    volume: &VolumeInfo,
+    within: &[AbsPath],
+    holder: &str,
+    name: &str,
+) -> FsResult<Option<AbsPath>> {
+    let scope = maintenance_scope();
+    for candidate in candidates(volume, within) {
+        if !is_candidate(fs, &candidate, volume)? {
+            continue;
+        }
+        let outer = match ensure_holder(fs, &candidate, holder) {
+            Ok(outer) => outer,
+            Err(error) if rejects_anchor(error.kind) => continue,
+            Err(error) => return Err(error),
+        };
+        let dir = outer.join_name(name)?;
+        let made = create_dir_once(fs, &scope, &dir).and_then(|created| {
+            if created {
+                fs.sync_dir(&scope, &outer)?;
+            }
+            check_journal_dir(fs, &dir)
+        });
+        match made {
+            Ok(()) => return Ok(Some(dir)),
+            Err(error) if rejects_anchor(error.kind) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(None)
+}
+
+/// Creates the hidden directory `holder` in `anchor`, or accepts an existing
+/// one of the account; returns it.
+pub(crate) fn ensure_holder(fs: &dyn FsWrite, anchor: &AbsPath, holder: &str) -> FsResult<AbsPath> {
+    let scope = maintenance_scope();
+    let dir = anchor.join_name(holder)?;
+    if create_dir_once(fs, &scope, &dir)? {
+        fs.sync_dir(&scope, anchor)?;
+    }
+    check_journal_dir(fs, &dir)?;
+    fs.mark_hidden(&scope, &dir)?;
+    Ok(dir)
 }
 
 /// Candidate anchors in the order of preference, without repetition.
@@ -266,14 +347,26 @@ fn create_dir_once(fs: &dyn FsWrite, scope: &TxScope, dir: &AbsPath) -> FsResult
     }
 }
 
-/// Accepts an existing journal directory only when it is a real directory the
-/// account may write in; a link planted under the journal name is refused.
+/// Accepts an existing journal directory only when it is a real directory of
+/// the account that the account may write in. A link planted under the
+/// journal name is refused, and so is a directory of another user: a process
+/// of the administrator never writes into the journal of an account with its
+/// own rights.
 fn check_journal_dir(fs: &dyn Fs, dir: &AbsPath) -> FsResult<()> {
     let meta = fs.metadata(dir, Follow::NoFollow)?;
     if meta.kind != FileKind::Directory {
         return Err(FsError::new(
             FsErrorKind::NotADirectory,
             "journal_dir",
+            Some(dir.as_path()),
+        ));
+    }
+    if let (Some(owner), Some(uid)) = (fs.journal_owner(), meta.uid)
+        && uid != owner
+    {
+        return Err(FsError::new(
+            FsErrorKind::PermissionDenied,
+            "journal_owner",
             Some(dir.as_path()),
         ));
     }

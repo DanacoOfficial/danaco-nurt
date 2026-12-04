@@ -55,12 +55,22 @@ pub struct VolumeRecord {
     pub fs_type: String,
     /// Journal directory of the volume.
     pub journal: AbsPath,
+    /// Earlier journal directories of the volume whose entries were moved
+    /// into `journal`. Manifests and the index keep the directory they were
+    /// written in, so a recorded directory is translated to the current one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub previous: Vec<AbsPath>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize)]
 struct RegistryFile {
     version: u32,
     volumes: Vec<VolumeRecord>,
+    /// Directory of the command log (`nurt.log`) of the account; absent in a
+    /// registry of an earlier release, whose command log is the state
+    /// directory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    log: Option<AbsPath>,
 }
 
 /// Difference between the registry and the mounted volume, found while
@@ -84,6 +94,13 @@ pub enum RegistryChange {
     /// The volume is mounted at another place than recorded.
     Remounted {
         /// Mount point recorded earlier.
+        previous: AbsPath,
+    },
+    /// The entries of the recorded journal directory were moved into a new
+    /// one: the system trash of the account, or the trash of a journal of an
+    /// earlier release.
+    Moved {
+        /// Journal directory recorded earlier.
         previous: AbsPath,
     },
 }
@@ -134,10 +151,26 @@ impl Registry {
     /// Fails with the error of opening or reading the registry file, other
     /// than [`FsErrorKind::NotFound`].
     pub fn load(&self, fs: &dyn Fs) -> FsResult<Vec<VolumeRecord>> {
+        self.load_file(fs).map(|registry| registry.volumes)
+    }
+
+    /// Recorded directory of the command log; `None` when the registry names
+    /// none or cannot be read.
+    pub fn log(&self, fs: &dyn Fs) -> Option<AbsPath> {
+        self.load_file(fs).ok().and_then(|registry| registry.log)
+    }
+
+    /// Records the directory of the command log and keeps the volumes. The call
+    /// fails as [`Registry::store`] does.
+    pub(crate) fn store_log(&self, fs: &dyn FsWrite, dir: &AbsPath) -> FsResult<()> {
+        self.update(fs, |registry| registry.log = Some(dir.clone()))
+    }
+
+    fn load_file(&self, fs: &dyn Fs) -> FsResult<RegistryFile> {
         let file = self.file()?;
         let mut handle = match fs.open_read(&file) {
             Ok(handle) => handle,
-            Err(error) if error.kind == FsErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) if error.kind == FsErrorKind::NotFound => return Ok(RegistryFile::default()),
             Err(error) => return Err(error),
         };
         let mut bytes = Vec::new();
@@ -147,7 +180,6 @@ impl Registry {
         Ok(serde_json::from_slice::<RegistryFile>(&bytes)
             .ok()
             .filter(|registry| registry.version == FORMAT_VERSION)
-            .map(|registry| registry.volumes)
             .unwrap_or_default())
     }
 
@@ -160,7 +192,7 @@ impl Registry {
                     previous: record.id.clone(),
                 }));
             }
-            return Ok(if is_dir(fs, &record.journal)? {
+            return Ok(if is_own_dir(fs, &record.journal)? {
                 Lookup::Current(record.journal.clone())
             } else {
                 Lookup::Changed(RegistryChange::JournalMissing {
@@ -187,6 +219,28 @@ impl Registry {
         }))
     }
 
+    /// Earlier journal directories recorded for the mount point `mount`; empty
+    /// when there are none or the registry cannot be read.
+    pub(crate) fn previous_of(&self, fs: &dyn Fs, mount: &AbsPath) -> Vec<AbsPath> {
+        self.load(fs)
+            .unwrap_or_default()
+            .into_iter()
+            .find(|record| &record.mount == mount)
+            .map(|record| record.previous)
+            .unwrap_or_default()
+    }
+
+    /// Current journal directory of a directory recorded in a manifest or in
+    /// the index: the directory itself, or the journal directory that took
+    /// over its entries. An unreadable registry translates nothing.
+    pub fn current_dir(&self, fs: &dyn Fs, recorded: &AbsPath) -> AbsPath {
+        self.load(fs)
+            .unwrap_or_default()
+            .into_iter()
+            .find(|record| record.previous.contains(recorded))
+            .map_or_else(|| recorded.clone(), |record| record.journal)
+    }
+
     /// Records the journal directory of a mount point, replacing an earlier
     /// record of the same mount point.
     ///
@@ -194,6 +248,19 @@ impl Registry {
     /// volume: a volume may be mounted at several places at once (bind
     /// mounts), and renames do not cross mounts.
     pub(crate) fn store(&self, fs: &dyn FsWrite, record: VolumeRecord) -> FsResult<()> {
+        self.update(fs, |registry| {
+            registry
+                .volumes
+                .retain(|existing| existing.mount != record.mount);
+            registry.volumes.push(record);
+            registry
+                .volumes
+                .sort_by(|left, right| left.mount.cmp(&right.mount));
+        })
+    }
+
+    /// Changes the registry under its lock and replaces the file atomically.
+    fn update(&self, fs: &dyn FsWrite, change: impl FnOnce(&mut RegistryFile)) -> FsResult<()> {
         let scope = maintenance_scope();
         let file = self.file()?;
         ensure_dir_all(fs, &scope, &self.dir)?;
@@ -201,14 +268,9 @@ impl Registry {
             .dir
             .join_name(&format!("{VOLUMES_FILE}{LOCK_SUFFIX}"))?;
         let _lock = fs.lock_exclusive(&lock, LOCK_TIMEOUT)?;
-        let mut volumes = self.load(fs)?;
-        volumes.retain(|existing| existing.mount != record.mount);
-        volumes.push(record);
-        volumes.sort_by(|left, right| left.mount.cmp(&right.mount));
-        let registry = RegistryFile {
-            version: FORMAT_VERSION,
-            volumes,
-        };
+        let mut registry = self.load_file(fs)?;
+        registry.version = FORMAT_VERSION;
+        change(&mut registry);
         let bytes = serde_json::to_vec_pretty(&registry)
             .map_err(|_| FsError::new(FsErrorKind::Io, "encode", Some(file.as_path())))?;
         let temp = write_temp(fs, &scope, &self.dir, VOLUMES_FILE, &bytes)?;
@@ -234,6 +296,17 @@ fn same_identity(left: &VolumeId, right: &VolumeId) -> bool {
 fn relocate(journal: &AbsPath, from: &AbsPath, to: &AbsPath) -> Option<AbsPath> {
     let relative = journal.as_path().strip_prefix(from.as_path()).ok()?;
     AbsPath::new(to.as_path().join(relative)).ok()
+}
+
+/// Whether `path` is a directory of the user the journal writes as; a
+/// directory of another user is treated as missing, so that a new journal
+/// directory of the right user is selected.
+fn is_own_dir(fs: &dyn Fs, path: &AbsPath) -> FsResult<bool> {
+    match (fs.journal_owner(), is_dir(fs, path)?) {
+        (_, false) => Ok(false),
+        (None, true) => Ok(true),
+        (Some(owner), true) => super::location::owned_dir(fs, path, owner),
+    }
 }
 
 fn is_dir(fs: &dyn Fs, path: &AbsPath) -> FsResult<bool> {
@@ -350,6 +423,7 @@ mod tests {
             mount: abs(mount),
             fs_type: "ext4".to_owned(),
             journal: abs(journal),
+            previous: Vec::new(),
         }
     }
 
