@@ -25,10 +25,9 @@ use nurt_contracts::fs::LinkKind;
 use nurt_js::{JsResult, Scope, Value};
 
 use super::codec::{Encoding, path_bytes};
-use super::constants::{
-    UV_DIRENT_BLOCK, UV_DIRENT_CHAR, UV_DIRENT_DIR, UV_DIRENT_FIFO, UV_DIRENT_FILE, UV_DIRENT_LINK,
-    UV_DIRENT_SOCKET, UV_DIRENT_UNKNOWN,
-};
+use super::constants::{UV_DIRENT_DIR, UV_DIRENT_FILE, UV_DIRENT_LINK, UV_DIRENT_UNKNOWN};
+#[cfg(unix)]
+use super::constants::{UV_DIRENT_BLOCK, UV_DIRENT_CHAR, UV_DIRENT_FIFO, UV_DIRENT_SOCKET};
 use super::errmap::{FsFailure, OpResult, named, uv_failure, uv_failure2};
 use super::fdio::{self, flags};
 use super::plan::{self, Step};
@@ -179,7 +178,7 @@ fn write_syscall(errno: i32) -> &'static str {
 
 #[cfg(windows)]
 fn with_platform_identity(record: StatRecord, path: &Path, follow: bool) -> StatRecord {
-    use nurt_contracts::fs::{Follow, Fs};
+    use nurt_contracts::fs::Follow;
     let Ok(absolute) = plan::absolute_path(path) else {
         return record;
     };
@@ -233,7 +232,7 @@ pub fn statfs_path(path: &Path) -> OpResult<StatFsRecord> {
     }
     #[cfg(windows)]
     {
-        use nurt_contracts::fs::{AbsPath, Fs};
+        use nurt_contracts::fs::AbsPath;
         let absolute =
             plan::absolute_path(path).map_err(|errno| plan_failure(errno, "statfs", path))?;
         let target =

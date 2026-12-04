@@ -50,12 +50,12 @@ mod imp {
     use std::thread;
     use std::time::Duration;
 
-    use windows_sys::Win32::Foundation::HGLOBAL;
+    use windows_sys::Win32::Foundation::{GlobalFree, HGLOBAL};
     use windows_sys::Win32::System::DataExchange::{
         CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
     };
     use windows_sys::Win32::System::Memory::{
-        GMEM_MOVEABLE, GlobalAlloc, GlobalFree, GlobalLock, GlobalUnlock,
+        GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock,
     };
     use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 
@@ -136,7 +136,7 @@ mod imp {
             // SAFETY: the clipboard is open and emptied by the caller, the
             // block is a movable unlocked allocation and the format expects
             // such a block.
-            let result = unsafe { SetClipboardData(CF_UNICODETEXT, self.0) };
+            let result = unsafe { SetClipboardData(u32::from(CF_UNICODETEXT), self.0) };
             if result.is_null() {
                 return Err(io::Error::last_os_error());
             }

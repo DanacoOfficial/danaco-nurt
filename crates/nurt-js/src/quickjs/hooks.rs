@@ -79,7 +79,7 @@ pub(crate) unsafe extern "C" fn rejection_callback(
 
 pub(crate) unsafe extern "C" fn promise_hook_callback(
     ctx: *mut JSContext,
-    kind: c_uint,
+    kind: JSPromiseHookType,
     promise: JSValue,
     parent: JSValue,
     _opaque: *mut c_void,
