@@ -96,9 +96,21 @@ their own version numbers, described in the specification.
   keeps its output: the pseudoconsole is closed when its screen has been
   quiet for 200 ms, at most 2 s after the end of the program, instead of at
   once, which dropped the last screen.
-- On Windows the wait for a list of jobs no longer drops a running job whose
-  file the supervisor replaces at that moment; the read of a job file is
-  repeated when the file is briefly missing or locked.
+- The test of the wait for a list of jobs waits up to 10 s instead of 300 ms
+  for two jobs that take 50 ms; on a busy Windows runner the start of a
+  program took longer than 300 ms, so one job was still running at the limit.
+- The tests of `control_flow` write their files without the write bit of the
+  group, because `import` refuses such a file and a host with the umask 002
+  created them.
+- The test of the native calls of `nurt-ext` is gated by two attributes, so
+  that Clippy with `--all-features` treats its helpers as test code.
+- CodeQL: `getifaddrs` writes its list pointer into an uninitialized
+  location in `nurt-net`, the writer of the Go binding does not compute a
+  capacity from the length of a message, and the name of a temporary file of
+  Windows names its clock part instead of a nonce.
+- Dependencies: `astro` 7.4.7 and a lock file with `undici` 8.14.1 and
+  `zod` 4.6.7 for the website, `lodash` 4.18.0 in the install model of the
+  benchmarks and `vitest` ^4.1.11 in the JSON corpus of the tests.
 - The smoke test of the container images pulls an image that is not present
   before it runs it; the message of the pull reached the check of the version
   output, so the publication of the images of 0.1.7 failed.
