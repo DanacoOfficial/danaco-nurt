@@ -2857,9 +2857,10 @@ fn path_functions() {
         c.static_call(p, "GetFullPath", &[s("/a/../b")]),
         "/b"
     );
+    // The process directory may end with a separator, as `TMPDIR` on macOS.
     let dir = c.process_directory_text();
     let full = must(c.static_call(p, "GetFullPath", &[s("x")]));
-    assert_eq!(c.text(&full), format!("{dir}/x"));
+    assert_eq!(c.text(&full), format!("{}/x", dir.trim_end_matches('/')));
     let temp = must(c.static_call(p, "GetTempPath", &[]));
     assert!(c.text(&temp).ends_with('/'));
     let random = must(c.static_call(p, "GetRandomFileName", &[]));

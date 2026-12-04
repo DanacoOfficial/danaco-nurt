@@ -714,6 +714,13 @@ mod tests {
             .rsplit_once('/')
             .map_or("/", |(parent, _)| parent)
             .to_owned();
+        // `/home` is a home only as a parent of the home directory of the host,
+        // as on Linux; on macOS the homes lie in `/Users`.
+        let home_root = if home.starts_with("/home/") {
+            "home"
+        } else {
+            "system_path"
+        };
         file(&test, "/etc/hosts", b"h");
         file(&test, "/usr/lib/x/y.so", b"s");
         file(&test, &format!("{home}/notes.txt"), b"n");
@@ -723,7 +730,7 @@ mod tests {
             ("/usr", "system_path"),
             ("/usr/lib", "system_path"),
             ("/var", "system_path"),
-            ("/home", "home"),
+            ("/home", home_root),
             ("/root", "home"),
             (home.as_str(), "home"),
             (home_parent.as_str(), "home"),
