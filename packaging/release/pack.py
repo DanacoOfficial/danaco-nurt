@@ -21,6 +21,11 @@ SOURCE_DATE_EPOCH.
 The program archive nurt-<version>-<target> contains:
 
   nurt or nurt.exe        executable
+  sh, bash, pwsh,         symbolic links to nurt, the names of the compatibility
+  powershell, node,
+  npm, npx                interpreters (Linux and macOS archives; the Windows
+                          setup creates its own names, see
+                          packaging/windows-installer)
   nurt-compat or          script of the packages that registers the names of the
   nurt-compat.ps1         compatibility interpreters (shell; PowerShell on Windows)
   LICENSE, NOTICE,        texts of the repository
@@ -61,6 +66,9 @@ import zipfile
 from pathlib import Path
 
 ROOT_TEXTS = ("LICENSE", "NOTICE", "README.md", "CHANGELOG.md")
+# Names under which the executable runs a compatibility interpreter; the
+# archives of Linux and macOS hold one symbolic link of each name to `nurt`.
+INTERPRETER_LINKS = ("sh", "bash", "pwsh", "powershell", "node", "npm", "npx")
 # Script that the packages run to register the names of the compatibility
 # interpreters: a shell script in the archives of Unix, PowerShell in Windows.
 COMPAT_SCRIPT_UNIX = Path("packaging") / "common" / "nurt-compat"
@@ -93,6 +101,13 @@ PKG_CONFIG_MUSL = PKG_CONFIG + "Libs.private: {private}\n"
 
 class PackError(Exception):
     """A reason the archive cannot be assembled."""
+
+
+class Link:
+    """An entry of a tar archive that is a symbolic link to another entry of the same directory."""
+
+    def __init__(self, target):
+        self.target = target
 
 
 def parse_arguments(argv):
@@ -131,6 +146,9 @@ def collect(arguments):
     entries = {}
     name = "nurt.exe" if windows else "nurt"
     entries[name] = arguments.binary
+    if not windows:
+        for link in INTERPRETER_LINKS:
+            entries[link] = Link(name)
     for text in ROOT_TEXTS:
         source = arguments.root / text
         if not source.is_file():
@@ -182,6 +200,8 @@ def is_executable(path):
 
 
 def content(source):
+    if isinstance(source, Link):
+        raise PackError(f"a symbolic link cannot be stored in a zip archive: {source.target}")
     return source if isinstance(source, bytes) else source.read_bytes()
 
 
@@ -202,6 +222,16 @@ def write_tar(destination, top, entries, epoch):
                 info.uname = info.gname = "root"
                 archive.addfile(info)
             for path in sorted(entries):
+                if isinstance(entries[path], Link):
+                    info = tarfile.TarInfo(f"{top}/{path}")
+                    info.type = tarfile.SYMTYPE
+                    info.linkname = entries[path].target
+                    info.mode = 0o777
+                    info.mtime = epoch
+                    info.uid = info.gid = 0
+                    info.uname = info.gname = "root"
+                    archive.addfile(info)
+                    continue
                 data = content(entries[path])
                 info = tarfile.TarInfo(f"{top}/{path}")
                 info.size = len(data)

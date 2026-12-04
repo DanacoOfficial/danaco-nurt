@@ -59,6 +59,8 @@ Kod wyjścia procesu jest kodem wyjścia interpretera (`ERRORLEVEL`, `$LASTEXITC
 
 Instalatory rejestrują te nazwy. Archiwa Linux i macOS zawierają dowiązania `sh`, `bash`, `pwsh`, `node`, `npm` i `npx` do `nurt`; instalator Windows tworzy w katalogu Nurt pliki `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` i `bash.exe` (dowiązania twarde albo kopie, gdy katalog leży na innym woluminie), dopisuje katalog na początek `PATH` maszyny i ustawia `ComSpec`. Zob. [Instalacja](../site/installation.md).
 
+`run` korzysta z tych samych interpreterów jako rozwiązania zastępczego: `run ["bash", "-c", "echo hi"]` uruchamia program `bash` z `PATH`, a gdy `PATH` go nie ma, plik wykonywalny Nurt z `NURT_PERSONALITY=bash`. To samo dotyczy `sh`, `cmd`, `pwsh`, `powershell` (interpreter `pwsh`), `node`, `npm` i `npx`. Przy `NURT_PREFER_INTERNAL=1` w środowisku programu kolejność jest odwrócona: interpreter Nurt jest uruchamiany nawet wtedy, gdy `PATH` ma ten program. Nazwa z katalogiem (`./sh`, `/usr/bin/bash`) zawsze uruchamia wskazany plik. Szczegóły opisuje dokumentacja polecenia `run`.
+
 W systemie Windows istnieje też ukryte wejście `nurt cmd-ifeo <image> [arguments]`: wartość debuggera z opcji instalatora „Zastąp cmd.exe (IFEO)” sprawia, że Windows uruchamia je zamiast `cmd.exe`; uruchamia ono interpreter `cmd` z `[arguments]`, bez ścieżki obrazu.
 
 ## Funkcje kompilacji {#build-features}

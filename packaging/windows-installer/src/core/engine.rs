@@ -6,7 +6,7 @@
 // Responsibility:   Installation engine: runs an installation or an undo as stages, writes the journal of every change and rolls back when a stage fails.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installation engine.
@@ -29,10 +29,10 @@ use std::time::{Duration, Instant};
 use crate::error::{SetupError, SetupResult};
 use crate::journal::{self, Entry, FileRecord, Journal, Record};
 use crate::model::{
-    FinishEvent, Layout, LogLine, Options, ProgressEvent, Scope, StageState, Summary, Tone, Undone,
-    UserPaths,
+    FinishEvent, INTERPRETER_NAMES, Layout, LogLine, Options, ProgressEvent, Scope, StageState,
+    Summary, Tone, Undone, UserPaths,
 };
-use crate::registry::{self, KeyRecord, UninstallEntry};
+use crate::registry::{self, KeyRecord, UninstallEntry, ValueRecord};
 use crate::{location, logfile, paths, payload, shortcuts, terminal, textedit};
 
 /// Stages of an installation with their share of the progress.
@@ -139,6 +139,12 @@ pub(crate) fn plan(options: &Options, user: &UserPaths) -> Vec<String> {
             layout.root.display()
         ));
     }
+    if options.interpreters {
+        items.push(format!(
+            "create the interpreter names in {}",
+            layout.bin.display()
+        ));
+    }
     items.push(format!(
         "copy the uninstaller and the icon to {}",
         layout.root.display()
@@ -150,6 +156,13 @@ pub(crate) fn plan(options: &Options, user: &UserPaths) -> Vec<String> {
             layout.bin.display(),
             options.scope.name()
         ));
+    }
+    if options.interpreters {
+        items.push(COMSPEC_TEXT.to_string());
+        items.push(FILE_TYPES_TEXT.to_string());
+        if options.replaces_cmd() {
+            items.push(IFEO_TEXT.to_string());
+        }
     }
     if options.start_menu {
         items.push("create the Start Menu shortcuts Danaco Nurt".to_string());
@@ -209,6 +222,12 @@ pub(crate) fn describe(entry: &Entry) -> String {
                 format!("copy LICENSE and NOTICE to {dir}")
             }
         }
+        Entry::InterpreterNames { dir, .. } => format!("create the interpreter names in {dir}"),
+        Entry::RegistryValues { values, .. } => match values_kind(values) {
+            ValuesKind::ComSpec => COMSPEC_TEXT.to_string(),
+            ValuesKind::FileTypes => FILE_TYPES_TEXT.to_string(),
+            ValuesKind::Ifeo => IFEO_TEXT.to_string(),
+        },
         Entry::Registry { .. } => "register Danaco Nurt in Windows".to_string(),
         Entry::SetPath { scope, entry, .. } => format!("add {entry} to the {} PATH", scope.name()),
         Entry::Shortcuts { paths, .. } => {
@@ -235,6 +254,97 @@ pub(crate) fn describe(entry: &Entry) -> String {
         }
         Entry::ConfigFile { path, .. } => format!("write the first configuration {path}"),
         Entry::End { .. } => "close the setup journal".to_string(),
+    }
+}
+
+/// Text of the entry that sets `ComSpec`.
+const COMSPEC_TEXT: &str = "set ComSpec to the cmd.exe of Nurt";
+
+/// Text of the entry that associates the file types.
+const FILE_TYPES_TEXT: &str = "associate .bat, .cmd and .ps1 files with Nurt";
+
+/// Text of the entry that replaces `cmd.exe`.
+const IFEO_TEXT: &str = "replace cmd.exe through Image File Execution Options";
+
+/// Key of the options of the execution of images, below the hive of the machine.
+const IFEO_KEY: &str =
+    r"Software\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\cmd.exe";
+
+/// The same key in the view of the 32-bit programs.
+const IFEO_KEY_32: &str = r"Software\Wow6432Node\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\cmd.exe";
+
+/// Keys of the commands that open `.bat`, `.cmd` and `.ps1` files, below the classes of the scope.
+const BAT_KEY: &str = r"Software\Classes\batfile\shell\open\command";
+const CMD_KEY: &str = r"Software\Classes\cmdfile\shell\open\command";
+const PS1_KEY: &str = r"Software\Classes\Microsoft.PowerShellScript.1\Shell\0\Command";
+
+/// What a group of registry values of an entry sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ValuesKind {
+    /// The variable `ComSpec`.
+    ComSpec,
+    /// The commands of the file types.
+    FileTypes,
+    /// The debugger of `cmd.exe`.
+    Ifeo,
+}
+
+/// Text of the entry that sets the values of a kind.
+fn describe_kind(kind: ValuesKind) -> &'static str {
+    match kind {
+        ValuesKind::ComSpec => COMSPEC_TEXT,
+        ValuesKind::FileTypes => FILE_TYPES_TEXT,
+        ValuesKind::Ifeo => IFEO_TEXT,
+    }
+}
+
+/// First argument with which the debugger value starts `nurt.exe` as `cmd.exe`.
+const IFEO_ENTRY: &str = "cmd-ifeo";
+
+/// The values of the commands of the file types: key, name, text and whether the text expands
+/// variables. The batch files run in the interpreter `cmd` of Nurt and the scripts of PowerShell
+/// in `pwsh`; `/S` makes the interpreter remove the outer quotes whatever the path holds.
+fn file_type_values(exe: &str) -> Vec<(String, String, String, bool)> {
+    let batch = format!("\"{exe}\" cmd /S /C \"\"%1\" %*\"");
+    let script = format!("\"{exe}\" pwsh -File \"%1\" %*");
+    vec![
+        (BAT_KEY.to_string(), String::new(), batch.clone(), false),
+        (CMD_KEY.to_string(), String::new(), batch, false),
+        (PS1_KEY.to_string(), String::new(), script, false),
+    ]
+}
+
+/// The debugger values of `cmd.exe`, in the view of the 64-bit and of the 32-bit programs.
+fn ifeo_values(exe: &str) -> Vec<(String, String, String, bool)> {
+    let debugger = format!("\"{exe}\" {IFEO_ENTRY}");
+    vec![
+        (
+            IFEO_KEY.to_string(),
+            "Debugger".to_string(),
+            debugger.clone(),
+            false,
+        ),
+        (
+            IFEO_KEY_32.to_string(),
+            "Debugger".to_string(),
+            debugger,
+            false,
+        ),
+    ]
+}
+
+/// The kind of a group of values, from the key of the first one.
+fn values_kind(values: &[ValueRecord]) -> ValuesKind {
+    let key = values
+        .first()
+        .map(|value| value.key.to_ascii_lowercase())
+        .unwrap_or_default();
+    if key.contains("image file execution options") {
+        ValuesKind::Ifeo
+    } else if key.contains("classes") {
+        ValuesKind::FileTypes
+    } else {
+        ValuesKind::ComSpec
     }
 }
 
@@ -633,6 +743,7 @@ impl Install<'_> {
                 files,
             });
         }
+        self.make_interpreter_names(&mut placed)?;
         // The files of an earlier installation that the new archive no longer has.
         for path in old {
             if !placed.contains(&path.display().to_string().to_ascii_lowercase())
@@ -673,6 +784,56 @@ impl Install<'_> {
             ],
         });
         self.tick(1.0);
+        Ok(())
+    }
+
+    /// Makes the names of the compatibility interpreters next to `nurt.exe`: a hard link of each
+    /// name to `nurt.exe`, or a copy where the volume cannot link.
+    fn make_interpreter_names(&mut self, placed: &mut HashSet<String>) -> SetupResult<()> {
+        if !self.env.options.interpreters {
+            return Ok(());
+        }
+        let exe = self.layout.exe();
+        self.log.push(LogLine::command(
+            "names",
+            &self.layout.bin.display().to_string(),
+        ));
+        let size = fs::metadata(&exe)
+            .map_err(|error| SetupError::io(&exe, &error))?
+            .len();
+        let sum = payload::sha256_of_file(&exe).map_err(|error| SetupError::io(&exe, &error))?;
+        let mut files = Vec::new();
+        let mut copies = 0u32;
+        for name in INTERPRETER_NAMES {
+            if (self.env.cancel)() {
+                return Err(SetupError::new("cancelled", ""));
+            }
+            let destination = self.layout.bin.join(name);
+            let replaced = self.keep_backup(&destination)?;
+            self.placed.push((destination.clone(), replaced));
+            if fs::hard_link(&exe, &destination).is_err() {
+                fs::copy(&exe, &destination)
+                    .map_err(|error| SetupError::io(&destination, &error))?;
+                copies += 1;
+                self.size += size;
+            }
+            placed.insert(destination.display().to_string().to_ascii_lowercase());
+            files.push(FileRecord {
+                path: name.to_string(),
+                sha256: sum.clone(),
+                size,
+                replaced,
+            });
+        }
+        self.journal.push(Entry::InterpreterNames {
+            dir: self.layout.bin.display().to_string(),
+            files,
+        });
+        let linked = INTERPRETER_NAMES.len() as u32 - copies;
+        self.log.push(LogLine::answer(
+            format!("{linked} hard links, {copies} copies"),
+            Tone::Plain,
+        ));
         Ok(())
     }
 
@@ -720,9 +881,14 @@ impl Install<'_> {
         self.log.push(LogLine::command("path", scope.name()));
         if self.env.options.path {
             let bin = self.layout.bin.display().to_string();
-            match registry::path_insert(scope, &bin)
-                .map_err(|error| registry_error("PATH", error))?
-            {
+            // With the interpreter names the folder goes first, so that `cmd.exe` and the other
+            // names are found before the programs of Windows.
+            let inserted = if self.env.options.interpreters {
+                registry::path_insert_front(scope, &bin)
+            } else {
+                registry::path_insert(scope, &bin)
+            };
+            match inserted.map_err(|error| registry_error("PATH", error))? {
                 Some(previous) => {
                     self.summary.path_changed = true;
                     self.journal.push(Entry::SetPath {
@@ -739,7 +905,123 @@ impl Install<'_> {
             self.log
                 .push(LogLine::answer("left unchanged", Tone::Plain));
         }
+        self.interpreter_registry()
+    }
+
+    /// Registers the program for what it replaces: `ComSpec`, the commands of the file types
+    /// `.bat`, `.cmd` and `.ps1` and, when chosen, the debugger of `cmd.exe`.
+    ///
+    /// What an earlier run of the setup registered and this run does not repeat is undone at once:
+    /// a `ComSpec` that points at a name which this run removes would break every program that
+    /// reads it.
+    fn interpreter_registry(&mut self) -> SetupResult<()> {
+        let options = self.env.options;
+        let scope = self.scope;
+        let earlier = self.earlier_values();
+        let exe = self.layout.exe().display().to_string();
+        let mut groups: Vec<(ValuesKind, Vec<(String, String, String, bool)>)> = Vec::new();
+        if options.interpreters {
+            let comspec = self.layout.bin.join("cmd.exe").display().to_string();
+            groups.push((
+                ValuesKind::ComSpec,
+                vec![(
+                    registry::environment_path(scope).to_string(),
+                    "ComSpec".to_string(),
+                    comspec,
+                    true,
+                )],
+            ));
+            groups.push((ValuesKind::FileTypes, file_type_values(&exe)));
+            if options.replaces_cmd() {
+                groups.push((ValuesKind::Ifeo, ifeo_values(&exe)));
+            }
+        }
+        for (entry, kind) in &earlier {
+            if !groups.iter().any(|(wanted, _)| wanted == kind)
+                && let Err(error) = undo_entry(entry, Mode::Remove)
+            {
+                self.warn(format!("an earlier registration was not undone: {error}"));
+            }
+        }
+        if groups.is_empty() {
+            return Ok(());
+        }
+        if options.replace_cmd && !options.replaces_cmd() {
+            self.warn("cmd.exe is replaced only for all users together with the interpreter names");
+        }
+        self.log
+            .push(LogLine::command("interpreters", scope.name()));
+        for (kind, values) in groups {
+            let records: Vec<ValueRecord> = values
+                .iter()
+                .map(|(key, name, text, _)| {
+                    let mut record = registry::value_state(scope, key, name, text);
+                    if let Some(old) = earlier.iter().find_map(|(entry, _)| match entry {
+                        Entry::RegistryValues { values, .. } => values
+                            .iter()
+                            .find(|old| old.key.eq_ignore_ascii_case(key) && old.name == *name),
+                        _ => None,
+                    }) {
+                        registry::inherit_previous(&mut record, old);
+                    }
+                    record
+                })
+                .collect();
+            // The entry is written before the values, so that a failure in the middle is still undone.
+            self.journal.push(Entry::RegistryValues {
+                scope,
+                values: records,
+            });
+            let mut failure = None;
+            for (key, name, text, expand) in &values {
+                if let Err(error) = registry::write_text(scope, key, name, text, *expand) {
+                    failure = Some(format!("{key}: {error}"));
+                    break;
+                }
+            }
+            match (kind, failure) {
+                (ValuesKind::ComSpec, Some(detail)) => {
+                    return Err(SetupError::new("registry", format!("ComSpec: {detail}")));
+                }
+                (_, Some(detail)) => {
+                    self.warn(format!("{}: {detail}", describe_kind(kind)));
+                }
+                (ValuesKind::ComSpec, None) => {
+                    crate::sys::broadcast_environment_change();
+                    self.log.push(LogLine::answer("ComSpec", Tone::Plain));
+                }
+                (ValuesKind::FileTypes, None) => {
+                    self.log
+                        .push(LogLine::answer(".bat, .cmd and .ps1", Tone::Plain));
+                }
+                (ValuesKind::Ifeo, None) => {
+                    self.log
+                        .push(LogLine::answer("Image File Execution Options", Tone::Plain));
+                }
+            }
+        }
         Ok(())
+    }
+
+    /// The entries of the journal of an earlier installation that registered values of this scope,
+    /// with their kind.
+    fn earlier_values(&self) -> Vec<(Entry, ValuesKind)> {
+        let scope = self.scope;
+        entries_of(&self.layout.journal(), |entry| {
+            matches!(entry, Entry::RegistryValues { .. })
+        })
+        .into_iter()
+        .filter_map(|entry| match &entry {
+            Entry::RegistryValues {
+                scope: found,
+                values,
+            } if *found == scope => {
+                let kind = values_kind(values);
+                Some((entry, kind))
+            }
+            _ => None,
+        })
+        .collect()
     }
 
     // ------------------------------------------------------------------------ integrate
@@ -1186,7 +1468,9 @@ pub(crate) fn remove_tree(path: &Path) -> Result<(), String> {
 pub(crate) fn written_paths(records: &[Record]) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for record in records {
-        if let Entry::WriteFiles { dir, files } = &record.entry {
+        if let Entry::WriteFiles { dir, files } | Entry::InterpreterNames { dir, files } =
+            &record.entry
+        {
             for file in files {
                 out.push(Path::new(dir).join(&file.path));
             }
@@ -1212,8 +1496,11 @@ pub(crate) fn undo_entry(entry: &Entry, mode: Mode) -> Result<(), String> {
             }
             Ok(())
         }
-        Entry::WriteFiles { dir, files } => undo_files(dir, files, mode),
+        Entry::WriteFiles { dir, files } | Entry::InterpreterNames { dir, files } => {
+            undo_files(dir, files, mode)
+        }
         Entry::Registry { scope, keys } => undo_registry(*scope, keys, mode),
+        Entry::RegistryValues { scope, values } => undo_values(*scope, values),
         Entry::SetPath {
             scope,
             entry,
@@ -1327,6 +1614,27 @@ fn undo_registry(scope: Scope, keys: &[KeyRecord], mode: Mode) -> Result<(), Str
     }
 }
 
+/// Puts registry values back. A value that somebody else changed after the setup wrote it stays
+/// as it is.
+fn undo_values(scope: Scope, values: &[ValueRecord]) -> Result<(), String> {
+    let mut failed = Vec::new();
+    let mut environment = false;
+    for record in values {
+        if let Err(error) = registry::restore_value(scope, record) {
+            failed.push(format!("{}: {error}", record.key));
+        }
+        environment |= record.key == registry::environment_path(scope);
+    }
+    if environment {
+        crate::sys::broadcast_environment_change();
+    }
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(failed.join("; "))
+    }
+}
+
 fn remove_empty_parents(path: &Path, stop: &Path) {
     let mut current = path.parent();
     while let Some(directory) = current {
@@ -1361,6 +1669,7 @@ pub(crate) struct UndoEnv<'a> {
 fn undo_stage(entry: &Entry) -> &'static str {
     match entry {
         Entry::Registry { .. }
+        | Entry::RegistryValues { .. }
         | Entry::SetPath { .. }
         | Entry::TerminalDefault { .. }
         | Entry::PowershellProfile { .. } => "restore",

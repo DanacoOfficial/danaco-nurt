@@ -6,7 +6,7 @@
 // Responsibility:   Registry access of the installation: the entry of the list of installed applications, App Paths, PATH and shell folders.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry access of the installation.
@@ -28,7 +28,7 @@ use winreg::{RegKey, RegValue};
 use crate::model::{Layout, Scope};
 use crate::paths::expand_env;
 use crate::sys;
-use crate::textedit::{path_add, path_remove};
+use crate::textedit::{path_add, path_add_front, path_remove};
 
 /// Key of the entry in "Installed apps".
 pub(crate) const UNINSTALL_KEY: &str =
@@ -204,6 +204,122 @@ pub(crate) fn delete_tree(scope: Scope, path: &str) -> io::Result<()> {
     }
 }
 
+/// A value that the setup wrote, with what it replaced.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ValueRecord {
+    /// Path of the key below the hive.
+    pub(crate) key: String,
+    /// Name of the value; empty for the default value of the key.
+    pub(crate) name: String,
+    /// The text that the setup wrote.
+    pub(crate) written: String,
+    /// The value before; `None` when the key had none.
+    pub(crate) previous: Option<StoredValue>,
+    /// The topmost key that the setup created for the value; `None` when the key existed.
+    pub(crate) created: Option<String>,
+}
+
+/// Takes the state of a value before it is written.
+pub(crate) fn value_state(scope: Scope, key: &str, name: &str, written: &str) -> ValueRecord {
+    let hive = root(scope);
+    let previous = hive
+        .open_subkey_with_flags(key, KEY_READ)
+        .ok()
+        .and_then(|opened| opened.get_raw_value(name).ok())
+        .map(|value| StoredValue {
+            name: name.to_string(),
+            kind: number_of(&value.vtype),
+            data: to_hex(&value.bytes),
+        });
+    let parts: Vec<&str> = key.split('\\').collect();
+    let created = (1..=parts.len())
+        .map(|count| parts[..count].join("\\"))
+        .find(|prefix| hive.open_subkey_with_flags(prefix, KEY_READ).is_err());
+    ValueRecord {
+        key: key.to_string(),
+        name: name.to_string(),
+        written: written.to_string(),
+        previous,
+        created,
+    }
+}
+
+/// Reads a text value of the test registry; `None` when the key or the value does not exist.
+#[cfg(test)]
+pub(crate) fn read_text(scope: Scope, key: &str, name: &str) -> Option<String> {
+    let opened = root(scope).open_subkey_with_flags(key, KEY_READ).ok()?;
+    opened.get_raw_value(name).ok().map(|value| decode(&value))
+}
+
+/// A run that finds the value its own earlier run wrote keeps what that earlier run replaced, so
+/// that Undo puts back the state before the first installation.
+pub(crate) fn inherit_previous(record: &mut ValueRecord, earlier: &ValueRecord) {
+    let ours = record
+        .previous
+        .as_ref()
+        .is_some_and(|stored| stored.data == to_hex(&encode(&earlier.written)));
+    if ours {
+        record.previous.clone_from(&earlier.previous);
+        record.created.clone_from(&earlier.created);
+    }
+}
+
+/// Writes a text value and creates the key when it does not exist.
+pub(crate) fn write_text(
+    scope: Scope,
+    key: &str,
+    name: &str,
+    text: &str,
+    expand: bool,
+) -> io::Result<()> {
+    let (opened, _) = root(scope).create_subkey_with_flags(key, KEY_READ | KEY_WRITE)?;
+    opened.set_raw_value(
+        name,
+        &RegValue {
+            bytes: Cow::Owned(encode(text)),
+            vtype: if expand { REG_EXPAND_SZ } else { REG_SZ },
+        },
+    )
+}
+
+/// Puts a value back to the state taken before the setup wrote it. A value that has another text
+/// than the setup wrote stays as it is: somebody changed it since.
+pub(crate) fn restore_value(scope: Scope, record: &ValueRecord) -> io::Result<()> {
+    let Ok(opened) = root(scope).open_subkey_with_flags(&record.key, KEY_READ | KEY_WRITE) else {
+        return Ok(());
+    };
+    let current = opened
+        .get_raw_value(&record.name)
+        .ok()
+        .map(|value| decode(&value));
+    if current.is_some_and(|text| text != record.written) {
+        return Ok(());
+    }
+    match &record.previous {
+        Some(stored) => {
+            let bytes = from_hex(&stored.data);
+            opened.set_raw_value(
+                &record.name,
+                &RegValue {
+                    bytes: Cow::Borrowed(&bytes),
+                    vtype: kind_of(stored.kind),
+                },
+            )?;
+        }
+        None => match opened.delete_value(&record.name) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        },
+    }
+    drop(opened);
+    if record.previous.is_none()
+        && let Some(top) = &record.created
+    {
+        delete_tree(scope, top)?;
+    }
+    Ok(())
+}
+
 /// An installation found in the registry, the machine one first.
 pub(crate) fn find_installation() -> Option<(Scope, PathBuf, String)> {
     [Scope::Machine, Scope::User].into_iter().find_map(|scope| {
@@ -260,6 +376,15 @@ pub(crate) fn write_app_paths(scope: Scope, layout: &Layout) -> io::Result<()> {
     key.set_value("", &layout.exe().display().to_string())?;
     key.set_value("Path", &layout.bin.display().to_string())?;
     Ok(())
+}
+
+/// Path of the key of the environment variables of a scope, below the hive.
+pub(crate) fn environment_path(scope: Scope) -> &'static str {
+    if scope == Scope::Machine {
+        MACHINE_ENVIRONMENT
+    } else {
+        USER_ENVIRONMENT
+    }
 }
 
 fn environment_key(scope: Scope) -> io::Result<RegKey> {
@@ -343,6 +468,18 @@ pub(crate) fn write_path(scope: Scope, text: Option<&str>) -> io::Result<()> {
 pub(crate) fn path_insert(scope: Scope, entry: &str) -> io::Result<Option<Option<String>>> {
     let current = read_path(scope)?;
     match path_add(current.as_deref().unwrap_or(""), entry) {
+        Some(updated) => {
+            write_path(scope, Some(&updated))?;
+            Ok(Some(current))
+        }
+        None => Ok(None),
+    }
+}
+
+/// Puts a directory at the start of `Path`; returns the previous value when `Path` changed.
+pub(crate) fn path_insert_front(scope: Scope, entry: &str) -> io::Result<Option<Option<String>>> {
+    let current = read_path(scope)?;
+    match path_add_front(current.as_deref().unwrap_or(""), entry) {
         Some(updated) => {
             write_path(scope, Some(&updated))?;
             Ok(Some(current))

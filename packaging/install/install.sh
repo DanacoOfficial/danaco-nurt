@@ -7,13 +7,14 @@
 # Responsibility:   Installs the nurt executable of a Danaco Nurt release.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Installs the nurt executable of a Danaco Nurt release.
 #
 #   curl -fsSL https://nurt.danaco-group.pl/install.sh | sh
 #   sh install.sh [--version VERSION] [--bin-dir DIR] [--public-key FILE|URL]
+#                 [--no-interpreter-links]
 #
 # The script detects the operating system and the processor architecture,
 # downloads the release archive, verifies its SHA-256 digest against the
@@ -24,6 +25,13 @@
 # On Linux the script takes the static musl archive when the release has one
 # and the glibc archive otherwise; a machine with musl takes only the musl one.
 #
+# Next to nurt the script creates the symbolic links sh, bash, pwsh, node, npm
+# and npx to it: the executable runs the compatibility interpreter of the name
+# it is started under, so a machine can do without those programs. A name that
+# already exists in the directory and is not a link to nurt is left as it is,
+# with a note. --no-interpreter-links (NURT_INTERPRETER_LINKS=0) creates no
+# links.
+#
 # The checksums.txt file is verified against its detached signature
 # (checksums.txt.asc) when a public key is given and gpg is installed.
 #
@@ -31,6 +39,8 @@
 #   NURT_VERSION       release version to install (default: the latest release)
 #   NURT_INSTALL_DIR   installation directory
 #   NURT_PUBLIC_KEY    file or URL of the ASCII-armored public signing key
+#   NURT_INTERPRETER_LINKS
+#                      0 creates no interpreter links (default: 1)
 #   NURT_RELEASES_URL  release location; URL, directory or file:// URL with
 #                      the layout of GitHub releases (default:
 #                      https://github.com/DanacoOfficial/danaco-nurt/releases)
@@ -41,6 +51,8 @@ releases_url=${NURT_RELEASES_URL:-https://github.com/DanacoOfficial/danaco-nurt/
 version=${NURT_VERSION:-}
 bin_dir=${NURT_INSTALL_DIR:-}
 public_key=${NURT_PUBLIC_KEY:-}
+links=${NURT_INTERPRETER_LINKS:-1}
+interpreter_names="sh bash pwsh powershell node npm npx"
 
 say() {
     printf 'nurt-install: %s\n' "$*" >&2
@@ -52,7 +64,7 @@ fail() {
 }
 
 usage() {
-    say "usage: install.sh [--version VERSION] [--bin-dir DIR] [--public-key FILE|URL]"
+    say "usage: install.sh [--version VERSION] [--bin-dir DIR] [--public-key FILE|URL] [--no-interpreter-links]"
     exit 2
 }
 
@@ -150,6 +162,10 @@ while [ $# -gt 0 ]; do
             esac
             shift 2
             ;;
+        --no-interpreter-links)
+            links=0
+            shift
+            ;;
         -h | --help) usage ;;
         *) usage ;;
     esac
@@ -218,6 +234,28 @@ chmod 755 "$bin_dir/.nurt.$$"
 mv -f "$bin_dir/.nurt.$$" "$bin_dir/nurt"
 
 say "installed nurt $version to $bin_dir/nurt"
+
+# link_interpreters creates the links of the interpreter names in the
+# installation directory. A link that points at nurt is replaced, any other
+# file or link is kept.
+link_interpreters() {
+    for name in $interpreter_names; do
+        path=$bin_dir/$name
+        if [ -L "$path" ] && [ "$(readlink "$path")" = nurt ]; then
+            continue
+        fi
+        if [ -e "$path" ] || [ -L "$path" ]; then
+            say "$path exists and is not a link to nurt; left as it is"
+            continue
+        fi
+        ln -s nurt "$path" || say "cannot create the link $path"
+    done
+}
+
+case $links in
+    0) ;;
+    *) link_interpreters ;;
+esac
 case ":${PATH:-}:" in
     *":$bin_dir:"*) ;;
     *) say "$bin_dir is not in PATH" ;;

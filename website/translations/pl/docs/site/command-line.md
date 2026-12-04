@@ -95,7 +95,7 @@ License: Apache-2.0
 
 Zmienne z przedrostkiem `NURT_` ustawiają klucze konfiguracji; zobacz [Konfiguracja](configuration.md). `NURT_CONFIG` wskazuje dodatkowy plik konfiguracji.
 
-`NURT_PERSONALITY` wybiera interpreter zgodności dla procesu: wartość równa `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` lub `npx` uruchamia ten interpreter niezależnie od nazwy pliku wykonywalnego; wartość pusta lub nieznana jest pomijana. Plik wykonywalny działa jako interpreter także wtedy, gdy został uruchomiony pod jedną z tych nazw. Szczegóły opisuje dokumentacja polecenia `nurt`.
+`NURT_PERSONALITY` wybiera interpreter zgodności dla procesu: wartość równa `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` lub `npx` uruchamia ten interpreter niezależnie od nazwy pliku wykonywalnego; wartość pusta lub nieznana jest pomijana. Plik wykonywalny działa jako interpreter także wtedy, gdy został uruchomiony pod jedną z tych nazw. `NURT_PREFER_INTERNAL=1` powoduje, że `run` uruchamia interpreter Nurt nawet wtedy, gdy `PATH` ma program o tej nazwie. Szczegóły opisuje dokumentacja polecenia `nurt`.
 
 ## Pliki {#files}
 
