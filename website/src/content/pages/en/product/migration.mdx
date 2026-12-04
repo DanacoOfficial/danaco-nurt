@@ -16,32 +16,32 @@ keywords: [bash, PowerShell, migration, cheat sheet, correction]
 
 ## Recognition of bash and PowerShell syntax
 
-A line that starts with a bash command is read with the rules of the POSIX shell, and a line that starts with a cmdlet of the form `Verb-Noun` is read as PowerShell. A line is read as a bash command when it shows notation that only the shell has, such as a flag, an operator or `$NAME`. The console translates the line to a Nurt program and shows both `corrected` and `ran`, the program that was executed ([bash migration](/docs/guides/bash-migration/), [PowerShell migration](/docs/guides/powershell-migration/)).
+A line beginning with a bash command is interpreted according to the rules of the POSIX shell, and a line beginning with a cmdlet of the form `Verb-Noun` is interpreted as a PowerShell command. A line is interpreted as a bash command if it contains notation specific to the shell, such as a flag, an operator or `$NAME`. The program converts the line into a Nurt program and returns both the `corrected` field and the `ran` field, which contains the executed program ([bash migration](/docs/guides/bash-migration/), [PowerShell migration](/docs/guides/powershell-migration/)).
 
-A translation that rests on an assumption and touches the target of a change waits for the choice of the caller. The answer is `E_AMBIGUOUS` with ready programs, and a call with `accept` runs the candidate that the caller chooses. A flag without a counterpart is answered with an error that lists the parameters of the command. The cheat sheets give the result for every construct: corrected automatically, or an error that carries the fix.
+A conversion based on an assumption that concerns the object of a change requires a decision by the caller. The program then returns the error `E_AMBIGUOUS` with ready-made proposals, and a call with the `accept` parameter executes the proposal selected by the caller. A flag without an equivalent results in an error that lists the available parameters of the command. The cheat sheets give the result for every construct: an automatic correction or an error with a proposed fix.
 
 ## Compatibility
 
-- Familiar command names are kept as synonyms: `cat`, `ps` and `which` are read by their bash meaning when the arguments are those of bash.
-- A pipe `A | B` becomes `A |> B` when both sides translate, and `Where-Object`, `Sort-Object` and `Select-Object -First` map to `filter`, `sort` and `first`.
-- Conditions, loops, functions and script parameters of bash are translated since 0.1.1: `if`, `elif`, `else`, `case` and the tests `[ ]`, `[[ ]]` and `test` become `when`; `for`, `while` and `until` become `each`, `while` and `repeat until`; functions become `define`; `$1`, `$2`, `$@`, `shift` and `getopts` become a `params` block.
-- `sudo`, `doas` and `run0` are translated into the call parameter `privilege: elevated`, and `sudo -u NAME` into `as_user`.
-- An existing script keeps running: `run ["bash", "script.sh"] cwd: "/srv/app"` starts it unchanged, and `nurt migrate` translates a script to a Nurt program.
-- `-WhatIf` of PowerShell becomes the call parameter `preview: true`.
-- The administration programs `useradd`, `usermod`, `userdel`, `groupadd`, `mount`, `sysctl -w`, `modprobe`, `ufw`, `firewall-cmd`, `nft`, `iptables`, `ip route`, `timedatectl`, `shutdown`, `parted` and `mkfs.*` are translated into the native commands of the group `administration` since 0.1.1.
+- Familiar command names are retained as synonyms: `cat`, `ps` and `which` are interpreted as in bash if the arguments have the form used in bash.
+- A pipe `A | B` is converted into `A |> B` if both parts can be converted, and `Where-Object`, `Sort-Object` and `Select-Object -First` correspond to the commands `filter`, `sort` and `first`.
+- Since version 0.1.1, conditional statements, loops, functions and script parameters of bash are converted: `if`, `elif`, `else`, `case` and the tests `[ ]`, `[[ ]]` and `test` into `when`; `for`, `while` and `until` into `each`, `while` and `repeat until`; functions into `define`; and `$1`, `$2`, `$@`, `shift` and `getopts` into a `params` block.
+- `sudo`, `doas` and `run0` are converted into the call parameter `privilege: elevated`, and `sudo -u NAME` into `as_user`.
+- Existing scripts remain usable: `run ["bash", "script.sh"] cwd: "/srv/app"` executes a script unchanged, and `nurt migrate` converts it into a Nurt program.
+- The PowerShell parameter `-WhatIf` is converted into the call parameter `preview: true`.
+- The administration programs `useradd`, `usermod`, `userdel`, `groupadd`, `mount`, `sysctl -w`, `modprobe`, `ufw`, `firewall-cmd`, `nft`, `iptables`, `ip route`, `timedatectl`, `shutdown`, `parted` and `mkfs.*` have been converted into the native commands of the `administration` group since version 0.1.1.
 
 ## Differences
 
-- **Absolute paths.** A path is absolute and quoted, with `/` as the separator on every system, and a relative path takes the call parameter `base`. `cd D && CMD` is translated, for an absolute path in the same line, as the `cwd` of `run`; a program that works in a directory names it in `cwd`.
-- **Records instead of text.** A stage returns records with named fields, so `ps aux` becomes `processes` and the later stages filter on fields.
-- **One changing effect per pipeline.** A pipeline with two changing stages joined by `&&` or `;` is answered with the error `E_ONE_EFFECT`, which offers the same changes inside `steps { … }` as the first candidate. A `steps` block is one journal entry, all or nothing.
-- **Elevation as a parameter.** Elevation is the parameter `privilege: elevated` on the command that needs it; `sudo -i` and `su` are answered with `E_AMBIGUOUS`, because an elevated session is not a command. The console never asks for a password.
-- **Recursion is the default.** `rm -rf` and `cp -r` need no counterpart of `-r`, and a missing path is skipped.
-- **Undo.** A change to files is recorded in the journal and can be reviewed and reverted with `history` and `undo`; effects outside the file system are recorded as irreversible, unless the command has an inverse operation.
+- **Absolute paths.** Paths are absolute and quoted, with `/` as the separator on every system, and relative paths are resolved against the call parameter `base`. The notation `cd D && CMD` with an absolute path on the same line is converted into the `cwd` parameter of the `run` command; the working directory of a program is specified with the `cwd` parameter.
+- **Records instead of text.** Commands return records with named fields; therefore, `ps aux` corresponds to the `processes` command, and subsequent commands filter the results by field.
+- **One modifying command per pipeline.** A pipeline containing two modifying commands joined by `&&` or `;` ends with the error `E_ONE_EFFECT`, and the first proposal places these changes in a `steps { … }` block. A `steps` block forms one journal entry and is executed atomically.
+- **Privilege elevation as a parameter.** Privilege elevation is specified with the parameter `privilege: elevated` on the command that requires it; `sudo -i` and `su` end with the error `E_AMBIGUOUS`, because a session with elevated privileges is not a command. The program never requests a password.
+- **Recursion by default.** The equivalents of `rm -rf` and `cp -r` require no `-r` parameter, and a non-existent path is skipped.
+- **Rollback of changes.** File changes are recorded in the journal and can be reviewed and rolled back with the `history` and `undo` commands; effects outside the file system are marked as irreversible unless the command has an inverse operation.
 
 ## Equivalent commands
 
-The pairs are rows of the cheat sheets. The paths are those of the host named in each sheet; every row is corrected automatically.
+The table is taken from the cheat sheets. The paths correspond to the system specified in each cheat sheet; every row is corrected automatically.
 
 | bash or PowerShell | Nurt |
 |---|---|
@@ -58,15 +58,15 @@ The pairs are rows of the cheat sheets. The paths are those of the host named in
 | `Get-Process \| Sort-Object WorkingSet -Descending` | `processes \|> sort memory order: desc` |
 | `Restart-Service nginx` | `services name: "nginx" \|> restart` |
 
-A construct that has a safe equivalent is written once and then repeated in the Nurt form:
+A construct that has a safe equivalent can be written directly in Nurt form:
 
 ```nurt
 find "/srv/app" glob: "**/*.tmp" |> remove
 ```
 
-The console lists the targets it computed before the removal, and the journal keeps the removed files, so an `undo` restores them.
+The program lists the determined objects before removing them, and the journal retains the removed files, which the `undo` command can restore.
 
-A list of changing commands becomes one block with one journal entry (bash migration guide):
+A sequence of modifying commands is converted into a single block that forms one journal entry (bash migration guide):
 
 ```text
 mkdir -p /srv/out && cp -a /srv/in/data.csv /srv/out/
@@ -79,7 +79,7 @@ steps {
 }
 ```
 
-A program that runs in the background is written with `background: true`:
+A program executed in the background is written with the parameter `background: true`:
 
 ```nurt
 run ["npm", "run", "build"] cwd: "/home/user/app" background: true
@@ -87,36 +87,36 @@ run ["npm", "run", "build"] cwd: "/home/user/app" background: true
 
 ## Running scripts without conversion
 
-A script that is not translated runs in the interpreters that the executable of Nurt contains, so a machine needs neither bash, PowerShell, .NET nor Node.js for it:
+A script that has not been converted is executed by the interpreters built into the Nurt executable; installation of bash, PowerShell, .NET or Node.js is not required:
 
-| Script | Runs as | What it gets |
+| Script | Interpreter | Scope of support |
 |---|---|---|
-| `.ps1` scripts, modules, `pwsh -Command` and `-File` | `pwsh`, `powershell` | the PowerShell 7.5 language; file, process and service cmdlets go through the engine, `-WhatIf` is a preview and `nurt undo` reverts the script |
+| `.ps1` scripts, modules, `pwsh -Command` and `-File` | `pwsh`, `powershell` | the PowerShell 7.5 language; file, process and service cmdlets are executed by the Nurt engine, `-WhatIf` runs a preview, and `nurt undo` rolls back the changes of the script |
 | batch files `.bat` and `.cmd` | `cmd`, `cmd.exe` | the rules of `cmd.exe`, the file commands and the command lines of npm, Python, MSBuild and `vcvarsall.bat` |
-| lines sent to a shell by `sshd`, `scp`, `rsync`, `git`, `make` and `npm` | `sh`, `bash` | protocol commands with the streams of the shell, and text in bash notation |
-| JavaScript programs and npm packages | `node`, `npm`, `npx` | the API of Node.js on an embedded engine, and the packages of the npm registry |
+| lines sent to a shell by `sshd`, `scp`, `rsync`, `git`, `make` and `npm` | `sh`, `bash` | commands of protocols that use shell streams, and text in bash notation |
+| JavaScript programs and npm packages | `node`, `npm`, `npx` | the Node.js API on an embedded engine, and packages from the npm registry |
 
-The guides on [PowerShell](/docs/guides/powershell-migration/), [batch files](/docs/guide/cmd/), the [login shell](/docs/guides/login-shell/) and [Node.js programs](/docs/guide/node/) describe each interpreter.
+The individual interpreters are described in the guides on [PowerShell](/docs/guides/powershell-migration/), [batch files](/docs/guide/cmd/), the [login shell](/docs/guides/login-shell/) and [Node.js programs](/docs/guide/node/).
 
 ## Platform documentation
 
-On Linux and macOS, `attributes`, `services` and `package.install` take the place of `chmod`, `systemctl` and the package managers, and the case rules of file names follow the system ([Unix guide](/docs/guides/unix/)). On Windows, the registry is addressed as a path with the prefix `registry:`, `windows.cim` replaces `Get-CimInstance` and `Invoke-CimMethod`, and files in code pages such as 852 or 1250 are read with `encoding` ([Windows guide](/docs/guides/windows/)). The registry provider belongs to Windows.
+On Linux and macOS, the commands `attributes`, `services` and `package.install` replace `chmod`, `systemctl` and the package managers, and the case sensitivity of file names follows the system ([Unix guide](/docs/guides/unix/)). On Windows, the registry is available as a path with the prefix `registry:`, the `windows.cim` command replaces `Get-CimInstance` and `Invoke-CimMethod`, and files in code pages such as 852 or 1250 are read with the `encoding` parameter ([Windows guide](/docs/guides/windows/)). The registry provider is available on Windows only.
 
 ## See also
 
 <CardGrid columns={2}>
   <Card title="Cheat sheet: bash" icon="terminal" href="/docs/cheatsheets/nurt-for-bash-users/">
-    Every row pairs a bash command with its form in Nurt.
+    bash commands and their Nurt equivalents.
   </Card>
   <Card title="Cheat sheet: PowerShell" icon="terminal" href="/docs/cheatsheets/nurt-for-powershell-users/">
-    Every row pairs a PowerShell command with its form in Nurt.
+    PowerShell commands and their Nurt equivalents.
   </Card>
   <Card title="Guide: bash migration" icon="book-open" href="/docs/guides/bash-migration/">
-    What is corrected, and how scripts are handled.
+    The scope of automatic correction and the handling of scripts.
   </Card>
   <Card title="Guide: PowerShell migration" icon="book-open" href="/docs/guides/powershell-migration/">
-    The cmdlets that are translated and their parameters.
+    Converted cmdlets and their parameters.
   </Card>
 </CardGrid>
 
-The [use cases](/product/use-cases/) page shows complete programs for editing, Git and administration.
+Complete programs for file editing, Git and administration are presented on the [Use cases](/product/use-cases/) page.

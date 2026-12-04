@@ -14,11 +14,11 @@ keywords: [cookbook, guides, refactoring, git, administration, schedules, search
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-Each task below names a program and the page of the documentation it comes from. The [cookbook](/docs/cookbook/) states a problem, a program, the expected result and, where useful, the equivalent in bash and PowerShell; the guides, listed in the [documentation index](/docs/guide/), explain a topic. In every case the report describes what the run did, and the journal keeps the previous content of the files that the run changed.
+Each of the following scenarios contains a program together with a reference to the documentation page from which it is taken. The [cookbook](/docs/cookbook/) presents a problem, a program, the expected result and, where appropriate, the equivalent in bash and PowerShell; individual topics are covered by the guides listed in the [documentation index](/docs/guide/). In every case, the report describes the result of the execution, and the journal retains the previous content of the changed files.
 
 ## Editing many files
 
-Replace a function name in every Go file of a directory and roll the change back when the build fails ([cookbook: editing many files](/docs/cookbook/edit-many-files/)):
+The following program renames a function in all Go files of a directory and rolls the change back if the build fails ([cookbook: editing many files](/docs/cookbook/edit-many-files/)):
 
 ```nurt
 search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
@@ -26,21 +26,21 @@ search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
 |> verify (run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0)
 ```
 
-A second cookbook program stops before any change when the pattern occurs in a different number of files than expected: `assert paths: 1` between `search` and `replace`. The report lists the changed targets and the unusual effects, for example `nothing_matched` or `mass_delete`. An operation with 200 or more targets is a bulk operation: the report shows the extensions, the first and last targets, and the rest through the cursor. The whole replacement is one journal entry, so one `undo` reverts it. A regular-expression replacement of 20,000 matches on a line of 60,000 bytes takes about 0.1 s (version 0.1.2). See also [text editing](/docs/guides/text-editing/).
+A second cookbook program stops before making any change if the pattern occurs in a different number of files than expected; this is achieved with `assert paths: 1` placed between `search` and `replace`. The report lists the changed objects and the changes that require attention, such as `nothing_matched` or `mass_delete`. An operation on 200 or more objects is a mass operation: the report presents the extensions and the first and last objects, and makes the remainder available through the cursor. The entire replacement forms one journal entry and can be rolled back with a single `undo` command. A regular expression replacement of 20,000 matches on a line of 60,000 bytes takes approximately 0.1 s (version 0.1.2). Details are given in the [text editing](/docs/guides/text-editing/) guide.
 
 ## Refactoring
 
-`search` and `replace` work on text; the `code.*` commands work on symbols, so a rename follows the definition and its references and leaves other uses of the same word untouched. `code.rename` renames a symbol and its references in all files as one operation ([guide: refactoring](/docs/guides/refactoring/)):
+The `search` and `replace` commands operate on text, and the `code.*` commands on programming language symbols; a rename covers the definition and all references, while other occurrences of the same word remain unchanged. The `code.rename` command renames a symbol and its references in all files within a single operation ([guide: refactoring](/docs/guides/refactoring/)):
 
 ```nurt
 code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "newName"
 ```
 
-After the change, `verify` runs a check and rolls the change back when the check fails, so a refactoring that breaks the build leaves the tree as it was.
+After the change, the `verify` command performs a verification and rolls the change back in the event of failure; a refactoring that prevents the build therefore leaves no lasting changes in the code.
 
 ## Working with Git
 
-All operations of the group `git` are built in and run on a machine that has no installed git; OpenPGP signatures of commits and tags are made through GnuPG. `git.review` checks the staged changes for conflict markers, secrets and other defects before a commit, and `git.checkpoint` keeps a snapshot of the working tree outside the branches ([guide: Git workflow](/docs/guides/git-workflow/)):
+All operations of the `git` group are built into the program and work without an installed git client; OpenPGP signatures of commits and tags are created with GnuPG. The `git.review` command checks staged changes for conflict markers, confidential data and other defects before a commit is created, and `git.checkpoint` stores a snapshot of the working tree outside the branches ([guide: Git workflow](/docs/guides/git-workflow/)):
 
 ```nurt
 git.checkpoint "/srv/app" action: create label: "before-refactoring"
@@ -48,11 +48,11 @@ git.review "/srv/app" scope: staged checks: [conflict_markers, secrets]
 git.commit "/srv/app" message: "fix: parser" paths: ["/srv/app/a.go"]
 ```
 
-Commit, switch, merge, rebase, reset and stash are recorded in the journal, and `undo` reverts a commit or a merge by moving the branch back. `fetch`, `clone`, `pull` and `push` act outside the local file system and are recorded as irreversible. More programs: [cookbook: Git](/docs/cookbook/git/).
+The commit, switch, merge, rebase, reset and stash operations are recorded in the journal, and the `undo` command rolls back a commit or a merge by restoring the previous position of the branch. The `fetch`, `clone`, `pull` and `push` operations extend beyond the local file system and are marked as irreversible. Further programs are provided in the [cookbook: Git](/docs/cookbook/git/).
 
 ## Administration
 
-Administration commands read the state of the system and change it. Since 0.1.1 the group `administration` holds accounts, groups, mounts, kernel parameters, power, disks, the firewall, routes, name servers and the clock. Each of these commands records the state before and after, and `undo` runs the inverse where one exists ([guide: administration](/docs/guides/administration/)):
+Administration commands read and modify the state of the system. Since version 0.1.1, the `administration` group covers accounts, groups, mounts, kernel parameters, power, disks, the firewall, routes, name servers and system time. Each of these commands records the state before and after the change, and the `undo` command performs the inverse operation where one is available ([guide: administration](/docs/guides/administration/)):
 
 ```nurt
 processes name: "node" |> filter memory > 500mb |> select pid name memory
@@ -60,7 +60,7 @@ services name: "nginx" |> restart
 logs level: error since: ago(1h) limit: 50
 ```
 
-`start` and `stop` of a service and the installation of a package are undone by the opposite operation. Work that needs the rights of the administrator takes `privilege: elevated`; the console starts `sudo`, `doas` or `run0` and never asks for a password. `steps` runs several changes as one journal entry, all or nothing; the irreversible steps of the block are listed before the start:
+Starting and stopping a service and installing a package are rolled back by the opposite operation. Operations that require administrator privileges accept the parameter `privilege: elevated`; the program uses `sudo`, `doas` or `run0` and never requests a password. The `steps` block executes several changes atomically within a single journal entry, and the irreversible steps of the block are listed before execution begins:
 
 ```nurt
 steps {
@@ -70,32 +70,32 @@ steps {
 }
 ```
 
-The first and the third program above read the state of the system. See [cookbook: administration](/docs/cookbook/administration/) and the platform guides for [Unix](/docs/guides/unix/) and [Windows](/docs/guides/windows/).
+The first and third of the programs above only read the state of the system. Further information is provided in the [cookbook: administration](/docs/cookbook/administration/) and in the guides for [Unix](/docs/guides/unix/) and [Windows](/docs/guides/windows/).
 
 ## Documents
 
-`set` writes a value at a key path of a JSON, YAML, TOML, XML, INI or other supported file and keeps the layout, the comments and the key order; only the bytes of the changed value change ([guide: documents](/docs/guides/documents/)):
+The `set` command writes a value at the specified key path in a JSON, YAML, TOML, XML, INI or other supported file, preserving the formatting, comments and key order; only the bytes of the modified value are changed ([guide: documents](/docs/guides/documents/)):
 
 ```nurt
 read "/srv/app/values.yaml" key: "image.tag"
 set "/srv/app/package.json" key: "scripts.test" value: "vitest"
 ```
 
-A write that introduces a new syntax error into a known format is rolled back unless `validate` says otherwise. A change to a file that was modified after it was read fails with `E_STALE`, so the report names the conflict instead of overwriting the other change. Since 0.1.1 `sql` also journals a change to an SQLite file, together with its `-wal`, `-shm` and `-journal` files, so `undo` restores the database.
+A write that introduces a syntax error into a file of a supported format is rolled back unless the `validate` parameter specifies otherwise. An attempt to change a file that was modified after it was read ends with the error `E_STALE`; the report then identifies the conflict, and the change made by another process is not overwritten. Since version 0.1.1, the `sql` command records changes to an SQLite file in the journal, together with its `-wal`, `-shm` and `-journal` files, so that `undo` restores the database.
 
 ## Scheduled tasks
 
-`schedule.create` takes a label, an action that is a pipeline, and a time given as `cron`, `every` or `at` ([guide: scheduling](/docs/guides/scheduling/)):
+The `schedule.create` command accepts a label, an action in the form of a pipeline, and a schedule specified with the `cron`, `every` or `at` parameter ([guide: scheduling](/docs/guides/scheduling/)):
 
 ```nurt
 schedule.create "sync" every: 1h action: (run ["sync"] cwd: "/srv") on_missed: run_once overlap: skip
 ```
 
-Schedules run while `nurt service` is running, and `schedule.list` reports whether each schedule is active. `schedule.history` lists past runs with the journal operation of the changes they made, and a change made by a scheduled run is undone like any other change.
+Schedules are executed by the `nurt service` service, and the `schedule.list` command displays the state of each schedule. The `schedule.history` command lists past executions together with the corresponding journal operations; changes made by a scheduled execution are rolled back in the same way as any other change.
 
 ## Searching large directory trees
 
-A result is limited by `limit`, 50 records by default, and the answer carries a cursor for the next page. A shortened response ends with `more: next`, and the program `next` returns the next part without running the search again. `count` and `summarize` answer a question about a large set without returning the set ([guide: large results](/docs/guides/large-results/)):
+The result is limited by the `limit` parameter (50 records by default), and the response contains the cursor of the next page. A shortened response ends with the hint `more: next`, and the `next` command returns the next part without repeating the search. The `count` and `summarize` commands return aggregate data without transmitting the entire set ([guide: large results](/docs/guides/large-results/)):
 
 ```nurt
 find "/srv/app" |> summarize size by: type
@@ -103,13 +103,13 @@ search "deprecated" "/srv/app/src" output: counts
 find "/srv/app" |> sort size order: desc |> first 10
 ```
 
-These programs only read. Reading a further page never runs a changing program again. See [cookbook: searching and reading](/docs/cookbook/search-and-read/).
+The programs above only read data. Reading a further page never re-executes a modifying program. Further programs are provided in the [cookbook: searching and reading](/docs/cookbook/search-and-read/).
 
 <CardGrid columns={2}>
-  <Card title="Journal and undo" icon="undo-2" href="/product/journal-and-undo/">
-    How an operation is recorded, reviewed and reverted.
+  <Card title="Journal and rollback" icon="undo-2" href="/product/journal-and-undo/">
+    Recording, reviewing and rolling back operations.
   </Card>
-  <Card title="Coming from bash and PowerShell" icon="terminal" href="/product/migration/">
+  <Card title="Migration from bash and PowerShell" icon="terminal" href="/product/migration/">
     The constructs of both shells and their Nurt equivalents.
   </Card>
 </CardGrid>
