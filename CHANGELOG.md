@@ -81,8 +81,8 @@ their own version numbers, described in the specification.
   workspaces, `publish` and `node-gyp` are not supported. `install`, `ci`,
   `uninstall`, `update` and `prune` of a project run as one program `run` of
   Nurt with the project folder watched, so their changes are one operation of
-  the journal, unless `NURT_NPM_JOURNAL=off`; `nurt undo` restores the files
-  that existed before the command (see Known issues).
+  the journal, unless `NURT_NPM_JOURNAL=off`, and `nurt undo` restores the
+  files the command changed, such as `package.json` and `package-lock.json`.
 - `List[T].ConvertAll` of the PowerShell interpreter returns a list of the
   converted items.
 - The group `defender` manages Microsoft Defender through the provider
@@ -1210,19 +1210,9 @@ their own version numbers, described in the specification.
   the others, except `timers`) end with `ERR_BUILTIN_UNAVAILABLE`, and
   `Buffer` and `URL` are not globals. Programs that use the language, timers,
   `process`, `-e`, `-p` and modules of their own (CommonJS and ES modules with
-  the resolution of `package.json`) run. The full bootstrap is planned for
-  release 0.1.8. The `npm` and `npx` personalities do not depend on it:
+  the resolution of `package.json`) run. The `npm` and `npx` personalities do
+  not depend on it:
   `install`, `ci`, `run` and `exec` work without Node.js.
-- `undo` does not remove a file or directory that a program run by `run`
-  created in a watched folder: the journal records such an entry without the
-  possibility of undo. So `nurt undo` after `npm install` restores
-  `package.json` and `package-lock.json` but leaves the new packages in
-  `node_modules`. The fix is planned for release 0.1.8.
-- Where the journal keeps small files in the manifest of the entry (a volume
-  without extended attributes, as on a fresh Debian 13), the report of `undo`
-  and `redo` reads the whole manifest once for every file, so the undo of a
-  `replace` over 3000 files takes 45 to 100 seconds instead of about
-  3 seconds. The fix is planned for release 0.1.8.
 - The executable of Linux (x86_64, glibc) is 32,921,600 bytes larger than the
   one of release 0.1.5 (160,141,112 bytes), mainly through the JavaScript
   engine and the embedded library of Node.js.
