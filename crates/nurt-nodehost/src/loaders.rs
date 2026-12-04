@@ -6,7 +6,7 @@
 // Responsibility:   The module loaders of the node personality: the resolver, the module host of the engine, the CommonJS loader natives and the main entry point.
 // Dependencies:     nurt_js, nurt_node_bindings, nurt_node_resolve, url
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The module loaders of the node personality.
@@ -127,8 +127,16 @@ impl LoaderState {
 
     /// Starts the main script. A CommonJS entry runs to its end and gives
     /// `None`; an ES module entry gives the promise of its evaluation.
+    ///
+    /// As `path.resolve(main)` of Node.js, the script is a path relative to
+    /// the working directory even without `./`: `node app.mjs` runs the file
+    /// `app.mjs`, not a package of `node_modules`.
     pub(crate) fn run_main(&self, scope: &mut dyn Scope, script: &str) -> JsResult<Option<Value>> {
-        let path = match self.resolver.cjs_resolve_main(script) {
+        let absolute = std::path::absolute(script).map_or_else(
+            |_| script.to_owned(),
+            |path| path.to_string_lossy().into_owned(),
+        );
+        let path = match self.resolver.cjs_resolve_main(&absolute) {
             Ok(CjsResolution::File(path)) => path,
             Ok(CjsResolution::Builtin(id)) => {
                 return Err(Thrown::error_with_code(
