@@ -21,10 +21,13 @@ SOURCE_DATE_EPOCH.
 The program archive nurt-<version>-<target> contains:
 
   nurt or nurt.exe        executable
-  sh, bash, pwsh, node,   symbolic links to nurt, the names of the compatibility
+  sh, bash, pwsh,         symbolic links to nurt, the names of the compatibility
+  powershell, node,
   npm, npx                interpreters (Linux and macOS archives; the Windows
                           setup creates its own names, see
                           packaging/windows-installer)
+  nurt-compat or          script of the packages that registers the names of the
+  nurt-compat.ps1         compatibility interpreters (shell; PowerShell on Windows)
   LICENSE, NOTICE,        texts of the repository
   README.md, CHANGELOG.md
   man/man<N>/*            manual pages (--man; not in Windows archives)
@@ -65,7 +68,11 @@ from pathlib import Path
 ROOT_TEXTS = ("LICENSE", "NOTICE", "README.md", "CHANGELOG.md")
 # Names under which the executable runs a compatibility interpreter; the
 # archives of Linux and macOS hold one symbolic link of each name to `nurt`.
-INTERPRETER_LINKS = ("sh", "bash", "pwsh", "node", "npm", "npx")
+INTERPRETER_LINKS = ("sh", "bash", "pwsh", "powershell", "node", "npm", "npx")
+# Script that the packages run to register the names of the compatibility
+# interpreters: a shell script in the archives of Unix, PowerShell in Windows.
+COMPAT_SCRIPT_UNIX = Path("packaging") / "common" / "nurt-compat"
+COMPAT_SCRIPT_WINDOWS = Path("packaging") / "common" / "nurt-compat.ps1"
 LIBRARY_TEXTS = ("LICENSE", "NOTICE")
 HEADER = Path("crates") / "nurt-ffi" / "include" / "nurt.h"
 SEMVER = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$")
@@ -158,6 +165,8 @@ def collect(arguments):
         for path in sorted(arguments.site.rglob("*")):
             if path.is_file():
                 entries[f"doc/{path.relative_to(arguments.site).as_posix()}"] = path
+    script = COMPAT_SCRIPT_WINDOWS if windows else COMPAT_SCRIPT_UNIX
+    entries[script.name] = arguments.root / script
     for path, source in entries.items():
         if isinstance(source, Path) and not source.is_file():
             raise PackError(f"{source} does not exist (needed for {path})")
@@ -187,7 +196,7 @@ def collect_library(arguments):
 
 
 def is_executable(path):
-    return path in ("nurt", "nurt.exe")
+    return path in ("nurt", "nurt.exe", "nurt-compat")
 
 
 def content(source):
@@ -260,6 +269,8 @@ def main(argv):
             raise PackError(f"SOURCE_DATE_EPOCH is not a number of seconds: {text!r}") from None
         if epoch < 0:
             raise PackError(f"SOURCE_DATE_EPOCH is negative: {epoch}")
+    elif epoch < 0:
+        raise PackError(f"--epoch is negative: {epoch}")
     archives = [(f"nurt-{arguments.version}-{arguments.target}", collect(arguments))]
     if arguments.library is not None:
         archives.append((f"nurt-lib-{arguments.version}-{arguments.target}", collect_library(arguments)))

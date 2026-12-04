@@ -24,7 +24,7 @@ The code is built and tested on the systems of the first table. The second table
 |---|---|---|---|
 | Linux | x86_64, aarch64 | glibc and musl, each x86_64 and aarch64 | continuous integration |
 | Windows | x86_64, aarch64 | MSVC, x86_64 and aarch64 | continuous integration |
-| macOS | x86_64, aarch64 | none; build from source | continuous integration on macOS runners; no archive is published for release 0.1.5, see "Known issues" of release 0.1.5 in `CHANGELOG.md` |
+| macOS | x86_64, aarch64 | none; build from source | continuous integration on macOS runners; no archive is published for release 0.1.6, see "Known issues" of release 0.1.6 in `CHANGELOG.md` |
 
 | Target of the archive | System |
 |---|---|
@@ -52,7 +52,7 @@ Every release publishes SHA-256 sums of its artifacts. The installers `install.s
 curl -fsSL https://nurt.danaco-group.pl/install.sh | sh
 ```
 
-The script installs `nurt` into `$HOME/.local/bin` and needs no privileges. Next to `nurt` it creates the symbolic links `sh`, `bash`, `pwsh`, `node`, `npm` and `npx` to it (see the section "Run without bash, PowerShell, cmd and Node.js"); a file of one of those names that is not a link to `nurt` stays as it is. `--no-interpreter-links` creates no links. On Linux it takes the static musl archive when the release has one and the glibc archive otherwise. For a system-wide installation run the script as root with `--bin-dir /usr/local/bin`. The option `--public-key` verifies the signature of `checksums.txt`; the key and the procedure are in `SECURITY.md`.
+The script installs `nurt` into `$HOME/.local/bin` and needs no privileges. Next to `nurt` it creates the symbolic links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to it (see the section "Run without bash, PowerShell, cmd and Node.js"); a file of one of those names that is not a link to `nurt` stays as it is. `--no-interpreter-links` creates no links. On Linux it takes the static musl archive when the release has one and the glibc archive otherwise. For a system-wide installation run the script as root with `--bin-dir /usr/local/bin`. The option `--public-key` verifies the signature of `checksums.txt`; the key and the procedure are in `SECURITY.md`.
 
 ## Install on Windows
 
@@ -89,10 +89,10 @@ Every change is recorded in the journal `setup-journal.jsonl` in the installatio
 The silent mode installs without a window:
 
 ```text
-nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.6-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Switch | Effect |
@@ -110,17 +110,32 @@ nurt-0.1.5-x86_64-pc-windows-msvc-setup.exe /S --undo
 
 Exit codes: 0 done, 1 failed and rolled back, 2 invalid arguments, 3 requirements not met, 4 administrator approval declined.
 
-The release signs `nurt.exe` and the setup files with Authenticode. The certificate is self-signed (`packaging/release/danaco-nurt-codesign.pem` in the repository), so Windows reports an unknown publisher until the certificate is trusted. `Get-AuthenticodeSignature` shows the signer `CN=Danaco Nurt`. The setup cannot pin `nurt` to the taskbar, because Windows has no supported interface for it; pin the Start menu shortcut by hand. The full description of the files, the journal and the build is in `packaging/windows-installer/README.md` of the repository.
+The release signs `nurt.exe` and the setup files with Authenticode. Since 0.1.6 the signer is `CN=Danaco Holding Group Sp. z o.o.` (`packaging/release/danaco-nurt-codesign.pem`), and its certificate is issued by the certification authority of the company, `CN=Danaco Holding Group Root CA` (`packaging/release/danaco-root-ca.pem`, valid to 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`). Windows trusts the signature only after the authority is installed. Compare the SHA-256 value with the output of `certutil -hashfile danaco-root-ca.pem SHA256`, then run as administrator `copy danaco-root-ca.pem danaco-root-ca.cer` and `certutil -addstore Root danaco-root-ca.cer`, or import the file into "Trusted Root Certification Authorities" (`certmgr.msc`). `Get-AuthenticodeSignature .\nurt.exe` then reports `Status` `Valid` and the signer `CN=Danaco Holding Group Sp. z o.o.`; on Linux and macOS `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt.exe` reports `Signature verification: ok`. The releases 0.1.1 to 0.1.5 are signed with the self-signed certificate `CN=Danaco Nurt` (`packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`); verify them with that file as `-CAfile`. The setup cannot pin `nurt` to the taskbar, because Windows has no supported interface for it; pin the Start menu shortcut by hand. The full description of the files, the journal and the build is in `packaging/windows-installer/README.md` of the repository.
 
 ### Administrator rights
 
 `nurt.exe` does not ask for elevation. Its manifest declares the execution level `asInvoker`, so the program runs with the rights of the terminal that starts it. Operations that need administrator rights, such as `nurt service install`, changes in the machine part of the registry and writes to system directories, work in a terminal that runs as administrator. The manifest also declares long path support and UTF-8 as the code page of the process.
 
+## Interpreter names in the packages
+
+The executable `nurt` runs as `sh`, `bash`, `pwsh` (`powershell`), `node`, `npm` and `npx`, and on Windows as `cmd`, when it is started under that name. The packages register the names in a way that never takes the place of a real program, so that they do not conflict with the packages `bash`, `nodejs` and `powershell`, and after those are removed the names reach Nurt.
+
+| Package | Where the names are | How they are registered |
+|---|---|---|
+| `.deb` | links to `/usr/bin/nurt` in `/usr/lib/nurt/compat/bin` | `postinst` runs `/usr/lib/nurt/nurt-compat register`: a name that the system manages with `update-alternatives` becomes an alternative with priority 10, a name that is absent becomes a link in `/usr/bin`, a real program is left as it is. `prerm` removes what was registered. |
+| `.rpm` | the same directory | `%post` and `%preun` run the same script, with `alternatives`. |
+| Homebrew | `$(brew --prefix)/opt/nurt/libexec/compat` | the formula installs the links; the caveats name the directory to add at the end of `PATH`. Removing the formula removes them. |
+| Scoop, Chocolatey | folder `compat` next to `nurt.exe` | `nurt-compat.ps1 register` makes `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` as hard links (copies where the volume cannot link) and appends the folder to the end of `PATH` (Chocolatey: of the machine; Scoop: of the user). Removing the package runs `nurt-compat.ps1 unregister`. |
+| `install.ps1` | the same folder | the same script; `NURT_NO_COMPAT=1` skips it. |
+| winget | none | the portable package installs `nurt.exe` only; run `nurt-compat.ps1 register` from the installation folder to make the names. |
+
+The folder is at the end of `PATH` on Windows, so `cmd.exe` of the system and an installed `node.exe` keep precedence; the names reach Nurt where no such program exists. On Linux the priority of the alternative is 10, below the priorities of the packages of the distribution. The names of the setup wizard (at the start of `PATH`, with `ComSpec`) are a separate, stronger registration. `/bin/sh` of a distribution is `dash` or `bash`, which no package of Nurt replaces.
+
 ## Contents of the archives
 
 | Archive | Files |
 |---|---|
-| Program, Linux and macOS, directory `nurt-<version>-<target>/` | `nurt`, the symbolic links `sh`, `bash`, `pwsh`, `node`, `npm` and `npx` to it, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `man/`, `completions/`, `doc/` |
+| Program, Linux and macOS, directory `nurt-<version>-<target>/` | `nurt`, the symbolic links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to it, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `man/`, `completions/`, `doc/` |
 | Program, Windows, files at the top level | `nurt.exe`, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `completions/`, `doc/` |
 | Setup wizard, Windows, one file `nurt-<version>-<target>-setup.exe` | the Windows program archive and the wizard that installs it |
 | C library, Linux and macOS, directory `nurt-lib-<version>-<target>/` | `libnurt.so.1` or `libnurt.1.dylib`, `nurt.h`, `nurt.pc`, `LICENSE`, `NOTICE` |
@@ -137,7 +152,7 @@ The executable `nurt` is also the interpreter of `sh`, `bash`, `cmd`, `pwsh` (`p
 
 | System | What the installation registers |
 |---|---|
-| Linux and macOS | The links `sh`, `bash`, `pwsh`, `node`, `npm` and `npx` to `nurt` in the installation folder (`$HOME/.local/bin`, or the `--bin-dir` folder). A program that starts `/bin/sh` or `/bin/bash` by its full path reaches the program of the system until `/bin/sh` or `/bin/bash` itself names `nurt`. |
+| Linux and macOS | The links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to `nurt` in the installation folder (`$HOME/.local/bin`, or the `--bin-dir` folder). A program that starts `/bin/sh` or `/bin/bash` by its full path reaches the program of the system until `/bin/sh` or `/bin/bash` itself names `nurt`. |
 | Windows | In the folder of `nurt.exe`: `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe`, made as hard links to `nurt.exe` (copies when the folder is on a volume that cannot link). The folder goes to the start of `PATH`, `ComSpec` names its `cmd.exe`, and the commands that open `.bat`, `.cmd` and `.ps1` files start Nurt (`cmd /S /C`, and `pwsh -File` for the verb "Run with PowerShell"). The option "Replace cmd.exe (IFEO)" also sets the `Debugger` value of Image File Execution Options for `cmd.exe`, so that Windows starts Nurt in place of every `cmd.exe`, also when a program names `C:\Windows\System32\cmd.exe`. |
 
 For all users the folder goes to the `PATH` of the machine, which Windows reads before the `PATH` of the user; with the installation for the current user the names of `System32` stay first in the search, and `ComSpec` of the user is the part that takes effect. Every change is recorded in the journal of the setup and reversed by the undo; a value that somebody changed after the setup wrote it is left as it is.

@@ -6,7 +6,7 @@
 // Responsibility:   Net changes of a session with their line counts and differences, shared by the stages of the session commands.
 // Dependencies:     nurt_contracts, globset, similar
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Net changes of a session with their line counts and differences, shared
@@ -181,7 +181,7 @@ pub(super) fn compare(
 }
 
 /// Facts computed from the content of one change.
-fn analyse(change: &SessionChange, with_hunks: bool) -> FileView {
+pub(super) fn analyse(change: &SessionChange, with_hunks: bool) -> FileView {
     let mut view = FileView {
         change: change.clone(),
         counts: None,

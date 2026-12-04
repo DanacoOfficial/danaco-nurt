@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents analyze.format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # analyze.format
@@ -29,6 +29,11 @@ Finds the files that the configured formatters would change, then runs the
 formatters on exactly those files. The formatters are Prettier, Biome, Ruff,
 `gofmt` and `rustfmt`. The set of files is determined before any formatter
 starts: each formatter is first run in its check mode on the requested files.
+The formatter programs are looked up as `analyze.check` looks up its tools.
+When the project has formatters for the files in scope and none of them can be
+started, the command fails with `E_EXTERNAL_MISSING` and the message
+`no tool found for <language>`; the note `nothing_matched` means that the
+formatters ran and no file needs formatting.
 
 The result lists the files, each with its absolute path as the other commands
 that change files do, and shows up to `sample_lines` changed lines per file as
@@ -96,6 +101,7 @@ analyze.format "/home/user/app/src" "/home/user/app/tests"
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_SPAWN` | A formatter ended with a failure. | Run `analyze.check checks: [format]` and fix the reported syntax errors. |
+| `E_EXTERNAL_MISSING` | No formatter of the project, for the files in scope, was found (`no tool found for <language>`). | Install the formatter or add its directory to `PATH`; `analyze.tools` lists the tools of the project. |
 | `E_PROGRAM_NOT_FOUND` | A formatter program could not be started. | Install the formatter or fix its path. |
 
 ## Related

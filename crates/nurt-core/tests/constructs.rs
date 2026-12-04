@@ -6,7 +6,7 @@
 // Responsibility:   Control constructs run end to end: the language front end, the planner, the executor, the journal and `undo`, over a real directory.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control constructs run end to end: the language front end, the planner,
@@ -26,15 +26,27 @@ use std::sync::Arc;
 use nurt_contracts::envelope::{Request, RequestOptions, Response};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::report::ReportStatus;
+use nurt_contracts::value::Value;
 use nurt_core::config::ConfigSources;
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 use serde_json::json;
 
-fn engine(state: &Path) -> Engine {
+/// The engine over `state`, with `project` declared as the project, so that a
+/// write there is not a write in the home directory outside the project, whatever
+/// the place of the target directory of the build.
+fn engine(state: &Path, project: &Path) -> Engine {
     let frontend = LanguageFrontend::new().expect("embedded front end");
+    let scope = nurt_core::config::toml_table(
+        &format!(
+            "[scope]\nproject_roots = [{:?}]\n",
+            project.to_string_lossy()
+        ),
+        "test",
+    )
+    .expect("the scope of the test is a table");
     Engine::open(
         EngineConfig::system()
-            .with_sources(ConfigSources::isolated())
+            .with_sources(ConfigSources::isolated().with_embedded(scope))
             .with_state_dir(state)
             .with_frontend(Arc::new(frontend)),
     )
@@ -52,7 +64,7 @@ fn world() -> World {
     let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let root = temp.path().canonicalize().unwrap().join("work");
     fs::create_dir_all(&root).unwrap();
-    let engine = engine(&temp.path().join("state"));
+    let engine = engine(&temp.path().join("state"), &root);
     World {
         _temp: temp,
         root,
@@ -187,6 +199,14 @@ fn the_directory_of_the_tests_is_on_a_volume_that_keeps_a_journal() {
     }
 }
 
+/// The field `value` of the first row of the records of the last pipeline of
+/// a program: its own report when the program has several operations.
+fn first_value(response: &Response) -> Option<Value> {
+    let report = response.reports.last().unwrap_or(&response.report);
+    let page = report.records.as_ref()?;
+    page.rows.first()?.get("value").cloned()
+}
+
 fn assert_ok(response: &Response) {
     assert_eq!(
         response.report.status,
@@ -295,6 +315,37 @@ fn each_runs_the_block_per_record_in_one_entry_and_one_undo_reverses_it() {
     let undone = world.run("undo");
     assert_ok(&undone);
     assert_eq!(world.snapshot(), before);
+}
+
+#[test]
+fn each_in_read_mode_returns_the_records_of_all_iterations() {
+    let world = world();
+    for name in ["a", "b", "c", "d"] {
+        world.put(&format!("src/{name}.txt"), name);
+    }
+    let response = world.run(&format!(
+        "each (find \"{src}\" glob: \"*.txt\") as f {{\n    read f.path\n}}\n",
+        src = world.at("src"),
+    ));
+    assert_ok(&response);
+    let page = response.report.records.as_ref().unwrap();
+    assert_eq!(page.rows.len(), 4, "{page:?}");
+}
+
+#[test]
+fn a_file_changed_in_two_iterations_counts_once_in_the_header_totals() {
+    let world = world();
+    world.put("out", "");
+    let response = world.run(&format!(
+        "each [\"a\", \"bcdef\"] as x {{\n    write \"{out}\" x\n}}\n",
+        out = world.at("out"),
+    ));
+    assert_ok(&response);
+    assert_eq!(world.read("out").as_deref(), Some("bcdef"));
+    assert_eq!(response.report.targets.as_ref().unwrap().files, Some(1));
+    let summary = response.report.summary.as_ref().unwrap();
+    assert_eq!(summary.bytes_before, Some(0));
+    assert_eq!(summary.bytes_after, Some(5));
 }
 
 #[test]
@@ -450,6 +501,87 @@ fn while_ends_at_its_limit_and_says_so() {
         .unwrap();
     assert_eq!(part.iterations, Some(3));
     assert!(part.note.is_some());
+}
+
+#[test]
+fn a_let_of_one_value_is_a_value_in_a_condition_and_an_expression() {
+    let world = world();
+    let response = world.run(&format!(
+        "let i = evaluate 0\nwhile @i < 3 limit: 2 {{\n    write \"{log}\" \"x\" mode: append\n}}\n",
+        log = world.at("log"),
+    ));
+    assert_ok(&response);
+    assert_eq!(world.read("log").as_deref(), Some("xx"));
+    let response = world.run("let i = evaluate 0\nevaluate @i + 1");
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(1)));
+    let response = world.run("let i = evaluate 0\nevaluate (@i) + 1");
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(1)));
+}
+
+#[test]
+fn a_let_of_a_name_defined_outside_a_block_replaces_it_in_loops() {
+    let world = world();
+    let response =
+        world.run("let i = evaluate 0\nwhile @i < 3 {\n    let i = evaluate @i + 1\n}\n@i");
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(3)));
+    let response = world.run(
+        "let total = evaluate 0\neach [1, 2, 3] as n {\n    let total = evaluate @total + @n\n}\n@total",
+    );
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(6)));
+    let response = world.run(
+        "let seen = evaluate 0\nwhen true {\n    let inner = evaluate 1\n    let seen = evaluate @inner\n}\n@seen",
+    );
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(1)));
+    let response = world.run("when true {\n    let inner = evaluate 1\n}\n@inner");
+    assert_eq!(code(&response), Some(ErrorCode::UnknownName));
+}
+
+#[test]
+fn each_visits_the_integers_of_a_range() {
+    let world = world();
+    let response = world.run(
+        "let total = evaluate 0\neach 1..4 as n {\n    let total = evaluate @total + @n\n}\n@total",
+    );
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Int(10)));
+}
+
+#[test]
+fn each_refuses_an_open_range_and_a_range_of_too_many_items() {
+    let world = world();
+    let response = world.run("each 1.. as n {\n    evaluate @n\n}");
+    assert_eq!(code(&response), Some(ErrorCode::InvalidValue));
+    let response = world.run("each 1..1000000 as n {\n    evaluate @n\n}");
+    assert_eq!(code(&response), Some(ErrorCode::InvalidValue));
+}
+
+#[test]
+fn the_facts_of_the_program_are_functions_of_an_expression() {
+    let world = world();
+    let response = world.run("evaluate pid()");
+    assert_ok(&response);
+    assert!(matches!(first_value(&response), Some(Value::Int(pid)) if pid > 0));
+    let response = world.run("evaluate default(env(\"NURT_NO_SUCH_VARIABLE\"), \"none\")");
+    assert_ok(&response);
+    assert_eq!(first_value(&response), Some(Value::Text("none".to_owned())));
+}
+
+#[test]
+fn a_while_without_options_is_the_construct_and_not_a_shell_loop() {
+    let world = world();
+    let response = world.run(&format!(
+        "let i = evaluate 5\nwhile @i < 3 {{\n    write \"{log}\" \"x\" mode: append\n}}\nwhen @i == 5 {{\n    write \"{done}\" \"y\" mode: overwrite\n}}\n",
+        log = world.at("log"),
+        done = world.at("done"),
+    ));
+    assert_ok(&response);
+    assert!(world.read("log").is_none());
+    assert_eq!(world.read("done").as_deref(), Some("y"));
 }
 
 #[test]

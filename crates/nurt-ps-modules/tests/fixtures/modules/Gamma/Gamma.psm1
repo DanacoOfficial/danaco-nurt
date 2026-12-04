@@ -1,0 +1,1 @@
+function Get-Gamma { 'gamma' }

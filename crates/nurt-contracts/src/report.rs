@@ -6,7 +6,7 @@
 // Responsibility:   Effect report `nurt-report/1`.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect report `nurt-report/1`.
@@ -629,6 +629,11 @@ pub enum Notable {
     /// this system; `path` names the target and `detail` is
     /// `fallback: program` with the reason.
     NativeFallback,
+    /// A run used a shell: the parameter `shell`, or a call of `bash -c`,
+    /// `sh -c`, `pwsh -Command` or `cmd /C`. The form is kept for
+    /// compatibility; `detail` names the program of Nurt that replaces it
+    /// when the translation of the line has one.
+    DeprecatedShell,
 }
 
 impl Notable {
@@ -734,6 +739,7 @@ impl Notable {
         Self::OpaqueScript,
         Self::LowSpace,
         Self::NativeFallback,
+        Self::DeprecatedShell,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -840,6 +846,7 @@ impl Notable {
             Self::OpaqueScript => "opaque_script",
             Self::LowSpace => "low_space",
             Self::NativeFallback => "native_fallback",
+            Self::DeprecatedShell => "deprecated_shell",
         }
     }
 
@@ -885,7 +892,8 @@ impl Notable {
             | Self::PushStatusUnknown
             | Self::HostKeyUnverified
             | Self::CredentialsInUrl
-            | Self::LowSpace => Severity::Warning,
+            | Self::LowSpace
+            | Self::DeprecatedShell => Severity::Warning,
             Self::DeleteTree
             | Self::ManyPerFile
             | Self::TargetCountHigh
@@ -1602,6 +1610,20 @@ pub struct Report {
     /// Number of parts of the construct when [`Report::parts`] is shortened.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parts_total: Option<u64>,
+    /// Exit code of the process `nurt` that the program asked for with
+    /// `exit N`; absent when the program did not end with `exit`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit: Option<u8>,
+    /// Lines of the trace of the execution, in the order of the execution;
+    /// present only when the call gave `trace` or the program holds a block
+    /// `with trace: true`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trace: Vec<String>,
+    /// Whether the program has a `select` stage, so the records hold exactly the
+    /// fields the program named and the text view shows all of them. It is a
+    /// hint for the text view and is not part of the serialized report.
+    #[serde(skip)]
+    pub projected: bool,
 }
 
 /// One part of a control construct in a report.
@@ -1713,6 +1735,9 @@ impl Report {
             timing: None,
             parts: Vec::new(),
             parts_total: None,
+            exit: None,
+            trace: Vec::new(),
+            projected: false,
         }
     }
 

@@ -6,7 +6,7 @@
 # Responsibility:   Script install.ps1.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 <#
@@ -39,6 +39,9 @@ Environment variables:
                         its name is bin, the documentation goes to the doc
                         directory next to it
     NURT_NO_PATH_UPDATE set to 1 to leave PATH unchanged
+    NURT_NO_COMPAT      set to 1 to skip the names cmd, pwsh, powershell, node,
+                        npm, npx, sh and bash (folder compat, at the end of
+                        PATH); nurt-compat.ps1 unregister removes them
     NURT_RELEASES_URL   release location; URL or directory with the layout of
                         GitHub releases (default:
                         https://github.com/DanacoOfficial/danaco-nurt/releases)
@@ -137,11 +140,15 @@ function Install-Nurt {
 
         New-Item -ItemType Directory -Force -Path $installDir | Out-Null
         Copy-Item -LiteralPath $binary.FullName -Destination (Join-Path $installDir 'nurt.exe') -Force
+        $compatScript = Join-Path $binary.Directory.FullName 'nurt-compat.ps1'
+        if (Test-Path -LiteralPath $compatScript) {
+            Copy-Item -LiteralPath $compatScript -Destination (Join-Path $installDir 'nurt-compat.ps1') -Force
+        }
 
         if ((Split-Path -Leaf $installDir) -eq 'bin') {
             $docDir = Join-Path (Split-Path -Parent $installDir) 'doc'
             New-Item -ItemType Directory -Force -Path $docDir | Out-Null
-            foreach ($item in Get-ChildItem -LiteralPath $binary.Directory.FullName -Force | Where-Object { $_.Name -ne 'nurt.exe' }) {
+            foreach ($item in Get-ChildItem -LiteralPath $binary.Directory.FullName -Force | Where-Object { $_.Name -ne 'nurt.exe' -and $_.Name -ne 'nurt-compat.ps1' }) {
                 if ($item.PSIsContainer -and $item.Name -eq 'doc') {
                     Copy-Item -Path (Join-Path $item.FullName '*') -Destination $docDir -Recurse -Force
                 }
@@ -167,15 +174,26 @@ function Install-Nurt {
         }
         $current = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
         $entries = if ($current) { $current.Split(';') } else { @() }
-        if ($entries -notcontains $installDir) {
-            $updated = if ($current) { "$current;$installDir" } else { $installDir }
+        $pathMissing = $entries -notcontains $installDir
+        if ($pathMissing) {
+            $updated = if ($current) { "$($current.TrimEnd(';'));$installDir" } else { $installDir }
             $key.SetValue('Path', $updated, [Microsoft.Win32.RegistryValueKind]::ExpandString)
-            $key.Close()
+        }
+        $key.Close()
+        if ($pathMissing) {
             # Deleting a variable that does not exist makes the system
             # announce the change of the environment to running programs.
             [Environment]::SetEnvironmentVariable('NURT_PATH_CHANGED', $null, $pathScope)
             Write-Host "added $installDir to the $($pathScope.ToLowerInvariant()) PATH; open a new terminal to use nurt"
         }
+    }
+    $compatInstalled = Join-Path $installDir 'nurt-compat.ps1'
+    if ($env:NURT_NO_COMPAT -ne '1' -and (Test-Path -LiteralPath $compatInstalled)) {
+        # The names cmd, pwsh, powershell, node, npm, npx, sh and bash go to the
+        # folder compat below the installation directory, at the end of PATH.
+        $env:NURT_COMPAT_PATH_SCOPE = if ($scope -eq 'machine') { 'Machine' } else { 'User' }
+        try { & $compatInstalled register }
+        finally { Remove-Item Env:NURT_COMPAT_PATH_SCOPE -ErrorAction SilentlyContinue }
     }
     Write-Host "installed nurt $version to $(Join-Path $installDir 'nurt.exe')"
 }

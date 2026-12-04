@@ -6,7 +6,7 @@
 // Responsibility:   Frozen contracts of Danaco Nurt.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Frozen contracts of Danaco Nurt.
@@ -30,16 +30,20 @@
 //! | [`report`] | effect report `nurt-report/1` |
 //! | [`envelope`] | request envelope `nurt-request/1` and response |
 //! | [`journal`] | journal store, mutation transactions and admission |
+//! | [`continuation`] | continuation of shortened results: the field `continuation`, the sink of the stages and the resume interface |
+//! | [`sql_text`] | lexical reading of SQL text: statement boundaries and the kind of each statement |
 //! | [`fs`] | file system interface |
 //! | [`config`] | configuration schema |
 //! | [`keypath`] | key paths into structured documents |
 //! | [`services`] | services shared between command crates (documents, code, processes, file listing) |
 //! | [`schema`] | published JSON schemas |
 //! | [`product`] | product name, canonical description and version, help and banner texts |
+//! | [`protect`] | the protected paths that no command removes, moves or overwrites as a whole |
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
+pub mod approval;
 pub mod ast;
 pub mod bound;
 pub mod config;
@@ -52,6 +56,7 @@ pub mod journal;
 pub mod keypath;
 pub mod kinds;
 pub mod product;
+pub mod protect;
 pub mod record;
 pub mod report;
 pub mod schema;

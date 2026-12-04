@@ -52,7 +52,7 @@ version=${NURT_VERSION:-}
 bin_dir=${NURT_INSTALL_DIR:-}
 public_key=${NURT_PUBLIC_KEY:-}
 links=${NURT_INTERPRETER_LINKS:-1}
-interpreter_names="sh bash pwsh node npm npx"
+interpreter_names="sh bash pwsh powershell node npm npx"
 
 say() {
     printf 'nurt-install: %s\n' "$*" >&2

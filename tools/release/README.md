@@ -13,14 +13,56 @@
 
 Scripts that build, check and verify a release. They run from any directory and locate the repository from their own path.
 
-The order of a release, the branches and the rule that `main` equals the current release are described in [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md). A release is built from the head of the branch `release-X.Y.Z` after continuous integration passes for it.
+The order of a release, the branches and the rule that `main` equals the current release are described in [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md). A release is built from the head of the branch `release-X.Y.Z` after continuous integration and the full check (`full-check.sh`) pass for it, and the branch is merged into `main` only after the full check is green.
 
 | Script | Purpose |
 |---|---|
+| `full-check.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--allow-dirty] [--list]` | Runs every check of the continuous integration, of the hygiene workflow and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |
 | `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--no-windows] [--no-setup]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
 | `clean-linux-check.sh <archive.tar.gz>` | Runs a Linux archive in a container of a minimal image. |
 | `scenario_table.py <results-file>` | Renders the result lines of `scenarios.sh` as a table; used by `scenarios.sh`. |
+
+## full-check.sh
+
+```sh
+tools/release/full-check.sh --out /tmp/full-check-0.1.6
+tools/release/full-check.sh --only fmt,commits --base origin/main
+tools/release/full-check.sh --list
+```
+
+The pull requests of a release are checked in seconds; the builds, the tests and the workflows of the bindings (`bindings-*.yml`) run in full only after a merge into `main` or a release branch. The full check runs them before the merge, on a clean tree of the head of `release-X.Y.Z` (`--allow-dirty` records a tree with changes and does not fail on it). The release is merged into `main` only after the full check is green: the summary has no `FAIL` and the exit code is 0. The rule is part of [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md#the-full-check).
+
+The steps run in this order and all of them run even when one fails, so that one run lists every fault:
+
+| Step | What it runs |
+|---|---|
+| `head` | Commit, branch, versions of `rustc` and `cargo`; fails on a working tree with changes. |
+| `fmt` | `cargo fmt --all --check` |
+| `patterns` | Refreshes the patterns of the contracts (`NURT_BLESS=1 cargo test -p nurt-contracts`), of the bindings (`NURT_REGENERATE_GOLDEN=1`, test `bind_golden`), of the correction corpus (`NURT_REGENERATE_CORPUS=1`, `nurt-correct`), of the hashes (`NURT_BLESS=1`, test `hash_golden` of `nurt-syntax`) and of the tool definitions (`NURT_BLESS=1`, `nurt-tooldef`), and fails when any file changes. |
+| `clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
+| `build` | `cargo build --workspace --all-targets --locked` |
+| `test` | `cargo test --workspace --locked --no-fail-fast`; `NURT_REQUIRE_C_TOOLCHAIN=1` and `NURT_REQUIRE_MANDOC=1` are set when `clang` and `mandoc` are installed. |
+| `doctest` | `cargo test --workspace --doc --locked` |
+| `differential` | The differential tests of `nurt-files` (Linux). |
+| `doc` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` |
+| `docgen-repository` | `cargo test -p nurt-docgen --test repository` |
+| `deny`, `advisories` | `cargo deny check bans licenses sources` and `cargo deny check advisories` |
+| `hygiene-content`, `hygiene-style`, `hygiene-headers` | `tools/ci/repo-hygiene.sh --only content`, `--only style` and `--only headers` |
+| `commits` | `tools/ci/check-commits.sh <base>..HEAD` (`--base`, default `origin/main`) |
+| `shell-scripts` | ShellCheck of every tracked `*.sh` file |
+| `actionlint` | `actionlint` on the workflow files |
+| `release-tests` | `python3 -I -m unittest discover -s packaging/tests -p 'test_*.py'`: the release scripts, the Windows resources, the setup wizard, the manifests and this script |
+| `bindings-python-types`, `bindings-python-test`, `bindings-python-mypy`, `bindings-python-ruff` | `python3 tools/gen_types.py --check`, the unit tests, `mypy` and `ruff` of `bindings/python` (the checks of `bindings-python.yml`) |
+| `bindings-node` | Install, build, `npm test` and the conformance cases of `bindings/node` |
+| `bindings-go` | `gofmt`, `go vet`, the license files, the version, `go test -race` and the conformance cases of `bindings/go` |
+| `bindings-dotnet` | The version, `dotnet build` and `dotnet test` of `bindings/dotnet`, with the stub of `nurt-ffi` |
+| `bindings-java` | The version and `mvn verify` of `bindings/java`, with the stub of `nurt-ffi` |
+| `generated-files` | Fails when `--check` is used by a generator in `tools`, in `.github/workflows` or in `bindings/*/tools` and the script does not name that generator (`KNOWN_CHECK_SCRIPTS`), so that a new generated file cannot be left out of the full check. |
+
+Each step writes `<step>.log` to the output directory (default `$TMPDIR/nurt-full-check-<commit>-<time>`; it must be absent or empty). `summary.txt` has one line per step with a tab between the fields: `PASS`, `FAIL` or `SKIP`, the step, the seconds and the reason (for `FAIL` the exit code and the log, for `SKIP` the missing tool). `exit-code.txt` holds the exit code of the script: 0 when no step failed, 1 when at least one did, and 2 for a usage error.
+
+A step is skipped only when a tool that it needs is not installed (`cargo-deny`, `shellcheck`, `actionlint`, `mypy`, `ruff`, `node`, `go`, `dotnet`, `java`, `mvn`). The skip names the tool. A skipped step has not passed: install the tool and run the step again (`--only <step>`), or accept the skip when the merge is approved. The environment of cargo (`CARGO_TARGET_DIR`, `RUSTUP_HOME`, `RUSTUP_TOOLCHAIN`) is taken from the caller.
 
 ## scenarios.sh
 
@@ -44,9 +86,9 @@ Exit code: 0 without a `FAIL`, 1 with at least one `FAIL`, 2 for a usage error. 
 ## build-release.sh
 
 ```sh
-tools/release/build-release.sh 0.1.5 /tmp/release-0.1.5
-tools/release/build-release.sh 0.1.5 /tmp/release-0.1.5 --sign /path/to/gnupg-home KEYID
-tools/release/build-release.sh 0.1.5 /tmp/release-0.1.5 --codesign /path/to/codesign.p12 /path/to/password-file
+tools/release/build-release.sh 0.1.6 /tmp/release-0.1.6
+tools/release/build-release.sh 0.1.6 /tmp/release-0.1.6 --sign /path/to/gnupg-home KEYID
+tools/release/build-release.sh 0.1.6 /tmp/release-0.1.6 --codesign /path/to/codesign.p12 /path/to/password-file
 ```
 
 Steps: build of `nurt-cli` and `nurt-ffi` for the targets of the table below; `nurt-docgen man`, `completions` and `site`; `packaging/release/pack.py` for each target; for each Windows target the setup wizard (below); `checksums.txt`; with `--sign` a detached armored signature `checksums.txt.asc` and `gpg --verify`; then, for the target of the host only, `nurt version` and `nurt doctor` from the unpacked archive of the program and `examples/c/hello.c` built (flags from `pkg-config`) and run against the unpacked archive of the library. On an x86_64 Linux host with a glibc target the static musl library `libnurt.a` of `x86_64-unknown-linux-musl` is checked as well (`pkg-config --static`, `-static`, C compiler `$CC_x86_64_unknown_linux_musl` or `packaging/release/zig-cc-musl.sh`).
@@ -54,10 +96,37 @@ Steps: build of `nurt-cli` and `nurt-ffi` for the targets of the table below; `n
 | Target | Built | C compiler and linker |
 |---|---|---|
 | `x86_64-unknown-linux-gnu` | always | `cc` of the host |
-| `x86_64-unknown-linux-musl` | `NURT_RELEASE_MUSL=auto` (target installed), `1` or `0` | compiler `packaging/release/zig-cc-musl.sh` (zig cc), linker `cc` |
-| `aarch64-unknown-linux-gnu` | `NURT_RELEASE_AARCH64=auto` (both aarch64 Linux targets installed and zig available), `1` or `0` | `packaging/release/zig-cc-aarch64-linux-gnu.sh` (`-target aarch64-linux-gnu.2.31`) |
+| `x86_64-unknown-linux-musl` | release: always; build: `NURT_RELEASE_MUSL=auto` (target installed), `1` or `0` | compiler `packaging/release/zig-cc-musl.sh` (zig cc), linker `cc` |
+| `aarch64-unknown-linux-gnu` | release: always; build: `NURT_RELEASE_AARCH64=auto` (both aarch64 Linux targets installed and zig available), `1` or `0` | `packaging/release/zig-cc-aarch64-linux-gnu.sh` (`-target aarch64-linux-gnu.2.31`) |
 | `aarch64-unknown-linux-musl` | together with the previous one | `packaging/release/zig-cc-aarch64-linux-musl.sh` |
-| `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | unless `--no-windows` | `cargo xwin build --target <target>` with `NURT_REQUIRE_RESOURCES=1` (no resource compiler: the build stops); the setup wizard unless `--no-setup` |
+| `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | release: always; build: unless `--no-windows` | `cargo xwin build --target <target>` with `NURT_REQUIRE_RESOURCES=1` (no resource compiler: the build stops); the setup wizard unless `--no-setup` |
+
+### Release and build
+
+A run with `--sign` or `--codesign` is a **release**. It builds the full set of six targets (Linux gnu and musl for x86_64 and aarch64, Windows for x86_64 and aarch64) and refuses `--no-windows`, `NURT_RELEASE_MUSL=0` and `NURT_RELEASE_AARCH64=0`: a release never leaves a target out. A run with neither option is a **build**: `auto` (the default of `NURT_RELEASE_MUSL` and `NURT_RELEASE_AARCH64`) builds the musl and aarch64 Linux targets when the environment allows it and logs `skipped target: ...` with the reason otherwise.
+
+Before anything is built, and before the output directory is created, the script checks everything that the targets of the run need and stops at once when something is missing. It lists every problem of the run and the commands that fix it, instead of failing after minutes in the build of one target:
+
+| Checked | Fix that the error names |
+|---|---|
+| The Rust standard library of every target, from `rustup target list --installed` | `rustup target add <the missing targets>`; the error names the `RUSTUP_HOME` and the toolchain that were searched, because a toolchain in another home (for example a private `RUSTUP_HOME`) needs `RUSTUP_HOME` and `RUSTUP_TOOLCHAIN` set to it |
+| `rustup` itself | install rustup or put it in `PATH` |
+| `zig` (`ZIG`), for the musl and aarch64 Linux targets | install zig or set `ZIG` |
+| `cargo-xwin`, `clang` (`NURT_MSVC_CLANG`) and a resource compiler (`NURT_RC`, `llvm-rc` or `rc`), for the Windows targets | `cargo install cargo-xwin --locked`; install `clang`, `lld` and `llvm` |
+| `llvm-objcopy` (`LLVM_OBJCOPY`, `llvm-objcopy` or `rust-objcopy`), for the musl targets | install `llvm` or `rustup component add llvm-tools` |
+| `gpg`, with `--sign` | install GnuPG |
+
+The certificates of `--codesign` are checked first (see below), and the PKCS#12 file and the password file before them.
+
+### The macOS archives
+
+The script does not build the archives of macOS (decision D6). The workflow `.github/workflows/release.yml` builds them on a macOS runner:
+
+1. The job `macos` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` from the tag `v<version>` and packs `nurt-<version>-<target>.tar.gz` and `nurt-lib-<version>-<target>.tar.gz` with `packaging/release/pack.py`; they are the artifacts `macos-archive-<target>`.
+2. The files of the output directory of this script (the archives of Linux and Windows, the setup wizards, `checksums.txt`) are attached to the GitHub Release `v<version>`.
+3. The job `prepare` (`needs: macos`) downloads the archives and `checksums.txt` from the release, copies the four macOS archives from the artifacts into the same directory, replaces or adds their lines in `checksums.txt`, sorts it, verifies it with `sha256sum --check --strict`, signs it again with the release key of the workflow (`checksums.txt.asc`) and uploads `checksums.txt`, `checksums.txt.asc` and the macOS archives to the release.
+
+So the `checksums.txt.asc` that this script writes with `--sign` covers the files of this script only; the file that the release publishes is the one that the job `prepare` signs after the macOS archives are added.
 
 For the targets built with zig the script sets `CC_<target>`, `AR_<target>` (`packaging/release/zig-ar.sh`, `zig ar`) and `CFLAGS_<target>=-fno-sanitize=undefined` and, for aarch64, `CARGO_TARGET_<TARGET>_LINKER`, unless the caller has set them; `ZIG` names the zig executable (`zig` by default). The wrappers drop the option `--target=...` of the `cc` crate and, for aarch64, the linker options `-Wl,--fix-cortex-a53-843419` and `-Wl,-O1`, which zig rejects or warns about.
 
@@ -92,19 +161,27 @@ The version of the package `nurt-setup` in `packaging/windows-installer/Cargo.to
 | 4 | build the wizard around that archive |
 | 5 | sign the wizard |
 
-The signature uses SHA-256, the name "Danaco Nurt" and the address of the project. The time stamp is requested from the first of `http://timestamp.digicert.com`, `http://time.certum.pl` and `http://timestamp.sectigo.com` that accepts a connection (`curl -m 8`); when none does, the files are signed without a time stamp and the script logs a warning. After each signature `osslsigncode verify -CAfile packaging/release/danaco-nurt-codesign.pem` runs: a missing signature stops the script, and a signature whose chain is not trusted is logged as a warning. The password file is read by `osslsigncode` only; the password is not an argument of any command, and no command line with it is logged. The key, the password file and the certificate of the release are not part of the repository; only the public certificate `packaging/release/danaco-nurt-codesign.pem` is.
+The signature uses SHA-256, the name "Danaco Nurt" and the address of the project. The time stamp is requested from the first of `http://timestamp.digicert.com`, `http://time.certum.pl` and `http://timestamp.sectigo.com` that accepts a connection (`curl -m 8`); when none does, the files are signed without a time stamp and the script logs a warning. Before the build, `--codesign` checks with `openssl` that `packaging/release/danaco-nurt-codesign.pem` is issued by `packaging/release/danaco-root-ca.pem`, has not expired and has the subject `CN=Danaco Holding Group Sp. z o.o.`. After each signature `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` runs and the script stops the release when the verification fails (no signature, or a chain that does not end at the authority), when the signer in the report is not `CN=Danaco Holding Group Sp. z o.o.` or when the issuer is not `CN=Danaco Holding Group Root CA`; an untrusted chain is not a warning. The password file is read by `osslsigncode` only; the password is not an argument of any command, and no command line with it is logged. The key, the password file and the PKCS#12 file of the release are not part of the repository; the public files are:
+
+| File | Content |
+|---|---|
+| `packaging/release/danaco-root-ca.pem` | Certification authority `CN=Danaco Holding Group Root CA`, valid to 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`. |
+| `packaging/release/danaco-nurt-codesign.pem` | Signer `CN=Danaco Holding Group Sp. z o.o.`, extended key usage Code Signing, valid to 2029-12-03. |
+| `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem` | Self-signed certificate `CN=Danaco Nurt` of the releases 0.1.1 to 0.1.5, kept to verify them; the script does not use it. |
+
+To trust the signature on Windows, install the authority as administrator: `copy danaco-root-ca.pem danaco-root-ca.cer`, `certutil -addstore Root danaco-root-ca.cer` (or import it into "Trusted Root Certification Authorities"). Verification: `Get-AuthenticodeSignature .\nurt.exe` (status `Valid`) or `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt.exe`. The releases 0.1.1 to 0.1.5 verify with `-CAfile packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`.
 
 ## clean-linux-check.sh
 
 ```sh
-tools/release/clean-linux-check.sh /tmp/release-0.1.5/nurt-0.1.5-x86_64-unknown-linux-gnu.tar.gz
+tools/release/clean-linux-check.sh /tmp/release-0.1.6/nurt-0.1.6-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 The archive is mounted read-only into a container of `debian:stable-slim` (glibc archive) or `alpine:latest` (musl archive; checked as well when it lies next to the glibc archive). The container has no network. It unpacks the archive, runs `nurt version` and `nurt doctor`, overwrites a file, runs `undo` and compares the file with its original content. `NURT_CONTAINER_ENGINE` selects `docker` or `podman`; without it the first engine that answers `info` is used (rootless `podman` without subordinate user identifiers cannot unpack the images). The images must be present or pullable by the engine.
 
 ## Tests
 
-`python3 -I -m unittest discover -s packaging/tests -p 'test_release_scripts.py'` tests the parsing of the scenario results and the argument handling of the scripts. `python3 -I -m unittest discover -s packaging/tests -p 'test_setup_release.py'` tests the options `--no-setup`, `--no-windows` and `--codesign`, the check of the version of the wizard and the order of the steps of `build-release.sh`.
+`python3 -I -m unittest discover -s packaging/tests -p 'test_release_scripts.py'` tests the parsing of the scenario results and the argument handling of the scripts. `python3 -I -m unittest discover -s packaging/tests -p 'test_setup_release.py'` tests the options `--no-setup`, `--no-windows` and `--codesign`, the check of the version of the wizard and the order of the steps of `build-release.sh`. `python3 -I -m unittest discover -s packaging/tests -p 'test_windows_resources.py'` finds every Windows resource template of the repository (`*.rc.in`, `*.rc` and any file with a `VERSIONINFO` statement, so a template that moves or is added is checked without a change of the test) and requires `FileDescription` and `ProductName` to be `Danaco Nurt` and `CompanyName` to be `Danaco Holding Group Sp. z o.o.`; the descriptions "Danaco Nurt setup" and "Danaco Nurt command shell" of the release 0.1.5 fail it. The release workflow (`packaging.yml`, job `unit`) and `tools/release/full-check.sh` run it together with the other packaging tests.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

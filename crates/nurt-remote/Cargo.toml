@@ -1,0 +1,37 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/nurt-remote/Cargo.toml
+# Responsibility:   Configuration or catalog data of crates/nurt-remote/Cargo.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.6, 2026-12-03
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+[package]
+name = "nurt-remote"
+description = "Programs run on another host through ssh or WinRM for Danaco Nurt."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nurt-contracts = { workspace = true }
+base64 = { workspace = true }
+md-5 = { workspace = true }
+rustls = { workspace = true }
+rustls-native-certs = { workspace = true }
+serde_json = { workspace = true }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -72,7 +72,7 @@ public final class ProcessBackend implements Backend {
     static final Duration SHUTDOWN_GRACE = Duration.ofSeconds(5);
 
     private static final String CLIENT_NAME = "pl.danaco-group:nurt";
-    private static final String CLIENT_VERSION = "0.1.5";
+    private static final String CLIENT_VERSION = "0.1.6";
 
     private final List<String> command;
     private final Map<String, String> environment;

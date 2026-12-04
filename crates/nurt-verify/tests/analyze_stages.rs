@@ -6,7 +6,7 @@
 // Responsibility:   The analysis commands through the public stage list, with the test program standing in for the analyzers and formatters.
 // Dependencies:     analyze_support, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The analysis commands through the public stage list, with the test
@@ -136,17 +136,16 @@ fn fail_on_selects_the_severity_that_fails_the_verdict() {
 }
 
 #[test]
-fn check_reports_a_missing_tool_as_incomplete_and_not_passed() {
+fn check_reports_a_project_without_its_tool_as_an_error_and_not_a_pass() {
     let workspace = Workspace::new();
     workspace.file("tsconfig.json", "{}").file("a.ts", "");
     let ctx = workspace.context();
     let values = [("checks", texts(&["types"]))];
-    let (output, summary) = apply(&ctx, "analyze.check", &args("analyze.check", &values)).unwrap();
-    let header = output.header.unwrap();
-    assert!(format!("{:?}", header.get("checks")).contains("missing"));
-    assert!(summary.notable.iter().any(|code| code == "tool_missing"));
-    assert_eq!(header.get("passed").and_then(Value::as_bool), Some(false));
-    assert_eq!(field(&header, "status"), Some("incomplete"));
+    let error = apply(&ctx, "analyze.check", &args("analyze.check", &values))
+        .err()
+        .unwrap();
+    assert_eq!(error.code(), ErrorCode::ExternalMissing);
+    assert_eq!(error.data().message, "no tool found for typescript");
 }
 
 #[test]

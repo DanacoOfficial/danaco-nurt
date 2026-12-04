@@ -6,7 +6,7 @@
 // Responsibility:   Commands that produce or consume text and records around the table entries.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands that produce or consume text and records around the table
@@ -19,18 +19,21 @@ use nurt_contracts::report::CorrectionClass;
 
 use super::lex::{HereDoc, RedirectOp, Word, WordPart, lex};
 use super::session::{
-    Piece, RunOptions, Session, Variants, named, piece_text, pipeline, positional,
+    Piece, RunOptions, Session, Variants, append_args, named, piece_text, pipeline, positional,
 };
 use super::syntax::{self, Assignment, Command, Located, Redirection, Simple};
 use super::table::CommandEntry;
 use super::template::{Bindings, Bound, Conversion, Convert, fill_pipeline, parse_pipeline};
 use super::tree::{is_identifier, print_stage};
+use super::value;
 
 /// Target of an output redirection.
 pub(crate) struct Output {
     pub(crate) mode: &'static str,
     pub(crate) target: Located<Word>,
     pub(crate) span: Span,
+    /// The redirection (`&>`) takes the standard error as well.
+    pub(crate) both: bool,
 }
 
 /// How the entries of the previous command reach a program.
@@ -58,7 +61,22 @@ pub(crate) fn redirected(
             Redirect::Quiet => options.quiet = true,
             Redirect::Merge => options.merge_stderr = true,
             Redirect::Ignore | Redirect::Output => {}
+            Redirect::ErrorFile(target, mode) => {
+                options.stderr_file = Some((session.operand(&target)?, mode));
+            }
             Redirect::Input(target) => stdin = Some(target),
+            Redirect::Descriptor(number, operator, target) => {
+                let path = session.convert(&session.operand(&target)?, Conversion::Path)?;
+                let Expr::Text { v, .. } = path else {
+                    return Err(session.error(
+                        ErrorCode::Uncorrectable,
+                        "unsupported_redirection",
+                        redirection.span,
+                        &[("operator", operator)],
+                    ));
+                };
+                options.descriptors.push((number, operator, v));
+            }
             Redirect::HereDoc(doc) => here_doc = Some(doc),
             Redirect::Unsupported => {
                 let op = redirection.redirect.op.as_str();
@@ -72,7 +90,7 @@ pub(crate) fn redirected(
         }
     }
     if let Some(doc) = here_doc {
-        return here_document(session, simple, doc);
+        return here_document(session, simple, doc, input, options);
     }
     if is_content(simple) {
         return content(session, simple);
@@ -86,6 +104,20 @@ pub(crate) fn redirected(
         )),
         Some(target) => {
             let path = session.convert(&session.operand(&target)?, Conversion::Path)?;
+            let stage = session.words(simple, &simple.words, Some("line"), options)?;
+            let program = stage
+                .primary()
+                .stages
+                .first()
+                .is_some_and(|first| first.name == "run");
+            if program {
+                return Ok(stage.map(|mut piece| {
+                    if let Some(first) = piece.stages.first_mut() {
+                        append_args(first, vec![named("stdin_file", path.clone())]);
+                    }
+                    piece
+                }));
+            }
             let head = Variants::one(
                 vec![Stage {
                     name: "lines".to_owned(),
@@ -94,7 +126,6 @@ pub(crate) fn redirected(
                 }],
                 "line",
             );
-            let stage = session.words(simple, &simple.words, Some("line"), options)?;
             Ok(head.then(stage))
         }
         None => session.words(simple, &simple.words, input, options),
@@ -106,7 +137,12 @@ enum Redirect {
     Merge,
     Ignore,
     Output,
+    /// `2> F` and `2>> F` with the mode of the file.
+    ErrorFile(Located<Word>, &'static str),
     Input(Located<Word>),
+    /// `3> F`, `3>> F`, `3< F` and `3<> F`: the number, the operator of
+    /// `fds` and the file.
+    Descriptor(u32, &'static str, Located<Word>),
     HereDoc(HereDoc),
     Unsupported,
 }
@@ -125,6 +161,13 @@ fn classify(redirection: &Redirection) -> Redirect {
         (None, RedirectOp::OutErr | RedirectOp::AppendOutErr) if null => Redirect::Quiet,
         (None, RedirectOp::OutErr | RedirectOp::AppendOutErr) => Redirect::Output,
         (Some(2), RedirectOp::Out | RedirectOp::Append) if null => Redirect::Ignore,
+        (Some(2), RedirectOp::Out | RedirectOp::Append) => redirection
+            .target
+            .clone()
+            .zip(Session::redirect_kind(redirect.op))
+            .map_or(Redirect::Unsupported, |(target, mode)| {
+                Redirect::ErrorFile(target, mode)
+            }),
         (Some(2), RedirectOp::DupOut) if target.as_deref() == Some("1") => Redirect::Merge,
         (None | Some(0), RedirectOp::In) => redirection
             .target
@@ -134,6 +177,26 @@ fn classify(redirection: &Redirection) -> Redirect {
             .here_doc
             .clone()
             .map_or(Redirect::Unsupported, Redirect::HereDoc),
+        (Some(number), RedirectOp::Out | RedirectOp::Append | RedirectOp::Clobber)
+            if number >= 3 && null =>
+        {
+            Redirect::Ignore
+        }
+        (Some(number), op) if number >= 3 => {
+            let operator = match op {
+                RedirectOp::Out | RedirectOp::Clobber => ">",
+                RedirectOp::Append => ">>",
+                RedirectOp::In => "<",
+                RedirectOp::ReadWrite => "<>",
+                _ => return Redirect::Unsupported,
+            };
+            redirection
+                .target
+                .clone()
+                .map_or(Redirect::Unsupported, |target| {
+                    Redirect::Descriptor(number, operator, target)
+                })
+        }
         _ => Redirect::Unsupported,
     }
 }
@@ -158,6 +221,10 @@ pub(crate) fn output_target(simple: &Simple) -> Option<Output> {
             mode,
             target: redirection.target.clone()?,
             span: redirection.span,
+            both: matches!(
+                redirection.redirect.op,
+                RedirectOp::OutErr | RedirectOp::AppendOutErr
+            ),
         })
     })
 }
@@ -177,12 +244,7 @@ pub(crate) fn write_from(
     previous: Variants,
 ) -> Result<Variants, Error> {
     if session.has_effect(previous.primary()) {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "output_redirection",
-            output.span,
-            &[],
-        ));
+        return redirect_run(session, output, previous);
     }
     let path = session.convert(&session.operand(&output.target)?, Conversion::Path)?;
     let mode = output.mode;
@@ -222,6 +284,62 @@ pub(crate) fn write_from(
     Ok(variants)
 }
 
+/// `A > F` where `A` is a program: the file is the parameter `stdout` of the
+/// `run`, and `&>` adds `stderr: stdout`.
+fn redirect_run(
+    session: &Session<'_>,
+    output: &Output,
+    previous: Variants,
+) -> Result<Variants, Error> {
+    let runs = previous
+        .primary()
+        .stages
+        .iter()
+        .any(|stage| stage.name == "run");
+    if !runs {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "output_redirection",
+            output.span,
+            &[],
+        ));
+    }
+    let path = session.convert(&session.operand(&output.target)?, Conversion::Path)?;
+    let mut args = vec![
+        named("stdout", path),
+        named(
+            "mode",
+            Expr::Ident {
+                v: output.mode.to_owned(),
+                span: None,
+            },
+        ),
+    ];
+    if output.both {
+        args.push(named(
+            "stderr",
+            Expr::Ident {
+                v: "stdout".to_owned(),
+                span: None,
+            },
+        ));
+    }
+    let variants = previous.map(|mut piece| {
+        if let Some(stage) = piece.stages.iter_mut().find(|stage| stage.name == "run") {
+            append_args(stage, args.clone());
+        }
+        piece
+    });
+    session.record(
+        "B19",
+        CorrectionClass::Certain,
+        output.span,
+        piece_text(variants.primary()),
+        "habit",
+    );
+    Ok(variants)
+}
+
 fn write_text(
     session: &Session<'_>,
     rule: &str,
@@ -241,6 +359,7 @@ fn file_output(simple: &Simple) -> Option<Output> {
             mode: Session::redirect_kind(redirection.redirect.op)?,
             target: redirection.target.clone()?,
             span: redirection.span,
+            both: false,
         })
     })
 }
@@ -501,16 +620,25 @@ fn printf(
     Ok(out)
 }
 
-fn here_document(session: &Session<'_>, simple: &Simple, doc: HereDoc) -> Result<Variants, Error> {
+fn here_document(
+    session: &Session<'_>,
+    simple: &Simple,
+    doc: HereDoc,
+    input: Option<&str>,
+    options: &RunOptions,
+) -> Result<Variants, Error> {
     let is_cat = simple.words.len() == 1 && simple.words[0].value.raw == "cat";
+    let body = here_text(session, doc)?;
     if !is_cat {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "loop",
-            simple.span,
-            &[("keyword", "<<")],
-        ));
+        return here_input(session, simple, body, input, options);
     }
+    write_text(session, "B39", simple, body)
+}
+
+/// The text of a here-document: a document that expands variables or
+/// commands has no translation, and the escaped backslashes of an unquoted
+/// document are one backslash.
+fn here_text(session: &Session<'_>, doc: HereDoc) -> Result<String, Error> {
     if !doc.quoted && doc.body.contains(['$', '`']) {
         return Err(session.error(
             ErrorCode::Uncorrectable,
@@ -519,12 +647,46 @@ fn here_document(session: &Session<'_>, simple: &Simple, doc: HereDoc) -> Result
             &[],
         ));
     }
-    let body = if doc.quoted {
+    Ok(if doc.quoted {
         doc.body
     } else {
         doc.body.replace("\\\\", "\\")
+    })
+}
+
+/// `PROGRAM <<EOF`: the text of the document is the parameter `stdin` of the
+/// `run` of the program.
+fn here_input(
+    session: &Session<'_>,
+    simple: &Simple,
+    body: String,
+    input: Option<&str>,
+    options: &RunOptions,
+) -> Result<Variants, Error> {
+    let stage = session.words(simple, &simple.words, input, options)?;
+    let program = stage
+        .primary()
+        .stages
+        .first()
+        .is_some_and(|first| first.name == "run");
+    if !program {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "loop",
+            simple.span,
+            &[("keyword", "<<")],
+        ));
+    }
+    let text = Expr::Text {
+        v: body,
+        span: None,
     };
-    write_text(session, "B39", simple, body)
+    Ok(stage.map(|mut piece| {
+        if let Some(first) = piece.stages.first_mut() {
+            append_args(first, vec![named("stdin", text.clone())]);
+        }
+        piece
+    }))
 }
 
 /// `test EXPR` and `[ EXPR ]`: an assertion on the entry.
@@ -765,6 +927,60 @@ pub(crate) fn assignment(
     Ok(())
 }
 
+/// The assignment of a statement that consists only of `NAME=VALUE`.
+pub(crate) fn value_assignment_of(simple: &Simple) -> Option<&Assignment> {
+    let [assignment] = simple.assignments.as_slice() else {
+        return None;
+    };
+    (simple.words.is_empty() && simple.redirects.is_empty()).then_some(assignment)
+}
+
+/// Longest run of digits that is written as an integer and not as text.
+const MAX_INTEGER_DIGITS: usize = 15;
+
+/// `NAME=VALUE`: a named value `let name = VALUE`. A bare integer is an
+/// integer, any other value is text, and `$OTHER` in it is a place for the
+/// value of `@other`.
+pub(crate) fn value_assignment(
+    session: &Session<'_>,
+    simple: &Simple,
+    assignment: &Assignment,
+) -> Result<(), Error> {
+    let name = assignment.name.to_ascii_lowercase();
+    if !is_identifier(&name) {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "invalid_value",
+            assignment.span,
+            &[("value", &assignment.name)],
+        ));
+    }
+    let word = Located {
+        value: assignment.value.clone(),
+        span: assignment.span,
+    };
+    let expr = match bare_integer(&assignment.value) {
+        Some(value) => Expr::Int {
+            v: value,
+            span: Some(assignment.span),
+        },
+        None => session.convert(&session.operand(&word)?, Conversion::Text)?,
+    };
+    let text = session.bind_named_let(&name, value::evaluate(expr));
+    session.record("B26", CorrectionClass::Certain, simple.span, text, "ref");
+    Ok(())
+}
+
+/// The value of a word that is a bare run of digits without a leading zero.
+fn bare_integer(word: &Word) -> Option<i64> {
+    let text = word.literal()?;
+    let digits = text.bytes().all(|byte| byte.is_ascii_digit());
+    let plain = text.len() == 1 || !text.starts_with('0');
+    (word.is_bare() && digits && plain && text.len() <= MAX_INTEGER_DIGITS)
+        .then(|| text.parse().ok())
+        .flatten()
+}
+
 /// Translates the command of a substitution; the command must not change
 /// anything.
 fn substituted(session: &Session<'_>, body: &str, span: Span) -> Result<Piece, Error> {
@@ -789,6 +1005,102 @@ fn substituted(session: &Session<'_>, body: &str, span: Span) -> Result<Piece, E
     Ok(piece.clone())
 }
 
+/// The refusal of a form of `xargs` that has no translation; it names the
+/// program that does the same.
+fn xargs_form(session: &Session<'_>, span: Span, reason: &str) -> Error {
+    session.error(
+        ErrorCode::Uncorrectable,
+        "xargs_form",
+        span,
+        &[("reason", reason)],
+    )
+}
+
+/// `curl URL | grep PATTERN`: the parameter `find` of `http.request` returns
+/// the paragraphs of the page that match the pattern.
+pub(crate) fn grep_response(
+    session: &Session<'_>,
+    simple: &Simple,
+    previous: Variants,
+) -> Result<Variants, Error> {
+    let unsupported = |span| {
+        session.error(
+            ErrorCode::Uncorrectable,
+            "unsupported_syntax",
+            span,
+            &[(
+                "reason",
+                "`grep` of a response takes `-i`, `-E`, `-F`, `-e` and one pattern; write `http.request \"URL\" find: /PATTERN/`",
+            )],
+        )
+    };
+    let mut ignore_case = false;
+    let mut fixed = false;
+    let mut pattern: Option<String> = None;
+    let mut words = simple.words.iter().skip(1);
+    while let Some(word) = words.next() {
+        let text = word.value.literal().ok_or_else(|| unsupported(word.span))?;
+        match text.as_str() {
+            "-i" | "--ignore-case" => ignore_case = true,
+            "-E" | "-P" | "-G" | "--extended-regexp" | "--perl-regexp" => {}
+            "-F" | "--fixed-strings" => fixed = true,
+            "-e" | "--regexp" if pattern.is_none() => {
+                let next = words.next().ok_or_else(|| unsupported(word.span))?;
+                pattern = Some(next.value.literal().ok_or_else(|| unsupported(next.span))?);
+            }
+            flag if flag.starts_with('-') && flag.len() > 1 => return Err(unsupported(word.span)),
+            _ if pattern.is_none() => pattern = Some(text),
+            _ => return Err(unsupported(word.span)),
+        }
+    }
+    let Some(pattern) = pattern else {
+        return Err(unsupported(simple.span));
+    };
+    let pattern = if fixed {
+        regex::escape(&pattern)
+    } else {
+        pattern
+    };
+    if regex::Regex::new(&pattern).is_err() {
+        return Err(unsupported(simple.span));
+    }
+    let mut piece = previous.primary().clone();
+    let Some(stage) = piece
+        .stages
+        .last_mut()
+        .filter(|stage| stage.name == "http.request")
+    else {
+        return Err(unsupported(simple.span));
+    };
+    super::session::append_args(
+        stage,
+        vec![
+            named(
+                "find",
+                Expr::Regex {
+                    v: pattern,
+                    flags: if ignore_case {
+                        "i".to_owned()
+                    } else {
+                        String::new()
+                    },
+                    span: None,
+                },
+            ),
+            named("find_context", Expr::Int { v: 0, span: None }),
+        ],
+    );
+    session.record(
+        "B24",
+        CorrectionClass::Certain,
+        simple.span,
+        piece_text(&piece),
+        "pipe",
+    );
+    session.assume("B15", "grep_of_a_response");
+    Ok(Variants(vec![piece]))
+}
+
 /// `A | xargs CMD`: the entries of `A` become the input of `CMD`.
 pub(crate) fn xargs(
     session: &Session<'_>,
@@ -797,22 +1109,39 @@ pub(crate) fn xargs(
 ) -> Result<Variants, Error> {
     let mut words = &simple.words[1..];
     let mut null = false;
+    let mut batching = Batching::default();
     while let Some(first) = words.first() {
-        match first.value.raw.as_str() {
+        let (option, inline) = split_count_flag(first.value.raw.as_str());
+        match option {
             "-0" | "--null" => null = true,
             "-r" | "--no-run-if-empty" => {}
+            "-P" | "--max-procs" | "-n" | "--max-args" => {
+                let (text, used) = match inline {
+                    Some(text) => (text, 1),
+                    None => (words.get(1).map_or("", |word| word.value.raw.as_str()), 2),
+                };
+                let count = text
+                    .parse::<i64>()
+                    .ok()
+                    .filter(|count| *count > 0)
+                    .ok_or_else(|| {
+                        session.error(
+                            ErrorCode::Uncorrectable,
+                            "invalid_number",
+                            first.span,
+                            &[("value", text)],
+                        )
+                    })?;
+                if matches!(option, "-P" | "--max-procs") {
+                    batching.parallel = Some(count);
+                } else {
+                    batching.batch = Some(count);
+                }
+                words = &words[used.min(words.len())..];
+                continue;
+            }
             flag if flag.starts_with('-') => {
-                return Err(session.error(
-                    ErrorCode::Uncorrectable,
-                    "flag_without_equivalent",
-                    first.span,
-                    &[
-                        ("flag", flag),
-                        ("command", "xargs"),
-                        ("target", "run"),
-                        ("params", ""),
-                    ],
-                ));
+                return Err(xargs_form(session, first.span, &format!("flag `{flag}`")));
             }
             _ => break,
         }
@@ -826,11 +1155,10 @@ pub(crate) fn xargs(
         .iter()
         .any(|word| word.value.raw == "-t" || word.value.raw.starts_with("--target-directory"));
     if appends_to_target && !has_target {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "unsupported_stage",
+        return Err(xargs_form(
+            session,
             simple.span,
-            &[("command", "xargs")],
+            "of `mv` or `cp` without a target directory",
         ));
     }
     let delivery = if null {
@@ -838,7 +1166,113 @@ pub(crate) fn xargs(
     } else {
         Delivery::SplitWords
     };
+    if batching.is_set()
+        && let Some(batched) = batched_run(session, simple, words, &previous, batching, delivery)?
+    {
+        return Ok(batched);
+    }
     apply_to_entries(session, simple, words, previous, delivery, simple.span)
+}
+
+/// `-n` and `-P` of `xargs`: the size of a batch and the number of batches
+/// that run at the same time.
+#[derive(Debug, Clone, Copy, Default)]
+struct Batching {
+    batch: Option<i64>,
+    parallel: Option<i64>,
+}
+
+impl Batching {
+    fn is_set(self) -> bool {
+        self.batch.is_some() || self.parallel.is_some()
+    }
+}
+
+/// Splits a flag of `xargs` that carries a count into its name and the value
+/// written with it (`-P4`, `--max-procs=4`).
+fn split_count_flag(flag: &str) -> (&str, Option<&str>) {
+    if let Some((name, value)) = flag.split_once('=')
+        && name.starts_with("--")
+    {
+        return (name, Some(value));
+    }
+    for short in ["-P", "-n"] {
+        if let Some(value) = flag.strip_prefix(short)
+            && !value.is_empty()
+        {
+            return (short, Some(value));
+        }
+    }
+    (flag, None)
+}
+
+/// `A | xargs -n N -P M CMD`: the entries of `A` are the arguments of the
+/// program in batches of `N`, with `M` batches at a time. A command that has
+/// a stage form (`rm`, `chmod`) takes the entries as its targets and needs
+/// no batches; for it the function gives no result.
+fn batched_run(
+    session: &Session<'_>,
+    simple: &Simple,
+    words: &[Located<Word>],
+    previous: &Variants,
+    batching: Batching,
+    delivery: Delivery,
+) -> Result<Option<Variants>, Error> {
+    let kind = previous.primary().kind.clone();
+    if kind != "path_entry" || words.is_empty() || has_stage_form(session, &kind, words) {
+        return Ok(None);
+    }
+    let mut run = session.run_program(simple, words, None)?;
+    let Some(stage) = run.primary_mut().stages.first_mut() else {
+        return Ok(None);
+    };
+    for (name, count) in [("batch", batching.batch), ("parallel", batching.parallel)] {
+        if let Some(v) = count {
+            stage.args.push(named(name, Expr::Int { v, span: None }));
+        }
+    }
+    let mut probable = false;
+    if delivery == Delivery::SplitWords {
+        session.assume("B33", "file_names_without_spaces");
+        probable = true;
+    }
+    if batching.batch.is_none() {
+        session.assume("B33", "xargs_one_process_per_entry");
+        probable = true;
+    }
+    let class = if probable {
+        CorrectionClass::Probable
+    } else {
+        CorrectionClass::Certain
+    };
+    let result = previous.clone().then(run);
+    session.record(
+        "B33",
+        class,
+        simple.span,
+        piece_text(result.primary()),
+        "habit",
+    );
+    Ok(Some(result))
+}
+
+/// Whether the command has a stage form that takes the entries of `kind` as
+/// its targets; `wc -l` or `head` as a stage would read the entry list
+/// itself.
+fn has_stage_form(session: &Session<'_>, kind: &str, words: &[Located<Word>]) -> bool {
+    let names: Vec<String> = words
+        .iter()
+        .map(|word| word.value.literal().unwrap_or_default())
+        .collect();
+    session.table.command(&names).is_some_and(|entry| {
+        entry.stages.iter().any(|stage| {
+            stage.input.iter().any(|input| input == kind)
+                && stage
+                    .template
+                    .first()
+                    .is_some_and(|first| session.table.value("stage_input", &first.name).is_some())
+        })
+    })
 }
 
 /// Applies a command to the entries produced by `previous`: a table entry
@@ -854,11 +1288,10 @@ pub(crate) fn apply_to_entries(
 ) -> Result<Variants, Error> {
     let kind = previous.primary().kind.clone();
     if kind != "path_entry" {
-        return Err(session.error(
-            ErrorCode::Uncorrectable,
-            "unsupported_stage",
+        return Err(xargs_form(
+            session,
             span,
-            &[("command", "xargs")],
+            "after a command whose result is not a list of paths",
         ));
     }
     if words.is_empty() {
@@ -869,22 +1302,9 @@ pub(crate) fn apply_to_entries(
             &[("slot", "command"), ("command", "xargs")],
         ));
     }
-    let names: Vec<String> = words
-        .iter()
-        .map(|word| word.value.literal().unwrap_or_default())
-        .collect();
     // Only a stage that takes the entries as its targets receives them as
     // operands; `wc -l` or `head` as a stage would read the entry list itself.
-    let staged = session.table.command(&names).filter(|entry| {
-        entry.stages.iter().any(|stage| {
-            stage.input.contains(&kind)
-                && stage
-                    .template
-                    .first()
-                    .is_some_and(|first| session.table.value("stage_input", &first.name).is_some())
-        })
-    });
-    if staged.is_some() {
+    if has_stage_form(session, &kind, words) {
         let stage = session.words(simple, words, Some(&kind), &RunOptions::default())?;
         let result = previous.then(stage);
         let split = delivery == Delivery::SplitWords;
@@ -900,7 +1320,7 @@ pub(crate) fn apply_to_entries(
         return Ok(result);
     }
     let name = session.bind_let(pipeline(&previous.primary().stages));
-    let mut run = session.run_program(simple, words, None)?;
+    let mut run = session.run_program_in_place(simple, words)?;
     let reference = Expr::Spread {
         x: Box::new(Expr::Ref(Ref {
             name,
@@ -940,11 +1360,77 @@ pub(crate) fn tee(
     simple: &Simple,
     previous: Variants,
 ) -> Result<Variants, Error> {
-    let output = tee_output(session, simple)?;
+    let (mode, files) = tee_files(session, simple)?;
+    if session.has_effect(previous.primary()) {
+        return tee_run(session, simple, mode, &files, previous);
+    }
+    let output = tee_output(session, simple, mode, &files)?;
     write_from(session, &output, previous)
 }
 
-fn tee_output(session: &Session<'_>, simple: &Simple) -> Result<Output, Error> {
+/// `A | tee [-a] F1 F2` where `A` is a program: the files are the parameter
+/// `tee` of the `run`, so that the output still flows on.
+fn tee_run(
+    session: &Session<'_>,
+    simple: &Simple,
+    mode: &'static str,
+    files: &[Located<Word>],
+    previous: Variants,
+) -> Result<Variants, Error> {
+    let runs = previous
+        .primary()
+        .stages
+        .iter()
+        .any(|stage| stage.name == "run");
+    if !runs {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "output_redirection",
+            simple.span,
+            &[],
+        ));
+    }
+    let mut paths = Vec::with_capacity(files.len());
+    for file in files {
+        paths.push(session.convert(&session.operand(file)?, Conversion::Path)?);
+    }
+    let args = vec![
+        named(
+            "tee",
+            Expr::List {
+                items: paths,
+                span: None,
+            },
+        ),
+        named(
+            "mode",
+            Expr::Ident {
+                v: mode.to_owned(),
+                span: None,
+            },
+        ),
+    ];
+    let variants = previous.map(|mut piece| {
+        if let Some(stage) = piece.stages.iter_mut().find(|stage| stage.name == "run") {
+            append_args(stage, args.clone());
+        }
+        piece
+    });
+    session.record(
+        "B19",
+        CorrectionClass::Certain,
+        simple.span,
+        piece_text(variants.primary()),
+        "habit",
+    );
+    Ok(variants)
+}
+
+/// The mode and the files of the words of a `tee`.
+fn tee_files(
+    session: &Session<'_>,
+    simple: &Simple,
+) -> Result<(&'static str, Vec<Located<Word>>), Error> {
     let mut mode = "overwrite";
     let mut files = Vec::new();
     for word in &simple.words[1..] {
@@ -966,18 +1452,36 @@ fn tee_output(session: &Session<'_>, simple: &Simple) -> Result<Output, Error> {
             _ => files.push(word.clone()),
         }
     }
-    let [target] = files.as_slice() else {
+    if files.is_empty() {
         return Err(session.error(
             ErrorCode::Uncorrectable,
             "missing_operand",
             simple.span,
             &[("slot", "file"), ("command", "tee")],
         ));
+    }
+    Ok((mode, files))
+}
+
+fn tee_output(
+    session: &Session<'_>,
+    simple: &Simple,
+    mode: &'static str,
+    files: &[Located<Word>],
+) -> Result<Output, Error> {
+    let [target] = files else {
+        return Err(session.error(
+            ErrorCode::Uncorrectable,
+            "missing_operand",
+            simple.span,
+            &[("slot", "single file"), ("command", "tee")],
+        ));
     };
     Ok(Output {
         mode,
         target: target.clone(),
         span: simple.span,
+        both: false,
     })
 }
 

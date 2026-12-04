@@ -34,6 +34,14 @@
 //! rights, a value that the kernel does not accept) ends the command like the
 //! refusal of the program would, without a second attempt through the program.
 //!
+//! On Windows the native interface sets the clock (`clock.set` calls
+//! `SetSystemTime` with the privilege enabled), reads an account
+//! (`NetUserGetInfo`, `NetUserGetLocalGroups`) and sets its password
+//! (`accounts.password` calls `NetUserSetInfo`); `cmd` (`date` and `time`) and
+//! `net user` remain the fallback. Every other operation runs the programs of
+//! the system (`netsh`, `reg`, `sc`, `ipconfig`, `diskpart`, `format`); no
+//! operation of the Windows administration starts PowerShell.
+//!
 //! Accounts, groups, partitions, file systems, the firewall and the package
 //! managers stay with the programs of the system; [`hints`] builds the error
 //! of a program that is not installed.
@@ -54,6 +62,8 @@ mod mountsys;
 mod netlink;
 #[cfg(target_os = "linux")]
 mod procsys;
+#[cfg(windows)]
+mod windows;
 
 use std::sync::Arc;
 
@@ -61,12 +71,16 @@ use nurt_contracts::error::{Error, Result};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::ExecCtx;
 
+use super::accounts::AccountState;
 use super::mounts::MountState;
 use super::network::{DnsState, Route};
 
 /// Why a native operation did not complete.
 #[derive(Debug)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "only the Linux interfaces construct these"))]
+#[cfg_attr(
+    not(target_os = "linux"),
+    allow(dead_code, reason = "only the Linux interfaces construct these")
+)]
 pub(crate) enum NativeError {
     /// The interface is not there; the program of the system takes over.
     Unavailable(String),
@@ -76,7 +90,10 @@ pub(crate) enum NativeError {
     Failed(Error),
 }
 
-#[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "only the Linux interfaces construct these"))]
+#[cfg_attr(
+    not(target_os = "linux"),
+    allow(dead_code, reason = "only the Linux interfaces construct these")
+)]
 impl NativeError {
     /// The interface is not there.
     pub(crate) fn unavailable(reason: impl Into<String>) -> Self {
@@ -99,7 +116,10 @@ pub(crate) type NativeResult<T> = std::result::Result<T, NativeError>;
 
 /// A mount as `mount(8)` takes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "only the Linux interfaces construct these"))]
+#[cfg_attr(
+    not(target_os = "linux"),
+    allow(dead_code, reason = "only the Linux interfaces construct these")
+)]
 pub(crate) struct MountRequest {
     /// Device, `UUID=`, `LABEL=` or a directory to bind.
     pub source: String,
@@ -113,7 +133,10 @@ pub(crate) struct MountRequest {
 
 /// A restart or a shutdown.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "only the Linux interfaces construct these"))]
+#[cfg_attr(
+    not(target_os = "linux"),
+    allow(dead_code, reason = "only the Linux interfaces construct these")
+)]
 pub(crate) struct PowerRequest {
     /// Restart instead of power off.
     pub reboot: bool,
@@ -123,9 +146,26 @@ pub(crate) struct PowerRequest {
     pub message: Option<String>,
 }
 
+/// A secret text; its `Debug` form does not show it.
+#[derive(Clone, PartialEq, Eq)]
+#[cfg_attr(
+    not(windows),
+    allow(dead_code, reason = "only the Windows interface reads it")
+)]
+pub(crate) struct Secret(pub String);
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Secret(***)")
+    }
+}
+
 /// An operation that a native interface performs.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "only the Linux interfaces construct these"))]
+#[cfg_attr(
+    not(target_os = "linux"),
+    allow(dead_code, reason = "only the Linux interfaces construct these")
+)]
 pub(crate) enum NativeOp {
     /// Writes a kernel parameter.
     SysctlWrite {
@@ -182,6 +222,13 @@ pub(crate) enum NativeOp {
     NtpSet(bool),
     /// Sets the clock to the instant `YYYY-MM-DDTHH:MM:SSZ`.
     ClockSet(String),
+    /// Sets the password of a local account.
+    PasswordSet {
+        /// Name of the account.
+        account: String,
+        /// The new password.
+        secret: Secret,
+    },
 }
 
 impl NativeOp {
@@ -202,6 +249,7 @@ impl NativeOp {
             Self::TimezoneSet(_) => "clock:timezone".to_owned(),
             Self::NtpSet(_) => "clock:ntp".to_owned(),
             Self::ClockSet(_) => "clock:time".to_owned(),
+            Self::PasswordSet { account, .. } => format!("account:{account}"),
         }
     }
 }
@@ -251,6 +299,12 @@ pub(crate) trait NativeAdmin: Send + Sync {
         Err(NativeError::none())
     }
 
+    /// The local account `name` with its comment, home directory, groups and
+    /// the flag that disables it; `None` when there is no such account.
+    fn account(&self, _name: &str) -> NativeResult<Option<AccountState>> {
+        Err(NativeError::none())
+    }
+
     /// Performs `op`.
     fn perform(&self, _op: &NativeOp) -> NativeResult<()> {
         Err(NativeError::none())
@@ -270,7 +324,11 @@ pub(crate) fn system() -> Arc<dyn NativeAdmin> {
     {
         Arc::new(linux::SystemNative::new())
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    {
+        Arc::new(windows::SystemNative)
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
     {
         Arc::new(NoNative)
     }

@@ -60,6 +60,8 @@ Rekord wyniku zlicza je w `summary` i wymienia w `after`: `sources`, `conflicts`
 `modified`, `deleted` lub `created`) albo późniejsza operacja innej sesji na tym
 samym pliku (rodzaj `later_entry`).
 
+Podgląd i plan `undo id` podają skrót każdego pliku takiego, jaki jest na dysku w chwili podglądu, więc `hash_before` to skrót pliku teraz, a nie skrót zapisany po operacji. Przy `on_conflict: restore` podgląd wymienia w `warnings` wiersze późniejszych zmian, które przywrócenie usuwa; przy `force` wymienia późniejsze zmiany, których scalenie nie potrafi oddzielić i które odrzuciłyby cofnięcie.
+
 Raporty nazywają operację `op`, natomiast parametr, który ją wybiera, to `id`.
 Wywołanie zapisane jako `undo op: N` lub `undo operation: N` jest
 poprawiane na `undo id: N` (reguła L06) i wykonywane; poprawka jest
@@ -75,7 +77,8 @@ operacji; zamiast tego o dalszym przebiegu decyduje `on_conflict`:
 | `on_conflict` | Zachowanie |
 |---|---|
 | `report` | kończy się błędem `E_JOURNAL_CONFLICT` wymieniającym każdą różnicę; kończy się błędem `E_JOURNAL_PARTIAL`, gdy operacja ma elementy zwolnione dla miejsca |
-| `force` | cofa mimo to; bieżąca zawartość każdego elementu jest zachowana w nowym wpisie dziennika; różnice są wymienione w `forced`; zwolnione elementy są pomijane jak przy `partial` |
+| `force` | cofa mimo to; bieżąca zawartość każdego elementu jest zachowana w nowym wpisie dziennika; różnice są wymienione w `forced`; zwolnione elementy są pomijane jak przy `partial`. W pliku tekstowym, który zmienił się po operacji, cofane są tylko zmiany operacji: wiersze zmienione przez operację wracają do poprzedniego tekstu, a każda późniejsza zmiana zostaje (trójstronne scalenie zawartości sprzed operacji, po niej i bieżącej). Gdy późniejsza zmiana dotyka wiersza zmienionego przez operację, plik jest binarny albo jego zawartość po operacji nie została zachowana (pliki powyżej 64 KiB i wpisy zapisane przed 0.1.5), cofnięcie kończy się błędem `E_JOURNAL_CONFLICT`, wymienia wiersze w `overlaps` i niczego nie zmienia |
+| `restore` | jak `force`, ale przywraca cały plik do stanu sprzed operacji, więc późniejsze zmiany pliku są usuwane; plan i podgląd ostrzegają: `restores the whole file; removes later changes: N lines` |
 | `include_later` | cofa także, od najnowszej, późniejsze operacje, które zmieniły te same elementy, oraz ich późniejsze operacje, aż nie pozostanie żadna późniejsza zmiana; kończy się błędem `E_JOURNAL_EXPIRED`, gdy któraś z nich wygasła; z `to` zachowuje się jak `report`, ponieważ zakres jest już cofany od najnowszej |
 | `partial` | cofa pozostałe elementy operacji z elementami zwolnionymi dla miejsca i wymienia zwolnione elementy w `unavailable`; różnice są zgłaszane jak przy `report` |
 | `abort` | kończy się błędem `E_JOURNAL_CONFLICT` zgłaszającym tylko liczbę różnic albo błędem `E_JOURNAL_PARTIAL` |
@@ -101,7 +104,7 @@ jest cofane.
 | `since` | `int \| instant \| text` | brak | Operacja, znacznik lub czas, po którym operacje są cofane: z file zmiany tego pliku, w przeciwnym razie operacje bieżącej sesji; czas obowiązuje tylko z file. |
 | `paths` | `list<path>` | brak | Cofa tylko zmiany tych ścieżek w obrębie operacji. |
 | `all_sessions` | `bool` | `false` | Obejmuje operacje innych sesji; tylko z to. |
-| `on_conflict` | `enum(report\|force\|include_later\|partial\|abort)` | `report` | Zachowanie, gdy późniejsze zmiany dotykają tych samych plików. |
+| `on_conflict` | `enum(report\|force\|restore\|include_later\|partial\|abort)` | `report` | Zachowanie, gdy późniejsze zmiany dotykają tych samych plików. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -181,7 +184,7 @@ undo session: true preview: true
 | `E_INVALID_VALUE` | argumenty mieszają formy: więcej niż jedno z `id`, `to`, `file` i `session`, `since` jako czas bez `file`, `paths` bez `id`, puste `paths` albo `all_sessions` bez `to`; albo wywołanie formy sesji nie ma sesji | użyj jednej formy ze składni i ustaw opcję żądania `session` |
 | `E_NOT_FOUND` | `since` wskazuje znacznik, którego sesja nie ma | wylistuj znaczniki za pomocą `session.mark` |
 | `E_JOURNAL_EXPIRED` | operacja wyboru wygasła; nic się nie zmieniło; `expired` je wylicza | wybierz późniejsze operacje |
-| `E_JOURNAL_CONFLICT` | elementy zmieniły się po operacji; nic się nie zmieniło; `conflicts` wylicza każdą różnicę | użyj jednego z programów w `fix` albo `on_conflict: force` lub `include_later` |
+| `E_JOURNAL_CONFLICT` | elementy zmieniły się po operacji; nic się nie zmieniło; `conflicts` wylicza każdą różnicę. Przy `on_conflict: force` `overlaps` wymienia pliki, w których późniejsze zmiany dotykają zmian operacji (wiersze bieżącego pliku w `lines`) albo których nie da się scalić (`reason`: `overlap`, `not_text`, `content_not_kept`, `several_operations`) | użyj jednego z programów w `fix` albo `on_conflict: force`, `restore` lub `include_later` |
 | `E_JOURNAL_PARTIAL` | elementy operacji zostały zwolnione dla miejsca; nic się nie zmieniło | `on_conflict: partial` |
 | `E_JOURNAL_CORRUPT` | operacja nie przeszła kontroli integralności; jej dane są zachowane do ratowania | `nurt journal salvage` |
 | `E_UNSUPPORTED` | dziennik nie może przywrócić elementu (zmiana nazwy między woluminami lub nad istniejącym wpisem); nic się nie zmieniło | przywróć element z danych wymienionych przez `history N details: true` albo cofnij pozostałe elementy za pomocą `paths` |

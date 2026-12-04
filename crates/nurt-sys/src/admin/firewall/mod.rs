@@ -794,7 +794,7 @@ mod tests {
     fn windows_rules_are_created_and_removed_by_label() {
         let process = FakeProcess::new();
         process.reply(
-            "powershell -NoProfile -NonInteractive -Command Get-NetFirewallRule",
+            "reg query HKLM\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules",
             "",
         );
         let ctx = ctx(System::Windows, &process);
@@ -809,7 +809,7 @@ mod tests {
                 .lines()
                 .last()
                 .unwrap()
-                .contains("New-NetFirewallRule -DisplayName 'nurt:allow tcp 3389 in any -'")
+                .contains("netsh advfirewall firewall add rule name=nurt:allow tcp 3389 in any -")
         );
     }
 

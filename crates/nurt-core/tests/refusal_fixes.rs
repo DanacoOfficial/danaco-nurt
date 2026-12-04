@@ -6,7 +6,7 @@
 // Responsibility:   Refusals of the engine that carry a program to send again.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -27,7 +27,16 @@ use nurt_core::config::{ConfigSources, toml_table};
 use nurt_core::system::{SystemClock, SystemHost};
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
+/// The engine over `dir`, which is declared as the project, so that a write there
+/// is not a write in the home directory outside the project, wherever the
+/// temporary directory of the host is.
 fn engine(dir: &Path, overrides: &str) -> Engine {
+    let root = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+    let overrides = format!(
+        "{overrides}\n[scope]\nproject_roots = [{:?}]\n",
+        root.to_string_lossy()
+    );
+    let overrides = overrides.as_str();
     let config = EngineConfig::new(Arc::new(SystemClock::new()), Arc::new(SystemHost::detect()))
         .with_fs(nurt_fs::system_fs())
         .with_sources(
@@ -138,6 +147,28 @@ fn a_missing_name_without_a_similar_entry_has_no_fix() {
     assert!(error.fix.is_empty(), "{error:?}");
 }
 
+#[test]
+fn a_script_that_stops_names_the_statements_it_skipped() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let missing = temp.path().join("zzzzzz.toml");
+    let program = format!(
+        "read {}\nlist {}\nlist {}\nlist {}",
+        quoted(&missing),
+        quoted(temp.path()),
+        quoted(temp.path()),
+        quoted(temp.path())
+    );
+    let error = refusal(&engine, &program);
+    assert_eq!(error.code(), ErrorCode::NotFound, "{error:?}");
+    assert_eq!(error.details["skipped_statements"], 3, "{error:?}");
+    assert_eq!(
+        error.details["skipped_lines"],
+        serde_json::json!([2, 3, 4]),
+        "{error:?}"
+    );
+}
+
 /// The refusal of a program, with the engine over `dir`.
 fn refusal(engine: &Engine, program: &str) -> nurt_contracts::error::Error {
     let report = run(engine, program);
@@ -166,6 +197,28 @@ fn a_missing_entry_without_a_similar_one_lists_the_entries_of_its_directory() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn a_symbolic_link_to_a_missing_target_says_where_it_leads() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(temp.path().join("notes.txt"), "x").unwrap();
+    let link = temp.path().join("link.txt");
+    let target = temp.path().join("gone.txt");
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(&engine, &format!("read {}", quoted(&link)));
+    assert_eq!(error.code(), ErrorCode::NotFound, "{error:?}");
+    assert!(
+        error.message.contains("is a symbolic link to")
+            && error.message.contains(&target.display().to_string())
+            && error.message.contains("which does not exist"),
+        "{}",
+        error.message
+    );
+    assert!(error.fix.is_empty(), "{error:?}");
+    assert!(error.expected.is_none(), "{error:?}");
+}
+
 #[test]
 fn remove_of_a_missing_path_offers_on_missing_skip() {
     let temp = tempfile::tempdir().unwrap();
@@ -187,7 +240,7 @@ fn remove_of_a_missing_path_offers_on_missing_skip() {
 }
 
 #[test]
-fn replace_with_the_wrong_expect_offers_the_number_found() {
+fn replace_with_the_wrong_expect_offers_no_fix_that_raises_it() {
     let temp = tempfile::tempdir().unwrap();
     let file = temp.path().join("a.txt");
     std::fs::write(&file, "alpha 1\nbeta\n").unwrap();
@@ -197,11 +250,9 @@ fn replace_with_the_wrong_expect_offers_the_number_found() {
         &format!("replace /alpha/ \"A\" in: [{}] expect: 2", quoted(&file)),
     );
     assert_eq!(error.code(), ErrorCode::Assert, "{error:?}");
-    assert_eq!(error.fix.len(), 1, "{error:?}");
-    assert!(error.fix[0].contains("expect: 1"), "{}", error.fix[0]);
-    let fixed = run(&engine, &error.fix[0]);
-    assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), "A 1\nbeta\n");
+    assert!(error.fix.is_empty(), "{error:?}");
+    assert_eq!(error.actual, Some(serde_json::Value::from(1)), "{error:?}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "alpha 1\nbeta\n");
 }
 
 #[test]

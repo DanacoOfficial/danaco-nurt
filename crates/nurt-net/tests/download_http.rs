@@ -6,7 +6,7 @@
 // Responsibility:   `http.download` against a server on the loopback interface: ranges, entity tags, digests, status errors, cancellation and the journal.
 // Dependencies:     http_server, nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `http.download` against a server on the loopback interface: ranges,
@@ -32,6 +32,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use http_server::{Reply, Request, TestServer, requested_range};
+use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::journal::{JournalStore, RollbackReason};
@@ -148,6 +149,16 @@ impl Place {
         place
     }
 
+    /// Builder of the context; the test server listens on the loopback
+    /// interface, so the call is approved to connect to a local address.
+    fn context_for_loopback(&self) -> nurt_contracts::stage::ExecCtxBuilder {
+        let options = RequestOptions {
+            approve: Some(true),
+            ..RequestOptions::default()
+        };
+        self.context.builder().options(Arc::new(options))
+    }
+
     fn target(&self) -> PathBuf {
         self.dir.path().join("file.bin")
     }
@@ -179,7 +190,7 @@ impl Place {
     }
 
     fn run(&self, args: &BoundArgs) -> Result<Effect> {
-        self.run_with(args, &self.context.ctx())
+        self.run_with(args, &self.context_for_loopback().build())
     }
 
     /// Plans and applies the command in one transaction, committing on
@@ -493,7 +504,7 @@ fn download_cancel_leaves_part() {
     let place = Place::new();
     resource.stall_next(HOLD);
     let cancel = CancelToken::new();
-    let ctx = place.context.builder().cancel(cancel.clone()).build();
+    let ctx = place.context_for_loopback().cancel(cancel.clone()).build();
     let part = place.part();
     let trigger = thread::spawn(move || {
         let deadline = Instant::now() + PART_WAIT;

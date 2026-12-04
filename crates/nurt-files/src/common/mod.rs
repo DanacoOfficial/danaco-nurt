@@ -6,7 +6,7 @@
 // Responsibility:   Building blocks shared by the stages of the file, content, archive and notebook commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Building blocks shared by the stages of the file, content, archive and
@@ -31,6 +31,7 @@
 //! ([`mutation::apply_changes`], [`text::write_text_preserving`]); the journal
 //! checks the expectation atomically with the change.
 
+pub mod access;
 pub mod continuation;
 pub mod entry;
 pub mod etag;
@@ -38,6 +39,7 @@ pub mod mutation;
 pub mod notable;
 pub mod params;
 pub mod path;
+pub mod protect;
 pub mod text;
 
 #[cfg(test)]

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-correct/tables/bash.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-correction-table/1"
@@ -32,18 +32,22 @@ hidden = "hidden: false"
 [assumptions]
 password_secret = "the password is taken from a secret reference of the engine; a program never holds the value"
 firewall_permanent = "the rule is changed as the firewall backend keeps rules; --permanent has no parameter"
+grep_of_a_response = "`find` of `http.request` keeps the paragraphs of the page that match, not single lines; `find_context: 0` leaves out the paragraphs around them"
 binary_units = "the size units k, M and G of find are binary (KiB, MiB, GiB)"
 decimal_units = "the size units are decimal (kB, MB, GB)"
 pattern_literal = "the pattern is read as literal text"
 pattern_basic = "the pattern is a basic regular expression translated to the extended dialect"
 pattern_extended = "the pattern is read as an extended regular expression"
 awk_fields = "fields are split by split; leading whitespace and numeric comparison may differ from awk"
+case_unicode = "upper and lower change the case of every letter, also letters outside a-z; tr changes only the letters a-z"
 word_splitting = "every record of the substituted command is one argument; the shell splits output at whitespace"
 file_names_without_spaces = "file names contain no whitespace; xargs splits its input at whitespace"
 one_run = "the program runs once with every path; find -exec with ; runs it once per path"
 script_stops = "the script stops at the first error; bash continues after `;`"
 converted_in_place = "the file is converted in place; iconv writes the result to standard output"
 process_name = "the pattern is matched against the process name; grep matches the whole command line"
+xargs_one_process_per_entry = "xargs packs many arguments into one process; without `-n`, `run` starts one process per input record"
+external_untranslated = "fallback: run: external program, not translated; a flag or a form of the command has no equivalent in Nurt, so the program runs as written, without a shell"
 
 [messages.unsupported_syntax]
 message = "shell syntax has no translation: {reason}"
@@ -74,11 +78,11 @@ message = "only a program run with `run` can run in the background"
 help = "help run"
 
 [messages.working_directory]
-message = "the working directory of the program is not given; write `cd <absolute path> &&` before it or use one of the fixes"
+message = "the working directory of the program is not given; give `cwd: \"<absolute path>\"` to `run` or use one of the fixes"
 help = "help run"
 
 [messages.repository_directory]
-message = "the repository is not given; write `git -C <absolute path>` or `cd <absolute path> &&` before it"
+message = "the repository is not given; write `git -C <absolute path>`, or give the path of the repository to the git command"
 help = "help git.status"
 
 [messages.host_variable]
@@ -97,13 +101,21 @@ help = "help corrections"
 message = "command substitution has a translation only as a whole argument whose command reads records"
 help = "help corrections"
 
+[messages.tail_follow]
+message = "Nurt 0.1.6 has no command that follows a file: `read` returns the lines present now; run the program as a job with `run [\"tail\", \"-f\", \"<absolute path>\"] background: true` and read it with `jobs`"
+help = "help run"
+
+[messages.command_substitution_in_text]
+message = "the result of a program is not substituted inside text and Nurt has no interpolation: bind it with `let name = <pipeline>` and pass `@name` or a field such as `@name.path` as an argument"
+help = "help corrections"
+
 [messages.relative_path]
 message = "relative path `{path}` without the call parameter `base`; write an absolute path or set `base`"
 help = "help corrections"
 
 [messages.loop]
-message = "`{keyword}` has no translation: subshells, `select`, arithmetic `for` loops, `eval` and here-documents other than `cat > file` are not translated; a script runs as `run [\"bash\", \"script.sh\"]`"
-help = "help run"
+message = "`{keyword}` has no translation: subshells, `select`, arithmetic `for` loops, `eval` and here-documents other than `cat > file` are not translated; write the loop or the condition in Nurt (`each`, `while`, `repeat`, `when`) and send the commands of it as programs"
+help = "help corrections"
 
 [messages.admin_value]
 message = "`{command}` needs its values written as text: Nurt has no variables in an administration command"
@@ -160,6 +172,10 @@ help = "help corrections"
 [messages.no_translation]
 message = "`{command}` with these flags has no translation"
 help = "help corrections"
+
+[messages.xargs_form]
+message = "`xargs` {reason} has no translation; name the entries and pass them to the program: `let files = find …` and then `run [\"CMD\", ...@files.path]`, or for one run per entry `each (find …) as f { run [\"CMD\", @f.path] }`"
+help = "help run"
 
 [messages.unsupported_stage]
 message = "`{command}` after `|` has no translation for the records of the previous command"
@@ -311,8 +327,21 @@ delete_range = "lines $1 $range |> remove"
 view_line = "lines $1 |> filter no != $lo"
 view_range = "lines $1 |> filter no < $lo or no > $hi"
 view_from = "lines $1 |> filter no < $lo"
+stage_substitute = "replace $pattern $with"
+stage_print_line = "filter no == $lo"
+stage_print_range = "filter no >= $lo and no <= $hi"
+stage_print_from = "filter no >= $lo"
+stage_print_last = "last 1"
+stage_print_match = "filter text ~ $regex"
+stage_delete_line = "filter no != $lo"
+stage_delete_range = "filter no < $lo or no > $hi"
+stage_delete_from = "filter no < $lo"
+stage_delete_match = "filter text !~ $regex"
 delete_last = "lines $1 |> last 1 |> remove"
 delete_match = "lines $1 |> filter text ~ $regex |> remove"
+
+[values.cut]
+source = "lines $1"
 
 [values.awk]
 source = "lines $1"
@@ -479,8 +508,8 @@ template = "read $1"
 output = "line"
 option = [{ flags = ["-n", "--lines", "-#"], id = "n", value = "int", args = "lines: ..$value:int", absent = "lines: ..10" }]
 stage = [
-  { input = ["line", "match", "path_entry", "name_entry", "entry", "process", "port"], when = { options = ["n"] }, template = "first $n:int", options = false },
-  { input = ["line", "match", "path_entry", "name_entry", "entry", "process", "port"], template = "first 10", options = false },
+  { input = ["line", "match", "match_text", "counts", "path_entry", "name_entry", "entry", "process", "port"], when = { options = ["n"] }, template = "first $n:int", options = false },
+  { input = ["line", "match", "match_text", "counts", "path_entry", "name_entry", "entry", "process", "port"], template = "first 10", options = false },
 ]
 
 [[entry]]
@@ -527,7 +556,7 @@ template = "list $1"
 output = "name_entry"
 glob = { rule = "B13", stages = "" }
 option = [
-  { flags = ["-l"] },
+  { flags = ["-l"], stages = "|> select [mode, owner, group, size, modified, name]" },
   { flags = ["-h", "--human-readable"] },
   { flags = ["-1"] },
   { flags = ["-a", "--all", "-A", "--almost-all"], id = "a", args = "hidden: true", default = true, absent = "hidden: false" },
@@ -561,6 +590,7 @@ option = [
   { flags = ["-mtime"], value = "word", stages = "|> filter $mtime" },
   { flags = ["-mmin"], value = "word", stages = "|> filter $mmin" },
   { flags = ["-size"], value = "word", stages = "|> filter $size" },
+  { flags = ["-empty"], stages = "|> filter size == 0" },
   { flags = ["-delete"], stages = "|> remove" },
   { flags = ["-print"] },
   { flags = ["-print0"] },
@@ -586,7 +616,7 @@ option = [
   { flags = ["-l", "--files-with-matches"], args = "output: files" },
   { flags = ["-L", "--files-without-match"], args = "output: unmatched" },
   { flags = ["-c", "--count"], args = "output: counts" },
-  { flags = ["-o", "--only-matching"], stages = "|> select text" },
+  { flags = ["-o", "--only-matching"], args = "only_matching: true" },
   { flags = ["-E", "--extended-regexp"] },
   { flags = ["-F", "--fixed-strings"] },
   { flags = ["-P", "--perl-regexp"] },
@@ -603,6 +633,7 @@ form = [
   { when = { options = ["l"] }, template = "search $pattern $all", output = "path_entry" },
   { when = { options = ["L"] }, template = "search $pattern $all", output = "path_entry" },
   { when = { options = ["c"] }, template = "search $pattern $all", output = "other" },
+  { when = { options = ["o"] }, template = "search $pattern $all", output = "match_text" },
 ]
 stage = [
   { input = ["line", "content", "match"], when = { without = ["c"] }, template = "search $pattern" },
@@ -698,7 +729,7 @@ interpreter = "curl"
 min = 1
 max = 1
 template = "http.request $1:text"
-output = "other"
+output = "response"
 option = [
   { flags = ["-X", "--request"], value = "word", args = "method: $value:ident" },
   { flags = ["-H", "--header"], value = "text", args = "headers: $headers" },
@@ -845,13 +876,14 @@ name = "df"
 rule = "B35"
 class = "C"
 help = "disks"
-max = 0
+max = 1
 template = "disks"
 output = "other"
 option = [
   { flags = ["-h", "--human-readable"] },
   { flags = ["-T", "--print-type"] },
 ]
+form = [{ when = { operands = 1 }, template = "disks $1" }]
 
 [[entry]]
 name = "ss"
@@ -980,7 +1012,7 @@ name = "kill"
 rule = "B36"
 class = "C"
 help = "stop"
-min = 1
+min = 0
 max = 1
 template = "processes pid: $1:int |> stop"
 output = "effect"
@@ -989,7 +1021,138 @@ option = [
   { flags = ["-15", "-TERM", "-SIGTERM"], id = "term", args = "signal: terminate", default = true },
   { flags = ["-2", "-INT", "-SIGINT"], id = "int", args = "signal: interrupt" },
   { flags = ["-1", "-HUP", "-SIGHUP"], id = "hup", args = "signal: hangup" },
+  { flags = ["-s", "-n", "--signal"], id = "s", value = "text" },
+  { flags = ["-l", "-L", "--list"], id = "l" },
+  { flags = ["-USR1", "-SIGUSR1"], id = "usr1" },
+  { flags = ["-USR2", "-SIGUSR2"], id = "usr2" },
+  { flags = ["-3", "-QUIT", "-SIGQUIT"], id = "quit" },
+  { flags = ["-CONT", "-SIGCONT"], id = "cont" },
+  { flags = ["-STOP", "-SIGSTOP"], id = "stop" },
+  { flags = ["-TSTP", "-SIGTSTP"], id = "tstp" },
+  { flags = ["-WINCH", "-SIGWINCH"], id = "winch" },
+  { flags = ["-14", "-ALRM", "-SIGALRM"], id = "alrm" },
+  { flags = ["-PIPE", "-SIGPIPE"], id = "pipe" },
+  { flags = ["-CHLD", "-SIGCHLD"], id = "chld" },
+  { flags = ["-6", "-ABRT", "-SIGABRT"], id = "abrt" },
 ]
+form = [
+  { when = { options = ["l"] }, template = "signals" },
+  { when = { options = ["s"] }, template = "processes pid: $1:int |> signal $s:text" },
+  { when = { options = ["usr1"] }, template = "processes pid: $1:int |> signal usr1" },
+  { when = { options = ["usr2"] }, template = "processes pid: $1:int |> signal usr2" },
+  { when = { options = ["quit"] }, template = "processes pid: $1:int |> signal quit" },
+  { when = { options = ["cont"] }, template = "processes pid: $1:int |> signal cont" },
+  { when = { options = ["stop"] }, template = "processes pid: $1:int |> signal stop" },
+  { when = { options = ["tstp"] }, template = "processes pid: $1:int |> signal tstp" },
+  { when = { options = ["winch"] }, template = "processes pid: $1:int |> signal winch" },
+  { when = { options = ["alrm"] }, template = "processes pid: $1:int |> signal alrm" },
+  { when = { options = ["pipe"] }, template = "processes pid: $1:int |> signal pipe" },
+  { when = { options = ["chld"] }, template = "processes pid: $1:int |> signal chld" },
+  { when = { options = ["abrt"] }, template = "processes pid: $1:int |> signal abrt" },
+]
+
+[[entry]]
+name = "killall"
+rule = "B36"
+class = "C"
+help = "stop"
+min = 1
+max = 1
+template = "processes name: $1:text |> stop"
+output = "effect"
+option = [
+  { flags = ["-9", "-KILL", "-SIGKILL"], id = "kill", args = "signal: kill" },
+  { flags = ["-15", "-TERM", "-SIGTERM"], id = "term", args = "signal: terminate", default = true },
+  { flags = ["-2", "-INT", "-SIGINT"], id = "int", args = "signal: interrupt" },
+  { flags = ["-1", "-HUP", "-SIGHUP"], id = "hup", args = "signal: hangup" },
+  { flags = ["-s", "--signal"], id = "s", value = "text" },
+  { flags = ["-USR1", "-SIGUSR1"], id = "usr1" },
+  { flags = ["-USR2", "-SIGUSR2"], id = "usr2" },
+  { flags = ["-3", "-QUIT", "-SIGQUIT"], id = "quit" },
+  { flags = ["-CONT", "-SIGCONT"], id = "cont" },
+  { flags = ["-STOP", "-SIGSTOP"], id = "stop" },
+  { flags = ["-WINCH", "-SIGWINCH"], id = "winch" },
+]
+form = [
+  { when = { options = ["s"] }, template = "processes name: $1:text |> signal $s:text" },
+  { when = { options = ["usr1"] }, template = "processes name: $1:text |> signal usr1" },
+  { when = { options = ["usr2"] }, template = "processes name: $1:text |> signal usr2" },
+  { when = { options = ["quit"] }, template = "processes name: $1:text |> signal quit" },
+  { when = { options = ["cont"] }, template = "processes name: $1:text |> signal cont" },
+  { when = { options = ["stop"] }, template = "processes name: $1:text |> signal stop" },
+  { when = { options = ["winch"] }, template = "processes name: $1:text |> signal winch" },
+]
+
+[[entry]]
+name = "pkill"
+rule = "B36"
+class = "P"
+help = "stop"
+min = 1
+max = 1
+assumption = "process_name"
+template = "processes name: $1:text |> stop"
+output = "effect"
+option = [
+  { flags = ["-9", "-KILL", "-SIGKILL"], id = "kill", args = "signal: kill" },
+  { flags = ["-15", "-TERM", "-SIGTERM"], id = "term", args = "signal: terminate", default = true },
+  { flags = ["-2", "-INT", "-SIGINT"], id = "int", args = "signal: interrupt" },
+  { flags = ["-1", "-HUP", "-SIGHUP"], id = "hup", args = "signal: hangup" },
+  { flags = ["--signal"], id = "s", value = "text" },
+  { flags = ["-USR1", "-SIGUSR1"], id = "usr1" },
+  { flags = ["-USR2", "-SIGUSR2"], id = "usr2" },
+  { flags = ["-3", "-QUIT", "-SIGQUIT"], id = "quit" },
+  { flags = ["-CONT", "-SIGCONT"], id = "cont" },
+  { flags = ["-STOP", "-SIGSTOP"], id = "stop" },
+  { flags = ["-WINCH", "-SIGWINCH"], id = "winch" },
+]
+form = [
+  { when = { options = ["s"] }, template = "processes name: $1:text |> signal $s:text" },
+  { when = { options = ["usr1"] }, template = "processes name: $1:text |> signal usr1" },
+  { when = { options = ["usr2"] }, template = "processes name: $1:text |> signal usr2" },
+  { when = { options = ["quit"] }, template = "processes name: $1:text |> signal quit" },
+  { when = { options = ["cont"] }, template = "processes name: $1:text |> signal cont" },
+  { when = { options = ["stop"] }, template = "processes name: $1:text |> signal stop" },
+  { when = { options = ["winch"] }, template = "processes name: $1:text |> signal winch" },
+]
+
+[[entry]]
+name = "renice"
+rule = "B36"
+class = "C"
+help = "renice"
+min = 0
+max = 2
+template = "processes pid: $2:int |> renice $1:int"
+output = "effect"
+option = [
+  { flags = ["-n", "--priority"], id = "n", value = "int" },
+  { flags = ["-p", "--pid"], id = "p", value = "int" },
+]
+form = [
+  { when = { options = ["n", "p"] }, template = "processes pid: $p:int |> renice $n:int" },
+  { when = { options = ["n"], operands = 1 }, template = "processes pid: $1:int |> renice $n:int" },
+]
+
+[[entry]]
+name = "umask"
+rule = "B36"
+class = "C"
+help = "session"
+max = 1
+template = "limits"
+output = "other"
+form = [{ when = { operands = 1 }, template = "session umask: $1:text" }]
+
+[[entry]]
+name = "disown"
+rule = "B36"
+class = "C"
+help = "disown"
+max = 1
+template = "jobs state: running |> disown"
+output = "effect"
+form = [{ when = { operands = 1 }, template = "jobs $1:text |> disown" }]
 
 [[entry]]
 name = "diff"
@@ -1018,7 +1181,33 @@ option = [
   { flags = ["-r", "--reverse"], args = "order: desc" },
   { flags = ["-u", "--unique"], stages = "|> distinct text" },
 ]
-stage = [{ input = ["line"], template = "sort text" }]
+stage = [{ input = ["line", "match_text"], template = "sort text" }]
+
+# `sort -n` and `sort -rn` order the counts of `uniq -c`; the first word of the
+# entry makes the longer name win over `sort`.
+[[entry]]
+name = "sort -n"
+rule = "B37"
+class = "C"
+help = "sort"
+output = "counts"
+stage = [{ input = ["counts"], template = "sort count" }]
+
+[[entry]]
+name = "sort -rn"
+rule = "B37"
+class = "C"
+help = "sort"
+output = "counts"
+stage = [{ input = ["counts"], template = "sort count order: desc" }]
+
+[[entry]]
+name = "sort -nr"
+rule = "B37"
+class = "C"
+help = "sort"
+output = "counts"
+stage = [{ input = ["counts"], template = "sort count order: desc" }]
 
 [[entry]]
 name = "uniq"
@@ -1030,10 +1219,10 @@ max = 1
 template = "lines $1 |> distinct text"
 output = "line"
 option = [{ flags = ["-c", "--count"] }]
-form = [{ when = { options = ["c"] }, template = "lines $1 |> group by: text", output = "other" }]
+form = [{ when = { options = ["c"] }, template = "lines $1 |> group by: text", output = "counts" }]
 stage = [
-  { input = ["line"], when = { without = ["c"] }, template = "distinct text" },
-  { input = ["line"], when = { options = ["c"] }, template = "group by: text", output = "other" },
+  { input = ["line", "match_text"], when = { without = ["c"] }, template = "distinct text" },
+  { input = ["line", "match_text"], when = { options = ["c"] }, template = "group by: text", output = "counts" },
 ]
 
 [[entry]]
@@ -1043,6 +1232,7 @@ class = "C"
 help = "summarize"
 min = 1
 max = 1
+template = "list $1 depth: 1 type: directory view: sizes"
 output = "other"
 option = [
   { flags = ["-s", "--summarize"] },
@@ -1854,6 +2044,707 @@ min = 2
 max = 2
 template = "sql $1 $2:text"
 output = "effect"
+
+# Network and logs: B63. Programs that a command of Nurt replaces for the flags given.
+
+[[entry]]
+name = "dig"
+rule = "B63"
+class = "C"
+help = "network.resolve"
+min = 1
+max = 1
+template = "network.resolve $1:text"
+output = "other"
+
+[[entry]]
+name = "nslookup"
+rule = "B63"
+class = "C"
+help = "network.resolve"
+min = 1
+max = 1
+template = "network.resolve $1:text"
+output = "other"
+
+[[entry]]
+name = "ping"
+rule = "B63"
+class = "C"
+help = "network.ping"
+min = 1
+max = 1
+template = "network.ping $1:text"
+output = "other"
+option = [{ flags = ["-c", "--count"], value = "int", args = "count: $value:int" }]
+
+[[entry]]
+name = "journalctl"
+rule = "B63"
+class = "C"
+help = "logs"
+max = 0
+template = "logs"
+output = "other"
+option = [
+  { flags = ["-u", "--unit"], value = "text", args = "unit: $value:text" },
+  { flags = ["-n", "--lines"], value = "int", args = "limit: $value:int" },
+  { flags = ["--no-pager"] },
+]
+
+# Compression programs: B63.
+
+[[entry]]
+name = "zstd"
+rule = "B63"
+class = "C"
+help = "compress"
+min = 1
+template = "compress $all algorithm: zstd"
+output = "effect"
+option = [
+  { flags = ["-k", "--keep"] },
+  { flags = ["--rm"], args = "keep: false" },
+  { flags = ["-d", "--decompress"] },
+  { flags = ["-v", "--verbose"] },
+  { flags = ["-q", "--quiet"] },
+]
+form = [{ when = { options = ["d"] }, template = "decompress $all" }]
+
+[[entry]]
+name = "xz"
+rule = "B63"
+class = "C"
+help = "compress"
+min = 1
+template = "compress $all algorithm: xz"
+output = "effect"
+option = [
+  { flags = ["-k", "--keep"], args = "keep: true", default = true, absent = "keep: false" },
+  { flags = ["-d", "--decompress"] },
+  { flags = ["-v", "--verbose"] },
+]
+form = [{ when = { options = ["d"] }, template = "decompress $all" }]
+
+[[entry]]
+name = "bzip2"
+rule = "B63"
+class = "C"
+help = "compress"
+min = 1
+template = "compress $all algorithm: bzip2"
+output = "effect"
+option = [
+  { flags = ["-k", "--keep"], args = "keep: true", default = true, absent = "keep: false" },
+  { flags = ["-d", "--decompress"] },
+  { flags = ["-v", "--verbose"] },
+]
+form = [{ when = { options = ["d"] }, template = "decompress $all" }]
+
+# Programs without a command of Nurt: B62. A program runs as written, without a shell and
+# without a working directory of its own; every flag is passed to the program.
+
+[[entry]]
+name = "tee"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "cut"
+rule = "B63"
+class = "P"
+help = "split"
+interpreter = "cut"
+output = "other"
+option = [
+  { flags = ["-d", "--delimiter"], value = "text" },
+  { flags = ["-f", "--fields"], value = "text" },
+  { flags = ["-s", "--only-delimited"] },
+]
+
+[[entry]]
+name = "tr"
+rule = "B63"
+class = "C"
+help = "replace"
+interpreter = "tr"
+output = "line"
+option = [
+  { flags = ["-d", "--delete"] },
+  { flags = ["-s", "--squeeze-repeats"] },
+  { flags = ["-c", "-C", "--complement"], id = "c" },
+]
+
+[[entry]]
+name = "seq"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "ssh"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "scp"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "rsync"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "jq"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "yq"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "watch"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "yes"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "nl"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "column"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "paste"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "join"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "comm"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "split"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "fold"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "rev"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "shuf"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "tac"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "base64"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "xxd"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "od"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "hexdump"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "bc"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "expr"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "realpath"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "readlink"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "mktemp"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "install"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "truncate"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "sync"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "flock"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "envsubst"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "getent"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "id"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "groups"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "who"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "w"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "last"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "free"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "vmstat"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "lscpu"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "lsblk"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "findmnt"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "dmesg"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "nc"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "traceroute"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "7z"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "rg"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "fd"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "fzf"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "make"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "cmake"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "npm"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "npx"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "pnpm"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "yarn"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "node"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "python"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "python3"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "pip"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "pip3"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "cargo"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "go"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "dotnet"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "java"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "mvn"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "gradle"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "docker"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "kubectl"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "gh"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
+
+[[entry]]
+name = "host"
+rule = "B62"
+class = "C"
+help = "run"
+interpreter = "program"
+output = "exec"
 
 # Commands of the catalog that change the world or run programs.
 [effects]

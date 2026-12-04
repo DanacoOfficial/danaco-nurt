@@ -22,9 +22,9 @@ use crate::app::CliError;
 
 /// Names of the subcommands, in the order of the documentation.
 pub const SUBCOMMANDS: &[&str] = &[
-    "exec", "script", "repl", "check", "fmt", "ast", "schema", "catalog", "help", "history",
-    "undo", "redo", "serve", "mcp", "lsp", "migrate", "service", "journal", "ext", "sh", "bash",
-    "cmd", "pwsh", "node", "npm", "npx", "doctor", "version",
+    "exec", "script", "test", "repl", "check", "fmt", "ast", "schema", "catalog", "help",
+    "history", "undo", "redo", "serve", "mcp", "lsp", "migrate", "service", "journal", "ext",
+    "sh", "bash", "cmd", "pwsh", "node", "npm", "npx", "doctor", "version",
 ];
 
 /// Options of a program: `exec` and the shortcut `nurt <program>`.
@@ -32,6 +32,7 @@ pub const EXEC_FLAGS: &[&str] = &[
     "--variant",
     "--preview",
     "--approve",
+    "--trace",
     "--json",
     "--format",
     "--limit",
@@ -45,6 +46,7 @@ pub const EXEC_FLAGS: &[&str] = &[
 pub const SCRIPT_FLAGS: &[&str] = &[
     "--preview",
     "--approve",
+    "--trace",
     "--json",
     "--format",
     "--limit",
@@ -52,6 +54,10 @@ pub const SCRIPT_FLAGS: &[&str] = &[
     "--privilege",
     "--as-user",
 ];
+
+/// Options of `test` that the common parser handles; `--filter`, `--timeout`,
+/// `--bail` and `--list` are split off by [`crate::script_tests::split_options`].
+pub const TEST_FLAGS: &[&str] = &["--json", "--format", "--verbosity"];
 
 /// Name of the form of `run` that runs a program file.
 pub const RUN_FILE: &str = "run";
@@ -61,6 +67,7 @@ pub const RUN_FLAGS: &[&str] = &[
     "--variant",
     "--preview",
     "--approve",
+    "--trace",
     "--json",
     "--format",
     "--limit",
@@ -190,6 +197,8 @@ pub struct Flags {
     pub preview: bool,
     /// Value of the option `--approve`.
     pub approve: bool,
+    /// Value of the option `--trace`.
+    pub trace: bool,
     /// Value of the options `--format` and `--json`.
     pub format: Option<OutputFormat>,
     /// Value of the option `--limit`.
@@ -260,13 +269,14 @@ fn apply(
     rest: &mut std::slice::Iter<'_, String>,
 ) -> Result<(), CliError> {
     match name {
-        "--preview" | "--approve" | "--json" => {
+        "--preview" | "--approve" | "--trace" | "--json" => {
             if inline.is_some() {
                 return Err(CliError::Usage(format!("option `{name}` takes no value")));
             }
             match name {
                 "--preview" => flags.preview = true,
                 "--approve" => flags.approve = true,
+                "--trace" => flags.trace = true,
                 _ => flags.format = Some(OutputFormat::Json),
             }
             return Ok(());
@@ -414,6 +424,15 @@ mod tests {
         assert!(parse_flags(&words("--preview=yes"), EXEC_FLAGS, false).is_err());
         assert!(parse_flags(&words("--approve=yes"), EXEC_FLAGS, false).is_err());
         assert!(parse_flags(&words("-e x"), EXEC_FLAGS, false).is_err());
+    }
+
+    #[test]
+    fn trace_is_an_option_without_a_value() {
+        let (flags, rest) = parse_flags(&words("--trace find"), EXEC_FLAGS, false).unwrap();
+        assert!(flags.trace);
+        assert_eq!(rest, words("find"));
+        assert!(parse_flags(&words("--trace=yes"), EXEC_FLAGS, false).is_err());
+        assert!(parse_flags(&words("--trace"), FMT_FLAGS, false).is_err());
     }
 
     #[test]

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Journal and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-12-03 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Kontrakt dziennika i systemu plików {#journal-and-file-system-contract}
@@ -360,7 +360,11 @@ Kontrola konfliktów porównuje bieżący skrót każdego elementu ze skrótem
 zapisanym po operacji (dla zachowanych danych: skrótem sprzed) dla całego
 wyboru przed pierwszym zapisem. Przy `on_conflict: report` (domyślnie)
 różnice kończą się błędem `E_JOURNAL_CONFLICT` i nic się nie zmienia; `force`
-mimo to cofa i zachowuje bieżącą zawartość we wpisie cofnięcia;
+mimo to cofa i zachowuje bieżącą zawartość we wpisie cofnięcia, a w pliku
+tekstowym zmienionym po operacji cofa tylko zmiany operacji (trójstronne
+scalenie zawartości przed, po i teraz; późniejsza zmiana tych samych wierszy,
+zawartość binarna albo niezachowana zawartość po operacji kończy się błędem
+`E_JOURNAL_CONFLICT`); `restore` przywraca cały plik i usuwa późniejsze zmiany;
 `include_later` cofa także późniejsze wpisy dotykające tych samych elementów;
 `partial` cofa pozostałe elementy wpisu częściowego; `abort` niczego nie
 zmienia. Cofnięcie jest samo wpisem z własnym numerem; zachowuje bieżący stan

@@ -6,7 +6,7 @@
 // Responsibility:   Binding of bound arguments to the expression evaluator.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of bound arguments to the expression evaluator.
@@ -14,16 +14,19 @@
 use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
-use nurt_contracts::bound::{BoundExpr, BoundStage};
-use nurt_contracts::env::Clock;
-use nurt_contracts::error::Result;
+use nurt_contracts::bound::{BoundExpr, BoundMapEntry, BoundStage};
+use nurt_contracts::env::{Clock, Host};
+use nurt_contracts::error::{Error, ErrorCode, Result};
+use nurt_contracts::fs::{AbsPath, Follow, FsErrorKind};
 use nurt_contracts::stage::{ArgValue, BoundArgs, ExecCtx, ExprEvaluator};
 use nurt_contracts::value::{Fields, Record, Value};
-use nurt_types::{ClockEnv, Evaluator, RandomSource};
+use nurt_types::{ClockEnv, Evaluator, RandomSource, RunFacts};
+
+use crate::facts::ExecFacts;
 
 /// Functions whose value differs between calls with the same arguments; an
 /// argument that calls one is evaluated per record.
-const PER_RECORD_FUNCTIONS: [&str; 2] = ["random", "uuid"];
+const PER_RECORD_FUNCTIONS: [&str; 3] = ["random", "uuid", "elapsed"];
 
 /// Evaluator of the expressions of bound arguments over the evaluator of the
 /// language, with the named results of the execution.
@@ -63,6 +66,7 @@ pub struct ExprBinding {
     evaluator: Evaluator,
     random: RandomSource,
     names: RwLock<Arc<Fields>>,
+    facts: RwLock<Option<Arc<dyn RunFacts>>>,
 }
 
 impl ExprBinding {
@@ -83,7 +87,20 @@ impl ExprBinding {
             evaluator: Evaluator::new(),
             random,
             names: RwLock::new(Arc::new(Fields::new())),
+            facts: RwLock::new(None),
         }
+    }
+
+    /// Gives the expressions of the binding the facts about the running
+    /// program, which `pid()`, `parent_pid()`, `hostname()`, `elapsed()` and
+    /// `env(name)` read.
+    pub fn set_facts(&self, facts: Arc<dyn RunFacts>) {
+        *self.facts.write().unwrap_or_else(PoisonError::into_inner) = Some(facts);
+    }
+
+    /// Starts the facts of an execution that reads `host` and `clock`.
+    pub(crate) fn start_facts(&self, host: Arc<dyn Host>, clock: Arc<dyn Clock>) {
+        self.set_facts(Arc::new(ExecFacts::start(host, clock)));
     }
 
     /// A binding for another thread: the same names, its own random source.
@@ -91,7 +108,15 @@ impl ExprBinding {
     pub fn forked(&self) -> Self {
         let fork = Self::new();
         *fork.names.write().unwrap_or_else(PoisonError::into_inner) = self.names();
+        *fork.facts.write().unwrap_or_else(PoisonError::into_inner) = self.current_facts();
         fork
+    }
+
+    fn current_facts(&self) -> Option<Arc<dyn RunFacts>> {
+        self.facts
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// Named results defined so far, by name without `@`.
@@ -106,8 +131,6 @@ impl ExprBinding {
         self.names().get(name).cloned()
     }
 
-    /// Stores the snapshot of a named result; a later definition of the same
-    /// name replaces it.
     /// Replaces every name, returning the names that were defined: a
     /// function sees its parameters and nothing of its caller.
     pub fn replace_names(&self, names: Fields) -> Arc<Fields> {
@@ -121,7 +144,30 @@ impl ExprBinding {
         *self.names.write().unwrap_or_else(PoisonError::into_inner) = names;
     }
 
-    /// Defines a name for the value, replacing a name of the same spelling.
+    /// Ends a block: restores the names that were defined before it, with
+    /// the values they hold now, and drops the names the block defined.
+    ///
+    /// A `let` of a name that is already defined outside the block therefore
+    /// replaces that name for the rest of the program, which is what a
+    /// counter or a sum in a loop needs. `except` is a name that is
+    /// restored to its earlier value or dropped, such as the variable of an
+    /// `each`.
+    pub fn restore_scope(&self, outer: Arc<Fields>, except: Option<&str>) {
+        let mut current = self.names.write().unwrap_or_else(PoisonError::into_inner);
+        let mut restored = (*outer).clone();
+        for (name, value) in &mut restored {
+            if except == Some(name.as_str()) {
+                continue;
+            }
+            if let Some(now) = current.get(name.as_str()) {
+                *value = now.clone();
+            }
+        }
+        *current = Arc::new(restored);
+    }
+
+    /// Stores the snapshot of a named result; a later definition of the same
+    /// name replaces it.
     pub fn define(&self, name: impl Into<String>, value: Value) {
         let mut names = self.names.write().unwrap_or_else(PoisonError::into_inner);
         Arc::make_mut(&mut names).insert(name.into(), value);
@@ -140,7 +186,10 @@ impl ExprBinding {
         clock: &dyn Clock,
     ) -> Result<Value> {
         let names = self.names();
-        let env = ClockEnv::new(clock, &self.random).with_names(&names);
+        let facts = self.current_facts();
+        let env = ClockEnv::new(clock, &self.random)
+            .with_names(&names)
+            .with_facts(facts.as_deref());
         self.evaluator.eval(expr, record, &env)
     }
 
@@ -189,7 +238,108 @@ impl fmt::Debug for ExprBinding {
 
 impl ExprEvaluator for ExprBinding {
     fn eval(&self, expr: &BoundExpr, record: Option<&Record>, ctx: &ExecCtx) -> Result<Value> {
+        if calls_exists(expr) {
+            let resolved = self.resolve_exists(expr, record, ctx)?;
+            return self.evaluate(&resolved, record, ctx.clock());
+        }
         self.evaluate(expr, record, ctx.clock())
+    }
+}
+
+impl ExprBinding {
+    /// Replaces every call of `exists` by the boolean it gives, asking the
+    /// file system of the context, so that the function works in every
+    /// expression and not only in the condition of a construct.
+    fn resolve_exists(
+        &self,
+        expr: &BoundExpr,
+        record: Option<&Record>,
+        ctx: &ExecCtx,
+    ) -> Result<BoundExpr> {
+        let each = |item: &BoundExpr| self.resolve_exists(item, record, ctx);
+        Ok(match expr {
+            BoundExpr::Call { function, args } if function == "exists" => {
+                let [arg] = args.as_slice() else {
+                    return Err(Error::new(ErrorCode::Arity, "`exists` takes one path"));
+                };
+                let arg = each(arg)?;
+                let value = self.evaluate(&arg, record, ctx.clock())?;
+                let (Value::Text(path) | Value::Path(path)) = &value else {
+                    return Err(Error::new(
+                        ErrorCode::Type,
+                        format!("`exists` takes a path, found {}", value.type_name()),
+                    ));
+                };
+                BoundExpr::Bool {
+                    v: path_exists(ctx, path)?,
+                }
+            }
+            BoundExpr::Un { op, x } => BoundExpr::Un {
+                op: *op,
+                x: Box::new(each(x)?),
+            },
+            BoundExpr::Spread { x } => BoundExpr::Spread {
+                x: Box::new(each(x)?),
+            },
+            BoundExpr::Bin { op, l, r } => BoundExpr::Bin {
+                op: *op,
+                l: Box::new(each(l)?),
+                r: Box::new(each(r)?),
+            },
+            BoundExpr::Field { name, of: Some(of) } => BoundExpr::Field {
+                name: name.clone(),
+                of: Some(Box::new(each(of)?)),
+            },
+            BoundExpr::Call { function, args } => BoundExpr::Call {
+                function: function.clone(),
+                args: args.iter().map(each).collect::<Result<Vec<_>>>()?,
+            },
+            BoundExpr::List { items } => BoundExpr::List {
+                items: items.iter().map(each).collect::<Result<Vec<_>>>()?,
+            },
+            BoundExpr::Map { entries } => BoundExpr::Map {
+                entries: entries
+                    .iter()
+                    .map(|entry| {
+                        Ok(BoundMapEntry {
+                            k: entry.k.clone(),
+                            v: each(&entry.v)?,
+                        })
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+            },
+            other => other.clone(),
+        })
+    }
+}
+
+/// Whether the entry at `path` exists, without following a final link.
+fn path_exists(ctx: &ExecCtx, path: &str) -> Result<bool> {
+    let fs = ctx.fs().ok_or_else(|| {
+        Error::new(
+            ErrorCode::Config,
+            "`exists` needs a file system, and the context of this evaluation has none",
+        )
+    })?;
+    let absolute = AbsPath::new(path)
+        .map_err(|error| Error::new(ErrorCode::InvalidValue, error.to_string()))?;
+    match fs.metadata(&absolute, Follow::NoFollow) {
+        Ok(_) => Ok(true),
+        Err(error) if error.kind == FsErrorKind::NotFound => Ok(false),
+        Err(error) => Err(Error::new(ErrorCode::Io, format!("{path}: {error}"))),
+    }
+}
+
+/// Whether the expression calls `exists` at any depth.
+fn calls_exists(expr: &BoundExpr) -> bool {
+    match expr {
+        BoundExpr::Call { function, args } => function == "exists" || args.iter().any(calls_exists),
+        BoundExpr::Un { x, .. } | BoundExpr::Spread { x } => calls_exists(x),
+        BoundExpr::Bin { l, r, .. } => calls_exists(l) || calls_exists(r),
+        BoundExpr::Field { of: Some(of), .. } => calls_exists(of),
+        BoundExpr::List { items } => items.iter().any(calls_exists),
+        BoundExpr::Map { entries } => entries.iter().any(|entry| calls_exists(&entry.v)),
+        _ => false,
     }
 }
 
@@ -265,6 +415,8 @@ mod tests {
             args,
         };
         assert!(is_per_record(&call("uuid", Vec::new())));
+        assert!(is_per_record(&call("elapsed", Vec::new())));
+        assert!(!is_per_record(&call("pid", Vec::new())));
         assert!(is_per_record(&call("lower", vec![field("name")])));
         assert!(!is_per_record(&call(
             "lower",
@@ -327,6 +479,28 @@ mod tests {
     }
 
     #[test]
+    fn the_facts_of_the_program_reach_the_expressions_and_the_forks() {
+        let binding = ExprBinding::with_seed(1);
+        let clock = VirtualClock::new();
+        let expr = BoundExpr::Call {
+            function: "hostname".to_owned(),
+            args: Vec::new(),
+        };
+        let without = binding.evaluate(&expr, None, &clock).err();
+        assert_eq!(
+            without.map(|error| error.code()),
+            Some(ErrorCode::Unsupported)
+        );
+        binding.set_facts(Arc::new(nurt_types::FixedFacts::new(9, "host-9")));
+        let expected = Value::Text("host-9".to_owned());
+        assert_eq!(binding.evaluate(&expr, None, &clock).unwrap(), expected);
+        assert_eq!(
+            binding.forked().evaluate(&expr, None, &clock).unwrap(),
+            expected
+        );
+    }
+
+    #[test]
     fn unknown_named_result_fails_binding() {
         let binding = ExprBinding::new();
         let clock = VirtualClock::new();
@@ -362,6 +536,60 @@ mod tests {
         let record = Record::new(RecordKind::Entry).with("size", Value::Int(9));
         let value = args.eval("size", Some(&record), &ctx).unwrap();
         assert_eq!(value, Some(Value::Int(9)));
+    }
+
+    fn exists_call(path: &str) -> BoundExpr {
+        BoundExpr::Call {
+            function: "exists".to_owned(),
+            args: vec![BoundExpr::Path { v: path.to_owned() }],
+        }
+    }
+
+    #[test]
+    fn exists_works_in_every_expression_and_asks_the_file_system_of_the_context() {
+        use nurt_testkit::vfs::{VirtualFs, test_path};
+
+        let clock = Arc::new(VirtualClock::new());
+        let vfs = Arc::new(VirtualFs::new(clock.clone()));
+        const PRESENT: &str = "/srv/present.txt";
+        let present = test_path(PRESENT).unwrap();
+        vfs.create_dir_all(&test_path("/srv").unwrap()).unwrap();
+        vfs.write_file(&present, b"x").unwrap();
+        let ctx = ExecCtx::builder(clock, Arc::new(nurt_testkit::host::TestHost::linux()))
+            .fs(vfs)
+            .build();
+        let binding = ExprBinding::new();
+        let eval = |expr: &BoundExpr| binding.eval(expr, None, &ctx);
+        assert_eq!(eval(&exists_call(PRESENT)).unwrap(), Value::Bool(true));
+        assert_eq!(
+            eval(&exists_call("/srv/absent")).unwrap(),
+            Value::Bool(false)
+        );
+        let negated = BoundExpr::Un {
+            op: nurt_contracts::ast::UnOp::Not,
+            x: Box::new(exists_call(PRESENT)),
+        };
+        assert_eq!(eval(&negated).unwrap(), Value::Bool(false));
+        let inside_a_list = BoundExpr::List {
+            items: vec![exists_call(PRESENT)],
+        };
+        assert_eq!(
+            eval(&inside_a_list).unwrap(),
+            Value::List(vec![Value::Bool(true)])
+        );
+    }
+
+    #[test]
+    fn exists_without_a_file_system_names_the_missing_part() {
+        let ctx = ExecCtx::builder(
+            Arc::new(VirtualClock::new()),
+            Arc::new(nurt_testkit::host::TestHost::linux()),
+        )
+        .build();
+        let error = ExprBinding::new()
+            .eval(&exists_call("/srv/a"), None, &ctx)
+            .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Config);
     }
 }
 

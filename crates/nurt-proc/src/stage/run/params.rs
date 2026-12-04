@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of `run`: bound arguments with the configured defaults.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of `run`: bound arguments with the configured defaults.
@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nurt_contracts::config::{Config, PreimageMode, TrackChanges};
+use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::kinds::Implementation;
 use nurt_contracts::record::Launcher;
@@ -28,8 +29,8 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, CheckCtx, ExecCtx, ExternalProg
 use nurt_contracts::value::{Fields, Record, Value};
 
 use crate::iface::{
-    Answer, DedupeMode, OutputView, Priority, ProcessLimits, ShowMode, StdinSource, TrackMode,
-    TrackSpec,
+    Answer, DedupeMode, DescriptorAccess, ExtraDescriptor, IoPriority, OutputView, Priority,
+    ProcessLimits, ResourceLimits, ShowMode, StdinSource, TrackMode, TrackSpec,
 };
 use crate::jobs::START_CONFIRMATION;
 use crate::spawn::{InheritEnv, Platform, metacharacter_arguments};
@@ -45,6 +46,8 @@ pub(super) struct Settings {
     pub(super) inherit: InheritEnv,
     pub(super) stdin: StdinSource,
     pub(super) merge_stderr: bool,
+    /// Files the program receives as descriptors above 2 (`3>file`).
+    pub(super) descriptors: Vec<ExtraDescriptor>,
     pub(super) limits: ProcessLimits,
     /// Waiting time before the run moves to the background; `None` waits
     /// until the end.
@@ -91,19 +94,17 @@ pub(super) fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Settings> {
         timeout: non_zero(timeout),
         idle_timeout: non_zero(idle),
         kill_grace: config.run.kill_grace.as_std(),
-        max_cpu: optional_duration(args, ctx, "max_cpu")?,
+        max_cpu: optional_duration(args, ctx, "max_cpu")?.or(session_cpu(ctx)),
         max_memory: match given(args, ctx, "max_memory")? {
             Some(Value::Size(size)) => Some(size.bytes()),
             Some(other) => return Err(type_error("max_memory", "size", &other)),
-            None => None,
+            None => session_limits(ctx).max_memory,
         },
-        priority: match text(args, ctx, "priority")?.as_deref() {
-            Some("low") => Priority::Low,
-            Some("high") => Priority::High,
-            _ => Priority::Normal,
-        },
+        priority: priority(args, ctx)?,
+        rlimits: rlimits(args, ctx, platform)?,
     };
-    let track = TrackSpec {
+    let descriptors = descriptors(args, ctx, &cwd)?;
+    let mut track = TrackSpec {
         mode: match given(args, ctx, "track_changes")? {
             Some(Value::Enum(mode) | Value::Text(mode)) => track_mode_named(&mode)?,
             None | Some(Value::Null) => track_mode(config.run.track_changes),
@@ -117,6 +118,21 @@ pub(super) fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Settings> {
         scan_hash: false,
         timeout: limits.timeout,
     };
+    // A file the program writes through a descriptor is a target of the
+    // change detection, so that `undo` restores it.
+    for descriptor in &descriptors {
+        if descriptor.access == DescriptorAccess::Read {
+            continue;
+        }
+        track.preserve.push(descriptor.path.clone());
+        if !track
+            .watch
+            .iter()
+            .any(|dir| descriptor.path.starts_with(dir))
+        {
+            track.watch.push(descriptor.path.clone());
+        }
+    }
     Ok(Settings {
         platform,
         env: environment(args, ctx)?,
@@ -126,6 +142,7 @@ pub(super) fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Settings> {
         },
         stdin: stdin(args, ctx, &cwd)?,
         merge_stderr: flag(args, ctx, "merge_stderr")?.unwrap_or(false),
+        descriptors,
         limits,
         wait: wait(args, ctx, config)?,
         view: output_view(args, ctx, config)?,
@@ -222,6 +239,205 @@ fn answer(item: &Value) -> Result<Answer> {
             ErrorCode::MissingParam,
             "an answer needs a `prompt` and a `text`: `{prompt: /Password:/, text: \"secret\"}`",
         )),
+    }
+}
+
+/// Settings of an `exec` stage: where and how the replacing program starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct ReplaceSettings {
+    pub(super) platform: Platform,
+    pub(super) cwd: PathBuf,
+    pub(super) env: Vec<EnvVar>,
+    pub(super) inherit: InheritEnv,
+    pub(super) limits: ProcessLimits,
+}
+
+/// Reads the settings of an `exec` stage; it has the working directory, the
+/// environment, the priority and the limits of `run`, and no time limit or
+/// supervision, because the console does not wait for the program.
+///
+/// # Errors
+///
+/// As [`read`]. On Windows the limits of processor time, memory and processes
+/// are enforced by a job object, as for `run`.
+pub(super) fn read_replacement(args: &BoundArgs, ctx: &ExecCtx) -> Result<ReplaceSettings> {
+    let platform = Platform::of(ctx.host().info().os);
+    let limits = ProcessLimits {
+        timeout: None,
+        idle_timeout: None,
+        kill_grace: ctx.config().run.kill_grace.as_std(),
+        max_cpu: optional_duration(args, ctx, "max_cpu")?.or(session_cpu(ctx)),
+        max_memory: size_limit(args, ctx, "max_memory")?.or(session_limits(ctx).max_memory),
+        priority: priority(args, ctx)?,
+        rlimits: rlimits(args, ctx, platform)?,
+    };
+    Ok(ReplaceSettings {
+        platform,
+        cwd: working_directory(args, ctx)?,
+        env: environment(args, ctx)?,
+        inherit: match text(args, ctx, "inherit_env")?.as_deref() {
+            Some("none") => InheritEnv::None,
+            _ => InheritEnv::All,
+        },
+        limits,
+    })
+}
+
+/// Scheduling priority of the parameter `priority`: `low`, `normal`, `high`
+/// or a niceness from -20 to 19.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value of another type and `E_INVALID_VALUE` for
+/// an unknown name or a niceness outside the range.
+fn priority(args: &BoundArgs, ctx: &ExecCtx) -> Result<Priority> {
+    match given(args, ctx, "priority")? {
+        None | Some(Value::Null) => Ok(session_limits(ctx)
+            .niceness
+            .and_then(|niceness| Priority::from_niceness(i64::from(niceness)))
+            .unwrap_or(Priority::Normal)),
+        Some(Value::Enum(name) | Value::Text(name)) => {
+            Priority::from_name(&name).ok_or_else(|| {
+                invalid(
+                    "priority",
+                    &format!(
+                        "must be low, normal, high or a niceness from -20 to 19, not `{name}`"
+                    ),
+                )
+            })
+        }
+        Some(Value::Int(number)) => Priority::from_niceness(number)
+            .ok_or_else(|| invalid("priority", "a niceness is from -20 to 19")),
+        Some(other) => Err(type_error("priority", "text or int", &other)),
+    }
+}
+
+/// Limits of the parameters `umask`, `max_open_files`, `max_processes`,
+/// `max_file_size`, `max_stack` and `core_dump`.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value of another type, `E_INVALID_VALUE` for a
+/// value out of range and `E_OS_ONLY` on Windows for the limits that the job
+/// object does not have.
+fn rlimits(args: &BoundArgs, ctx: &ExecCtx, platform: Platform) -> Result<ResourceLimits> {
+    let windows = platform == Platform::Windows;
+    let session = session_limits(ctx);
+    let umask = match given(args, ctx, "umask")? {
+        None | Some(Value::Null) => None,
+        Some(Value::Int(number)) => Some(octal_mask(&number.to_string())?),
+        Some(Value::Text(text) | Value::Enum(text)) => Some(octal_mask(&text)?),
+        Some(other) => return Err(type_error("umask", "text or int", &other)),
+    };
+    let core_dump = flag(args, ctx, "core_dump")?.or(session.core_dump);
+    let limits = ResourceLimits {
+        umask: umask.or(session.umask),
+        max_open_files: count_limit(args, ctx, "max_open_files")?.or(session.max_open_files),
+        max_processes: count_limit(args, ctx, "max_processes")?.or(session.max_processes),
+        max_file_size: size_limit(args, ctx, "max_file_size")?.or(session.max_file_size),
+        max_stack: size_limit(args, ctx, "max_stack")?.or(session.max_stack),
+        no_core_dump: core_dump == Some(false),
+        io_priority: io_priority(args, ctx)?,
+    };
+    if windows {
+        for (name, set) in [
+            ("umask", limits.umask.is_some()),
+            ("max_open_files", limits.max_open_files.is_some()),
+            ("max_file_size", limits.max_file_size.is_some()),
+            ("max_stack", limits.max_stack.is_some()),
+        ] {
+            if set {
+                return Err(Error::new(
+                    ErrorCode::OsOnly,
+                    format!("`{name}` has no equivalent on Windows"),
+                )
+                .with_problem(windows_equivalent(name))
+                .with_found(name));
+            }
+        }
+    }
+    Ok(limits)
+}
+
+/// Priority of the parameter `io_priority`: `idle`, `low`, `normal` or `high`.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value of another type, `E_INVALID_VALUE` for an
+/// unknown name and `E_OS_ONLY` outside Linux.
+fn io_priority(args: &BoundArgs, ctx: &ExecCtx) -> Result<Option<IoPriority>> {
+    let Some(name) = text(args, ctx, "io_priority")? else {
+        return Ok(None);
+    };
+    if ctx.host().info().os != Os::Linux {
+        return Err(Error::new(
+            ErrorCode::OsOnly,
+            "`io_priority` is available on Linux only",
+        )
+        .with_found("io_priority"));
+    }
+    IoPriority::from_name(&name).map(Some).ok_or_else(|| {
+        invalid(
+            "io_priority",
+            &format!("must be idle, low, normal or high, not `{name}`"),
+        )
+    })
+}
+
+/// Windows counterpart of a limit that exists only on Unix systems.
+fn windows_equivalent(name: &str) -> &'static str {
+    match name {
+        "umask" => {
+            "Windows creates files with the default ACL of the directory; set it with `attributes acl:`"
+        }
+        "max_open_files" => "Windows has no limit on handles per process",
+        "max_file_size" => "Windows has no limit on the size of a written file",
+        _ => "the stack size of a Windows program is fixed in its image",
+    }
+}
+
+/// File mode creation mask written as octal digits, `022` or `0o022`.
+fn octal_mask(text: &str) -> Result<u32> {
+    crate::session_state::parse_umask(text).ok_or_else(|| {
+        invalid(
+            "umask",
+            &format!("`{text}` is not a mask of octal digits from 000 to 777"),
+        )
+    })
+}
+
+/// Processor time limit the session of the call sets for every program.
+fn session_cpu(ctx: &ExecCtx) -> Option<Duration> {
+    session_limits(ctx).max_cpu_seconds.map(Duration::from_secs)
+}
+
+/// Limits and priority the session of the call sets for every program.
+fn session_limits(ctx: &ExecCtx) -> crate::session_state::SessionLimits {
+    ctx.state_dir()
+        .zip(ctx.options().session.as_deref())
+        .map(|(dir, id)| crate::session_state::load(dir, id).limits)
+        .unwrap_or_default()
+}
+
+/// Positive count limit.
+fn count_limit(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<u64>> {
+    match given(args, ctx, name)? {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Int(number)) => u64::try_from(number)
+            .ok()
+            .filter(|count| *count > 0)
+            .map(Some)
+            .ok_or_else(|| invalid(name, "must be 1 or more")),
+        Some(other) => Err(type_error(name, "int", &other)),
+    }
+}
+
+/// Limit given as a size.
+fn size_limit(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<u64>> {
+    match given(args, ctx, name)? {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Size(size)) => Ok(Some(size.bytes())),
+        Some(other) => Err(type_error(name, "size", &other)),
     }
 }
 
@@ -416,7 +632,7 @@ pub(super) fn command(
         Some(other) => Err(type_error("command", "list<text>", &other)),
         None => Err(Error::new(
             ErrorCode::MissingParam,
-            "`run` needs a command; give the program and its arguments as a list",
+            "`run` needs a command; give the program and its arguments as a list, or a text with `line`",
         )),
     }
 }
@@ -437,7 +653,7 @@ pub(super) fn shell_line(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<String>>
 
 /// Text of one element of a command; numbers, truth values and paths are
 /// written as text.
-fn element_text(value: &Value) -> Result<String> {
+pub(super) fn element_text(value: &Value) -> Result<String> {
     match value {
         Value::Text(text)
         | Value::Path(text)
@@ -593,12 +809,13 @@ fn wait(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<Option<Durat
     match given(args, ctx, "wait")? {
         Some(Value::Enum(word) | Value::Text(word)) if word == "forever" => Ok(None),
         Some(value) => std_duration("wait", &value).map(Some),
+        None if ctx.foreground() => Ok(None),
         None => Ok(Some(config.run.wait.as_std())),
     }
 }
 
 /// Absolute path of a value; a relative path is taken against `base`.
-fn path_value(name: &str, value: &Value, base: Option<&Path>) -> Result<PathBuf> {
+pub(super) fn path_value(name: &str, value: &Value, base: Option<&Path>) -> Result<PathBuf> {
     let text = match value {
         Value::Path(text) | Value::Text(text) => text,
         other => return Err(type_error(name, "path", other)),
@@ -664,6 +881,28 @@ fn environment(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<EnvVar>> {
 }
 
 fn stdin(args: &BoundArgs, ctx: &ExecCtx, cwd: &Path) -> Result<StdinSource> {
+    let file = match args.value("stdin_file") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(path_value("stdin_file", value, Some(cwd))?),
+    };
+    if let Some(path) = file {
+        if args.is_given("stdin") {
+            return Err(Error::new(
+                ErrorCode::Arg,
+                "`stdin` and `stdin_file` both give the standard input",
+            )
+            .with_fix("remove `stdin`, or remove `stdin_file`"));
+        }
+        return if path.is_file() {
+            Ok(StdinSource::File(path))
+        } else {
+            Err(Error::new(
+                ErrorCode::NotFound,
+                format!("the `stdin_file` {} does not exist", path.display()),
+            )
+            .with_fix("give an existing file"))
+        };
+    }
     match args.eval("stdin", None, ctx)? {
         None | Some(Value::Null) => Ok(StdinSource::Null),
         Some(Value::Text(text)) => Ok(StdinSource::Bytes(text.into_bytes())),
@@ -684,6 +923,91 @@ fn stdin(args: &BoundArgs, ctx: &ExecCtx, cwd: &Path) -> Result<StdinSource> {
         }
         Some(other) => Err(type_error("stdin", "text or path", &other)),
     }
+}
+
+/// Highest number of a descriptor given with `fds`.
+pub(super) const MAX_DESCRIPTOR: u32 = 255;
+
+/// The files of `fds`: the key is the number of the descriptor in the
+/// program, the value is the redirection written without that number:
+/// `">file"` (`3>file`), `">>file"`, `"<file"` and `"<>file"`.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value that is not a map of texts, with
+/// `E_INVALID_VALUE` for a key that is not a number from 3 to 255 and for a
+/// value without one of the four operators or without a file, and with
+/// `E_NOT_FOUND` for a file of `<` that does not exist.
+fn descriptors(args: &BoundArgs, ctx: &ExecCtx, cwd: &Path) -> Result<Vec<ExtraDescriptor>> {
+    match args.eval("fds", None, ctx)? {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(Value::Map(fields)) => {
+            let mut list = fields
+                .iter()
+                .map(|(key, value)| descriptor(key, value, cwd))
+                .collect::<Result<Vec<_>>>()?;
+            list.sort_by_key(|descriptor| descriptor.number);
+            Ok(list)
+        }
+        Some(other) => Err(type_error("fds", "map<text>", &other)),
+    }
+}
+
+/// One entry of `fds`.
+pub(super) fn descriptor(key: &str, value: &Value, cwd: &Path) -> Result<ExtraDescriptor> {
+    let number = key
+        .trim()
+        .parse::<u32>()
+        .ok()
+        .filter(|number| (3..=MAX_DESCRIPTOR).contains(number))
+        .ok_or_else(|| {
+            invalid(
+                "fds",
+                &format!(
+                    "has the key `{key}`; a key is the number of a descriptor from 3 to {MAX_DESCRIPTOR}, because 0, 1 and 2 are given by `stdin`, `stdout` and `stderr`"
+                ),
+            )
+        })?;
+    let text = element_text(value).map_err(|_| type_error("fds", "text values", value))?;
+    let (access, rest) = if let Some(rest) = text.strip_prefix("<>") {
+        (DescriptorAccess::ReadWrite, rest)
+    } else if let Some(rest) = text.strip_prefix(">>") {
+        (DescriptorAccess::Append, rest)
+    } else if let Some(rest) = text.strip_prefix('>') {
+        (DescriptorAccess::Write, rest)
+    } else if let Some(rest) = text.strip_prefix('<') {
+        (DescriptorAccess::Read, rest)
+    } else {
+        return Err(invalid(
+            "fds",
+            &format!(
+                "has the value `{text}` for {number}; a value starts with `>` (write), `>>` (append), `<` (read) or `<>` (read and write), then the file"
+            ),
+        ));
+    };
+    let file = rest.trim_start();
+    if file.is_empty() {
+        return Err(invalid(
+            "fds",
+            &format!("has no file for the descriptor {number}; write the file after the operator"),
+        ));
+    }
+    let path = path_value("fds", &Value::Text(file.to_owned()), Some(cwd))?;
+    if access == DescriptorAccess::Read && !path.is_file() {
+        return Err(Error::new(
+            ErrorCode::NotFound,
+            format!(
+                "the file {} of the descriptor {number} does not exist",
+                path.display()
+            ),
+        )
+        .with_fix("give an existing file, or open it for writing with `>` or `<>`"));
+    }
+    Ok(ExtraDescriptor {
+        number,
+        path,
+        access,
+    })
 }
 
 fn watch_paths(args: &BoundArgs, ctx: &ExecCtx, cwd: &Path) -> Result<Vec<PathBuf>> {

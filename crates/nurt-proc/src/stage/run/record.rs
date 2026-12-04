@@ -6,7 +6,7 @@
 // Responsibility:   Records and report entries of a finished run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Records and report entries of a finished run.
@@ -18,6 +18,7 @@ use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::record::{Batch, Exec, KilledBy, Launcher, LimitHit};
 use nurt_contracts::report::{Notable, NotableEntry, Severity};
+use nurt_contracts::stage::{CancelReason, ExecCtx};
 use nurt_contracts::value::{self, Instant, Size};
 
 use crate::iface::{OutputView, ProcessEnd, RunRequest, RunResult};
@@ -239,6 +240,27 @@ fn prompt_error(command: &[String], prompt: &str, exec: &Exec) -> Error {
     exec_details(exec)
         .into_iter()
         .fold(error, |error, (name, value)| error.with_detail(name, value))
+}
+/// Error of a run that was stopped because the time limit of the whole call
+/// passed while the call waited for it: `E_TIMEOUT`, and not the cancellation
+/// by the caller that the stop of the process looks like.
+pub(super) fn deadline_error(ctx: &ExecCtx, end: &ProcessEnd, exec: &Exec) -> Option<Error> {
+    if end.killed_by != Some(KilledBy::Cancel)
+        || !matches!(ctx.cancel().reason(), Some(CancelReason::Timeout))
+    {
+        return None;
+    }
+    let error = Error::new(
+        ErrorCode::Timeout,
+        "the program was stopped because the call reached its time limit; raise the `timeout` of the call",
+    )
+    .with_effect_applied(true)
+    .with_detail("reason", serde_json::Value::from("timeout"));
+    Some(
+        exec_details(exec)
+            .into_iter()
+            .fold(error, |error, (name, value)| error.with_detail(name, value)),
+    )
 }
 
 /// [`termination_error`] for a caller that has the time limits of the run but

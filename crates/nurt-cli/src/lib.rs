@@ -37,6 +37,7 @@ pub mod login;
 pub mod output;
 pub mod params;
 pub mod repl;
+pub mod script_tests;
 pub mod serve;
 pub mod shell;
 pub mod system;

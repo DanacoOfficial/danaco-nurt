@@ -6,7 +6,7 @@
 // Responsibility:   The cycle of one run, executed by a job thread.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cycle of one run, executed by a job thread.
@@ -33,7 +33,7 @@ use super::control::{self, ControlAction};
 use super::events::{self, OutputEvents};
 use super::journal::{begin, bound_program};
 use super::record::{external_effect, finish_job, started_job, tool_result, with_elapsed};
-use super::state::{Action, check_action};
+use super::state::{Action, DISOWNED_SESSION, check_action};
 use super::table::{JobFile, JobTable, PROTOCOL, io_error};
 use super::wire::{StoredInput, StoredRequest, StoredResult};
 use crate::api::{JobFinishers, ToolKind, ToolProgress};
@@ -41,6 +41,7 @@ use crate::iface::{
     Components, OutputSink, OutputStore, PreparedScan, ProcessEnd, ResourceUsage, RunKind,
     RunRequest, RunResult, RunWait, RunningProcess, StdinSource, TrackOutcome,
 };
+use crate::signals::SignalSpec;
 use crate::spawn::Platform;
 
 /// Interval at which a job thread waits for its program before it looks for
@@ -351,6 +352,12 @@ impl JobRun {
         cancel: &CancelToken,
     ) -> ProcessEnd {
         loop {
+            // The time limit of the program is a cancellation of the call: a
+            // run that the call waits for ends with it, and the whole group
+            // of its processes is stopped before the call goes on.
+            if !job.file.detached {
+                let _ = self.ctx.checkpoint();
+            }
             // The cancellation goes first: a call cancelled in the cycle in
             // which its wait elapses must stop the run, not leave it in the
             // background.
@@ -512,6 +519,20 @@ impl JobRun {
                 cancel.cancel(CancelReason::Requested);
                 return None;
             }
+            ControlAction::Signal { signal } => check_action(&self.id, state, Action::Signal)
+                .and_then(|()| self.deliver(job, process, signal)),
+            ControlAction::SetPriority {
+                priority,
+                io_priority,
+            } => check_action(&self.id, state, Action::SetPriority)
+                .and_then(|()| process.set_priority(priority, io_priority))
+                .map(|()| with_elapsed(&job.file.record, self.ctx.clock().now())),
+            ControlAction::Disown => {
+                job.file.record.session = Some(DISOWNED_SESSION.to_owned());
+                self.table
+                    .write(&job.file)
+                    .map(|()| with_elapsed(&job.file.record, self.ctx.clock().now()))
+            }
             ControlAction::Suspend => check_action(&self.id, state, Action::Suspend)
                 .and_then(|()| process.suspend())
                 .and_then(|()| self.set_state(job, JobState::Suspended)),
@@ -521,6 +542,28 @@ impl JobRun {
         };
         control::reply(&self.table, &self.id, name, result);
         None
+    }
+
+    /// Sends `signal` to the tree. `STOP` of a running job and `CONT` of a
+    /// suspended job go through the suspension of the job, so that its state
+    /// and its suspended time stay correct.
+    fn deliver(
+        &self,
+        job: &mut Supervised,
+        process: &mut dyn RunningProcess,
+        signal: SignalSpec,
+    ) -> Result<Job> {
+        let state = job.file.record.state;
+        if signal.is_named("STOP") && state == JobState::Running {
+            process.suspend()?;
+            return self.set_state(job, JobState::Suspended);
+        }
+        if signal.is_named("CONT") && state == JobState::Suspended {
+            process.resume()?;
+            return self.set_state(job, JobState::Running);
+        }
+        process.send_signal(signal)?;
+        Ok(with_elapsed(&job.file.record, self.ctx.clock().now()))
     }
 
     fn set_state(&self, job: &mut Supervised, state: JobState) -> Result<Job> {
@@ -648,7 +691,11 @@ fn after_stop(table: &JobTable, id: &str, job: &mut Supervised, name: &str, acti
     match action {
         ControlAction::Stop { .. } => job.stop_requests.push(name.to_owned()),
         ControlAction::Cancel => {}
-        ControlAction::Suspend | ControlAction::Resume => {
+        ControlAction::Signal { .. }
+        | ControlAction::SetPriority { .. }
+        | ControlAction::Disown
+        | ControlAction::Suspend
+        | ControlAction::Resume => {
             let refused = check_action(id, JobState::Stopped, action.action())
                 .map(|()| job.file.record.clone());
             control::reply(table, id, name, refused);

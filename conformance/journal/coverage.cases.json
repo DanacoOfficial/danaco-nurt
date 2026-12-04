@@ -6524,7 +6524,7 @@
       "id": "journal/coverage/undo-on-conflict",
       "kind": "journal",
       "class": "optional:journal",
-      "summary": "Undo with force restores the content despite a later change.",
+      "summary": "Undo with force undoes the operation and keeps a later change of other lines.",
       "fs_before": {
         "entries": [
           {
@@ -6571,7 +6571,7 @@
               {
                 "path": "a.txt",
                 "type": "file",
-                "content_utf8": "alpha\nbeta\n"
+                "content_utf8": "alpha\nbeta\nlater\n"
               },
               {
                 "path": "b.txt",

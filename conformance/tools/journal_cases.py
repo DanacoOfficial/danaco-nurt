@@ -6,7 +6,7 @@
 # Responsibility:   Script journal_cases.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.6, 2026-12-03
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Journal cases: undo of every row of the coverage table, and the semantics of undo and redo.
@@ -88,6 +88,13 @@ PENDING_ROWS = {
                      "does not yet pass to a case of the journal, and the file of the account lies outside the "
                      "directory of the case",
     "recipe-run": "the effects are those of the program of the recipe, which the rows of its own commands cover",
+    "http.serve": "the command listens on a port of the host until it is stopped and its effects are the answers "
+                  "to clients, which the suite cannot establish or restore; the unit tests of the command run "
+                  "clients against the server",
+    "stdin": "the standard input of the suite belongs to the protocol of the runner, and the command refuses a "
+             "process whose input carries a protocol",
+    "ws.connect": "the command needs a WebSocket server and the suite has the fixture of an HTTP server only; the "
+                  "unit tests of the command run a WebSocket server",
 }
 """Coverage rows without a case, with the precondition the suite cannot yet establish."""
 
@@ -704,11 +711,13 @@ def forms_rows(b: Coverage) -> None:
         call('remove ["a.txt", "b.txt"]', report=ok("remove")),
         call(f'undo {op(1)} paths: ["b.txt"]', report=UNDONE, after=changed(TEXT, a_dot_txt=REMOVED)),
     ])
-    b.steps("undo-on-conflict", "Undo with force restores the content despite a later change.", text, [
-        call(replace, report=ok("replace")),
-        call(later, report=ok("write")),
-        call(f"undo {op(1)} on_conflict: force", report=UNDONE, after=text),
-    ])
+    b.steps("undo-on-conflict", "Undo with force undoes the operation and keeps a later change of other lines.",
+            text, [
+                call(replace, report=ok("replace")),
+                call(later, report=ok("write")),
+                call(f"undo {op(1)} on_conflict: force", report=UNDONE,
+                     after=changed(TEXT, a_dot_txt="alpha\nbeta\nlater\n")),
+            ])
     b.steps("undo-partial", "Undo of a partial entry restores the remaining items when partial asks for them.",
             text, [
                 call('remove ["a.txt", "b.txt"]', report=ok("remove")),
@@ -926,17 +935,24 @@ def conflict_semantics(c: Collection) -> None:
               call(later, report=ok("write")),
               call(f"undo {op(1)} on_conflict: report", report=failed("E_JOURNAL_CONFLICT"), after=UNCHANGED),
           ])
-    c.add("conflict-force", "Undo with force restores the content despite a later change.", text, feature=JOURNAL,
-          steps=[
+    merged = changed(TEXT, a_dot_txt="alpha\nbeta\nlater\n")
+    c.add("conflict-force", "Undo with force undoes the operation and keeps a later change of other lines.", text,
+          feature=JOURNAL, steps=[
               call(replace, report=ok("replace")),
               call(later, report=ok("write")),
-              call(f"undo {op(1)} on_conflict: force", report=UNDONE, after=text),
+              call(f"undo {op(1)} on_conflict: force", report=UNDONE, after=merged),
+          ])
+    c.add("conflict-restore", "Undo with restore restores the whole file despite a later change.", text,
+          feature=JOURNAL, steps=[
+              call(replace, report=ok("replace")),
+              call(later, report=ok("write")),
+              call(f"undo {op(1)} on_conflict: restore", report=UNDONE, after=text),
           ])
     c.add("conflict-force-redo", "Undo with force keeps the current content, so its redo restores it.", text,
           feature=JOURNAL, steps=[
               call(replace, report=ok("replace")),
               call(later, report=ok("write")),
-              call(f"undo {op(1)} on_conflict: force", report=UNDONE, after=text),
+              call(f"undo {op(1)} on_conflict: force", report=UNDONE, after=merged),
               call(f"redo {op(3)}", report=ok("redo"), after=conflicted),
           ])
     c.add("conflict-include-later", "Undo with include_later also undoes the later change.", text, feature=JOURNAL,

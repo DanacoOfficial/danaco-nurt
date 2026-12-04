@@ -6,7 +6,7 @@
 // Responsibility:   Rendering of reports in the four formats, the levels of detail and the response envelope.
 // Dependencies:     common, nurt_contracts, serde_json, unicode_width
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendering of reports in the four formats, the levels of detail and the
@@ -1315,7 +1315,7 @@ fn text_of_a_record_with_few_fields_and_of_several_records_stays_a_table() {
 }
 
 #[test]
-fn text_of_a_search_shows_the_position_and_the_whole_line() {
+fn text_of_a_search_shows_the_position_and_the_matched_text() {
     let row = Record::new(RecordKind::Match)
         .with("path", Value::Path("/srv/app/a.go".to_owned()))
         .with("no", Value::Int(12))
@@ -1328,8 +1328,23 @@ fn text_of_a_search_shows_the_position_and_the_whole_line() {
     let report = read_report("search", RecordKind::Match, vec![row]);
     assert_eq!(
         table_columns(&text_of(&report)),
-        ["path", "no", "column", "line"]
+        ["path", "no", "column", "text"]
     );
+}
+
+#[test]
+fn every_default_column_is_a_field_of_the_record() {
+    let line = Record::new(RecordKind::Line)
+        .with("path", Value::Path("/srv/app/a.txt".to_owned()))
+        .with("no", Value::Int(1))
+        .with("text", Value::Text("x".to_owned()))
+        .with("etag", Value::Text("4b-1-1-1-0".to_owned()));
+    let columns = table_columns(&text_of(&read_report(
+        "lines",
+        RecordKind::Line,
+        vec![line],
+    )));
+    assert_eq!(columns, ["path", "no", "text"]);
 }
 
 fn content_row(text: &str) -> Record {
@@ -1555,6 +1570,42 @@ fn the_lines_of_one_file_name_its_path_once_above_the_table() {
     assert_eq!(lines[3], "1   line 1");
     assert_eq!(text.matches("/srv/app/notes.txt").count(), 1);
     assert_eq!(lines.len(), 6, "{text}");
+}
+
+#[test]
+fn a_directory_setting_equal_to_the_base_of_the_call_is_written_in_full() {
+    let row = Record::new(RecordKind::Map)
+        .with("session", Value::Text("s-1".to_owned()))
+        .with("base", Value::Text("/srv/app".to_owned()))
+        .with("venv", Value::Text("/srv/app/.venv".to_owned()))
+        .with("changed", Value::Bool(false));
+    let report = read_report("session", RecordKind::Map, vec![row]);
+    let options = RenderOptions {
+        base: Some("/srv/app".to_owned()),
+        ..RenderOptions::default()
+    };
+    let text = render(&report, &options);
+    assert!(text.contains("/srv/app"), "{text}");
+    assert!(text.contains("/srv/app/.venv"), "{text}");
+    assert!(!text.split_whitespace().any(|word| word == "."), "{text}");
+}
+
+#[test]
+fn archive_entries_keep_their_full_member_paths() {
+    let rows = ["proj/src/m.txt", "proj/r.txt"]
+        .into_iter()
+        .map(|path| {
+            Record::new(RecordKind::ArchiveEntry)
+                .with("path", Value::Path(path.to_owned()))
+                .with("name", Value::Text("x".to_owned()))
+        })
+        .collect();
+    let text = text_of(&read_report("archive.list", RecordKind::ArchiveEntry, rows));
+    assert!(!text.contains("under"), "{text}");
+    assert!(
+        text.contains("proj/src/m.txt") && text.contains("proj/r.txt"),
+        "{text}"
+    );
 }
 
 #[test]

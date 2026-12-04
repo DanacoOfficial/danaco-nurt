@@ -16,18 +16,20 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::record::{Job, Signal};
+use nurt_contracts::record::{Job, JobState, Signal};
 use nurt_contracts::stage::ExecCtx;
 use nurt_contracts::value::Record;
 
 use super::control::{self, ControlAction};
 use super::record::{path_value, with_elapsed};
 use super::runner::POLL_INTERVAL;
-use super::state::{Action, check_action, is_live};
+use super::state::{Action, DISOWNED_SESSION, check_action, is_live};
 use super::table::{JobFile, JobTable};
 use crate::iface::{
-    Components, OutputStore, OutputView, RenderedOutput, RunKind, RunRequest, ShowMode,
+    Components, IoPriority, OutputStore, OutputView, Priority, RenderedOutput, RunKind, RunRequest,
+    ShowMode,
 };
+use crate::signals::SignalSpec;
 
 /// Number of last output lines shown by the status of a running job.
 pub(crate) const STATUS_TAIL_LINES: u32 = 5;
@@ -45,6 +47,8 @@ pub(crate) enum Until {
     AnyFinished,
     /// Every one of the jobs ends.
     AllFinished,
+    /// One of the jobs ends without success, or every one of them ends.
+    AnyFailed,
     /// A line of the output of one of the jobs matches a pattern.
     Output,
 }
@@ -274,6 +278,14 @@ impl<'a> JobStore<'a> {
             let done = match until {
                 Until::AnyFinished => ended > 0 || present == 0,
                 Until::AllFinished => ended == present,
+                Until::AnyFailed => {
+                    ended == present
+                        || watches.iter().any(|watch| {
+                            watch.file.as_ref().is_some_and(|file| {
+                                !is_live(file.record.state) && file.record.state != JobState::Exited
+                            })
+                        })
+                }
                 Until::Output => {
                     watches.iter().any(|watch| watch.hit.is_some())
                         || watches
@@ -404,6 +416,59 @@ impl<'a> JobStore<'a> {
             id,
             ControlAction::Stop { signal, grace },
         )
+    }
+
+    /// Sends `signal` to the process tree of job `id`; the job keeps running,
+    /// except that `STOP` suspends it and `CONT` resumes it.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_UNKNOWN_JOB`, with `E_JOB_STATE` for a job that does not
+    /// run, and with the error of the supervising process.
+    pub(crate) fn signal(&self, id: &str, signal: SignalSpec) -> Result<Job> {
+        control::send(self.ctx, &self.table, id, ControlAction::Signal { signal })
+    }
+
+    /// Changes the scheduling priority and the input and output priority of
+    /// the process tree of job `id`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_UNKNOWN_JOB`, with `E_JOB_STATE` for a job that does not
+    /// run, and with the error of the supervising process.
+    pub(crate) fn set_priority(
+        &self,
+        id: &str,
+        priority: Option<Priority>,
+        io_priority: Option<IoPriority>,
+    ) -> Result<Job> {
+        control::send(
+            self.ctx,
+            &self.table,
+            id,
+            ControlAction::SetPriority {
+                priority,
+                io_priority,
+            },
+        )
+    }
+
+    /// Detaches job `id` from its session: it belongs to the session
+    /// [`DISOWNED_SESSION`], which every session lists and controls. A running job is changed by its supervising process,
+    /// a finished job in its file.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_UNKNOWN_JOB` for an unknown job, and with the error of the
+    /// supervising process or `E_IO` when the file cannot be written.
+    pub(crate) fn disown(&self, id: &str) -> Result<Job> {
+        let mut file = self.table.get(id)?;
+        if is_live(file.record.state) {
+            return control::send(self.ctx, &self.table, id, ControlAction::Disown);
+        }
+        file.record.session = Some(DISOWNED_SESSION.to_owned());
+        self.table.write(&file)?;
+        Ok(self.record(&file))
     }
 
     /// Suspends job `id`.

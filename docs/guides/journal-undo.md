@@ -11,7 +11,7 @@ commands: [history, undo, redo, journal.status, journal.space, journal.limits, j
 <!-- Responsibility:   Documents journal-undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.2, 2026-11-28 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # journal-undo
@@ -36,7 +36,7 @@ redo
 
 ## Conflicts
 
-When a file changed after the operation, undoing it would discard the later change. `on_conflict` selects the behavior: `report` stops and lists the conflicts, `abort` leaves everything as it was, `force` restores the old state, `include_later` also reverts the later operations and `partial` restores the paths without a conflict. The error `E_JOURNAL_CONFLICT` lists the conflicting paths.
+When a file changed after the operation, undoing it would discard the later change. `on_conflict` selects the behavior: `report` stops and lists the conflicts, `abort` leaves everything as it was, `force` undoes only the changes of the operation and keeps the later changes of a text file (it fails with the overlapping lines when a later change touches the same lines), `restore` restores the whole file and removes the later changes, `include_later` also reverts the later operations and `partial` restores the paths without a conflict. The error `E_JOURNAL_CONFLICT` lists the conflicting paths.
 
 ```nurt
 undo on_conflict: partial

@@ -1,7 +1,6 @@
 # Source: b39-control.sh (bash)
 # Statements run in order; the first error stops the script.
-# Statements: 7; translated: 5; with assumptions: 1; impossible: 1; errors: 0.
-# Untranslated statements run unchanged with: run ["bash", "b39-control.sh"]
+# Statements: 7; translated: 6; with assumptions: 1; impossible: 0; errors: 0.
 
 # translated: B42
 # assumption: no name for $1 in the script; the parameter is called arg1
@@ -30,8 +29,9 @@ when @arg1 == "start" {
 } otherwise when @arg1 == "stop" {
     evaluate "stop"
 }
-# untranslated: E_UNCORRECTABLE: deploy() { rsync -a /srv/app/ /srv/www/; }
-#   problem: the working directory of the program is not given; write `cd <absolute path> &&` before it or use one of the fixes (working_directory)
-#   fix: run ["rsync", "-a", "/srv/app/", "/srv/www/"] cwd: "/srv"
+# translated: B41, B62
+define deploy() {
+    run ["rsync", "-a", "/srv/app/", "/srv/www/"]
+}
 # translated: B39, L21
 write "/srv/app/motd" "Maintenance at 22:00.\n" mode: overwrite

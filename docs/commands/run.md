@@ -27,8 +27,24 @@ run <command> [name: value]...
 
 `run` starts a program with the arguments of `command` as a list. No shell
 takes part: the arguments reach the program exactly as written, and shell
-syntax such as `|`, `>`, `*` or `$NAME` has no meaning. A shell script runs as
-a program of its own, for example `run ["bash", "-c", "make && make install"]`.
+syntax such as `|`, `>`, `*` or `$NAME` has no meaning. What a shell line does
+has a form in Nurt: a pipe is `|>`, `2>&1` is `merge_stderr: true`, `tail -20`
+is `tail: 20`, a list joined with `&&` is `steps`, and a program of the system
+is the line `make test -j4`.
+
+Program line. The words of `command` can be written as the words of a shell
+line, without `run` and without the list: a line that starts with the name of
+a program found in `PATH` (on Windows with the extensions of `PATHEXT`), and not
+with the name of a command, is `run` of that program. `make test -j4` is
+`run ["make", "test", "-j4"]`, and `make test cwd: "/srv/app" timeout: 10m` is
+`run ["make", "test"] cwd: "/srv/app" timeout: 10m`. The words follow the
+quoting of POSIX shells (`"…"`, `'…'`, `\`); no word is split, expanded or
+matched against file names, and an unquoted pattern is `E_UNCORRECTABLE` (quote
+it to pass it as written). A command of Nurt has precedence over a program of
+the same name (`find`, `sort`, `list`); the prefix `^` runs the program
+instead: `^sort -u` is `run ["sort", "-u"]`. The report names the correction
+`B60` and the program that ran, and the call costs one call, as a command does.
+The order of precedence is in the [grammar](../../spec/grammar.md).
 
 `cwd` is the working directory of the program. Without `cwd` the program runs
 in the call parameter `base`, and without `base` in the current directory of
@@ -248,14 +264,32 @@ stages after the effect are then skipped and the report notes
 that the program has 75 ms to show that it started: a program that ends within
 them, for example one that fails at its start, yields its `exec` record with
 the exit code, and its job is final in `jobs` when the call returns;
-`wait: forever` waits until `timeout`. Parameters the program does not give
+`wait: forever` waits until `timeout`. A `run` that other stages of the program
+depend on does not move to the background after the default `wait`: a `run` in
+`steps`, `each`, `when`, `repeat`, `while` or a function, the check of
+`verify`, a `run` followed by a stage of its own pipeline
+(`|> assert exit_code: 0`) and a `run` followed by another statement of the
+program are waited for until the program ends or the `timeout` of the call
+passes. A `wait` or `background` written in the call is kept. When the
+`timeout` of the call passes, the processes of the program are ended before the
+call goes on, the call fails with `E_TIMEOUT` and `steps` rolls its changes
+back. The files that the program changes inside `steps` or in a pipeline with
+further stages are recorded in the journal entry of that call, so one `undo`
+restores them with the other changes. Parameters the program does not give
 take their values from the configuration keys `run.timeout`, `run.wait`,
 `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`,
 `output.tail` and `output.max_bytes`.
 
-`run` starts the program without a shell, so a line with pipes, redirections
-or `&&` needs the parameter `shell` (`sh`, `bash`, `powershell` or `cmd`;
-default `none`). With a shell, `command` is one text, the line of the shell,
+The parameter `shell` (`sh`, `bash`, `powershell` or `cmd`; default `none`) is a
+mode of compatibility that remains for a line of a shell that has no form in
+Nurt; no translation, error or report proposes it. It is deprecated, as are the
+calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command",
+…]` and `run ["cmd", "/C", …]`: the run works as before, and the report carries
+the note `deprecated_shell` (severity `warning`) whose `detail` is `deprecated:
+shell; use: <program>` with the program of Nurt that the correction gives for
+the line, or `deprecated: shell` alone when the line has no translation. A pipe
+is `|>`, `2>&1` is `merge_stderr: true`, a list joined with `&&` is `steps`.
+With a shell, `command` is one text, the line of the shell,
 and the program is started as `sh -c "line"` (`bash -c`, `pwsh -NoProfile
 -NonInteractive -Command` or `powershell` where `pwsh` is not installed,
 `cmd /C`). The run has the jobs, the verdict, the limits, `cwd`, `env` and the
@@ -265,6 +299,61 @@ the changes of files are detected and kept, other effects are not known. A
 shell that is not installed fails with `E_PROGRAM_NOT_FOUND` and a `fix` with a
 shell that is; `shell` with input records is refused with `E_INVALID_VALUE`.
 
+**Pipes and redirections without a shell.** Several programs form a pipe: the
+standard output of each is the standard input of the next one, the programs
+run at the same time and the bytes flow through channels of a few chunks, so a
+slow reader stops the writer, no file holds the stream and its size has no
+limit. A pipe is written as a chain, `run ["a"] |> run ["b"] input: stdin`, or
+as a list of commands, `run [["a"], ["b"]]`; in a chain the later `run` may
+give `cwd`, `env`, `inherit_env`, `timeout`, `idle_timeout`, `max_cpu`,
+`max_memory`, `priority` and `merge_stderr`, in a list every program takes the
+parameters of the call. The parameters of the result (`show`, `head`, `tail`,
+`filter`, `watch`, `track_changes`, `stdout`, `stderr`, `tee`, `mode` and so on)
+belong to the first `run`; written on a later `run` of a chain they move to
+the first one, so `run ["a"] |> run ["b"] input: stdin stdout: "/x/out.txt"`
+writes the output of `b`. `merge_stderr` on a program that is not the last
+joins its standard error to the stream that flows on, as `2>&1 |` does; in a
+list of commands it joins the standard error of every program to the captured
+output. A pipe runs in the foreground until its programs end; `wait`,
+`background`, `retry`, `batch`, `shell`, `parallel` and `bail` are refused.
+
+The result is one `exec` record of the program whose end is the end of the
+pipe. `stages` lists every program with `command`, `pid`, `exit_code`,
+`status`, the running time, the bytes of both streams and, for a program that
+stopped reading before the one before it ended, `input_closed_early`;
+`pipe_status` is the list of the statuses as a shell reports them in
+`PIPESTATUS` (the exit code, or 128 plus the number of the signal). The
+`exit_code` is the one of the last program; with `pipefail: true` it is the
+one of the last program that failed. A program that failed and is not the
+decisive one is named in the note `exit_nonzero`. A program that stops reading
+(`head`) ends the channel: the program before it is cut off from its output
+and ends with a write error, as in a shell.
+
+Input records can be written to standard input instead of becoming arguments:
+`input: stdin` writes one line per record (the field `text` or `path`, or the
+only field) to the standard input of the first program. A `run` with
+`input: stdin` after another `run` is the next program of the pipe; after any
+other command it receives the records.
+
+`stdout` and `stderr` give files that receive the output instead of the
+response: `mode: overwrite` (the default) replaces the file, `append` adds to
+its end and `create` fails with `E_EXISTS` when it exists. `stderr: stdout`
+sends the standard error where the standard output goes, in the order of the
+events when both go to the same file or to the response (the response is
+`merge_stderr: true`). `tee: ["a.log", "b.log"]` writes a copy of the standard
+output of the last program to the files while it flows on. Relative paths are
+taken against `cwd`. The files are changes of the run: their previous content
+is kept before the program starts and the entry of the journal restores it
+with `undo`; `exec.stdout_file` and `exec.stderr_file` name them, so
+`run ... stdout: "/tmp/out.txt" |> lines` reads the file.
+
+`as_file` is the process substitution of a shell: `as_file: {a: ["sort", "x.txt"]}` runs `sort x.txt` first, writes its standard output to a temporary file and replaces `<a>` in the arguments of `command` with the path of that file, so `run ["diff", "<a>", "<b>"] as_file: {a: ["sort", "x.txt"], b: ["sort", "y.txt"]}` is `diff <(sort x.txt) <(sort y.txt)`. The temporary files are plain files in the temporary directory of the host, on every system, and are removed when the run ends, also after a failure. The programs of `as_file` run in the working directory and the environment of the call, one after another, before the main program; their exit codes are not part of the verdict. A name that no argument uses is `E_ARG`; `as_file` with a pipe, a redirection of the pipe form, input records or a batch file is refused.
+
+The stages `lines`, `parse` and `split` may follow `run`: `lines` reads the
+file of the standard output of the finished run (`stdout_file`, or
+`output_file` when the streams are merged), so `run ["git", "rev-parse",
+"HEAD"] |> lines |> first 1` gives the lines of the output as records.
+
 A program that outlives `wait` is not ended: it continues as a job. Without a
 `timeout` of the call the program has no time limit (`run.timeout` is `0s`,
 and `timeout: 0s` is the same); a `timeout` ends the program with `E_TIMEOUT`
@@ -272,6 +361,25 @@ as before. The result of the move to the background is the `job` record with
 the identifier, the beginning and the end of the output so far within the
 budget of the run (`head`, `tail`, `max_bytes`) and the files of the full
 output (`output_file`, or `stdout_file` and `stderr_file`).
+
+Priority and limits of the program. `priority` is `low`, `normal`, `high` or a
+niceness from -20 to 19, as `nice -n` gives it (`low` is 10 and `high` is -5 on
+Unix systems; Windows maps the value to the nearest priority class). A niceness
+below the current one needs the privilege and falls back to the inherited
+priority without it. `io_priority` (`idle`, `low`, `normal`, `high`) is the
+priority of the disk input and output, `ionice`; Linux only. `max_open_files`
+(`ulimit -n`), `max_processes` (`ulimit -u`), `max_file_size` (`ulimit -f`),
+`max_stack` (`ulimit -s`) and `core_dump: false` (`ulimit -c 0`) set the limits
+of the system on the program, together with `max_cpu` (`ulimit -t`) and
+`max_memory` (`ulimit -v`); on Windows only `max_processes`, `max_cpu` and
+`max_memory` exist, through the job object, and the others fail with
+`E_OS_ONLY`. `umask` is the file mode creation mask in octal digits, written
+`umask: "022"`; it exists on Unix systems only, because Windows creates files
+with the default access control list of their directory (set it with
+`attributes acl:`). The limits apply to the program and to everything it
+starts, as they would after `ulimit` in the shell that starts it. The session
+can keep the same values for every program (see `session`); the parameters of
+the call have precedence. `limits` lists what a program inherits.
 
 The session of the call can set the directory, variables and virtual
 environment of every `run` (see `session`): the order of precedence of the
@@ -364,9 +472,19 @@ program, for example `watch: ["/home/user/project"]`. Changes of other
 processes that the journal does not record, such as those of a program run
 outside Nurt, cannot be told apart and stay in the list.
 
+Names of the configuration key `run.track_ignore` (default `.git`) are not
+scanned. An entry with such a name that the program creates, for example by
+`git init`, is recorded in the journal as created together with everything
+below it, so `undo` removes it. Changes below an entry with such a name that
+existed before the program ran are not recorded and `undo` does not revert
+them; when the change tracker saw such changes, the report carries the note
+`ignored` that says so.
+
 An exit code other than zero is a result, not an error: the status is `ok`,
 `exec.exit_code` holds the code and the report notes `exit_nonzero`. Use
-`|> assert exit_code: 0` to fail on it. A program that the console ends
+`|> assert exit_code: 0` to fail on it; inside `steps` the same assertion fails
+the step and rolls the earlier steps back, and without it the block goes on.
+A program that the console ends
 because of `timeout` or `idle_timeout` fails with `E_TIMEOUT`, one ended by
 `max_cpu` or `max_memory` with `E_LIMIT`, and one ended by cancellation with
 `E_CANCELLED`. The error is short and structured: `effect_applied: true`,
@@ -419,7 +537,8 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `command` | `list<text>` | required | Program and arguments; the first element is the program. With shell, one text: the line of the shell. |
+| `command` | `list<text> \| list<list<text>>` | none | Program and arguments; the first element is the program. A list of such lists is a pipe of programs. With shell, one text: the line of the shell. Required unless line is given. |
+| `line` | `text` | none | Programs, pipes and redirections written as one text and run without a shell: `git log \| grep fix \| wc -l`. Words are split at white space, '…' and "…" quote, \| separates programs, > >> 2> 2>&1 < redirect; nothing is expanded, and a character that a shell would expand ($ ` ; & ( ) * ? [ ] { } ~) is an error unless quoted with '…'. |
 | `cwd` | `path` | the call parameter base, otherwise the current directory of the process | Working directory of the program. |
 | `env` | `map<text>` | none | Environment variables to set. |
 | `inherit_env` | `enum(all\|none)` | `all` | Inherit the environment of the console or start with an empty one. |
@@ -444,7 +563,14 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `track_changes` | `enum(auto\|scan\|events\|none)` | `auto` | Method of detecting changes made by the program. |
 | `max_cpu` | `duration` | none | Limit of processor time. |
 | `max_memory` | `size` | none | Limit of memory. |
-| `priority` | `enum(low\|normal\|high)` | `normal` | Scheduling priority. |
+| `priority` | `enum(low\|normal\|high) \| int` | `normal` | Scheduling priority: low, normal, high, or a niceness from -20 to 19 as nice -n gives it; a negative niceness needs the privilege. |
+| `io_priority` | `enum(idle\|low\|normal\|high)` | none | Priority of the disk input and output of the program (ionice); Linux only. |
+| `umask` | `text \| int` | none | File mode creation mask of the program in octal digits, 022 or "022"; Unix only. |
+| `max_open_files` | `int` | none | Limit of open files of the program (ulimit -n); Unix only. |
+| `max_processes` | `int` | none | Limit of processes: of the account on Unix systems (ulimit -u), of the whole tree on Windows. |
+| `max_file_size` | `size` | none | Limit of the size of a file the program writes (ulimit -f); Unix only. |
+| `max_stack` | `size` | none | Limit of the stack of the program (ulimit -s); Unix only. |
+| `core_dump` | `bool` | none | false forbids core files (ulimit -c 0). |
 | `label` | `text` | none | Short name of the job. |
 | `description` | `text` | none | Description of the job. |
 | `progress` | `regex` | none | Pattern of output lines that report progress. |
@@ -453,16 +579,184 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 | `parallel` | `int` | `1` | Number of batches run at the same time; results keep the batch order. |
 | `bail` | `bool` | `false` | Stop starting batches after the first failed batch. |
 | `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. |
+| `stdin_file` | `path` | none | File whose content is the standard input of the program. |
+| `fds` | `map<text>` | none | Files given to the program as descriptors above 2: the key is the number, 3 to 255, the value is `>file`, `>>file`, `<file` or `<>file`, as `3>file`, `3>>file`, `3<file` and `3<>file` are in a shell. On Windows only programs built with the C runtime of Microsoft see the descriptors. |
+| `input` | `enum(args\|stdin)` | `args` | Use of the input records: args passes their paths as arguments; stdin writes one line of text per record to standard input of the program. |
+| `pipe` | `list<map>` | none | Programs after the first one in a pipe, each a map of its parameters (command, cwd, env, timeout, merge_stderr); written as `run [...] \|> run [...] input: stdin`. |
+| `pipefail` | `bool` | `false` | The exit code of a pipe is the one of the last program that failed, not of the last program. |
+| `as_file` | `map<list<text>>` | none | Programs whose standard output is written to temporary files; `<name>` in an argument of command is replaced by the path of the file of name, as `<(...)` is in a shell. |
+| `as_sink` | `map<any>` | none | Programs that read a file the program writes, as `>(...)` does in a shell: `<name>` in an argument of command is replaced by the path of a temporary file, and after the program ended the program of name reads the file as its standard input. A value is a command, or a map of `command` and `stdout`, the file that receives the output of the sink. |
+| `coproc` | `text` | none | Name of a program that stays running between calls, as `coproc` does in a shell: the first call with the name starts command, later calls with the name and the same command talk to it with send, receive, until and close. The result is one map record. |
+| `send` | `text \| list<text>` | none | With coproc: the lines written to the standard input of the program; the line break is added. |
+| `receive` | `int` | none | With coproc: the number of lines read from the standard output of the program, until timeout. |
+| `until` | `regex` | none | With coproc: read lines up to the first one that matches, that line included, until timeout. |
+| `close` | `bool` | `false` | With coproc: close the input, read what is left and wait for the program to end. |
+| `stdout` | `path` | none | File that receives the standard output; the output is not returned in the result. |
+| `stderr` | `path \| enum(stdout)` | none | File that receives the standard error; stdout sends it where the standard output goes. |
+| `mode` | `enum(create\|overwrite\|append)` | `overwrite` | How the files of stdout, stderr and tee are opened: create fails when the file exists, overwrite replaces it, append adds to its end. |
+| `tee` | `list<path>` | none | Files that receive a copy of the standard output while it still flows on. |
 | `retry` | `int` | `0` | Number of repeated attempts, 0 to 3, after a transient failure; compiler errors and failed tests are never repeated. |
 | `retry_on` | `enum(transient\|codes)` | `transient` | Failure that is repeated: output of a known transient cause, or the exit codes of retry_codes. |
 | `retry_codes` | `list<int>` | none | Exit codes that are repeated with retry_on: codes. |
 | `retry_delay` | `duration` | `2s` | Pause before the first repeated attempt; doubled for each further one, at most 30s. |
 
+## Output of a program as a value
+
+A pipeline in parentheses written where an argument takes a text or a path
+is the value of that argument, as `$(…)` is in a shell:
+
+```
+run ["git", "tag", "release", (run ["git", "rev-parse", "HEAD"])]
+run ["echo", format("{}/bin", (run ["git", "rev-parse", "--show-toplevel"]))]
+lines (run ["git", "rev-parse", "--show-toplevel"])
+```
+
+* The value of an inner `run` is its standard output as one text, without the
+  line breaks at its end. The text is one word of the outer command: it is
+  never split at spaces and never read as a pattern, which is the difference
+  from an unquoted `$(…)` of a shell.
+* An inner program that ends with a code other than 0 fails the substitution
+  with `E_STAGE_FAILED` and the outer stage does not start. Bash continues with
+  an empty word; Nurt stops, because a value taken from a failed program is not
+  the value the program was meant to give.
+* The output is taken from the file that holds the complete standard output of
+  the inner run, up to 16 MiB; a larger output fails with `E_LIMIT`.
+* The inner pipeline may be a `run` or a reading pipeline (`find`, `git.branch`,
+  `lines` …); its value is the only field of its only record. A pipeline that
+  changes files is refused when the program is bound: `E_TYPE`, "a pipeline in
+  parentheses where a text is taken only reads or runs a program".
+* The inner pipelines run before the outer stage is bound, in the order in
+  which they are written. In a preview the inner `run` is not started and its
+  value is an empty text.
+* The form is available for the parameters of type `text` and `path`, as an
+  element of a list of them (`command`), and as an argument of `format`.
+  Inside the condition of `when`, `while` and `verify` only reading pipelines
+  are values.
+
+## Descriptors above 2
+
+`fds` gives the program files as descriptors above 2, as `3>file`, `3>>file`,
+`3<file` and `3<>file` do in a shell:
+
+```
+run ["tool", "--status-fd=3"] fds: {"3": ">status.log"}
+run ["tool", "--key-fd=4"] fds: {"4": "<key.bin"}
+```
+
+* The key is the number of the descriptor, 3 to 255; 0, 1 and 2 are given by
+  `stdin`, `stdout` and `stderr`.
+* The value is the operator and the file: `>file` creates the file and empties
+  it, `>>file` creates it and writes at its end, `<file` opens an existing file
+  for reading, `<>file` opens it for reading and writing and keeps its content.
+  A relative file is taken against `cwd`.
+* The files are opened before the program starts; a file that cannot be opened
+  is `E_SPAWN` and the program does not start. A program that does not use a
+  descriptor does not notice it, and a descriptor that is not given is closed
+  in the program.
+* A file that is written through a descriptor is a change of the run: `undo`
+  restores its previous content.
+* In a pipe of programs `fds` belongs to the program it is written for: to the
+  first one in `run [["a"], ["b"]]`, and to the program of its own `run` in a
+  chain.
+* On Linux and macOS the descriptors are copied with `dup2` between `fork` and
+  `exec`. On Windows they are given in the table of inherited descriptors of the
+  C runtime (`lpReserved2` of the start information) and in the list of handles
+  of `STARTUPINFOEX` (`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`); only programs built
+  with the C runtime of Microsoft see them, and other programs ignore them.
+
+## A pipe written as one text
+
+`line` writes the programs, the pipes and the redirections of a call as one
+text, which Nurt reads and which no shell runs:
+
+```
+run line: "git log --oneline | grep fix | wc -l"
+run line: "sort data.txt | uniq -c > counts.txt 2>&1" cwd: "/srv/app"
+run line: "gzip -dc a.tar.gz | tar -t"
+```
+
+* Words are separated by white space. `'…'` keeps every character; `"…"` keeps
+  every character except `\"` and `\\`; a backslash outside quotes makes the
+  next character part of the word.
+* An unquoted `|` ends a program. `> F`, `>> F`, `2> F` and `2>&1` are the
+  parameters `stdout`, `mode`, `stderr` and `merge_stderr` of the whole pipe,
+  and `< F` is `stdin_file` of the first program; a call that also gives such a
+  parameter is `E_INVALID_VALUE`.
+* Nothing is expanded. A character that a shell would expand or execute, an
+  unquoted `$`, `` ` ``, `;`, `&`, `(`, `)`, `*`, `?`, `[`, `]`, `{`, `}`, `~`
+  or `#`, and a `$` or `` ` `` inside `"…"`, is `E_INVALID_VALUE`, so that a line
+  never means something else than it reads. `'$HOME'` is the five characters.
+* One program is `run ["git", "log"]`; two or more are the pipe
+  `run [["git", "log"], ["wc", "-l"]]`, with the same `pipefail`, `pipe_status`
+  and files as that form. `line` and `command` together are `E_ARG`.
+
+The line is the shortest text for a pipe of programs: for
+`producer --all | filter -x | consumer -n 5` (42 characters in a shell) the
+chain `run [...] |> run [...] input: stdin` takes 106 characters, the list of
+lists 70 and the line 54; for `tar -cf - src | gzip -9 | sha256sum` the same
+forms take 35, 63 and 47. No form can reach 70% of the shell text, because the
+words of the programs are the shell text; the line adds `run line: ""` and the
+spaces of the pipe.
+
+## Programs that read a file the program writes
+
+`as_sink` is `>(...)` of a shell. The program receives the path of a temporary
+file where `<name>` stands, and the program of the sink reads that file as its
+standard input:
+
+```
+run ["tool", "--log", "<log>"] as_sink: {log: ["gzip", "-c"]}
+run ["tool", "--log", "<log>"] as_sink: {log: {command: ["gzip", "-c"], stdout: "tool.log.gz"}}
+```
+
+* A shell starts the reader at once and streams the data to it. Here the sink
+  starts after the program ended and reads the whole file, so a program that
+  needs its reader to run while it writes, or that writes without end, does not
+  fit. For every other program the result is the same.
+* The program is waited for until it ends, as with `wait: forever`; `background`
+  is refused with `as_sink`.
+* The output of a sink is dropped, unless the sink is a map with `stdout`: the
+  file then receives it, and `undo` restores its previous content.
+* A sink that ends with a code other than 0 fails the call with
+  `E_STAGE_FAILED`, after the main program ended.
+* A name that no argument uses is `E_ARG`. `as_sink` does not apply to a pipe of
+  programs, to a run over input records or to a batch file.
+
+## A program that stays running
+
+`coproc` is the coprocess of a shell. The first call with a name starts the
+program; later calls with the same name and the same command talk to it:
+
+```
+run ["bc", "-l"] coproc: "calc" send: "1/3" receive: 1
+run ["bc", "-l"] coproc: "calc" send: ["2+2", "3*3"] receive: 2
+run ["bc", "-l"] coproc: "calc" close: true
+```
+
+* `send` is a line or a list of lines; the line break is added. `receive: N`
+  reads `N` lines; `until: /pattern/` reads up to the first line that matches,
+  that line included. Both end at `timeout`, 10 seconds when the call gives none;
+  a read that ends so is not an error: `timed_out` is `true`, the lines read so
+  far are returned and the next call reads the rest.
+* `close: true` closes the input, reads what is left and waits for the program
+  to end, up to `timeout`; a program that does not end is ended.
+* The result is one `map` record: `coproc`, `pid`, `started` (the call started
+  the program), `sent`, `received`, `lines`, `matched`, `timed_out`, `exited`
+  and `exit_code`.
+* The program lives in the process that runs the Nurt program: a script, a
+  session, a program of several statements. A call of `nurt` that runs one
+  statement ends with it and takes the program with it.
+* The standard error of the program is dropped. The program is not a job: it has
+  no limits other than `timeout` of a read and is not listed by `jobs`.
+* A name that was started with another command is `E_ARG`. A name has letters,
+  digits, `_` and `-`. `coproc` does not combine with `pipe`, `as_file`,
+  `as_sink`, `input`, `batch` and `shell`.
+
 ## Input and output
 
 | Form | Input | Output |
 |---|---|---|
-| default | `none`, `entry`, `match` | `exec`, `job` |
+| default | `none`, `any` | `exec`, `job`, `map` |
 
 ## Effect
 
@@ -539,10 +833,49 @@ resource:
 run ["./sync.sh"] cwd: "/home/user/app" retry: 3 retry_on: codes retry_codes: [75]
 ```
 
-Run a pipeline of the shell:
+Merge standard error into standard output and keep the last 20 lines, as the
+shell line `cargo test 2>&1 | tail -20` does:
 
 ```nurt example
-run ["cargo test 2>&1 | tail -20"] cwd: "/home/user/app" shell: sh
+run ["cargo", "test"] cwd: "/home/user/app" merge_stderr: true tail: 20
+```
+
+Count the files of an archive without a file between the programs; the result
+lists the status of both programs:
+
+```nurt example
+run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
+```
+
+The same pipe as a list of commands, with the verdict of the last program that
+failed:
+
+```nurt example
+run [["cat", "/var/log/app.log"], ["grep", "ERROR"], ["wc", "-l"]] cwd: "/srv" pipefail: true
+```
+
+Write the output and the error of a build to files, adding to the log:
+
+```nurt example
+run ["make"] cwd: "/srv/app" stdout: "/srv/app/build.log" stderr: "/srv/app/build.err" mode: append
+```
+
+Send the error where the output goes and keep a copy of the output:
+
+```nurt example
+run ["make"] cwd: "/srv/app" stderr: stdout tee: ["/srv/app/copy.log"]
+```
+
+Compare the sorted content of two files, as `diff <(sort x.txt) <(sort y.txt)` does:
+
+```nurt example
+run ["diff", "<a>", "<b>"] cwd: "/srv/app" as_file: {a: ["sort", "x.txt"], b: ["sort", "y.txt"]}
+```
+
+Read the lines of the output of a program as records:
+
+```nurt example
+run ["git", "rev-parse", "HEAD"] cwd: "/srv/app" |> lines |> first 1
 ```
 
 Fail when the program exits with a code other than zero:
@@ -575,6 +908,10 @@ ERROR run · exit_code 1 · 41.2s · more: next
 | `E_PROGRAM_NOT_FOUND` | With `shell`, no program of the shell is installed; the `fix` names an installed shell. | Run the `fix`. |
 | `E_INVALID_VALUE` | `shell` is used with input records, or `command` is not one text. | Remove `shell`, or give one text. |
 | `E_NOT_FOUND` | The `stdin` file does not exist. | Give an existing file or a text. |
+| `E_ARG` | A list of commands is given together with `pipe`, a later program of a chain gives a parameter of the whole pipe (`show`, `stdout`, `tee`, …) or one it does not have, or `stdin` is given together with `input: stdin`. | Write the pipe in one form; give the parameters of the result on the first `run`. |
+| `E_TYPE` | `command` mixes texts and lists, or a record of the input has no `text` or `path` and more than one field. | Give a list of texts for one program or a list of lists for a pipe; select the field to write. |
+| `E_INVALID_VALUE` | `wait`, `background`, `retry`, `batch`, `shell`, `parallel` or `bail` is given for a pipe or a run with a redirection, or `mode` is unknown. | Remove the parameter. |
+| `E_EXISTS` | `mode: create` and a file of `stdout`, `stderr` or `tee` exists. | Use `mode: overwrite` or `mode: append`. |
 | `E_INTERACTIVE` | A known interactive program was started where there is no terminal to give, or a program on a captured terminal asked a question that no `answers` entry matches; the details name the `prompt`. | Use the form that needs no terminal, or run the `fix`: `terminal: true` with an `answers` entry. |
 | `E_INVALID_VALUE` | `terminal: true` is used with input records, or a `prompt` of `answers` is not a regular expression. | Remove `terminal`, or write a valid expression. |
 | `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output, without a nested record. | Raise the limit or start the program with `background: true`. |

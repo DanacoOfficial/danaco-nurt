@@ -131,10 +131,16 @@ pub(crate) fn store(path: &Path, cached: &Cached) -> bool {
         std::fs::create_dir_all(dir)?;
         let bytes = serde_json::to_vec(cached).map_err(std::io::Error::other)?;
         let temp = temporary_path(dir, path);
-        let mut file = std::fs::File::create(&temp)?;
-        file.write_all(&bytes)?;
-        file.sync_all()?;
-        std::fs::rename(&temp, path)
+        let stored = std::fs::File::create(&temp)
+            .and_then(|mut file| {
+                file.write_all(&bytes)?;
+                file.sync_all()
+            })
+            .and_then(|()| std::fs::rename(&temp, path));
+        if stored.is_err() {
+            let _ = std::fs::remove_file(&temp);
+        }
+        stored
     };
     write().is_ok()
 }
@@ -177,6 +183,18 @@ mod tests {
         assert!(store(&path, &cached));
         assert_eq!(load(&path, root), Some(cached));
         assert_eq!(load(&path, Path::new("/other")), None);
+        let files = std::fs::read_dir(path.parent().unwrap()).unwrap().count();
+        assert_eq!(files, 1);
+    }
+
+    #[test]
+    fn a_failed_store_leaves_no_temporary_file() {
+        let state = tempfile::tempdir().unwrap();
+        let root = Path::new("/r");
+        let path = cache_path(state.path(), root);
+        std::fs::create_dir_all(path.join("occupied")).unwrap();
+        let cached = Cached::new(root, Some("abc".to_owned()), 90, 5);
+        assert!(!store(&path, &cached));
         let files = std::fs::read_dir(path.parent().unwrap()).unwrap().count();
         assert_eq!(files, 1);
     }

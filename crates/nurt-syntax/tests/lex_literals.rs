@@ -6,7 +6,7 @@
 // Responsibility:   Literal tokens and their decoders: integers, numbers, sizes, durations, texts, raw texts and regular expressions.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Literal tokens and their decoders: integers, numbers, sizes, durations,
@@ -376,6 +376,17 @@ fn rejects_unterminated_raw_text() {
     let error = error("r#\"abc\"");
     assert_eq!(error.problem, "unterminated_text");
     assert_eq!(error.at.column, Some(1));
+    assert!(error.message.contains("`\"#`"), "{}", error.message);
+}
+
+#[test]
+fn names_the_closing_delimiter_that_cut_a_raw_text_short() {
+    let cut = error("find r#\"say \"#hi\"#");
+    assert_eq!(cut.problem, "unterminated_text");
+    assert!(cut.message.contains("r##\"\u{2026}\"##"), "{}", cut.message);
+    assert!(cut.message.contains("more `#`"), "{}", cut.message);
+    let plain = error("find \"abc");
+    assert!(!plain.message.contains("raw text"), "{}", plain.message);
 }
 
 #[test]

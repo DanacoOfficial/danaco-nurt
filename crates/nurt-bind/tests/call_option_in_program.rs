@@ -6,7 +6,7 @@
 // Responsibility:   An option of the call written as a parameter of a command.
 // Dependencies:     bind_support, nurt_bind, nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -61,6 +61,44 @@ fn an_option_of_the_call_in_a_program_is_named_and_removed() {
         assert_eq!(error.fix.len(), 1, "{written}: {error:?}");
         assert!(!error.fix[0].contains(option), "{}", error.fix[0]);
         assert!(error.fix[0].starts_with("list \"/home/user\""));
+    }
+}
+
+#[test]
+fn approve_in_a_program_names_the_call_forms_and_gives_no_program() {
+    for written in [
+        "list \"/home/user\" approve: true",
+        "write \"/home/user/a.txt\" \"x\" approve: true",
+    ] {
+        let error = corrected(written).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::UnknownParam, "{written}");
+        for form in [
+            "option of the call",
+            "MCP tool",
+            "--approve",
+            "NURT_APPROVE=1",
+        ] {
+            assert!(error.message.contains(form), "{form}: {}", error.message);
+        }
+        assert_eq!(
+            error.details.get("call_option"),
+            Some(&serde_json::Value::from("approve"))
+        );
+        assert!(error.fix.is_empty(), "{error:?}");
+    }
+}
+
+#[test]
+fn the_other_options_of_the_call_are_named_too() {
+    for option in ["fields", "budget_chars", "session"] {
+        let written = format!("list \"/home/user\" {option}: 1");
+        let error = corrected(&written).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::UnknownParam, "{written}");
+        assert_eq!(
+            error.details.get("call_option"),
+            Some(&serde_json::Value::from(option)),
+            "{written}"
+        );
     }
 }
 

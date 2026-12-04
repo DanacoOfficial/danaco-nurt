@@ -6,7 +6,7 @@
 // Responsibility:   The `set` stage and the removal of document keys.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `set` stage and the removal of document keys.
@@ -38,7 +38,7 @@ use std::path::{Path as FsPath, PathBuf};
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Location, Result, Stage};
-use nurt_contracts::fs::{AbsPath, ContentHash, FileId, Follow};
+use nurt_contracts::fs::{AbsPath, Etag, EtagExpectation, FileId, Follow};
 use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::keypath::{KeyPath, KeySegment};
 use nurt_contracts::record::{Effect, EffectStatus};
@@ -115,7 +115,7 @@ struct FileRequest {
     path: String,
     format: Option<String>,
     ops: Vec<Op>,
-    expect: Option<ContentHash>,
+    expect: Option<EtagExpectation>,
 }
 
 /// Options shared by all files of one call.
@@ -312,15 +312,15 @@ fn validate_mode(args: &BoundArgs) -> Result<Validate> {
     }
 }
 
-fn if_match(args: &BoundArgs) -> Result<Option<ContentHash>> {
+fn if_match(args: &BoundArgs) -> Result<Option<EtagExpectation>> {
     args.text(IF_MATCH)?.map(parse_etag).transpose()
 }
 
-fn parse_etag(text: &str) -> Result<ContentHash> {
-    ContentHash::parse(text).map_err(|_| {
+fn parse_etag(text: &str) -> Result<EtagExpectation> {
+    EtagExpectation::parse(text).ok_or_else(|| {
         Error::new(
             ErrorCode::InvalidValue,
-            "`if_match` expects an etag of the form sha256:<64 hexadecimal digits>, as in the etag field of records",
+            "`if_match` expects an etag as the etag field of records and `info` gives it, or sha256:<64 hexadecimal digits>",
         )
         .with_found(text)
     })
@@ -399,7 +399,7 @@ fn text_field<'r>(record: &'r Record, name: &str) -> Option<&'r str> {
 fn item_requests<'a>(
     input: StageInput<'a>,
     ctx: &ExecCtx,
-    if_match: Option<ContentHash>,
+    if_match: Option<EtagExpectation>,
     value_of: impl Fn(&Record) -> Result<Option<Value>>,
 ) -> Result<Vec<FileRequest>> {
     let mut requests: Vec<FileRequest> = Vec::new();
@@ -422,9 +422,9 @@ fn item_requests<'a>(
             Some(value) => Op::Set(key, value),
             None => Op::Remove(key),
         };
-        let expect = match if_match {
-            Some(expect) => Some(expect),
-            None => text_field(&record, "etag").and_then(|etag| ContentHash::parse(etag).ok()),
+        let expect = match &if_match {
+            Some(expect) => Some(expect.clone()),
+            None => text_field(&record, "etag").and_then(EtagExpectation::parse),
         };
         let slot = *index.entry(group_key(ctx, &path)).or_insert_with(|| {
             requests.push(FileRequest {
@@ -572,13 +572,14 @@ fn plan_file(
         Err(error) if error.code == ErrorCode::NotFound => None,
         Err(error) => return Err(error),
     };
-    let current = existing
-        .as_ref()
-        .and_then(|content| ContentHash::parse(&content.etag).ok());
+    let actual = existing.as_ref().map(|content| content.tag.clone());
+    let current = actual.as_ref().and_then(|tag| tag.hash);
     if let Some(expected) = &request.expect
-        && current.as_ref() != Some(expected)
+        && !actual
+            .as_ref()
+            .is_some_and(|actual| expected.matches(actual))
     {
-        return Err(stale(&request.path, expected));
+        return Err(stale(&request.path, expected, actual.as_ref()));
     }
     let creating = existing.is_none();
     if creating && !(options.create && request.ops.iter().all(|op| matches!(op, Op::Set(..)))) {
@@ -673,12 +674,16 @@ fn byte_count(bytes: &[u8]) -> Size {
     Size::from_bytes(u64::try_from(bytes.len()).unwrap_or(u64::MAX))
 }
 
-fn stale(path: &str, expected: &ContentHash) -> Error {
-    Error::new(
-        ErrorCode::Stale,
-        format!("{path} changed since it was read; read it again and repeat the change"),
-    )
-    .with_expected(serde_json::Value::from(expected.to_string()))
+fn stale(path: &str, expected: &EtagExpectation, actual: Option<&Etag>) -> Error {
+    let message = match actual {
+        Some(_) => format!("{path} changed since it was read: read it again and use the new etag"),
+        None => format!("{path} no longer exists: read it again before changing it"),
+    };
+    Error::new(ErrorCode::Stale, message)
+        .with_expected(serde_json::Value::from(expected.to_text()))
+        .with_actual(actual.map_or(serde_json::Value::Null, |tag| {
+            serde_json::Value::from(expected.render_actual(tag))
+        }))
 }
 
 fn locate(error: Error, path: &str) -> Error {
@@ -1070,11 +1075,15 @@ mod tests {
     }
 
     #[test]
-    fn etags_must_be_content_hashes() {
+    fn etags_are_record_etags_or_content_hashes() {
         let error = parse_etag("W/\"abc\"").unwrap_err();
         assert_eq!(error.code, ErrorCode::InvalidValue);
         let hash = format!("sha256:{}", "0".repeat(64));
-        assert!(parse_etag(&hash).is_ok());
+        assert!(matches!(parse_etag(&hash), Ok(EtagExpectation::Hash(_))));
+        assert!(matches!(
+            parse_etag("4b-18edd1e4af13e777-905-5e06f99-0"),
+            Ok(EtagExpectation::Tag(_))
+        ));
     }
 
     #[test]

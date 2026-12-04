@@ -42,6 +42,19 @@ arguments = [
 ]
 
 [[subcommand]]
+name = "test"
+description = "Run the tests of Nurt scripts and report them."
+arguments = [
+  "[--filter TEXT]",
+  "[--timeout T]",
+  "[--bail]",
+  "[--list]",
+  "[--json | --format F]",
+  "[--verbosity V]",
+  "[PATH...]",
+]
+
+[[subcommand]]
 name = "repl"
 description = "Start an interactive session."
 arguments = []
@@ -114,7 +127,7 @@ arguments = ["<file.sh | file.ps1>"]
 [[subcommand]]
 name = "service"
 description = "Manage the background service."
-arguments = ["install | uninstall | start | stop | status | run"]
+arguments = ["install | uninstall | status | run"]
 
 [[subcommand]]
 name = "journal"
@@ -124,7 +137,7 @@ arguments = ["salvage <volume>"]
 [[subcommand]]
 name = "ext"
 description = "Manage extensions."
-arguments = ["install | remove | list"]
+arguments = ["install | update | remove | list | trust"]
 
 [[subcommand]]
 name = "sh"

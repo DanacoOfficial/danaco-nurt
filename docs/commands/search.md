@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents search. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # search
@@ -66,7 +66,9 @@ the field `line` of the record, which is part of the record in the format
 matched text. `start` and `end` count bytes from the start of the file as
 stored, also in files that are not UTF-8; `column` counts characters from 1.
 With `multiline` a match may cross line breaks and reports `end_line` and
-`end_column`; a literal pattern that contains a line break implies it.
+`end_column`; a literal pattern that contains a line break implies it, and so
+does a regular expression that names one (`\n` or `\r`, outside a negated
+character class such as `[^\n]`).
 
 Binary files are skipped and counted (notable `binary_skipped`) unless
 `binary: text` is given. Text in another encoding, such as UTF-16 or

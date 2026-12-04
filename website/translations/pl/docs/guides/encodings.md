@@ -11,7 +11,7 @@ commands: [info, read, write, convert, find, filter, select]
 <!-- Responsibility:   Documents encodings. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # kodowania {#encodings}
@@ -44,7 +44,7 @@ find "/srv/app" glob: "**/*.txt" |> filter line_ending == "crlf" |> convert line
 
 ## Zawartość mieszana i niepoprawna {#mixed-and-invalid-content}
 
-Plik o mieszanych zakończeniach wierszy zachowuje każde zakończenie, dopóki nie zostanie zastosowane `convert`. Sekwencja bajtów niepoprawna w danym kodowaniu kończy się błędem `E_ENCODING` z pozycją pierwszego niepoprawnego bajtu. Plik zawierający dane binarne jest pomijany przez `search` i `replace`, chyba że podano `binary: text`.
+Plik o mieszanych zakończeniach wierszy zachowuje każde zakończenie, dopóki nie zostanie zastosowane `convert`. Sekwencja bajtów niepoprawna w danym kodowaniu kończy się błędem `E_ENCODING` z pozycją pierwszego niepoprawnego bajtu. Plik, który ma poprawne wielobajtowe sekwencje UTF-8 oraz niepoprawne bajty, jest rozpoznawany jako UTF-8, nigdy jako kodowanie jednobajtowe: `replace`, `edit`, `convert` i pozostałe polecenia zmieniające tekst odmawiają zmiany błędem `E_ENCODING` i nie ruszają pliku, więc plik nigdy nie trafia do dwóch kodowań. Napraw niepoprawne bajty albo odczytaj plik z parametrem `encoding:` ustawionym na jego rzeczywiste kodowanie. Tylko zawartość bez żadnej poprawnej wielobajtowej sekwencji UTF-8 jest rozpoznawana jako `windows-1250`, `ibm852`, `iso-8859-2` lub `windows-1252`. Plik zawierający dane binarne jest pomijany przez `search` i `replace`, chyba że podano `binary: text`.
 
 ## Błędy {#errors}
 

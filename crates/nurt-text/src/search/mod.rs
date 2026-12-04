@@ -6,7 +6,7 @@
 // Responsibility:   Literal and regular expression search in text.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Literal and regular expression search in text.
@@ -84,7 +84,7 @@ use nurt_contracts::record::RegexEngine;
 
 pub use self::error::SearchError;
 pub use self::hit::{Captures, ContextLine, Group, Hit, Match, Summary};
-pub use self::pattern::{DEFAULT_BACKTRACK_LIMIT, Pattern};
+pub use self::pattern::{DEFAULT_BACKTRACK_LIMIT, Pattern, regex_crosses_lines};
 
 use self::pattern::{CompileSettings, PatternSet};
 use self::scan::{line_end, line_start};

@@ -6,7 +6,7 @@
 // Responsibility:   Values, records, units and ranges of the Danaco Nurt language.
 // Dependencies:     access, arith, builtins, check, coerce, compare, display, env, eval, nurt_contracts, units
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values, records, units and ranges of the Danaco Nurt language.
@@ -25,8 +25,8 @@
 //! | order | [`compare`], [`equal`], [`comparable`], [`OrderedValue`] |
 //! | conversions | [`ValueType`], [`converts_implicitly`], [`coerce`], [`coerce_in`] |
 //! | arithmetic | [`add`], [`sub`], [`mul`], [`div`], [`neg`] |
-//! | fields | [`get_field`], [`get_path`], [`field_names`] |
-//! | evaluation | [`Evaluator`], [`EvalEnv`], [`ClockEnv`], [`FixedEnv`], [`RandomSource`], [`FUNCTIONS`] |
+//! | fields | [`get_field`], [`get_path`], [`field_names`], [`single_value`] |
+//! | evaluation | [`Evaluator`], [`EvalEnv`], [`ClockEnv`], [`FixedEnv`], [`RunFacts`], [`FixedFacts`], [`RandomSource`], [`FUNCTIONS`] |
 //!
 //! # Expressions
 //!
@@ -37,9 +37,15 @@
 //! * `and` and `or` evaluate the right operand only when the left one does
 //!   not decide the result; `null` counts as `false` in `and`, `or` and
 //!   `not`.
-//! * `==` and `!=` compare any two values with [`equal`]; `<`, `<=`, `>`
-//!   and `>=` need operands of one type family and give `false` when an
-//!   operand is `null`.
+//! * `==`, `!=`, `<`, `<=`, `>` and `>=` need operands of one type family
+//!   (`int` and `number` are one family, as are `text` and `enum`): another
+//!   pair is `E_TYPE`, so a bare number never equals a `size` or a
+//!   `duration`. A `null` operand is the exception: `==` and `!=` compare it
+//!   with [`equal`] (`null` equals only `null`), and `<`, `<=`, `>` and `>=`
+//!   give `false`.
+//! * Integers lie within ±(2^53 - 1), the range of an integer literal; an
+//!   arithmetic result outside it is `E_INVALID_VALUE` with the problem
+//!   `overflow`.
 //! * In a comparison, a text literal facing a `path`, `glob`, `instant`,
 //!   `key`, `size` or `duration` converts to that type
 //!   (`modified > "2026-11-01"`); other values never convert. The binder
@@ -87,14 +93,14 @@ mod path;
 mod pattern;
 mod units;
 
-pub use access::{field_names, get_field, get_path};
+pub use access::{field_names, get_field, get_path, single_value};
 pub use arith::{add, div, mul, neg, sub};
 pub use builtins::FUNCTIONS;
 pub use check::{Operand, function_error, operation_error};
 pub use coerce::{ValueType, coerce, coerce_in, converts_implicitly};
 pub use compare::{OrderedValue, comparable, compare, equal};
 pub use display::display_short;
-pub use env::{ClockEnv, EvalEnv, FixedEnv, RandomSource, instant_from_wall};
+pub use env::{ClockEnv, EvalEnv, FixedEnv, FixedFacts, RandomSource, RunFacts, instant_from_wall};
 pub use eval::Evaluator;
 pub use units::{
     display_duration, display_instant, display_size, format_duration, format_size, parse_duration,

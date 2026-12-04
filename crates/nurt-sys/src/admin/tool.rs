@@ -27,11 +27,10 @@ const STDERR_TAIL: usize = 400;
 
 /// Phrases of the programs that report missing rights, in lower case.
 ///
-/// `permissiondenied` and `windows system error 5,` are the error category and
-/// the error identifier that Windows PowerShell prints in every display
-/// language; `odmowa dost` is the start of the Polish text of the Windows
-/// error 5, cut before the first letter outside ASCII.
-const DENIED: [&str; 11] = [
+/// `odmowa dost` is the start of the Polish text of the Windows error 5, cut
+/// before the first letter outside ASCII; `reg`, `netsh`, `net` and `sc` print
+/// the text of the system language.
+const DENIED: [&str; 9] = [
     "permission denied",
     "operation not permitted",
     "must be root",
@@ -40,8 +39,6 @@ const DENIED: [&str; 11] = [
     "access is denied",
     "requires elevation",
     "not authorized",
-    "permissiondenied",
-    "windows system error 5,",
     "odmowa dost",
 ];
 
@@ -113,15 +110,6 @@ impl Call {
     pub(crate) fn with_native(mut self, op: NativeOp) -> Self {
         self.native = Some(op);
         self
-    }
-
-    /// Call of the PowerShell command `script`.
-    #[must_use]
-    pub fn powershell(script: &str) -> Self {
-        Self::new(
-            "powershell",
-            &["-NoProfile", "-NonInteractive", "-Command", script],
-        )
     }
 
     /// The same call with `text` on standard input.
@@ -247,7 +235,10 @@ impl<'a> Tool<'a> {
     /// Performs `op` through the native interface; `false` when the system
     /// has none and the program has to run.
     fn perform(&self, op: &NativeOp) -> Result<bool> {
-        if self.os != System::Linux {
+        let applies = self.os == System::Linux
+            || (self.os == System::Windows
+                && matches!(op, NativeOp::ClockSet(_) | NativeOp::PasswordSet { .. }));
+        if !applies {
             return Ok(false);
         }
         let done = native::settle(
@@ -391,11 +382,10 @@ fn tail_of(stderr: &str, stdout: &str) -> String {
 mod tests {
     use super::*;
 
-    /// Standard error of Windows PowerShell for a refused change, on a system
-    /// with the Polish display language.
-    const REFUSAL: &str = "New-NetFirewallRule : Odmowa dost\u{119}pu.\n\
-        + CategoryInfo : PermissionDenied: (MSFT_NetFirewallRule) [New-NetFirewallRule]\n\
-        + FullyQualifiedErrorId : Windows System Error 5,New-NetFirewallRule";
+    /// Standard error of `netsh` for a refused change, on a system with the
+    /// Polish display language.
+    const REFUSAL: &str = "B\u{141}\u{104}D: Odmowa dost\u{119}pu.\n\
+        Nie mo\u{17c}na doda\u{107} regu\u{142}y.";
 
     fn failed(stderr: &str) -> Error {
         let output = Output {
@@ -403,22 +393,25 @@ mod tests {
             stdout: String::new(),
             stderr: stderr.to_owned(),
         };
-        failure(&Call::powershell("New-NetFirewallRule"), &output)
+        failure(
+            &Call::new("netsh", &["advfirewall", "firewall", "add", "rule"]),
+            &output,
+        )
     }
 
     #[test]
     fn a_refusal_is_recognised_in_another_display_language() {
         assert_eq!(failed(REFUSAL).code(), ErrorCode::Privilege);
-        let category = "+ CategoryInfo : PermissionDenied: (rule) [New-NetFirewallRule]";
-        assert_eq!(failed(category).code(), ErrorCode::Privilege);
-        let identifier = "+ FullyQualifiedErrorId : Windows System Error 5,New-NetRoute";
-        assert_eq!(failed(identifier).code(), ErrorCode::Privilege);
+        let elevation = "The requested operation requires elevation (Run as administrator).";
+        assert_eq!(failed(elevation).code(), ErrorCode::Privilege);
+        let registry = "ERROR: Access is denied.";
+        assert_eq!(failed(registry).code(), ErrorCode::Privilege);
     }
 
     #[test]
-    fn another_system_error_is_not_a_refusal() {
-        let identifier = "+ FullyQualifiedErrorId : Windows System Error 50,New-NetRoute";
-        assert_eq!(failed(identifier).code(), ErrorCode::StageFailed);
+    fn another_failure_is_not_a_refusal() {
+        let missing = "The system cannot find the file specified.";
+        assert_eq!(failed(missing).code(), ErrorCode::StageFailed);
     }
 }
 
