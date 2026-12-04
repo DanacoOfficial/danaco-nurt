@@ -1,10 +1,10 @@
 ---
-title: Features
-description: "What Danaco Nurt can do, grouped by what it works on: files and text, version control, system administration, scheduling and the scripts of other shells."
+title: "Features"
+description: "Danaco Nurt features by area of application: files and text, Git, system administration, scheduling and scripts of other shells."
 section: product
 order: 2
 eyebrow: Product
-lead: What Danaco Nurt can do, grouped by the thing it works on, with the command groups that cover each area.
+lead: "The complete list of Danaco Nurt features by area of application, with the command groups for each area."
 updated: 2026-12-04
 related: [product/commands, product/journal-and-undo, product/language, product/ai-agents]
 keywords: [features, commands, files, git, processes, administration, scheduling, cmd, PowerShell, Node.js]
@@ -14,9 +14,9 @@ keywords: [features, commands, files, git, processes, administration, scheduling
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## The catalog in numbers
+## Commands in numbers
 
-Every capability of Danaco Nurt is a command of one catalog. The core commands are always available; the other commands belong to optional groups that are described on request. The [command catalog](/product/commands/) page shows how the catalog is built and checked.
+All Danaco Nurt features are available as commands. Core commands are always available, while the others belong to optional groups whose definitions are loaded on request. The [Command catalog](/product/commands/) page describes how the command definitions are structured and verified.
 
 <Stats>
   <Fact id="commands" />
@@ -24,13 +24,13 @@ Every capability of Danaco Nurt is a command of one catalog. The core commands a
   <Fact id="optionalGroups" />
 </Stats>
 
-The sections below follow the thing a command works on. Programs for each area are in the [cookbook](/docs/cookbook/), which has twelve categories of recipes.
+The following sections describe the commands by area of application. Ready-made programs for each area are in the [cookbook](/docs/cookbook/), in twelve categories.
 
-## What the commands work on
+## Commands by area
 
 ### Files and directories
 
-`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create` and `attributes` read and change files, directories, links and attributes. Paths can carry the provider prefixes `registry:`, `env:` and `archive:`; the file commands accept `registry:` paths on Windows. Every change goes through the journal, so it can be undone; `erase` removes files permanently to free disk space. The root of a file system, the home directory of every account, the system directories and a link to any of them are protected: `remove`, `erase`, `move`, `rename` and `copy` refuse them. Since 0.1.1, `create` also makes named pipes (`type: fifo`) and device nodes (`type: device`, with `privilege: elevated`) on Linux and macOS, and `undo` removes them.
+`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create` and `attributes` read and change files, directories, links and attributes. Paths can carry the provider prefixes `registry:`, `env:` and `archive:`; the file commands accept `registry:` paths on Windows. Every change is recorded in the journal and can be rolled back; `erase` removes files permanently to free disk space. The root of a file system, the home directory of every account, the system directories and a link to any of them are protected: `remove`, `erase`, `move`, `rename` and `copy` refuse them. Since 0.1.1, `create` also makes named pipes (`type: fifo`) and device nodes (`type: device`, with `privilege: elevated`) on Linux and macOS, and `undo` removes them.
 
 ### Text
 
@@ -40,19 +40,19 @@ The sections below follow the thing a command works on. Programs for each area a
 search /oldName\(/ "/srv/app/src" glob: "**/*.go" |> assert paths: 12 |> replace "newName("
 ```
 
-The program stops with `E_ASSERT` before any change unless the search found exactly 12 files, so the number of targets is part of the program.
+If the search does not find exactly 12 files, the program ends with `E_ASSERT` before making any change; the expected number of files is part of the program.
 
-### Records
+### Record processing
 
-`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`, `group`, `summarize`, `distinct`, `describe`, `split`, `parse` and `evaluate` work on the records produced by any source command.
+`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`, `group`, `summarize`, `distinct`, `describe`, `split`, `parse` and `evaluate` filter, sort, group and aggregate the records returned by any command.
 
 ```nurt
 find "/home/user/app" |> group by: extension |> summarize
 ```
 
-### Structured documents
+### Structured data
 
-`set`, `query` and `sql` work on documents by key path: JSON, JSONC, YAML, TOML, XML, INI, CSV, TSV, Java properties, environment files and property lists. `set` preserves the layout of the document, `query` takes a jq filter, and `sql` runs statements on an SQLite file. Since 0.1.1, `sql` accepts statements that change the database without `write: true`, journals the database file and its `-wal`, `-shm` and `-journal` files first, and keeps the call read-only with `write: false`. Ten `notebook.*` commands work on the cells of Jupyter notebooks. See the guides on [documents](/docs/guides/documents/) and [notebooks](/docs/guides/notebooks/).
+`set`, `query` and `sql` work on documents by key path: JSON, JSONC, YAML, TOML, XML, INI, CSV, TSV, Java properties, environment files and property lists. `set` preserves the formatting of the document, `query` takes a jq filter, and `sql` runs statements on an SQLite file. Since 0.1.1, `sql` accepts statements that change the database without `write: true`, journals the database file and its `-wal`, `-shm` and `-journal` files first, and keeps the call read-only with `write: false`. Ten `notebook.*` commands work on the cells of Jupyter notebooks. See the guides on [documents](/docs/guides/documents/) and [notebooks](/docs/guides/notebooks/).
 
 ```nurt
 set "/home/user/app/deploy.yaml" key: "#1:spec.replicas" value: 3
@@ -76,7 +76,7 @@ The [git group](/docs/groups/git/) has 23 commands that read and change reposito
 
 ### Network
 
-The [network group](/docs/groups/network/) has `http.request`, `http.download`, `http.serve`, `ws.connect`, `net.tcp`, `net.udp`, `network.ping`, `network.resolve` and `network.interfaces`. `http.serve` serves HTTP, HTTPS and WebSocket from a program, `ws.connect` is a WebSocket client, and `net.tcp` and `net.udp` exchange bytes over TCP and UDP without a shell. A download writes a file and can be undone; a request with `post`, `put`, `patch` or `delete` is listed as irreversible in the report.
+The [network group](/docs/groups/network/) has `http.request`, `http.download`, `http.serve`, `ws.connect`, `net.tcp`, `net.udp`, `network.ping`, `network.resolve` and `network.interfaces`. `http.serve` serves HTTP, HTTPS and WebSocket from a program, `ws.connect` is a WebSocket client, and `net.tcp` and `net.udp` exchange bytes over TCP and UDP without a shell. A downloaded file can be rolled back; a request with `post`, `put`, `patch` or `delete` is listed as irreversible in the report.
 
 ### Processes
 
@@ -84,9 +84,9 @@ The [network group](/docs/groups/network/) has `http.request`, `http.download`, 
 
 ### System administration
 
-The [administration group](/docs/groups/administration/) has 34 commands. Services (`services`, `start`, `restart`, `enable`, `disable`) and Windows CIM objects (`windows.cim`, with method calls through `invoke`) are joined, since 0.1.1, by accounts, groups, mounts, kernel parameters and modules, power, disks, the firewall, routes, DNS and the clock. The registry provider and `windows.cim` work on Windows. Each command that changes the system reads the state it changes, reports `unchanged` when nothing is to do, records the state before and after, and accepts `privilege` (`account`, `elevated` or `auto`) with the backends `sudo`, `doas` and `run0`. The [package group](/docs/groups/package/) lists, searches, installs, removes and upgrades packages through `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` or `scoop`. `host`, `disks`, `environment`, `accounts` and `logs` report the state of the computer, and `environment.set` and `environment.unset` change the persistent variables of the account and of the machine. The page [journal and undo](/product/journal-and-undo/) lists the changes that `undo` reverses; the other effects appear under `irreversible` in the [effect report](/product/effect-reports/).
+The [administration group](/docs/groups/administration/) has 34 commands. Services (`services`, `start`, `restart`, `enable`, `disable`) and Windows CIM objects (`windows.cim`, with method calls through `invoke`) are joined, since 0.1.1, by accounts, groups, mounts, kernel parameters and modules, power, disks, the firewall, routes, DNS and the clock. The registry provider and `windows.cim` work on Windows. Each command that changes the system reads the state it changes, reports `unchanged` when nothing is to do, records the state before and after, and accepts `privilege` (`account`, `elevated` or `auto`) with the backends `sudo`, `doas` and `run0`. The [package group](/docs/groups/package/) lists, searches, installs, removes and upgrades packages through `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` or `scoop`. `host`, `disks`, `environment`, `accounts` and `logs` report the state of the computer, and `environment.set` and `environment.unset` change the persistent variables of the account and of the machine. The page [journal and undo](/product/journal-and-undo/) lists the changes that `undo` reverses; the other effects appear under `irreversible` in the [change report](/product/effect-reports/).
 
-### Directory administration
+### Active Directory and LDAP
 
 The [directory group](/docs/commands/directory.find/) has 7 commands for Active Directory and other LDAP servers on Linux, macOS and Windows: `directory.find`, `directory.create`, `directory.modify`, `directory.remove`, `directory.member`, `directory.password` and `directory.account`. They replace the `Get-AD*`, `New-AD*`, `Set-AD*`, `Remove-AD*`, `Add-ADGroupMember`, `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`, `Disable-ADAccount`, `Unlock-ADAccount` and `Search-ADAccount` cmdlets of PowerShell. The connection is LDAP over TLS with a simple bind, or Kerberos (SSPI on Windows); a password is sent only over TLS. Creating an object, changing its attributes, name or container, and changing the members of a group or the state of an account are undone by `undo`; a removal and a password reset are named as irreversible in the preview.
 
@@ -102,7 +102,7 @@ The [iis group](/docs/commands/iis.list/) has 6 commands for Internet Informatio
 
 The [defender group](/docs/commands/defender.status/) manages Microsoft Defender through the WMI provider `root\Microsoft\Windows\Defender`, without the PowerShell module: `defender.status` reads the state, the settings, the threats and the detections, `defender.scan` runs a quick, full or custom scan, `defender.update` updates the signatures and `defender.exclusion` adds or removes an excluded path, extension or process, which `undo` reverses.
 
-### Remote execution
+### Remote command execution
 
 The [remote group](/docs/commands/remote.run/) has 2 commands: `remote.run` runs a program of the language on another host and returns its records, and `remote.exec` runs a command line of the host. The transport is the `ssh` program of the system, or WinRM over HTTPS with NTLM or Basic authentication; neither needs PowerShell. The remote engine journals its own changes, so a call is named as irreversible in the preview, and `dry` makes the remote engine only preview the program.
 
@@ -127,15 +127,15 @@ pwsh -File script.ps1 -Name x -Count 3
 nurt undo
 ```
 
-The file changes of the script are one entry of the journal, and `nurt undo` takes them back.
+The file changes made by the script form one journal entry, and `nurt undo` rolls them back.
 
-## Around the commands
+## Additional features
 
 | Capability | Where it is described |
 |---|---|
 | Checking a program without running it (`nurt check`, `preview: true`) | [The language](/product/language/) |
 | Conditions, loops, functions, `steps` and script parameters (since 0.1.1) | [The language](/product/language/) |
-| A report of the effects of every run | [Effect reports](/product/effect-reports/) |
+| A report of the effects of every run | [Change reports](/product/effect-reports/) |
 | Reviewing, undoing and redoing changes, of one operation, a task or a whole session | [Journal and undo](/product/journal-and-undo/) |
 | Programs kept under a name (`recipe`) and steps checked as one transaction (`verify`) | [The language](/product/language/) |
 | A session with a base directory, marks, net changes, a summary and the undo of the whole session (since 0.1.5) | [`session`](/docs/commands/session/), [Journal and undo](/product/journal-and-undo/) |
@@ -147,16 +147,16 @@ The file changes of the script are one entry of the journal, and `nurt undo` tak
 
 Release 0.1.7 runs on Linux, Windows and macOS. On macOS the journal is active for the paths of the data volume since 0.1.2, `max_memory` measures the resident memory, and a program whose process group has ended is suspended, resumed and stopped without an error. The [platforms](/product/platforms/) page lists the differences between the systems.
 
-## Where to go next
+## See also
 
 <CardGrid columns={3}>
   <Card title="Command catalog" icon="list-checks" href="/product/commands/">
-    The groups, the pages of the commands and the checks of the catalog.
+    Command groups, command documentation and definition checks.
   </Card>
   <Card title="Cookbook" icon="book-open" href="/docs/cookbook/">
     Programs for common tasks in twelve categories.
   </Card>
   <Card title="Journal and undo" icon="undo-2" href="/product/journal-and-undo/">
-    What is recorded, how it is undone and which effects are irreversible.
+    How changes are recorded and rolled back, and which operations are irreversible.
   </Card>
 </CardGrid>

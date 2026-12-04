@@ -20,7 +20,7 @@ interface Term {
 }
 
 const terms: readonly Term[] = [
-  { path: '/product/effect-reports/', forms: { en: ['effect reports', 'effect report', 'report of its effects'], pl: ['raport skutków', 'raportu skutków', 'raportem skutków', 'raporcie skutków', 'raporty skutków', 'raportów skutków'] } },
+  { path: '/product/effect-reports/', forms: { en: ['change reports', 'change report', 'report of its effects'], pl: ['raport zmian', 'raportu zmian', 'raportem zmian', 'raporcie zmian', 'raporty zmian', 'raportów zmian'] } },
   { path: '/product/journal-and-undo/', forms: { en: ['journal'], pl: ['dziennikiem', 'dziennika', 'dzienniku', 'dziennik'] } },
   { path: '/product/commands/', forms: { en: ['command catalog'], pl: ['katalogiem poleceń', 'katalogu poleceń', 'katalog poleceń'] } },
   { path: '/product/ai-agents/', forms: { en: ['Model Context Protocol'], pl: ['Model Context Protocol'] } },

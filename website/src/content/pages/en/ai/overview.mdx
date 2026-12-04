@@ -1,10 +1,10 @@
 ---
-title: For AI labs and agent engines
-description: "What AI labs and builders of agent engines gain from Danaco Nurt: one tool for the model, checked programs, reversible changes, structured reports, a benchmark."
+title: "Danaco Nurt for AI"
+description: "Danaco Nurt for AI labs and agent platforms: one tool, program validation, change rollback, change reports and a benchmark."
 section: ai
 order: 1
 eyebrow: AI
-lead: One tool with one published definition for the model, a report of every run that a program reads, and a journal that reverses every file change.
+lead: "One tool with a published definition, a structured report of every execution, and a journal from which every file change can be rolled back."
 updated: 2026-11-28
 related: [ai/model-labs, ai/agent-engines, ai/training-packages, ai/benchmark, product/ai-agents]
 keywords: [AI labs, agent engines, tool definition, MCP, training data, benchmark, journal, undo]
@@ -14,9 +14,9 @@ keywords: [AI labs, agent engines, tool definition, MCP, training data, benchmar
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## What installing Danaco Nurt gives
+## Benefits of deploying Danaco Nurt
 
-Danaco Nurt gives a model one tool in place of many shell tools. The program `nurt` runs a language in which a program is a pipeline of typed records, and the engine that runs it checks the program, performs the effect, records it and reports it. The section addresses the makers of AI models and the builders of agent engines and agent platforms. Each benefit below is a property of the product and links to the page that shows it.
+Danaco Nurt gives a model one tool in place of many shell tools. The program `nurt` runs a language in which a program is a pipeline of commands that pass records, and the engine that runs it checks the program, performs the effect, records it and reports it. The section addresses the makers of AI models and the builders of agent engines and agent platforms. Each benefit below is a property of the product and links to the page that shows it.
 
 <CardGrid columns={2}>
   <Card title="One tool, one definition" icon="terminal" href="/ai/agent-engines/">
@@ -25,7 +25,7 @@ Danaco Nurt gives a model one tool in place of many shell tools. The program `nu
   <Card title="Checked before any effect" icon="scan-search" href="/ai/model-labs/">
     Every program is parsed and bound against the command catalog before it acts. An error carries a stable code, a position in the program and a correction that the model applies.
   </Card>
-  <Card title="A structured effect report" icon="file-text" href="/product/effect-reports/">
+  <Card title="A structured change report" icon="file-text" href="/product/effect-reports/">
     Every run returns the report `nurt-report/1` in text, JSON, Markdown or compact form, with paging and a bounded size. A long result continues with the call `next`.
   </Card>
   <Card title="Mistakes are reversible" icon="undo-2" href="/product/journal-and-undo/">
@@ -45,7 +45,7 @@ Danaco Nurt gives a model one tool in place of many shell tools. The program `nu
   </Card>
 </CardGrid>
 
-## What the benefits rest on
+## Technical foundations
 
 The command catalog is the single source of the language. The engine binds every program to it, `nurt schema tool` renders the definition of the tool from it, and the training packages and the benchmark are built with the same executable. A model that is trained on the definition and the pairs therefore targets the catalog that the engine enforces, and the catalog carries a version that the host reads.
 
@@ -53,7 +53,7 @@ The effect of a program is known before it runs. `check` returns the strongest e
 
 The result of a run is data. The report carries a status (`ok`, `planned`, `partial`, `failed`), the targets, the changes, the irreversible effects and, after a failure, the error with its code and correction. The journal turns each file change into an entry that `undo` reverts, and the call parameter `session` assigns the entry to an agent. Several agents on one tree detect each other's changes through the `etag` of every read.
 
-## Install
+## Installation
 
 Linux and macOS:
 
@@ -69,7 +69,7 @@ irm https://nurt.danaco-group.pl/install.ps1 | iex
 
 Both installers verify the SHA-256 sum of the archive against `checksums.txt` before they place the executable. The command `nurt --version` prints the installed version, and `nurt schema tool --format anthropic` prints the first tool definition. The [platforms page](/product/platforms/) lists the archives, the packages and the container images, and the setup action for GitHub Actions is described on the [agent engines page](/ai/agent-engines/).
 
-## Where to go next
+## See also
 
 - [For model labs](/ai/model-labs/): the tool definition in eight formats and two languages, the error codes as a signal, the training packages and the held-out task set.
 - [For agent engines](/ai/agent-engines/): the integration interfaces, sessions, events, policy, privilege, multi-agent work and the integration examples.

@@ -1,10 +1,10 @@
 ---
 title: Contributing
-description: "How to contribute to Danaco Nurt: issues, the sign-off, commit messages, the code standard, the checks of a pull request and adding a command page."
+description: "Contributing to Danaco Nurt: issues, the Developer Certificate of Origin, commit messages, code standards and pull request requirements."
 section: project
 order: 4
 eyebrow: Project
-lead: Changes are proposed as pull requests and merged when they satisfy the rules of the repository.
+lead: "Changes are accepted as pull requests and merged once they meet the repository guidelines."
 updated: 2026-12-03
 related: [project/support, project/license, quality/engineering-standards, project/status]
 keywords: [contributing, pull request, DCO, conventional commits, code of conduct]
@@ -14,7 +14,7 @@ keywords: [contributing, pull request, DCO, conventional commits, code of conduc
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## The rules
+## Guidelines
 
 The rules of the repository are in [CONTRIBUTING.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CONTRIBUTING.md). The conventions are in `docs/conventions`:
 
@@ -28,7 +28,7 @@ The rules of the repository are in [CONTRIBUTING.md](https://github.com/DanacoOf
 
 All participants follow the Code of Conduct, which is the Contributor Covenant 2.1. Conduct that violates it is reported to `support@danaco-group.pl`.
 
-## Issues first
+## Opening an issue first
 
 - Search the existing issues before opening a new one.
 - For a defect, give the version, the operating system, a minimal program that reproduces the problem and the actual and expected results. The [bug report form](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/ISSUE_TEMPLATE/bug_report.yml) asks for the same items.
@@ -37,7 +37,7 @@ All participants follow the Code of Conduct, which is the Contributor Covenant 2
 
 The language of code, comments, documentation, commit messages, issues and pull requests is English, in a formal and technical register.
 
-## Sign-off and commit messages
+## Developer Certificate of Origin and commit messages
 
 Contributions are accepted under the Developer Certificate of Origin 1.1 and are licensed under the Apache License 2.0. Every commit carries a `Signed-off-by` trailer that matches the author; `git commit --signoff` adds it.
 
@@ -64,7 +64,7 @@ cargo build --release --locked
 cargo test --workspace --locked
 ```
 
-## What a pull request must satisfy
+## Pull request requirements
 
 A pull request is merged only when all of the following succeed; continuous integration runs them on Linux, macOS and Windows.
 
@@ -88,7 +88,7 @@ Further requirements from CONTRIBUTING.md and the pull request template:
 - one focused change per pull request, with tests and documentation, and user-visible changes recorded under `Unreleased` in `CHANGELOG.md`;
 - a maintainer reviews every pull request, and commits are merged as they are.
 
-## Adding a command
+## Adding a new command
 
 Every command of the catalog has exactly one page in `docs/commands/<command>.md`, and every page belongs to a command of the catalog. The conventions are in `docs/commands/README.md` and the template is `docs/commands/_template.md`.
 

@@ -1,10 +1,10 @@
 ---
 title: Łańcuch dostaw i wydania
-description: Polityka zależności egzekwowana przez cargo-deny, sposób budowy, sum kontrolnych i podpisywania archiwów wydań, ich weryfikacja oraz podpisywanie commitów.
+description: "Bezpieczeństwo łańcucha dostaw Danaco Nurt: polityka zależności cargo-deny, budowa i podpisywanie wydań, weryfikacja oraz podpisy commitów."
 section: quality
 order: 7
 eyebrow: Jakość
-lead: Co projekt przyjmuje jako zależność, jak powstaje i jest podpisywane wydanie oraz jak zweryfikować pobrane pliki.
+lead: "Zasady doboru zależności, proces budowy i podpisywania wydań oraz weryfikacja pobranych plików."
 updated: 2026-12-04
 related: [quality/security, quality/engineering-standards, architecture/dependencies, project/releases]
 keywords: [cargo-deny, licencje, podpis, sumy kontrolne, powtarzalne, wydanie, DCO, fuzz]
@@ -21,20 +21,20 @@ Polityką jest plik `deny.toml`, sprawdzany przez `cargo deny --locked check`. W
 | Sekcja | Reguła w `deny.toml` |
 |---|---|
 | `graph` | oceniany dla ośmiu celów: Linux, macOS i Windows na x86-64 i aarch64 (Linux w glibc i musl), ze wszystkimi cechami |
-| `advisories` | wycofane skrzynki (yanked) są zabronione; jedno zalecenie jest wpisane, RUSTSEC-2026-0543 (`chrono`, niepielęgnowana, bez zgłoszonej podatności), z uzasadnieniem zapisanym w pliku |
-| `licenses` | lista dozwolonych 13 licencji permisywnych (m.in. `Apache-2.0`, `MIT`, `BSD-3-Clause`, `ISC`, `Zlib`, `Unicode-3.0`), próg pewności 0,93, pięć wyjątków dla pojedynczych skrzynek |
-| `bans` | wymagania wersji z dzikimi kartami zabronione; kilka wersji jednej skrzynki ostrzega; nazwane skrzynki zabronione, każda z uzasadnieniem |
+| `advisories` | wycofane moduły (yanked) są zabronione; jedno zalecenie jest wpisane, RUSTSEC-2026-0543 (`chrono`, niepielęgnowana, bez zgłoszonej podatności), z uzasadnieniem zapisanym w pliku |
+| `licenses` | lista dozwolonych 13 licencji permisywnych (m.in. `Apache-2.0`, `MIT`, `BSD-3-Clause`, `ISC`, `Zlib`, `Unicode-3.0`), próg pewności 0,93, pięć wyjątków dla pojedynczych modułów |
+| `bans` | wymagania wersji z dzikimi kartami zabronione; kilka wersji jednej moduły ostrzega; nazwane moduły zabronione, każda z uzasadnieniem |
 | `sources` | nieznane rejestry i nieznane źródła git zabronione; dozwolony tylko indeks crates.io |
 
-Zabronione skrzynki to m.in. `openssl` i `openssl-sys` (TLS używa rustls), `git2` i `libgit2-sys` (obsługą Git jest `gix`), `curl-sys`, `serde_yaml` (niepielęgnowana), `sequoia-openpgp` (LGPL; podpisy OpenPGP wykonuje GnuPG uruchamiany jako program) oraz `unrar` (jego licencja zabrania tworzenia kompresora RAR). Kod przestrzeni roboczej jest na licencji Apache-2.0; skrzynka `nurt-pdf-extract` jest kopią `pdf-extract` 0.12.1 na licencji MIT.
+Zabronione moduły to m.in. `openssl` i `openssl-sys` (TLS używa rustls), `git2` i `libgit2-sys` (obsługą Git jest `gix`), `curl-sys`, `serde_yaml` (niepielęgnowana), `sequoia-openpgp` (LGPL; podpisy OpenPGP wykonuje GnuPG uruchamiany jako program) oraz `unrar` (jego licencja zabrania tworzenia kompresora RAR). Kod przestrzeni roboczej jest na licencji Apache-2.0; moduł `nurt-pdf-extract` jest kopią `pdf-extract` 0.12.1 na licencji MIT.
 
 W przepływie [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/ci.yml) zadanie `deny` uruchamia `bans licenses sources` i `advisories` jako osobne kroki, a przepływ ma codzienny przebieg zaplanowany (04:17 UTC) dla nowych zaleceń bezpieczeństwa i regresji łańcucha narzędzi. Kontrola wersji 0.1.7 zakończyła się bez ustaleń (4 grudnia 2026).
 
-## Pliki blokad i cele fuzzingu
+## Pliki blokad i testy fuzzingowe
 
 `Cargo.lock` jest zatwierdzony, a każde polecenie CI używa `--locked`. Cele fuzzingu mają własne manifesty, a pliki blokad `nurt-syntax` i `nurt-correct` są zatwierdzone:
 
-| Skrzynka | Cele fuzzingu |
+| Moduł | Cele fuzzingu |
 |---|---|
 | `nurt-syntax` | `parse`, `decode_json`, `decode_cbor` |
 | `nurt-correct` | `correct` |
@@ -42,7 +42,7 @@ W przepływie [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1
 
 Cele `nurt-syntax` obejmują parser tekstu programu oraz dekodery JSON i CBOR drzewa składniowego, a cel `nurt-correct` obejmuje etap korekty.
 
-## Jak powstaje wydanie
+## Proces budowy wydania
 
 Skrypt `tools/release/build-release.sh <wersja> <katalog-wyjściowy> [--sign <katalog-gnupg> <id-klucza>]` buduje i pakuje archiwa, zapisuje `checksums.txt` i, z `--sign`, odłączony podpis w formacie ASCII `checksums.txt.asc`, który weryfikuje przez `gpg --verify`. Klucz nigdy nie jest czytany z lokalizacji domyślnej: `--sign` wymaga jawnego katalogu GnuPG. Uruchomienie z `--sign` lub `--codesign` buduje pełny zestaw celów (Linux gnu i musl dla x86_64 i aarch64; Windows x86_64 i aarch64) i przed pierwszą budową kończy się listą wszystkich brakujących celów Rust i narzędzi wraz z poleceniem, które je instaluje; nigdy nie pomija celu. `packaging/release/pack.py` składa każde archiwum: wpisy są posortowane, należą do roota i niosą czas podany w `SOURCE_DATE_EPOCH` (czas commitu `HEAD`, gdy nie ustawiono), tak aby te same dane wejściowe dawały to samo archiwum.
 
@@ -67,7 +67,7 @@ sha256sum --check checksums.txt
 
 Kluczem publicznym jest `packaging/release/danaco-nurt.asc`. Znacznik każdego wydania jest podpisany tym samym kluczem (`git tag -v`). Plik `checksums.txt` zawiera sumy SHA-256 wszystkich plików wydania, a `checksums.txt.asc` jest jego podpisem. `nurt.exe` i pliki instalatora noszą podpis Authenticode. Od wersji 0.1.6 podpisującym jest `CN=Danaco Holding Group Sp. z o.o.` (`packaging/release/danaco-nurt-codesign.pem`, ważny do 2029-12-03), a certyfikat wystawił urząd certyfikacji spółki, `CN=Danaco Holding Group Root CA` (`packaging/release/danaco-root-ca.pem`, ważny do 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`). Skrypt wydania sprawdza każdy podpisany plik poleceniem `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem` i przerywa wydanie, gdy podpis, podpisujący albo łańcuch są błędne. W Windows zainstaluj urząd jako administrator (`copy danaco-root-ca.pem danaco-root-ca.cer`, następnie `certutil -addstore Root danaco-root-ca.cer`, albo import do „Zaufane główne urzędy certyfikacji”) i sprawdź plik poleceniem `Get-AuthenticodeSignature .\nurt.exe`; w Linuksie i macOS użyj powyższego polecenia `osslsigncode`. Wydania od 0.1.1 do 0.1.5 są podpisane certyfikatem samopodpisanym (`CN=Danaco Nurt`), zachowanym jako `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`.
 
-## Podpisane commity i podpis Signed-off-by
+## Podpisy commitów i Signed-off-by
 
 Każdy commit gałęzi `main` jest podpisany osobnym kluczem OpenPGP używanym tylko do commitów, poświadczonym kluczem wydań (`packaging/release/danaco-nurt-commit-signing.asc`, odcisk `62F8 7C0F 4898 35EF 1C94  EF96 0664 7EE7 17FB BC62`). Historię weryfikuje się przez `git log --show-signature` lub `git verify-commit`. Wkłady są przyjmowane na podstawie Developer Certificate of Origin 1.1; każdy commit ma wiersz `Signed-off-by` zgodny z autorem, a `tools/ci/check-commits.sh` sprawdza go w zadaniu `commits` przepływu higieny przy każdym pull requeście ([standardy inżynierskie](/pl/quality/engineering-standards/)). Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole ([konwencje commitów](/pl/docs/conventions/commits/)). Przeniesienie do publicznego repozytorium odtworzyło 145 commitów z podpisami i poprawionymi tematami (wersja 0.1.1, 27 listopada 2026).
 

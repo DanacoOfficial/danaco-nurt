@@ -14,7 +14,7 @@ export const pl: UiStrings = {
   seo: {
     homeTitle: 'Powłoka, w której każdą zmianę można cofnąć',
     commandTitle: 'Polecenie {name}',
-    commandDescription: 'Polecenie {name} w Danaco Nurt. {summary} Składnia, parametry, skutek, przykłady i błędy.',
+    commandDescription: 'Polecenie {name} w Danaco Nurt. {summary} Składnia, parametry, efekt, przykłady i błędy.',
     docsSupplement: 'Dział „{section}” dokumentacji Danaco Nurt.',
   },
   nav: {

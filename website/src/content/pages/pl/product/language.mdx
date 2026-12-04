@@ -1,10 +1,10 @@
 ---
 title: Język
-description: "Język Danaco Nurt: programy jako potoki typowanych rekordów, wartości, etapy, konstrukcje sterujące, poprawki, kody błędów i kontrole przed uruchomieniem."
+description: "Język Danaco Nurt: potoki poleceń, wartości i rekordy, konstrukcje sterujące, automatyczne poprawki, kody błędów i walidacja przed wykonaniem."
 section: product
 order: 4
 eyebrow: Produkt
-lead: Program to potok typowanych rekordów. Zanim cokolwiek się zmieni, jest analizowany, poprawiany i wiązany z katalogiem poleceń.
+lead: "Program to potok poleceń przetwarzających rekordy z nazwanymi polami. Przed wykonaniem Nurt analizuje program, koryguje drobne błędy zapisu i weryfikuje go z definicjami poleceń."
 updated: 2026-12-04
 related: [product/commands, product/effect-reports, product/journal-and-undo, architecture/engine]
 keywords: [język, potok, rekordy, etapy, konstrukcje sterujące, poprawki, kody błędów, check]
@@ -16,7 +16,7 @@ keywords: [język, potok, rekordy, etapy, konstrukcje sterujące, poprawki, kody
 
 ## Programy i potoki
 
-Program to ciąg instrukcji rozdzielonych końcami wierszy. Instrukcją jest potok albo wiązanie `let`. Potok to polecenie, po którym następują polecenia połączone operatorem `|>`; koniec wiersza przed `|>` kontynuuje potok. `let name = pipeline` zapisuje wynik, a `@name` go używa, więc wartość zachowuje typ od jednej instrukcji do następnej.
+Program to ciąg instrukcji rozdzielonych końcami wierszy. Instrukcją jest potok albo przypisanie `let`. Potok to polecenie, po którym następują polecenia połączone operatorem `|>`; koniec wiersza przed `|>` kontynuuje potok. `let name = pipeline` zapisuje wynik, a `@name` go używa, więc wartość zachowuje typ od jednej instrukcji do następnej.
 
 ```nurt
 let recent = find "/home/user/app/src" glob: "**/*.ts" |> filter modified > ago(1h)
@@ -39,7 +39,7 @@ Każdy etap przyjmuje rekordy i zwraca rekordy, pojedynczą wartość albo nic, 
 
 [Specyfikacja rekordów](/pl/docs/specification/records/) definiuje typy wartości i rodzaje rekordów, wśród nich `entry`, `line`, `match`, `process`, `commit` i `operation`. Rekord ma pola w stałej kolejności, a w JSON rozmiary są wyrażone w bajtach, czasy trwania w milisekundach. Ścieżka, która nie jest poprawnym Unicode, zachowuje swoje natywne bajty obok postaci wyświetlanej.
 
-Dokumenty adresuje się ścieżkami kluczy, które wiązanie przekształca przed uruchomieniem jakiegokolwiek polecenia; niepoprawny klucz jest zgłaszany jako `E_KEY_SYNTAX`:
+Dokumenty adresuje się ścieżkami kluczy, które weryfikacja przekształca przed uruchomieniem jakiegokolwiek polecenia; niepoprawny klucz jest zgłaszany jako `E_KEY_SYNTAX`:
 
 ```nurt
 read "/home/user/app/package.json" key: "scripts.test"
@@ -49,11 +49,11 @@ read "/home/user/app/users.json" key: "users[?age >= 18 and active].name"
 
 [Specyfikacja ścieżek kluczy](/pl/docs/specification/keypath/) definiuje składnię. Wyrażenia w `filter`, `sort`, `select`, `assert` i `evaluate` używają `== != < <= > >= ~ !~ in and or not + - * /`, gdzie `~` dopasowuje wyrażenie regularne.
 
-## Etapy i skutki
+## Polecenia odczytujące i modyfikujące
 
-Potok jest wykonywany w stałych krokach, a kroki od 0 do 4 nie mają skutku w świecie.
+Potok jest wykonywany w stałych krokach, a kroki od 0 do 4 nie wprowadzają żadnych zmian.
 
-| Krok | Nazwa | Skutek |
+| Krok | Nazwa | Efekt |
 |---|---|---|
 | 0, 1 | parse, bind | brak |
 | 2 | read | tylko odczyt |
@@ -61,10 +61,10 @@ Potok jest wykonywany w stałych krokach, a kroki od 0 do 4 nie mają skutku w �
 | 4 | plan | tylko odczyt; `preview` kończy się tutaj |
 | 5 | apply | zmiana, przez transakcję dziennika |
 | 5a | after | brak |
-| 6 | verify | niepowodzenie wycofuje skutek |
+| 6 | verify | niepowodzenie wycofuje zmiany |
 | 7 | report | brak |
 
-Potok ma jeden etap, który zmienia świat lub uruchamia program; drugi kończy się błędem `E_ONE_EFFECT`, którego pierwszym kandydatem są te same potoki wewnątrz `steps`. Po skutku mogą występować tylko `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort` i `group`. `verify` jest ostatnim etapem i wycofuje zmianę, gdy jego sprawdzenie się nie powiedzie:
+Potok ma jeden polecenie modyfikujące lub uruchamia program; drugi kończy się błędem `E_ONE_EFFECT`, którego pierwszym kandydatem są te same potoki wewnątrz `steps`. Po modyfikacji mogą występować tylko `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort` i `group`. `verify` jest ostatnim etapem i wycofuje zmianę, gdy jego sprawdzenie się nie powiedzie:
 
 ```nurt
 search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
@@ -85,16 +85,16 @@ steps {
 }
 ```
 
-Konstrukcja to jeden wpis dziennika i działa w trybie „wszystko albo nic”: gdy część się nie powiedzie, dotychczasowe zmiany są wycofywane, a części, których nie da się wycofać, takie jak uruchomienie programu, są wypisywane przed zmianą. `preview` oblicza wybraną gałąź, iteracje i każdy skutek bez zmiany, a typy, nazwy i liczba argumentów są sprawdzane przed jakimkolwiek skutkiem. Bez `limit` pętla kończy się przy `loop.max_iterations` (10 000) lub `loop.max_time` (10 minut). Parametr typu `bool` zapisany bez wartości ma wartość `true`, więc `remove "/tmp/x" preview` jest poprawne.
+Konstrukcja to jeden wpis dziennika i działa w trybie „wszystko albo nic”: gdy część się nie powiedzie, dotychczasowe zmiany są wycofywane, a części, których nie da się wycofać, takie jak uruchomienie programu, są wypisywane przed zmianą. `preview` oblicza wybraną gałąź, iteracje i każdy efekt bez zmiany, a typy, nazwy i liczba argumentów są sprawdzane przed wprowadzeniem jakichkolwiek zmian. Bez `limit` pętla kończy się przy `loop.max_iterations` (10 000) lub `loop.max_time` (10 minut). Parametr typu `bool` zapisany bez wartości ma wartość `true`, więc `remove "/tmp/x" preview` jest poprawne.
 
-## Poprawki
+## Automatyczne poprawki
 
-Danaco Nurt przyjmuje nawyki innych powłok i formy z drobnymi błędami. Poprawka zmienia formę programu, nigdy jego znaczenie, a zastosowane poprawki są wymienione w raporcie. Nazwy dotykającej zmiany dotyczą dwie reguły:
+Danaco Nurt rozpoznaje konstrukcje innych powłok i formy z drobnymi błędami. Poprawka zmienia formę programu, nigdy jego znaczenie, a zastosowane poprawki są wymienione w raporcie. Nazwy dotykającej zmiany dotyczą dwie reguły:
 
 - Błędnie zapisana nazwa polecenia, które tylko odczytuje, jest poprawiana i program się uruchamia.
 - Błędnie zapisana nazwa polecenia, które zmienia pliki lub uruchamia program, na przykład `remvoe`, otrzymuje odpowiedź `E_AMBIGUOUS` w kroku 1. Nic się nie uruchamia, a `candidates` zawiera uszeregowane programy, z których pierwszy jest gotowy do ponownego wysłania.
 
-`undo op: 18` jest poprawiane na `undo id: 18` (reguła L06). Nawyki basha i PowerShella oraz ich formy zawierają ściągawki dla użytkowników [basha](/pl/docs/cheatsheets/nurt-for-bash-users/) i [PowerShella](/pl/docs/cheatsheets/nurt-for-powershell-users/).
+`undo op: 18` jest poprawiane na `undo id: 18` (reguła L06). Konstrukcje bash i PowerShell oraz ich odpowiedniki zawierają ściągawki dla użytkowników [basha](/pl/docs/cheatsheets/nurt-for-bash-users/) i [PowerShella](/pl/docs/cheatsheets/nurt-for-powershell-users/).
 
 ## Kody błędów
 
@@ -107,11 +107,11 @@ Błąd ma stabilny kod z przedrostkiem `E_`, komunikat po angielsku oraz, gdy s�
 | `E_TYPE` | 1, 2 | wartość lub strumień rekordów ma typ, którego to miejsce nie przyjmuje |
 | `E_ASSERT` | 3, 4, 5a | asercja nie jest spełniona |
 
-Błąd etapów parse i bind opisuje pomyłkę w programie i sposób jej poprawienia, a świat pozostaje taki, jaki był. [Specyfikacja błędów](/pl/docs/specification/errors/) wymienia każdy kod.
+Błąd etapów parse i bind opisuje pomyłkę w programie i sposób jej poprawienia, a system pozostaje w niezmienionym stanie. [Specyfikacja błędów](/pl/docs/specification/errors/) wymienia każdy kod.
 
-## Sprawdzanie przed uruchomieniem
+## Walidacja przed wykonaniem
 
-`nurt check` analizuje, poprawia i wiąże program, wypisuje jego postać kanoniczną i skutek, niczego przy tym nie zmieniając. `preview: true` przeprowadza program zmieniający przez kroki od 0 do 4 i zgłasza cele. `assert` wyraża oczekiwaną liczbę celów wewnątrz programu.
+`nurt check` analizuje, poprawia i wiąże program, wypisuje jego postać kanoniczną i efekt, niczego przy tym nie zmieniając. `preview: true` przeprowadza program zmieniający przez kroki od 0 do 4 i zgłasza cele. `assert` wyraża oczekiwaną liczbę celów wewnątrz programu.
 
 ```sh
 nurt check -e 'remove "/home/user/app/build"'
@@ -121,6 +121,6 @@ nurt check -e 'remove "/home/user/app/build"'
   Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmiana między wersjami 0.x jest zapisana w dzienniku zmian.
 </Callout>
 
-## Dokąd dalej
+## Zobacz także
 
-[Katalog poleceń](/pl/product/commands/) definiuje nazwy, parametry i typy, które sprawdza wiązanie. [Raport skutków](/pl/product/effect-reports/) opisuje wynik, a przewodnik po [edycji tekstu](/pl/docs/guides/text-editing/) pokazuje polecenia edycji w potokach.
+[Katalog poleceń](/pl/product/commands/) definiuje nazwy, parametry i typy, które sprawdza weryfikacja programu. [Raport zmian](/pl/product/effect-reports/) opisuje wynik, a przewodnik po [edycji tekstu](/pl/docs/guides/text-editing/) pokazuje polecenia edycji w potokach.

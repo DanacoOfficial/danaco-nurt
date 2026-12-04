@@ -1,10 +1,10 @@
 ---
 title: Dependencies and licences
-description: "The dependency policy of Danaco Nurt enforced by cargo-deny: the allowed licences, the categories of dependencies and what the executable bundles and links."
+description: "The Danaco Nurt dependency policy verified by cargo-deny: permitted licences, dependency categories and the contents of the executable."
 section: architecture
 order: 6
 eyebrow: Architecture
-lead: Dependencies come from crates.io only, under permissive licences, and the policy file records a reason for every exception.
+lead: "Dependencies come exclusively from crates.io under permissive licences; every exception is justified in the policy file."
 updated: 2026-12-04
 related: [architecture/crates, architecture/overview, quality/supply-chain, project/license]
 keywords: [dependencies, licences, cargo-deny, gix, sqlite, tree-sitter, musl, glibc]
@@ -14,7 +14,7 @@ keywords: [dependencies, licences, cargo-deny, gix, sqlite, tree-sitter, musl, g
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## The policy
+## Dependency policy
 
 The product is licensed under Apache-2.0, and the `NOTICE` file accompanies every distribution. All dependencies are declared in `[workspace.dependencies]` of the root `Cargo.toml` and are checked by the policy file `deny.toml` with `cargo deny --locked check`, described in `docs/conventions/licensing.md`. The check evaluates the dependency graph for eight targets (x86-64 and aarch64 for Linux glibc, Linux musl, macOS and Windows MSVC) with all features enabled. Its rules:
 
@@ -52,7 +52,7 @@ Release 0.1.7 locks 1006 packages in `Cargo.lock`, including the workspace crate
 | Node.js addon | `napi` 3.16.2 | crate `nurt-node` |
 | JavaScript engine | `rquickjs` 0.15.0 with QuickJS-ng | crate `nurt-js`; the engine of `node`, compiled from source with a C compiler |
 
-## What is in the executable
+## Contents of the executable
 
 The file system, text, archive, document, code, version control, network and system operations are implemented in the program and do not invoke external tools. Programs are started where a command is defined to start them: a program the user runs through `run`, GnuPG for OpenPGP signatures, the elevation backends `sudo`, `doas` and `run0`, and the package managers of the commands `package.install`, `package.remove` and `package.upgrade`. SQLite and the tree-sitter grammars are built from the bundled source, which is why building from source needs a C compiler.
 
@@ -63,7 +63,7 @@ The file system, text, archive, document, code, version control, network and sys
 | Windows, MSVC | the Microsoft Visual C++ runtime is linked statically (`crt-static`) |
 | macOS | liblzma is linked statically |
 
-## Changes of dependencies in 0.1.1
+## Dependency changes in 0.1.1
 
 Release 0.1.1 (27 November 2026) changed the dependencies and the linking as follows.
 

@@ -1,10 +1,10 @@
 ---
 title: License
-description: "Danaco Nurt is licensed under the Apache License 2.0. The NOTICE file, third-party licenses, the rules for the names and marks, and the site font licenses."
+description: "Danaco Nurt is licensed under the Apache License 2.0. The NOTICE file, third-party licences, trademarks and font licences."
 section: project
 order: 5
 eyebrow: Project
-lead: The code is open source under Apache-2.0. The names and the marks belong to Danaco Holding Group Sp. z o.o.
+lead: "The source code is licensed under Apache-2.0. The names and marks are the property of Danaco Holding Group Sp. z o.o."
 updated: 2026-12-03
 related: [design/identity, project/contributing, quality/supply-chain, architecture/dependencies]
 keywords: [apache-2.0, notice, third-party, trademark, fonts, icons]
@@ -14,7 +14,7 @@ keywords: [apache-2.0, notice, third-party, trademark, fonts, icons]
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## The license of the code
+## Source code licence
 
 <Stats>
   <Fact id="license" />
@@ -37,7 +37,7 @@ The specification and the data sets are licensed under CC BY 4.0; the [compatibi
 | liblzma of XZ Utils 5.8.4, linked statically on Linux and macOS | crate `liblzma-sys` | public domain; 0BSD from release 5.6 |
 | Microsoft Visual C++ runtime, linked statically on Windows | MSVC toolchain | Microsoft Software License Terms for Visual Studio redistributable files |
 
-## Third-party dependencies
+## Third-party components
 
 All dependencies are declared in `[workspace.dependencies]`, are taken from crates.io and are checked by `cargo deny --locked check` against the policy in [deny.toml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/deny.toml). The policy:
 
@@ -47,7 +47,7 @@ All dependencies are declared in `[workspace.dependencies]`, are taken from crat
 
 The [dependencies](/architecture/dependencies/) page and [supply chain](/quality/supply-chain/) describe the same policy from the side of the build.
 
-## Names and marks
+## Trademarks
 
 The names "Danaco", "Danaco Nurt" and "Danaco Holding Group" are names of Danaco Holding Group Sp. z o.o. Section 6 of the Apache License permits their use for the customary description of the origin of the product and for the reproduction of the `NOTICE` file. The naming conventions add:
 
@@ -57,6 +57,6 @@ The names "Danaco", "Danaco Nurt" and "Danaco Holding Group" are names of Danaco
 
 The name "Danaco Nurt Compatible" and the mark of the program belong to an implementation or an integration that passes the mandatory tests of `nurt-conformance`. The visual identity is described on the [identity](/design/identity/) page and in the [design](/design/) section. The rules are in the [naming conventions](/docs/conventions/naming/) and the [compatibility](/docs/guide/compatibility/) page.
 
-## Fonts and icons of this site
+## Website fonts and icons
 
 The website uses the typeface Geist and Geist Mono under the SIL Open Font License 1.1, and the icons of the Lucide set under the ISC license. The site serves both itself.

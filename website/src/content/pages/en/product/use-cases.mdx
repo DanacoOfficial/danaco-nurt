@@ -1,10 +1,10 @@
 ---
 title: Use cases
-description: Seven concrete tasks with real programs from the cookbook and the guides, and what the effect report and the journal give you for each of them.
+description: "Seven Danaco Nurt use cases with ready-made programs: file editing, refactoring, Git, administration, documents and scheduling."
 section: product
 order: 8
 eyebrow: Product
-lead: Editing, refactoring, Git, administration, documents, scheduled work and searching, each with a program that is checked against the command catalog.
+lead: "Editing many files, refactoring, Git, administration, documents, scheduled tasks and search: each scenario with a ready-made, verified program."
 updated: 2026-11-28
 related: [product/commands, product/journal-and-undo, product/effect-reports, product/migration]
 keywords: [cookbook, guides, refactoring, git, administration, schedules, search]
@@ -83,7 +83,7 @@ set "/srv/app/package.json" key: "scripts.test" value: "vitest"
 
 A write that introduces a new syntax error into a known format is rolled back unless `validate` says otherwise. A change to a file that was modified after it was read fails with `E_STALE`, so the report names the conflict instead of overwriting the other change. Since 0.1.1 `sql` also journals a change to an SQLite file, together with its `-wal`, `-shm` and `-journal` files, so `undo` restores the database.
 
-## Scheduled work
+## Scheduled tasks
 
 `schedule.create` takes a label, an action that is a pipeline, and a time given as `cron`, `every` or `at` ([guide: scheduling](/docs/guides/scheduling/)):
 
@@ -93,7 +93,7 @@ schedule.create "sync" every: 1h action: (run ["sync"] cwd: "/srv") on_missed: r
 
 Schedules run while `nurt service` is running, and `schedule.list` reports whether each schedule is active. `schedule.history` lists past runs with the journal operation of the changes they made, and a change made by a scheduled run is undone like any other change.
 
-## Searching a large tree
+## Searching large directory trees
 
 A result is limited by `limit`, 50 records by default, and the answer carries a cursor for the next page. A shortened response ends with `more: next`, and the program `next` returns the next part without running the search again. `count` and `summarize` answer a question about a large set without returning the set ([guide: large results](/docs/guides/large-results/)):
 
@@ -110,6 +110,6 @@ These programs only read. Reading a further page never runs a changing program a
     How an operation is recorded, reviewed and reverted.
   </Card>
   <Card title="Coming from bash and PowerShell" icon="terminal" href="/product/migration/">
-    The habits of both shells and their forms in Nurt.
+    The constructs of both shells and their Nurt equivalents.
   </Card>
 </CardGrid>
