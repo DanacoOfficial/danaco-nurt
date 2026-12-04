@@ -78,7 +78,11 @@ their own version numbers, described in the specification.
   (shims `.cmd` and `.ps1` on Windows), lifecycle scripts run with the
   variables of npm and with `node` on `PATH` when no Node.js is installed;
   `.npmrc`, scoped registries and tokens are read. Git dependencies,
-  workspaces, `publish` and `node-gyp` are not supported.
+  workspaces, `publish` and `node-gyp` are not supported. `install`, `ci`,
+  `uninstall`, `update` and `prune` of a project run as one program `run` of
+  Nurt with the project folder watched, so their changes are one operation of
+  the journal and one `nurt undo` reverses the whole command, unless
+  `NURT_NPM_JOURNAL=off`.
 - `List[T].ConvertAll` of the PowerShell interpreter returns a list of the
   converted items.
 - The group `defender` manages Microsoft Defender through the provider
