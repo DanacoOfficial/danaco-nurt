@@ -1,0 +1,1 @@
+@set VSCMD_TEST=%1

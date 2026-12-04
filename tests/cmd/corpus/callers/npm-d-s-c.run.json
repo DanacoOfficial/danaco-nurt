@@ -1,0 +1,4 @@
+{
+  "command_line": "/d /s /c \"\"{SCRIPT}\" first && echo after\"",
+  "platform": "any"
+}

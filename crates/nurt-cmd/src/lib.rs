@@ -70,6 +70,16 @@ pub fn run_with_changes(
     front::run(&invocation, changes)
 }
 
+/// Runs the interpreter for the command line `command_line`, the text that
+/// follows `cmd.exe` (`/d /s /c "..."`), with the given environment and
+/// handles, as the program does when it is started with that line. Returns
+/// the exit code. Hosts and tests use it to run a call of another program
+/// without a process.
+#[must_use]
+pub fn run_command_line(command_line: &str, environment: env::Environment, io: interp::Io) -> i32 {
+    front::run_line(command_line, "cmd.exe", environment, io, None)
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
