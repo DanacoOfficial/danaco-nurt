@@ -79,6 +79,7 @@ declare_bindings! {
     fs,
     fs_dir,
     fs_event_wrap,
+    http_parser,
     icu,
     inspector,
     messaging,
