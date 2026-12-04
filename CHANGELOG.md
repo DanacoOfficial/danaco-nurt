@@ -22,6 +22,15 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The `node` personality has the internal bindings `buffer`,
+  `string_decoder`, `url`, `url_pattern`, `encoding_binding` and `os` that
+  the bootstrap of Node.js loads: the encodings, search, comparison, fill
+  and copy of `Buffer`, `atob` and `btoa`, streaming decoding of
+  `StringDecoder`, WHATWG URL parsing with the component offsets of Ada,
+  URL setters, `url.format`, `domainToASCII`, `pathToFileURL`, UTF-8 of
+  `TextEncoder` and `TextDecoder`, and the system information of the module
+  `os`. `URLPattern` throws `ERR_METHOD_NOT_IMPLEMENTED`;
+  `os.networkInterfaces()` is empty on Windows.
 - The `npm` and `npx` personalities install and run packages of the npm
   registry without Node.js: `install` (with `-D`, `-O`, `-E`, `--no-save`,
   `-g`), `ci`, `uninstall`, `update`, `run`, `test`, `start`, `exec` and
