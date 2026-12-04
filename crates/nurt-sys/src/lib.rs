@@ -6,7 +6,7 @@
 // Responsibility:   System inspection and administration for Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! System inspection and administration for Danaco Nurt.
@@ -25,6 +25,7 @@ pub mod admin;
 pub mod cim;
 mod common;
 pub mod console;
+pub mod defender;
 pub mod disks;
 pub mod environment;
 pub mod error_mode;
@@ -97,6 +98,7 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
         .chain(services::stages())
         .chain(admin::stages())
         .chain([Arc::new(cim::WindowsCim::new()) as Arc<dyn StageImpl>])
+        .chain(defender::stages())
         .chain(hyperv::stages())
         .chain(iis::stages())
         .chain(package::stages(&packages))
