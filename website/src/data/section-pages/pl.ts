@@ -100,7 +100,7 @@ export const sectionPagesPl: SectionPagesContent = {
           icon: 'cpu',
           title: 'Dla laboratoriów modeli',
           text: 'Zasoby dla zespołów trenujących i oceniających modele.',
-          points: ['Definicja narzędzia w ośmiu formatach, w języku angielskim i polskim.', 'Niezmienne kody błędów z lokalizacją i proponowaną poprawką.', 'Pięć pakietów treningowych zweryfikowanych przez Nurt oraz niepublikowany zbiór zadań kontrolnych.', 'Wersjonowane interfejsy, zgodne między wydaniami.'],
+          points: ['Definicja narzędzia w ośmiu formatach, w języku angielskim i polskim.', 'Niezmienne kody błędów z lokalizacją i proponowaną poprawką.', 'Pięć pakietów treningowych zweryfikowanych przez Nurt oraz zbiór kontrolny zadań.', 'Wersjonowane interfejsy, zgodne między wydaniami.'],
           action: 'Dla laboratoriów modeli',
           path: '/ai/model-labs/',
         },
@@ -153,7 +153,7 @@ export const sectionPagesPl: SectionPagesContent = {
         {
           icon: 'gauge',
           title: 'Benchmark zadań',
-          points: ['nurt-bench porównuje skuteczność agentów AI korzystających z Danaco Nurt, bash i PowerShell 7.', '720 zadań w 12 dziedzinach: 648 publicznych i 72 niepublikowane.', 'Wynik każdego zadania jest weryfikowany automatycznie.', 'Protokół i polecenia do przeprowadzenia oceny na własnych modelach.'],
+          points: ['nurt-bench porównuje skuteczność agentów AI korzystających z Danaco Nurt, bash i PowerShell 7.', '720 zadań w 12 dziedzinach: 648 publicznych i 72 w zbiorze kontrolnym.', 'Wynik każdego zadania jest weryfikowany automatycznie.', 'Protokół i polecenia do przeprowadzenia oceny na własnych modelach.'],
           action: 'Benchmark',
           path: '/ai/benchmark/',
         },
@@ -231,7 +231,7 @@ export const sectionPagesPl: SectionPagesContent = {
       eyebrow: 'Struktura kodu',
       title: 'Warstwy architektury i moduły',
       lead: 'Danaco Nurt jest zorganizowany jako workspace Cargo. Dozwolone zależności między modułami (crates) określa plik tables/crate-graph.toml, a test automatyczny odrzuca każdą zależność, której ten plik nie dopuszcza.',
-      action: 'Każda skrzynka z jej opisem',
+      action: 'Każdy moduł z jej opisem',
       table: {
         columns: ['Warstwa', 'Odpowiedzialność', 'Moduły'],
         rows: [

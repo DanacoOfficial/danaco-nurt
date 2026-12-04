@@ -1,10 +1,10 @@
 ---
 title: Performance
-description: "Measured performance of Danaco Nurt, the limits enforced by tests and the limits of a run, the scale tests and the task benchmark with bash and PowerShell 7."
+description: "Danaco Nurt performance: measured results, execution limits and limits verified by tests, scale tests and a benchmark against bash and PowerShell 7."
 section: quality
 order: 4
 eyebrow: Quality
-lead: Search, replace and journal cost, the limits of a run, the limits that the tests enforce, the scale tests and the benchmark of tasks.
+lead: "Search and replace performance, the cost of the change journal, execution limits, scale tests and the task benchmark."
 updated: 2026-12-04
 toc: true
 related: [quality/overview, quality/testing, product/journal-and-undo, product/ai-agents]
@@ -29,7 +29,7 @@ Operations on many small files, for example a `replace` over thousands of files 
 
 The full-scale undo test `undo_mass_full_scale_within_six_times_the_operation` in `crates/nurt-journal/src/undo.rs` allows up to six times the duration of the operation. The scenario T12 of `tools/release/scenarios.sh` runs `replace` and `undo` over 3,000 files and requires each to end within 60 seconds.
 
-## Limits of a run
+## Execution limits
 
 Two settings bound the output of a program. Both are documented in `spec/configuration.md`.
 
@@ -40,7 +40,7 @@ Two settings bound the output of a program. Both are documented in `spec/configu
 
 `run.spool_max` keeps the disk free from a program that writes without end; `unlimited` keeps everything and can be set at any level, including one run. With `max_bytes` the response of `run` is short by default: after exit code 0 the last 5 lines and a `digest` are returned, and after a failure the diagnostics of `cargo`, `rustc` and `pytest` are extracted with file and line.
 
-## Limits enforced by tests
+## Limits verified by tests
 
 Tests carry time and cost limits that the product has to keep.
 
@@ -60,7 +60,7 @@ The test binaries named `perf` run alone, with all threads of the machine reserv
 
 The test `remove_tree_1e6_is_undone_and_redone` removes a tree of one million files, then undoes and redoes the removal.
 
-## The benchmark of tasks
+## Task benchmark
 
 `nurt-bench` (the directory `bench/` and the crate `crates/nurt-bench`) asks whether Danaco Nurt, used as the tool of an AI agent, completes more tasks with less harm and at lower cost than bash and PowerShell 7. The same agent loop runs the same tasks with several models, and only the tool differs.
 

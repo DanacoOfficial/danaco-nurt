@@ -1,10 +1,10 @@
 ---
-title: The crates
-description: "Every crate of the Danaco Nurt workspace in one table, grouped by build layer, with its description and a mark on the vendored third-party crates."
+title: "Modules"
+description: "Every Danaco Nurt module (crate) by architecture layer, with its responsibility and a list of the vendored third-party libraries."
 section: architecture
 order: 3
 eyebrow: Architecture
-lead: The workspace is split into crates by layer and by area, and the allowed dependencies between them are data checked by a test.
+lead: "The code is divided into modules by architecture layer, and the permitted dependencies between them are defined in a data file and verified by a test."
 updated: 2026-12-04
 related: [architecture/overview, architecture/engine, architecture/dependencies]
 keywords: [crates, workspace, layers, vendored, jaq-json, pdf-extract]
@@ -14,7 +14,7 @@ keywords: [crates, workspace, layers, vendored, jaq-json, pdf-extract]
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## The workspace
+## The Cargo workspace
 
 <Stats>
   <Fact id="crates" />
@@ -30,7 +30,7 @@ The layers have these roles. The contract layer, `nurt-contracts`, holds the typ
 
 Each crate exposes what its `lib.rs` re-exports, and its internal modules are private. The exception is `nurt-contracts`, whose public modules are the namespaces of the contracts: `nurt_contracts::config`, `nurt_contracts::journal`, `nurt_contracts::stage`, `nurt_contracts::services` and `nurt_contracts::fs`. A capability that two areas share is a trait in `nurt-contracts`, implemented in its own area and passed in by the host layer.
 
-## Contract, foundation and base
+## Contracts and base modules
 
 | Crate | What it does |
 |---|---|
@@ -49,7 +49,7 @@ Each crate exposes what its `lib.rs` re-exports, and its internal modules are pr
 | `nurt-journal` | Operation journal: recording, recovery, undo, redo and retention. |
 | `nurt-space` | Free space measurement, admission and reclamation for the journal. |
 | `nurt-crashfs` | Crash and fault injection harness of the journal. |
-| `nurt-report` | Effect report model and renderers. |
+| `nurt-report` | Change report model and renderers. |
 | `nurt-plan` | Execution planning of bound programs. |
 | `nurt-correct` | Deterministic notation correction of programs. |
 | `nurt-text` | Text encodings, line endings, search, differences, patches and hashes. |
@@ -124,13 +124,13 @@ Each crate exposes what its `lib.rs` re-exports, and its internal modules are pr
 | `nurt-docgen` | Generator of the documentation site, manual pages, cookbook checks and cheat sheets. |
 | `nurt-js-test262` | Runner of the ECMAScript conformance suite test262 on the JavaScript engine. |
 
-## Vendored third-party crates
+## Vendored third-party libraries
 
 Two crates of the workspace contain the source of a third-party project. Both are licensed MIT and both are named in `NOTICE`.
 
 - **`jaq-json`** is a copy of jaq-json 2.0.3 from crates.io (author Michael Färber). The only change to the upstream source is a limit on the length of a repeated string (`"x" * n`), implemented in `src/limit.rs`. The multiplication is implemented in the value type of the crate, which is why the workspace keeps the copy. `deny.toml` checks the license of the crate like that of any other dependency.
 - **`nurt-pdf-extract`** contains the source of pdf-extract 0.12.1 by Jeff Muizelaar, changed to use lopdf 0.47 instead of lopdf 0.42, as `NOTICE` records. Release 0.1.1 took this step so that the build does not need the unmaintained `ttf-parser` crate (RUSTSEC-2026-0192). The library name is `pdf_extract`.
 
-## Next
+## See also
 
 The [engine](/architecture/engine/) page shows how these crates cooperate in one run. [Dependencies and licences](/architecture/dependencies/) covers what the crates pull in from outside.

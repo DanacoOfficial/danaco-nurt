@@ -93,7 +93,7 @@ export const facts: Record<FactId, Fact> = {
   crates: {
     value: String(crateDirectories),
     kind: 'counted',
-    label: { en: 'crates in the workspace', pl: 'skrzynek w przestrzeni roboczej' },
+    label: { en: 'crates in the workspace', pl: 'modułów w workspace Cargo' },
     source: { en: 'directories of crates/', pl: 'katalogi w crates/' },
     href: '/architecture/crates/',
   },

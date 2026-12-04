@@ -1,10 +1,10 @@
 ---
 title: The command catalog
-description: "The command catalog of Danaco Nurt: the core commands and optional groups, how a command page is built, and how names, parameters and types are checked."
+description: "The Danaco Nurt command catalog: core commands and optional groups, the structure of command documentation and validation of names, parameters and types."
 section: product
 order: 5
 eyebrow: Product
-lead: One catalog defines every command, and the binder, the help, the model description, the reference pages and the conformance suite all read it.
+lead: "A single catalog defines every command. Program validation, help, the tool definition for AI models, the documentation and the conformance tests all use it."
 updated: 2026-12-04
 related: [product/features, product/language, architecture/engine, quality/conformance]
 keywords: [catalog, commands, groups, signatures, types, validation]
@@ -14,7 +14,7 @@ keywords: [catalog, commands, groups, signatures, types, validation]
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## What the catalog is
+## Catalog definition
 
 The command catalog is the single source of command signatures. The binder, the built-in help, the model description, the reference documentation, the tool definitions and the conformance suite all read it, as the [catalog specification](/docs/specification/catalog/) defines. It consists of TOML files in the format `nurt-catalog/1`: `core.toml` for the core commands, one file for each optional group, and an index (`_index.toml`) that lists the files and the expected number of commands.
 
@@ -69,7 +69,7 @@ The 37 core commands are always described to a model. They cover files (`list`, 
 
 The group pages describe scope, records, platform differences and reversibility; the other groups are described on the pages of their commands. The administration group holds 34 commands since 0.1.1; the groups directory, defender, iis, hyperv and remote were added in 0.1.7.
 
-## How a command page is built
+## Structure of a command page
 
 Every command of the catalog has one page, and every page belongs to a command. A page has a fixed order of sections, set out in the [conventions of the command documentation](/docs/commands/):
 
@@ -85,7 +85,7 @@ Every command of the catalog has one page, and every page belongs to a command. 
 
 The first three examples are the ones that `help <command>` shows.
 
-## How the build checks the pages
+## Documentation verification
 
 The documentation build verifies that:
 
@@ -98,7 +98,7 @@ The documentation build verifies that:
 
 The test suite checks every file of `catalog/`: names are valid and unique, every type expression parses, a required parameter has no default, and the index lists every file with the right number of commands, summing to its `total`.
 
-## How names, parameters and types are validated
+## Validation of names, parameters and types
 
 Binding runs before any effect. A program that cannot be valid is refused with a code that names the problem, and the error lists the nearest names or the accepted types, so the correction is part of the answer.
 
@@ -116,12 +116,12 @@ Types are written as expressions such as `path | list<path>`, `enum(report|force
   Within `nurt-catalog/1` the catalog grows by new commands, optional parameters, enumeration values and keys. Removing or renaming a command or changing a type incompatibly is a change of the major version. A change between 0.x versions is recorded in the changelog.
 </Callout>
 
-## Every command
+## All commands
 
 The index below lists every command with its summary. Each name leads to the page of the command, with its synopsis, parameters, effects, errors and examples.
 
 <CommandCatalog level={3} />
 
-## Where to go next
+## See also
 
 The [features](/product/features/) page groups the commands by what they work on, and [the language](/product/language/) page explains how a program is checked. The [cookbook](/docs/cookbook/) and the [command pages](/docs/commands/) hold the programs.

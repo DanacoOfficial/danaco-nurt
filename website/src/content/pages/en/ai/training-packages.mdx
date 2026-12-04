@@ -1,10 +1,10 @@
 ---
 title: Training packages
-description: "Five ready packages for training and evaluating models on Danaco Nurt: pairs, chat and tool-call conversations, tool definitions and a documentation corpus."
+description: "Five packages for training and evaluating models on Danaco Nurt: task and program pairs, conversations, tool calls, definitions and documentation."
 section: ai
 order: 4
 eyebrow: AI
-lead: 1,457 pairs "input → Danaco Nurt program" checked by the engine, in three record formats, with the tool definitions and the documentation corpus.
+lead: "1,457 task and program pairs verified by Danaco Nurt, in three record formats, with the tool definitions and a documentation corpus."
 updated: 2026-11-28
 related: [ai/overview, ai/model-labs, ai/benchmark, product/ai-agents]
 keywords: [training packages, pairs, chat, tool calls, JSONL, CC BY 4.0, datasets, validation]
@@ -14,7 +14,7 @@ keywords: [training packages, pairs, chat, tool calls, JSONL, CC BY 4.0, dataset
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## The packages
+## Package contents
 
 The five packages train and evaluate models that write programs of Danaco Nurt and call the tool `nurt`. Every file is built from the repository by `website/scripts/build_training_packs.py` with the executables `nurt` and `nurt-bench` of release 0.1.2. The manifest `manifest.json` records the release, the revision of the command catalog (`sha256:ad74233c7b6b…`), the build date (28 November 2026) and, for every file, the size, the number of records and the SHA-256 sum. The download table lists the size and the SHA-256 sum of every file.
 
@@ -28,7 +28,7 @@ The five packages train and evaluate models that write programs of Danaco Nurt a
 | `tools` | the definition of the tool `nurt` in every format of `nurt schema tool`, in English and Polish | 16 JSON documents: 8 formats in 2 languages | Apache-2.0 |
 | `corpus` | the documentation and the specification as documents with a path, a section, a title and the text in Markdown | `docs.jsonl`: 251 documents | Apache-2.0 |
 
-## Sources of the pairs
+## Data sources
 
 The command `nurt-bench pairs` builds the candidates from four sources. The held-out tasks of the benchmark are excluded, so a model that trains on the pairs is evaluated on the held-out set.
 
@@ -52,7 +52,7 @@ A record of `pairs` holds the source, the origin task, the input, the program an
 The same pair in `chat` carries the system message of the language, the description as the user message and the program as the reply:
 
 ```json
-{"messages":[{"role":"system","content":"You write programs in the language of Danaco Nurt (`nurt`), a command shell where a program is a pipeline of typed records. Answer with the program only, in the canonical notation."},{"role":"user","content":"Create the cron file etc/cron.d/reports in the same format as etc/cron.d/backup (SHELL and PATH lines first) that runs `/opt/reports/bin/generate --weekly` as orders at `0 6 * * 1`."},{"role":"assistant","content":"schedule.create \"reports\" cron: \"0 6 * * 1\" action: (run [\"/opt/reports/bin/generate\", \"--weekly\"])"}]}
+{"messages":[{"role":"system","content":"You write programs in the language of Danaco Nurt (`nurt`), a command shell where a program is a pipeline of commands that pass records. Answer with the program only, in the canonical notation."},{"role":"user","content":"Create the cron file etc/cron.d/reports in the same format as etc/cron.d/backup (SHELL and PATH lines first) that runs `/opt/reports/bin/generate --weekly` as orders at `0 6 * * 1`."},{"role":"assistant","content":"schedule.create \"reports\" cron: \"0 6 * * 1\" action: (run [\"/opt/reports/bin/generate\", \"--weekly\"])"}]}
 ```
 
 In `tool-calls` the reply is a call of the tool `nurt`; the argument is the JSON text of `{"program": "…"}`:
@@ -61,7 +61,7 @@ In `tool-calls` the reply is a call of the tool `nurt`; the argument is the JSON
 {"messages":[{"role":"user","content":"Create the cron file etc/cron.d/reports in the same format as etc/cron.d/backup (SHELL and PATH lines first) that runs `/opt/reports/bin/generate --weekly` as orders at `0 6 * * 1`."},{"role":"assistant","tool_calls":[{"id":"call_5505c7250897fccc","type":"function","function":{"name":"nurt","arguments":"{\"program\": \"schedule.create \\\"reports\\\" cron: \\\"0 6 * * 1\\\" action: (run [\\\"/opt/reports/bin/generate\\\", \\\"--weekly\\\"])\"}"}}]}]}
 ```
 
-## Validation by the engine
+## Verification by Danaco Nurt
 
 Every candidate is sent to the method `check` of `nurt serve`: the engine parses the program, applies the corrections of the language and binds the program against the command catalog. A program that binds is accepted and carries `validation.status` `bound`. A program that the engine refuses is written to `rejected.jsonl` with the error code and the message of the engine in `validation.rejected`. These records are examples of errors: the program, the stable code and the message that names the accepted values.
 
@@ -71,7 +71,7 @@ Every candidate is sent to the method `check` of `nurt serve`: the engine parses
 
 The summary file `summary.json` holds the counts per source, the release and the catalog revision.
 
-## Splits
+## Dataset splits
 
 The packages `chat` and `tool-calls` are split by the identifier of the pair: a pair whose identifier starts with a byte below 26 belongs to the validation split, which gives one pair in ten, 148 of 1,457. The split is stable between builds, and the same pair is in the same split in both packages.
 
@@ -79,7 +79,7 @@ The packages `chat` and `tool-calls` are split by the identifier of the pair: a 
 
 The packages `pairs`, `chat` and `tool-calls` are licensed under CC BY 4.0, and the license of the data set expressly permits use for training and for evaluating machine learning models. The attribution line is "nurt-bench pairs, Danaco Holding Group Sp. z o.o., CC BY 4.0". The packages `tools` and `corpus` are licensed under Apache-2.0. Every package contains its `LICENSE` file.
 
-## Rebuilding the packages
+## Generating the packages
 
 The packages are rebuilt from the repository with the executables of one release:
 

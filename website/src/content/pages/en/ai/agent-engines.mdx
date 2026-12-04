@@ -1,10 +1,10 @@
 ---
-title: For agent engines
-description: "What builders of agent engines and platforms get from Danaco Nurt: integration interfaces, sessions, events, policy, privileges, multi-agent work and CI setup."
+title: "For agent platforms"
+description: "Integrating Danaco Nurt with agent platforms: integration methods, sessions, events, program checks, multi-agent work and CI."
 section: ai
 order: 3
 eyebrow: AI
-lead: Four interfaces to one engine, a policy that the host decides before every run, and examples for the common SDKs and agent frameworks.
+lead: "Four integration methods with one engine, a check of the agent program before every execution, and examples for popular SDKs and agent frameworks."
 updated: 2026-11-28
 related: [ai/overview, ai/model-labs, product/ai-agents, product/integrations, architecture/protocols]
 keywords: [agent engine, agent platform, MCP, JSON-RPC, nurt serve, sessions, events, policy, privilege, multi-agent]
@@ -14,9 +14,9 @@ keywords: [agent engine, agent platform, MCP, JSON-RPC, nurt serve, sessions, ev
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Integration paths
+## Integration methods
 
-The builder of an agent engine or an agent platform gives a model the tool `nurt` through one of four paths. All of them accept the request `nurt-request/1` and return the response `nurt-response/1` with the effect report `nurt-report/1`. The page [Nurt for AI agents](/product/ai-agents/) describes the tool calls, and the [integrator guide](/docs/integrators/) is the reference.
+The builder of an agent engine or an agent platform gives a model the tool `nurt` through one of four paths. All of them accept the request `nurt-request/1` and return the response `nurt-response/1` with the change report `nurt-report/1`. The page [Nurt for AI agents](/product/ai-agents/) describes the tool calls, and the [integrator guide](/docs/integrators/) is the reference.
 
 | Path | Start | Use |
 |---|---|---|
@@ -33,11 +33,11 @@ The first request to `nurt serve` is `initialize`. Its result lists the protocol
 
 With `capabilities.events` set in `initialize`, a run sends `nurt/event` notifications of the document `nurt-event/1`: `exec.started`, `progress`, `exec.finished`, and for background jobs `job.started`, `job.output`, `job.progress` and `job.finished`. Each event carries a type, a number `seq` from 1 and a time. The method `cancel` takes a `request_id` or a `job_id`; it is answered by the reading thread, so a cancellation is never queued behind the request that it cancels. A cancelled `run` ends with `E_CANCELLED` and the event `exec.finished`. The [serve protocol reference](/docs/reference/serve-protocol/) lists the methods, the framing and the error codes.
 
-## Large results
+## Handling large results
 
 A result longer than `limit` ends with `report.next_cursor`, and reading a page never reruns a program that changes something. A response that the console shortened carries `continuation` and ends with `more: next`; the call `next` returns the next part without running the program again. Kept parts expire after one hour by default. The counting stages `count`, `summarize` and `group` answer a question about a large set without returning the set. The [large results guide](/docs/guides/large-results/) describes both mechanisms.
 
-## Policy and privilege
+## Program checks and privileges
 
 The console runs the programs that it receives; the host decides which programs an agent runs. The host enforces its policy on data that the console computes without any effect:
 
@@ -46,13 +46,13 @@ The console runs the programs that it receives; the host decides which programs 
 
 A host forbids a command, restricts the directories or the HTTP targets, or asks the user before a change, all on this data and before `run`. Work that needs the rights of the administrator takes the call parameter `privilege` (`account`, `elevated` or `auto`) and, on Linux and macOS, `as_user`. The console starts `sudo`, `doas` or `run0`, sends the syntax tree and never shell text, and never asks for a password; an embedding engine switches elevation off with `privilege.allowed = false`. The [policy guide](/docs/integrators/policy/) and the [administration guide](/docs/guides/administration/) hold the details.
 
-## Several agents and remote use
+## Multi-agent work and remote execution
 
 Every read returns an `etag`, and a change applies only when the file still has the content that was read. A change to a file that another session modified fails with `E_STALE` and leaves the file unchanged. `undo` reverts only the operations of the current session unless `all_sessions: true` is given, and an undo of a file that another session changed reports the conflict instead of discarding the other change ([multi-agent work](/docs/guides/multi-agent/)).
 
 An engine that runs programs on another machine parses and checks the program locally and sends the syntax tree to `nurt serve` there. The remote instance does not correct the tree again, so the program that runs is the one the policy checked. The connection and the authentication belong to the host ([remote use and events](/docs/integrators/remote-and-events/)).
 
-## Examples and setup
+## Integration examples and setup
 
 The directory `integrations/examples` holds minimal agent loops and client configurations, each with tests that replace the model and the console with mock objects:
 

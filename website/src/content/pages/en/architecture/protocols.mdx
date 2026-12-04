@@ -1,10 +1,10 @@
 ---
 title: Protocols
-description: "The interfaces of Danaco Nurt: the nurt-rpc/1 serve protocol, the MCP server, the language server, events, the tool definition schema and version rules."
+description: "Danaco Nurt interfaces: the nurt-rpc/1 protocol, the MCP server, the language server, events, the tool definition schema and versioning rules."
 section: architecture
 order: 5
 eyebrow: Architecture
-lead: Every interface accepts the request envelope nurt-request/1 and returns the response nurt-response/1 with the effect report nurt-report/1. The interfaces differ in transport.
+lead: "Every interface takes a nurt-request/1 request and returns a nurt-response/1 response with a nurt-report/1 change report; the interfaces differ only in the transport layer."
 updated: 2026-11-28
 related: [architecture/c-interface, architecture/engine, product/ai-agents, product/integrations]
 keywords: [JSON-RPC, MCP, LSP, nurt-rpc, events, tool definition, versioning]
@@ -14,7 +14,7 @@ keywords: [JSON-RPC, MCP, LSP, nurt-rpc, events, tool definition, versioning]
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## The interfaces at a glance
+## Interface summary
 
 | Interface | Transport | Started by | Crate |
 |---|---|---|---|
@@ -25,7 +25,7 @@ keywords: [JSON-RPC, MCP, LSP, nurt-rpc, events, tool definition, versioning]
 
 The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` are linked by Cargo features of `nurt-cli`, and the default build links all of them. `nurt serve` is part of every build. Language errors, such as an unknown command or a failed assertion, are part of the report in every interface; call errors, such as malformed JSON or an unknown method, are errors of the interface.
 
-## The serve protocol
+## The nurt-rpc/1 protocol
 
 `nurt serve` runs the engine behind a JSON-RPC 2.0 server. The framing is either `ndjson` (one JSON document per line, the default) or `content-length` (header lines, then exactly the stated number of bytes). Standard output carries protocol messages only; diagnostics go to standard error or, when events are enabled, to `log` events. A message longer than 16 MiB (`limits.max_message_bytes`) is skipped and answered with `-32600`, and a batch is answered with `-32600` as well: the client sends one request per message.
 
@@ -41,7 +41,7 @@ Errors of the protocol use the codes of JSON-RPC (`-32700` to `-32603`), and an 
 
 The first request of a session, as in [versions and compatibility](/docs/integrators/versioning/).
 
-## Events and remote use
+## Events and remote execution
 
 With `capabilities.events` set in `initialize`, each execution of `run` sends notifications `nurt/event`. The parameters are the document `nurt-event/1`, which `libnurt` also delivers to `nurt_event_cb`. Each event has a type `t`, a number `seq` from 1 within the execution, the time and, when the request has an identifier, `request`. The events of one execution arrive in the order of `seq`, begin with `exec.started`, end with `exec.finished` and precede the reply to the request.
 
@@ -88,7 +88,7 @@ nurt schema tool --format mcp --language pl --groups all
 
 The description holds the core group and then the selected optional groups, so that a host loads command groups on demand. `catalog_version` records the version of the command catalog the description came from. See [the tool definition](/docs/integrators/tool-definition/) and [tool calls](/docs/integrators/tool-calls/).
 
-## Versioning of each interface
+## Interface versioning
 
 | Interface | Version | Rule |
 |---|---|---|
@@ -101,6 +101,6 @@ The description holds the core group and then the selected optional groups, so t
 
 The conformance suite `nurt-conformance` talks to an implementation only through `nurt serve --stdio`, so a host pins the major version of the formats it uses and checks an implementation with the same cases. The schemas of all documents are in `spec/schemas/`.
 
-## Next
+## See also
 
 [The C interface and bindings](/architecture/c-interface/) covers the library. The [integrator guide](/docs/integrators/) holds the guidance for hosts that give a model the `nurt` tool.

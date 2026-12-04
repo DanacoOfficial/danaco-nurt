@@ -1,10 +1,10 @@
 ---
-title: Journal and undo
-description: "How Danaco Nurt undoes a command: every file change is journaled, so the last command, a deleted file or a whole session can be undone and redone."
+title: "Journal and rollback"
+description: "Rolling back changes in Danaco Nurt: every file modification is recorded in a journal, so a command, a file or a whole session can be rolled back."
 section: product
 order: 3
 eyebrow: Product
-lead: Every change to files is recorded with the state that preceded it, so that it can be reviewed, undone and applied again.
+lead: "Every file change is stored together with the preceding state, so it can be reviewed, rolled back and applied again."
 updated: 2026-12-04
 related: [product/effect-reports, product/commands, quality/reliability, architecture/engine]
 keywords: [journal, undo, redo, history, crash recovery, retention]
@@ -14,7 +14,7 @@ keywords: [journal, undo, redo, history, crash recovery, retention]
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## How a change is recorded
+## Recording changes
 
 The journal records every operation that changes files, provider values or repository state, together with the previous state that undo needs. One effect stage of one program is one operation with one number; reads and previews have no entry. A program with a control construct (`when`, `each`, `repeat`, `while`, `steps`) is one operation and one entry, all or nothing. The contract is the [journal specification](/docs/specification/journal/).
 
@@ -27,7 +27,7 @@ The order of the steps is fixed:
 
 The previous content is kept by moving a removed entry into the journal, exchanging names on overwrite, taking a block-sharing clone, or copying the bytes. If a file changed between the read and the write, the operation fails with `E_STALE` and is rolled back as a whole. Since 0.1.1 the entity tag of a file that was read carries the SHA-256 of the bytes returned, so a same-size rewrite by another program is detected as well.
 
-## Reviewing, undoing and redoing
+## Reviewing, rolling back and reapplying changes
 
 | Command | Function |
 |---|---|
@@ -61,7 +61,7 @@ An undo is an entry with its own number and keeps the current state of what it r
   `preview: true` computes the targets of an operation without changing anything, and `assert` stops a program before the change when the number of targets differs from the expected one. `undo` then repairs what a checked program still got wrong.
 </Callout>
 
-## Effects outside the file system
+## Changes outside the file system
 
 An effect outside the file system is undone when the engine can derive an inverse operation from the state it recorded. Since 0.1.1 the engine derives the inverse for `start` and `stop` of a service (the opposite command), for `enable` and `disable` with the start types `disabled` and `automatic`, and for the firewall, routes, DNS, accounts, groups, mounts, kernel parameters and the time zone (the previous values). The [administration guide](/docs/guides/administration/) lists them. An effect without an inverse is listed in the report under `irreversible`, with a reason such as `service_changed`, `package_changed` or `no_space_for_copy`.
 
@@ -82,7 +82,7 @@ A lack of space for the journal copy or an inactive journal never makes a user o
 
 An entry made with `privilege: elevated` is undone through the same backend: `undo N privilege: elevated`. On macOS the journal is active for the paths of the data volume since release 0.1.2.
 
-## Many files and crashes
+## Multi-file transactions and crashes
 
 An operation on many targets is one entry and is undone as a whole. Since 0.1.1 a `replace` over thousands of files and its `undo` run several times faster. Manifests of operations with at least 256 targets use format version 2; journals written by 0.1.0 are read unchanged.
 
@@ -104,6 +104,6 @@ An entry expires when the number of later operations, its age or the bytes held 
 | `journal.space` | free space and the space the journal holds, per volume |
 | `journal.purge` | releases entries; cannot be undone |
 
-## Where to go next
+## See also
 
-The [effect report](/product/effect-reports/) carries the operation number `op` that connects a run to its entry. The cookbook has 25 recipes in [journal, undo and safety](/docs/cookbook/journal-and-undo/), and the [command catalog](/product/commands/) lists the groups.
+The [change report](/product/effect-reports/) carries the operation number `op` that connects a run to its entry. The cookbook has 25 recipes in [journal, undo and safety](/docs/cookbook/journal-and-undo/), and the [command catalog](/product/commands/) lists the groups.

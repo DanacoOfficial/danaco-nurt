@@ -1,10 +1,10 @@
 ---
-title: Przykłady zastosowań
-description: Siedem konkretnych zadań z rzeczywistymi programami z książki kucharskiej i przewodników oraz to, co w każdym z nich dają raport skutków i dziennik.
+title: "Zastosowania"
+description: "Siedem scenariuszy zastosowań Danaco Nurt z gotowymi programami: edycja plików, refaktoryzacja, Git, administracja, dokumenty i harmonogramy."
 section: product
 order: 8
 eyebrow: Produkt
-lead: Edycja, refaktoryzacja, Git, administracja, dokumenty, praca według harmonogramu i wyszukiwanie — każde z programem sprawdzonym względem katalogu poleceń.
+lead: "Edycja wielu plików, refaktoryzacja, Git, administracja, dokumenty, zadania cykliczne i wyszukiwanie: każdy scenariusz z gotowym, zweryfikowanym programem."
 updated: 2026-11-28
 related: [product/commands, product/journal-and-undo, product/effect-reports, product/migration]
 keywords: [książka kucharska, przewodniki, refaktoryzacja, git, administracja, harmonogramy, wyszukiwanie]
@@ -26,7 +26,7 @@ search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
 |> verify (run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0)
 ```
 
-Drugi program z książki kucharskiej zatrzymuje się przed jakąkolwiek zmianą, gdy wzorzec występuje w innej liczbie plików, niż oczekiwano: `assert paths: 1` między `search` a `replace`. Raport wymienia zmienione cele i nietypowe skutki, na przykład `nothing_matched` lub `mass_delete`. Operacja obejmująca 200 lub więcej celów jest operacją masową: raport pokazuje rozszerzenia, pierwsze i ostatnie cele, a resztę udostępnia przez kursor. Cała zamiana to jeden wpis dziennika, więc jedno `undo` ją cofa. Zamiana z wyrażeniem regularnym dla 20 000 dopasowań w wierszu o długości 60 000 bajtów trwa około 0,1 s (wersja 0.1.2). Zobacz też [edycję tekstu](/pl/docs/guides/text-editing/).
+Drugi program z książki kucharskiej zatrzymuje się przed jakąkolwiek zmianą, gdy wzorzec występuje w innej liczbie plików, niż oczekiwano: `assert paths: 1` między `search` a `replace`. Raport wymienia zmienione cele i nietypowe zmiany, na przykład `nothing_matched` lub `mass_delete`. Operacja obejmująca 200 lub więcej celów jest operacją masową: raport pokazuje rozszerzenia, pierwsze i ostatnie cele, a resztę udostępnia przez kursor. Cała zamiana to jeden wpis dziennika, więc jedno `undo` ją cofa. Zamiana z wyrażeniem regularnym dla 20 000 dopasowań w wierszu o długości 60 000 bajtów trwa około 0,1 s (wersja 0.1.2). Zobacz też [edycję tekstu](/pl/docs/guides/text-editing/).
 
 ## Refaktoryzacja
 
@@ -83,7 +83,7 @@ set "/srv/app/package.json" key: "scripts.test" value: "vitest"
 
 Zapis, który wprowadza nowy błąd składni do znanego formatu, jest cofany, chyba że `validate` stanowi inaczej. Zmiana pliku zmodyfikowanego po jego odczytaniu kończy się błędem `E_STALE`, więc raport wskazuje konflikt, zamiast nadpisywać cudzą zmianę. Od 0.1.1 `sql` zapisuje też w dzienniku zmianę pliku SQLite wraz z plikami `-wal`, `-shm` i `-journal`, więc `undo` przywraca bazę danych.
 
-## Praca według harmonogramu
+## Zadania cykliczne
 
 `schedule.create` przyjmuje etykietę, akcję będącą potokiem oraz czas podany jako `cron`, `every` lub `at` ([przewodnik: harmonogramy](/pl/docs/guides/scheduling/)):
 
@@ -93,7 +93,7 @@ schedule.create "sync" every: 1h action: (run ["sync"] cwd: "/srv") on_missed: r
 
 Harmonogramy działają, gdy działa `nurt service`, a `schedule.list` zgłasza, czy każdy harmonogram jest aktywny. `schedule.history` wymienia dotychczasowe uruchomienia wraz z operacją dziennika dla wykonanych przez nie zmian, a zmianę wykonaną przez uruchomienie z harmonogramu cofa się jak każdą inną.
 
-## Przeszukiwanie dużego drzewa
+## Przeszukiwanie dużych katalogów
 
 Wynik jest ograniczony parametrem `limit` (domyślnie 50 rekordów), a odpowiedź niesie kursor do następnej strony. Skrócona odpowiedź kończy się tekstem `more: next`, a program `next` zwraca kolejną część bez ponownego uruchamiania wyszukiwania. `count` i `summarize` odpowiadają na pytanie o duży zbiór bez zwracania samego zbioru ([przewodnik: duże wyniki](/pl/docs/guides/large-results/)):
 
@@ -110,6 +110,6 @@ Te programy tylko czytają. Odczyt kolejnej strony nigdy nie uruchamia ponownie 
     Jak operacja jest zapisywana, przeglądana i cofana.
   </Card>
   <Card title="Przejście z basha i PowerShella" icon="terminal" href="/pl/product/migration/">
-    Nawyki obu powłok i ich postać w Nurcie.
+    Konstrukcje obu powłok i ich odpowiedniki w Nurt.
   </Card>
 </CardGrid>

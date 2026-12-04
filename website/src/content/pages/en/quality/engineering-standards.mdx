@@ -1,10 +1,10 @@
 ---
 title: Engineering standards
-description: "Code style, commit convention, naming and licence headers in the Danaco Nurt repository, and the CI checks that enforce them before a pull request."
+description: "Code standards, commit convention, naming and licence headers in the Danaco Nurt repository, and the CI checks that enforce them."
 section: quality
 order: 8
 eyebrow: Quality
-lead: The rules for code, commits and files in the repository, and the checks that apply them.
+lead: "Rules for code, commits and files in the repository, and the automated checks that enforce them."
 updated: 2026-12-04
 related: [quality/supply-chain, project/contributing, quality/testing]
 keywords: [clippy, rustfmt, conventional commits, DCO, hygiene, headers, CI, review]
@@ -14,7 +14,7 @@ keywords: [clippy, rustfmt, conventional commits, DCO, hygiene, headers, CI, rev
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Code style
+## Code standards
 
 The rules are in the conventions [code style](/docs/conventions/code-style/) and [naming](/docs/conventions/naming/), summarised in `CONTRIBUTING.md`. The core of them:
 
@@ -48,7 +48,7 @@ Every commit carries the sign-off of the Developer Certificate of Origin 1.1. `t
 
 The licence of the product is stated only in `LICENSE` (Apache-2.0). Source files carry no per-file licence identifier lines. Every source file in a format with comments starts with the three-line producer header (copyright, the line on licence terms, the repository and support address), written in the comment syntax of the format; JSON, lock files and binary data have no header. Exceptions are listed with a reason in `tools/ci/hygiene-allow.txt`.
 
-## What the repository enforces
+## Automated checks
 
 `tools/ci/repo-hygiene.sh` has three groups of checks, run by the job `content` of the workflow `hygiene.yml` as three steps; the other jobs of that workflow check shell scripts with ShellCheck, workflow files with `actionlint`, and commits. The script runs a single check or a group with `--only` and lists them with `--list`; the allow list `tools/ci/hygiene-allow.txt` holds lines of the form `<check> <glob>`.
 
@@ -60,7 +60,7 @@ The licence of the product is stated only in `LICENSE` (Apache-2.0). Source file
 
 The checks `content`, `style` and `headers` of version 0.1.7 passed (4 December 2026).
 
-## Review and CI workflows
+## Code review and continuous integration
 
 A pull request is merged only when these commands succeed; CI runs the formatting, lint and test commands on Linux, macOS and Windows:
 

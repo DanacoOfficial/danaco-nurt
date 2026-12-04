@@ -1,10 +1,10 @@
 ---
 title: Releases
-description: The releases of Danaco Nurt from 0.1.0 of 22 November 2026 to 0.1.7 of 4 December 2026, with what each brought and the way to verify a download.
+description: "Danaco Nurt release history from 0.1.0 of 22 November 2026 to 0.1.7 of 4 December 2026, with changes and download verification."
 section: project
 order: 1
 eyebrow: Project
-lead: Seven releases between 22 November and 4 December 2026, each with its additions, changes and fixes. Release 0.1.4 was not made.
+lead: "Seven releases from 22 November to 4 December 2026, each with its new features, changes and fixes. Version number 0.1.4 was not used."
 updated: 2026-12-04
 related: [project/status, project/versioning, quality/supply-chain]
 keywords: [releases, changelog, archives, checksums, signature]
@@ -102,7 +102,7 @@ Release 0.1.6 is dated 2026-12-03. It fixes release 0.1.5 and adds no command.
 - [`undo`](/docs/commands/undo/) `on_conflict: force` undoes only the changes of the operation in a text file that changed later (a three-way merge); `on_conflict: restore` restores the whole file. `undo` and `redo` show the difference of the content they restore.
 - A `run` that other stages depend on is waited for, and the files it changes inside `steps` are in the journal entry of `steps`.
 - `help` with `language: pl` answers guides, error codes and searches in Polish.
-- The detection of the encoding no longer reads UTF-8 with a few invalid bytes as a single-byte encoding; `git.review` finds AWS secret keys and session tokens; the correction of bash habits translates here-documents, `xargs`, `while read` and `grep -o | sort | uniq -c`.
+- The detection of the encoding no longer reads UTF-8 with a few invalid bytes as a single-byte encoding; `git.review` finds AWS secret keys and session tokens; the correction of bash constructs translates here-documents, `xargs`, `while read` and `grep -o | sort | uniq -c`.
 
 **Platforms.** The release has archives for Linux (glibc and musl) and Windows (MSVC), each on x86_64 and aarch64, and the setup wizard for Windows. No macOS archive is published yet.
 
@@ -242,6 +242,6 @@ sha256sum --check checksums.txt
 
 The tag of each release is signed with the same key (`git tag -v`), and `nurt.exe` carries an Authenticode signature. `install.sh` and `install.ps1` check the SHA-256 digest before they install; `install.sh` also checks the signature of `checksums.txt` when it receives a public key with `--public-key`. The full procedure is in [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/SECURITY.md) and on [supply chain](/quality/supply-chain/).
 
-## Where releases are published
+## Distribution channels
 
 A release is published as a GitHub release of the repository under the tag `v<version>`: [github.com/DanacoOfficial/danaco-nurt/releases](https://github.com/DanacoOfficial/danaco-nurt/releases). The [current state](/project/status/) page lists the version, the systems and the interfaces.

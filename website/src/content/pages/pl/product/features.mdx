@@ -1,10 +1,10 @@
 ---
-title: Możliwości
-description: "Co potrafi Danaco Nurt, według obiektu pracy: pliki i tekst, kontrola wersji, administracja systemem, harmonogramy i skrypty innych powłok."
+title: "Funkcje"
+description: "Funkcje Danaco Nurt według obszarów zastosowań: pliki i tekst, Git, administracja systemem, harmonogramy i skrypty innych powłok."
 section: product
 order: 2
 eyebrow: Produkt
-lead: Co potrafi Danaco Nurt, pogrupowane według tego, na czym polecenia pracują, wraz z grupami poleceń obejmującymi każdy obszar.
+lead: "Pełny wykaz funkcji Danaco Nurt według obszarów zastosowań, wraz z grupami poleceń dla każdego obszaru."
 updated: 2026-12-04
 related: [product/commands, product/journal-and-undo, product/language, product/ai-agents]
 keywords: [możliwości, polecenia, pliki, git, procesy, administracja, harmonogramy, cmd, PowerShell, Node.js]
@@ -14,9 +14,9 @@ keywords: [możliwości, polecenia, pliki, git, procesy, administracja, harmonog
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Katalog w liczbach
+## Polecenia w liczbach
 
-Każda możliwość Danaco Nurt jest poleceniem jednego katalogu. Polecenia rdzenia są dostępne zawsze; pozostałe polecenia należą do opcjonalnych grup, opisywanych na żądanie. Strona o [katalogu poleceń](/pl/product/commands/) pokazuje, jak katalog jest zbudowany i sprawdzany.
+Wszystkie funkcje Danaco Nurt są dostępne jako polecenia. Polecenia podstawowe są zawsze dostępne, a pozostałe należą do grup opcjonalnych, których definicje są ładowane na żądanie. Strukturę i weryfikację definicji poleceń opisuje strona [Katalog poleceń](/pl/product/commands/).
 
 <Stats>
   <Fact id="commands" />
@@ -24,13 +24,13 @@ Każda możliwość Danaco Nurt jest poleceniem jednego katalogu. Polecenia rdze
   <Fact id="optionalGroups" />
 </Stats>
 
-Poniższe sekcje idą za obiektem, na którym pracuje polecenie. Programy dla każdego obszaru zawiera [książka kucharska](/pl/docs/cookbook/), która ma dwanaście kategorii przepisów.
+Kolejne sekcje opisują polecenia według obszarów zastosowań. Gotowe programy dla każdego obszaru zawiera [książka kucharska](/pl/docs/cookbook/) w dwunastu kategoriach.
 
-## Na czym pracują polecenia
+## Polecenia według obszarów
 
 ### Pliki i katalogi
 
-`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create` i `attributes` odczytują i zmieniają pliki, katalogi, dowiązania i atrybuty. Ścieżki przyjmują przedrostki dostawców `registry:`, `env:` i `archive:`; polecenia plikowe przyjmują ścieżki `registry:` w systemie Windows. Każda zmiana przechodzi przez dziennik, więc można ją cofnąć; `erase` usuwa pliki trwale, aby szybko zwolnić miejsce na dysku. Korzeń systemu plików, katalog domowy każdego konta, katalogi systemowe i dowiązanie do każdego z nich są chronione: `remove`, `erase`, `move`, `rename` i `copy` odmawiają działania na nich. Od wersji 0.1.1 `create` tworzy też potoki nazwane (`type: fifo`) i pliki urządzeń (`type: device`, z `privilege: elevated`) w Linuksie i macOS, a `undo` je usuwa.
+`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create` i `attributes` odczytują i zmieniają pliki, katalogi, dowiązania i atrybuty. Ścieżki przyjmują przedrostki dostawców `registry:`, `env:` i `archive:`; polecenia plikowe przyjmują ścieżki `registry:` w systemie Windows. Każda zmiana jest rejestrowana w dzienniku i może zostać wycofana; `erase` usuwa pliki trwale, aby szybko zwolnić miejsce na dysku. Korzeń systemu plików, katalog domowy każdego konta, katalogi systemowe i dowiązanie do każdego z nich są chronione: `remove`, `erase`, `move`, `rename` i `copy` odmawiają działania na nich. Od wersji 0.1.1 `create` tworzy też potoki nazwane (`type: fifo`) i pliki urządzeń (`type: device`, z `privilege: elevated`) w Linuksie i macOS, a `undo` je usuwa.
 
 ### Tekst
 
@@ -40,19 +40,19 @@ Poniższe sekcje idą za obiektem, na którym pracuje polecenie. Programy dla ka
 search /oldName\(/ "/srv/app/src" glob: "**/*.go" |> assert paths: 12 |> replace "newName("
 ```
 
-Program zatrzymuje się z błędem `E_ASSERT` przed jakąkolwiek zmianą, chyba że wyszukiwanie znalazło dokładnie 12 plików, więc liczba celów jest częścią programu.
+Jeżeli wyszukiwanie nie znajdzie dokładnie 12 plików, program kończy się błędem `E_ASSERT` przed wprowadzeniem jakiejkolwiek zmiany; oczekiwana liczba plików jest częścią programu.
 
-### Rekordy
+### Przetwarzanie rekordów
 
-`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`, `group`, `summarize`, `distinct`, `describe`, `split`, `parse` i `evaluate` pracują na rekordach tworzonych przez dowolne polecenie źródłowe.
+`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`, `group`, `summarize`, `distinct`, `describe`, `split`, `parse` i `evaluate` filtrują, sortują, grupują i agregują rekordy zwrócone przez dowolne polecenie.
 
 ```nurt
 find "/home/user/app" |> group by: extension |> summarize
 ```
 
-### Dokumenty strukturalne
+### Dane strukturalne
 
-`set`, `query` i `sql` pracują na dokumentach według ścieżek kluczy: JSON, JSONC, YAML, TOML, XML, INI, CSV, TSV, pliki właściwości Javy, pliki środowiska i listy właściwości. `set` zachowuje układ dokumentu, `query` przyjmuje filtr jq, a `sql` wykonuje instrukcje na pliku SQLite. Od wersji 0.1.1 `sql` przyjmuje instrukcje zmieniające bazę bez `write: true`, najpierw zapisuje w dzienniku plik bazy oraz pliki `-wal`, `-shm` i `-journal`, a wywołanie pozostaje tylko do odczytu przy `write: false`. Dziesięć poleceń `notebook.*` pracuje na komórkach notatników Jupyter. Zobacz przewodniki o [dokumentach](/pl/docs/guides/documents/) i [notatnikach](/pl/docs/guides/notebooks/).
+`set`, `query` i `sql` odczytują i modyfikują dokumenty według ścieżek kluczy: JSON, JSONC, YAML, TOML, XML, INI, CSV, TSV, pliki właściwości Javy, pliki środowiska i listy właściwości. `set` zachowuje formatowanie dokumentu, `query` przyjmuje filtr jq, a `sql` wykonuje instrukcje na pliku SQLite. Od wersji 0.1.1 `sql` przyjmuje instrukcje zmieniające bazę bez `write: true`, najpierw zapisuje w dzienniku plik bazy oraz pliki `-wal`, `-shm` i `-journal`, a wywołanie pozostaje tylko do odczytu przy `write: false`. Dziesięć poleceń `notebook.*` pracuje na komórkach notatników Jupyter. Zobacz przewodniki o [dokumentach](/pl/docs/guides/documents/) i [notatnikach](/pl/docs/guides/notebooks/).
 
 ```nurt
 set "/home/user/app/deploy.yaml" key: "#1:spec.replicas" value: 3
@@ -76,7 +76,7 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 ### Sieć
 
-[Grupa network](/pl/docs/groups/network/) ma `http.request`, `http.download`, `http.serve`, `ws.connect`, `net.tcp`, `net.udp`, `network.ping`, `network.resolve` i `network.interfaces`. `http.serve` obsługuje z programu HTTP, HTTPS i WebSocket, `ws.connect` jest klientem WebSocket, a `net.tcp` i `net.udp` przesyłają bajty przez TCP i UDP bez powłoki. Pobranie zapisuje plik i można je cofnąć; żądanie z `post`, `put`, `patch` lub `delete` jest w raporcie wymienione jako nieodwracalne.
+[Grupa network](/pl/docs/groups/network/) ma `http.request`, `http.download`, `http.serve`, `ws.connect`, `net.tcp`, `net.udp`, `network.ping`, `network.resolve` i `network.interfaces`. `http.serve` obsługuje z programu HTTP, HTTPS i WebSocket, `ws.connect` jest klientem WebSocket, a `net.tcp` i `net.udp` przesyłają bajty przez TCP i UDP bez powłoki. Pobrany plik może zostać wycofany; żądanie z `post`, `put`, `patch` lub `delete` jest w raporcie wymienione jako nieodwracalne.
 
 ### Procesy
 
@@ -84,11 +84,11 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 ### Administracja systemem
 
-[Grupa administration](/pl/docs/groups/administration/) ma 34 polecenia. Do usług (`services`, `start`, `restart`, `enable`, `disable`) i obiektów CIM systemu Windows (`windows.cim`, z wywołaniami metod przez `invoke`) od wersji 0.1.1 dołączają konta, grupy, montowania, parametry i moduły jądra, zasilanie, dyski, zapora, trasy, DNS i zegar. Dostawca rejestru i `windows.cim` działają w systemie Windows. Każde polecenie zmieniające system odczytuje stan, który zmienia, zgłasza `unchanged`, gdy nie ma nic do zrobienia, zapisuje stan przed zmianą i po niej oraz przyjmuje `privilege` (`account`, `elevated` lub `auto`) z backendami `sudo`, `doas` i `run0`. [Grupa package](/pl/docs/groups/package/) wypisuje, wyszukuje, instaluje, usuwa i aktualizuje pakiety przez `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` lub `scoop`. `host`, `disks`, `environment`, `accounts` i `logs` zgłaszają stan komputera, a `environment.set` i `environment.unset` zmieniają trwałe zmienne konta i komputera. Strona [dziennik i cofanie](/pl/product/journal-and-undo/) wymienia zmiany, które cofa `undo`; pozostałe skutki trafiają do `irreversible` w [raporcie skutków](/pl/product/effect-reports/).
+[Grupa administration](/pl/docs/groups/administration/) ma 34 polecenia. Do usług (`services`, `start`, `restart`, `enable`, `disable`) i obiektów CIM systemu Windows (`windows.cim`, z wywołaniami metod przez `invoke`) od wersji 0.1.1 dołączają konta, grupy, montowania, parametry i moduły jądra, zasilanie, dyski, zapora, trasy, DNS i zegar. Dostawca rejestru i `windows.cim` działają w systemie Windows. Każde polecenie zmieniające system odczytuje stan, który zmienia, zgłasza `unchanged`, gdy nie ma nic do zrobienia, zapisuje stan przed zmianą i po niej oraz przyjmuje `privilege` (`account`, `elevated` lub `auto`) z backendami `sudo`, `doas` i `run0`. [Grupa package](/pl/docs/groups/package/) wypisuje, wyszukuje, instaluje, usuwa i aktualizuje pakiety przez `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` lub `scoop`. `host`, `disks`, `environment`, `accounts` i `logs` zgłaszają stan komputera, a `environment.set` i `environment.unset` zmieniają trwałe zmienne konta i komputera. Strona [dziennik i cofanie](/pl/product/journal-and-undo/) wymienia zmiany, które cofa `undo`; pozostałe zmiany trafiają do `irreversible` w [raporcie zmian](/pl/product/effect-reports/).
 
-### Administracja katalogiem
+### Active Directory i LDAP
 
-[Grupa directory](/pl/docs/commands/directory.find/) ma 7 poleceń dla Active Directory i innych serwerów LDAP w systemach Linux, macOS i Windows: `directory.find`, `directory.create`, `directory.modify`, `directory.remove`, `directory.member`, `directory.password` i `directory.account`. Zastępują one cmdlety PowerShell `Get-AD*`, `New-AD*`, `Set-AD*`, `Remove-AD*`, `Add-ADGroupMember`, `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`, `Disable-ADAccount`, `Unlock-ADAccount` i `Search-ADAccount`. Połączenie to LDAP przez TLS z prostym wiązaniem albo Kerberos (SSPI w systemie Windows); hasło jest wysyłane tylko przez TLS. Utworzenie obiektu, zmianę jego atrybutów, nazwy lub kontenera oraz zmianę członków grupy lub stanu konta cofa `undo`; usunięcie i reset hasła są w podglądzie nazwane nieodwracalnymi.
+[Grupa directory](/pl/docs/commands/directory.find/) ma 7 poleceń dla Active Directory i innych serwerów LDAP w systemach Linux, macOS i Windows: `directory.find`, `directory.create`, `directory.modify`, `directory.remove`, `directory.member`, `directory.password` i `directory.account`. Zastępują one cmdlety PowerShell `Get-AD*`, `New-AD*`, `Set-AD*`, `Remove-AD*`, `Add-ADGroupMember`, `Remove-ADGroupMember`, `Set-ADAccountPassword`, `Enable-ADAccount`, `Disable-ADAccount`, `Unlock-ADAccount` i `Search-ADAccount`. Połączenie to LDAP przez TLS z uwierzytelnianiem simple bind albo Kerberos (SSPI w systemie Windows); hasło jest wysyłane tylko przez TLS. Utworzenie obiektu, zmianę jego atrybutów, nazwy lub kontenera oraz zmianę członków grupy lub stanu konta cofa `undo`; usunięcie i reset hasła są w podglądzie nazwane nieodwracalnymi.
 
 ### Administracja Hyper-V
 
@@ -102,7 +102,7 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 [Grupa defender](/pl/docs/commands/defender.status/) zarządza programem Microsoft Defender przez dostawcę WMI `root\Microsoft\Windows\Defender`, bez modułu PowerShell: `defender.status` odczytuje stan, ustawienia, zagrożenia i wykrycia, `defender.scan` uruchamia skanowanie szybkie, pełne lub niestandardowe, `defender.update` aktualizuje sygnatury, a `defender.exclusion` dodaje lub usuwa wykluczoną ścieżkę, rozszerzenie lub proces, co `undo` odwraca.
 
-### Zdalne uruchamianie
+### Zdalne wykonywanie poleceń
 
 [Grupa remote](/pl/docs/commands/remote.run/) ma 2 polecenia: `remote.run` uruchamia program języka na innym hoście i zwraca jego rekordy, a `remote.exec` uruchamia wiersz poleceń hosta. Transportem jest program `ssh` systemu albo WinRM przez HTTPS z uwierzytelnieniem NTLM lub Basic; żaden nie wymaga PowerShell. Zdalny silnik zapisuje własne zmiany w dzienniku, więc wywołanie jest w podglądzie nazwane nieodwracalnym, a `dry` sprawia, że zdalny silnik tylko robi podgląd programu.
 
@@ -110,7 +110,7 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 [Grupa schedule](/pl/docs/groups/schedule/) ma siedem poleceń. Jedna składnia zastępuje cron, timery systemd, zadania launchd i Harmonogram zadań systemu Windows; akcją harmonogramu jest program języka, wykonywany przez usługę w tle `nurt-service`. Każde uruchomienie jest zwykłą operacją z wpisem w dzienniku.
 
-## Skrypty innych powłok i środowisk uruchomieniowych
+## Skrypty innych powłok i środowisk
 
 Ten sam plik wykonywalny uruchamia skrypty i programy napisane dla innych powłok i środowisk uruchomieniowych. Przyjmuje rolę programu według nazwy, pod którą zostaje uruchomiony, zmiennej `NURT_PERSONALITY` albo podpolecenia `nurt`. Zmiany plików wykonane przez `cmd`, `pwsh` i polecenia npm zmieniające projekt trafiają do dziennika Nurt, a zmiany `node` wtedy, gdy `NURT_NODE_JOURNAL=on`.
 
@@ -127,15 +127,15 @@ pwsh -File script.ps1 -Name x -Count 3
 nurt undo
 ```
 
-Każda zmiana skryptu jest zapisywana w dzienniku, więc `nurt undo` przywraca to, co skrypt zmienił, a `-WhatIf` oblicza skutek bez wprowadzania zmian.
+Każda zmiana wprowadzona przez skrypt jest rejestrowana w dzienniku, dlatego `nurt undo` przywraca stan sprzed wykonania skryptu, a `-WhatIf` wyznacza zmiany bez ich wprowadzania.
 
-## Wokół poleceń
+## Funkcje dodatkowe
 
 | Możliwość | Gdzie jest opisana |
 |---|---|
 | Sprawdzanie programu bez uruchamiania (`nurt check`, `preview: true`) | [Język](/pl/product/language/) |
 | Warunki, pętle, funkcje, `steps` i parametry skryptu (od wersji 0.1.1) | [Język](/pl/product/language/) |
-| Raport skutków każdego uruchomienia | [Raporty skutków](/pl/product/effect-reports/) |
+| Raport zmian każdego uruchomienia | [Raporty zmian](/pl/product/effect-reports/) |
 | Przeglądanie, cofanie i ponawianie zmian jednej operacji, zadania lub całej sesji | [Dziennik i cofanie](/pl/product/journal-and-undo/) |
 | Programy zachowane pod nazwą (`recipe`) i kroki sprawdzane jako jedna transakcja (`verify`) | [Język](/pl/product/language/) |
 | Sesja z katalogiem bazowym, znacznikami, wypadkowymi zmianami, podsumowaniem i cofnięciem całej sesji (od wersji 0.1.5) | [`session`](/pl/docs/commands/session/), [Dziennik i cofanie](/pl/product/journal-and-undo/) |
@@ -147,16 +147,16 @@ Każda zmiana skryptu jest zapisywana w dzienniku, więc `nurt undo` przywraca t
 
 Wydanie 0.1.7 działa w Linuksie, Windows i macOS. W macOS dziennik jest aktywny dla ścieżek woluminu danych od wersji 0.1.2, `max_memory` mierzy pamięć rezydentną, a program, którego grupa procesów się zakończyła, jest wstrzymywany, wznawiany i zatrzymywany bez błędu. Strona o [platformach](/pl/product/platforms/) wymienia różnice między systemami.
 
-## Dokąd dalej
+## Zobacz także
 
 <CardGrid columns={3}>
   <Card title="Katalog poleceń" icon="list-checks" href="/pl/product/commands/">
-    Grupy, strony poleceń i kontrole katalogu.
+    Grupy poleceń, dokumentacja poleceń i weryfikacja definicji.
   </Card>
   <Card title="Książka kucharska" icon="book-open" href="/pl/docs/cookbook/">
     Programy do typowych zadań w dwunastu kategoriach.
   </Card>
   <Card title="Dziennik i cofanie" icon="undo-2" href="/pl/product/journal-and-undo/">
-    Co jest zapisywane, jak się to cofa i które skutki są nieodwracalne.
+    Rejestrowanie zmian, ich wycofywanie i operacje nieodwracalne.
   </Card>
 </CardGrid>

@@ -1,10 +1,10 @@
 ---
 title: Wersjonowanie
-description: "Jak wersjonuje się Danaco Nurt: Semantic Versioning dla programu oraz osobne numery wersji dla języka, drzewa składni, katalogu, raportu i interfejsu C."
+description: "Wersjonowanie Danaco Nurt: Semantic Versioning dla programu oraz odrębne wersje języka, drzewa składni, katalogu poleceń, raportu i interfejsu C."
 section: project
 order: 3
 eyebrow: Projekt
-lead: Jeden numer wersji dla programu i osobny dla każdego formatu, od którego zależą inne programy.
+lead: "Program ma jeden numer wersji, a każdy format, z którego korzystają inne programy, ma własny numer wersji."
 updated: 2026-12-04
 related: [project/status, project/releases, architecture/c-interface, product/effect-reports]
 keywords: [semantic versioning, zgodność, wycofywanie, abi, katalog]
@@ -14,11 +14,11 @@ keywords: [semantic versioning, zgodność, wycofywanie, abi, katalog]
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Jeden program, kilka wersji
+## Wersja programu i wersje formatów
 
 Program `nurt` jest wersjonowany według [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji, dzięki czemu program-host zależy od formatu, nie zależąc od wersji programu. Bieżąca wersja programu to 0.1.7; strona [stan bieżący](/pl/project/status/) podaje wersję każdego formatu.
 
-## Co nosi jaką wersję
+## Zestawienie wersji
 
 Tabela łączy stronę dokumentacji [Versioning and support](/pl/docs/guide/versioning/) ze stroną [Versions and compatibility](/pl/docs/integrators/versioning/) przeznaczoną dla integratorów.
 
@@ -35,7 +35,7 @@ Tabela łączy stronę dokumentacji [Versioning and support](/pl/docs/guide/vers
 
 Format `nurt-ast/1` ma od wydania 0.1.7 wersję 1.2. Wersja 1.1 z wydania 0.1.1 dodała konstrukcje sterujące (`when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define`, `params`); wersja 1.2 dodaje łańcuch potoków `A && B || C`, `try` z `on_error` i `finally`, `return` z wartością, `exit N`, `import`, blok `with` i opcję `step` źródła zakresu w `each`, a dokumenty w wersji 1.1 są odczytywane bez zmian. Strony specyfikacji to [drzewa składni](/pl/docs/specification/syntax-tree/), [katalog](/pl/docs/specification/catalog/) i [raport](/pl/docs/specification/report/). Wartości interfejsu C to `NURT_ABI_MAJOR` = 1 i `NURT_ABI_MINOR` = 0, podane w [opisie interfejsu C](/pl/docs/reference/c-abi/).
 
-## Jak czytnik traktuje nowszą wersję
+## Obsługa nowszych wersji
 
 Dokument niesie swoją wersję w członie `nurt`, zapisanym jako `MAJOR.MINOR`. Zasady ze specyfikacji i dokumentacji dla integratorów:
 
@@ -46,11 +46,11 @@ Dokument niesie swoją wersję w członie `nurt`, zapisanym jako `MAJOR.MINOR`. 
 
 Pierwsze żądanie sesji, `initialize`, zwraca protokół, wersje formatów, funkcje i limity, więc host odczytuje obsługiwane wersje, zamiast porównywać wersje programów.
 
-## Zmiany wymagające nowej wersji głównej
+## Zmiany niezgodne wstecz
 
 Dla katalogu specyfikacja jest jednoznaczna: usunięcie lub zmiana nazwy polecenia albo parametru, niezgodna zmiana typu i zmiana wartości domyślnej są zmianami wersji głównej. Ta sama sekcja wymienia, co obowiązuje w obrębie `nurt-catalog/1`: nowe polecenia, nowe parametry opcjonalne z wartością domyślną zachowującą poprzednie działanie, nowe wartości wyliczeń i nowe klucze opcjonalne.
 
-## Wycofywanie i wsparcie
+## Wycofywanie funkcji i okres wsparcia
 
 | Przedmiot | Zasada | Dokumentacja |
 |---|---|---|
@@ -59,7 +59,7 @@ Dla katalogu specyfikacja jest jednoznaczna: usunięcie lub zmiana nazwy polecen
 | Wsparcie długoterminowe | jedno wydanie rocznie jest wydaniem wsparcia długoterminowego; przez 36 miesięcy dostaje poprawki błędów i podatności, bez nowych funkcji | [Versioning and support](/pl/docs/guide/versioning/) |
 | Poprawki bezpieczeństwa | stosowane w gałęzi `main` i publikowane w nowym wydaniu | [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/SECURITY.md) |
 
-## Nazwy używające wersji
+## Nazwy zawierające numer wersji
 
 „Danaco Nurt Compatible” to nazwa implementacji lub integracji, która przechodzi obowiązkowe testy `nurt-conformance`. Zob. [Licencja](/pl/project/license/).
 

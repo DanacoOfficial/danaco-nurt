@@ -1,10 +1,10 @@
 ---
 title: The language
-description: "The Danaco Nurt language: programs as pipelines of typed records, values, stages, control constructs, corrections, error codes and the checks before a run."
+description: "The Danaco Nurt language: command pipelines, values and records, control constructs, automatic corrections, error codes and validation."
 section: product
 order: 4
 eyebrow: Product
-lead: A program is a pipeline of typed records. It is parsed, corrected and bound to the command catalog before any effect takes place.
+lead: "A program is a pipeline of commands that pass records with named fields. Before execution Nurt parses the program, corrects minor notation errors and verifies it against the command definitions."
 updated: 2026-12-04
 related: [product/commands, product/effect-reports, product/journal-and-undo, architecture/engine]
 keywords: [language, pipeline, records, stages, control constructs, corrections, error codes, check]
@@ -49,9 +49,9 @@ read "/home/user/app/users.json" key: "users[?age >= 18 and active].name"
 
 The [key path specification](/docs/specification/keypath/) defines the syntax. Expressions in `filter`, `sort`, `select`, `assert` and `evaluate` use `== != < <= > >= ~ !~ in and or not + - * /`, where `~` matches a regular expression.
 
-## Stages and effects
+## Reading and modifying commands
 
-A pipeline is executed in fixed steps, and steps 0 to 4 have no effect on the world.
+A pipeline is executed in fixed steps, and steps 0 to 4 make no changes.
 
 | Step | Name | Effect |
 |---|---|---|
@@ -64,7 +64,7 @@ A pipeline is executed in fixed steps, and steps 0 to 4 have no effect on the wo
 | 6 | verify | failure rolls the effect back |
 | 7 | report | none |
 
-A pipeline has one stage that changes the world or runs a program; a second one fails with `E_ONE_EFFECT`, whose first candidate is the same pipelines inside `steps`. Only `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort` and `group` can follow the effect. `verify` is the last stage and rolls the change back when its check fails:
+A pipeline has one modifying stage or one stage that runs a program; a second one fails with `E_ONE_EFFECT`, whose first candidate is the same pipelines inside `steps`. Only `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort` and `group` can follow the effect. `verify` is the last stage and rolls the change back when its check fails:
 
 ```nurt
 search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
@@ -87,14 +87,14 @@ steps {
 
 A construct is one journal entry and is all or nothing: when a part fails, the changes already made are rolled back, and the parts that cannot be rolled back, such as a program run, are listed before the change. `preview` computes the chosen branch, the iterations and every effect without a change, and types, names and arity are checked before any effect. Without `limit`, a loop ends at `loop.max_iterations` (10 000) or `loop.max_time` (10 minutes). A parameter of type `bool` written without a value is `true`, so `remove "/tmp/x" preview` is valid.
 
-## Corrections
+## Automatic corrections
 
-Danaco Nurt accepts the habits of other shells and forms with small errors. A correction changes the form of a program and never its meaning, and applied corrections are listed in the report. Two rules govern a name that touches a change:
+Danaco Nurt recognises the constructs of other shells and forms with small errors. A correction changes the form of a program and never its meaning, and applied corrections are listed in the report. Two rules govern a name that touches a change:
 
 - A misspelt name of a command that only reads is corrected and the program runs.
 - A misspelt name of a command that changes files or runs a program, such as `remvoe`, is answered with `E_AMBIGUOUS` in step 1. Nothing runs, and `candidates` holds ranked programs, the first of them ready to be sent again.
 
-`undo op: 18` is corrected to `undo id: 18` (rule L06). The habits of bash and PowerShell and their forms are in the cheat sheets for [bash](/docs/cheatsheets/nurt-for-bash-users/) and [PowerShell](/docs/cheatsheets/nurt-for-powershell-users/).
+`undo op: 18` is corrected to `undo id: 18` (rule L06). The constructs of bash and PowerShell and their equivalents are in the cheat sheets for [bash](/docs/cheatsheets/nurt-for-bash-users/) and [PowerShell](/docs/cheatsheets/nurt-for-powershell-users/).
 
 ## Error codes
 
@@ -107,9 +107,9 @@ An error has a stable code with the prefix `E_`, a message in English and, where
 | `E_TYPE` | 1, 2 | a value or record stream has a type the place does not accept |
 | `E_ASSERT` | 3, 4, 5a | an assertion does not hold |
 
-An error of the stages parse and bind describes the mistake in the program and its correction, and the world stays as it was. The [error specification](/docs/specification/errors/) lists every code.
+An error of the stages parse and bind describes the mistake in the program and its correction, and the system remains unchanged. The [error specification](/docs/specification/errors/) lists every code.
 
-## Checking before running
+## Validation before execution
 
 `nurt check` parses, corrects and binds a program, prints its canonical form and the effect, and changes nothing. `preview: true` runs a changing program through steps 0 to 4 and reports the targets. `assert` states the expected number of targets inside the program.
 
@@ -121,6 +121,6 @@ nurt check -e 'remove "/home/user/app/build"'
   The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the changelog.
 </Callout>
 
-## Where to go next
+## See also
 
-The [command catalog](/product/commands/) defines the names, parameters and types that binding checks. The [effect report](/product/effect-reports/) describes the result, and the guide on [text editing](/docs/guides/text-editing/) shows the editing commands in pipelines.
+The [command catalog](/product/commands/) defines the names, parameters and types that binding checks. The [change report](/product/effect-reports/) describes the result, and the guide on [text editing](/docs/guides/text-editing/) shows the editing commands in pipelines.

@@ -1,10 +1,10 @@
 ---
 title: Reliability
-description: "How the Danaco Nurt journal behaves after a crash, on a full disk and on volumes without a journal, and which effects are marked irreversible."
+description: "Reliability of the Danaco Nurt journal after a crash, on a full disk and on volumes without a journal, and the marking of irreversible operations."
 section: quality
 order: 5
 eyebrow: Quality
-lead: What the journal guarantees when a run is interrupted or the disk is short of space, and how that is tested.
+lead: "The guarantees of the change journal when execution is interrupted or the disk runs out of space, and how they are verified."
 updated: 2026-12-04
 related: [quality/testing, product/journal-and-undo, architecture/crates]
 keywords: [journal, crash, recovery, irreversible, disk space, tmpfs, spool, macOS]
@@ -14,7 +14,7 @@ keywords: [journal, crash, recovery, irreversible, disk space, tmpfs, spool, mac
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## What is guaranteed after a crash
+## Guarantees after a crash
 
 The contract of the journal is the specification [Journal and file system contract](/docs/specification/journal/). Its second principle is an order: the previous content of every target is preserved before anything is changed, so at every instant of a crash the previous content exists in at least one place. Recovery runs before the first transaction of a process and before the first operation after a reboot.
 
@@ -28,7 +28,7 @@ The contract of the journal is the specification [Journal and file system contra
 
 An operation on many targets is one entry, so a crash leaves all of it done or none of it. Volumes whose file system has no durable metadata after a flush have the journal disabled by default.
 
-## How it is tested
+## Verification methods
 
 The crate `nurt-crashfs` is a test harness, not part of the shipped program. It simulates power loss on top of any mutating file system implementation. It keeps in memory a live image and a durable image of every volume, chooses with a seed the operations that survive a crash, produces torn writes, and provides six persistence profiles: `posix_worst_case`, `ext4_ordered`, `xfs`, `btrfs`, `ntfs` and `apfs`. It also injects system call errors, generates seeded crash points and kills a child process on a real file system. After recovery an oracle checks that the previous content of every target exists, that the tree equals the state before or after the operation and never a mixture, that no temporary entries remain and that a second recovery changes nothing.
 
@@ -41,7 +41,7 @@ The journal suites in `tests/d2` run on this harness. The target `crash` holds c
 
 Of the 319 rows, 137 are marked `full` and 102 are marked `no_effect`, for commands without an effect on the file system.
 
-## Disk space and the full volume
+## Running out of disk space
 
 Before preserving a target, admission checks that the volume is eligible, that free space after the write stays at or above the reserve plus a margin, and that the size budget holds. Otherwise the journal releases its oldest entries within a synchronous time budget; if that is not enough, the operation proceeds without keeping the previous content and the target is marked irreversible with a reason (`no_space_for_copy`, `too_large_for_journal`, `journal_inactive`, `network_volume` or `removable_volume`).
 
@@ -56,11 +56,11 @@ By default `space.reserve` is `15%`, clamped between `5gib` and `50gib`. Lack of
 
 The journal is inactive by default on network, removable and memory-backed volumes and active on overlay volumes. On a `tmpfs`, undo fails with `E_JOURNAL_NOOP`.
 
-## What is irreversible, and how it is marked
+## Irreversible operations
 
 A target without preserved content carries an irreversible marker with a reason, and the report lists such effects separately. Examples: a network request, `accounts.password`, an immediate `power.restart`, `clock.set`, `disks.partition`, `disks.format`, and files changed by a program started with `run` and `privilege: elevated`. Reports do not state until when an operation can be undone ([report specification](/docs/specification/report/)). For the commands, see [Journal and undo](/docs/guides/journal-undo/).
 
-## Limits of a run and unusual paths
+## Execution limits and unusual paths
 
 `run.spool_max` defaults to `1gib`. A program that writes without end keeps its first part and, up to a quarter of the limit (at most 64 MiB), its last part; the rest is counted, hashed and reported with the note `spool_limit`.
 

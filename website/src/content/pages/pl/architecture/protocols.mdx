@@ -1,10 +1,10 @@
 ---
 title: Protokoły
-description: "Interfejsy Danaco Nurt: protokół serve nurt-rpc/1, serwer MCP, serwer języka, zdarzenia, schemat definicji narzędzia i reguły wersjonowania."
+description: "Interfejsy Danaco Nurt: protokół nurt-rpc/1, serwer MCP, serwer języka, zdarzenia, schemat definicji narzędzia i zasady wersjonowania."
 section: architecture
 order: 5
 eyebrow: Architektura
-lead: Każdy interfejs przyjmuje kopertę żądania nurt-request/1 i zwraca odpowiedź nurt-response/1 z raportem skutków nurt-report/1. Interfejsy różnią się transportem.
+lead: "Każdy interfejs przyjmuje żądanie nurt-request/1 i zwraca odpowiedź nurt-response/1 z raportem zmian nurt-report/1; interfejsy różnią się wyłącznie warstwą transportową."
 updated: 2026-11-28
 related: [architecture/c-interface, architecture/engine, product/ai-agents, product/integrations]
 keywords: [JSON-RPC, MCP, LSP, nurt-rpc, zdarzenia, definicja narzędzia, wersjonowanie]
@@ -14,24 +14,24 @@ keywords: [JSON-RPC, MCP, LSP, nurt-rpc, zdarzenia, definicja narzędzia, wersjo
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Interfejsy w skrócie
+## Zestawienie interfejsów
 
-| Interfejs | Transport | Uruchamiany przez | Skrzynka |
+| Interfejs | Transport | Uruchamiany przez | Moduł |
 |---|---|---|---|
 | Protokół serve `nurt-rpc/1` | JSON-RPC 2.0 przez standardowe wejście i wyjście | `nurt serve --stdio` | `nurt-cli` (moduł `serve`) |
 | Model Context Protocol | MCP przez standardowe wejście i wyjście albo strumieniowy HTTP | `nurt mcp --stdio`, `nurt mcp --http <adres>` | `nurt-mcp` |
 | Serwer języka | Language Server Protocol 3.17 przez JSON-RPC | `nurt lsp` | `nurt-langserver` |
 | ABI języka C | funkcje `libnurt` w procesie hosta | host ładuje bibliotekę | `nurt-ffi` |
 
-Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `journal` są dołączane cechami Cargo skrzynki `nurt-cli`, a domyślna kompilacja dołącza wszystkie. `nurt serve` wchodzi w skład każdej kompilacji. Błędy języka, takie jak nieznane polecenie lub niespełniona asercja, są częścią raportu w każdym interfejsie; błędy wywołania, takie jak źle sformowany JSON lub nieznana metoda, są błędami interfejsu.
+Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `journal` są dołączane cechami Cargo modułu `nurt-cli`, a domyślna kompilacja dołącza wszystkie. `nurt serve` wchodzi w skład każdej kompilacji. Błędy języka, takie jak nieznane polecenie lub niespełniona asercja, są częścią raportu w każdym interfejsie; błędy wywołania, takie jak źle sformowany JSON lub nieznana metoda, są błędami interfejsu.
 
-## Protokół serve
+## Protokół nurt-rpc/1
 
 `nurt serve` uruchamia silnik za serwerem JSON-RPC 2.0. Ramkowanie to `ndjson` (jeden dokument JSON w wierszu, domyślne) albo `content-length` (wiersze nagłówka, potem dokładnie podana liczba bajtów). Standardowe wyjście niesie wyłącznie komunikaty protokołu; diagnostyka trafia na standardowe wyjście błędów albo, gdy zdarzenia są włączone, do zdarzeń `log`. Komunikat dłuższy niż 16 MiB (`limits.max_message_bytes`) jest pomijany i otrzymuje odpowiedź `-32600`; tak samo odpowiadana jest paczka (batch): klient wysyła jedno żądanie na komunikat.
 
 Pierwszym żądaniem jest `initialize`; przed nim każda metoda poza `initialize` i `shutdown` otrzymuje odpowiedź `-32600`. `initialize` sprawdza główną wersję `protocol`, `abi` i `ast` oraz zwraca wersję produktu, wersje formatów, cechy, grupy poleceń i limity. Serwer przyjmuje kilka żądań naraz (`limits.max_inflight`, domyślnie 16), każde we własnym wątku, a `initialize`, `cancel` i `shutdown` obsługuje w wątku czytającym, więc anulowanie nigdy nie czeka w kolejce za żądaniem, które anuluje. `shutdown` albo koniec wejścia sprawia, że serwer czeka na żądania w toku, odpowiada na nie i kończy się kodem 0; uszkodzone wejście lub wyjście kończy go kodem 1.
 
-Metody to `run`, `check` (parsowanie, korekta, wiązanie i planowanie bez skutku; zwraca `nurt-check/1`), `parse`, `print`, `correct`, `page`, `describe`, `help`, `schema`, `catalog`, `history`, `space`, `info`, `cancel` i `shutdown`. Koperta żądania ma składową `params`, która przekazuje parametry programu deklarującego `params`. Anulowany `run` otrzymuje odpowiedź `-32002` z odpowiedzią programu z błędem `E_CANCELLED` w `data.response`.
+Metody to `run`, `check` (parsowanie, korekta, powiązanie i planowanie bez wprowadzania zmian; zwraca `nurt-check/1`), `parse`, `print`, `correct`, `page`, `describe`, `help`, `schema`, `catalog`, `history`, `space`, `info`, `cancel` i `shutdown`. Koperta żądania ma składową `params`, która przekazuje parametry programu deklarującego `params`. Anulowany `run` otrzymuje odpowiedź `-32002` z odpowiedzią programu z błędem `E_CANCELLED` w `data.response`.
 
 Błędy protokołu używają kodów JSON-RPC (od `-32700` do `-32603`), a błąd aplikacji to `-32000` minus status interfejsu C, z `data.status` podającym jego nazwę; na przykład `-32002` to `NURT_E_CANCELLED`, a `-32004` to `NURT_E_ABI`. Pełne odniesienie to [protokół serve](/pl/docs/reference/serve-protocol/).
 
@@ -41,7 +41,7 @@ Błędy protokołu używają kodów JSON-RPC (od `-32700` do `-32603`), a błąd
 
 Pierwsze żądanie sesji, jak w [wersjach i zgodności](/pl/docs/integrators/versioning/).
 
-## Zdarzenia i zdalne użycie
+## Zdarzenia i wykonanie zdalne
 
 Gdy w `initialize` ustawiono `capabilities.events`, każde wykonanie `run` wysyła powiadomienia `nurt/event`. Parametrami jest dokument `nurt-event/1`, który `libnurt` dostarcza także do `nurt_event_cb`. Każde zdarzenie ma typ `t`, numer `seq` od 1 w obrębie wykonania, czas oraz, gdy żądanie ma identyfikator, `request`. Zdarzenia jednego wykonania przychodzą w kolejności `seq`, zaczynają się od `exec.started`, kończą na `exec.finished` i poprzedzają odpowiedź na żądanie.
 
@@ -51,7 +51,7 @@ Przy użyciu na innym urządzeniu host parsuje program lokalnie przez `parse`, s
 
 ## Serwer Model Context Protocol
 
-Skrzynka `nurt-mcp` udostępnia trzy narzędzia i zestaw zasobów tylko do odczytu.
+Moduł `nurt-mcp` udostępnia trzy narzędzia i zestaw zasobów tylko do odczytu.
 
 | Nazwa | Rodzaj | Zawartość |
 |---|---|---|
@@ -60,17 +60,17 @@ Skrzynka `nurt-mcp` udostępnia trzy narzędzia i zestaw zasobów tylko do odczy
 | `nurt_check` | narzędzie | sprawdza program bez uruchamiania; zwraca `nurt-check/1` |
 | `nurt://help/{topic}`, `nurt://schema/{name}`, `nurt://describe/core`, `nurt://describe/group/{name}` | zasoby | pomoc, opublikowane schematy JSON, warstwy opisu dla modeli |
 
-Wywołanie `nurt` zwraca wyrenderowany tekst raportu jako pierwszy blok zawartości, a raport `nurt-report/1` jako zawartość strukturalną; `isError` jest prawdą, gdy raport niesie błąd albo wywołanie się nie powiodło. Postęp jest wysyłany jako `notifications/progress`, gdy klient poda token postępu, a `notifications/cancelled` zatrzymuje program. Serwer jest zbudowany na skrzynce `rmcp` i negocjuje rewizje protokołu 2024-11-05, 2025-03-26, 2025-06-18 i 2025-11-25; klient, który zażąda innej rewizji, otrzymuje 2025-11-25. Transport HTTP obsługuje jeden punkt końcowy, `/mcp`, z identyfikatorem sesji w nagłówku `Mcp-Session-Id`, limitem bezczynności jednej godziny na sesję oraz sprawdzaniem nagłówków `Host` i `Origin` przed atakiem DNS rebinding.
+Wywołanie `nurt` zwraca wyrenderowany tekst raportu jako pierwszy blok zawartości, a raport `nurt-report/1` jako zawartość strukturalną; `isError` jest prawdą, gdy raport niesie błąd albo wywołanie się nie powiodło. Postęp jest wysyłany jako `notifications/progress`, gdy klient poda token postępu, a `notifications/cancelled` zatrzymuje program. Serwer jest zbudowany na module `rmcp` i negocjuje rewizje protokołu 2024-11-05, 2025-03-26, 2025-06-18 i 2025-11-25; klient, który zażąda innej rewizji, otrzymuje 2025-11-25. Transport HTTP obsługuje jeden punkt końcowy, `/mcp`, z identyfikatorem sesji w nagłówku `Mcp-Session-Id`, limitem bezczynności jednej godziny na sesję oraz sprawdzaniem nagłówków `Host` i `Origin` przed atakiem DNS rebinding.
 
 ## Serwer języka
 
-`nurt lsp` implementuje Language Server Protocol 3.17 dla plików `.nurt`. Publikuje diagnostykę (korekty zapisu oraz błędy odczytu i wiązania, z kodem, pozycją i poprawkami), stosuje szybkie poprawki, formatuje dokument do jego postaci kanonicznej, uzupełnia nazwy, parametry i odwołania `@`, pokazuje sygnatury i opisy po najechaniu oraz klasyfikuje tokeny na potrzeby podświetlania. Pozycje są wymieniane w UTF-32, gdy klient to oferuje, a w UTF-16 w pozostałych przypadkach.
+`nurt lsp` implementuje Language Server Protocol 3.17 dla plików `.nurt`. Publikuje diagnostykę (korekty zapisu oraz błędy analizy składniowej i weryfikacji, z kodem, pozycją i poprawkami), stosuje szybkie poprawki, formatuje dokument do jego postaci kanonicznej, uzupełnia nazwy, parametry i odwołania `@`, pokazuje sygnatury i opisy po najechaniu oraz klasyfikuje tokeny na potrzeby podświetlania. Pozycje są wymieniane w UTF-32, gdy klient to oferuje, a w UTF-16 w pozostałych przypadkach.
 
-Skrzynka `nurt-lspclient` działa w przeciwnym kierunku. To klient, który na żądanie uruchamia serwery języka innych języków, po jednym na serwer i korzeń projektu, dla poleceń kodu źródłowego.
+Moduł `nurt-lspclient` działa w przeciwnym kierunku. To klient, który na żądanie uruchamia serwery języka innych języków, po jednym na serwer i korzeń projektu, dla poleceń kodu źródłowego.
 
 ## Schemat definicji narzędzia
 
-Agent AI wywołuje produkt przez jedno narzędzie o nazwie `nurt`. `nurt schema tool` drukuje opublikowany schemat `nurt-tool/1` oraz, z opcjami, definicję narzędzia dla platformy; skrzynka `nurt-tooldef` tworzy te same dane przez `render`. Wynik jest deterministyczny dla tych samych danych wejściowych.
+Agent AI wywołuje produkt przez jedno narzędzie o nazwie `nurt`. `nurt schema tool` drukuje opublikowany schemat `nurt-tool/1` oraz, z opcjami, definicję narzędzia dla platformy; moduł `nurt-tooldef` tworzy te same dane przez `render`. Wynik jest deterministyczny dla tych samych danych wejściowych.
 
 | Format | Platforma |
 |---|---|
@@ -88,7 +88,7 @@ nurt schema tool --format mcp --language pl --groups all
 
 Opis zawiera grupę podstawową, a potem wybrane grupy opcjonalne, dzięki czemu host ładuje grupy poleceń na żądanie. `catalog_version` zapisuje wersję katalogu poleceń, z którego pochodzi opis. Zobacz [definicję narzędzia](/pl/docs/integrators/tool-definition/) i [wywołania narzędzia](/pl/docs/integrators/tool-calls/).
 
-## Wersjonowanie każdego interfejsu
+## Wersjonowanie interfejsów
 
 | Interfejs | Wersja | Reguła |
 |---|---|---|
@@ -101,6 +101,6 @@ Opis zawiera grupę podstawową, a potem wybrane grupy opcjonalne, dzięki czemu
 
 Zestaw zgodności `nurt-conformance` rozmawia z implementacją wyłącznie przez `nurt serve --stdio`, więc host przypina główną wersję używanych formatów i sprawdza implementację tymi samymi przypadkami. Schematy wszystkich dokumentów są w `spec/schemas/`.
 
-## Dalej
+## Zobacz także
 
-[Interfejs C i wiązania](/pl/architecture/c-interface/) opisują bibliotekę. [Przewodnik integratora](/pl/docs/integrators/) zawiera wskazówki dla hostów, które dają modelowi narzędzie `nurt`.
+[Interfejs C i powiązania](/pl/architecture/c-interface/) opisują bibliotekę. [Przewodnik integratora](/pl/docs/integrators/) zawiera wskazówki dla hostów, które dają modelowi narzędzie `nurt`.
