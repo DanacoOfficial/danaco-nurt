@@ -6,7 +6,7 @@
 // Responsibility:   Inverse operations of changes outside the file system.
 // Dependencies:     nurt_contracts, nurt_directory, nurt_sys, serde
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Inverse operations of changes outside the file system.
@@ -31,6 +31,7 @@
 //! | `enable`, `disable` | start type before | the opposite command |
 //! | `restart` | none | irreversible |
 //! | `accounts.*`, `groups.*`, `mount`, `unmount`, `sysctl.set`, `modules.*`, `power.*`, `disks.*` | states before and after of the account, group, mount point, parameter or module | the inverse of `nurt_sys::admin::inverse` |
+//! | `defender.exclusion` | the state of the exclusion before and after | the program of `nurt_sys::defender::undo::derive`; `defender.scan` and `defender.update` are irreversible |
 //! | `vm.power`, `vm.checkpoint`, `vm.create`, `vm.modify` | states before and after of the machine, the checkpoint or the disk | the program of `nurt_sys::hyperv::undo::derive`; `vm.remove`, a reset, the application and the removal of a checkpoint are irreversible |
 //! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app`, `iis.state` | states before and after of the site, the pool, the binding or the application | the program of `nurt_sys::iis::undo::derive` for `start` and `stop`; a change of `applicationHost.config` is undone by the journal, which restores the file; a recycle is irreversible |
 //! | `directory.create`, `directory.modify`, `directory.member`, `directory.account` | states before and after of the object, the membership or the account, and the connection in the marker | the program of `nurt_directory::undo::derive`; `directory.remove`, `directory.password` and an unlock are irreversible |
@@ -46,6 +47,7 @@ use nurt_contracts::report::{Irreversible, IrreversibleEntry, Report, ReportStat
 use nurt_contracts::stage::{CancelToken, EventSink};
 use nurt_directory::undo as directory;
 use nurt_sys::admin::undo as admin;
+use nurt_sys::defender::undo as defender;
 use nurt_sys::hyperv::undo as hyperv;
 use nurt_sys::iis::undo as iis;
 use serde::{Deserialize, Serialize};
@@ -248,6 +250,7 @@ pub fn derive_with(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -
         "restart" => Derived::Irreversible("a restart has no inverse".to_owned()),
         kind if admin::handles(kind) => derive_admin(report),
         kind if directory::handles(kind) => derive_directory(report),
+        kind if defender::handles(kind) => derive_defender(report),
         kind if hyperv::handles(kind) => derive_hyperv(report),
         kind if iis::handles(kind) => derive_iis(report),
         _ => derive_administration(report),
@@ -295,6 +298,18 @@ fn derive_directory(report: &Report) -> Derived {
             Derived::Programs(programs)
         }
         Some(directory::Undo::Irreversible(reason)) => Derived::Irreversible(reason),
+        _ => Derived::None,
+    }
+}
+
+/// Inverse of a Defender command: the opposite change of an exclusion; a
+/// scan and an update of the signatures are irreversible.
+fn derive_defender(report: &Report) -> Derived {
+    match defender::derive(&report.kind, &report.changes) {
+        Some(admin::Undo::Programs(programs)) if !programs.is_empty() => {
+            Derived::Programs(programs)
+        }
+        Some(admin::Undo::Irreversible(reason)) => Derived::Irreversible(reason),
         _ => Derived::None,
     }
 }

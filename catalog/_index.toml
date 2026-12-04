@@ -6,11 +6,11 @@
 # Responsibility:   Configuration or catalog data of catalog/_index.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 224
+total = 228
 
 [[file]]
 name = "core"
@@ -71,6 +71,12 @@ name = "directory"
 file = "directory.toml"
 summary = "Active Directory and LDAP directories: users, groups, computers and organizational units."
 commands = 7
+
+[[file]]
+name = "defender"
+file = "defender.toml"
+summary = "Microsoft Defender status, scans, signature updates and exclusions through WMI."
+commands = 4
 
 [[file]]
 name = "hyperv"
