@@ -35,7 +35,7 @@
 //! its leading delimiters) with the `eol` character, or has none of the
 //! selected tokens, in particular when the token of the first variable is
 //! missing. When only some of the selected tokens exist, the variables of the
-//! missing ones are not set.
+//! missing ones get the empty text, as `cmd.exe` gives them.
 //!
 //! The error text for a bad option string is the string in quotation marks
 //! followed by `was unexpected at this time.`. That the text names the whole
