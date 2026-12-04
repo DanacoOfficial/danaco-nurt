@@ -1,8 +1,8 @@
 {
-  "nurt": "1.1",
-  "bound": "1.1",
-  "catalog_rev": "sha256:eec9e617eeb3d54f6f58868477dcb88d9374e2ea63e574488e8fb6f0f2ba8102",
-  "corr_rev": "sha256:fe02a80527013854e8b00944d5331f20d6e82228f1f07beb95c7510faebf1f3f",
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:0f436c5d19cd6b767a11a635c4736770a8e2279a8e4914788ce9cd7d3eaa738b",
+  "corr_rev": "sha256:4349c88f7ad2f4ffe57bb86bc35d7cb4ed2cf0a1b3dc31929e6cb89d881063fe",
   "program": {
     "statements": [
       {
@@ -36,6 +36,13 @@
               ]
             },
             {
+              "name": "line",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
               "name": "cwd",
               "value": {
                 "t": "path",
@@ -65,6 +72,20 @@
             },
             {
               "name": "stdin",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "terminal",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "answers",
               "value": {
                 "t": "null"
               },
@@ -225,6 +246,55 @@
               "default": true
             },
             {
+              "name": "io_priority",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "umask",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "max_open_files",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "max_processes",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "max_file_size",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "max_stack",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "core_dump",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
               "name": "label",
               "value": {
                 "t": "null"
@@ -280,6 +350,122 @@
               "value": {
                 "t": "enum",
                 "v": "none"
+              },
+              "default": true
+            },
+            {
+              "name": "stdin_file",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "fds",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "input",
+              "value": {
+                "t": "enum",
+                "v": "args"
+              },
+              "default": true
+            },
+            {
+              "name": "pipe",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "pipefail",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "as_file",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "as_sink",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "coproc",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "send",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "receive",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "until",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "close",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "stdout",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "stderr",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "mode",
+              "value": {
+                "t": "enum",
+                "v": "overwrite"
+              },
+              "default": true
+            },
+            {
+              "name": "tee",
+              "value": {
+                "t": "null"
               },
               "default": true
             },

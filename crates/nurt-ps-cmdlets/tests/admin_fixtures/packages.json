@@ -1,0 +1,4 @@
+[
+  { "name": "git", "version": "2.45.0", "manager": "winget", "description": "Distributed version control" },
+  { "name": "7zip", "version": "24.08", "manager": "winget", "description": "File archiver" }
+]

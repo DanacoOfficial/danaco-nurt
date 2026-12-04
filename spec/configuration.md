@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Configuration `nurt-config/1`
@@ -349,7 +349,7 @@ limits.
 |---|---|---|---|
 | `code.servers` | table by language | `python`: `pyright-langserver --stdio`; `typescript`, `javascript`: `typescript-language-server --stdio`; `go`: `gopls`; `rust`: `rust-analyzer`; `c`, `cpp`: `clangd` | language servers; each entry has `command` (program and arguments, found in `PATH`) and optional `init` (initialization options) |
 | `code.servers_allow` | `all`, `off` or list of languages | `all` | servers that may be started |
-| `code.server_idle` | duration | `10m` | time after which an unused server stops |
+| `code.server_idle` | duration | `10m` | time after which an unused server stops; a server also stops when its project root no longer exists and when the Nurt process ends |
 | `code.server_retry` | duration | `5m` | time before a failed server is started again |
 | `code.max_servers` | integer | `4` | servers running at the same time |
 | `code.timeout` | duration | `20s` | time limit of a server request |

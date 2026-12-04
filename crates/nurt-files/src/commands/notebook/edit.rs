@@ -6,7 +6,7 @@
 // Responsibility:   Commands that change the cells of a notebook.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands that change the cells of a notebook: `notebook.insert`,
@@ -45,7 +45,7 @@ use super::{
     count, effect_outcome, find_param, ids_param, load, missing_param, missing_state,
     new_cell_value, notebook_error, notebook_path, range_param, static_info, type_error,
 };
-use crate::common::etag::{Observed, check_if_match};
+use crate::common::etag::{Observed, check_expectation};
 use crate::common::mutation::{apply_changes, planned_change};
 use crate::common::params::if_match_param;
 use crate::common::path::path_field;
@@ -156,7 +156,7 @@ impl EffectStage for NotebookEdit {
         let path = notebook_path(args, ctx)?;
         let mut loaded = load(ctx, &path)?;
         let expected = if_match_param(args, ctx)?;
-        check_if_match(
+        check_expectation(
             &path,
             &Observed::Present(loaded.meta.clone(), Some(loaded.hash())),
             expected.as_ref().and_then(|tags| tags.expected(&path)),

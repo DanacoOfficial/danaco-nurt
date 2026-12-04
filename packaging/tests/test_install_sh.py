@@ -72,7 +72,7 @@ class InstallScriptTest(unittest.TestCase):
     def test_links_the_interpreter_names_to_nurt(self):
         result = self.install()
         self.assertEqual(result.returncode, 0, result.stderr)
-        for name in ("sh", "bash", "pwsh", "node", "npm", "npx"):
+        for name in ("sh", "bash", "pwsh", "powershell", "node", "npm", "npx"):
             link = self.bin_dir / name
             self.assertTrue(link.is_symlink(), name)
             self.assertEqual(os.readlink(link), "nurt", name)

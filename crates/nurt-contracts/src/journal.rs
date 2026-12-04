@@ -6,7 +6,7 @@
 // Responsibility:   Operation journal: the only path for changing user data.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operation journal: the only path for changing user data.
@@ -1390,8 +1390,15 @@ pub enum OnConflict {
     /// `E_JOURNAL_PARTIAL` for partial entries) listing the differences.
     #[default]
     Report,
-    /// Undo anyway; the current content is preserved in the undo entry.
+    /// Undo anyway; the current content is preserved in the undo entry. In a
+    /// text file that changed after the operation only the changes of the
+    /// operation are undone and the later changes stay; a later change of the
+    /// same lines, a binary file or content that was not kept fails with
+    /// `E_JOURNAL_CONFLICT` listing them.
     Force,
+    /// Like [`OnConflict::Force`], but restores the whole file from the state
+    /// before the operation and so removes the later changes of the file.
+    Restore,
     /// Also undo later entries touching the same items, newest first.
     IncludeLater,
     /// For partial entries, undo the remaining items and report the released
@@ -1630,7 +1637,7 @@ pub struct PreviewItem {
     pub ops: Vec<OpId>,
     /// Action of the newest of those operations on the item.
     pub action: TargetAction,
-    /// State recorded after the newest of those operations.
+    /// State of the item found now.
     pub now: Option<AfterState>,
     /// State the item returns to: the one recorded before the oldest of them.
     pub restored: BeforeState,
@@ -1654,6 +1661,10 @@ pub struct UndoPreview {
     pub skipped: Vec<SkippedEntry>,
     /// Entries of the selection that expired; a call of the undo would fail.
     pub expired: Vec<OpId>,
+    /// Consequences of the requested `on_conflict` that the caller should see
+    /// before the undo: lines of later changes that a whole restore removes
+    /// and later changes that a merge cannot separate.
+    pub warnings: Vec<String>,
 }
 
 /// Point of a session set by `session.mark`: the operations after it form a
@@ -2240,6 +2251,22 @@ pub trait JournalStore: Send + Sync {
     fn session_changes(&self, query: &SessionChangesQuery) -> Result<SessionChanges> {
         let _ = query;
         Err(unsupported("session reports"))
+    }
+
+    /// Net changes of the files of one entry, whatever its session, with the
+    /// content before the entry and the content now when `with_content` is
+    /// true. `undo` and `redo` use it to show the difference of the content
+    /// that they restored.
+    ///
+    /// The default implementation fails with `E_STAGE_FAILED`: a store that
+    /// keeps no content cannot summarize it.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_IO` when the entry or a file cannot be read.
+    fn entry_changes(&self, op: OpId, with_content: bool) -> Result<SessionChanges> {
+        let _ = (op, with_content);
+        Err(unsupported("entry reports"))
     }
 
     /// Reasons that the programs of the operations of a session state, oldest

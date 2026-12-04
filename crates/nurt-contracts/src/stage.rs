@@ -6,7 +6,7 @@
 // Responsibility:   Stage implementation interface, record streams and execution context.
 // Dependencies:     indexmap, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage implementation interface, record streams and execution context.
@@ -99,6 +99,9 @@ pub enum CancelReason {
     Limit,
     /// The engine is shutting down (`E_CANCELLED`).
     Shutdown,
+    /// The terminal of the console closed or the session ended: `SIGHUP`, or
+    /// the closing of the console window on Windows (`E_CANCELLED`).
+    Hangup,
 }
 
 impl CancelReason {
@@ -106,7 +109,7 @@ impl CancelReason {
     #[must_use]
     pub fn error_code(self) -> ErrorCode {
         match self {
-            Self::Requested | Self::Shutdown => ErrorCode::Cancelled,
+            Self::Requested | Self::Shutdown | Self::Hangup => ErrorCode::Cancelled,
             Self::Timeout => ErrorCode::Timeout,
             Self::Limit => ErrorCode::Limit,
         }
@@ -120,6 +123,7 @@ impl CancelReason {
             Self::Timeout => "the time limit of the program elapsed",
             Self::Limit => "a resource limit was reached",
             Self::Shutdown => "the engine is shutting down",
+            Self::Hangup => "the terminal of the console closed",
         };
         contract_error(self.error_code(), message)
     }
@@ -1774,6 +1778,8 @@ pub struct ExecCtx {
     extensions: Arc<Extensions>,
     frame: StageFrame,
     notes: Arc<Mutex<Vec<NotableEntry>>>,
+    end: Arc<AtomicBool>,
+    foreground: bool,
 }
 
 impl ExecCtx {
@@ -1807,6 +1813,37 @@ impl ExecCtx {
             frame,
             ..self.clone()
         }
+    }
+
+    /// The same context for a stage that other stages of the program depend
+    /// on, such as a stage inside `steps` or one followed by a stage that
+    /// reads its result. A program started by such a stage is waited for until
+    /// it ends or the time limit passes; it does not move to the background
+    /// after the default `wait`.
+    #[must_use]
+    pub fn with_foreground(&self, foreground: bool) -> Self {
+        Self {
+            foreground,
+            ..self.clone()
+        }
+    }
+
+    /// The same context without a journal store, for a program whose changes
+    /// the caller records in a transaction of its own: the program keeps no
+    /// journal entry of its own.
+    #[must_use]
+    pub fn without_journal(&self) -> Self {
+        Self {
+            journal: None,
+            ..self.clone()
+        }
+    }
+
+    /// Returns `true` when the running stage must be waited for until it ends,
+    /// see [`with_foreground`](ExecCtx::with_foreground).
+    #[must_use]
+    pub fn foreground(&self) -> bool {
+        self.foreground
     }
 
     /// The same context with another cancellation token, for work that must
@@ -2043,6 +2080,20 @@ impl ExecCtx {
         lock(&self.notes).push(notable);
     }
 
+    /// Asks the executor to end the program once the running statement is
+    /// done, as an `exit` with the code 0 does. A stage calls it when nothing
+    /// may run after it, as `exec` does: the console process is replaced.
+    pub fn end_program(&self) {
+        self.end.store(true, Ordering::Release);
+    }
+
+    /// Whether a stage asked to end the program with
+    /// [`end_program`](ExecCtx::end_program).
+    #[must_use]
+    pub fn program_ended(&self) -> bool {
+        self.end.load(Ordering::Acquire)
+    }
+
     /// Takes all notes recorded so far, in recording order.
     #[must_use]
     pub fn take_notes(&self) -> Vec<NotableEntry> {
@@ -2224,6 +2275,8 @@ impl ExecCtxBuilder {
             extensions: Arc::new(self.extensions),
             frame: self.frame,
             notes: Arc::new(Mutex::new(Vec::new())),
+            end: Arc::new(AtomicBool::new(false)),
+            foreground: false,
         }
     }
 }
@@ -2390,6 +2443,7 @@ mod tests {
         assert_eq!(late.reason(), Some(CancelReason::Timeout));
         assert_eq!(late.check().unwrap_err().code(), ErrorCode::Timeout);
         assert_eq!(CancelReason::Shutdown.error_code(), ErrorCode::Cancelled);
+        assert_eq!(CancelReason::Hangup.error_code(), ErrorCode::Cancelled);
         assert_eq!(CancelReason::Limit.error_code(), ErrorCode::Limit);
     }
 

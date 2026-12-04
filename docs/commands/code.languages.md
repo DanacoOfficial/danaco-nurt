@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.languages. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.languages
@@ -34,6 +34,11 @@ not start servers and does not wait for requests in progress, so it answers
 while other commands use the servers. A server is reported as found when its
 program is on `PATH` and `code.servers_allow` allows it. Without a server
 pool, `server` gives the configured program and `server_found` is `false`.
+
+Nurt stops the language servers it started when they are unused for
+`code.server_idle` (default `10m`), when the project root of a server no longer
+exists, and when the Nurt process ends. A server is asked to `shutdown` and
+`exit`; a server that does not end is then stopped by signal.
 
 ## Parameters
 

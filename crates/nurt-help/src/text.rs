@@ -6,7 +6,7 @@
 // Responsibility:   Fixed texts of the help and of the description layers, in English and Polish.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed texts of the help and of the description layers, in English and
@@ -20,10 +20,6 @@ pub const TAGLINE: &str = "Command shell and language where every change can be 
 
 /// Polish rendering of the canonical sentence that describes the product.
 pub const TAGLINE_PL: &str = "Powłoka poleceń i język, w którym każdą zmianę można cofnąć";
-
-/// Line that opens an answer that is available only in English, in Polish: it
-/// tells the reader that the answer below is in English.
-pub const ENGLISH_ONLY_NOTICE: &str = "Ten temat jest dostępny tylko po angielsku.";
 
 /// First line of the `help` output: the product name, the package version
 /// and the canonical sentence.
@@ -451,7 +447,20 @@ pub(crate) const fn corrections(language: Language) -> &'static [&'static str] {
 
 /// Names of the topics that explain one part of the syntax; errors of the
 /// binder and of the lexer point at them.
-pub(crate) const PART_TOPICS: [&str; 5] = ["pipelines", "let", "paths", "records", "lists"];
+pub(crate) const PART_TOPICS: [&str; 12] = [
+    "pipelines",
+    "let",
+    "paths",
+    "records",
+    "lists",
+    "when",
+    "each",
+    "repeat",
+    "while",
+    "steps",
+    "define",
+    "params",
+];
 
 /// Lines of the topic of one part of the syntax, taken from the core layer so
 /// that both agree; `None` for a name that is not in [`PART_TOPICS`].
@@ -463,7 +472,21 @@ pub(crate) fn part_topic(name: &str, language: Language) -> Option<Vec<&'static 
             .map(|line| line.text(language))
             .collect()
     };
+    let construct = |position: usize| -> Vec<&'static str> {
+        CONSTRUCTS
+            .lines
+            .get(position)
+            .map(|line| line.text(language))
+            .into_iter()
+            .collect()
+    };
     let mut lines = match name {
+        "when" => construct(0),
+        "each" => construct(1),
+        "repeat" | "while" => construct(2),
+        "steps" => construct(3),
+        "define" => construct(4),
+        "params" => construct(5),
         "pipelines" | "let" => program(&[0, 1]),
         "paths" => program(&[2]),
         "lists" => program(&[3]),

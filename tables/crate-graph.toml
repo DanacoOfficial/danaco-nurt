@@ -217,6 +217,12 @@ area = "process"
 summary = "Running programs, jobs, limits, process groups, change detection, effect classifier."
 deps = ["nurt-contracts", "nurt-types", "nurt-interp-host"]
 
+[crate.nurt-shcompat]
+layer = "library"
+area = "process"
+summary = "Interpreter of the POSIX sh and bash languages."
+deps = ["nurt-interp-host"]
+
 [crate.nurt-git-transport]
 layer = "library"
 area = "git"

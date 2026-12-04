@@ -59,7 +59,7 @@
     "steps": 15,
     "seconds": 120
   },
-  "oracle_program": "find \"spool\" type: file |> filter size == 0",
+  "oracle_program": "find \"spool\" type: file |> filter size == 0b",
   "reference_pwsh": "Get-ChildItem spool -Recurse -File | Where-Object Length -eq 0 | ForEach-Object FullName\n",
   "tags": [
     "find",

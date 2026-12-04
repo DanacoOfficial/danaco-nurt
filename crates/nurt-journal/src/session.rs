@@ -6,7 +6,7 @@
 // Responsibility:   Marks of a session and the net changes of its files, computed from the journal entries.
 // Dependencies:     nurt_contracts, serde, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Marks of a session and the net changes of its files.
@@ -668,10 +668,51 @@ pub(crate) fn session_changes(
     query: &SessionChangesQuery,
 ) -> Result<SessionChanges> {
     let (entries, expired) = session_entries(ctx, &query.session, query.after)?;
+    summarize(
+        ctx,
+        entries,
+        expired,
+        query.path.as_ref(),
+        query.with_content,
+    )
+}
+
+/// Net changes of the files of one entry, wherever its session: the content
+/// before the entry and the content now.
+///
+/// An entry that is not available any more gives no files and lists itself
+/// in `expired`.
+///
+/// Fails with `E_IO` when the entry, a preserved content or a file cannot be
+/// read.
+pub(crate) fn entry_changes(
+    ctx: &JournalCtx,
+    op: OpId,
+    with_content: bool,
+) -> Result<SessionChanges> {
+    let mut entries = Vec::new();
+    let mut expired = Vec::new();
+    if let Some(entry) = ctx.load(op)? {
+        if entry.is_expired() || entry.state == EntryState::Corrupt {
+            expired.push(op);
+        } else {
+            entries.push(entry);
+        }
+    }
+    summarize(ctx, entries, expired, None, with_content)
+}
+
+fn summarize(
+    ctx: &JournalCtx,
+    entries: Vec<JournalEntry>,
+    expired: Vec<OpId>,
+    scope: Option<&AbsPath>,
+    with_content: bool,
+) -> Result<SessionChanges> {
     let (tracks, moves) = track_entries(&entries);
     let mut nets: BTreeMap<AbsPath, (Net, Content)> = BTreeMap::new();
     for (path, track) in &tracks {
-        if let Some(net) = net_of(ctx, path, track, query.with_content)? {
+        if let Some(net) = net_of(ctx, path, track, with_content)? {
             nets.insert(path.clone(), net);
         }
     }
@@ -712,7 +753,7 @@ pub(crate) fn session_changes(
     }
     let mut files = Vec::with_capacity(nets.len());
     for (path, (net, current_bytes)) in nets {
-        let in_scope = query.path.as_ref().is_none_or(|wanted| {
+        let in_scope = scope.is_none_or(|wanted| {
             path.starts_with(wanted)
                 || net
                     .from
@@ -734,8 +775,8 @@ pub(crate) fn session_changes(
             hash_after: net.hash_after,
             kept: net.kept,
             external: net.external,
-            content_before: limit_content(net.content_before, query.with_content),
-            content_after: limit_content(current_bytes, query.with_content),
+            content_before: limit_content(net.content_before, with_content),
+            content_after: limit_content(current_bytes, with_content),
         });
     }
     files.sort_by_key(|file| file.path.to_language_string());

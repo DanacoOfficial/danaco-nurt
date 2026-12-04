@@ -6,12 +6,13 @@
 // Responsibility:   Meanings and fixes of the error codes, and the help reference attached to an error.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Meanings and fixes of the error codes, and the help reference attached
 //! to an error.
 
+use nurt_contracts::envelope::Language;
 use nurt_contracts::error::{Error, ErrorCode};
 
 /// Meaning and typical fix of one error code.
@@ -25,7 +26,7 @@ pub struct ErrorNote {
     pub fix: &'static str,
 }
 
-const fn note(code: ErrorCode, meaning: &'static str, fix: &'static str) -> ErrorNote {
+pub(crate) const fn note(code: ErrorCode, meaning: &'static str, fix: &'static str) -> ErrorNote {
     ErrorNote { code, meaning, fix }
 }
 
@@ -354,7 +355,7 @@ pub const NOTES: &[ErrorNote] = &[
     note(
         ErrorCode::ApprovalRequired,
         "a change reaches scope.approve_targets or scope.approve_bytes over the whole program and the call does not approve it; the plan is returned and nothing was changed",
-        "read the numbers, then repeat the same program with approve: true (command line: --approve)",
+        "read the numbers, then repeat the same program with the call option approve: true (command line: --approve)",
     ),
     note(
         ErrorCode::StageFailed,
@@ -569,6 +570,23 @@ pub fn error_note(code: ErrorCode) -> Option<&'static ErrorNote> {
     NOTES.iter().find(|note| note.code == code)
 }
 
+/// Note of an error code in a language: the Polish note for
+/// [`Language::Pl`], the English note otherwise.
+#[must_use]
+pub fn error_note_in(code: ErrorCode, language: Language) -> Option<&'static ErrorNote> {
+    notes_in(language).iter().find(|note| note.code == code)
+}
+
+/// Notes of all error codes in a language, in the order of the codes.
+#[must_use]
+pub const fn notes_in(language: Language) -> &'static [ErrorNote] {
+    if matches!(language, Language::Pl) {
+        crate::errors_pl::NOTES_PL
+    } else {
+        NOTES
+    }
+}
+
 /// Topic of `help` for an error that needs no command name.
 fn fixed_topic(code: ErrorCode) -> Option<&'static str> {
     match code {
@@ -659,6 +677,19 @@ mod tests {
             assert!(error_note(*code).is_some(), "{code} has no note");
         }
         assert_eq!(NOTES.len(), ErrorCode::ALL.len());
+    }
+
+    #[test]
+    fn polish_notes_follow_the_codes_and_are_filled() {
+        let codes: Vec<ErrorCode> = crate::errors_pl::NOTES_PL.iter().map(|n| n.code).collect();
+        assert_eq!(codes, ErrorCode::ALL);
+        for note in crate::errors_pl::NOTES_PL {
+            assert!(
+                !note.meaning.is_empty() && !note.fix.is_empty(),
+                "{}",
+                note.code
+            );
+        }
     }
 
     #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Clock and host of the running process, read from the operating system.
 // Dependencies:     nurt_contracts, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Clock and host of the running process, read from the operating system.
@@ -18,13 +18,12 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
+use nurt_contracts::env::{Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
 use nurt_contracts::stage::{CancelReason, CancelToken};
 
 /// Longest interval between two checks of the cancellation token while
 /// sleeping.
 const SLEEP_SLICE: Duration = Duration::from_millis(10);
-const BOOT_ID_FILE: &str = "/proc/sys/kernel/random/boot_id";
 const UNKNOWN: &str = "unknown";
 
 /// Whether the output code page of the console of this process is UTF-8. On a
@@ -106,27 +105,34 @@ impl Clock for SystemClock {
         self.origin.elapsed()
     }
 
+    /// Readings of the clocks of the operating system. The two monotonic
+    /// readings count from the boot of the computer, not from the start of the
+    /// process: the journal compares readings of different processes that
+    /// share a boot, and a reading counted from the start of a process would
+    /// move the time of its entries forwards by the age of the process.
     fn stamp(&self) -> ClockStamp {
-        let elapsed = self.monotonic();
-        ClockStamp {
-            wall: self.now(),
-            boot: BootId(read_trimmed(BOOT_ID_FILE).unwrap_or_else(|| UNKNOWN.to_owned())),
-            since_boot_with_suspend: elapsed,
-            since_boot_active: elapsed,
-        }
+        nurt_fs::clock::SystemClock::new().stamp()
     }
 
     fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
-        let deadline = Instant::now() + duration;
+        // A duration that the clock cannot represent as a point in time has no
+        // deadline: the sleep then ends only by cancellation.
+        let deadline = Instant::now().checked_add(duration);
         loop {
             if cancel.is_cancelled() {
                 return Err(cancel.reason().unwrap_or(CancelReason::Requested));
             }
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                return Ok(());
-            }
-            std::thread::sleep(remaining.min(SLEEP_SLICE));
+            let slice = match deadline {
+                Some(deadline) => {
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    if remaining.is_zero() {
+                        return Ok(());
+                    }
+                    remaining.min(SLEEP_SLICE)
+                }
+                None => SLEEP_SLICE,
+            };
+            std::thread::sleep(slice);
         }
     }
 }
@@ -236,6 +242,15 @@ mod tests {
     }
 
     #[test]
+    fn stamp_counts_from_the_boot_and_not_from_the_start_of_the_clock() {
+        let before = nurt_fs::clock::SystemClock::new().stamp();
+        let stamp = SystemClock::new().stamp();
+        assert!(stamp.since_boot_with_suspend >= before.since_boot_with_suspend);
+        assert!(stamp.since_boot_active >= before.since_boot_active);
+        assert_eq!(stamp.boot, before.boot);
+    }
+
+    #[test]
     fn wall_time_is_after_the_epoch() {
         assert!(SystemClock::new().now() > WallTime::UNIX_EPOCH);
     }
@@ -246,6 +261,15 @@ mod tests {
         let cancel = CancelToken::new();
         cancel.cancel(CancelReason::Requested);
         let result = clock.sleep(Duration::from_secs(30), &cancel);
+        assert_eq!(result, Err(CancelReason::Requested));
+    }
+
+    #[test]
+    fn sleep_of_an_unrepresentable_duration_ends_by_cancellation() {
+        let clock = SystemClock::new();
+        let cancel = CancelToken::new();
+        cancel.cancel(CancelReason::Requested);
+        let result = clock.sleep(Duration::MAX, &cancel);
         assert_eq!(result, Err(CancelReason::Requested));
     }
 

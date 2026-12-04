@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents replace. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # replace
@@ -42,7 +42,9 @@ occurrence always takes precedence, and the replacement takes the
 indentation, the indentation unit and the line endings of the place it
 replaces. A regular expression `/…/` is matched exactly. `^` and `$` match at
 line boundaries, and a match does not span lines unless `multiline` is set,
-which also lets `.` match a line break. A regular expression with
+which also lets `.` match a line break. A regular expression that names a line
+break (`\n` or `\r`, outside a negated character class) can span lines without
+`multiline`; only `multiline` lets `.` match a line break. A regular expression with
 look-around or back-references is evaluated by the backtracking engine.
 
 For regular expressions and input matches `with` is a template: `$1` and

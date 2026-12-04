@@ -25,7 +25,7 @@ clock.set <time>
 
 ## Description
 
-`clock.set` sets the date and time of the clock to an instant in UTC: `clock_settime(2)` on Linux (`date -u -s` when it is not available, with the note `native_fallback`), `date -u` on macOS and `Set-Date` on Windows. Setting the time is irreversible: the previous reading is lost, so `undo` cannot restore it and the report lists the change as irreversible. A system with network time switched on corrects the clock again; switch it off first with `clock.ntp`.
+`clock.set` sets the date and time of the clock to an instant in UTC: `clock_settime(2)` on Linux (`date -u -s` when it is not available, with the note `native_fallback`), `date -u` on macOS and `SetSystemTime` on Windows (with `date` and `time` of `cmd` as the fallback). Setting the time is irreversible: the previous reading is lost, so `undo` cannot restore it and the report lists the change as irreversible. A system with network time switched on corrects the clock again; switch it off first with `clock.ntp`.
 
 The previous value is read before the change and recorded as the target `clock:time`.
 
@@ -50,7 +50,7 @@ The previous value is read before the change and recorded as the target `clock:t
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | The previous reading of the clock cannot be restored. |
-| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `powershell`; On Linux the time zone and network time go through systemd-timedated on the system bus and the clock through clock_settime(2), with timedatectl and date as the fallback; elsewhere the clock is read and set through systemsetup, tzutil and, on Windows, PowerShell for the time service. |
+| External use | `system_program`: `timedatectl`, `systemsetup`, `tzutil`, `date`, `reg`, `sc`, `cmd`; On Linux the time zone and network time go through systemd-timedated on the system bus and the clock through clock_settime(2), with timedatectl and date as the fallback; elsewhere the clock is read and set through systemsetup and tzutil; on Windows the clock is set through SetSystemTime, with cmd (date and time) as the fallback, and the time service is read from the registry (reg) and switched with sc and net start or net stop run by cmd. |
 
 ## Examples
 

@@ -41,7 +41,7 @@ The shell removes the quotes of its own before it starts the program, so a text 
 | `--version` | flag | | Print the version with the build data, the copyright and the license. |
 | `-h`, `--help` | flag | | Print the usage. As the first argument after the name of a subcommand it prints the usage of that subcommand and ends with exit code 0, without running it. |
 
-The options of a program (`--variant`, `--preview`, `--approve`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash.
+The options of a program (`--variant`, `--preview`, `--approve`, `--trace`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash.
 
 ## Output and colour
 
@@ -80,6 +80,7 @@ The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` and the compati
 | `pwsh` | `nurt-ps` | `pwsh` |
 | `node` | `nurt-nodehost`, `nurt-npm` | `node`, `npm`, `npx` |
 | `stub` | `nurt-ffi` with recorded answers | `serve` (testing only) |
+| `native` | the loading of native extension libraries, off by default | none; the commands of the extensions installed with `ext.native = true` |
 
 ## Shell entry
 
@@ -116,7 +117,7 @@ Runs a program given as arguments.
 Syntax:
 
 ```
-nurt exec [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--limit N]
+nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N]
           [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
 ```
 
@@ -125,6 +126,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--lim
 | `--variant` | `a`, `b`, `c` | configured variant | Notation of the program text. |
 | `--preview` | flag | off | Compute the effect without applying it. |
 | `--approve` | flag | off | Approve a change that reaches `scope.approve_targets` or `scope.approve_bytes` over the whole program; without it the plan is returned and the error is `E_APPROVAL_REQUIRED`. Sets the call option `approve: true`; the command `erase` is not subject to it and confirms itself with `E_CONFIRM`. |
+| `--trace` | flag | off | Write the trace of the execution into the result: a line for every statement, branch and iteration, with the line of the program (`spec/report.md`, section 2.3). Sets the call option `trace: true`; the equivalent of `set -x` and `Set-PSDebug -Trace 1`. |
 | `--json` | flag | off | Same as `--format json`. |
 | `--format` | `text`, `json`, `markdown`, `compact` | `text` | Format of the result. |
 | `--limit` | integer 1 to 5000 | 50 | Records per page. |
@@ -148,7 +150,7 @@ nurt exec --preview remove "/tmp/build/old.log"
 Runs a program file with the values of its parameters. The file is one program: several statements, `when`, loops, `steps` and functions are allowed; several pipelines that change are written with `steps`. A first line starting with `#!` is ignored.
 
 ```text
-nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--json | --format F] [--limit N] [--verbosity V]
+nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V]
 nurt run <file> --help
 ```
 
@@ -182,7 +184,7 @@ Runs a script file. Each pipeline of the file is its own operation. A first line
 Syntax:
 
 ```
-nurt script <file | -> [--preview] [--approve] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
+nurt script <file | -> [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
 ```
 
 The file `-` is the standard input. The options are those of `exec`.
@@ -193,6 +195,38 @@ Example:
 
 ```
 nurt script clean.nurt --preview
+```
+
+## `test`
+
+Runs the tests of Nurt scripts and reports them: the counterpart of `node --test`, Pester and bats. Every function `define test_NAME() { … }` without parameters in a file is a test. A file without such a function is one test that passes when the program ends without an error.
+
+Syntax:
+
+```
+nurt test [--filter TEXT] [--timeout T] [--bail] [--list] [--json | --format F] [--verbosity V] [PATH...]
+```
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `PATH` | file or directory | `.` | A file is taken as it is. A directory is searched at any depth for files named `*.test.nurt`, in the order of their names; directories that start with `.` and the directories `node_modules` and `target` are skipped. |
+| `--filter` | text | none | Run only the tests whose name `FILE::test_NAME` contains the text. |
+| `--timeout` | duration | `120s` | Time limit of one test, as the call option `timeout`. |
+| `--bail` | flag | off | Stop after the first failed test. |
+| `--list` | flag | off | List the names of the tests and run none. |
+| `--json`, `--format` | | `text` | `json` writes one document with the counts and every test. |
+| `--verbosity` | `quiet`, `normal`, `detailed` | `normal` | `detailed` lists the tests that passed too. |
+
+A test runs as the program of its file followed by the call of the function, the way `nurt run` runs a file, so a body that changes more than one thing is a `steps` block. Each test has a sandbox: a fresh directory is the call option `base`, so a relative path of the test leads into it; the session of the test is undone with `undo session: true` and the directory is removed when the test ends, whether it passed or not. The assertions are the stages `assert` and `verify`: a test fails with the error of the first one that does not hold, and the report gives its code and message.
+
+Result: the text lists each failed test with its error and ends with the line `tests: P passed, F failed (N total, T ms)`; the format `json` has `passed`, `failed`, `total`, `elapsed_ms` and `tests`, a list of `name`, `status` (`passed` or `failed`), `elapsed_ms` and, for a failed test, `error`.
+
+Exit codes: 0 when every test passed, 1 when a test failed or no test was found, 2 for an invalid option.
+
+Example:
+
+```
+nurt test tests --filter rotate
 ```
 
 ## `repl`
@@ -428,7 +462,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `--stdio` | flag | none | Serves one client on the standard input and output. |
-| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.5; connect with `--stdio`. |
+| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.6; connect with `--stdio`. |
 | `--framing` | `ndjson` or `content-length` | `ndjson` | Framing of the messages. |
 | `--stub <directory>` | path | none | Answers requests from recorded cases instead of the engine. Needs the `stub` feature; without it the command ends with exit code 3. |
 
@@ -486,6 +520,8 @@ Syntax:
 nurt migrate <file.sh | file.ps1>
 ```
 
+A statement without a translation stays in the program as a comment with its error code, its problem and its fix. The header of the program and the field `untranslated` of the report name the places of these statements (`line 7`, `lines 7, 12`). `nurt migrate` never proposes a shell (`bash`, `pwsh`) as the way to run what it could not translate.
+
 Without the component in the build the command ends with exit code 3.
 
 Example:
@@ -532,20 +568,33 @@ nurt journal salvage /
 
 ## `ext`
 
-Manages extensions.
+Manages extensions: the installation of a directory, an archive, an address, a Git repository or a registry entry, the update of the packages of the lock file, removal, listing and the keys that may sign extensions. The forms, the lock file `.nurt.ext.lock` and the verification of packages are described in [Extensions](../reference/extensions.md).
 
 Syntax:
 
 ```
-nurt ext install | remove | list
+nurt ext install [SOURCE] [--replace] [--sha256 HEX] [--signature FILE] [--registry URL] [--no-lock]
+nurt ext update [NAME] [--registry URL]
+nurt ext remove NAME [--no-lock]
+nurt ext list [--format text|json]
+nurt ext trust KEY | FILE | --list
 ```
 
-Without the component in the build the command ends with exit code 3.
+| Operation | Result |
+|---|---|
+| `install SOURCE` | Fetches, verifies and installs the package and records it in `.nurt.ext.lock` of the current directory. |
+| `install` | Installs the packages of the lock file; each archive must have the digest that the lock file names. |
+| `update [NAME]` | Installs the newer versions that the requirements of the registry packages of the lock file allow. |
+| `remove NAME` | Removes the extension and its entry in the lock file. |
+| `list` | One line per extension: name, version, interface version and commands. |
+| `trust` | Adds a public key, given as text or as a file of keys, to `trusted-keys`, or lists the keys with their fingerprints. |
+
+The registry is `--registry URL` or the environment variable `NURT_EXT_REGISTRY`. Exit codes are those of `exec`.
 
 Example:
 
 ```
-nurt ext list
+nurt ext install acme@^1.2 --registry https://example.org/ext
 ```
 
 ## `sh`

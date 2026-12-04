@@ -42,7 +42,7 @@ foundation   nurt-types  nurt-catalog
                  |
 base         nurt-fs  nurt-syntax  nurt-testkit  nurt-interp-host
                  |
-library      journal space report plan correct text doc code proc git-transport syslog
+library      journal space report plan correct text doc code proc shcompat git-transport syslog
              pdf-extract crashfs jaq-json
                  |
 component    bind help langserver migrate exec ext archive notebook files

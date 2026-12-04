@@ -27,10 +27,10 @@ structured report of its effects.
 
 ## Status
 
-The current version is 0.1.5; the first release was 0.1.0. The language front
+The current version is 0.1.6; the first release was 0.1.0. The language front
 end, the engine, the command catalog, the undo journal, the command line
 program, the Model Context Protocol server, the language server and the C
-interface are implemented and work together. Release 0.1.5 provides archives
+interface are implemented and work together. Release 0.1.6 provides archives
 for Linux (glibc and musl, x86_64 and aarch64) and Windows (MSVC, x86_64 and
 aarch64); there is no macOS archive, and macOS is built from source. The
 release is not stable: the language, the syntax tree, the command catalog, the
@@ -46,8 +46,13 @@ changes of each release and the known issues are listed in the
   `libgcc_s.so.1` dynamically (the `.deb` and `.rpm` packages declare them);
   the other libraries are part of the executable;
   the musl build for Linux is linked statically.
-- File, text, archive, document, code, version control, network and system
-  operations are implemented in the program and do not invoke external tools.
+- File, text, archive, document, code, version control and network operations
+  are implemented in the program and do not invoke external tools. System
+  administration on Linux (kernel parameters, mounts, kernel modules, routes,
+  DNS, clock and power) uses system calls, netlink and D-Bus where the
+  interface is available; accounts, groups, disks, the firewall and packages
+  use the programs of the system, which are also the fallback when an
+  interface is missing (the note `native_fallback`).
 - Stages exchange records with named fields (files, lines, matches, processes)
   instead of unstructured text.
 - Names, parameters and types are validated against the command catalog
@@ -84,7 +89,7 @@ Build:
 
 ```sh
 git clone https://github.com/DanacoOfficial/danaco-nurt.git
-cd nurt
+cd danaco-nurt
 cargo build --release --locked
 ```
 

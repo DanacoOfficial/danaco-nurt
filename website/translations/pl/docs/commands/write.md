@@ -29,7 +29,11 @@ a istniejący zastępowany, a wynik zawiera ostrzeżenie `overwrote_existing` z
 rozmiarem zastąpionej zawartości; poprzednia zawartość jest przechowywana w
 dzienniku jak przy `overwrite`. `create` kończy się błędem `E_EXISTS`, gdy
 plik istnieje; `overwrite` zastępuje zawartość; `append` dodaje tekst na
-końcu; `prepend` dodaje go na początku. Każdy tryb tworzy brakujący plik.
+końcu; `prepend` dodaje go na początku. Każdy tryb tworzy brakujący plik. `append`
+dodaje tekst tak, jak jest, bez separatora: gdy ostatni wiersz pliku nie ma
+końca wiersza, pierwszy wiersz tekstu łączy się z nim (`a\nb` i `c\n` dają
+`a\nbc\n`; `ensure_newline` kończy tekst końcem wiersza), a raport liczy ten
+wiersz jako zmieniony (`lines +1 −1`), a nie jako nowy.
 
 Nowy plik jest w UTF-8 bez znacznika kolejności bajtów, z końcami wierszy
 według klucza konfiguracji `text.new_file_line_ending` (domyślnie `lf`).

@@ -6,7 +6,7 @@
 // Responsibility:   Mutation transaction implementation.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutation transaction implementation.
@@ -108,6 +108,13 @@ const INLINE_MIN_TARGETS: usize = 64;
 /// Largest previous content kept in the manifest.
 const INLINE_MAX_BYTES: u64 = 4096;
 
+/// Largest file whose content after a change is kept in the manifest for the
+/// merge of `undo` with `on_conflict: force`.
+const AFTER_CONTENT_LIMIT: u64 = 64 * 1024;
+
+/// Largest total of the content after the change kept for one operation.
+const AFTER_CONTENT_BUDGET: u64 = 256 * 1024;
+
 /// Write permission bit of the account of a file; a file without it cannot be
 /// reopened for writing to flush it.
 const ACCOUNT_WRITE: u32 = 0o200;
@@ -115,6 +122,10 @@ const ACCOUNT_WRITE: u32 = 0o200;
 /// File flags that the kernel sets on its own (`FS_EXTENT_FL`) and that
 /// restoring a file does not need to bring back.
 const KERNEL_FILE_FLAGS: u64 = 0x0008_0000;
+
+/// Highest bit of the number that names the staged files of a transaction
+/// without an operation number.
+const UNJOURNALED_STAGING_BIT: u64 = 1 << 63;
 
 /// Opens a transaction of a user operation.
 pub(crate) fn begin(ctx: &JournalCtx, request: BeginRequest) -> Box<dyn MutationTx + '_> {
@@ -584,6 +595,7 @@ fn after_record(
             mode: Some(meta.mode),
             hash,
             modified_ns: Some(meta.modified_ns),
+            content: None,
         }),
         Err(error) if error.kind == FsErrorKind::NotFound => Ok(AfterRecord::default()),
         Err(error) => Err(error),
@@ -2031,6 +2043,18 @@ impl Tx<'_> {
         }
     }
 
+    /// Number that names the staged files of the transaction. A transaction
+    /// without a journal entry has no operation number; a number taken from
+    /// its identifier, with the highest bit set so that it cannot equal the
+    /// number of an entry, keeps its staged files apart from those of other
+    /// processes that write in the same directory.
+    fn staging_op(&self) -> OpId {
+        self.op.unwrap_or_else(|| {
+            let bits = self.uuid.as_u128() & u128::from(u64::MAX >> 1);
+            OpId(u64::try_from(bits).unwrap_or_default() | UNJOURNALED_STAGING_BIT)
+        })
+    }
+
     fn staged_path(&self, position: usize) -> Result<AbsPath> {
         let target = &self.targets[position];
         let path = target.fs_path()?;
@@ -2038,10 +2062,7 @@ impl Tx<'_> {
             .parent()
             .ok_or_else(|| misuse("a root cannot be written"))?;
         parent
-            .join_name(&layout::staged_name(
-                self.op.unwrap_or(OpId(0)),
-                target.index(),
-            ))
+            .join_name(&layout::staged_name(self.staging_op(), target.index()))
             .map_err(|error| target_error(target.index(), error))
     }
 
@@ -2134,7 +2155,10 @@ impl Tx<'_> {
         let index = self.targets[position].index();
         let after = match self.targets[position].path.clone() {
             Some(path) => {
-                after_record(self.ctx, &path, hash).map_err(|error| target_error(index, error))?
+                let mut after = after_record(self.ctx, &path, hash)
+                    .map_err(|error| target_error(index, error))?;
+                after.content = self.kept_content(position, &path, &after);
+                after
             }
             None => AfterRecord {
                 exists: true,
@@ -2147,6 +2171,38 @@ impl Tx<'_> {
             index,
             after: state,
         })
+    }
+
+    /// Content of the file after a change of its content, kept in the manifest
+    /// as the common ancestor of the merge that `undo` makes when the file
+    /// changed later. Only small text files are kept, within a budget per
+    /// operation; `None` for every other target.
+    fn kept_content(
+        &self,
+        position: usize,
+        path: &AbsPath,
+        after: &AfterRecord,
+    ) -> Option<Vec<u8>> {
+        if !matches!(
+            self.targets[position].spec.action,
+            TargetAction::Modify | TargetAction::Append | TargetAction::Truncate
+        ) || after.kind != Some(FileKind::File)
+        {
+            return None;
+        }
+        let size = after.size.filter(|size| *size <= AFTER_CONTENT_LIMIT)?;
+        let kept: u64 = self
+            .targets
+            .iter()
+            .filter_map(|target| target.record.after.as_ref()?.content.as_ref())
+            .map(|content| u64::try_from(content.len()).unwrap_or(u64::MAX))
+            .sum();
+        if kept.saturating_add(size) > AFTER_CONTENT_BUDGET {
+            return None;
+        }
+        let bytes = manifest::read_bytes(self.ctx.fs.as_ref(), path).ok()?;
+        let unchanged = Some(ContentHash(Sha256::digest(&bytes).into())) == after.hash;
+        (unchanged && !bytes.contains(&0) && std::str::from_utf8(&bytes).is_ok()).then_some(bytes)
     }
 
     fn provider(&mut self, position: usize, change: ProviderChange) -> Result<Applied> {
@@ -3277,6 +3333,7 @@ impl Tx<'_> {
     fn restore_from(&mut self, mark: usize) -> std::result::Result<Vec<TargetPath>, Fault> {
         let mut failed = Vec::new();
         for position in (mark.min(self.targets.len())..self.targets.len()).rev() {
+            self.discard_staged(position);
             let target = &self.targets[position];
             let dest_changed = target.dest.as_ref().is_some_and(|d| d.moved || d.created);
             if !target.changed && !dest_changed {

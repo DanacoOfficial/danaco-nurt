@@ -93,12 +93,59 @@ sha256sum --check checksums.txt
 ```
 
 The tag of every release is signed with the same key and is verified with
-`git tag -v`. The executable `nurt.exe` carries an Authenticode signature. Its
-certificate is the file `packaging/release/danaco-nurt-codesign.pem` with the
-subject `C=PL, O=Danaco Holding Group Sp. z o.o., CN=Danaco Nurt`. Danaco
-Holding Group Sp. z o.o. issued this certificate itself, so Windows does not
-chain it to a public certification authority and reports the publisher as
-unverified until the certificate is replaced.
+`git tag -v`.
+
+### Verifying the Windows files
+
+The executable `nurt.exe` and the setup files `nurt-<version>-<target>-setup.exe`
+of the releases from 0.1.6 carry an Authenticode signature. The signer is
+`CN=Danaco Holding Group Sp. z o.o.` (certificate
+`packaging/release/danaco-nurt-codesign.pem`, valid to 2029-12-03, extended key
+usage Code Signing, address `support@danaco-group.pl`). The certificate is
+issued by the certification authority of Danaco Holding Group Sp. z o.o.:
+
+```text
+CN=Danaco Holding Group Root CA, O=Danaco Holding Group Sp. z o.o., C=PL
+emailAddress=support@danaco-group.pl
+valid to 2046-12-03
+SHA-256 72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0
+```
+
+The authority is the file `packaging/release/danaco-root-ca.pem`. Windows trusts
+it only after it is installed. Compare the SHA-256 value above with the value
+that `certutil -hashfile danaco-root-ca.pem SHA256` or
+`openssl x509 -in danaco-root-ca.pem -noout -fingerprint -sha256` prints, then
+install the authority as administrator:
+
+```bat
+copy danaco-root-ca.pem danaco-root-ca.cer
+certutil -addstore Root danaco-root-ca.cer
+```
+
+Alternatively import the file into "Trusted Root Certification Authorities"
+(`certmgr.msc`, or `certlm.msc` for all users). The signature is then verified
+with:
+
+```powershell
+Get-AuthenticodeSignature .\nurt.exe | Format-List Status, SignerCertificate
+```
+
+`Status` is `Valid` and the subject of `SignerCertificate` is
+`CN=Danaco Holding Group Sp. z o.o.`. On Linux and macOS:
+
+```sh
+osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt.exe
+```
+
+The command reports `Signature verification: ok`, the signer
+`Danaco Holding Group Sp. z o.o.` and the issuer `Danaco Holding Group Root CA`.
+The release script stops when a file does not pass this check.
+
+The releases 0.1.1 to 0.1.5 are signed with a self-signed certificate
+`CN=Danaco Nurt`, which is the file
+`packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`. Verify those releases
+with `osslsigncode verify -CAfile packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`;
+Windows reports an untrusted root for them until that certificate is imported.
 
 ### Verifying the history
 

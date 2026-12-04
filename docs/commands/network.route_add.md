@@ -25,7 +25,7 @@ network.route_add <destination> [name: value]...
 
 ## Description
 
-`network.route_add` adds a route to the routing table: `RTM_NEWROUTE` of rtnetlink on Linux (`ip route add` when netlink is not available, with the note `native_fallback`), `route add` on macOS and `New-NetRoute` on Windows. `destination` is a network in CIDR form, a host address or `default`. A route needs a `gateway` or an `interface`. When the table already holds a route with the same destination, next hop, interface and metric, nothing is changed and the report states `unchanged`. `undo` removes the route with `network.route_remove`.
+`network.route_add` adds a route to the routing table: `RTM_NEWROUTE` of rtnetlink on Linux (`ip route add` when netlink is not available, with the note `native_fallback`), `route add` on macOS and `netsh interface ipv4|ipv6 add route` on Windows. `destination` is a network in CIDR form, a host address or `default`. A route needs a `gateway` or an `interface`. When the table already holds a route with the same destination, next hop, interface and metric, nothing is changed and the report states `unchanged`. `undo` removes the route with `network.route_remove`.
 
 Routes and DNS are read before the change. The report holds the state before and after (`via=<gateway> dev=<interface> metric=<n>` for a route, `servers=<list>;search=<list>` for DNS), and `undo` restores it.
 
@@ -53,7 +53,7 @@ Routes and DNS are read before the change. The report holds the state before and
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | `undo` removes the route; a route that already exists is left alone. |
-| External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `powershell`; On Linux routes go through rtnetlink and DNS through systemd-resolved on the system bus, with ip and resolvectl as the fallback; elsewhere routes and DNS are read and changed through route, netstat and networksetup, and through the NetTCPIP and DnsClient cmdlets of PowerShell on Windows. |
+| External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `netsh`, `reg`, `ipconfig`; On Linux routes go through rtnetlink and DNS through systemd-resolved on the system bus, with ip and resolvectl as the fallback; elsewhere routes and DNS are read and changed through route, netstat and networksetup, and on Windows through netsh, with the search list of DNS in the registry (reg) and the resolver cache flushed by ipconfig. |
 
 ## Examples
 

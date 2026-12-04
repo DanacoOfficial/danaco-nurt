@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `code.rename`: plan, one transaction, undo, stale plans, alarms and the syntax fallback.
 // Dependencies:     nurt_contracts, u14_support
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `code.rename`: plan, one transaction, undo, stale plans,
@@ -839,6 +839,42 @@ fn stage_form_renames_the_input_symbol() {
     let ctx = context(Config::default());
     execute(&CodeRename::new(None), &arguments, input, &ctx, &log()).unwrap();
     assert!(read(&fixture.b).contains("print(sum_all("));
+}
+
+#[test]
+fn stage_form_renames_a_symbol_once_when_the_input_names_it_in_several_places() {
+    let fixture = fixture();
+    let record = |path: &Path, line: u64| {
+        Record::from(Symbol {
+            name: "total".to_owned(),
+            path: RecordPath::new(path.to_string_lossy()),
+            line,
+            end_line: line,
+            language: "python".to_owned(),
+            source: SymbolSource::Lsp,
+            ..Symbol::default()
+        })
+    };
+    let input = StageInput::records(RecordStream::from_records(vec![
+        record(&fixture.a, 1),
+        record(&fixture.a, 1),
+    ]));
+    let arguments = args(&[("to", Value::Text("sum_all".to_owned())), lsp()]);
+    let stage = CodeRename::new(Some(Arc::new(ScriptedProvider::renaming(server_edits(
+        &fixture,
+    )))));
+    execute(
+        &stage,
+        &arguments,
+        input,
+        &context(Config::default()),
+        &log(),
+    )
+    .unwrap();
+    assert_eq!(
+        read(&fixture.b),
+        "from a import sum_all\n\nprint(sum_all([1, 2]))\n"
+    );
 }
 
 #[test]

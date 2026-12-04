@@ -6,7 +6,7 @@
 // Responsibility:   Built-in functions of the expression language.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in functions of the expression language.
@@ -17,6 +17,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::value::{Bytes, Range, Regex, Value};
 use serde_json::json;
 
+use crate::arith::MAX_INT;
 use crate::coerce::{ValueType, coerce_in};
 use crate::compare::{comparable, compare, equal};
 use crate::env::EvalEnv;
@@ -24,6 +25,13 @@ use crate::errors::{TEXT_TYPES, arity, invalid_argument, invalid_value, overflow
 use crate::pattern::RegexCache;
 use crate::units::parse_instant;
 use crate::{idna, path};
+
+mod collection;
+mod format;
+mod number;
+mod process;
+mod text;
+mod time;
 
 /// Names of the built-in functions, in the order of the language
 /// reference.
@@ -34,6 +42,8 @@ pub const FUNCTIONS: &[&str] = &[
     "len",
     "abs",
     "round",
+    "int",
+    "number",
     "min",
     "max",
     "contains",
@@ -54,6 +64,49 @@ pub const FUNCTIONS: &[&str] = &[
     "hex",
     "uuid",
     "random",
+    "mod",
+    "pow",
+    "quotient",
+    "bit_and",
+    "bit_or",
+    "bit_xor",
+    "bit_not",
+    "shift_left",
+    "shift_right",
+    "choose",
+    "to_int",
+    "to_number",
+    "to_text",
+    "format",
+    "substring",
+    "strip_prefix",
+    "strip_suffix",
+    "replace_first",
+    "split",
+    "join",
+    "pad_left",
+    "pad_right",
+    "repeat_text",
+    "index_of",
+    "upper_first",
+    "lower_first",
+    "default",
+    "require",
+    "glob",
+    "regex_escape",
+    "regex_replace",
+    "pid",
+    "parent_pid",
+    "hostname",
+    "elapsed",
+    "env",
+    "sum",
+    "sort",
+    "reverse",
+    "at",
+    "format_time",
+    "time_parts",
+    "url_encode",
 ];
 
 /// Largest number of fraction digits accepted by `round`.
@@ -149,6 +202,8 @@ pub(crate) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Result<Value> 
         "len" => len(args),
         "abs" => abs(args),
         "round" => round(args),
+        "int" => int(args),
+        "number" => number(args),
         "min" => extreme(name, args, Ordering::Less),
         "max" => extreme(name, args, Ordering::Greater),
         "contains" => contains(args),
@@ -171,7 +226,13 @@ pub(crate) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Result<Value> 
         "hex" => hex(args),
         "uuid" => uuid(args, ctx.env),
         "random" => random(args, ctx.env),
-        _ => Err(unknown_function(name)),
+        _ => number::call(name, args)
+            .or_else(|| format::call(name, args))
+            .or_else(|| text::call(name, args, ctx))
+            .or_else(|| process::call(name, args, ctx))
+            .or_else(|| collection::call(name, args))
+            .or_else(|| time::call(name, args, ctx))
+            .unwrap_or_else(|| Err(unknown_function(name))),
     }
 }
 
@@ -284,6 +345,75 @@ fn round(args: &Args) -> Result<Value> {
         }
         (other, _) => Err(type_error(&context("round"), &["int", "number"], other)),
     }
+}
+
+/// `int(value)`: an `int` from an `int`, from a `number` without a fraction
+/// or from a text that holds an integer; `null` stays `null`.
+fn int(args: &Args) -> Result<Value> {
+    args.exactly("int", 1)?;
+    let value = args.get(0);
+    let parsed = match value {
+        Value::Null => return Ok(Value::Null),
+        Value::Int(int) => Some(*int),
+        Value::Number(float) if float.fract() == 0.0 && float.abs() <= MAX_INT as f64 => {
+            Some(*float as i64)
+        }
+        Value::Number(float) if float.is_finite() => {
+            return Err(invalid_argument(
+                "int",
+                &format!("{float} is not a whole number; use `round`"),
+            ));
+        }
+        Value::Text(text) => text.trim().parse::<i64>().ok(),
+        other => {
+            return Err(type_error(
+                &context("int"),
+                &["text", "int", "number"],
+                other,
+            ));
+        }
+    };
+    match parsed {
+        Some(int) if (-MAX_INT..=MAX_INT).contains(&int) => Ok(Value::Int(int)),
+        Some(_) => Err(overflow("`int`", "int")),
+        None => Err(invalid_argument(
+            "int",
+            &format!("{} is not an integer", display_operand(value)),
+        )),
+    }
+}
+
+/// `number(value)`: a `number` from an `int`, a `number` or a text that holds
+/// a finite decimal number; `null` stays `null`.
+fn number(args: &Args) -> Result<Value> {
+    args.exactly("number", 1)?;
+    let value = args.get(0);
+    match value {
+        Value::Null => Ok(Value::Null),
+        Value::Int(int) => Ok(Value::Number(*int as f64)),
+        Value::Number(float) => Ok(Value::Number(*float)),
+        Value::Text(text) => text
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|float| float.is_finite())
+            .map(Value::Number)
+            .ok_or_else(|| {
+                invalid_argument(
+                    "number",
+                    &format!("{} is not a number", display_operand(value)),
+                )
+            }),
+        other => Err(type_error(
+            &context("number"),
+            &["text", "int", "number"],
+            other,
+        )),
+    }
+}
+
+fn display_operand(value: &Value) -> String {
+    format!("`{}`", value.as_str().unwrap_or_default())
 }
 
 fn float_to_int(float: f64) -> Result<Value> {

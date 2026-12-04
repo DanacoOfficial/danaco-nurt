@@ -6,7 +6,7 @@
 // Responsibility:   Entry manifest format.
 // Dependencies:     base64, nurt_contracts, nurt_fs, proptest, serde, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry manifest format.
@@ -113,7 +113,8 @@ const TEMP_HINT: &str = ".nurt-write";
 /// Manifest of one entry part (`op.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
-    /// Format version; always [`FORMAT_VERSION`].
+    /// Format version: [`FORMAT_VERSION`], or [`PACKED_FORMAT_VERSION`] for a
+    /// manifest with packed target records.
     pub v: u32,
     /// Operation number.
     pub op: OpId,
@@ -436,6 +437,13 @@ pub struct AfterRecord {
     /// Modification time, nanoseconds since the Unix epoch.
     #[serde(default)]
     pub modified_ns: Option<i64>,
+    /// Content of a small text file after the change, as lower-case hex. It is
+    /// the common ancestor of the three-way merge that `undo` with
+    /// `on_conflict: force` makes when the file changed after the operation;
+    /// absent for large files, binary content and entries written before the
+    /// merge existed.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "inline_hex")]
+    pub content: Option<Vec<u8>>,
 }
 
 impl AfterRecord {
@@ -548,7 +556,7 @@ impl Manifest {
     /// # Errors
     ///
     /// Fails with [`FormatError::Version`] for a format version other than
-    /// [`FORMAT_VERSION`] and with [`FormatError::Decoding`] for any other
+    /// [`FORMAT_VERSION`] and [`PACKED_FORMAT_VERSION`] and with [`FormatError::Decoding`] for any other
     /// malformed content.
     pub fn decode(bytes: &[u8]) -> Result<Self, FormatError> {
         #[derive(Deserialize)]
@@ -1436,6 +1444,7 @@ pub(crate) mod tests {
                     mode: Some(0o644),
                     hash: Some(hash_bytes(b"after")),
                     modified_ns: Some(1_763_720_047_412_000_000),
+                    content: None,
                 }),
                 in_place: false,
                 bytes_held: 1127,

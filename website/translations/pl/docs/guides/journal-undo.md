@@ -11,7 +11,7 @@ commands: [history, undo, redo, journal.status, journal.space, journal.limits, j
 <!-- Responsibility:   Documents journal-undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # dziennik i cofnięcie {#journal-undo}
@@ -36,7 +36,7 @@ redo
 
 ## Konflikty {#conflicts}
 
-Gdy plik zmienił się po operacji, jej cofnięcie odrzuciłoby późniejszą zmianę. `on_conflict` wybiera zachowanie: `report` zatrzymuje i wyświetla konflikty, `abort` pozostawia wszystko bez zmian, `force` przywraca stary stan, `include_later` cofa także późniejsze operacje, a `partial` przywraca ścieżki bez konfliktu. Błąd `E_JOURNAL_CONFLICT` wymienia ścieżki będące w konflikcie.
+Gdy plik zmienił się po operacji, jej cofnięcie odrzuciłoby późniejszą zmianę. `on_conflict` wybiera zachowanie: `report` zatrzymuje i wyświetla konflikty, `abort` pozostawia wszystko bez zmian, `force` cofa tylko zmiany operacji i zachowuje późniejsze zmiany pliku tekstowego (kończy się błędem z listą nakładających się wierszy, gdy późniejsza zmiana dotyka tych samych wierszy), `restore` przywraca cały plik i usuwa późniejsze zmiany, `include_later` cofa także późniejsze operacje, a `partial` przywraca ścieżki bez konfliktu. Błąd `E_JOURNAL_CONFLICT` wymienia ścieżki będące w konflikcie.
 
 ```nurt
 undo on_conflict: partial

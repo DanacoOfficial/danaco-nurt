@@ -333,7 +333,7 @@ async fn check_request(State(guard): State<Arc<Guard>>, request: Request, next: 
         let given = request
             .headers()
             .get(header::AUTHORIZATION)
-            .and_then(|value| value.as_bytes().strip_prefix(BEARER_PREFIX.as_bytes()));
+            .and_then(|value| bearer_credentials(value.as_bytes()));
         if !given.is_some_and(|given| same_token(given, expected.as_bytes())) {
             return unauthorized();
         }
@@ -364,6 +364,15 @@ fn unauthorized() -> Response {
     response
 }
 
+/// Credentials of an `Authorization` value whose scheme is `Bearer`; the
+/// scheme name is matched without regard to case, as RFC 9110 requires.
+fn bearer_credentials(value: &[u8]) -> Option<&[u8]> {
+    let (scheme, credentials) = value.split_at_checked(BEARER_PREFIX.len())?;
+    scheme
+        .eq_ignore_ascii_case(BEARER_PREFIX.as_bytes())
+        .then_some(credentials)
+}
+
 /// Compares tokens in time that does not depend on the position of the
 /// first difference.
 fn same_token(given: &[u8], expected: &[u8]) -> bool {
@@ -381,7 +390,19 @@ fn same_token(given: &[u8], expected: &[u8]) -> bool {
 mod tests {
     use std::net::SocketAddr;
 
-    use super::{LOOPBACK_HOSTS, LOOPBACK_ORIGINS, McpHttpOptions, non_empty_token, same_token};
+    use super::{
+        LOOPBACK_HOSTS, LOOPBACK_ORIGINS, McpHttpOptions, bearer_credentials, non_empty_token,
+        same_token,
+    };
+
+    #[test]
+    fn bearer_scheme_is_matched_without_regard_to_case() {
+        assert_eq!(bearer_credentials(b"Bearer abc"), Some(&b"abc"[..]));
+        assert_eq!(bearer_credentials(b"bearer abc"), Some(&b"abc"[..]));
+        assert_eq!(bearer_credentials(b"BEARER abc"), Some(&b"abc"[..]));
+        assert_eq!(bearer_credentials(b"Basic abc"), None);
+        assert_eq!(bearer_credentials(b"Bearer"), None);
+    }
 
     #[test]
     fn tokens_match_only_when_equal() {

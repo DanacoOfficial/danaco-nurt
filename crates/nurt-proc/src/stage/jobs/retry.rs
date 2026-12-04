@@ -6,7 +6,7 @@
 // Responsibility:   The `retry` command: runs the command of a finished job again.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `retry` command: runs the command of a finished job again.
@@ -93,6 +93,7 @@ impl EffectStage for Retry {
         let store = JobStore::open(ctx, &self.components)?;
         let timeout = duration(args, "timeout")?;
         let wait = match wait(args)? {
+            Wait::Default if ctx.foreground() => None,
             Wait::Default => Some(ctx.config().run.wait.as_std()),
             Wait::For(limit) => Some(limit),
             Wait::Forever => None,

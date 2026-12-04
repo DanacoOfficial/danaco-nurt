@@ -1,28 +1,30 @@
 # Source: mixed-deploy.sh (bash)
 # Statements run in order; the first error stops the script.
-# Statements: 9; translated: 1; with assumptions: 1; impossible: 7; errors: 0.
-# Untranslated statements run unchanged with: run ["bash", "mixed-deploy.sh"]
+# Statements: 9; translated: 3; with assumptions: 1; impossible: 5; errors: 0.
+# Untranslated statements: lines 7, 8, 11, 15, 16; each is described below with its problem.
 # Relative paths require the invocation parameter base: "/srv/app/current"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # Mixed: variables, loops, functions, evaluation, here-documents and sudo.
-# untranslated: E_UNCORRECTABLE: RELEASE=/srv/releases/1.4.2
-#   problem: shell syntax has no translation: no command (unsupported_syntax)
+# translated: B26
+let release = evaluate "/srv/releases/1.4.2"
 # untranslated: E_UNCORRECTABLE: mkdir -p $RELEASE && tar -xzf /tmp/app.tgz -C $RELEASE
-#   problem: `$RELEASE` is not substituted; Nurt has no variables: write the value, or name a result with `let release = …` and use `@release` (unknown_variable)
+#   problem: the working directory of the program is not given; give `cwd: "<absolute path>"` to `run` or use one of the fixes (working_directory)
 # untranslated: E_UNCORRECTABLE: ln -sfn $RELEASE /srv/app/current
 #   problem: flag `-sfn` of `ln` has no equivalent; parameters of `create`: path, type, target, hard, temporary, parents, on_exists (flag_without_equivalent)
-# untranslated: E_UNCORRECTABLE: for f in /srv/app/current/conf/*.dist; do cp "$f" "${f%.dist}"; done
-#   problem: `$f%.dist` is not substituted; Nurt has no variables: write the value, or name a result with `let f%.dist = …` and use `@f%.dist` (unknown_variable)
+# translated: B41, B04, B25
+each (find "/srv/app/current/conf" glob: "*.dist" depth: 1 hidden: false) as f {
+    copy @f.path to: strip_suffix(@f.path, ".dist") preserve: false
+}
 # translated: B41, B32, B25
 # assumption: notify: no name for $1 in the script; the parameter is called arg1
 define notify(arg1: text) {
     http.request "https://hooks.example.com/deploy" method: post body: @arg1 follow_redirects: false
 }
 # untranslated: E_UNCORRECTABLE: eval "$POST_DEPLOY"
-#   problem: evaluation of text as code has no equivalent
+#   problem: the construct has no translation: the text of `eval` is built at run time and is bash text; build a program text of the language and run it with `eval` (unsupported_construct)
 # translated: B39, L21
 write "/srv/app/current/VERSION" "1.4.2\n" mode: overwrite
 # untranslated: E_UNCORRECTABLE: cd /srv/app/current

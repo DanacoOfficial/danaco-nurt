@@ -200,6 +200,118 @@
           "required": [
             "t"
           ]
+        },
+        {
+          "description": "Statements joined with `&&` and `||`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "chain"
+            }
+          },
+          "$ref": "#/$defs/Chain",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Error handling, `try { … } on_error as e { … } finally { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "try"
+            }
+          },
+          "$ref": "#/$defs/Try",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Cleanup at the end of the program, `on_exit { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "on_exit"
+            }
+          },
+          "$ref": "#/$defs/OnExit",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Cleanup on a signal, `on_signal interrupt { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "on_signal"
+            }
+          },
+          "$ref": "#/$defs/OnSignal",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Ends a function with a value, `return @n`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "return"
+            }
+          },
+          "$ref": "#/$defs/Return",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Ends the program with an exit code, `exit 3`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "exit"
+            }
+          },
+          "$ref": "#/$defs/Exit",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Loads the functions of a script file, `import \"/srv/lib/deploy.nurt\"`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "import"
+            }
+          },
+          "$ref": "#/$defs/Import",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Block with a directory and an environment, `with cwd: \"/srv/app\" { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "with"
+            }
+          },
+          "$ref": "#/$defs/With",
+          "required": [
+            "t"
+          ]
         }
       ]
     },
@@ -1570,6 +1682,13 @@
             "$ref": "#/$defs/Param"
           }
         },
+        "returns": {
+          "description": "Type of the value the function gives, `-> int`; absent for a function\nwhose value is the list of records of its last statement.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "body": {
           "description": "Statements of the body, at least one.",
           "type": "array",
@@ -1621,6 +1740,328 @@
       "additionalProperties": true,
       "required": [
         "params"
+      ]
+    },
+    "ChainOp": {
+      "description": "Connector between two statements of a chain.",
+      "oneOf": [
+        {
+          "description": "`&&`: the next statement runs when the previous one succeeded.",
+          "type": "string",
+          "const": "and"
+        },
+        {
+          "description": "`||`: the next statement runs when the previous one failed.",
+          "type": "string",
+          "const": "or"
+        }
+      ]
+    },
+    "Chain": {
+      "description": "Statements joined with `&&` and `||`: `a && b || c`.\n\nA statement succeeds when it ends without an error and, for a program run,\nwith the exit code 0. The connectors are evaluated from left to right with\nequal precedence. A statement that fails with an error is rolled back\nbefore the next statement runs; a chain that ends with an error rolls\nback the whole construct, as every construct does.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "description": "The joined statements, at least two: pipelines, `break`, `continue`,\n`return` and `exit`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "ops": {
+          "description": "The connectors between the statements; one fewer than `items`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChainOp"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "items",
+        "ops"
+      ]
+    },
+    "Handler": {
+      "description": "The handler of a `try`: `on_error as e { … }`.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Name bound to the error record inside the handler; the record has the\nfields `code`, `message` and `step`, all of type `text`. Absent when\nthe handler does not read the error.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "body": {
+          "description": "Statements of the handler, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range, from the keyword to the closing brace.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "body"
+      ]
+    },
+    "Try": {
+      "description": "Error handling: `try { … } on_error as e { … } finally { … }`.\n\nThe `try` block is all or nothing: a failure rolls back the reversible\nchanges of the block before the handler runs. The `finally` block runs\nafter the block and the handler, whether they succeeded or not.",
+      "type": "object",
+      "properties": {
+        "body": {
+          "description": "Statements of the guarded block, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "on_error": {
+          "description": "The handler; absent when the construct has only a `finally` block.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Handler"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finally": {
+          "description": "The block that always runs last; absent when the construct has none.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "body"
+      ]
+    },
+    "OnExit": {
+      "description": "Cleanup that runs when the program ends: `on_exit { … }`.",
+      "type": "object",
+      "properties": {
+        "body": {
+          "description": "Statements of the cleanup, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "body"
+      ]
+    },
+    "OnSignal": {
+      "description": "Cleanup that runs when the program receives a signal:\n`on_signal interrupt { … }`.",
+      "type": "object",
+      "properties": {
+        "signal": {
+          "description": "Name of the signal: `interrupt`, `terminate` or `hangup`.",
+          "type": "string"
+        },
+        "body": {
+          "description": "Statements of the cleanup, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "signal",
+        "body"
+      ]
+    },
+    "Return": {
+      "description": "Ends a function and gives its value: `return @n * 2`.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "description": "The value; absent for a function that gives no value.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "Exit": {
+      "description": "Ends the program with an exit code: `exit 3`.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The exit code, an integer from 0 to 255; absent means 0.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "Import": {
+      "description": "Loads the functions of a script file: `import \"/srv/lib/deploy.nurt\"`.\n\nThe engine replaces the statement with the `define` statements of the\nfile before the program is bound; the file runs no effect. A file that\nholds anything but `define` and `import` statements is refused.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Path of the file, absolute or relative to the importing file.",
+          "type": "string"
+        },
+        "names": {
+          "description": "Names of the functions to load; empty loads every function of the\nfile. The functions keep their own names.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "path"
+      ]
+    },
+    "With": {
+      "description": "Block with a directory and an environment: `with cwd: \"/srv/app\" { … }`.\n\nOptions: `cwd`, the directory of relative paths and of programs, and\n`env`, variables added to every program run in the block. The block is a\nscope: nothing it sets is visible after it.",
+      "type": "object",
+      "properties": {
+        "options": {
+          "description": "Named options: `cwd`, `env`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Arg"
+          }
+        },
+        "body": {
+          "description": "Statements of the block, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "options",
+        "body"
       ]
     }
   }

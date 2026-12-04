@@ -6,7 +6,7 @@
 // Responsibility:   Programs offered with a refusal of a change.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs offered with a refusal of a change.
@@ -86,6 +86,13 @@ impl Engine {
         request: &Request,
         prepared: &Prepared,
     ) {
+        if report
+            .error
+            .as_mut()
+            .is_some_and(|error| error.fix.is_empty() && self.explain_dangling_link(error))
+        {
+            return;
+        }
         let Some(error) = report.error.as_ref() else {
             return;
         };
@@ -141,6 +148,40 @@ impl Engine {
         }
     }
 
+    /// Rewrites the `E_NOT_FOUND` of a path that is a symbolic link whose
+    /// target does not exist: the link exists, so listing it among the entries
+    /// that would resolve the refusal would offer the same path again. Returns
+    /// whether the refusal was rewritten.
+    fn explain_dangling_link(&self, error: &mut Error) -> bool {
+        if error.code() != ErrorCode::NotFound {
+            return false;
+        }
+        let Some(fs) = self.inner.fs.as_deref() else {
+            return false;
+        };
+        let Some(path) = error
+            .details
+            .get("path")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned)
+        else {
+            return false;
+        };
+        let Ok(link) = AbsPath::new(&path) else {
+            return false;
+        };
+        let Ok(target) = fs.read_link(&link) else {
+            return false;
+        };
+        error.message = format!(
+            "`{}` is a symbolic link to `{}`, which does not exist",
+            link.to_language_string(),
+            target.display()
+        );
+        error.expected = None;
+        true
+    }
+
     /// What resolves the refusal `error` of the command `command`: programs
     /// to send again, or the values that are accepted.
     fn fixes_for(
@@ -163,8 +204,11 @@ impl Engine {
             }
             ErrorCode::NoMatch => skip.map(Fixed::program).unwrap_or_default(),
             ErrorCode::Stale => self.stale_fixes(document, command, error),
-            ErrorCode::Assert => self.assert_fixes(document, command, error),
-            ErrorCode::Permission => self.elevated_fix(document, command),
+            // No program is offered: `expect` raised to the number found would
+            // accept every match, the unintended ones too. `actual` and `sample`
+            // of the refusal carry the discrepancy and the matches.
+            ErrorCode::Assert => Fixed::default(),
+            ErrorCode::Permission => self.elevated_fix(document, command, error),
             ErrorCode::GitNotRepository => self.repository_fixes(document, command, error, base),
             ErrorCode::ProgramNotFound => self.program_fixes(document, command, error),
             ErrorCode::OneEffect => self.steps_fix(document),
@@ -234,43 +278,49 @@ impl Engine {
                 return Fixed::program(program);
             }
         }
+        let carries_tag = guarded
+            && self
+                .edit_program(document, command, |stage| {
+                    stage
+                        .args
+                        .iter()
+                        .any(|arg| arg.name.as_deref() == Some("if_match"))
+                })
+                .is_some();
+        if carries_tag {
+            return Fixed::default();
+        }
         self.print_program(document)
             .map(Fixed::program)
             .unwrap_or_default()
     }
 
-    /// The `replace` with `expect` set to the number of replacements the
-    /// refusal found.
-    fn assert_fixes(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
-        let Some(actual) = error.actual.as_ref().and_then(serde_json::Value::as_i64) else {
-            return Fixed::default();
-        };
-        let has_expect = self
-            .inner
-            .registry
-            .command(command)
-            .is_some_and(|spec| spec.param("expect").is_some());
-        if command != "replace" || !has_expect || actual < 1 {
-            return Fixed::default();
-        }
-        self.edit_program(document, command, |stage| {
-            set_param(
-                stage,
-                "expect",
-                Expr::Int {
-                    v: actual,
-                    span: None,
-                },
-            );
-            true
-        })
-        .map(Fixed::program)
-        .unwrap_or_default()
-    }
-
     /// The program that runs with `privilege: elevated`, for a refusal of
     /// the system that elevation can lift.
-    fn elevated_fix(&self, document: &AstDocument, command: &str) -> Fixed {
+    ///
+    /// There is none for a command that removes or moves when a target is a
+    /// protected path, or when the refusal comes from reading a directory
+    /// that the command removes with its content: elevation would lift the
+    /// last obstacle of the removal of a tree that the account does not own.
+    fn elevated_fix(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
+        let removes = matches!(command, "remove" | "erase" | "move" | "rename");
+        let tree = error.details.get("op").and_then(serde_json::Value::as_str) == Some("read_dir");
+        if removes && tree {
+            return Fixed::default();
+        }
+        let mut protected = false;
+        if removes {
+            self.edit_program(document, command, |stage| {
+                protected = stage
+                    .args
+                    .iter()
+                    .any(|arg| names_protected_path(&arg.value));
+                false
+            });
+        }
+        if protected {
+            return Fixed::default();
+        }
         self.edit_program(document, command, |stage| {
             if stage
                 .args
@@ -1109,6 +1159,18 @@ fn set_param(stage: &mut Stage, name: &str, value: Expr) {
         value,
         span: None,
     });
+}
+
+/// Whether a text of the argument, or of a list in it, is a protected path.
+fn names_protected_path(expr: &Expr) -> bool {
+    match expr {
+        Expr::Text { v, .. } => {
+            nurt_contracts::protect::protection(&nurt_contracts::protect::Facts::default(), v)
+                .is_some()
+        }
+        Expr::List { items, .. } => items.iter().any(names_protected_path),
+        _ => false,
+    }
 }
 
 /// Replaces the text that names `missing`, as written or relative to `base`,

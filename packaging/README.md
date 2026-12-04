@@ -56,7 +56,7 @@ The `Signed-By` field of `nurt.sources` restricts the key to this repository.
 | `--no-interpreter-links` | `NURT_INTERPRETER_LINKS=0` | links are created |
 | | `NURT_RELEASES_URL` | `https://github.com/DanacoOfficial/danaco-nurt/releases` |
 
-Next to `nurt`, `install.sh` creates the symbolic links `sh`, `bash`, `pwsh`, `node`, `npm` and `npx` to it: the executable runs the compatibility interpreter of the name it is started under, so those programs can be removed from the machine. A file of one of those names that is not a link to `nurt` stays as it is, and the script says so.
+Next to `nurt`, `install.sh` creates the symbolic links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to it: the executable runs the compatibility interpreter of the name it is started under, so those programs can be removed from the machine. A file of one of those names that is not a link to `nurt` stays as it is, and the script says so.
 
 `install.ps1` takes `NURT_VERSION`, `NURT_INSTALL_DIR` (default `%LOCALAPPDATA%\Programs\Nurt\bin`), `NURT_NO_PATH_UPDATE` and `NURT_RELEASES_URL` from the environment, verifies the SHA-256 digest and adds the directory to the user `PATH`.
 
@@ -137,8 +137,8 @@ The release directory then holds, for each Windows target:
 | Directory | Content |
 |---|---|
 | `release/` | `render.py`, the generator of versions and digests |
-| `deb/` | `build-deb.sh`, DEP-5 `copyright`, `postinst` and `postrm` that list and unlist `/usr/bin/nurt` in `/etc/shells` |
-| `rpm/` | `nurt.spec.in` for `nurt`, `libnurt`, `libnurt-devel`; its `%post` and `%postun` list and unlist `/usr/bin/nurt` in `/etc/shells` |
+| `deb/` | `build-deb.sh`, DEP-5 `copyright`, `postinst` and `postrm` that list and unlist `/usr/bin/nurt` in `/etc/shells`; `build-shell-deb.sh`, `shell-postinst` and `shell-postrm` for the package `nurt-shell` that links `sh`, `bash`, `rbash` and `dash` to `nurt` and replaces the packages `bash` and `dash` |
+| `rpm/` | `nurt.spec.in` for `nurt`, `nurt-shell`, `libnurt`, `libnurt-devel`; its `%post` and `%postun` list and unlist `/usr/bin/nurt` in `/etc/shells`, and those of `nurt-shell` list and unlist `/bin/sh`, `/bin/bash` and `/bin/rbash` |
 | `apt-repo/` | `mkrepo.py`, `nurt.sources` |
 | `homebrew/` | `nurt.rb.in` (release archives), `core/nurt.rb.in` (source build) |
 | `windows-installer/` | the Windows setup wizard (Rust, egui), own `Cargo.lock`, outside the workspace |
