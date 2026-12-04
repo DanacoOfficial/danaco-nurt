@@ -88,8 +88,11 @@ when present); the placed tree is also recorded in
 `install`, `ci`, `uninstall`, `update` and `prune` of a project run as one
 program `run` of Nurt with the project folder watched, so the changes of
 `node_modules`, `package.json` and `package-lock.json`, the lifecycle scripts
-included, are one operation of the journal and one `nurt undo` reverses the
-whole command. The output of npm appears when the command ends. `--global`,
+included, are one operation of the journal. In this release `nurt undo`
+restores the files that existed before the command, such as `package.json`,
+but does not remove the files the command created, such as new packages in
+`node_modules`; this is a known issue of 0.1.7. The output of npm appears when
+the command ends. `--global`,
 `--dry-run` and the commands that only read run without the journal. The
 variable `NURT_NPM_JOURNAL=off` turns the journal off; the journal is inactive
 on memory-backed volumes such as `tmpfs`, where the changes are reported as
