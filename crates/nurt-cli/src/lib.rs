@@ -6,7 +6,7 @@
 // Responsibility:   Library of the `nurt` command line interface.
 // Dependencies:     app, interpreters
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Library of the `nurt` command line interface.
@@ -26,6 +26,8 @@ use std::process::ExitCode;
 pub mod app;
 pub mod args;
 pub mod banner;
+#[cfg(feature = "cmd")]
+pub mod cmd_changes;
 pub mod commands;
 pub mod complete;
 pub mod doctor;

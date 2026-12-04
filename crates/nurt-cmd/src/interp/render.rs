@@ -6,7 +6,7 @@
 // Responsibility:   Text of a command for the display of echo on, and the expansion of the prompt.
 // Dependencies:     parse
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The text that echo shows (phase 5).
@@ -26,7 +26,7 @@ use crate::interp::redirect;
 use crate::parse::ast::{Block, Command, CommandKind, Condition, ForCommand, ForKind, IfCommand};
 
 /// The text of `command` as echo shows it.
-pub(super) fn render(command: &Command) -> String {
+pub(crate) fn render(command: &Command) -> String {
     let mut text = String::new();
     write_command(command, &mut text);
     text
