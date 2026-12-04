@@ -74,6 +74,9 @@ their own version numbers, described in the specification.
   niceness with `ps`, write the user configuration to `Library/Application
   Support/Nurt` and expect `/home` to be a system directory where the homes
   lie in `/Users`.
+- On macOS the stop of a program attached to the terminal (Ctrl-Z) is read
+  from the process table (`proc_pidinfo`), because `waitid` did not report
+  it there and the job never became stopped.
 - The tests run on Windows: tests with POSIX paths give them the drive `C:`
   where the virtual file system needs it, the tests of the zones and of the
   protected Unix directories run on Unix and a test covers `C:/`,
