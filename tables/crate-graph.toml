@@ -464,6 +464,12 @@ area = "integration"
 summary = "Conformance test suite runner."
 deps = ["nurt-contracts", "nurt-testkit", "nurt-core"]
 
+[crate.nurt-js-test262]
+layer = "tool"
+area = "integration"
+summary = "Runner of the test262 conformance suite on the JavaScript engine."
+deps = ["nurt-js"]
+
 [crate.nurt-bench]
 layer = "tool"
 area = "integration"
