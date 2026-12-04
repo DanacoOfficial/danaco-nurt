@@ -741,6 +741,7 @@ mod tests {
     use std::sync::Arc;
 
     use nurt_testkit::clock::VirtualClock;
+    use nurt_testkit::paths::abs_path;
     use nurt_testkit::vfs::{VirtualFs, test_path};
 
     use super::*;
@@ -778,26 +779,18 @@ mod tests {
             "/work/inner/go.mod",
             "/work/inner/src/a.go",
         ]);
-        let outer = project_of(&vfs, Path::new("/work/src/lib.rs"));
-        assert_eq!(outer, Some(PathBuf::from("/work")));
-        let inner = project_of(&vfs, Path::new("/work/inner/src/a.go"));
-        assert_eq!(inner, Some(PathBuf::from("/work/inner")));
-        assert_eq!(project_of(&vfs, Path::new("/elsewhere/a.txt")), None);
+        let outer = project_of(&vfs, &abs_path("/work/src/lib.rs"));
+        assert_eq!(outer, Some(abs_path("/work")));
+        let inner = project_of(&vfs, &abs_path("/work/inner/src/a.go"));
+        assert_eq!(inner, Some(abs_path("/work/inner")));
+        assert_eq!(project_of(&vfs, &abs_path("/elsewhere/a.txt")), None);
     }
 
     #[test]
     fn every_project_is_listed_once_in_the_order_of_the_paths() {
         let vfs = vfs_with(&["/a/Cargo.toml", "/b/go.mod"]);
-        let paths = [
-            PathBuf::from("/b/x.go"),
-            PathBuf::from("/a/src/y.rs"),
-            PathBuf::from("/b/z.go"),
-            PathBuf::from("/c/none.txt"),
-        ];
-        assert_eq!(
-            project_dirs(&vfs, &paths),
-            [PathBuf::from("/b"), PathBuf::from("/a")]
-        );
+        let paths = ["/b/x.go", "/a/src/y.rs", "/b/z.go", "/c/none.txt"].map(abs_path);
+        assert_eq!(project_dirs(&vfs, &paths), [abs_path("/b"), abs_path("/a")]);
     }
 
     #[test]

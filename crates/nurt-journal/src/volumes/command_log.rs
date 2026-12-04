@@ -134,6 +134,7 @@ mod tests {
     use nurt_contracts::fs::{SpaceInfo, VolumeKind};
 
     use super::log_dir;
+    use crate::volumes::anchor;
     use crate::volumes::registry::Registry;
     use crate::volumes::testfs::{TestFs, abs, volume_info};
 
@@ -144,6 +145,13 @@ mod tests {
         quota_limit: None,
         purgeable_system: None,
     };
+
+    /// The command log in the home directory, in the directory of the journal
+    /// of the host system: `.nurt`, and `.nurt.noindex` on macOS.
+    fn log_in_home(name: &str) -> String {
+        let holder = anchor::journal_dir_name(&JournalConfig::default().dir_name, anchor::HOST_OS);
+        format!("/home/user/{holder}/nurt.log{name}")
+    }
 
     fn home() -> TestFs {
         let fs = TestFs::new();
@@ -166,15 +174,9 @@ mod tests {
         let registry = Registry::new(state.clone());
         let config = JournalConfig::default();
         let dir = log_dir(&fs, &config, &registry, &state).unwrap();
-        assert_eq!(dir, abs("/home/user/.nurt/nurt.log"));
-        assert_eq!(
-            fs.read("/home/user/.nurt/nurt.log/seq"),
-            Some(b"sequence".to_vec())
-        );
-        assert_eq!(
-            fs.read("/home/user/.nurt/nurt.log/ops.jsonl"),
-            Some(b"{}\n".to_vec())
-        );
+        assert_eq!(dir, abs(&log_in_home("")));
+        assert_eq!(fs.read(&log_in_home("/seq")), Some(b"sequence".to_vec()));
+        assert_eq!(fs.read(&log_in_home("/ops.jsonl")), Some(b"{}\n".to_vec()));
         assert!(!fs.exists("/home/user/.local/state/nurt/seq"));
         assert_eq!(registry.log(&fs), Some(dir.clone()));
         assert_eq!(log_dir(&fs, &config, &registry, &state).unwrap(), dir);
@@ -187,6 +189,6 @@ mod tests {
         let state = abs("/home/user/.local/state/nurt");
         let registry = Registry::new(state.clone());
         let dir = log_dir(&fs, &JournalConfig::default(), &registry, &state).unwrap();
-        assert_eq!(dir, abs("/home/user/.nurt/nurt.log"));
+        assert_eq!(dir, abs(&log_in_home("")));
     }
 }

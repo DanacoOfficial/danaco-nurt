@@ -47,6 +47,9 @@ fn ctx() -> TestContext {
     TestContext::new(nurt_ps_bcl::provider())
 }
 
+/// The line terminator of the platform, `Environment.NewLine`.
+const NL: &str = if cfg!(windows) { "\r\n" } else { "\n" };
+
 fn s(text: &str) -> Value {
     Value::string(text)
 }
@@ -2857,9 +2860,10 @@ fn path_functions() {
         c.static_call(p, "GetFullPath", &[s("/a/../b")]),
         "/b"
     );
+    // The process directory may end with a separator, as `TMPDIR` on macOS.
     let dir = c.process_directory_text();
     let full = must(c.static_call(p, "GetFullPath", &[s("x")]));
-    assert_eq!(c.text(&full), format!("{dir}/x"));
+    assert_eq!(c.text(&full), format!("{}/x", dir.trim_end_matches('/')));
     let temp = must(c.static_call(p, "GetTempPath", &[]));
     assert!(c.text(&temp).ends_with('/'));
     let random = must(c.static_call(p, "GetRandomFileName", &[]));
@@ -3126,13 +3130,18 @@ fn streams_and_readers() {
     let writer = must(c.new_object("System.IO.StringWriter", &[]));
     must(c.call(&writer, "WriteLine", &[s("a")]));
     must(c.call(&writer, "Write", &[s("b")]));
-    t!(c, "StringWriter", c.call(&writer, "ToString", &[]), "a\nb");
+    t!(
+        c,
+        "StringWriter",
+        c.call(&writer, "ToString", &[]),
+        &format!("a{NL}b")
+    );
     must(c.call(&writer, "WriteLine", &[s("{0}-{1}"), i(1), i(2)]));
     t!(
         c,
         "StringWriter format",
         c.call(&writer, "ToString", &[]),
-        "a\nb1-2\n"
+        &format!("a{NL}b1-2{NL}")
     );
 
     let file_writer = must(c.new_object("System.IO.StreamWriter", &[s("w.txt")]));
@@ -3142,7 +3151,7 @@ fn streams_and_readers() {
         c,
         "StreamWriter content",
         c.static_call("System.IO.File", "ReadAllText", &[s("w.txt")]),
-        "hi\n"
+        &format!("hi{NL}")
     );
     let file_reader = must(c.new_object("System.IO.StreamReader", &[s("w.txt")]));
     t!(
@@ -3210,6 +3219,11 @@ fn streams_and_readers() {
     );
 }
 
+/// The variables of the test context (`HOME`, `USER`) are those of a Unix
+/// account, and the paths of the special folders and the platform follow
+/// them; on Windows the line terminator is checked by
+/// `the_line_terminator_of_windows_is_crlf`.
+#[cfg(unix)]
 #[test]
 fn environment_and_console() {
     let mut c = ctx();
@@ -3341,6 +3355,20 @@ fn environment_and_console() {
     );
 }
 
+#[cfg(windows)]
+#[test]
+fn the_line_terminator_of_windows_is_crlf() {
+    let mut c = ctx();
+    t!(
+        c,
+        "NewLine",
+        c.static_get("System.Environment", "NewLine"),
+        "\r\n"
+    );
+    must(c.static_call("System.Console", "WriteLine", &[s("x")]));
+    assert_eq!(c.host.output, "x\r\n");
+}
+
 #[test]
 fn string_builders() {
     let mut c = ctx();
@@ -3350,13 +3378,33 @@ fn string_builders() {
     t!(c, "chained Append", c.call(&sb, "ToString", &[]), "ab");
     t!(c, "Length", c.prop(&sb, "Length"), "2");
     must(c.call(&sb, "AppendLine", &[s("x")]));
-    t!(c, "AppendLine", c.call(&sb, "ToString", &[]), "abx\n");
+    t!(
+        c,
+        "AppendLine",
+        c.call(&sb, "ToString", &[]),
+        &format!("abx{NL}")
+    );
     must(c.call(&sb, "Insert", &[i(0), s("Z")]));
-    t!(c, "Insert", c.call(&sb, "ToString", &[]), "Zabx\n");
+    t!(
+        c,
+        "Insert",
+        c.call(&sb, "ToString", &[]),
+        &format!("Zabx{NL}")
+    );
     must(c.call(&sb, "Remove", &[i(0), i(1)]));
-    t!(c, "Remove", c.call(&sb, "ToString", &[]), "abx\n");
+    t!(
+        c,
+        "Remove",
+        c.call(&sb, "ToString", &[]),
+        &format!("abx{NL}")
+    );
     must(c.call(&sb, "Replace", &[s("a"), s("A")]));
-    t!(c, "Replace", c.call(&sb, "ToString", &[]), "Abx\n");
+    t!(
+        c,
+        "Replace",
+        c.call(&sb, "ToString", &[]),
+        &format!("Abx{NL}")
+    );
     must(c.call(&sb, "Clear", &[]));
     t!(c, "Clear", c.prop(&sb, "Length"), "0");
     must(c.call(&sb, "Append", &[ch('c')]));

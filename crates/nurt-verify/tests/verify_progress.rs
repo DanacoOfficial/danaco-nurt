@@ -129,9 +129,12 @@ fn a_later_process_reads_the_estimate_of_an_earlier_one_from_the_history_file() 
 
 #[test]
 fn a_test_run_that_moves_to_the_background_carries_the_line_of_its_progress() {
-    let workspace = go_project(ONE_TEST, 1200);
+    // The test passes 2 s after the start and the run ends 2 s later; the
+    // wait of 3 s falls between, with a second of margin on each side for a
+    // busy runner.
+    let workspace = go_project(ONE_TEST, 2000);
     let (ctx, _log) = workspace.tracked();
-    let values = [("wait", millis(1500))];
+    let values = [("wait", millis(3000))];
     let (output, _) = apply(&ctx, "test.run", &test_args(&workspace, &values)).unwrap();
     let job = &output.records[0];
     let line = field(job, "progress_line").unwrap();
@@ -144,7 +147,7 @@ fn a_test_run_that_moves_to_the_background_carries_the_line_of_its_progress() {
     assert_eq!(fields.get("done"), Some(&Value::Int(1)));
     assert_eq!(fields.get("passed"), Some(&Value::Int(1)));
     // The job ends by itself; the project directory stays until then.
-    std::thread::sleep(Duration::from_millis(2500));
+    std::thread::sleep(Duration::from_millis(3500));
 }
 
 #[test]
@@ -262,14 +265,17 @@ fn a_project_check_names_each_step_and_the_estimate_comes_from_the_second_check(
 
 #[test]
 fn a_project_check_that_moves_to_the_background_shows_its_step_and_the_tests() {
-    let workspace = go_project(ONE_TEST, 1200);
+    // The test step passes its test 2 s after it starts and ends 2 s later;
+    // the wait of 3 s leaves a second for the first three steps and a second
+    // before the end on a busy runner.
+    let workspace = go_project(ONE_TEST, 2000);
     let (ctx, _log) = workspace.tracked();
     let values = [
         (
             "path",
             Value::Path(workspace.project.path().to_string_lossy().into_owned()),
         ),
-        ("wait", millis(1500)),
+        ("wait", millis(3000)),
     ];
     let (output, _) = apply(&ctx, "project.check", &args("project.check", &values)).unwrap();
     let job = &output.records[0];
@@ -278,7 +284,7 @@ fn a_project_check_that_moves_to_the_background_shows_its_step_and_the_tests() {
         line.starts_with("running · project.check step 4/4 test · 1 test · elapsed "),
         "{line}"
     );
-    std::thread::sleep(Duration::from_millis(2500));
+    std::thread::sleep(Duration::from_millis(3500));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

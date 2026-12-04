@@ -578,6 +578,24 @@ fn command(args: &[&str], home: &std::path::Path) -> Command {
     command
 }
 
+/// The user configuration file of the executable started by [`command`] with
+/// `home`: in the directory of `XDG_CONFIG_HOME` that [`command`] sets, and on
+/// macOS, which does not read that variable, in `Library/Application
+/// Support/Nurt` of the home directory. The directory is created. Only the
+/// tests of Unix systems use it.
+#[cfg(unix)]
+fn user_config_file(home: &std::path::Path) -> std::path::PathBuf {
+    let dir = if cfg!(target_os = "macos") {
+        home.join("Library")
+            .join("Application Support")
+            .join("Nurt")
+    } else {
+        home.join("config").join("nurt")
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.join("nurt.toml")
+}
+
 /// [`command`] with a configuration that gives the text of a response whole
 /// (`output.first_chars = 0`), for the tests that read the whole text view.
 fn whole_text_command(args: &[&str], home: &std::path::Path) -> Command {
@@ -933,10 +951,8 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
     // journal skip the preservation of the file.
     let journal = PrivateJournal::new(&[work.path(), home.path()]);
     let journal_name = journal.name();
-    let config_dir = home.path().join("config").join("nurt");
-    std::fs::create_dir_all(&config_dir).unwrap();
     std::fs::write(
-        config_dir.join("nurt.toml"),
+        user_config_file(home.path()),
         format!("[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
     )
     .unwrap();
@@ -989,10 +1005,8 @@ fn a_large_change_is_planned_until_the_flag_approve_is_given() {
     // reserve is small, as in the test of a name that is not valid UTF-8.
     let journal = PrivateJournal::new(&[work.path(), home.path()]);
     let journal_name = journal.name();
-    let config_dir = home.path().join("config").join("nurt");
-    std::fs::create_dir_all(&config_dir).unwrap();
     std::fs::write(
-        config_dir.join("nurt.toml"),
+        user_config_file(home.path()),
         format!(
             "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\napprove_targets = 3\nproject_roots = [\"{}\"]\n",
             work.path().display()
@@ -1100,10 +1114,8 @@ fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let journal = PrivateJournal::new(&[work.path(), home.path()]);
     let journal_name = journal.name();
-    let config_dir = home.path().join("config").join("nurt");
-    std::fs::create_dir_all(&config_dir).unwrap();
     std::fs::write(
-        config_dir.join("nurt.toml"),
+        user_config_file(home.path()),
         format!("[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
     )
     .unwrap();
@@ -1152,10 +1164,8 @@ fn a_change_outside_the_project_is_planned_until_the_flag_approve_is_given() {
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let journal = PrivateJournal::new(&[project.path(), outside.path(), home.path()]);
     let journal_name = journal.name();
-    let config_dir = home.path().join("config").join("nurt");
-    std::fs::create_dir_all(&config_dir).unwrap();
     std::fs::write(
-        config_dir.join("nurt.toml"),
+        user_config_file(home.path()),
         format!(
             "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\nproject_roots = [\"{}\"]\n",
             project.path().display()

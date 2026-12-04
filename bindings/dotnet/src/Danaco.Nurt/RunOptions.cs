@@ -68,6 +68,9 @@ public sealed class RunOptions
     /// <summary>Script mode: several pipelines, each its own operation (<c>script</c>).</summary>
     public bool? Script { get; init; }
 
+    /// <summary>Writes the execution trace into the report (<c>trace</c>).</summary>
+    public bool? Trace { get; init; }
+
     /// <summary>Rights of the operation (<c>privilege</c>); <see langword="null"/> keeps the configured default, <see cref="Nurt.Privilege.Account"/>.</summary>
     public Privilege? Privilege { get; init; }
 

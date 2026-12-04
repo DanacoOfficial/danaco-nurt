@@ -740,7 +740,7 @@ sudo nurt setup [MOUNT...]
 Example:
 
 ```
-sudo nurt setup /danaco-nexus
+sudo nurt setup /srv
 ```
 
 ## `version`

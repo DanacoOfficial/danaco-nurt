@@ -33,6 +33,15 @@ run_nurt() {
   docker run --rm --entrypoint /usr/local/bin/nurt "$image" "$@"
 }
 
+# An image that is not present yet is pulled first: `docker run` reports a
+# pull on its standard error, which the check of the version output reads.
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+  if ! docker pull --quiet "$image" >/dev/null; then
+    printf 'FAIL the image cannot be pulled: %s\n' "$image"
+    exit 1
+  fi
+fi
+
 version_output=$(run_nurt version 2>&1)
 case $version_output in
   'nurt '[0-9]*) printf 'ok   version output\n' ;;

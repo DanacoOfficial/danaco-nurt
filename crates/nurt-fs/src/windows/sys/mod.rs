@@ -353,7 +353,9 @@ impl WindowsFs {
         AbsPath::new(PathBuf::from(OsString::from_wide(&strip_verbatim(&buffer))))
     }
 
-    fn nonce() -> u64 {
+    /// Nanoseconds of the clock, which keep the names of temporary files of
+    /// two processes with the same id apart; not a cryptographic value.
+    fn clock_part() -> u64 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |elapsed| u64::from(elapsed.subsec_nanos()))
@@ -591,7 +593,7 @@ impl FsWrite for WindowsFs {
     ) -> FsResult<Box<dyn WriteHandle>> {
         for _ in 0..TEMP_NAME_ATTEMPTS {
             let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
-            let name = temp_file_name(name_hint, process::id(), sequence, Self::nonce());
+            let name = temp_file_name(name_hint, process::id(), sequence, Self::clock_part());
             match self.create_writable(&dir.join_name(&name)?, "create_temp_in", CREATE_NEW) {
                 Err(error) if error.kind == FsErrorKind::Exists => {}
                 other => return other,

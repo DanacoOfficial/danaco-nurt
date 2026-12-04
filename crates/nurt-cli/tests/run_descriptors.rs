@@ -27,7 +27,8 @@ use std::process::{Command, Stdio};
 const BIN: &str = env!("CARGO_BIN_EXE_nurt");
 
 /// Text of the result of a call of the program `nurt` with its own state
-/// directory, with the standard error.
+/// directory, with the standard error. The reserve of 1 MiB keeps the journal
+/// active whatever the free space of the volume.
 fn text(home: &Path, args: &[&str]) -> String {
     let output = Command::new(BIN)
         .args(args)
@@ -36,6 +37,7 @@ fn text(home: &Path, args: &[&str]) -> String {
         .env("XDG_STATE_HOME", home.join("state"))
         .env("XDG_CONFIG_HOME", home.join("config"))
         .env("PATH", "/usr/bin:/bin")
+        .env("NURT_SPACE_RESERVE", "1mib")
         .stdin(Stdio::null())
         .output()
         .unwrap();

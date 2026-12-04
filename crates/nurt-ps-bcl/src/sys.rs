@@ -250,10 +250,11 @@ impl Module for EnvironmentModule {
             "userinteractive" => Value::Bool(cx.host().is_interactive()),
             "osversion" => {
                 let (version, text) = os_version_parts(cx);
+                // The platform of .NET on macOS is `Unix`, as on Linux; `MacOSX`
+                // (6) is a value of Silverlight that PowerShell 7 never returns.
                 let platform = match cx.platform() {
                     Platform::Windows => 2,
-                    Platform::Linux => 4,
-                    Platform::MacOs => 6,
+                    Platform::Linux | Platform::MacOs => 4,
                 };
                 make(
                     "System.OperatingSystem",

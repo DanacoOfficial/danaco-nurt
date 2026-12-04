@@ -59,7 +59,9 @@ fn a_niceness_reaches_the_program() {
         priority: Priority::Nice(19),
         ..limits()
     };
-    assert_eq!(report("nice", limited), ["19"]);
+    // The `nice` of macOS prints no niceness without a program, so the shell
+    // asks `ps` for its own.
+    assert_eq!(report("ps -o nice= -p $$ | tr -d ' '", limited), ["19"]);
 }
 
 #[test]

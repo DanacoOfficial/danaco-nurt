@@ -139,7 +139,7 @@ fn world() -> World {
 
 fn call(world: &World, text: &str, base: Option<&str>, approve: Option<bool>) -> Response {
     let options = RequestOptions {
-        base: base.map(str::to_owned),
+        base: base.map(nurt_testkit::paths::abs),
         approve,
         ..RequestOptions::default()
     };

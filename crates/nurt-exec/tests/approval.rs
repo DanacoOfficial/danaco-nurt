@@ -525,7 +525,7 @@ fn nested_env(
 fn approving(approve: bool) -> RequestOptions {
     RequestOptions {
         approve: Some(approve),
-        base: Some("/data".to_owned()),
+        base: Some(nurt_testkit::paths::abs("/data")),
         ..RequestOptions::default()
     }
 }

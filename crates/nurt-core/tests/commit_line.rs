@@ -26,10 +26,14 @@ use nurt_core::config::ConfigSources;
 use nurt_core::system::{SystemClock, SystemHost};
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
+/// The engine over `dir` with a reserve of 1 MiB, so that the journal keeps the
+/// commit whatever the free space of the volume.
 fn engine(dir: &Path) -> Engine {
+    let space = nurt_core::config::toml_table("[space]\nreserve = \"1mib\"\n", "test")
+        .expect("the space of the test is a table");
     let config = EngineConfig::new(Arc::new(SystemClock::new()), Arc::new(SystemHost::detect()))
         .with_fs(nurt_fs::system_fs())
-        .with_sources(ConfigSources::isolated())
+        .with_sources(ConfigSources::isolated().with_embedded(space))
         .with_state_dir(dir.join("state"))
         .with_system_journal()
         .with_system_services()
@@ -64,8 +68,13 @@ fn repository(root: &Path, files: &[&str]) {
     }
 }
 
+/// The commit of `root`; the path is written with `/` separators, so that a
+/// Windows path in quotes holds no escape.
 fn call(root: &Path, rest: &str) -> String {
-    format!("git.commit \"{}\" {rest}", root.display())
+    format!(
+        "git.commit \"{}\" {rest}",
+        root.to_string_lossy().replace('\\', "/")
+    )
 }
 
 fn run(engine: &Engine, program: &str, preview: bool) -> Response {
@@ -95,8 +104,18 @@ fn inside_git(response: &Response) -> usize {
         .report
         .changes
         .iter()
-        .filter(|change| change.path.as_str().contains("/.git/"))
+        .filter(|change| change.path.as_str().replace('\\', "/").contains("/.git/"))
         .count()
+}
+
+/// The paths of the changes of `response`, for the message of a failure.
+fn changed_paths(response: &Response) -> Vec<&str> {
+    response
+        .report
+        .changes
+        .iter()
+        .map(|change| change.path.as_str())
+        .collect()
 }
 
 #[test]
@@ -111,7 +130,11 @@ fn a_preview_counts_the_files_of_the_commit() {
         first_line(&response),
         "DECISION git.commit \u{b7} \"second\" \u{b7} main \u{b7} 2 files \u{b7} lines +2 \u{2212}2 \u{b7} next: preview: false"
     );
-    assert!(inside_git(&response) >= 2, "the journal keeps .git files");
+    assert!(
+        inside_git(&response) >= 2,
+        "the journal keeps .git files: {:?}",
+        changed_paths(&response)
+    );
     assert_eq!(
         git_head_subject(&repo),
         "first",
@@ -162,7 +185,11 @@ fn the_commit_counts_its_files_and_the_journal_keeps_the_files_inside_git() {
         tail.starts_with(" \u{b7} main \u{b7} 2 files \u{b7} lines +2 \u{2212}2 \u{b7} undo "),
         "{line}"
     );
-    assert!(inside_git(&response) >= 2, "the journal keeps .git files");
+    assert!(
+        inside_git(&response) >= 2,
+        "the journal keeps .git files: {:?}",
+        changed_paths(&response)
+    );
     assert_eq!(git_head_subject(&repo), "second");
 }
 

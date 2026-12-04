@@ -152,6 +152,8 @@ type Options struct {
 	Language string `json:"language,omitempty"`
 	// Script runs several pipelines, each as its own operation.
 	Script bool `json:"script,omitempty"`
+	// Trace writes the execution trace into the report.
+	Trace bool `json:"trace,omitempty"`
 	// Privilege selects the rights of the operation; empty keeps the
 	// configured default, which is PrivilegeAccount.
 	Privilege Privilege `json:"privilege,omitempty"`

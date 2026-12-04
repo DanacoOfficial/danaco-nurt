@@ -16,7 +16,16 @@
 //! `/tmp` and its home directory `/home/user`. The class of the effect (its
 //! effect kind and its reversibility) is changed on the planned stage, as the
 //! catalog does for a real command.
+//!
+//! The host of the tests is a Linux host and the rule compares the paths of
+//! the changes with its POSIX directories. On Windows the virtual file system
+//! needs a drive letter, so the paths of the changes (`C:/data/a.txt`) and the
+//! directories of the host (`/data`, `/home/user`, `/etc`) cannot agree; the
+//! tests run on Unix. The rule reads the host as data and has no code of its
+//! own for Windows; its Windows directories are covered by the tests of
+//! `nurt-report` and of `nurt_exec::zones`.
 
+#![cfg(unix)]
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

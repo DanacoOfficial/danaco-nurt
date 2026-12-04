@@ -138,7 +138,19 @@ fn node_without_its_feature_is_unavailable() {
     }
 }
 
-#[cfg(feature = "sh")]
+#[cfg(all(feature = "sh", windows))]
+#[test]
+fn sh_on_windows_names_the_system_it_needs() {
+    let output = run(Path::new(BIN), &["sh", "-c", "exit 7"], &[]);
+    assert_eq!(output.status.code(), Some(1));
+    let errors = text(&output.stderr);
+    assert!(
+        errors.contains("the shell interpreter needs a Unix system"),
+        "{errors}"
+    );
+}
+
+#[cfg(all(feature = "sh", unix))]
 mod sh {
     use super::*;
 

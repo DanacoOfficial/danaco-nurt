@@ -33,9 +33,9 @@ use std::io::{self, Read, Write};
 use std::mem::ManuallyDrop;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::ptr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nurt_contracts::stage::OutputStream;
 use windows_sys::Win32::Foundation::{HANDLE, WAIT_OBJECT_0};
@@ -70,10 +70,21 @@ const END_OF_INPUT: &[u8] = b"\x1a\r\n";
 /// Virtual key codes that produce a sequence although they have no
 /// character: page keys, arrows, insert, delete and function keys.
 const SEQUENCE_KEYS: [std::ops::RangeInclusive<u16>; 3] = [0x21..=0x28, 0x2d..=0x2e, 0x70..=0x87];
+/// Time without new output after which the screen of an ended program counts
+/// as complete.
+const SETTLE_QUIET: Duration = Duration::from_millis(200);
+/// Longest wait for the screen of an ended program.
+const SETTLE_LIMIT: Duration = Duration::from_secs(2);
+/// Time between two looks at the output while the screen settles.
+const SETTLE_TICK: Duration = Duration::from_millis(25);
 
 /// Pseudoconsole of a program.
 pub(crate) struct PseudoConsole {
     handle: Mutex<Option<HPCON>>,
+    /// Number of bytes read from the screen so far; shared with the reader
+    /// of the screen, which must not hold the pseudoconsole itself, because
+    /// the last holder closes it and the reader ends only when it is closed.
+    received: Arc<AtomicU64>,
 }
 
 // SAFETY: the handle of a pseudoconsole is an opaque identifier that the
@@ -94,6 +105,34 @@ impl PseudoConsole {
         if let Some(handle) = *guard {
             // SAFETY: the handle is open while it is in the mutex.
             unsafe { ResizePseudoConsole(handle, coordinates(size)) };
+        }
+    }
+
+    /// Waits until the screen of an ended program has reached the reader.
+    ///
+    /// The console host draws the screen into the output pipe on its own
+    /// schedule, so the last lines of a short program may still be on their
+    /// way when the program ends; closing the pseudoconsole at that moment
+    /// drops them. The wait ends when no output has arrived for
+    /// `SETTLE_QUIET`, and after `SETTLE_LIMIT` at the latest.
+    pub(crate) fn settle(&self) {
+        if self.raw().is_none() {
+            return;
+        }
+        let start = Instant::now();
+        let mut seen = self.received.load(Ordering::Acquire);
+        let mut quiet_since = start;
+        while start.elapsed() < SETTLE_LIMIT {
+            std::thread::sleep(SETTLE_TICK);
+            let now = self.received.load(Ordering::Acquire);
+            if now == seen {
+                if quiet_since.elapsed() >= SETTLE_QUIET {
+                    return;
+                }
+            } else {
+                seen = now;
+                quiet_since = Instant::now();
+            }
         }
     }
 
@@ -187,6 +226,7 @@ impl Console {
         Ok(Self {
             pseudo: Arc::new(PseudoConsole {
                 handle: Mutex::new(Some(handle)),
+                received: Arc::new(AtomicU64::new(0)),
             }),
             input: Some(input_write),
             output: Some(output_read),
@@ -206,11 +246,30 @@ impl Console {
     }
 
     /// Reader of the screen of the program.
-    pub(crate) fn screen(&mut self) -> io::Result<File> {
+    pub(crate) fn screen(&mut self) -> io::Result<Screen> {
         self.output
             .take()
-            .map(File::from)
+            .map(|handle| Screen {
+                file: File::from(handle),
+                received: Arc::clone(&self.pseudo.received),
+            })
             .ok_or_else(|| io::Error::other("the output is taken"))
+    }
+}
+
+/// Reader of the screen of a program; it counts the bytes it reads so that
+/// [`PseudoConsole::settle`] sees when the screen has gone quiet.
+pub(crate) struct Screen {
+    file: File,
+    received: Arc<AtomicU64>,
+}
+
+impl Read for Screen {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let count = self.file.read(buffer)?;
+        self.received
+            .fetch_add(u64::try_from(count).unwrap_or(u64::MAX), Ordering::AcqRel);
+        Ok(count)
     }
 }
 
@@ -517,7 +576,7 @@ fn forward(keys: &[u8], input: &mut ConsoleInput, attachment: &super::Attachment
 /// shows it, or keeps it in the output store while the program has no
 /// terminal.
 fn copy_screen(
-    mut screen: File,
+    mut screen: Screen,
     attachment: &super::Attachment,
     sink: &dyn crate::iface::OutputSink,
     modes: &Mutex<ModeTracker>,

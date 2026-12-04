@@ -202,6 +202,16 @@ jobs:
       - name: Defer the build to the merge queue
         if: env.FULL_BUILD != 'true'
         run: echo "The full build of this job runs in the merge queue, on main and on schedule."
+      # The instrumented build of the workspace and the runs of its tests fill
+      # the free space of the runner (about 17 GB); the tool sets that the job
+      # does not use are removed first.
+      - name: Free the disk of the runner
+        if: env.FULL_BUILD == 'true'
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/share/swift
+          df -h /
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         if: env.FULL_BUILD == 'true'
         with:

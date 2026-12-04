@@ -287,13 +287,22 @@ fn directory_hint(kind: &EventKind) -> Option<bool> {
 /// The events that arrived, filtered and merged, in order.
 struct Collector {
     spec: Spec,
+    /// The watched paths as given and in canonical form; FSEvents reports
+    /// canonical paths, such as `/private/var` for `/var` on macOS.
+    roots: Vec<PathBuf>,
     pending: HashMap<PathBuf, Instant>,
 }
 
 impl Collector {
     fn new(spec: Spec) -> Self {
+        let roots = spec
+            .paths
+            .iter()
+            .flat_map(|path| std::iter::once(path.clone()).chain(std::fs::canonicalize(path).ok()))
+            .collect();
         Self {
             spec,
+            roots,
             pending: HashMap::new(),
         }
     }
@@ -303,6 +312,11 @@ impl Collector {
         let mut accepted = Vec::new();
         for (change, path, from) in changes_of(event) {
             if !self.spec.events.contains(&change) {
+                continue;
+            }
+            // A watched path exists when the watch starts; FSEvents may still
+            // report its creation shortly before the start, which is no change.
+            if change == Change::Create && self.roots.contains(&path) {
                 continue;
             }
             if let Some(matcher) = &self.spec.matcher {
@@ -602,9 +616,12 @@ mod tests {
             ],
             move || fs::write(created, "x").unwrap(),
         );
-        assert_eq!(records.len(), 1);
+        assert_eq!(records.len(), 1, "{records:?}");
         assert_eq!(field(&records[0], "event"), "create");
-        assert!(field(&records[0], "path").ends_with("/new.txt"));
+        assert!(
+            field(&records[0], "path").ends_with("/new.txt"),
+            "{records:?}"
+        );
         assert_eq!(field(&records[0], "type"), "file");
         assert!(matches!(records[0].get("at"), Some(Value::Instant(_))));
     }
@@ -667,7 +684,7 @@ mod tests {
             ],
             || {},
         );
-        assert!(records.is_empty());
+        assert!(records.is_empty(), "{records:?}");
         assert!(started.elapsed() >= Duration::from_millis(300));
     }
 

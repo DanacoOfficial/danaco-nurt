@@ -439,32 +439,35 @@ mod tests {
         }
     }
 
+    /// A system directory of the host of the tests.
+    const SYSTEM_DIR: &str = if cfg!(windows) { "/Windows" } else { "/etc" };
+
     #[test]
     fn a_link_to_a_protected_directory_is_not_moved() {
         let test = TestContext::new();
-        dir(&test, "/etc");
+        dir(&test, SYSTEM_DIR);
         dir(&test, "/data/out");
         test.fs()
-            .symlink(abs("/etc").as_path(), &abs("/data/to-etc"))
+            .symlink(abs(SYSTEM_DIR).as_path(), &abs("/data/to-etc"))
             .unwrap();
         let moved = to(args(&[&abs("/data/to-etc")]), &abs("/data/out/moved"));
         let error = run(&Move, &test, &moved, None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
         assert_eq!(error.problem.as_deref(), Some("system_path"));
-        assert!(test.fs().exists(&abs("/etc")));
+        assert!(test.fs().exists(&abs(SYSTEM_DIR)));
     }
 
     #[test]
     fn a_protected_directory_is_not_moved() {
         let test = TestContext::new();
-        dir(&test, "/etc");
+        dir(&test, SYSTEM_DIR);
         dir(&test, "/data/out");
-        let moved = to(args(&[&abs("/etc")]), &abs("/data/out/etc"));
+        let moved = to(args(&[&abs(SYSTEM_DIR)]), &abs("/data/out/etc"));
         let error = run(&Move, &test, &moved, None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
         assert_eq!(error.problem.as_deref(), Some("system_path"));
         assert!(error.fix.is_empty());
-        assert!(test.fs().exists(&abs("/etc")));
+        assert!(test.fs().exists(&abs(SYSTEM_DIR)));
         assert_untouched(&test);
     }
 

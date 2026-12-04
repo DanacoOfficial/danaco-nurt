@@ -985,7 +985,6 @@ fn missing_error(path: &AbsPath) -> Error {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
 
     use nurt_contracts::config::Config;
     use nurt_contracts::envelope::RequestOptions;
@@ -1340,6 +1339,10 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Type);
     }
 
+    // The protected directories of the test are those of Unix; the Windows
+    // ones are checked by `system_directories_follow_the_rule_of_the_report`
+    // and by the tests of `nurt_contracts::protect`.
+    #[cfg(unix)]
     #[test]
     fn protected_targets_are_refused_with_the_name_of_the_check() {
         let test = TestContext::new();
@@ -1383,6 +1386,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_refused_target_stops_the_whole_call() {
         let test = TestContext::new();
@@ -1398,7 +1402,7 @@ mod tests {
         dir(&test, "/data/state/nurt");
         let ctx = test
             .builder()
-            .state_dir(PathBuf::from("/data/state/nurt"))
+            .state_dir(nurt_testkit::paths::abs_path("/data/state/nurt"))
             .build();
         for path in [
             "/data/state/nurt",

@@ -67,6 +67,7 @@ public sealed class SchemaConformanceTests
             Session = "s1",
             Language = "pl",
             Script = true,
+            Trace = true,
             Privilege = Privilege.Auto,
             AsUser = "deploy",
         };
