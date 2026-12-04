@@ -6,7 +6,7 @@
 // Responsibility:   Translation of shell structure.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of shell structure: lists, `&&`, `||`, `;`, pipes, `cd`,
@@ -2884,7 +2884,8 @@ impl<'a> Session<'a> {
     /// Error for a variable that is not substituted; a variable of the host
     /// (`$HOME`, `$PWD`) points to `host` or `base`.
     pub(crate) fn unknown_variable(&self, name: &str, span: Span, problem: &str) -> Error {
-        match self.table.value_str("host_variables", name) {
+        let base_name = name.split('[').next().unwrap_or(name);
+        match self.table.value_str("host_variables", base_name) {
             Some(hint) => self.error(
                 ErrorCode::Uncorrectable,
                 "host_variable",
