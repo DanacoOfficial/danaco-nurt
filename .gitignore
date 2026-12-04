@@ -13,6 +13,8 @@
 /target/
 /vendor/
 **/*.rs.bk
+/tests/d5/code/symbols/xml/obj/
+/tests/d5/corpus/xml/core/obj/
 __pycache__/
 *.pyc
 
