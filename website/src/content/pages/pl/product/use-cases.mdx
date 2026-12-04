@@ -14,11 +14,11 @@ keywords: [książka kucharska, przewodniki, refaktoryzacja, git, administracja,
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-Każde zadanie poniżej wskazuje program i stronę dokumentacji, z której pochodzi. [Książka kucharska](/pl/docs/cookbook/) podaje problem, program, oczekiwany wynik i — gdy to pomaga — odpowiednik w bashu i PowerShellu; przewodniki, wymienione w [indeksie dokumentacji](/pl/docs/guide/), wyjaśniają dany temat. W każdym przypadku raport opisuje, co zrobiło uruchomienie, a dziennik przechowuje poprzednią zawartość plików, które uruchomienie zmieniło.
+Każdy z poniższych scenariuszy zawiera program wraz ze wskazaniem strony dokumentacji, z której pochodzi. [Książka kucharska](/pl/docs/cookbook/) przedstawia problem, program, oczekiwany wynik oraz, w uzasadnionych przypadkach, odpowiednik w bash i PowerShell; zagadnienia tematyczne omawiają przewodniki wymienione w [indeksie dokumentacji](/pl/docs/guide/). W każdym przypadku raport opisuje wynik wykonania, a dziennik przechowuje poprzednią zawartość zmienionych plików.
 
 ## Edycja wielu plików
 
-Zamień nazwę funkcji w każdym pliku Go w katalogu i cofnij zmianę, gdy kompilacja się nie powiedzie ([książka kucharska: edycja wielu plików](/pl/docs/cookbook/edit-many-files/)):
+Poniższy program zmienia nazwę funkcji we wszystkich plikach Go w katalogu i wycofuje zmianę, jeżeli kompilacja zakończy się niepowodzeniem ([książka kucharska: edycja wielu plików](/pl/docs/cookbook/edit-many-files/)):
 
 ```nurt
 search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
@@ -26,21 +26,21 @@ search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
 |> verify (run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0)
 ```
 
-Drugi program z książki kucharskiej zatrzymuje się przed jakąkolwiek zmianą, gdy wzorzec występuje w innej liczbie plików, niż oczekiwano: `assert paths: 1` między `search` a `replace`. Raport wymienia zmienione cele i nietypowe zmiany, na przykład `nothing_matched` lub `mass_delete`. Operacja obejmująca 200 lub więcej celów jest operacją masową: raport pokazuje rozszerzenia, pierwsze i ostatnie cele, a resztę udostępnia przez kursor. Cała zamiana to jeden wpis dziennika, więc jedno `undo` ją cofa. Zamiana z wyrażeniem regularnym dla 20 000 dopasowań w wierszu o długości 60 000 bajtów trwa około 0,1 s (wersja 0.1.2). Zobacz też [edycję tekstu](/pl/docs/guides/text-editing/).
+Drugi program z książki kucharskiej przerywa wykonanie przed wprowadzeniem jakiejkolwiek zmiany, jeżeli wzorzec występuje w innej liczbie plików niż oczekiwana; służy do tego polecenie `assert paths: 1` umieszczone między `search` a `replace`. Raport wymienia zmienione obiekty oraz zmiany wymagające uwagi, na przykład `nothing_matched` lub `mass_delete`. Operacja obejmująca co najmniej 200 obiektów jest operacją masową: raport przedstawia rozszerzenia oraz pierwsze i ostatnie obiekty, a pozostałe udostępnia za pośrednictwem kursora. Cała zamiana tworzy jeden wpis dziennika i może zostać wycofana jednym poleceniem `undo`. Zamiana z wyrażeniem regularnym obejmująca 20 000 dopasowań w wierszu o długości 60 000 bajtów trwa około 0,1 s (wersja 0.1.2). Szczegóły opisuje przewodnik [edycja tekstu](/pl/docs/guides/text-editing/).
 
 ## Refaktoryzacja
 
-`search` i `replace` działają na tekście; polecenia `code.*` działają na symbolach, więc zmiana nazwy podąża za definicją i jej odwołaniami i pozostawia inne użycia tego samego słowa bez zmian. `code.rename` zmienia nazwę symbolu i jego odwołań we wszystkich plikach jako jedną operację ([przewodnik: refaktoryzacja](/pl/docs/guides/refactoring/)):
+Polecenia `search` i `replace` operują na tekście, a polecenia `code.*` na symbolach języka programowania; zmiana nazwy obejmuje definicję i wszystkie odwołania, a inne wystąpienia tego samego słowa pozostają bez zmian. Polecenie `code.rename` zmienia nazwę symbolu i jego odwołań we wszystkich plikach w ramach jednej operacji ([przewodnik: refaktoryzacja](/pl/docs/guides/refactoring/)):
 
 ```nurt
 code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "newName"
 ```
 
-Po zmianie `verify` uruchamia kontrolę i cofa zmianę, gdy kontrola się nie powiedzie, więc refaktoryzacja, która psuje kompilację, pozostawia drzewo w poprzednim stanie.
+Po wprowadzeniu zmiany polecenie `verify` wykonuje weryfikację i wycofuje zmianę w przypadku niepowodzenia; refaktoryzacja, która uniemożliwia kompilację, nie pozostawia więc trwałych zmian w kodzie.
 
 ## Praca z Gitem
 
-Wszystkie operacje grupy `git` są wbudowane i działają na maszynie bez zainstalowanego gita; podpisy OpenPGP rewizji i tagów wykonuje GnuPG. `git.review` sprawdza zatwierdzone do indeksu zmiany pod kątem znaczników konfliktu, sekretów i innych usterek przed rewizją, a `git.checkpoint` przechowuje migawkę drzewa roboczego poza gałęziami ([przewodnik: praca z Gitem](/pl/docs/guides/git-workflow/)):
+Wszystkie operacje grupy `git` są wbudowane w program i działają bez zainstalowanego klienta git; podpisy OpenPGP commitów i tagów są wykonywane przez GnuPG. Polecenie `git.review` sprawdza zmiany dodane do indeksu pod kątem znaczników konfliktów, danych poufnych i innych błędów przed utworzeniem commita, a `git.checkpoint` przechowuje migawkę drzewa roboczego poza gałęziami ([przewodnik: praca z Gitem](/pl/docs/guides/git-workflow/)):
 
 ```nurt
 git.checkpoint "/srv/app" action: create label: "before-refactoring"
@@ -48,11 +48,11 @@ git.review "/srv/app" scope: staged checks: [conflict_markers, secrets]
 git.commit "/srv/app" message: "fix: parser" paths: ["/srv/app/a.go"]
 ```
 
-Rewizja, przełączenie, scalenie, przebazowanie, reset i schowek są zapisywane w dzienniku, a `undo` cofa rewizję lub scalenie, przesuwając gałąź z powrotem. `fetch`, `clone`, `pull` i `push` działają poza lokalnym systemem plików i są zapisywane jako nieodwracalne. Więcej programów: [książka kucharska: Git](/pl/docs/cookbook/git/).
+Operacje commit, checkout, merge, rebase, reset i stash są rejestrowane w dzienniku, a polecenie `undo` wycofuje commit lub scalenie przez przywrócenie poprzedniego położenia gałęzi. Operacje `fetch`, `clone`, `pull` i `push` wykraczają poza lokalny system plików i są oznaczane jako nieodwracalne. Dodatkowe programy zawiera [książka kucharska: Git](/pl/docs/cookbook/git/).
 
 ## Administracja
 
-Polecenia administracyjne odczytują stan systemu i go zmieniają. Od 0.1.1 grupa `administration` obejmuje konta, grupy, montowania, parametry jądra, zasilanie, dyski, zaporę, trasy, serwery nazw i zegar. Każde z tych poleceń zapisuje stan przed zmianą i po niej, a `undo` wykonuje operację odwrotną tam, gdzie istnieje ([przewodnik: administracja](/pl/docs/guides/administration/)):
+Polecenia administracyjne odczytują i modyfikują stan systemu. Od wersji 0.1.1 grupa `administration` obejmuje konta, grupy, montowania, parametry jądra, zasilanie, dyski, zaporę sieciową, trasy, serwery nazw i czas systemowy. Każde z tych poleceń rejestruje stan przed zmianą i po niej, a polecenie `undo` wykonuje operację odwrotną, jeżeli jest ona dostępna ([przewodnik: administracja](/pl/docs/guides/administration/)):
 
 ```nurt
 processes name: "node" |> filter memory > 500mb |> select pid name memory
@@ -60,7 +60,7 @@ services name: "nginx" |> restart
 logs level: error since: ago(1h) limit: 50
 ```
 
-`start` i `stop` usługi oraz instalacja pakietu są cofane operacją przeciwną. Praca wymagająca praw administratora przyjmuje `privilege: elevated`; konsola uruchamia `sudo`, `doas` lub `run0` i nigdy nie pyta o hasło. `steps` wykonuje kilka zmian jako jeden wpis dziennika, wszystko albo nic; kroki nieodwracalne bloku są wymieniane przed startem:
+Uruchomienie i zatrzymanie usługi oraz instalacja pakietu są wycofywane operacją przeciwną. Operacje wymagające uprawnień administratora przyjmują parametr `privilege: elevated`; program korzysta z `sudo`, `doas` lub `run0` i nigdy nie żąda podania hasła. Blok `steps` wykonuje kilka zmian atomowo w ramach jednego wpisu dziennika, a nieodwracalne kroki bloku są wymieniane przed rozpoczęciem wykonania:
 
 ```nurt
 steps {
@@ -70,32 +70,32 @@ steps {
 }
 ```
 
-Pierwszy i trzeci z powyższych programów odczytują stan systemu. Zobacz [książkę kucharską: administracja](/pl/docs/cookbook/administration/) oraz przewodniki platform dla systemów [Unix](/pl/docs/guides/unix/) i [Windows](/pl/docs/guides/windows/).
+Pierwszy i trzeci z powyższych programów wyłącznie odczytują stan systemu. Dodatkowe informacje zawierają [książka kucharska: administracja](/pl/docs/cookbook/administration/) oraz przewodniki dla systemów [Unix](/pl/docs/guides/unix/) i [Windows](/pl/docs/guides/windows/).
 
 ## Dokumenty
 
-`set` zapisuje wartość pod ścieżką klucza w pliku JSON, YAML, TOML, XML, INI lub innym obsługiwanym i zachowuje układ, komentarze oraz kolejność kluczy; zmieniają się tylko bajty zmienianej wartości ([przewodnik: dokumenty](/pl/docs/guides/documents/)):
+Polecenie `set` zapisuje wartość pod wskazaną ścieżką klucza w pliku JSON, YAML, TOML, XML, INI lub innym obsługiwanym formacie z zachowaniem formatowania, komentarzy i kolejności kluczy; zmieniane są wyłącznie bajty modyfikowanej wartości ([przewodnik: dokumenty](/pl/docs/guides/documents/)):
 
 ```nurt
 read "/srv/app/values.yaml" key: "image.tag"
 set "/srv/app/package.json" key: "scripts.test" value: "vitest"
 ```
 
-Zapis, który wprowadza nowy błąd składni do znanego formatu, jest cofany, chyba że `validate` stanowi inaczej. Zmiana pliku zmodyfikowanego po jego odczytaniu kończy się błędem `E_STALE`, więc raport wskazuje konflikt, zamiast nadpisywać cudzą zmianę. Od 0.1.1 `sql` zapisuje też w dzienniku zmianę pliku SQLite wraz z plikami `-wal`, `-shm` i `-journal`, więc `undo` przywraca bazę danych.
+Zapis, który wprowadza błąd składni do pliku w obsługiwanym formacie, jest wycofywany, chyba że parametr `validate` określa inaczej. Próba zmiany pliku zmodyfikowanego po jego odczytaniu kończy się błędem `E_STALE`; raport wskazuje wówczas konflikt, a zmiana wprowadzona przez inny proces nie zostaje nadpisana. Od wersji 0.1.1 polecenie `sql` rejestruje w dzienniku zmiany pliku SQLite wraz z plikami `-wal`, `-shm` i `-journal`, dzięki czemu `undo` przywraca stan bazy danych.
 
 ## Zadania cykliczne
 
-`schedule.create` przyjmuje etykietę, akcję będącą potokiem oraz czas podany jako `cron`, `every` lub `at` ([przewodnik: harmonogramy](/pl/docs/guides/scheduling/)):
+Polecenie `schedule.create` przyjmuje etykietę, akcję w postaci potoku oraz harmonogram określony parametrem `cron`, `every` lub `at` ([przewodnik: harmonogramy](/pl/docs/guides/scheduling/)):
 
 ```nurt
 schedule.create "sync" every: 1h action: (run ["sync"] cwd: "/srv") on_missed: run_once overlap: skip
 ```
 
-Harmonogramy działają, gdy działa `nurt service`, a `schedule.list` zgłasza, czy każdy harmonogram jest aktywny. `schedule.history` wymienia dotychczasowe uruchomienia wraz z operacją dziennika dla wykonanych przez nie zmian, a zmianę wykonaną przez uruchomienie z harmonogramu cofa się jak każdą inną.
+Harmonogramy są realizowane przez usługę `nurt service`, a polecenie `schedule.list` wyświetla stan każdego harmonogramu. Polecenie `schedule.history` wymienia dotychczasowe wykonania wraz z odpowiadającymi im operacjami w dzienniku; zmiany wprowadzone w ramach harmonogramu są wycofywane w taki sam sposób jak pozostałe.
 
 ## Przeszukiwanie dużych katalogów
 
-Wynik jest ograniczony parametrem `limit` (domyślnie 50 rekordów), a odpowiedź niesie kursor do następnej strony. Skrócona odpowiedź kończy się tekstem `more: next`, a program `next` zwraca kolejną część bez ponownego uruchamiania wyszukiwania. `count` i `summarize` odpowiadają na pytanie o duży zbiór bez zwracania samego zbioru ([przewodnik: duże wyniki](/pl/docs/guides/large-results/)):
+Wynik jest ograniczony parametrem `limit` (domyślnie 50 rekordów), a odpowiedź zawiera kursor następnej strony. Skrócona odpowiedź kończy się wskazówką `more: next`, a polecenie `next` zwraca kolejną część bez ponownego wykonania wyszukiwania. Polecenia `count` i `summarize` zwracają dane zbiorcze bez przesyłania całego zbioru ([przewodnik: duże wyniki](/pl/docs/guides/large-results/)):
 
 ```nurt
 find "/srv/app" |> summarize size by: type
@@ -103,13 +103,13 @@ search "deprecated" "/srv/app/src" output: counts
 find "/srv/app" |> sort size order: desc |> first 10
 ```
 
-Te programy tylko czytają. Odczyt kolejnej strony nigdy nie uruchamia ponownie programu, który coś zmienia. Zobacz [książkę kucharską: wyszukiwanie i odczyt](/pl/docs/cookbook/search-and-read/).
+Powyższe programy wyłącznie odczytują dane. Odczyt kolejnej strony nigdy nie powoduje ponownego wykonania programu modyfikującego. Dodatkowe programy zawiera [książka kucharska: wyszukiwanie i odczyt](/pl/docs/cookbook/search-and-read/).
 
 <CardGrid columns={2}>
-  <Card title="Dziennik i cofanie" icon="undo-2" href="/pl/product/journal-and-undo/">
-    Jak operacja jest zapisywana, przeglądana i cofana.
+  <Card title="Dziennik i wycofywanie zmian" icon="undo-2" href="/pl/product/journal-and-undo/">
+    Rejestrowanie, przeglądanie i wycofywanie operacji.
   </Card>
-  <Card title="Przejście z basha i PowerShella" icon="terminal" href="/pl/product/migration/">
+  <Card title="Migracja z bash i PowerShell" icon="terminal" href="/pl/product/migration/">
     Konstrukcje obu powłok i ich odpowiedniki w Nurt.
   </Card>
 </CardGrid>
