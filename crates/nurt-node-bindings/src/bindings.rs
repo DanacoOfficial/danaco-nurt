@@ -112,6 +112,7 @@ declare_bindings! {
     uv,
     wasm_web_api,
     worker,
+    zlib,
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
