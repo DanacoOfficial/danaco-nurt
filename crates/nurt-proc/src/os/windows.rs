@@ -284,6 +284,7 @@ impl Tree {
         // SAFETY: the process handle is open for the lifetime of `self`.
         if unsafe { WaitForSingleObject(raw(&self.process), INFINITE) } == WAIT_OBJECT_0 {
             if let Some(pseudo) = &self.pseudo {
+                pseudo.settle();
                 pseudo.close();
             }
             Ok(())
