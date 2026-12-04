@@ -22,6 +22,10 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The page `node` of the documentation lists the state of every module of
+  the Node library in this release, and the script
+  `tools/node-tests/run_node_tests.py` runs the selected tests of Node.js
+  with `nurt node` and writes `tests/node/status.toml`.
 - The tool `nurt-js-test262` runs the conformance suite test262 on the
   JavaScript engine of Nurt: the directories `language`, `built-ins`,
   `annexB` and `harness`, strict, sloppy and module forms, negative and
