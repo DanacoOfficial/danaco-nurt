@@ -10,7 +10,7 @@ order: 13
 <!-- Responsibility:   Documents Node.js programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Programy Node.js {#nodejs-programs}
 
@@ -20,10 +20,8 @@ Osobowość jest wybierana przez nazwę, pod którą uruchomiono program (`node`
 `nodejs`), przez zmienną środowiska `NURT_PERSONALITY=node` albo przez
 podpolecenie `nurt node`.
 
-Strona opisuje rdzeń osobowości: uruchamianie programu, zgłaszaną wersję, kody
-wyjścia i działanie pętli zdarzeń. Ładowarki modułów, biblioteka modułów Node
-oraz opcje wiersza poleceń spoza poniższej listy są dodawane kolejnymi
-zmianami.
+Strona opisuje uruchamianie programu, zgłaszaną wersję, kody wyjścia,
+działanie pętli zdarzeń i stan modułów biblioteki Node.
 
 ## Uruchamianie programu {#running-a-program}
 
@@ -127,8 +125,34 @@ a w `none` odrzucenie jest pomijane.
 Zainstalowana procedura nie utrzymuje programu przy życiu. W systemie Windows
 można obserwować tylko `SIGINT`.
 
-## Ograniczenia tego wydania {#limits-of-this-release}
+## Moduły biblioteki {#modules-of-the-library}
 
-Ładowarki modułów (`require`, `import`), moduły biblioteki Node oraz opcje `-r`
-i `--import` nie należą do rdzenia; program, który ich potrzebuje, kończy się
-komunikatem o błędzie. Tryb interaktywny nie jest jeszcze dostępny.
+Moduły biblioteki Node działają z kodu JavaScript Node.js 26.14.0 na natywnych
+powiązaniach Nurt. Stan modułów w tym wydaniu:
+
+| Moduł | Stan |
+|---|---|
+| `path`, `events`, `util`, `assert`, `querystring`, `punycode`, `string_decoder`, `timers`, `stream`, `readline`, `console` | dostępne |
+| `buffer`, `url` (WHATWG `URL`, `URLSearchParams`, `url.parse`), `TextEncoder`, `TextDecoder`, `atob`, `btoa` | dostępne; `URLPattern` zgłasza `ERR_METHOD_NOT_IMPLEMENTED` |
+| `fs`, `fs/promises` | dostępne |
+| `os` | dostępny; `networkInterfaces()` w Windows zwraca pusty wynik |
+| `process`, `process.stdin`, `process.stdout`, `process.stderr`, `tty` | dostępne; terminale, potoki i pliki |
+| `child_process` | `spawn`, `exec`, `execFile`, `spawnSync`, `execSync`, `execFileSync`; `fork` i kanały IPC nie są dostępne; `node` uruchamia ten program, a brakujący `/bin/sh` lub `cmd.exe` uruchamia interpretery Nurt |
+| `net` | klienty i serwery TCP; nazwane potoki i gniazda domeny Unix nie są dostępne |
+| `http` | klienty i serwery przez TCP |
+| `https`, `tls` | niedostępne |
+| `dns` | `lookup` i `lookupService` przez resolver systemu; zapytania o rekordy (`resolve*`) zwracają `ENOTSUP` |
+| `dgram` | niedostępny (`ENOTSUP`) |
+| `zlib` | deflate, inflate, surowy deflate, gzip, gunzip, unzip, `crc32`; Brotli i Zstandard nie są dostępne |
+| `crypto` | `createHash`, `hash`, `createHmac` (MD5, SHA-1, SHA-2), `pbkdf2`, `randomBytes`, `randomFill`, `randomUUID`, `getRandomValues`, `timingSafeEqual`, `createSecretKey`; szyfry, klucze asymetryczne, podpisy, Diffie-Hellman, scrypt, HKDF, liczby pierwsze, X.509 i większość `crypto.subtle` nie są dostępne |
+| `worker_threads`, `cluster`, `inspector`, `http2` | niedostępne |
+
+Odczyt strumieni odbywa się w osobnym wątku dla każdego uchwytu, a zapis kończy
+się synchronicznie. Tryb interaktywny nie jest jeszcze dostępny.
+
+## Zgodność {#conformance}
+
+Narzędzie `nurt-js-test262` uruchamia zestaw zgodności test262 na silniku;
+plik `tests/js/test262-baseline.toml` zapisuje liczbę zaliczonych testów.
+Skrypt `tools/node-tests/run_node_tests.py` uruchamia wybrane testy Node.js
+przez `nurt node` i zapisuje `tests/node/status.toml`.

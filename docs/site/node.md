@@ -10,7 +10,7 @@ order: 13
 <!-- Responsibility:   Documents Node.js programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Node.js programs
 
@@ -20,10 +20,9 @@ personality is selected by the name under which the executable starts (`node`
 or `nodejs`), by the environment variable `NURT_PERSONALITY=node`, or by the
 subcommand `nurt node`.
 
-This page describes the core of the personality: starting a program, the
-reported version, the exit codes and the behavior of the event loop. The module
-loaders, the module library of Node and the command line options beyond those
-listed here are added by later changes.
+This page describes starting a program, the reported version, the exit
+codes, the behavior of the event loop and the state of the modules of the
+Node library.
 
 ## Running a program
 
@@ -125,8 +124,34 @@ the other signals of the system install a handler that runs on the loop. A
 handler that is installed does not keep the program running. On Windows only
 `SIGINT` can be watched.
 
-## Limits of this release
+## Modules of the library
 
-The module loaders (`require`, `import`), the modules of the Node library and
-the options `-r` and `--import` are not part of the core; a program that needs
-them ends with an error message. The interactive mode is not available yet.
+The modules of the Node library run from the JavaScript of Node.js 26.14.0 on
+native bindings of Nurt. The state of the modules in this release:
+
+| Module | State |
+|---|---|
+| `path`, `events`, `util`, `assert`, `querystring`, `punycode`, `string_decoder`, `timers`, `stream`, `readline`, `console` | available |
+| `buffer`, `url` (WHATWG `URL`, `URLSearchParams`, `url.parse`), `TextEncoder`, `TextDecoder`, `atob`, `btoa` | available; `URLPattern` throws `ERR_METHOD_NOT_IMPLEMENTED` |
+| `fs`, `fs/promises` | available |
+| `os` | available; `networkInterfaces()` is empty on Windows |
+| `process`, `process.stdin`, `process.stdout`, `process.stderr`, `tty` | available; terminals, pipes and files |
+| `child_process` | `spawn`, `exec`, `execFile`, `spawnSync`, `execSync`, `execFileSync`; `fork` and IPC channels are not available; `node` starts this executable and a missing `/bin/sh` or `cmd.exe` starts the interpreters of Nurt |
+| `net` | TCP clients and servers; named pipes and Unix domain sockets are not available |
+| `http` | clients and servers over TCP |
+| `https`, `tls` | not available |
+| `dns` | `lookup` and `lookupService` through the resolver of the system; record queries (`resolve*`) return `ENOTSUP` |
+| `dgram` | not available (`ENOTSUP`) |
+| `zlib` | deflate, inflate, raw deflate, gzip, gunzip, unzip, `crc32`; Brotli and Zstandard are not available |
+| `crypto` | `createHash`, `hash`, `createHmac` (MD5, SHA-1, SHA-2), `pbkdf2`, `randomBytes`, `randomFill`, `randomUUID`, `getRandomValues`, `timingSafeEqual`, `createSecretKey`; ciphers, asymmetric keys, signatures, Diffie-Hellman, scrypt, HKDF, primes, X.509 and most of `crypto.subtle` are not available |
+| `worker_threads`, `cluster`, `inspector`, `http2` | not available |
+
+Reads of streams run on a thread per handle and writes complete
+synchronously. The interactive mode is not available yet.
+
+## Conformance
+
+The tool `nurt-js-test262` runs the conformance suite test262 on the engine;
+the file `tests/js/test262-baseline.toml` records the count of passed tests.
+The script `tools/node-tests/run_node_tests.py` runs the selected tests of
+Node.js with `nurt node` and writes `tests/node/status.toml`.
