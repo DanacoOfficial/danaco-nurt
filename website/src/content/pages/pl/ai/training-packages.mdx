@@ -7,7 +7,7 @@ eyebrow: AI
 lead: "1457 par zadanie–program zweryfikowanych przez Danaco Nurt, w trzech formatach rekordów, wraz z definicjami narzędzia i korpusem dokumentacji."
 updated: 2026-11-28
 related: [ai/overview, ai/model-labs, ai/benchmark, product/ai-agents]
-keywords: [paczki treningowe, pary, czat, wywołania narzędzia, JSONL, CC BY 4.0, zbiory danych, walidacja]
+keywords: [pakiety treningowe, pary, czat, wywołania narzędzia, JSONL, CC BY 4.0, zbiory danych, walidacja]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -16,13 +16,13 @@ keywords: [paczki treningowe, pary, czat, wywołania narzędzia, JSONL, CC BY 4.
 
 ## Zawartość pakietów
 
-Pięć paczek służy do trenowania i oceny modeli, które piszą programy Danaco Nurt i wywołują narzędzie `nurt`. Każdy plik jest budowany z repozytorium skryptem `website/scripts/build_training_packs.py` za pomocą programów wykonywalnych `nurt` i `nurt-bench` wydania 0.1.2. Manifest `manifest.json` zapisuje wydanie, rewizję katalogu poleceń (`sha256:ad74233c7b6b…`), datę budowy (28 listopada 2026) oraz, dla każdego pliku, rozmiar, liczbę rekordów i sumę SHA-256. Tabela pobierania podaje rozmiar i sumę SHA-256 każdego pliku.
+Pięć pakietów służy do trenowania i oceny modeli tworzących programy Danaco Nurt i wywołujących narzędzie `nurt`. Każdy plik jest generowany z repozytorium skryptem `website/scripts/build_training_packs.py` za pomocą programów wykonywalnych `nurt` i `nurt-bench` wydania 0.1.2. Manifest `manifest.json` zapisuje wydanie, rewizję katalogu poleceń (`sha256:ad74233c7b6b…`), datę budowy (28 listopada 2026) oraz, dla każdego pliku, rozmiar, liczbę rekordów i sumę SHA-256. Poniższa tabela podaje rozmiar i sumę SHA-256 każdego pliku do pobrania.
 
 <Downloads group="training" locale="pl" />
 
-| Paczka | Zawartość | Rekordy | Licencja |
+| Pakiet | Zawartość | Rekordy | Licencja |
 |---|---|---|---|
-| `pairs` | pary „wejście → program Danaco Nurt” w formacie `nurt-bench-pair/2`, ze schematem i kartą danych | `pairs.jsonl`: 1457 przyjętych par; `rejected.jsonl`: 629 programów z kodem błędu i komunikatem silnika | CC BY 4.0 |
+| `pairs` | pary zadanie–program Danaco Nurt w formacie `nurt-bench-pair/2`, ze schematem i kartą danych | `pairs.jsonl`: 1457 przyjętych par; `rejected.jsonl`: 629 programów z kodem błędu i komunikatem silnika | CC BY 4.0 |
 | `chat` | przyjęte pary jako rozmowy czatu: komunikat systemowy, komunikat użytkownika, program jako odpowiedź | `train.jsonl`: 1309; `validation.jsonl`: 148 | CC BY 4.0 |
 | `tool-calls` | przyjęte pary jako rozmowy, w których odpowiedzią jest wywołanie narzędzia `nurt` z polem `program`; `tools.json` jest definicją narzędzia dołączaną do każdej rozmowy | `train.jsonl`: 1309; `validation.jsonl`: 148 | CC BY 4.0 |
 | `tools` | definicja narzędzia `nurt` w każdym formacie `nurt schema tool`, po angielsku i po polsku | 16 dokumentów JSON: 8 formatów w 2 językach | Apache-2.0 |
@@ -30,16 +30,16 @@ Pięć paczek służy do trenowania i oceny modeli, które piszą programy Danac
 
 ## Źródła danych
 
-Polecenie `nurt-bench pairs` buduje kandydatów z czterech źródeł. Zadania zbioru kontrolnego benchmarku są wyłączone, więc model trenowany na parach jest oceniany na zbiorze kontrolnym.
+Polecenie `nurt-bench pairs` tworzy kandydatów na podstawie czterech źródeł. Zadania zbioru kontrolnego benchmarku są wyłączone, dzięki czemu model trenowany na parach może być oceniany na zbiorze kontrolnym.
 
 | Źródło | Wejście | Program | Kandydaci | Przyjęte |
 |---|---|---|---|---|
 | `task` | opis zadania publicznego benchmarku | program referencyjny zadania | 648 | 385 |
 | `translation` | rozwiązanie referencyjne zadania publicznego w bash lub PowerShell 7 | program referencyjny zadania | 759 | 449 |
 | `docs` | zdanie wprowadzające przykład ze strony polecenia | przykład | 613 | 578 |
-| `habit` | polecenie powłoki ze ściąg dla użytkowników bash i PowerShell | kanoniczny program Danaco Nurt | 66 | 45 |
+| `habit` | polecenie powłoki ze ściągawek dla użytkowników bash i PowerShell | kanoniczny program Danaco Nurt | 66 | 45 |
 
-Przyjętych par jest 1457. Pole `input_kind` nazywa rodzaj wejścia: `nl` dla opisu po angielsku, `bash` lub `pwsh` dla polecenia powłoki. Identyfikator pary to pierwsze 16 cyfr szesnastkowych skrótu SHA-256 z rodzaju wejścia, wejścia i programu.
+Łącznie przyjęto 1457 par. Pole `input_kind` określa rodzaj danych wejściowych: `nl` dla opisu po angielsku, `bash` lub `pwsh` dla polecenia powłoki. Identyfikator pary stanowi pierwszych 16 cyfr szesnastkowych skrótu SHA-256 obliczonego z rodzaju danych wejściowych, danych wejściowych i programu.
 
 ## Przykładowe rekordy
 
@@ -63,7 +63,7 @@ W `tool-calls` odpowiedzią jest wywołanie narzędzia `nurt`; argumentem jest t
 
 ## Weryfikacja przez Danaco Nurt
 
-Każdy kandydat trafia do metody `check` serwera `nurt serve`: silnik analizuje program, stosuje poprawki języka i wiąże program z katalogiem poleceń. Program, który się wiąże, jest przyjmowany i ma `validation.status` równe `bound`. Program, który silnik odrzuca, trafia do `rejected.jsonl` z kodem błędu i komunikatem silnika w `validation.rejected`. Te rekordy są przykładami błędów: program, stabilny kod i komunikat, który wymienia dopuszczalne wartości.
+Każdy kandydat jest przekazywany do metody `check` serwera `nurt serve`: silnik analizuje program, stosuje automatyczne poprawki i weryfikuje program względem katalogu poleceń. Program, który przejdzie weryfikację, jest przyjmowany z wartością `validation.status` równą `bound`. Program odrzucony przez silnik jest zapisywany w pliku `rejected.jsonl` wraz z kodem błędu i komunikatem w polu `validation.rejected`. Rekordy te stanowią przykłady błędów: program, stały kod błędu i komunikat wymieniający dopuszczalne wartości.
 
 ```json
 {"id":"674c375b5397e95b","source":"task","origin":"admin-011","input":"Disable root login over SSH in etc/ssh/sshd_config (PermitRootLogin no).","program":"set \"etc/ssh/sshd_config\" key: \"PermitRootLogin\" value: \"no\" format: sshd","validation":{"checked":true,"executed":false,"rejected":"E_UNKNOWN_VALUE: `sshd` is not a value of `format`; write one of auto, json, jsonc, yaml, toml, xml, ini, csv, tsv, properties, env, plist"}}
@@ -73,18 +73,18 @@ Plik podsumowania `summary.json` zawiera liczby według źródeł, wydanie i rew
 
 ## Podział na zbiory
 
-Paczki `chat` i `tool-calls` są dzielone według identyfikatora pary: para, której identyfikator zaczyna się od bajtu poniżej 26, należy do części walidacyjnej, co daje jedną parę na dziesięć, 148 z 1457. Podział jest stabilny między kolejnymi budowami, a ta sama para trafia do tej samej części w obu paczkach.
+Pakiety `chat` i `tool-calls` są dzielone według identyfikatora pary: para, której identyfikator zaczyna się od bajtu poniżej 26, należy do części walidacyjnej, co daje jedną parę na dziesięć, 148 z 1457. Podział jest niezmienny między kolejnymi generowaniami, a ta sama para należy do tej samej części w obu pakietach.
 
 ## Licencje i atrybucja
 
-Paczki `pairs`, `chat` i `tool-calls` są objęte licencją CC BY 4.0, a licencja zbioru danych wyraźnie zezwala na użycie do trenowania i oceny modeli uczenia maszynowego. Wiersz atrybucji to „nurt-bench pairs, Danaco Holding Group Sp. z o.o., CC BY 4.0”. Paczki `tools` i `corpus` są objęte licencją Apache-2.0. Każda paczka zawiera swój plik `LICENSE`.
+Pakiety `pairs`, `chat` i `tool-calls` są objęte licencją CC BY 4.0, a licencja zbioru danych wyraźnie zezwala na użycie do trenowania i oceny modeli uczenia maszynowego. Wiersz atrybucji to „nurt-bench pairs, Danaco Holding Group Sp. z o.o., CC BY 4.0”. Pakiety `tools` i `corpus` są objęte licencją Apache-2.0. Każdy pakiet zawiera swój plik `LICENSE`.
 
 ## Generowanie pakietów
 
-Paczki są budowane od nowa z repozytorium za pomocą programów wykonywalnych jednego wydania:
+Pakiety są generowane z repozytorium za pomocą plików wykonywalnych jednego wydania:
 
 ```sh
 python3 website/scripts/build_training_packs.py --nurt <path of nurt> --nurt-bench <path of nurt-bench>
 ```
 
-Skrypt zapisuje pliki pięciu paczek i manifest z nowymi rozmiarami i sumami. [Strona benchmarku](/pl/ai/benchmark/) opisuje `nurt-bench pairs` i zadania zbioru kontrolnego, a [strona laboratoriów](/pl/ai/model-labs/) opisuje, jak paczki wchodzą w cykl trenowania i oceny.
+Skrypt zapisuje pliki pięciu pakietów oraz manifest z aktualnymi rozmiarami i sumami kontrolnymi. Polecenie `nurt-bench pairs` i zadania zbioru kontrolnego opisuje strona [Benchmark zadań](/pl/ai/benchmark/), a wykorzystanie pakietów w procesie trenowania i oceny modeli opisuje strona [Dla laboratoriów AI](/pl/ai/model-labs/).
