@@ -80,6 +80,9 @@ reedline = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true }
+
 [dev-dependencies]
 nurt-core = { workspace = true, features = ["fixtures"] }
 nurt-testkit = { workspace = true }

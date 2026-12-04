@@ -52,7 +52,7 @@ This section concerns the program, not the website.
 
 - The extension for Visual Studio Code collects no telemetry and sends no data over the network. Its tests check that the manifest lists no telemetry library and defines no telemetry setting.
 - The program uses the network when a program of the language asks for it, for example with the network and version control commands. The network use is the effect of a command that you write.
-- The journal, the configuration and the state of the program are kept on your machine, in the directories named in the [naming conventions](/docs/conventions/naming/): the journal directory `.nurt-journal` and a user state directory (`$XDG_STATE_HOME/nurt/` on Linux, `~/Library/Application Support/Nurt/` on macOS, `%LOCALAPPDATA%\Nurt\` on Windows).
+- The journal, the configuration and the state of the program are kept on your machine, in the directories named in the [naming conventions](/docs/conventions/naming/): the command log `nurt.log` and the trash `nurt.trash` (`/var/lib/nurt.log`, `/var/lib/nurt.trash` and `.nurt.trash` at a mount point after `nurt setup`, otherwise `.nurt/` on the volume) and a user state directory (`$XDG_STATE_HOME/nurt/` on Linux, `~/Library/Application Support/Nurt/` on macOS, `%LOCALAPPDATA%\Nurt\` on Windows).
 - Every run returns a report of its effects to the caller, in text, JSON or Markdown form, and the journal records the changes of files on your volumes for review and undo.
 
 The [security](/quality/security/) page and the [supply chain](/quality/supply-chain/) page describe how the code and its dependencies are checked.

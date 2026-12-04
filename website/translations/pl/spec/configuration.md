@@ -243,7 +243,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 | `journal.overwrite` | `exchange`, `clone_or_copy` | `exchange` | zachowywanie nadpisywanych plików |
 | `journal.count_undo_as_op` | wartość logiczna | `true` | cofnięcie liczy się jako krok |
 | `journal.history_keep` | liczba całkowita | `1000` | wygasłe wpisy, których metryki są zachowywane dla `history` |
-| `journal.dir_name` | tekst | `.nurt-journal` | nazwa katalogu dziennika na każdym woluminie |
+| `journal.dir_name` | tekst | `.nurt` | katalog z `nurt.log` i `nurt.trash` na woluminie bez katalogów systemowych `nurt setup` |
 | `journal.volumes.network` | wartość logiczna | `false` | prowadzenie dziennika na woluminach sieciowych |
 | `journal.volumes.removable` | wartość logiczna | `false` | prowadzenie dziennika na woluminach wymiennych |
 | `journal.volume` | tabela według punktu montowania | pusta | ustawienia jednego woluminu: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; nieobecne klucze są dziedziczone |

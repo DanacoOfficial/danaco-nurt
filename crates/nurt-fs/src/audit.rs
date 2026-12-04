@@ -331,6 +331,10 @@ impl<F: ?Sized + FsWrite> Fs for AuditFs<F> {
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         self.inner.can_write_dir(dir)
     }
+
+    fn journal_owner(&self) -> Option<u32> {
+        self.inner.journal_owner()
+    }
 }
 
 impl<F: ?Sized + FsWrite> FsWrite for AuditFs<F> {

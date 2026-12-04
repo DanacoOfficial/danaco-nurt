@@ -85,7 +85,16 @@ const SAMPLE: usize = 5;
 /// Names of the directories of the journal of the product; a tree that holds
 /// one of them is never erased, because its removal would destroy the journal
 /// of the volume.
-const JOURNAL_NAMES: [&str; 3] = [".nurt-journal", ".nurt-journal.noindex", ".nurt-rescue"];
+const JOURNAL_NAMES: [&str; 8] = [
+    ".nurt",
+    ".nurt.noindex",
+    ".nurt.trash",
+    "nurt.log",
+    "nurt.trash",
+    ".nurt-journal",
+    ".nurt-journal.noindex",
+    ".nurt-rescue",
+];
 
 /// Errors of the journal that end the whole operation: the transaction cannot
 /// be used after them.

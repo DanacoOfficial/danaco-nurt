@@ -1355,10 +1355,11 @@ impl Entry<'_> {
     fn part_decision(&self, manifest: &Manifest) -> PartDecision {
         let mut unknown = false;
         for part in &manifest.parts {
-            if &part.dir == self.journal.root() {
+            let dir = self.ctx.journals.current_dir(&part.dir);
+            if &dir == self.journal.root() {
                 continue;
             }
-            match part_state(self.read(), &JournalLayout::new(part.dir.clone()), self.op) {
+            match part_state(self.read(), &JournalLayout::new(dir), self.op) {
                 PartState::Committed => return PartDecision::Forward,
                 PartState::Unknown => unknown = true,
                 PartState::NotCommitted => {}
@@ -1494,7 +1495,8 @@ impl Entry<'_> {
     fn index_row(&self, manifest: &Manifest) -> Step<IndexRow> {
         let mut parts = Vec::with_capacity(manifest.parts.len());
         for part in &manifest.parts {
-            let entry = JournalLayout::new(part.dir.clone()).entry(self.op)?;
+            let current = self.ctx.journals.current_dir(&part.dir);
+            let entry = JournalLayout::new(current).entry(self.op)?;
             let Some((_, digest)) = load_manifest(self.read(), &entry)? else {
                 return Err(FsError::new(
                     FsErrorKind::Io,

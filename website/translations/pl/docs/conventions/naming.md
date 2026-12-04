@@ -44,7 +44,8 @@ bez zgody Danaco Holding Group Sp. z o.o.
 | Makra C | przedrostek `NURT_` |
 | Zmienne środowiskowe | przedrostek `NURT_`, wielkie litery (na przykład `NURT_CONFIG`) |
 | Plik konfiguracyjny | `nurt.toml`; konfiguracja projektu `.nurt.toml` |
-| Katalog dziennika | `.nurt-journal` (`.nurt-journal.noindex` w macOS) |
+| Dziennik poleceń | `/var/lib/nurt.log/<uid>`; bez `nurt setup` `.nurt/nurt.log` |
+| Kosz | `/var/lib/nurt.trash/<uid>` i `<punkt montowania>/.nurt.trash/<uid>`; bez `nurt setup` `.nurt/nurt.trash` (`.nurt.noindex` w macOS) |
 | Katalog stanu użytkownika | Linux `$XDG_STATE_HOME/nurt/`, macOS `~/Library/Application Support/Nurt/`, Windows `%LOCALAPPDATA%\Nurt\` |
 | Usługa | `nurt service run`; jednostka systemd `nurt-service.service`; usługa Windows `NurtService` (nazwa wyświetlana „Danaco Nurt Service"); etykieta launchd `nurt.service` |
 | Nazwa narzędzia w integracjach i w serwerze MCP | `nurt` |
