@@ -67,6 +67,25 @@ func TestEmptyOptionsAreOmitted(t *testing.T) {
 	}
 }
 
+func TestRequestTraceOption(t *testing.T) {
+	for _, tc := range []struct {
+		trace bool
+		want  string
+	}{
+		{false, `{"program":"info","options":{"timeout":"1500ms"}}`},
+		{true, `{"program":"info","options":{"trace":true,"timeout":"1500ms"}}`},
+	} {
+		req := Request{Program: "info", Options: Options{Trace: tc.trace, Timeout: 1500 * time.Millisecond}}
+		raw, err := json.Marshal(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(raw) != tc.want {
+			t.Errorf("Trace %v: got %s, want %s", tc.trace, raw, tc.want)
+		}
+	}
+}
+
 func TestRequestCarriesParametersAndPrivilege(t *testing.T) {
 	req := Request{
 		Program: "run p",
