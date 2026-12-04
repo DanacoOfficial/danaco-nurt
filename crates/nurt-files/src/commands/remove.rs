@@ -759,7 +759,9 @@ mod tests {
     #[test]
     fn a_link_to_a_protected_path_is_refused_like_the_path_itself() {
         let test = TestContext::new();
-        let hosts = format!("{SYSTEM_DIR}/hosts");
+        // A file one level down: on Windows the direct children of
+        // `C:/Windows` are protected themselves.
+        let hosts = format!("{SYSTEM_DIR}/sub/hosts");
         file(&test, &hosts, b"h");
         file(&test, "/data/a.txt", b"a");
         for (link, to, problem) in [
@@ -772,7 +774,7 @@ mod tests {
             assert_eq!(error.problem.as_deref(), Some(problem), "{link}");
         }
         assert!(test.fs().exists(&abs(&hosts)));
-        let through = abs("/data/to-etc/hosts");
+        let through = abs("/data/to-etc/sub/hosts");
         run(&Remove, &test, &args(&[&through]), None).unwrap();
         assert!(!test.fs().exists(&abs(&hosts)));
     }

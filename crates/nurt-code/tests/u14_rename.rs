@@ -1152,11 +1152,6 @@ fn unmarked_project() -> (tempfile::TempDir, PathBuf) {
     (dir, root)
 }
 
-/// `path` as the language writes it: with `/` separators.
-fn language_form(path: &std::path::Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
-}
-
 fn detail_of(plan: &EffectPlan, code: Notable) -> String {
     plan.notable
         .iter()
@@ -1179,7 +1174,7 @@ fn a_python_package_without_a_marker_is_rooted_above_its_top_package() {
     .unwrap();
     assert_eq!(
         summary(&plan).get("root"),
-        Some(&Value::Path(language_form(&root)))
+        Some(&Value::Path(root.to_string_lossy().into_owned()))
     );
     assert_eq!(edits(&plan).len(), 3);
     assert!(!codes(&plan).contains(&Notable::RenameIncomplete));
@@ -1216,7 +1211,7 @@ fn a_flags_file_above_the_directory_of_the_file_marks_the_root() {
     .unwrap();
     assert_eq!(
         summary(&plan).get("root"),
-        Some(&Value::Path(language_form(&root)))
+        Some(&Value::Path(root.to_string_lossy().into_owned()))
     );
     assert_eq!(edits(&plan).len(), 3);
 }

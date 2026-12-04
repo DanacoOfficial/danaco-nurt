@@ -104,8 +104,18 @@ fn inside_git(response: &Response) -> usize {
         .report
         .changes
         .iter()
-        .filter(|change| change.path.as_str().contains("/.git/"))
+        .filter(|change| change.path.as_str().replace('\\', "/").contains("/.git/"))
         .count()
+}
+
+/// The paths of the changes of `response`, for the message of a failure.
+fn changed_paths(response: &Response) -> Vec<&str> {
+    response
+        .report
+        .changes
+        .iter()
+        .map(|change| change.path.as_str())
+        .collect()
 }
 
 #[test]
@@ -120,7 +130,11 @@ fn a_preview_counts_the_files_of_the_commit() {
         first_line(&response),
         "DECISION git.commit \u{b7} \"second\" \u{b7} main \u{b7} 2 files \u{b7} lines +2 \u{2212}2 \u{b7} next: preview: false"
     );
-    assert!(inside_git(&response) >= 2, "the journal keeps .git files");
+    assert!(
+        inside_git(&response) >= 2,
+        "the journal keeps .git files: {:?}",
+        changed_paths(&response)
+    );
     assert_eq!(
         git_head_subject(&repo),
         "first",
@@ -171,7 +185,11 @@ fn the_commit_counts_its_files_and_the_journal_keeps_the_files_inside_git() {
         tail.starts_with(" \u{b7} main \u{b7} 2 files \u{b7} lines +2 \u{2212}2 \u{b7} undo "),
         "{line}"
     );
-    assert!(inside_git(&response) >= 2, "the journal keeps .git files");
+    assert!(
+        inside_git(&response) >= 2,
+        "the journal keeps .git files: {:?}",
+        changed_paths(&response)
+    );
     assert_eq!(git_head_subject(&repo), "second");
 }
 

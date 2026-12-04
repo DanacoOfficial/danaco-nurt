@@ -59,12 +59,21 @@ struct FakeDns {
 impl FakeDns {
     /// Binds a UDP socket and a TCP listener to the same free port; a port
     /// free for UDP can be taken for TCP by another test, so the pair is
-    /// tried again on another port.
+    /// tried again on another port. The attempts take the port from UDP and
+    /// from TCP in turn: on the Windows runners no port that the system gave
+    /// to UDP was free for TCP in 20 attempts.
     fn bind_pair() -> (UdpSocket, TcpListener) {
-        for _ in 0..BIND_ATTEMPTS {
-            let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
-            if let Ok(tcp) = TcpListener::bind(udp.local_addr().unwrap()) {
-                return (udp, tcp);
+        for attempt in 0..BIND_ATTEMPTS {
+            if attempt % 2 == 0 {
+                let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+                if let Ok(tcp) = TcpListener::bind(udp.local_addr().unwrap()) {
+                    return (udp, tcp);
+                }
+            } else {
+                let tcp = TcpListener::bind("127.0.0.1:0").unwrap();
+                if let Ok(udp) = UdpSocket::bind(tcp.local_addr().unwrap()) {
+                    return (udp, tcp);
+                }
             }
         }
         panic!("no loopback port is free for both UDP and TCP");
