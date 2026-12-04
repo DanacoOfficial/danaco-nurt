@@ -4,7 +4,7 @@ description: "Integracje Danaco Nurt: powiązania językowe, interfejs C, serwer
 section: product
 order: 11
 eyebrow: Produkt
-lead: "Wszystkie integracje korzystają z tego samego silnika: przez bibliotekę libnurt w procesie aplikacji albo przez proces potomny nurt."
+lead: "Wszystkie integracje korzystają z tego samego silnika: za pośrednictwem biblioteki libnurt w procesie aplikacji lub procesu potomnego nurt."
 updated: 2026-12-04
 related: [product/ai-agents, architecture/c-interface, architecture/protocols, product/platforms]
 keywords: [powiązania, interfejs C, serwer języka, VS Code, tree-sitter, CI, kontenery, rozszerzenia]
@@ -16,19 +16,19 @@ keywords: [powiązania, interfejs C, serwer języka, VS Code, tree-sitter, CI, k
 
 ## Powiązania językowe
 
-Katalog `bindings/` zawiera klientów dla pięciu języków. Każdy oferuje to samo API: uruchomić program, sprawdzić go, śledzić zdarzenia wykonania, anulować je. Błąd języka jest częścią odpowiedzi, a niepowodzenie samego wywołania jest wyjątkiem, który niesie status interfejsu C. Typy żądań we wszystkich pięciu niosą `params`, `privilege` i `as_user` (CHANGELOG, 0.1.1).
+Katalog `bindings/` zawiera biblioteki klienckie dla pięciu języków programowania. Każda z nich udostępnia ten sam interfejs: wykonanie programu, jego weryfikację, obserwację zdarzeń wykonania oraz przerwanie wykonania. Błąd języka jest zwracany w odpowiedzi, a niepowodzenie samego wywołania jest zgłaszane jako wyjątek zawierający status interfejsu C. Od wersji 0.1.1 typy żądań we wszystkich pięciu bibliotekach obsługują pola `params`, `privilege` i `as_user`.
 
-| Język | Pakiet | Zaplecza |
+| Język | Pakiet | Tryby działania |
 |---|---|---|
-| Python | `pip install nurt` | `library` przez `ctypes`, `process` (`nurt serve --stdio`), `auto`; `AsyncNurt` dla korutyn |
-| TypeScript, Node.js | `npm install nurt` | `library` (dodatek Node-API), `process`, `auto`; Node.js 18 lub nowszy, Bun i Deno |
-| Go | `go get github.com/DanacoOfficial/danaco-nurt/bindings/go` | domyślnie `process`, czyste Go; `library` przez cgo z `-tags nurt_cgo` |
-| Java | `pl.danaco-group:nurt` oraz `nurt-ffm` dla zaplecza biblioteki | `PROCESS` w Javie 17 lub nowszej; `LIBRARY` przez Foreign Function and Memory API w Javie 22 lub nowszej |
+| Python | `pip install nurt` | `library` przez `ctypes`, `process` (`nurt serve --stdio`), `auto`; klasa `AsyncNurt` dla korutyn |
+| TypeScript, Node.js | `npm install nurt` | `library` (moduł Node-API), `process`, `auto`; Node.js 18 lub nowszy, Bun i Deno |
+| Go | `go get github.com/DanacoOfficial/danaco-nurt/bindings/go` | domyślnie `process` w czystym Go; `library` przez cgo z `-tags nurt_cgo` |
+| Java | `pl.danaco-group:nurt` oraz `nurt-ffm` dla trybu biblioteki | `PROCESS` w Javie 17 lub nowszej; `LIBRARY` przez Foreign Function and Memory API w Javie 22 lub nowszej |
 | .NET | `Danaco.Nurt` | `Library`, `Process`, `Auto`; .NET 8 i .NET Standard 2.0 |
 
-Koła Pythona, pakiety platformowe Node oraz pakiety Java i .NET zawierają plik wykonywalny `nurt` i `libnurt` dla systemów Linux, macOS i Windows na architekturach x86-64 i ARM64. Moduł Go odnajduje plik wykonywalny przez `ClientOptions.Executable`, `NURT_EXECUTABLE` lub `PATH`. Każde powiązanie ma testy, które działają względem silnika, gdy wskazuje go `NURT_TEST_EXECUTABLE`.
+Pakiety wheel dla Pythona, pakiety platformowe Node.js oraz pakiety Java i .NET zawierają plik wykonywalny `nurt` i bibliotekę `libnurt` dla systemów Linux, macOS i Windows na architekturach x86-64 i ARM64. Moduł Go lokalizuje plik wykonywalny na podstawie `ClientOptions.Executable`, zmiennej `NURT_EXECUTABLE` lub ścieżki `PATH`. Każda biblioteka ma testy wykonywane względem silnika wskazanego zmienną `NURT_TEST_EXECUTABLE`.
 
-Krótki przykład z README Pythona:
+Przykład użycia z dokumentacji biblioteki Python:
 
 ```python
 from nurt import Nurt
@@ -43,38 +43,38 @@ with Nurt() as nurt:
 
 ## Interfejs C
 
-`libnurt` (moduł `nurt-ffi`) udostępnia silnik każdemu językowi z interfejsem funkcji obcych C, przez `nurt.h`. Ciągi znaków są w UTF-8, wartości złożone to dokumenty JSON w opublikowanych formatach, a uchwyty są nieprzezroczyste. `nurt_status` zgłasza niepowodzenia samego wywołania; błędy języka wracają z `NURT_OK` wewnątrz wyniku JSON. W obrębie wersji głównej interfejs tylko rośnie, a wywołujący przekazuje `NURT_ABI_VERSION` do `nurt_abi_check` jednokrotnie po załadowaniu biblioteki. Zdarzenia wykonania trafiają do wywołania zwrotnego `nurt_event_cb`. Biblioteką współdzieloną jest `libnurt.so.1` w Linuksie, `libnurt.1.dylib` w macOS i `nurt.dll` w Windows; dla celów musl archiwum zawiera statyczną `libnurt.a` i `nurt.pc`, a `pkg-config --static --libs nurt` linkuje program w C. Zobacz [opis](/pl/docs/reference/c-abi/) i [stronę o architekturze](/pl/docs/architecture/c-interface/).
+Biblioteka `libnurt` (moduł `nurt-ffi`) udostępnia silnik każdemu językowi obsługującemu wywołania funkcji C, za pośrednictwem nagłówka `nurt.h`. Ciągi znaków są kodowane w UTF-8, wartości złożone są przekazywane jako dokumenty JSON w opublikowanych formatach, a uchwyty są nieprzezroczyste. Wartość `nurt_status` sygnalizuje niepowodzenie samego wywołania; błędy języka są zwracane ze statusem `NURT_OK` wewnątrz wyniku JSON. W ramach wersji głównej interfejs jest wyłącznie rozszerzany, a aplikacja przekazuje wartość `NURT_ABI_VERSION` do funkcji `nurt_abi_check` jednokrotnie po załadowaniu biblioteki. Zdarzenia wykonania są przekazywane do funkcji zwrotnej `nurt_event_cb`. Biblioteka współdzielona ma nazwę `libnurt.so.1` w systemie Linux, `libnurt.1.dylib` w macOS i `nurt.dll` w Windows; archiwa dla platform musl zawierają statyczną bibliotekę `libnurt.a` i plik `nurt.pc`, a polecenie `pkg-config --static --libs nurt` dostarcza parametry konsolidacji programu w C. Szczegóły zawierają [dokumentacja ABI](/pl/docs/reference/c-abi/) i [opis architektury](/pl/docs/architecture/c-interface/).
 
 ## Serwer języka i edytory
 
-`nurt lsp` obsługuje protokół języka dla plików `.nurt` przez standardowe wejście i wyjście. Korzysta z niego rozszerzenie dla Visual Studio Code w `integrations/vscode`:
+Polecenie `nurt lsp` implementuje protokół Language Server Protocol dla plików `.nurt` za pośrednictwem standardowego wejścia i wyjścia. Korzysta z niego rozszerzenie dla Visual Studio Code z katalogu `integrations/vscode`:
 
-| Funkcja | Zapewnia |
+| Funkcja | Realizacja |
 |---|---|
-| Podświetlanie składni | gramatyka TextMate `source.nurt`, przechowywana w `editors/textmate/nurt.tmLanguage.json` |
-| Diagnostyka, uzupełnianie | `nurt lsp` |
+| Podświetlanie składni | gramatyka TextMate `source.nurt` w pliku `editors/textmate/nurt.tmLanguage.json` |
+| Diagnostyka i uzupełnianie | `nurt lsp` |
 | Polecenia | Run File (`nurt script`), Format File (`nurt fmt`), Restart Language Server |
 | Ustawienia | `nurt.path`, `nurt.lsp.enabled`, `nurt.trace.server` |
 
-`nurt.path` wskazuje plik wykonywalny; samą nazwę program odnajduje w `PATH`, a `${workspaceFolder}` i początkowy `~` są rozwijane. Zaufanie do obszaru roboczego rządzi rozszerzeniem: `nurt lsp` i uruchamianie plików startują po zaufaniu obszarowi roboczemu. Workflow `ci/vscode.yml` pakuje rozszerzenie i publikuje je w Visual Studio Marketplace (wydawca `danaco`) oraz w Open VSX (przestrzeń nazw `danaco`). Katalog `editors/tree-sitter-nurt` zawiera gramatyki Tree-sitter dla zakresu `source.nurt` i typu pliku `nurt`, z zapytaniami podświetlania i wstrzykiwania, w trzech wariantach składni.
+Ustawienie `nurt.path` wskazuje plik wykonywalny; sama nazwa programu jest wyszukiwana w ścieżce `PATH`, a zmienna `${workspaceFolder}` i początkowy znak `~` są rozwijane. Rozszerzenie respektuje mechanizm zaufania do obszaru roboczego: `nurt lsp` i uruchamianie plików są dostępne dopiero po oznaczeniu obszaru roboczego jako zaufanego. Proces `ci/vscode.yml` buduje pakiet rozszerzenia i publikuje go w Visual Studio Marketplace (wydawca `danaco`) oraz w Open VSX (przestrzeń nazw `danaco`). Katalog `editors/tree-sitter-nurt` zawiera gramatyki Tree-sitter dla zakresu `source.nurt` i typu pliku `nurt`, wraz z zapytaniami podświetlania i osadzania, dla trzech wariantów składni.
 
 ## Model Context Protocol i frameworki agentowe
 
-`nurt mcp` udostępnia narzędzie przez Model Context Protocol. Katalog `integrations/examples` zawiera minimalne pętle agentów dla Anthropic SDK (Python i TypeScript), OpenAI SDK (Chat Completions i Responses), Google Gen AI SDK, Vercel AI SDK, LangGraph, Semantic Kernel, OpenHands i SWE-agent (który wywołuje `nurt exec`) oraz konfiguracje klientów MCP. Ich testy zastępują model i konsolę obiektami zastępczymi i nie wymagają kluczy. Zobacz [Nurt dla agentów AI](/pl/product/ai-agents/).
+Polecenie `nurt mcp` udostępnia narzędzie za pośrednictwem Model Context Protocol. Katalog `integrations/examples` zawiera minimalne implementacje pętli agenta dla Anthropic SDK (Python i TypeScript), OpenAI SDK (Chat Completions i Responses), Google Gen AI SDK, Vercel AI SDK, LangGraph, Semantic Kernel, OpenHands i SWE-agent (wywołującego `nurt exec`) oraz konfiguracje klientów MCP. Testy przykładów zastępują model i program obiektami zastępczymi i nie wymagają kluczy dostępowych. Szczegóły opisuje strona [Nurt dla agentów AI](/pl/product/ai-agents/).
 
 ## Rozszerzenia
 
-Rozszerzenia dodają polecenia, formaty dokumentów i gramatyki bez zmieniania programu. Rozszerzenie to katalog z manifestem `nurt-ext.toml` i komponentem WebAssembly; rozszerzenie WebAssembly działa w piaskownicy i sięga do plików w granicach deklarowanych `permissions.read` i `permissions.write`. Biblioteki natywne ładują się przy kluczu konfiguracji `ext.native`, w kompilacjach z funkcją `native`. Zobacz [opis rozszerzeń](/pl/docs/reference/extensions/).
+Rozszerzenia dodają polecenia, formaty dokumentów i gramatyki bez modyfikacji programu. Rozszerzenie jest katalogiem z manifestem `nurt-ext.toml` i komponentem WebAssembly; komponent WebAssembly działa w izolowanym środowisku i ma dostęp wyłącznie do plików w zakresie zadeklarowanym w `permissions.read` i `permissions.write`. Biblioteki natywne są ładowane po ustawieniu klucza konfiguracji `ext.native`, w kompilacjach z funkcją `native`. Szczegóły zawiera [dokumentacja rozszerzeń](/pl/docs/reference/extensions/).
 
 ## Ciągła integracja i kontenery
 
-| Integracja | Co robi |
+| Integracja | Funkcja |
 |---|---|
-| `setup-nurt` | akcja GitHub, która instaluje Danaco Nurt, dodaje go do `PATH` i weryfikuje skrót SHA-256; runnery Linux, macOS i Windows |
-| Feature devcontainera | `ghcr.io/danacoofficial/features/nurt:1` instaluje archiwum musl do `/usr/local/bin` w obrazach opartych na Debianie, Ubuntu, Alpine i Red Hat |
-| obrazy kontenerów | `nurt`, `nurt-ci` i `nurt-devcontainer` dla `linux/amd64` i `linux/arm64` |
+| `setup-nurt` | akcja GitHub Actions, która instaluje Danaco Nurt, dodaje go do ścieżki `PATH` i weryfikuje sumę SHA-256; środowiska Linux, macOS i Windows |
+| Funkcja devcontainer | `ghcr.io/danacoofficial/features/nurt:1` instaluje archiwum musl w katalogu `/usr/local/bin` w obrazach opartych na Debianie, Ubuntu, Alpine i Red Hat |
+| obrazy kontenerów | `nurt`, `nurt-ci` i `nurt-devcontainer` dla platform `linux/amd64` i `linux/arm64` |
 
-Obraz `nurt` ma `nurt` jako punkt wejścia; obraz `nurt-ci` domyślnie uruchamia `nurt` i wykonuje dowolne polecenie zadania CI. Workflow w `.github/workflows` są przykładami użycia, na przykład [bindings-python.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/bindings-python.yml), [integrations-setup-nurt.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/integrations-setup-nurt.yml) i [integrations-containers.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/integrations-containers.yml). Krok workflow, który używa akcji:
+Punktem wejścia obrazu `nurt` jest program `nurt`; obraz `nurt-ci` domyślnie uruchamia `nurt` i wykonuje dowolne polecenie zadania CI. Przykłady użycia zawierają procesy w katalogu `.github/workflows`, na przykład [bindings-python.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/bindings-python.yml), [integrations-setup-nurt.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/integrations-setup-nurt.yml) i [integrations-containers.yml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/integrations-containers.yml). Przykładowy krok procesu korzystający z akcji:
 
 ```yaml
 steps:
@@ -86,9 +86,9 @@ steps:
 
 <CardGrid columns={2}>
   <Card title="Interfejs C" icon="binary" href="/pl/architecture/c-interface/">
-    Jak zbudowana i wersjonowana jest biblioteka.
+    Budowa i wersjonowanie biblioteki libnurt.
   </Card>
   <Card title="Platformy i instalacja" icon="download" href="/pl/product/platforms/">
-    Archiwa, instalatory i pakiety dla każdego systemu.
+    Archiwa, instalatory i pakiety dla każdego systemu operacyjnego.
   </Card>
 </CardGrid>
