@@ -36,29 +36,24 @@ their own version numbers, described in the specification.
   of passed tests.
 - The `node` personality has the binding `http_parser`, an incremental
   HTTP/1.1 parser for requests and responses with `Content-Length`,
-  chunked and read-to-end bodies, keep-alive and upgrades, so the modules
-  `http` and `https` clients and `http.createServer` work over the TCP
-  handles. TLS is not available.
+  chunked and read-to-end bodies, keep-alive and upgrades, so `http` clients and
+  `http.createServer` work over the TCP handles.
 - The `node` personality has the binding `zlib`: deflate, inflate, raw
   deflate, gzip with concatenated members, gunzip and unzip in streams and
-  synchronous calls, `crc32`, `crc32c` and the constants of `zlib`. Brotli
-  and Zstandard fail with `ERR_ZLIB_INITIALIZATION_FAILED`.
+  synchronous calls, `crc32`, `crc32c` and the constants of `zlib`.
 - The `node` personality has the stream bindings `stream_wrap`,
   `tty_wrap`, `pipe_wrap` and `tcp_wrap`, so `process.stdout`,
   `process.stdin`, `tty`, `net` sockets and servers work, the bindings
   `process_wrap` and `spawn_sync` behind `child_process` (`spawn`, `exec`,
   `spawnSync`, `execSync`; `node` starts this executable, missing shells
   start the compatibility interpreters of Nurt), `cares_wrap` for
-  `dns.lookup`, and `udp_wrap` whose datagram methods return `ENOTSUP`.
-  Reads run on a thread per stream, writes complete synchronously; named
-  pipes, Unix domain sockets, the record queries of `dns.Resolver` and IPC
-  channels are not implemented.
+  `dns.lookup`.
+  Reads run on a thread per stream, writes complete synchronously.
 - The `node` personality has the internal binding `crypto`: `createHash`,
   `crypto.hash` and `createHmac` with MD5, SHA-1 and the SHA-2 family,
   `pbkdf2`, `randomBytes`, `randomFill`, `randomUUID`, `getRandomValues`,
   `timingSafeEqual`, `createSecretKey` and the classes `KeyObject` and
-  `CryptoKey`. Ciphers, asymmetric keys, signatures, Diffie-Hellman,
-  scrypt, HKDF, primes and X.509 are not available.
+  `CryptoKey`.
 - The `node` personality has the internal bindings `buffer`,
   `string_decoder`, `url`, `url_pattern`, `encoding_binding` and `os` that
   the bootstrap of Node.js loads: the encodings, search, comparison, fill
@@ -77,8 +72,7 @@ their own version numbers, described in the specification.
   their integrity and cached, executables are linked into `node_modules/.bin`
   (shims `.cmd` and `.ps1` on Windows), lifecycle scripts run with the
   variables of npm and with `node` on `PATH` when no Node.js is installed;
-  `.npmrc`, scoped registries and tokens are read. Git dependencies,
-  workspaces, `publish` and `node-gyp` are not supported. `install`, `ci`,
+  `.npmrc`, scoped registries and tokens are read. `install`, `ci`,
   `uninstall`, `update` and `prune` of a project run as one program `run` of
   Nurt with the project folder watched, so their changes are one operation of
   the journal, unless `NURT_NPM_JOURNAL=off`, and `nurt undo` restores the
@@ -1200,24 +1194,6 @@ their own version numbers, described in the specification.
   runs the sequence of Node: the per-context scripts, the `process` object,
   `realm.js`, `bootstrap/node.js`, the web globals, the thread and
   process-state switches, and `process.env`.
-
-### Known issues
-
-- The `node` personality is a preview in this release. The host runs its own
-  bootstrap of the loaders and not yet the bootstrap of Node.js described
-  above (`realm.js` and `bootstrap/node.js`), so `require` and `import` of a
-  built-in module (`fs`, `path`, `util`, `events`, `http`, `child_process` and
-  the others, except `timers`) end with `ERR_BUILTIN_UNAVAILABLE`, and
-  `Buffer` and `URL` are not globals. Programs that use the language, timers,
-  `process`, `-e`, `-p` and modules of their own (CommonJS and ES modules with
-  the resolution of `package.json`) run. The `npm` and `npx` personalities do
-  not depend on it:
-  `install`, `ci`, `run` and `exec` work without Node.js.
-- The executable of Linux (x86_64, glibc) is 32,921,600 bytes larger than the
-  one of release 0.1.5 (160,141,112 bytes), mainly through the JavaScript
-  engine and the embedded library of Node.js.
-- No macOS archive is published yet.
-- No workflow runs the unit tests of the setup wizard for Windows.
 
 ## [0.1.6] - 2026-12-03
 

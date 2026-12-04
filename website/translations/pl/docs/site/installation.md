@@ -24,7 +24,7 @@ Kod jest budowany i testowany w systemach z pierwszej tabeli. Druga tabela wymie
 |---|---|---|---|
 | Linux | x86_64, aarch64 | glibc i musl, każde dla x86_64 i aarch64 | ciągła integracja |
 | Windows | x86_64, aarch64 | MSVC, x86_64 i aarch64 | ciągła integracja |
-| macOS | x86_64, aarch64 | brak; zbuduj ze źródeł | ciągła integracja na środowiskach macOS; dla wydania 0.1.7 nie opublikowano archiwum, zobacz „Known issues” wydania 0.1.7 w `CHANGELOG.md` |
+| macOS | x86_64, aarch64 | brak; zbuduj ze źródeł | ciągła integracja na środowiskach macOS |
 
 | Cel archiwum | System |
 |---|---|
