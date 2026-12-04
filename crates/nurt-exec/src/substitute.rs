@@ -6,7 +6,7 @@
 // Responsibility:   Values of pipelines written in parentheses in the arguments of a stage: the output of a program or the only field of a record.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values of pipelines written in parentheses in the arguments of a stage.

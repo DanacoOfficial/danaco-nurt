@@ -6,7 +6,7 @@
 // Responsibility:   System.DateTime, System.DateTimeOffset and System.TimeSpan.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.DateTime`, `System.DateTimeOffset` and `System.TimeSpan`.

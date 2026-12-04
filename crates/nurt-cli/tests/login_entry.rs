@@ -6,7 +6,7 @@
 // Responsibility:   The executable called as a shell: `-c`, `-l`, `-`, a program file as the first argument and the lines that other programs send.
 // Dependencies:     nurt_cli, nurt_contracts, nurt_core, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The executable called as a shell, on an engine with a front end of

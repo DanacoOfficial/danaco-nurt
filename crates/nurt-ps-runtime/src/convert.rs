@@ -6,7 +6,7 @@
 // Responsibility:   Conversions of values: LanguagePrimitives rules, text, truth, types.
 // Dependencies:     nurt_ps_syntax, num_bigint, rust_decimal, fancy_regex
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversions of values.

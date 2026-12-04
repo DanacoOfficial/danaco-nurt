@@ -6,7 +6,7 @@
 // Responsibility:   The `migrate` subcommand: translation of a shell script into a program.
 // Dependencies:     nurt_bind, nurt_catalog, nurt_migrate
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `migrate` subcommand: translation of a shell script into a program.

@@ -6,7 +6,7 @@
 // Responsibility:   The executable as a shell: login shell, `-c`, `-i`, `-` and the name under which it was called.
 // Dependencies:     app, args, commands, params, repl, shell
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The executable as a shell.

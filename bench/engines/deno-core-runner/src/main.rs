@@ -6,7 +6,7 @@
 // Responsibility:   Runs a JavaScript file as a classic script with deno_core and V8 and drains the event loop.
 // Dependencies:     deno_core, tokio
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runs a JavaScript file as a classic script with `deno_core` and V8 and

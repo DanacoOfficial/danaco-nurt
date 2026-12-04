@@ -6,7 +6,7 @@
 // Responsibility:   Interpreter of batch files and command lines through the public interface.
 // Dependencies:     nurt_cmd, tempfile
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The interpreter through its public interface: a script is given as text

@@ -6,7 +6,7 @@
 // Responsibility:   Runs the compiled model project and prints the line that the build scenario expects.
 // Dependencies:     dist/index.js (output of the TypeScript compiler)
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 "use strict";

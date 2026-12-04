@@ -6,7 +6,7 @@
 // Responsibility:   Operating system calls of the process bindings: umask, kill, resource usage, environment.
 // Dependencies:     std, libc (unix), windows-sys (windows), crate::uv
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operating system calls of the process bindings.

@@ -7,7 +7,7 @@
 # Responsibility:   Runs the full check of a release branch: every check of the continuous integration, of the hygiene workflow and of the binding workflows that run after a merge into main.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.6, 2026-12-03
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #

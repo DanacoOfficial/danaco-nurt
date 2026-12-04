@@ -6,7 +6,7 @@
 // Responsibility:   File system of a process that runs with elevated rights and keeps the journal of an ordinary account (Unix systems).
 // Dependencies:     account_secure, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system of a process that runs with elevated rights and keeps the

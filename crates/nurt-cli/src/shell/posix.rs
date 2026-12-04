@@ -6,7 +6,7 @@
 // Responsibility:   Recognition of the command lines that other programs send to a shell: a simple command and the commands of protocols.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recognition of the command lines that other programs send to a shell.

@@ -6,7 +6,7 @@
 // Responsibility:   System.Security.Cryptography: hashes, HMAC, random numbers, AES, PBKDF2, certificates.
 // Dependencies:     nurt-ps-runtime, aes, md-5, sha1, sha2, x509-parser
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Security.Cryptography`.

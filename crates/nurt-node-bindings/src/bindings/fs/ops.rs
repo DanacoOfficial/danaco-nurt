@@ -6,7 +6,7 @@
 // Responsibility:   The operations of the fs binding on owned data, usable on the loop and on the thread pool.
 // Dependencies:     std, nurt_fs, crate::bindings::fs::{plan, fdio, stat, errmap, codec}
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The operations of the `fs` binding.

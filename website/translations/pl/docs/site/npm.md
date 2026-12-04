@@ -83,6 +83,17 @@ Plik blokady to `package-lock.json` w wersji 3 (`npm-shrinkwrap.json` jest
 czytany, gdy istnieje); rozmieszczone drzewo zapisuje także plik
 `node_modules/.package-lock.json`.
 
+## Dziennik i cofanie
+
+`install`, `ci`, `uninstall`, `update` i `prune` projektu działają jako jeden
+program `run` Nurt z obserwowanym folderem projektu, więc zmiany
+`node_modules`, `package.json` i `package-lock.json`, razem ze skryptami cyklu
+życia, są jedną operacją dziennika, a jedno `nurt undo` cofa całe polecenie.
+Wyjście npm pojawia się po zakończeniu polecenia. `--global`, `--dry-run` i
+polecenia, które tylko czytają, działają bez dziennika. Zmienna
+`NURT_NPM_JOURNAL=off` wyłącza dziennik; na woluminach w pamięci, takich jak
+`tmpfs`, dziennik jest nieaktywny, a zmiany są zgłaszane jako nieodwracalne.
+
 ## Programy wykonywalne i skrypty
 
 Programy wykonywalne pakietu (`bin` albo pliki z `directories.bin`) są

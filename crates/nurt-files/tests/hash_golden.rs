@@ -6,7 +6,7 @@
 // Responsibility:   Examples of `docs/commands/hash.md`, run on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/hash.md`, run on the virtual file system.

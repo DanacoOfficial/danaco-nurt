@@ -6,7 +6,7 @@
 // Responsibility:   The pwsh and powershell.exe personality of Danaco Nurt: the entry point of the PowerShell 7 interpreter.
 // Dependencies:     nurt_interp_host, nurt_ps_runtime, nurt_ps_syntax, nurt_ps_bcl, nurt_ps_cmdlets, nurt_ps_modules, reedline, crossterm, base64
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `pwsh` and `powershell.exe` personality of Danaco Nurt.

@@ -6,7 +6,7 @@
 // Responsibility:   The command plan of a test run of Jest and the parsing of its JSON report.
 // Dependencies:     nurt_contracts, regex, serde
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Jest.
