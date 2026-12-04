@@ -6,7 +6,7 @@
 // Responsibility:   Interpreter of batch files and cmd command lines for Danaco Nurt.
 // Dependencies:     builtins, encoding, env, expand, interp, limits, os, parse, reader
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interpreter of batch files and `cmd` command lines for Danaco Nurt.
@@ -44,8 +44,11 @@ pub mod parse;
 pub mod reader;
 
 mod builtins;
+mod for_loop;
 mod native;
 mod os;
+mod pattern;
+mod strip_quotes;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

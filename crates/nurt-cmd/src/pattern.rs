@@ -6,7 +6,7 @@
 // Responsibility:   Wildcard matching of file names with the rules of cmd.exe.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Wildcard matching of file names with the rules of cmd.exe.
@@ -33,11 +33,6 @@
 //! mapping of Unicode (one character to one character, as the up-case table of
 //! the file system does). A pattern selects a file when it matches the long
 //! name or the short name (8.3) of the file.
-
-#![allow(
-    dead_code,
-    reason = "the items are consumed by the file commands, which are added by a later change"
-)]
 
 /// Element of a compiled pattern.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
