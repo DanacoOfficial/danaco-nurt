@@ -46,10 +46,29 @@ pub mod reader;
 
 mod builtins;
 mod for_loop;
+mod front;
 mod native;
 mod os;
 mod pattern;
 mod strip_quotes;
+
+/// Runs the interpreter for one start of the program `cmd` and returns the
+/// exit code of the process. The file commands change files directly; see
+/// [`run_with_changes`] for a journaled layer.
+#[must_use]
+pub fn run(invocation: nurt_interp_host::Invocation) -> i32 {
+    front::run(&invocation, None)
+}
+
+/// Runs the interpreter as [`run`] does, with `changes` as the layer through
+/// which the file commands change files, when given.
+#[must_use]
+pub fn run_with_changes(
+    invocation: nurt_interp_host::Invocation,
+    changes: Option<std::sync::Arc<dyn changes::FileChanges>>,
+) -> i32 {
+    front::run(&invocation, changes)
+}
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

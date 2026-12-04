@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-cmd/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.6, 2026-12-03
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -42,6 +42,7 @@ windows-sys = { workspace = true, features = [
 ] }
 
 [dependencies]
+nurt-interp-host = { workspace = true }
 encoding_rs = { workspace = true }
 oem_cp = { workspace = true }
 codepage = { workspace = true }

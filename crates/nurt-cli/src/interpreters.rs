@@ -6,7 +6,7 @@
 // Responsibility:   Dispatch of an invocation to the compatibility interpreter of its personality.
 // Dependencies:     nurt_interp_host
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Dispatch of an invocation to the compatibility interpreter of its
@@ -97,7 +97,10 @@ fn run_sh(invocation: Invocation) -> Result<i32, CliError> {
 fn run_cmd(invocation: Invocation) -> Result<i32, CliError> {
     #[cfg(feature = "cmd")]
     {
-        Ok(nurt_cmd::run(invocation))
+        Ok(nurt_cmd::run_with_changes(
+            invocation,
+            crate::cmd_changes::journaled_changes(),
+        ))
     }
     #[cfg(not(feature = "cmd"))]
     {

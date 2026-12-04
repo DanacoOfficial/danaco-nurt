@@ -6,7 +6,7 @@
 // Responsibility:   Quote rule of the command line after cmd /C and cmd /K.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Quote rule of the command line after `cmd /C` and `cmd /K`.
@@ -35,11 +35,6 @@
 //!
 //! Condition 5 of rule 1 depends on the file system, so the caller supplies it
 //! as a predicate.
-
-#![allow(
-    dead_code,
-    reason = "the items are consumed by the command line front end, which is added by a later change"
-)]
 
 use std::borrow::Cow;
 
