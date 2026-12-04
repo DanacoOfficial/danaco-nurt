@@ -116,7 +116,7 @@ pub(crate) fn typed_kind_from_enum(code: i32) -> Option<TypedArrayKind> {
     })
 }
 
-pub(crate) fn typed_kind_to_enum(kind: TypedArrayKind) -> u32 {
+pub(crate) fn typed_kind_to_enum(kind: TypedArrayKind) -> JSTypedArrayEnum {
     match kind {
         TypedArrayKind::Uint8Clamped => 0,
         TypedArrayKind::Int8 => 1,

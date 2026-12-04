@@ -25,8 +25,7 @@ use nurt_contracts::stage::{CancelToken, OutputStream};
 
 use crate::control::system;
 use crate::iface::{
-    OutputSink, Priority, ProcessEnd, ProcessLimits, RunningProcess, SpawnRequest, StdinSource,
-    TerminalUse,
+    OutputSink, Priority, ProcessEnd, ProcessLimits, SpawnRequest, StdinSource, TerminalUse,
 };
 
 /// Bound on any single wait in these tests.
@@ -86,6 +85,7 @@ fn request(script: &str) -> SpawnRequest {
             max_cpu: None,
             max_memory: None,
             priority: Priority::Normal,
+            rlimits: Default::default(),
         },
         terminal: TerminalUse::Capture,
         answers: Vec::new(),
