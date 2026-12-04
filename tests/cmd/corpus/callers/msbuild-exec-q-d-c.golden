@@ -1,0 +1,6 @@
+source = "hand-written"
+windows_build = ""
+codepage = 437
+exit_code = 3
+stdout = "built\r\n"
+stderr = ""
