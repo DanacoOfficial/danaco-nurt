@@ -41,7 +41,6 @@ const ENV_GNUPGHOME: &str = "GNUPGHOME";
 const ENV_SSH_AUTH_SOCK: &str = "SSH_AUTH_SOCK";
 const ENV_GPG_PASSPHRASE_FILE: &str = "NURT_GPG_PASSPHRASE_FILE";
 const ENV_SSH_PASSPHRASE_FILE: &str = "NURT_SSH_KEY_PASSPHRASE_FILE";
-const ENV_APPDATA: &str = "APPDATA";
 const WINDOWS_SSH_AGENT_PIPE: &str = r"\\.\pipe\openssh-ssh-agent";
 
 impl SigningConfig {
@@ -115,7 +114,7 @@ impl SigningConfig {
         config.openpgp_sources = openpgp_sources(ctx.config().git.signing.openpgp_source);
         config.passphrase_file = env.path(ENV_GPG_PASSPHRASE_FILE);
         config.ssh_passphrase_file = env.path(ENV_SSH_PASSPHRASE_FILE);
-        config.gnupg_home = Some(env.gnupg_home());
+        config.gnupg_home = env.gnupg_home();
         config.ssh_auth_sock = env.ssh_auth_sock();
         config.gpg_program = openpgp_program(git);
         config.ignored_settings = OPENPGP_PROGRAM_KEYS
@@ -197,7 +196,7 @@ impl VerifyConfig {
                 .map(|value| expand_home(&value, &env.home))
         };
         Self {
-            gnupg_home: Some(env.gnupg_home()),
+            gnupg_home: env.gnupg_home(),
             gpg_program: openpgp_program(git),
             public_key_files: ctx
                 .config()
@@ -298,17 +297,11 @@ impl<'a> Env<'a> {
         self.var(name).map(|value| expand_home(&value, &self.home))
     }
 
-    fn gnupg_home(&self) -> PathBuf {
-        if let Some(home) = self.path(ENV_GNUPGHOME) {
-            return home;
-        }
-        match self.ctx.host().info().os {
-            Os::Windows => self.var(ENV_APPDATA).map_or_else(
-                || self.home.join("AppData").join("Roaming").join("gnupg"),
-                |appdata| PathBuf::from(appdata).join("gnupg"),
-            ),
-            _ => self.home.join(".gnupg"),
-        }
+    /// The directory of GnuPG that the environment names with `GNUPGHOME`;
+    /// `None` leaves the choice to the program, which knows its default and
+    /// may be a wrapper of `gpg.program` that sets `GNUPGHOME` itself.
+    fn gnupg_home(&self) -> Option<PathBuf> {
+        self.path(ENV_GNUPGHOME)
     }
 
     fn ssh_auth_sock(&self) -> Option<PathBuf> {

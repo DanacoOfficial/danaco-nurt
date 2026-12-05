@@ -398,7 +398,8 @@ fn resolves_default_signing_config() {
         config.openpgp_sources,
         [OpenPgpSource::Agent, OpenPgpSource::KeyFile]
     );
-    assert_eq!(config.gnupg_home, Some(PathBuf::from("/home/user/.gnupg")));
+    // The directory of GnuPG is the choice of the program unless `GNUPGHOME` names it.
+    assert_eq!(config.gnupg_home, None);
     assert_eq!(config.signing_key, None);
     assert_eq!(config.key_file, None);
     assert_eq!(config.ssh_auth_sock, None);
@@ -409,11 +410,7 @@ fn resolves_default_signing_config() {
         config.ssh_auth_sock,
         Some(PathBuf::from(r"\\.\pipe\openssh-ssh-agent"))
     );
-    assert!(
-        config
-            .gnupg_home
-            .is_some_and(|home| home.ends_with("gnupg"))
-    );
+    assert!(config.gnupg_home.is_none());
 }
 
 #[test]
@@ -443,7 +440,8 @@ fn resolves_verify_config_from_git_configuration() {
         Some(PathBuf::from("/etc/ssh/revoked"))
     );
     assert_eq!(config.public_key_files, [PathBuf::from("/keys/public.asc")]);
-    assert_eq!(config.gnupg_home, Some(PathBuf::from("/home/user/.gnupg")));
+    // The directory of GnuPG is the choice of the program unless `GNUPGHOME` names it.
+    assert_eq!(config.gnupg_home, None);
     assert_eq!(config.signed_at, None);
     assert_eq!(config.utc_offset, 0);
 }

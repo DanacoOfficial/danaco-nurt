@@ -210,10 +210,10 @@ fn sign_with_agent(
             "no OpenPGP signing key is configured; set `user.signingKey`",
         ));
     };
-    let mut args = vec!["--batch".to_owned(), "--no-tty".to_owned()];
-    if let Some(home) = &config.gnupg_home {
-        args.extend(["--homedir".to_owned(), path_arg(home)]);
-    }
+    // The call is the one that git makes, `gpg --status-fd=2 -bsau <key>`: the
+    // program (`gpg.program` may be a wrapper) finds its own home directory
+    // through `GNUPGHOME` and its default, never through an option of ours.
+    let mut args = Vec::new();
     if let Some(file) = &config.passphrase_file {
         args.extend(passphrase_args(file)?);
     }
@@ -225,7 +225,7 @@ fn sign_with_agent(
         Some(key),
         scratch.path(),
         payload,
-        KeySource::Agent,
+        (KeySource::Agent, config.gnupg_home.as_deref()),
     )
 }
 
@@ -260,7 +260,7 @@ fn sign_with_key_file(
             key_spec(config),
             scratch.path(),
             payload,
-            KeySource::KeyFile,
+            (KeySource::KeyFile, None),
         )
     });
     stop_agent(runner, &home);
@@ -274,14 +274,19 @@ fn run_sign(
     key: Option<&str>,
     cwd: &Path,
     payload: &[u8],
-    source: KeySource,
+    (source, home): (KeySource, Option<&Path>),
 ) -> Result<Signature> {
     args.push("--status-fd=2".to_owned());
-    args.extend(["--detach-sign".to_owned(), "--armor".to_owned()]);
-    if let Some(key) = key {
-        args.extend(["--local-user".to_owned(), key.to_owned()]);
+    if source == KeySource::Agent {
+        args.push("-bsau".to_owned());
+        args.push(key.unwrap_or_default().to_owned());
+    } else {
+        args.extend(["--detach-sign".to_owned(), "--armor".to_owned()]);
+        if let Some(key) = key {
+            args.extend(["--local-user".to_owned(), key.to_owned()]);
+        }
     }
-    let outcome = execute(runner, program, args, cwd, payload.to_vec())?;
+    let outcome = execute_with_home(runner, program, args, cwd, payload.to_vec(), home)?;
     let status = statuses(&outcome.stderr);
     let created = status.iter().find(|(keyword, _)| keyword == "SIG_CREATED");
     let armored = armored_lf(&outcome.stdout);
@@ -411,6 +416,20 @@ fn execute(
     cwd: &Path,
     stdin: Vec<u8>,
 ) -> Result<ProgramOutcome> {
+    execute_with_home(runner, program, args, cwd, stdin, None)
+}
+
+/// As [`execute`], with `GNUPGHOME` set to `home` when it is given: the
+/// directory that the caller named explicitly. Without it the program keeps
+/// the variable that it inherits and its own default.
+fn execute_with_home(
+    runner: Runner<'_>,
+    program: &str,
+    args: Vec<String>,
+    cwd: &Path,
+    stdin: Vec<u8>,
+    home: Option<&Path>,
+) -> Result<ProgramOutcome> {
     let args = if msys_build(runner, program, cwd) {
         args.into_iter().map(msys_path).collect()
     } else {
@@ -423,6 +442,12 @@ fn execute(
         name: "LC_ALL".to_owned(),
         value: Some("C".to_owned()),
     }];
+    if let Some(home) = home {
+        spec.env.push(EnvVar {
+            name: "GNUPGHOME".to_owned(),
+            value: Some(home.to_string_lossy().into_owned()),
+        });
+    }
     let outcome = runner
         .host
         .run_program(&spec, runner.cancel)
@@ -943,6 +968,41 @@ mod tests {
         config.signing_key = Some("someone@example.test".to_owned());
         let error = run(|runner| sign(runner, PAYLOAD, &config)).expect_err("no key");
         assert_eq!(error.data().problem.as_deref(), Some("no_key"));
+        stop_generated_agent(&key.home);
+    }
+
+    /// `gpg.program` is a wrapper that sets `GNUPGHOME` itself: Nurt calls it
+    /// as git does, `--status-fd=2 -bsau <key>`, without `--homedir`, so the
+    /// home of the wrapper is not overridden.
+    #[cfg(unix)]
+    #[test]
+    fn signs_through_a_wrapper_that_chooses_its_own_gnupg_home() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let key = generate(dir.path(), "");
+        let log = dir.path().join("argv.log");
+        let wrapper = dir.path().join("gpgwrap.sh");
+        std::fs::write(
+            &wrapper,
+            format!(
+                "#!/bin/sh\necho \"$@\" > '{}'\nGNUPGHOME='{}' exec gpg \"$@\"\n",
+                log.display(),
+                key.home.display()
+            ),
+        )
+        .expect("script");
+        std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        let mut config = SigningConfig::new(SignatureFormat::Openpgp, CREATED);
+        config.openpgp_sources = vec![OpenPgpSource::Agent];
+        config.gpg_program = Some(wrapper.to_string_lossy().into_owned());
+        config.signing_key = Some(key.fingerprint.clone());
+        let signature = run(|runner| sign(runner, PAYLOAD, &config)).expect("signed");
+        assert_eq!(signature.key, key.fingerprint);
+        let argv = std::fs::read_to_string(&log).expect("log");
+        assert_eq!(
+            argv.trim(),
+            format!("--status-fd=2 -bsau {}", key.fingerprint)
+        );
         stop_generated_agent(&key.home);
     }
 
