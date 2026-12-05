@@ -6,7 +6,7 @@
 // Responsibility:   Recognition of changed paths whose lost content the report does not announce.
 // Dependencies:     ignore
 // Author:           Danaco Official
-// Version:          0.1.0, 2026-12-05
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recognition of changed paths whose lost content the report does not

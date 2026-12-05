@@ -6,7 +6,7 @@
 // Responsibility:   Creates, reads, moves and removes journal entries of an account through checked directory descriptors and hands new entries to the account before use.
 // Dependencies:     libc, rustix, xattr, std
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Access to journal entries of an account without a file system identity
 //! (Unix systems other than Linux, and the portable path on Linux).

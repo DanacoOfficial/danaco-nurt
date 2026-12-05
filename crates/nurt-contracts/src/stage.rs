@@ -6,7 +6,7 @@
 // Responsibility:   Stage implementation interface, record streams and execution context.
 // Dependencies:     indexmap, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage implementation interface, record streams and execution context.

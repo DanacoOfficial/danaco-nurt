@@ -6,7 +6,7 @@
 // Responsibility:   Tests of pseudoterminals, answers, resizing and job control on Unix systems.
 // Dependencies:     libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of pseudoterminals, answers, resizing and job control on Unix
@@ -418,7 +418,7 @@ fn bg_continues_a_stopped_program_without_the_terminal() {
     user.screen_until("started");
     user.type_keys(&[0x1a]);
     let number = wait_for_stop(process.as_mut(), &user, &sink);
-    // Lines that the helper printed just before the stop may still reach the
+    // Lines that the helper printed before the stop may still reach the
     // store; the lines after them prove that the group runs again.
     let before = sink.text().matches("alive").count();
     terminal::background(Some(number)).expect("the job continues");

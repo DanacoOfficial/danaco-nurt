@@ -6,7 +6,7 @@
 // Responsibility:   The `git.pull` stage: checks in the plan step, transfer and integration in one transaction in the apply step.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.pull` stage: checks in the plan step, transfer and integration

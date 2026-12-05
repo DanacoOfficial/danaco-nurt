@@ -7,7 +7,7 @@
 # Responsibility:   Checks the branches of the repository and the base of a pull request against the branch rules.
 # Dependencies:     gh, jq
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-05
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #

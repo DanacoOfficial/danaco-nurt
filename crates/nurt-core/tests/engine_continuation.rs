@@ -6,7 +6,7 @@
 // Responsibility:   The continuation of a query that has its own cursor, end to end through the engine.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The continuation of a query that has its own cursor, end to end through

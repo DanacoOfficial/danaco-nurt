@@ -6,7 +6,7 @@
 // Responsibility:   Result templates of the translation table.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Result templates of the translation table.

@@ -6,7 +6,7 @@
 // Responsibility:   Protocol behavior over a byte stream, against the mock engine.
 // Dependencies:     common, nurt_tooldef, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protocol behavior over a byte stream, against the mock engine.

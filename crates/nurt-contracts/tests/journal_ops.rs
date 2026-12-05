@@ -6,7 +6,7 @@
 // Responsibility:   Command-level file operations, the protocol pass of `apply_ops` and the serialized names of the journal types.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command-level file operations, the protocol pass of `apply_ops` and the

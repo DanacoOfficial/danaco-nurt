@@ -6,7 +6,7 @@
 // Responsibility:   Built-in defaults, the approved schema and the reference documentation of the configuration.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in defaults, the approved schema and the reference documentation of

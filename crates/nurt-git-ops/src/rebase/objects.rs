@@ -6,7 +6,7 @@
 // Responsibility:   Reading of trees and commits and writing of replayed commits.
 // Dependencies:     bstr, gix, gix_object, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of trees and commits and writing of replayed commits.

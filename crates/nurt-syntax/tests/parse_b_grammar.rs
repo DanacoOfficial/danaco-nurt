@@ -6,7 +6,7 @@
 // Responsibility:   Grammar of the call notation (variant B): stages, argument lists, the meaning of `name(…)` by position and sub-pipelines as arguments.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Grammar of the call notation (variant B): stages, argument lists, the

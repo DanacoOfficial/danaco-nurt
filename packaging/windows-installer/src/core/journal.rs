@@ -6,7 +6,7 @@
 // Responsibility:   Journal of the setup: a JSON Lines file with one entry for every change of an installation, read in reverse by Repair and Undo.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal of the setup.

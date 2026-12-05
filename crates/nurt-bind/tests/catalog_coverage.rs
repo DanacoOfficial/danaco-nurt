@@ -6,7 +6,7 @@
 // Responsibility:   Every command of the catalog binds with sample values of its required parameters, and every parameter is accepted by a form of its command.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

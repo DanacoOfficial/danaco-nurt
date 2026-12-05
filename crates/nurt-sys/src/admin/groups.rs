@@ -6,7 +6,7 @@
 // Responsibility:   `groups.create`, `groups.remove`, `groups.add_member` and `groups.remove_member`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `groups.create`, `groups.remove`, `groups.add_member` and
