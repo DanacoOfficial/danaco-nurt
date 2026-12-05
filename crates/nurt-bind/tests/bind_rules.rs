@@ -941,7 +941,7 @@ fn arithmetic_with_a_field_is_checked_against_a_literal() {
         "find \"/tmp\" |> filter name - 1 == \"a\"",
         "find \"/tmp\" |> filter exists + 1 > 1",
         "jobs |> filter elapsed + 5 > 1s",
-        "jobs |> filter pid + \"1\" > 1",
+        "jobs |> filter pid - \"1\" > 1",
         "find \"/tmp\" |> filter size + name > 1mb",
     ] {
         assert_rejected(program, ErrorCode::Type);

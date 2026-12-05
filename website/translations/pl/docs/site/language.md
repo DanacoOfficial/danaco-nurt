@@ -135,7 +135,8 @@ Pozycje liczą znaki. Funkcja, która odwzorowuje jeden tekst na jeden tekst, za
 | `require(value, message)` | wartość albo błąd `E_INVALID_VALUE` z komunikatem, gdy wartość jest `null` lub pusta (`${v:?message}`) |
 | `regex_replace(text, pattern, replacement)` | zamiana każdego dopasowania wyrażenia regularnego; `$1` i `${name}` w zamienniku są grupami dopasowania; wzorzec podany jako tekst nie ma flag |
 | `regex_escape(text)` | tekst ze znakami składni wzorca zapisanymi jako one same, dla wartości wewnątrz wyrażenia regularnego |
-| `to_text(value)` | tekst jednej wartości; lista, mapa i rekord nie są jedną wartością (`E_TYPE`) |
+| `to_text(value)`, `text(value)` | tekst jednej wartości; lista, mapa i rekord nie są jedną wartością (`E_TYPE`) |
+| `text + number`, `number + text`, `text + bool` | `+` łączy tekst z liczbą lub wartością logiczną zapisaną jako tekst: `"n=" + 1` daje `"n=1"` |
 | `format(template, argument…)` | szablon z wypełnionymi miejscami |
 
 Szablon `format` zawiera `{}` dla następnego argumentu, `{n}` dla argumentu `n` liczonego od 0 oraz `{:layout}` lub `{n:layout}` dla układu. `{{` i `}}` są samymi nawiasami. Układ to w tej kolejności: opcjonalny znak wypełnienia i wyrównanie (`<`, `>`, `^`), `0` dopełniające liczbę zerami, szerokość, `.` i precyzja oraz typ. Precyzja jest liczbą cyfr ułamkowych liczby i największą długością tekstu; typy `x`, `X`, `o` i `b` zapisują liczbę całkowitą w systemie szesnastkowym, ósemkowym i dwójkowym. `null` jest zapisywane jako pusty tekst, a lista z więcej niż jedną wartością kończy się błędem `E_TYPE`.

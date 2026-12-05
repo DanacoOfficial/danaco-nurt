@@ -135,7 +135,8 @@ Positions count characters. A function that maps one text to one text keeps the 
 | `require(value, message)` | the value, or `E_INVALID_VALUE` with the message when the value is `null` or empty (`${v:?message}`) |
 | `regex_replace(text, pattern, replacement)` | every match of the regular expression replaced; `$1` and `${name}` in the replacement are groups of the match; a pattern given as a text has no flags |
 | `regex_escape(text)` | the text with the characters of the pattern syntax written as themselves, for a value inside a regular expression |
-| `to_text(value)` | the text of one value; a list, a map and a record are not one value (`E_TYPE`) |
+| `to_text(value)`, `text(value)` | the text of one value; a list, a map and a record are not one value (`E_TYPE`) |
+| `text + number`, `number + text`, `text + bool` | `+` joins text with a number or a truth value written as text: `"n=" + 1` is `"n=1"` |
 | `format(template, argument…)` | the template with its placeholders filled |
 
 A template of `format` holds `{}` for the next argument, `{n}` for argument `n` counted from 0, and `{:layout}` or `{n:layout}` for a layout. `{{` and `}}` are the braces themselves. A layout is, in this order, an optional fill character and an alignment (`<`, `>`, `^`), `0` to pad a number with zeros, a width, `.` and a precision, and a type. The precision is the number of fraction digits of a number and the longest length of a text; the types `x`, `X`, `o` and `b` write an integer in base 16, 8 and 2. `null` is written as empty text, and a list of more than one value is `E_TYPE`.

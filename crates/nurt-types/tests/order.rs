@@ -420,8 +420,8 @@ fn reports_overflow_and_division_by_zero() {
 fn rejects_operands_outside_the_arithmetic_rules() {
     let cases = [
         (
-            add(&Value::from("a"), &Value::Int(1)),
-            serde_json::json!(["text"]),
+            add(&Value::from("a"), &Value::List(Vec::new())),
+            serde_json::json!(["text", "int", "number", "bool"]),
         ),
         (
             mul(&size(1), &size(1)),
