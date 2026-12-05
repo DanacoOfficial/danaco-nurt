@@ -4,7 +4,7 @@
 //
 // Module:           nurt-space::admission
 // Responsibility:   Admission control of journal data.
-// Dependencies:     nurt_contracts, nurt_fs, nurt_journal, serde
+// Dependencies:     nurt_contracts, nurt_fs, nurt_trash, serde
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -36,7 +36,7 @@ use nurt_contracts::journal::{
 };
 use nurt_contracts::report::Irreversible;
 use nurt_fs::failpoint::Failpoints;
-use nurt_journal::store::{EntryCatalog, EntrySummary, SpaceReporter};
+use nurt_trash::store::{EntryCatalog, EntrySummary, SpaceReporter};
 use serde::{Deserialize, Serialize};
 
 use crate::cost;

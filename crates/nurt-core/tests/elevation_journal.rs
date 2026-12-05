@@ -253,7 +253,7 @@ fn world() -> World {
     // reserve is small, so that a disk that other work fills below the default
     // 15 % does not make the journal skip the preservation of a file.
     let journal_name = format!(
-        ".nurt-journal-test-{}-{}",
+        ".nurt.test-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     );

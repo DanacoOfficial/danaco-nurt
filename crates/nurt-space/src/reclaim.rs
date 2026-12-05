@@ -4,7 +4,7 @@
 //
 // Module:           nurt-space::reclaim
 // Responsibility:   Reclaim of journal entries.
-// Dependencies:     nurt_contracts, nurt_fs, nurt_journal, rayon
+// Dependencies:     nurt_contracts, nurt_fs, nurt_trash, rayon
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -37,7 +37,7 @@ use nurt_contracts::journal::{EntryState, ExpiryReason, OpId, VolumeState};
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints};
 use rayon::prelude::*;
 
-use nurt_journal::store::{EntryCatalog, EntrySummary, HeldItem};
+use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem};
 
 use crate::admission::CostModel;
 use crate::measure::{self, Measurement};
@@ -416,7 +416,7 @@ pub(crate) mod testing {
     use nurt_contracts::fs::{AbsPath, FileLock, VolumeId};
     use nurt_contracts::journal::{EntryState, ExpiredEntry, ExpiryReason, OpId};
 
-    use nurt_journal::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
+    use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
 
     use crate::measure::testing::{TestVolume, path};
 

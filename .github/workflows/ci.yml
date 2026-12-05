@@ -50,7 +50,7 @@ env:
     -p nurt-contracts
     -p nurt-syntax
     -p nurt-correct
-    -p nurt-journal
+    -p nurt-trash
     -p nurt-fs
     -p nurt-ffi
 

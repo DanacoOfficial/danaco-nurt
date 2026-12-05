@@ -288,13 +288,13 @@ fn lock_refuses_a_symbolic_link_at_the_lock_path() {
 fn hides_noindex_directory_and_keys_it_case_insensitively() {
     let fs = MacosFs::new();
     let (_dir, root) = root();
-    let journal = root.join_name(".nurt-journal.noindex").unwrap();
+    let journal = root.join_name(".nurt.noindex").unwrap();
     fs.create_dir(&scope(), &journal, 0o700).unwrap();
     fs.mark_hidden(&scope(), &journal).unwrap();
     let meta = fs.extended_metadata(&journal, Follow::NoFollow).unwrap();
     assert_ne!(meta.flags.unwrap() & u64::from(UF_HIDDEN), 0);
     if !fs.volume(&root).unwrap().features.case_sensitive {
-        let spelled = root.join_name(".NURT-JOURNAL.NOINDEX").unwrap();
+        let spelled = root.join_name(".NURT.NOINDEX").unwrap();
         assert_eq!(
             fs.path_key(&journal).unwrap(),
             fs.path_key(&spelled).unwrap()

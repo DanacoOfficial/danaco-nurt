@@ -79,10 +79,8 @@ gdy tylko on istnieje, i przenosi do niego wpisy katalogu używanego wcześniej:
 jedna zmiana nazwy na wpis i tylko wtedy, gdy w tamtym katalogu nie ma
 otwartej transakcji. Rejestr konta (`volumes.json`) zapisuje wcześniejszy
 katalog, dzięki czemu katalog wskazany w manifeście lub w wierszu indeksu jest
-tłumaczony na bieżący. Katalogi dziennika wcześniejszych wydań
-(`.nurt-journal`, w macOS `.nurt-journal.noindex`) są w ten sam sposób
-opróżniane do kosza, a pliki `seq` i `ops.jsonl` przechodzą z katalogu stanu
-do dziennika poleceń. Klucz `journal.dir_name` (domyślnie `.nurt`) nazywa
+tłumaczony na bieżący. Pliki `seq` i `ops.jsonl` przechodzą w ten sam sposób do katalogu dziennika
+poleceń. Klucz `journal.dir_name` (domyślnie `.nurt`) nazywa
 katalog z `nurt.log` i `nurt.trash` używany bez katalogów systemowych; Windows
 używa go zawsze.
 
@@ -666,7 +664,7 @@ Testowe dopuszczenie zwraca `eligible`, `keep`, stan `normal` i `alive`, chyba
 
 ## 13. Tabela pokrycia {#13-coverage-table}
 
-`tables/journal-coverage.toml` (format `nurt-journal-coverage/1`) jest źródłem
+`tables/journal-coverage.toml` (format `nurt-coverage/1`) jest źródłem
 tabeli pokrycia. Ma jeden wiersz na polecenie, albo na polecenie i akcję,
 kategorii zmiany i uruchamiania oraz poleceń dziennika ze skutkiem.
 

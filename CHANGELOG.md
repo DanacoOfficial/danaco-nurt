@@ -34,11 +34,18 @@ their own version numbers, described in the specification.
 
 ### Changed
 
-- The journal moves the entries of a journal directory of an earlier release
-  (`.nurt-journal`), and of `.nurt/nurt.trash` once the system trash exists,
-  into the new trash by renaming; the registry of the account translates the
+- The crate `nurt-journal` is split into `nurt-log` (the sequence file, the
+  index of the operations and the errors of the journal files) and
+  `nurt-trash` (the entries, recovery, undo, redo and retention). The
+  directories `.nurt-journal` and `.nurt-journal.noindex` of earlier releases
+  are not recognised any more and their entries are not moved: the journal of
+  this release starts empty in `nurt.log` and `nurt.trash`. The format version
+  file of a trash directory reads `nurt-trash 1`.
+- The journal moves the entries of `.nurt/nurt.trash` into the system trash
+  once it exists, by renaming; the registry of the account translates the
   directories recorded in manifests and in the index. The files `seq` and
-  `ops.jsonl` move from the state directory into the command log.
+  `ops.jsonl` move into the command log directory when that directory
+  changes.
 - The default of `journal.dir_name` is `.nurt`.
 
 ### Fixed

@@ -29,7 +29,7 @@ lub niższej warstwy, a graf jest acykliczny.
 | kontrakt | `nurt-contracts` | typy, cechy i schematy wspólne dla każdej skrzynki; nie zależy od żadnej skrzynki przestrzeni roboczej |
 | fundament | `nurt-types`, `nurt-catalog` | wartości języka i rejestr poleceń |
 | baza | `nurt-fs`, `nurt-syntax`, `nurt-testkit`, `nurt-interp-host` | warstwa systemu plików, składnia, wsparcie testów, wybór interpretera zgodności |
-| biblioteka | `nurt-journal`, `nurt-space`, `nurt-report`, `nurt-plan`, `nurt-correct`, `nurt-text`, `nurt-doc`, `nurt-code`, `nurt-proc`, `nurt-git-transport`, `nurt-syslog`, `nurt-pdf-extract`, `nurt-crashfs`, `jaq-json` | usługi wielokrotnego użytku |
+| biblioteka | `nurt-trash`, `nurt-space`, `nurt-report`, `nurt-plan`, `nurt-correct`, `nurt-text`, `nurt-doc`, `nurt-code`, `nurt-proc`, `nurt-git-transport`, `nurt-syslog`, `nurt-pdf-extract`, `nurt-crashfs`, `jaq-json` | usługi wielokrotnego użytku |
 | komponent | `nurt-bind`, `nurt-help`, `nurt-langserver`, `nurt-migrate`, `nurt-exec`, `nurt-ext`, `nurt-archive`, `nurt-notebook`, `nurt-files`, `nurt-lspclient`, `nurt-verify`, `nurt-git`, `nurt-git-ops`, `nurt-sys`, `nurt-net`, `nurt-sched`, `nurt-programs`, `nurt-tooldef` | polecenia, wiązanie, wykonanie, punkty rozszerzeń |
 | host | `nurt-core`, `nurt-service` | złożenie wszystkich komponentów: fasada silnika i usługa w tle |
 | interfejs | `nurt-ffi`, `nurt-cli`, `nurt-mcp`, `nurt-node`, `nurt` | punkty wejścia: interfejs C, wiersz poleceń, serwer Model Context Protocol, dodatek Node.js, opublikowana fasada |
@@ -68,7 +68,7 @@ skrzynki wspólne:
 | `nurt-types` | wartości i rekordy |
 | `nurt-catalog` | rejestr poleceń używany przez wiązanie, pomoc i serwer języka |
 | `nurt-fs` | warstwa systemu plików każdej platformy |
-| `nurt-journal` | dziennik zmian |
+| `nurt-trash` | dziennik zmian |
 | `nurt-testkit` | wsparcie testów; może być także zależnością deweloperską dowolnej skrzynki warstwy bazowej lub wyższej |
 | `nurt-interp-host` | wybór interpretera zgodności i rekord uruchomienia, który otrzymuje każda skrzynka interpretera |
 

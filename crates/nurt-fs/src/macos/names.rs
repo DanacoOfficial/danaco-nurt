@@ -65,7 +65,7 @@ mod tests {
     use crate::key::{name_key, path_key};
 
     /// Journal directory name used on macOS volumes.
-    const JOURNAL_DIR: &str = ".nurt-journal.noindex";
+    const JOURNAL_DIR: &str = ".nurt.noindex";
 
     #[test]
     fn derives_unique_names_from_hint_pid_and_counter() {
@@ -107,8 +107,8 @@ mod tests {
 
     #[test]
     fn keys_noindex_directory_case_insensitively_on_default_volumes() {
-        let stored = Path::new("/Volumes/data/.nurt-journal.noindex/blobs");
-        let spelled = Path::new("/volumes/DATA/.Nurt-Journal.NOINDEX/Blobs");
+        let stored = Path::new("/Volumes/data/.nurt.noindex/blobs");
+        let spelled = Path::new("/volumes/DATA/.Nurt.NOINDEX/Blobs");
         assert_eq!(
             path_key(Os::Macos, false, stored),
             path_key(Os::Macos, false, spelled)

@@ -29,7 +29,7 @@ use nurt_contracts::kinds::{Category, EffectKind, Reversibility};
 use nurt_contracts::report::Irreversible;
 use serde::Deserialize;
 
-const FORMAT: &str = "nurt-journal-coverage/1";
+const FORMAT: &str = "nurt-coverage/1";
 const CATALOG_FORMAT: &str = "nurt-catalog/1";
 const GROUPS: &[&str] = &[
     "core",

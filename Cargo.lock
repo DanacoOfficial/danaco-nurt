@@ -5426,7 +5426,6 @@ dependencies = [
  "nurt-fs",
  "nurt-help",
  "nurt-interp-host",
- "nurt-journal",
  "nurt-langserver",
  "nurt-mcp",
  "nurt-migrate",
@@ -5437,6 +5436,7 @@ dependencies = [
  "nurt-shcompat",
  "nurt-testkit",
  "nurt-tooldef",
+ "nurt-trash",
  "reedline",
  "rustix",
  "serde",
@@ -5563,7 +5563,6 @@ dependencies = [
  "nurt-git",
  "nurt-git-ops",
  "nurt-help",
- "nurt-journal",
  "nurt-lspclient",
  "nurt-net",
  "nurt-plan",
@@ -5578,6 +5577,7 @@ dependencies = [
  "nurt-syslog",
  "nurt-testkit",
  "nurt-text",
+ "nurt-trash",
  "nurt-verify",
  "schemars",
  "serde",
@@ -5614,8 +5614,8 @@ version = "0.1.7"
 dependencies = [
  "nurt-contracts",
  "nurt-fs",
- "nurt-journal",
  "nurt-space",
+ "nurt-trash",
  "proptest",
  "serde",
  "serde_json",
@@ -5971,31 +5971,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nurt-journal"
-version = "0.1.7"
-dependencies = [
- "base64 0.23.1",
- "crc32fast",
- "globset",
- "hex",
- "nurt-contracts",
- "nurt-fs",
- "nurt-journal",
- "nurt-testkit",
- "nurt-types",
- "proptest",
- "serde",
- "serde_json",
- "serde_json_canonicalizer",
- "sha2 0.11.1",
- "similar 3.2.1",
- "tempfile",
- "toml_edit",
- "uuid",
- "zstd",
-]
-
-[[package]]
 name = "nurt-js"
 version = "0.1.7"
 dependencies = [
@@ -6029,6 +6004,16 @@ dependencies = [
  "proptest",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "nurt-log"
+version = "0.1.7"
+dependencies = [
+ "crc32fast",
+ "nurt-contracts",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -6488,8 +6473,8 @@ dependencies = [
  "crc32fast",
  "nurt-contracts",
  "nurt-fs",
- "nurt-journal",
  "nurt-testkit",
+ "nurt-trash",
  "nurt-types",
  "proptest",
  "rayon",
@@ -6635,6 +6620,32 @@ dependencies = [
  "nurt-contracts",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "nurt-trash"
+version = "0.1.7"
+dependencies = [
+ "base64 0.23.1",
+ "crc32fast",
+ "globset",
+ "hex",
+ "nurt-contracts",
+ "nurt-fs",
+ "nurt-log",
+ "nurt-testkit",
+ "nurt-trash",
+ "nurt-types",
+ "proptest",
+ "serde",
+ "serde_json",
+ "serde_json_canonicalizer",
+ "sha2 0.11.1",
+ "similar 3.2.1",
+ "tempfile",
+ "toml_edit",
+ "uuid",
+ "zstd",
 ]
 
 [[package]]

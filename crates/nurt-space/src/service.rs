@@ -4,7 +4,7 @@
 //
 // Module:           nurt-space::service
 // Responsibility:   Space module of the service process.
-// Dependencies:     nurt_contracts, nurt_fs, nurt_journal, nurt_testkit
+// Dependencies:     nurt_contracts, nurt_fs, nurt_trash, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -35,8 +35,8 @@ use nurt_contracts::journal::{
     Admission, Eligibility, JournalStore, RecoveryReport, ServiceLiveness, SweepReport, VolumeState,
 };
 use nurt_contracts::stage::CancelToken;
-use nurt_journal::layout::TMP_SUFFIX;
-use nurt_journal::volumes::{Registry, VolumeRecord, evaluate_eligibility};
+use nurt_trash::layout::TMP_SUFFIX;
+use nurt_trash::volumes::{Registry, VolumeRecord, evaluate_eligibility};
 
 use crate::probe::VolumeProbe;
 
@@ -510,7 +510,7 @@ mod tests {
     use nurt_contracts::stage::{CancelReason, CancelToken};
     use nurt_fs::clock::VirtualClock;
     use nurt_fs::mem::{MemFault, MemFs, VolumeSpec};
-    use nurt_journal::volumes::{JournalPlace, Registry, resolve};
+    use nurt_trash::volumes::{JournalPlace, Registry, resolve};
 
     use super::{
         JournalMaintenance, RegistryLink, SpaceModule, SpaceService, SpaceWorker, liveness, run,
@@ -519,7 +519,7 @@ mod tests {
     use crate::heartbeat::{self, RunState, testing::TestProbe};
     use crate::measure::MIN_POLL_PERIOD;
     use crate::probe::{SkipReason, VolumeProbe};
-    use nurt_journal::volumes::VolumeAvailability;
+    use nurt_trash::volumes::VolumeAvailability;
 
     type Events = Arc<Mutex<Vec<String>>>;
 
@@ -902,14 +902,14 @@ mod tests {
         module.tick();
         module.stop();
         let holder = if cfg!(target_os = "macos") {
-            format!("{}.noindex", nurt_journal::volumes::location::FALLBACK_NAME)
+            format!("{}.noindex", nurt_trash::volumes::location::FALLBACK_NAME)
         } else {
-            nurt_journal::volumes::location::FALLBACK_NAME.to_owned()
+            nurt_trash::volumes::location::FALLBACK_NAME.to_owned()
         };
         let calibrate = format!(
             "calibrate {home} {home}/{holder}/{trash}/calibration.tmp",
             home = nurt_testkit::paths::abs("/home"),
-            trash = nurt_journal::volumes::location::TRASH_NAME
+            trash = nurt_trash::volumes::location::TRASH_NAME
         );
         assert_eq!(
             events_of(&events),

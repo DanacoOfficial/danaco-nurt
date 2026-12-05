@@ -27,7 +27,7 @@ Operations on many small files, for example a `replace` over thousands of files 
 - in a `preserve` call with at least 64 targets, the previous content of files up to 4096 bytes is kept in the manifest, and the new files and directories are flushed with one call before the commit, not one flush per file;
 - manifests of operations with at least 256 targets use format version 2, and the entry of an undo of thousands of files is about seven times smaller.
 
-The full-scale undo test `undo_mass_full_scale_within_six_times_the_operation` in `crates/nurt-journal/src/undo.rs` allows up to six times the duration of the operation. The scenario T12 of `tools/release/scenarios.sh` runs `replace` and `undo` over 3,000 files and requires each to end within 60 seconds.
+The full-scale undo test `undo_mass_full_scale_within_six_times_the_operation` in `crates/nurt-trash/src/undo.rs` allows up to six times the duration of the operation. The scenario T12 of `tools/release/scenarios.sh` runs `replace` and `undo` over 3,000 files and requires each to end within 60 seconds.
 
 ## Execution limits
 
@@ -50,7 +50,7 @@ Tests carry time and cost limits that the product has to keep.
 | undo of a bulk operation of 1,000 files | at most three times the duration of the operation | `tests/d2/perf/main.rs` |
 | removal of a tree | counted as one rename, by counting file system operations, which does not depend on the machine | `tests/d2/perf/main.rs` |
 | recovery of a journal of one million entries | budget of 5 seconds in a release build | `tests/d2/crash/journal_scale.rs` |
-| recovery among one million empty entry directories | less than 5 seconds | `crates/nurt-journal/tests/perf.rs` |
+| recovery among one million empty entry directories | less than 5 seconds | `crates/nurt-trash/tests/perf.rs` |
 | search against `rg` on a 1 GiB corpus; walk of 10^6 entries against `fd` | at most 1.3 times the time of the other program | `crates/nurt-files/tests/perf_search.rs`, `perf_walk.rs` |
 | commands that search the programs of the system, synthetic system of 2,000 executables | 5 ms to 1 s depending on the case, release builds; 25 times that in debug builds | `crates/nurt-programs/tests/perf.rs` |
 

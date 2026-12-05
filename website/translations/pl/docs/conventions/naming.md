@@ -49,7 +49,7 @@ bez zgody Danaco Holding Group Sp. z o.o.
 | Katalog stanu użytkownika | Linux `$XDG_STATE_HOME/nurt/`, macOS `~/Library/Application Support/Nurt/`, Windows `%LOCALAPPDATA%\Nurt\` |
 | Usługa | `nurt service run`; jednostka systemd `nurt-service.service`; usługa Windows `NurtService` (nazwa wyświetlana „Danaco Nurt Service"); etykieta launchd `nurt.service` |
 | Nazwa narzędzia w integracjach i w serwerze MCP | `nurt` |
-| Crate'y Rust | `nurt-<area>` (na przykład `nurt-journal`, `nurt-git-ops`) |
+| Crate'y Rust | `nurt-<area>` (na przykład `nurt-trash`, `nurt-git-ops`) |
 
 ## Nazwy w języku {#names-in-the-language}
 

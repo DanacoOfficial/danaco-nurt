@@ -21,7 +21,7 @@
 # content without copying; when they are not possible the journal falls back
 # to clone, then copy, then none with an irreversible marker.
 
-format = "nurt-journal-coverage/1"
+format = "nurt-coverage/1"
 
 # These reasons may degrade any row: the journal is inactive on the volume,
 # the volume is a network or removable volume, there is no space for the

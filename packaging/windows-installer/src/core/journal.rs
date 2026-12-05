@@ -411,7 +411,10 @@ mod tests {
     }
 
     fn scratch(name: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!("nurt-journal-{}-{name}", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "nurt-installer-journal-{}-{name}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap_or_default();
         path
