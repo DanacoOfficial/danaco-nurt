@@ -276,6 +276,14 @@ impl Binder<'_> {
 
     fn list(&mut self, expr: &Expr, inner: &ParamType, place: Place<'_>) -> CastResult {
         let Expr::List { items, .. } = expr else {
+            // A map is not the single element of a list of any values:
+            // `params: {low: 1}` of a parameter `list<any> | map<any>` binds
+            // as the map, and the union reaches its map alternative.
+            if matches!(expr, Expr::Map { .. })
+                && matches!(inner, ParamType::Scalar(ScalarType::Any))
+            {
+                return Err(Cast::Mismatch);
+            }
             return self
                 .cast(expr, inner, place)
                 .map(|value| BoundExpr::List { items: vec![value] });
