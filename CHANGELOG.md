@@ -66,6 +66,45 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `code.definition` and the other commands that take `line` and `column`
+  refuse a `column` outside the line (from 1 to one past the last character)
+  with `E_INVALID_VALUE` that names the width of the line, instead of passing
+  the position to the language server. `code.symbols` with `source: auto`
+  answers by syntax analysis when the language server finds no symbol (with a
+  `semantic_fallback` note), keeps the symbols of the server when a root
+  reaches its files through a link, fails with `E_NOT_FOUND` for a path that
+  does not exist and with `E_INVALID_VALUE` for a pattern given as a path.
+- The schedule commands find the background service the way `host` does (the
+  heartbeat file and the answer on `service.sock`): the command line registers
+  the link of the service with the engine, so `schedule.create` of a running
+  service no longer reports `service_not_running`. The reason of a schedule
+  that is paused, completed or expired is that state, `paused` for a paused
+  one, whether or not the service runs. `schedule.run` takes the label of a
+  schedule as well as its identifier (a label that names several schedules
+  fails with the identifiers), and a run made by the console without the
+  service is recorded in `schedule.history` with `trigger: manual`.
+- The short signatures of `help`, of the core description and of the group
+  descriptions show the required parameters, the groups of mutually exclusive
+  parameters (`paths`, `all` and `staged` of `git.commit` are one group of the
+  catalog) and the key parameters of `run` (`background`, `show`, `tail`,
+  `watch`) before the other named parameters, never cut a group, and end with
+  `…` when they leave parameters out. A test keeps the short signatures in step
+  with the parameter schema of every command.
+- `info` of a path that does not exist gives an `entry` with `exists: false`
+  and only the path and name fields: it no longer carries `type: file`, `size`
+  zero, the Unix epoch as `modified`, or a `stem` and an `extension` taken from
+  the name. The text view shows `path` and `exists` only. In the contract the
+  fields `type`, `size` and `modified` of the record `entry` are optional
+  (`Option` in `nurt_contracts::record::Entry`); the JSON form of an existing
+  entry is unchanged.
+- The warning `irreversible` is one short line per reason with the number of
+  files (`irreversible  previous_content_not_kept  3 files  (first: a.txt)`);
+  the complete descriptions stay in the JSON form and at the verbosity
+  `detailed`. A file that a program created, a path below `__pycache__`,
+  `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox` or `.hypothesis` and a
+  path ignored by a `.gitignore` file of its repository are no longer announced
+  as lost; the entry of a change and the entry of the journal for the same
+  file, and the total of `erase` next to its named files, are one entry.
 - The tables of `code.*` in the text and compact views no longer carry the
   entity tag `etag` of the file in every row: symbols show `name, kind, path,
   line, end_line, container, signature, text`, references `name, path, line,

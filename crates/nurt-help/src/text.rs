@@ -236,8 +236,8 @@ pub(crate) const HEAD: &[Block] = &[INTRO, PROGRAM, CONSTRUCTS, RULES];
 /// Heading of the command section of the core layer.
 pub(crate) const COMMANDS_LEGEND: Line = Line {
     priority: 0,
-    en: "CORE COMMANDS (UPPER = positional, * = required, … = list; name:value = default; name:a|b = enumeration, default first; name: = no default)",
-    pl: "POLECENIA RDZENIA (WERSALIKI = pozycyjny, * = wymagany, … = lista; name:value = wartość domyślna; name:a|b = wyliczenie, domyślna pierwsza; name: = bez wartości domyślnej)",
+    en: "CORE COMMANDS (UPPER = positional, * = required, … = list; name:value = default; name:a|b = enumeration, default first; name: = no default; … at the end = more parameters, see help \"name\")",
+    pl: "POLECENIA RDZENIA (WERSALIKI = pozycyjny, * = wymagany, … = lista; name:value = wartość domyślna; name:a|b = wyliczenie, domyślna pierwsza; name: = bez wartości domyślnej; … na końcu = więcej parametrów, patrz help \"name\")",
 };
 
 /// Headings of the subsections of the command section.

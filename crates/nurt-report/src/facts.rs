@@ -15,7 +15,8 @@
 use nurt_contracts::error::{Error, USAGE_DETAIL};
 use nurt_contracts::record::{Change, ChangeAction, Hunk};
 use nurt_contracts::report::{
-    Bulk, Correction, IrreversibleEntry, Notable, NotableEntry, Summary, Targets, Timing,
+    Bulk, Correction, Irreversible, IrreversibleEntry, Notable, NotableEntry, Summary, Targets,
+    Timing,
 };
 use nurt_contracts::value::{Record, Value};
 
@@ -440,6 +441,138 @@ pub(crate) fn irreversible_parts(entry: &IrreversibleEntry) -> Vec<String> {
     }
     parts.extend(entry.detail.as_ref().map(|detail| format!("({detail})")));
     parts
+}
+
+/// Longest description of an effect that names no target, in characters,
+/// that the brief text and the compact format keep.
+const SHORT_DETAIL_CHARS: usize = 80;
+
+/// One line of the irreversible effects in a report that is not detailed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum IrreversibleLine {
+    /// All effects of one reason that name targets: their number and one
+    /// sample entry, which is the first target or, when only an aggregate
+    /// entry names targets, the entry with their common directory.
+    Targets {
+        /// Reason of the effects.
+        reason: Irreversible,
+        /// Number of targets.
+        targets: u64,
+        /// Sample entry.
+        sample: IrreversibleEntry,
+        /// The sample is one target; otherwise it names a common directory.
+        single: bool,
+    },
+    /// An effect that names no target.
+    Plain(IrreversibleEntry),
+}
+
+/// Reduces the irreversible effects of an operation to one line per reason,
+/// with the number of targets, so that an operation that left many files
+/// without kept content is one short line. The full descriptions stay in the
+/// JSON report and in the detailed text, which list every entry.
+pub(crate) fn irreversible_lines(entries: &[IrreversibleEntry]) -> Vec<IrreversibleLine> {
+    let mut reasons: Vec<Irreversible> = Vec::new();
+    for entry in entries {
+        if !reasons.contains(&entry.reason) {
+            reasons.push(entry.reason);
+        }
+    }
+    let mut lines = Vec::new();
+    for reason in reasons {
+        let group: Vec<&IrreversibleEntry> = entries
+            .iter()
+            .filter(|entry| entry.reason == reason)
+            .collect();
+        if !group.iter().any(|entry| entry.path.is_some()) {
+            lines.extend(group.into_iter().map(|entry| {
+                let mut shown = entry.clone();
+                shown.detail = shown
+                    .detail
+                    .filter(|detail| detail.chars().count() <= SHORT_DETAIL_CHARS);
+                IrreversibleLine::Plain(shown)
+            }));
+            continue;
+        }
+        let mut singles: Vec<&IrreversibleEntry> = Vec::new();
+        for entry in group.iter().filter(|entry| entry.count.is_none()) {
+            if entry.path.is_some() && !singles.iter().any(|known| known.path == entry.path) {
+                singles.push(entry);
+            }
+        }
+        let aggregated: u64 = group
+            .iter()
+            .filter_map(|entry| entry.count)
+            .fold(0, u64::saturating_add);
+        let listed = u64::try_from(singles.len()).unwrap_or(u64::MAX);
+        let (sample, single) = match singles.first() {
+            Some(first) => ((*first).clone(), true),
+            None => match group.iter().find(|entry| entry.path.is_some()) {
+                Some(first) => ((*first).clone(), false),
+                None => continue,
+            },
+        };
+        lines.push(IrreversibleLine::Targets {
+            reason,
+            targets: listed.max(aggregated),
+            sample: IrreversibleEntry {
+                detail: None,
+                count: None,
+                ..sample
+            },
+            single,
+        });
+    }
+    lines
+}
+
+impl IrreversibleLine {
+    /// Writes the parts of the line; `show` writes a path the way the text
+    /// shows it.
+    pub(crate) fn parts(&self, show: impl Fn(&str) -> String) -> Vec<String> {
+        match self {
+            Self::Plain(entry) => irreversible_parts(entry),
+            Self::Targets {
+                reason,
+                targets,
+                sample,
+                single,
+            } => {
+                let path = sample.path.as_deref().map(&show);
+                let noun = if sample.path.as_deref().is_some_and(crate::rules::is_fs_path) {
+                    plural(*targets, "file", "files")
+                } else {
+                    plural(*targets, "target", "targets")
+                };
+                let mut parts = vec![reason.to_string(), noun];
+                parts.extend(path.map(|path| match (*single, *targets > 1) {
+                    (true, false) => path,
+                    (true, true) => format!("(first: {path})"),
+                    (false, _) => format!("(under: {path})"),
+                }));
+                parts
+            }
+        }
+    }
+
+    /// The line as an entry of the report, for the compact format.
+    pub(crate) fn entry(&self) -> IrreversibleEntry {
+        match self {
+            Self::Plain(entry) => entry.clone(),
+            Self::Targets {
+                reason,
+                targets,
+                sample,
+                ..
+            } => IrreversibleEntry {
+                count: Some(*targets),
+                ..IrreversibleEntry {
+                    reason: *reason,
+                    ..sample.clone()
+                }
+            },
+        }
+    }
 }
 
 /// Writes a correction: `C1 L01  1:1  remvoe -> remove`.

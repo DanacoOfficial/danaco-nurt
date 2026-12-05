@@ -498,6 +498,22 @@ native bytes of `path` when it is not valid Unicode.
 | `journal_entries_expired` | journal entries of earlier operations expired because of this operation, for example when the journal limits were lowered |
 | `journal_error` | the journal failed while recording the operation; the change was made without preserved previous content |
 
+A target is listed once: an entry of a change and the entry of the journal for
+the same reason and path are merged into one, and the entry that gives only a
+number of targets (as the plan of `erase` does) is left out when the entries
+with a path already name that many targets. A file that the operation created
+has no previous content to lose and has no entry. A change of a path below a
+name of `run.preimage_exclude`, below a cache directory of a tool
+(`__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`,
+`.hypothesis`) or ignored by a `.gitignore` file of its repository is not
+announced as irreversible when its previous content was not kept; the change
+stays in `changes`. The JSON form and the verbosity `detailed` list every entry
+with its description. The other text and compact forms write one line per
+reason: `irreversible  <reason>  <N> files  (first: <path>)`, with the path alone
+when there is one file and `(under: <directory>)` when only the common
+directory is known; an effect without a path keeps its description when it has
+at most 80 characters.
+
 ## 8. Errors
 
 `error` is `{code, message, at?, location?, found?, problem?, fix?, help?,

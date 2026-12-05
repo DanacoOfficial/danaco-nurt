@@ -19,8 +19,9 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 use crate::facts::lies_under;
 use crate::facts::{
     SEPARATOR, bulk_directories, bulk_extensions, bulk_sample, change_cells, correction_line,
-    error_facts, error_head, field_str, field_texts, hunk_location, irreversible_parts, json_array,
-    notable_parts, record_text, relative_to, targets_parts, timing_parts, value_text,
+    error_facts, error_head, field_str, field_texts, hunk_location, irreversible_lines,
+    irreversible_parts, json_array, notable_parts, record_text, relative_to, targets_parts,
+    timing_parts, value_text,
 };
 use crate::headline;
 use crate::lines::single_line;
@@ -95,15 +96,19 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         ));
     }
     if !report.irreversible.is_empty() {
-        blocks.push(format!(
-            "**irreversible**\n{}",
-            list(
-                report
-                    .irreversible
-                    .iter()
-                    .map(|entry| irreversible_parts(entry).join(" "))
-            )
-        ));
+        let items: Vec<String> = if options.verbosity == Verbosity::Detailed {
+            report
+                .irreversible
+                .iter()
+                .map(|entry| irreversible_parts(entry).join(" "))
+                .collect()
+        } else {
+            irreversible_lines(&report.irreversible)
+                .iter()
+                .map(|line| line.parts(str::to_owned).join(" "))
+                .collect()
+        };
+        blocks.push(format!("**irreversible**\n{}", list(items.into_iter())));
     }
     if let Some(path) = &report.result_file {
         blocks.push(format!("result file {}", code(path)));

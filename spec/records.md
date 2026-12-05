@@ -127,7 +127,7 @@ The records of the file system commands (`entry`, `content`, `line`, `match`, `h
 
 File system entry: file, directory, link or another object.
 
-For an entry that does not exist (`exists: false` in the result of `info`), `size` is zero and `modified` is the Unix epoch.
+For an entry that does not exist (`exists: false` in the result of `info`), only the path and name fields and `exists` are present: a missing entry has no type, size or time, and its name is no evidence of a stem or an extension.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -138,10 +138,10 @@ For an entry that does not exist (`exists: false` in the result of `info`), `siz
 | `extension` | text | no | Last extension, without the leading period. |
 | `parent` | path | no | Parent directory. |
 | `raw_parent` | bytes | no | Native bytes of `parent`; present only when it is not valid Unicode. |
-| `type` | enum(file\|directory\|link\|fifo\|device\|other) | yes | Type of the entry. |
+| `type` | enum(file\|directory\|link\|fifo\|device\|other) | no | Type of the entry; absent for an entry that does not exist. |
 | `exists` | bool | no | Whether the entry exists; set in the result of `info`. |
-| `size` | size | yes | Size in bytes; for directories as reported by the system. |
-| `modified` | instant | yes | Time of the last modification. |
+| `size` | size | no | Size in bytes; for directories as reported by the system; absent for an entry that does not exist. |
+| `modified` | instant | no | Time of the last modification; absent for an entry that does not exist. |
 | `created` | instant | no | Time of creation. |
 | `accessed` | instant | no | Time of the last access. |
 | `mode` | text | no | Permission bits in octal, for example `0644`. |

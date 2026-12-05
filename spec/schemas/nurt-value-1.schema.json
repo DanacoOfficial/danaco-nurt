@@ -2177,8 +2177,15 @@
           "description": "Native bytes of the parent directory; present only when it is not\nvalid Unicode."
         },
         "type": {
-          "$ref": "#/$defs/EntryType",
-          "description": "Type of the entry."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntryType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Type of the entry; absent for an entry that does not exist."
         },
         "exists": {
           "type": [
@@ -2188,12 +2195,26 @@
           "description": "Whether the entry exists; set in the result of `info`."
         },
         "size": {
-          "$ref": "#/$defs/Size",
-          "description": "Size in bytes; for directories as reported by the system."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Size in bytes; for directories as reported by the system; absent\nfor an entry that does not exist."
         },
         "modified": {
-          "$ref": "#/$defs/Instant",
-          "description": "Time of the last modification."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Instant"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Time of the last modification; absent for an entry that does not\nexist."
         },
         "created": {
           "anyOf": [
@@ -2562,12 +2583,9 @@
       },
       "required": [
         "path",
-        "name",
-        "type",
-        "size",
-        "modified"
+        "name"
       ],
-      "description": "File system entry: file, directory, link or another object.\n\nFor an entry that does not exist (`exists: false` in the result of\n`info`), `size` is zero and `modified` is the Unix epoch."
+      "description": "File system entry: file, directory, link or another object.\n\nFor an entry that does not exist (`exists: false` in the result of\n`info`), only the path and name fields and `exists` are present: a\nmissing entry has no type, size or time, and its name is no evidence\nof a stem or an extension."
     },
     "Path": {
       "type": "string",

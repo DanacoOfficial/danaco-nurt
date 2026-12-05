@@ -26,8 +26,9 @@ use crate::assemble::TargetChange;
 /// Changes that carry a reason produce one entry per target; a reason shared
 /// by more than [`ENTRIES_PER_CODE`](super::ENTRIES_PER_CODE) targets
 /// produces one entry with the number of targets and their common directory.
-/// Entries with the same reason, path and detail are merged into one with
-/// the sum of their counts. The result follows the declaration order of the
+/// Entries with the same reason and path are merged into one with the sum
+/// of their counts when their description is the same or only one of them has
+/// one; entries with different descriptions stay separate. The result follows the declaration order of the
 /// reasons, then the path, then the detail; it is empty when the effect is
 /// fully reversible.
 #[must_use]
@@ -67,14 +68,58 @@ pub fn collect_irreversible(
     }
     entries.extend(reported);
     entries.sort_by(|left, right| merge_key(left).cmp(&merge_key(right)));
-    entries.dedup_by(|later, earlier| {
-        if merge_key(later) != merge_key(earlier) {
-            return false;
+    let mut merged: Vec<IrreversibleEntry> = Vec::with_capacity(entries.len());
+    for entry in entries {
+        match merged.last_mut() {
+            Some(last) if same_effect(last, &entry) => {
+                last.count = combine_counts(last.count, entry.count);
+                if last.detail.is_none() {
+                    last.detail = entry.detail;
+                }
+                if last.raw_path.is_none() {
+                    last.raw_path = entry.raw_path;
+                }
+            }
+            _ => merged.push(entry),
         }
-        earlier.count = combine_counts(earlier.count, later.count);
-        true
-    });
-    entries
+    }
+    drop_covered_totals(&mut merged);
+    merged
+}
+
+/// Removes the entry of a reason that gives only a number of targets when the
+/// entries with a path of the same reason already name that many targets: the
+/// target of `erase` is described by the plan as a whole and by the journal
+/// one by one, and the report keeps the description of each target.
+fn drop_covered_totals(entries: &mut Vec<IrreversibleEntry>) {
+    let named = |reason: Irreversible, entries: &[IrreversibleEntry]| -> u64 {
+        entries
+            .iter()
+            .filter(|entry| entry.reason == reason && entry.path.is_some())
+            .map(|entry| entry.count.unwrap_or(1))
+            .fold(0, u64::saturating_add)
+    };
+    let covered: Vec<bool> = entries
+        .iter()
+        .map(|entry| {
+            entry.path.is_none()
+                && entry
+                    .count
+                    .is_some_and(|count| named(entry.reason, entries) >= count)
+        })
+        .collect();
+    let mut flags = covered.into_iter();
+    entries.retain(|_| !flags.next().unwrap_or(false));
+}
+
+/// Whether two entries describe the same effect: the same reason and path,
+/// and either the same description or a description on one of them only. The
+/// entry of a change names the target without a description while the entry
+/// of the journal describes it, so that one target is reported once.
+fn same_effect(left: &IrreversibleEntry, right: &IrreversibleEntry) -> bool {
+    left.reason == right.reason
+        && left.path == right.path
+        && (left.detail.is_none() || right.detail.is_none() || left.detail == right.detail)
 }
 
 fn entries_for(reason: Irreversible, hits: Hits) -> Vec<IrreversibleEntry> {

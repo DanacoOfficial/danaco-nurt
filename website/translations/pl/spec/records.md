@@ -127,7 +127,7 @@ Rekordy poleceń systemu plików (`entry`, `content`, `line`, `match`, `hunk`, `
 
 Wpis systemu plików: plik, katalog, dowiązanie lub inny obiekt.
 
-Dla wpisu, który nie istnieje (`exists: false` w wyniku `info`), `size` wynosi zero, a `modified` jest epoką uniksową.
+Dla wpisu, który nie istnieje (`exists: false` w wyniku `info`), obecne są tylko pola ścieżki i nazwy oraz `exists`: brakujący wpis nie ma typu, rozmiaru ani czasu, a jego nazwa nie jest dowodem rdzenia ani rozszerzenia.
 
 | Pole | Typ | Wymagane | Znaczenie |
 |---|---|---|---|
@@ -138,10 +138,10 @@ Dla wpisu, który nie istnieje (`exists: false` w wyniku `info`), `size` wynosi 
 | `extension` | text | nie | Ostatnie rozszerzenie, bez początkowej kropki. |
 | `parent` | path | nie | Katalog nadrzędny. |
 | `raw_parent` | bytes | nie | Natywne bajty `parent`; obecne tylko wtedy, gdy nie jest poprawnym Unicode. |
-| `type` | enum(file\|directory\|link\|fifo\|device\|other) | tak | Typ wpisu. |
+| `type` | enum(file\|directory\|link\|fifo\|device\|other) | nie | Typ wpisu; nieobecny dla wpisu, który nie istnieje. |
 | `exists` | bool | nie | Czy wpis istnieje; ustawiane w wyniku `info`. |
-| `size` | size | tak | Rozmiar w bajtach; dla katalogów zgodnie z raportem systemu. |
-| `modified` | instant | tak | Czas ostatniej modyfikacji. |
+| `size` | size | nie | Rozmiar w bajtach; dla katalogów zgodnie z raportem systemu; nieobecny dla wpisu, który nie istnieje. |
+| `modified` | instant | nie | Czas ostatniej modyfikacji; nieobecny dla wpisu, który nie istnieje. |
 | `created` | instant | nie | Czas utworzenia. |
 | `accessed` | instant | nie | Czas ostatniego dostępu. |
 | `mode` | text | nie | Bity uprawnień w zapisie ósemkowym, na przykład `0644`. |

@@ -383,7 +383,7 @@ mod tests {
             found
                 .entries
                 .iter()
-                .all(|entry| entry.kind == EntryType::File)
+                .all(|entry| entry.kind == Some(EntryType::File))
         );
         assert_eq!(found.entries[0].depth, Some(2));
     }
@@ -488,7 +488,7 @@ mod tests {
         assert_eq!(found.entries.len(), 1);
         assert_eq!(found.entries[0].relative.as_deref(), Some("."));
         assert_eq!(found.entries[0].depth, Some(0));
-        assert_eq!(found.entries[0].kind, EntryType::Directory);
+        assert_eq!(found.entries[0].kind, Some(EntryType::Directory));
         let file = run(&test, &args("/proj/a.txt", &[("depth", Value::Int(0))])).unwrap();
         assert_eq!(file.entries.len(), 1);
         assert_eq!(file.entries[0].name, "a.txt");

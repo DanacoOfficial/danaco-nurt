@@ -59,6 +59,15 @@ With `kind: syntax` the topic is empty, `syntax` or one of the topics
 empty or `corrections`. Any other name fails with `E_UNKNOWN_NAME` and is not
 ignored.
 
+The short signatures in the core description and in the description of a
+group show as many named parameters as the length allows, in this order: the
+key parameters of the command (for `run`: `background`, `show`, `tail` and
+`watch`, always), the required parameters, the members of each group of
+mutually exclusive parameters (`exclusive_group` of the catalog, for example
+`paths`, `all` and `staged` of `git.commit`), which are shown together or not
+at all, and the others in catalog order. A signature that leaves parameters
+out ends with `…`; `help "command"` gives all of them.
+
 The topics `group`, `skill` and `search` exclude each other and the positional
 topic. An unknown topic fails with `E_UNKNOWN_NAME`; the error lists up to
 eight nearest names in `expected`.

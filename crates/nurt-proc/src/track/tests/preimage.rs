@@ -201,7 +201,74 @@ fn excluded_names_are_not_kept() {
     let change = h.change(&outcome, "node_modules/pkg/index.js");
     assert_eq!(change.store.as_deref(), Some("none"));
     assert_eq!(change.flags, Some(vec!["preimage_excluded".to_owned()]));
+    assert_eq!(
+        change.irreversible, None,
+        "a cache is not announced as lost"
+    );
     assert_eq!(outcome.preimage, Preimage::Copy);
+}
+
+#[test]
+fn a_cache_of_a_tool_that_nobody_keeps_is_not_irreversible() {
+    let h = Harness::with_config(config(|config| {
+        config.run.preimage = PreimageMode::Off;
+    }));
+    h.write(".pytest_cache/v/cache/lastfailed", "{}");
+    h.write("pkg/__pycache__/a.pyc", "old byte-code");
+    h.write("src/main.py", "print(1)");
+    let mut tx = RecordingTx::new();
+    let outcome = h.run(&h.spec(TrackMode::Scan), &mut tx, |h| {
+        h.write(".pytest_cache/v/cache/lastfailed", "{\"a\": true}");
+        h.write("pkg/__pycache__/a.pyc", "new byte-code of another size");
+        h.write("pkg/__pycache__/b.pyc", "created");
+        h.write("src/main.py", "print(22)");
+    });
+    assert_eq!(
+        h.change(&outcome, "pkg/__pycache__/a.pyc").irreversible,
+        None
+    );
+    assert_eq!(
+        h.change(&outcome, "pkg/__pycache__/b.pyc").irreversible,
+        None
+    );
+    assert_eq!(
+        h.change(&outcome, ".pytest_cache/v/cache/lastfailed")
+            .irreversible,
+        None
+    );
+    assert_eq!(
+        h.change(&outcome, "src/main.py").irreversible,
+        Some(Irreversible::PreviousContentNotKept)
+    );
+}
+
+#[test]
+fn a_path_ignored_by_gitignore_is_not_irreversible() {
+    let h = Harness::with_config(config(|config| {
+        config.run.preimage = PreimageMode::Off;
+    }));
+    h.write(".git/HEAD", "ref: refs/heads/main");
+    h.write(".gitignore", "*.log\nout/\n");
+    h.write("run.log", "old");
+    h.write("out/result.bin", "old");
+    h.write("notes.txt", "old");
+    let mut tx = RecordingTx::new();
+    let outcome = h.run(&h.spec(TrackMode::Scan), &mut tx, |h| {
+        h.write("run.log", "a longer log");
+        h.write("out/result.bin", "a longer result");
+        h.write("notes.txt", "longer notes");
+    });
+    assert_eq!(h.change(&outcome, "run.log").irreversible, None);
+    assert_eq!(h.change(&outcome, "out/result.bin").irreversible, None);
+    assert_eq!(
+        h.change(&outcome, "notes.txt").irreversible,
+        Some(Irreversible::PreviousContentNotKept)
+    );
+    assert_eq!(
+        tx.declared_indexes().len(),
+        1,
+        "only the file that is not ignored is reported to the journal"
+    );
 }
 
 #[test]

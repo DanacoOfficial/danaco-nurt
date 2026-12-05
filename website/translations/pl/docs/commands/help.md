@@ -52,6 +52,15 @@ Przy `kind: syntax` temat jest pusty, `syntax` albo jednym z tematów
 pusty albo `corrections`. Każda inna nazwa kończy się błędem `E_UNKNOWN_NAME` i
 nie jest ignorowana.
 
+Skrócone sygnatury w opisie rdzenia i w opisie grupy pokazują tyle parametrów
+nazwanych, ile pozwala długość, w tej kolejności: parametry kluczowe polecenia
+(dla `run`: `background`, `show`, `tail` i `watch`, zawsze), parametry
+wymagane, członkowie każdej grupy parametrów wzajemnie wykluczających się
+(`exclusive_group` katalogu, na przykład `paths`, `all` i `staged` polecenia
+`git.commit`), którzy są pokazani razem albo wcale, oraz pozostałe w kolejności
+katalogu. Sygnatura, która pomija parametry, kończy się znakiem `…`;
+`help "polecenie"` podaje wszystkie.
+
 Tematy `group`, `skill` i `search` wzajemnie się wykluczają i wykluczają temat
 pozycyjny. Nieznany temat kończy się błędem `E_UNKNOWN_NAME`; błąd wymienia w
 `expected` do ośmiu najbliższych nazw.

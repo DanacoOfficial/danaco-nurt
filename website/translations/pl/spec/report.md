@@ -493,6 +493,21 @@ zawiera natywne bajty `path`, gdy nie jest ono poprawnym Unicode.
 | `journal_entries_expired` | wpisy dziennika wcześniejszych operacji wygasły z powodu tej operacji, na przykład gdy obniżono limity dziennika |
 | `journal_error` | dziennik zawiódł podczas zapisu operacji; zmianę wykonano bez zachowanej poprzedniej zawartości |
 
+Cel jest wymieniony raz: wpis zmiany i wpis dziennika o tej samej przyczynie i
+ścieżce są scalane w jeden, a wpis podający tylko liczbę celów (jak plan
+`erase`) jest pomijany, gdy wpisy ze ścieżką nazywają już tyle celów. Plik
+utworzony przez operację nie miał poprzedniej zawartości do utracenia i nie ma
+wpisu. Zmiana ścieżki pod nazwą z `run.preimage_exclude`, pod katalogiem
+pamięci podręcznej narzędzia (`__pycache__`, `.pytest_cache`, `.mypy_cache`,
+`.ruff_cache`, `.tox`, `.hypothesis`) albo ignorowanej przez plik `.gitignore`
+jej repozytorium nie jest ogłaszana jako nieodwracalna, gdy jej poprzednia
+zawartość nie została zachowana; zmiana zostaje w `changes`. Postać JSON i
+szczegółowość `detailed` wymieniają każdy wpis z jego opisem. Pozostałe postaci
+tekstowe i zwarta zapisują jeden wiersz na przyczynę:
+`irreversible  <przyczyna>  <N> files  (first: <ścieżka>)`, samą ścieżkę przy
+jednym pliku oraz `(under: <katalog>)`, gdy znany jest tylko wspólny katalog;
+skutek bez ścieżki zachowuje opis, jeśli ma najwyżej 80 znaków.
+
 ## 8. Błędy {#8-errors}
 
 `error` ma postać `{code, message, at?, location?, found?, problem?, fix?, help?,
