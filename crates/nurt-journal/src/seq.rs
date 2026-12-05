@@ -76,7 +76,10 @@ pub(crate) fn allocate(ctx: &JournalCtx) -> Result<OpId, Fault> {
     ctx.hit(FailPoint::SeqBefore, None)?;
     let next = OpId(current.0.saturating_add(1));
     let scope = store::scope(next, ScopePurpose::Maintenance);
-    let root = ctx.state.root();
+    // The temporary file lies next to the sequence file: the command log may
+    // be on another volume than the state directory, and a rename does not
+    // cross volumes.
+    let root = ctx.state.log();
     let mut handle = ctx.fs.create_temp_in(&scope, root, TEMP_HINT)?;
     let temp = handle.path().clone();
     let replaced = manifest::write_all(handle.as_mut(), &encode(next))
@@ -164,6 +167,43 @@ mod tests {
             .unwrap();
         assert!(sync < rename, "{log:?}");
         assert!(log[rename..].iter().any(|op| op.starts_with("sync_dir ")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_sequence_is_replaced_when_the_command_log_is_on_another_volume() {
+        use crate::layout::StateLayout;
+        use crate::volumes::testfs::{TestFs, abs, volume_info};
+        use nurt_contracts::fs::{SpaceInfo, VolumeKind};
+
+        let space = SpaceInfo {
+            total: 1 << 30,
+            available: 1 << 29,
+            quota_remaining: None,
+            quota_limit: None,
+            purgeable_system: None,
+        };
+        let fs = TestFs::new();
+        fs.add_volume(
+            "/data",
+            volume_info(1, "/data", "ext4", VolumeKind::Fixed),
+            space,
+        );
+        fs.add_volume(
+            "/var",
+            volume_info(2, "/var", "ext4", VolumeKind::Fixed),
+            space,
+        );
+        fs.mkdir_p("/data/state");
+        fs.mkdir_p("/var/lib/nurt.log/1000");
+        let fixture = Fixture::new();
+        let mut ctx = fixture.ctx();
+        ctx.fs = Arc::new(fs.clone());
+        ctx.state = StateLayout::new(abs("/data/state")).with_log(abs("/var/lib/nurt.log/1000"));
+        assert_eq!(allocate(&ctx), Ok(OpId(1)));
+        assert_eq!(allocate(&ctx), Ok(OpId(2)));
+        let bytes = manifest::read_bytes(ctx.fs.as_ref(), &ctx.state.seq().unwrap()).unwrap();
+        assert_eq!(decode(&bytes), Some(OpId(2)));
     }
 
     #[test]

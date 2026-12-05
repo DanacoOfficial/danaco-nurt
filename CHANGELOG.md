@@ -43,6 +43,12 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The sequence file of the command log is replaced through a temporary file in
+  the directory of the command log, not in the state directory. When
+  `nurt.log` lies on another volume than the state directory, as
+  `/var/lib/nurt.log` does on a server whose accounts keep their state on a
+  data volume, the rename failed across volumes and every change was recorded
+  as irreversible with `journal_error`.
 - A file of a journal entry that the process may not read, such as a state
   file written by a process of the administrator, makes that entry damaged
   instead of stopping the journal, `undo`, `journal.status` and
