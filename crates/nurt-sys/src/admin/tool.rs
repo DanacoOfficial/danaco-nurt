@@ -283,6 +283,13 @@ impl<'a> Tool<'a> {
             "/"
         };
         let mut spec = ProgramSpec::new(call.program.clone(), call.args.clone(), cwd);
+        // The messages that decide the error are English whatever the language
+        // of the account: a program run in another language words its refusal
+        // in that language.
+        spec.env = vec![nurt_contracts::services::EnvVar {
+            name: "LC_ALL".to_owned(),
+            value: Some("C".to_owned()),
+        }];
         spec.timeout_ms = self.timeout_ms;
         if let Some(text) = &call.stdin {
             spec.stdin = ProgramInput::Bytes(text.clone().into_bytes());

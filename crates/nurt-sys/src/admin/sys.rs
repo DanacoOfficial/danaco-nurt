@@ -300,6 +300,13 @@ impl Sys for CtxSys<'_> {
             "/"
         };
         let mut spec = ProgramSpec::new(call.program.clone(), call.args.clone(), cwd);
+        // The messages that decide the error are English whatever the language
+        // of the account: a program run in another language words its refusal
+        // in that language.
+        spec.env = vec![nurt_contracts::services::EnvVar {
+            name: "LC_ALL".to_owned(),
+            value: Some("C".to_owned()),
+        }];
         spec.env = call
             .env
             .iter()
