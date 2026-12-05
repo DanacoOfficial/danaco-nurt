@@ -207,7 +207,7 @@ project.check
 Sprawdzenie tylko budowania i testów, z uruchomieniem testów nawet wtedy, gdy budowanie zawodzi.
 
 ```nurt example
-project.check steps: ["build", "test"] stop_on: never
+project.check steps: [build, test] stop_on: never
 ```
 
 Sprawdzenie katalogu bez rozpoznanego projektu poleceniami jego pliku makefile.

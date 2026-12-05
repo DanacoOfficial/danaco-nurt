@@ -214,7 +214,7 @@ project.check
 Check only the build and the tests, and run the tests even when the build fails.
 
 ```nurt example
-project.check steps: ["build", "test"] stop_on: never
+project.check steps: [build, test] stop_on: never
 ```
 
 Check a directory without a recognised project with the commands of its makefile.

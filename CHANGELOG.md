@@ -240,6 +240,23 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- A pipe written as `run ["a"] |> run ["b"] input: stdin` runs again: the
+  check that a correction keeps the meaning of a program counts the `run` that
+  reads the previous `run` as a part of its pipe, as the binder does, and no
+  longer refuses the program with `E_INTERNAL_CORRECTION`. The example of
+  `project.check` writes the steps as words (`steps: [build, test]`), as the
+  parameter takes them. The `fix` of `E_TYPE` for a list of values written as
+  texts (`steps: ["build", "test"]`) writes every value of the list as a word,
+  where it changed the first one only and gave a program that failed again.
+- `sql` that creates a new database reports no `size_before` for it, where it
+  reported a size of zero bytes for a file that did not exist.
+- The expiry review after a commit runs only when the review interval has
+  passed since the last review. It ran after every commit, because every
+  commit changes the operation index that the start of a program compares,
+  and read every entry of every volume each time.
+- A run whose only changes are below `run.preimage_exclude`, in a cache of a
+  tool or in a path of a `.gitignore` file lists those changes in `changes`,
+  where it listed none.
 - The verdict of a `pytest` run counts the failed tests apart from the errors
   outside a test, such as an error of collection: `pytest: 2 failed, 1 error,
   0 warnings`, where it counted every failed test as an error. The record

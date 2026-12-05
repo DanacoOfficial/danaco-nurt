@@ -43,16 +43,7 @@ const SKIPPED_PREFIXES: &[&str] = &["journal.", "log.", "trash."];
 
 /// Examples that do not bind in a bare directory, as a part of the program text
 /// and the reason.
-const NOT_BOUND: &[(&str, &str)] = &[
-    (
-        "project.check steps: [\"build\", \"test\"] stop_on: never",
-        "the list of steps is read as one text; to be fixed in the binder",
-    ),
-    (
-        "run [\"tar\", \"-t\"] input: stdin |> select pipe_status",
-        "the correction of the pipe changes its meaning; to be fixed in the page",
-    ),
-];
+const NOT_BOUND: &[(&str, &str)] = &[];
 
 /// Codes of the errors of an example written for another system: the command,
 /// the scope or the path exists on that system only.
