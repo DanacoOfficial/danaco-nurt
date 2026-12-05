@@ -1127,7 +1127,8 @@ impl Binder<'_> {
             )
             .at(span));
         }
-        if args.len() > function.params.len() {
+        let by_position = args.len().saturating_sub(names.len());
+        if by_position > function.params.len() {
             return Err(BindError::new(
                 ErrorCode::Arity,
                 format!(

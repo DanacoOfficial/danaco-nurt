@@ -20,7 +20,7 @@ use nurt_contracts::bound::{BoundHead, BoundPipeline, BoundRef, BoundStage, Phas
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::report::Correction;
 use nurt_contracts::stage::{
-    Demand, ExecCtx, ExecStep, PipelineRunner, StageFrame, StageInput, StageOutput,
+    Demand, ExecCtx, ExecStep, PipelineRunner, StageData, StageFrame, StageInput, StageOutput,
 };
 use nurt_contracts::value::Value;
 
@@ -227,7 +227,11 @@ impl PipelineRunner for SubpipelineRunner {
         let max = ctx.limits().max_records;
         let (first, mut data) = match &pipeline.head {
             BoundHead::Ref(reference) => (None, ResultData::from_value(self.named(reference)?)),
-            BoundHead::Stage(stage) if self.starts_pipeline(stage) => {
+            // A head stage reads the input it is given; it starts the pipeline
+            // only when there is none, as in the check pipeline of `verify`.
+            BoundHead::Stage(stage)
+                if matches!(input.data, StageData::None) && self.starts_pipeline(stage) =>
+            {
                 (Some(stage), self.stage(stage, 0, StageInput::none(), ctx)?)
             }
             BoundHead::Stage(stage) => {
