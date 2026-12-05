@@ -62,9 +62,9 @@ use nurt_contracts::journal::{
     JournalStore, LimitsOutcome, LimitsRequest, Mutation, MutationTx, OpHandle, OpId, OpKind,
     OperationDetails, OperationRecord, PinOutcome, PinRequest, PreserveMode, Preserved,
     PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason,
-    RollbackReport, ServiceLiveness, SweepReport, TargetAction, TargetIndex, TargetOutcome,
-    TargetPath, TargetSpec, Thresholds, UndoOutcome, UndoRequest, UndoScope, VolumeSpace,
-    VolumeState, VolumeStatus,
+    RollbackReport, ServiceLiveness, StatusRequest, SweepReport, TargetAction, TargetIndex,
+    TargetOutcome, TargetPath, TargetSpec, Thresholds, UndoOutcome, UndoRequest, UndoScope,
+    VolumeSpace, VolumeState, VolumeStatus,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 
@@ -679,7 +679,7 @@ impl JournalStore for NoopJournal {
         Ok(PurgePlan::default())
     }
 
-    fn status(&self, _volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
+    fn status_for(&self, _request: &StatusRequest) -> Result<Vec<JournalState>> {
         self.record(JournalCall::Store { method: "status" });
         Ok(Vec::new())
     }
@@ -864,8 +864,8 @@ impl JournalStore for RecordingJournal {
         self.inner.purge_plan(request)
     }
 
-    fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
-        self.inner.status(volume)
+    fn status_for(&self, request: &StatusRequest) -> Result<Vec<JournalState>> {
+        self.inner.status_for(request)
     }
 
     fn limits(&self, request: &LimitsRequest) -> Result<LimitsOutcome> {

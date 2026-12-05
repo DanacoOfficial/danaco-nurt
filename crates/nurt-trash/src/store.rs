@@ -34,7 +34,7 @@ use nurt_contracts::journal::{
     MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome,
     PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
     RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark, SessionReason,
-    SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
+    StatusRequest, SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
 };
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 
@@ -738,8 +738,8 @@ impl JournalStore for Journal {
         Ok(PurgePlan { candidates })
     }
 
-    fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
-        retention::limits::status(&self.ctx, volume)
+    fn status_for(&self, request: &StatusRequest) -> Result<Vec<JournalState>> {
+        retention::limits::status(&self.ctx, request)
     }
 
     fn limits(&self, request: &LimitsRequest) -> Result<LimitsOutcome> {

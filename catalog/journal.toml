@@ -77,6 +77,13 @@ name = "volume"
 type = "path"
 summary = "Only the journal of the volume that contains this path."
 
+[[command.param]]
+name = "scope"
+type = "enum(session|account|all_accounts)"
+default = "account"
+values = ["session", "account", "all_accounts"]
+summary = "Whose entries the counts include: this session, this account, or every account of the volume (needs privilege: elevated). The limits are those of the volume whichever scope is given."
+
 [[command]]
 name = "journal.pin"
 category = "journal"

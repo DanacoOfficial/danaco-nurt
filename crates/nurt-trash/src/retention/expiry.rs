@@ -42,7 +42,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileLock};
 use nurt_contracts::journal::{
     EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason, JournalNotable, JournalScope, OpId,
-    PurgeOutcome, PurgeRequest, PurgeSelector, SweepReport,
+    PurgeOutcome, PurgeRequest, PurgeSelector, SessionId, SweepReport,
 };
 use nurt_fs::failpoint::FailPoint;
 
@@ -124,7 +124,7 @@ pub(crate) struct ExpiryInput<'a> {
 /// Parts of every entry, by number.
 type Groups<'a> = BTreeMap<OpId, Vec<&'a EntryFacts>>;
 
-fn grouped<'a>(parts: impl Iterator<Item = &'a EntryFacts>) -> Groups<'a> {
+pub(crate) fn grouped<'a>(parts: impl Iterator<Item = &'a EntryFacts>) -> Groups<'a> {
     let mut groups: Groups<'a> = BTreeMap::new();
     for part in parts {
         groups.entry(part.op).or_default().push(part);
@@ -147,6 +147,29 @@ fn is_own(parts: &[&EntryFacts], account: Option<&str>) -> bool {
     parts
         .iter()
         .all(|part| part.account.as_deref().is_none_or(|owner| owner == account))
+}
+
+/// Whether an entry, given by its parts, lies in the scope of a call: of
+/// every account, of `account`, or of the entries of `account` made by
+/// `session` (every entry of the account without a session).
+pub(crate) fn in_journal_scope(
+    scope: JournalScope,
+    session: Option<&SessionId>,
+    parts: &[&EntryFacts],
+    account: Option<&str>,
+) -> bool {
+    match scope {
+        JournalScope::AllAccounts => true,
+        JournalScope::Account => is_own(parts, account),
+        JournalScope::Session => {
+            is_own(parts, account)
+                && session.is_none_or(|session| {
+                    parts
+                        .iter()
+                        .all(|part| part.session.as_deref() == Some(session.0.as_str()))
+                })
+        }
+    }
 }
 
 /// Whether limits may expire the entry: every part is expirable and none
@@ -673,17 +696,8 @@ fn purge_selection(snapshot: &Snapshot, request: &PurgeRequest) -> Result<Vec<Op
     // preview shows what the release takes and no more.
     let groups = grouped(snapshot.entries.iter());
     let account = snapshot.account.as_deref();
-    let in_scope = |parts: &[&EntryFacts]| match request.scope {
-        JournalScope::AllAccounts => true,
-        JournalScope::Account => is_own(parts, account),
-        JournalScope::Session => {
-            is_own(parts, account)
-                && request.session.as_ref().is_none_or(|session| {
-                    parts
-                        .iter()
-                        .all(|part| part.session.as_deref() == Some(session.0.as_str()))
-                })
-        }
+    let in_scope = |parts: &[&EntryFacts]| {
+        in_journal_scope(request.scope, request.session.as_ref(), parts, account)
     };
     Ok(snapshot
         .entries

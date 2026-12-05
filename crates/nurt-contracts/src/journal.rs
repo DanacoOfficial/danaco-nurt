@@ -1998,6 +1998,42 @@ pub struct OldestEntry {
     pub time: WallTime,
 }
 
+/// Parameters of `journal.status`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct StatusRequest {
+    /// Volume; `None` means all volumes.
+    pub volume: Option<AbsPath>,
+    /// Whose entries the counts include; the limits are those of the volume
+    /// whatever the scope is.
+    #[serde(default)]
+    pub scope: JournalScope,
+    /// Session of the call, which the scope `session` keeps the entries of.
+    #[serde(default)]
+    pub session: Option<SessionId>,
+}
+
+impl StatusRequest {
+    /// A request for the entries of the account of the call, of every session.
+    #[must_use]
+    pub fn account(volume: Option<AbsPath>) -> Self {
+        Self {
+            volume,
+            scope: JournalScope::Account,
+            session: None,
+        }
+    }
+
+    /// A request for the entries of every account that shares the journal.
+    #[must_use]
+    pub fn all_accounts(volume: Option<AbsPath>) -> Self {
+        Self {
+            volume,
+            scope: JournalScope::AllAccounts,
+            session: None,
+        }
+    }
+}
+
 /// Journal state of one volume (`journal_state` record of `journal.status`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct JournalState {
@@ -2261,12 +2297,23 @@ pub trait JournalStore: Send + Sync {
     /// path and with `E_IO` when a journal directory cannot be read.
     fn purge_plan(&self, request: &PurgeRequest) -> Result<PurgePlan>;
 
-    /// Retention state per volume; the only place where it is reported.
+    /// Retention state per volume, counted over the entries of the scope of
+    /// the request; the only place where it is reported.
     ///
     /// # Errors
     ///
     /// Fails with `E_NOT_FOUND` for an unknown volume.
-    fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<JournalState>>;
+    fn status_for(&self, request: &StatusRequest) -> Result<Vec<JournalState>>;
+
+    /// Retention state per volume, counted over the entries of the account of
+    /// the call.
+    ///
+    /// # Errors
+    ///
+    /// As [`JournalStore::status_for`].
+    fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
+        self.status_for(&StatusRequest::account(volume.cloned()))
+    }
 
     /// Shows or changes limits.
     ///

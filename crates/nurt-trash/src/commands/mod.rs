@@ -386,6 +386,15 @@ fn store(ctx: &ExecCtx) -> Result<&dyn JournalStore> {
     ctx.journal().ok_or_else(|| missing(ctx, "journal store"))
 }
 
+/// Whether the call runs with the rights of an administrator.
+fn is_elevated(ctx: &ExecCtx) -> bool {
+    ctx.options().effective_privilege() == nurt_contracts::envelope::Privilege::Elevated
+        || ctx
+            .extensions()
+            .get::<nurt_contracts::stage::ElevatedRun>()
+            .is_some()
+}
+
 /// Session of the request.
 fn session(ctx: &ExecCtx) -> Option<SessionId> {
     ctx.options().session.clone().map(SessionId)

@@ -790,6 +790,7 @@ mod tests {
     use nurt_contracts::fs::{ContentHash, Fs as _, VolumeInfo};
     use nurt_contracts::journal::{
         ExpiredEntry, LimitsRequest, LimitsScope, OpKind, PurgeRequest, PurgeSelector, SessionId,
+        StatusRequest,
     };
     use nurt_fs::clock::VirtualClock;
     use nurt_fs::failpoint::{
@@ -1366,7 +1367,9 @@ mod tests {
         env.corrupt_state(HOME, 1);
         let ctx = env.ctx();
         assert!(sweep(&ctx).unwrap().expired.is_empty());
-        let state = status(&ctx, Some(&mount(HOME))).unwrap().remove(0);
+        let state = status(&ctx, &StatusRequest::account(Some(mount(HOME))))
+            .unwrap()
+            .remove(0);
         assert_eq!((state.entries_total, state.entries_available), (31, 30));
         assert_eq!(state.oldest.map(|oldest| oldest.op), Some(OpId(2)));
     }
@@ -1439,7 +1442,7 @@ mod tests {
         }
         env.commit(4, &[(DATA, MIB)]);
         let ctx = env.ctx();
-        let states = status(&ctx, None).unwrap();
+        let states = status(&ctx, &StatusRequest::account(None)).unwrap();
         let volumes: Vec<AbsPath> = states.iter().map(|state| state.volume.clone()).collect();
         assert_eq!(volumes, [mount(HOME), mount(DATA)]);
         let home = &states[0];
@@ -1457,10 +1460,14 @@ mod tests {
         assert_eq!(home.limits.max_ops.source, ConfigLevel::Builtin);
         assert_eq!((home.inactive, home.over_limit), (None, 0));
 
-        let data = status(&ctx, Some(&mount("/mnt/data/project"))).unwrap();
+        let data = status(
+            &ctx,
+            &StatusRequest::account(Some(mount("/mnt/data/project"))),
+        )
+        .unwrap();
         assert_eq!(data.len(), 1);
         assert_eq!(data[0].volume, mount(DATA));
-        let unused = status(&ctx, Some(&mount("/srv"))).unwrap();
+        let unused = status(&ctx, &StatusRequest::account(Some(mount("/srv")))).unwrap();
         assert_eq!(unused.len(), 1);
         assert_eq!(unused[0].volume, mount("/"));
         assert_eq!(
@@ -1470,7 +1477,7 @@ mod tests {
 
         *env.admission.liveness.lock().unwrap() = ServiceLiveness::Down;
         assert!(
-            status(&ctx, None)
+            status(&ctx, &StatusRequest::account(None))
                 .unwrap()
                 .iter()
                 .all(|state| state.inactive == Some(InactiveReason::ServiceDown))
@@ -1482,14 +1489,19 @@ mod tests {
         let env = Env::new(json!({ "max_size": "10%free" }));
         env.commit(1, &[(DATA, GIB)]);
         let ctx = env.ctx();
-        let state = status(&ctx, Some(&mount(DATA))).unwrap().remove(0);
+        let state = status(&ctx, &StatusRequest::account(Some(mount(DATA))))
+            .unwrap()
+            .remove(0);
         let free = env.fs.space(&env.volume(DATA).id).unwrap().available;
         assert_eq!(state.limits.max_size_bytes, Some((free + GIB) / 10));
     }
 
     fn home_limits(env: &Env) -> nurt_contracts::journal::EffectiveRetention {
         let ctx = env.ctx();
-        status(&ctx, Some(&mount(HOME))).unwrap().remove(0).limits
+        status(&ctx, &StatusRequest::account(Some(mount(HOME))))
+            .unwrap()
+            .remove(0)
+            .limits
     }
 
     #[test]
@@ -1625,7 +1637,10 @@ mod tests {
         assert!(env.exists(reaped.dir()));
 
         let ctx = env.ctx();
-        assert_eq!(status(&ctx, Some(&mount(HOME))).unwrap()[0].over_limit, 1);
+        assert_eq!(
+            status(&ctx, &StatusRequest::account(Some(mount(HOME)))).unwrap()[0].over_limit,
+            1
+        );
         let first = complete_reap(&ctx, OpId(1)).unwrap();
         assert_eq!(first, expired(1, ExpiryReason::Ops));
         assert!(!env.exists(reaped.dir()));

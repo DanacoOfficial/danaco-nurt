@@ -12,7 +12,6 @@
 //! Stage of the `journal.purge` command: releases journal entries and the
 //! space they hold at once.
 
-use nurt_contracts::envelope::Privilege;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::{
     JournalScope, MutationTx, OpId, PurgeCandidate, PurgeRequest, PurgeSelector, SessionId,
@@ -85,7 +84,7 @@ pub(super) fn parse(args: &BoundArgs) -> Result<PurgeArgs> {
 /// privilege `elevated`, in the preview as much as in the release: a call
 /// without it learns nothing about the entries of others.
 fn request(parsed: &PurgeArgs, ctx: &ExecCtx) -> Result<PurgeRequest> {
-    if parsed.scope == JournalScope::AllAccounts && !is_elevated(ctx) {
+    if parsed.scope == JournalScope::AllAccounts && !super::is_elevated(ctx) {
         return Err(Error::new(
             ErrorCode::Privilege,
             "`scope: all_accounts` reaches the journal entries of other accounts and needs the \
@@ -101,15 +100,6 @@ fn request(parsed: &PurgeArgs, ctx: &ExecCtx) -> Result<PurgeRequest> {
         scope: parsed.scope,
         session: super::session(ctx),
     })
-}
-
-/// Whether the call runs with the rights of an administrator.
-fn is_elevated(ctx: &ExecCtx) -> bool {
-    ctx.options().effective_privilege() == Privilege::Elevated
-        || ctx
-            .extensions()
-            .get::<nurt_contracts::stage::ElevatedRun>()
-            .is_some()
 }
 
 /// Most entries listed in each sample of a plan.

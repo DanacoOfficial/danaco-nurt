@@ -30,6 +30,14 @@ journal.status [name: value]...
 It is the only command that reports retention state; the results of other
 commands state whether an operation can be undone, never for how long.
 
+The journal of a volume is shared by the accounts that write to it, so the
+counts (`entries`, `bytes`, `oldest`, `oldest_id`) cover the entries of the
+account of the call by default (`scope: account`). `scope: session` counts the
+entries that the session of the call made. `scope: all_accounts` counts the
+entries of every account of the volume and needs the privilege `elevated`;
+without it the call fails with `E_PRIVILEGE`. The limits are those of the volume
+whichever scope is given.
+
 The effective limits are resolved from seven configuration levels, in
 increasing precedence: built-in defaults, the system file, the user file, the
 project file `.nurt.toml` (only for a trusted project), the file named by
@@ -60,6 +68,7 @@ minimum applies. `unlimited` is the value of a limit that is off.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `volume` | `path` | none | Only the journal of the volume that contains this path. |
+| `scope` | `enum(session\|account\|all_accounts)` | `account` | Whose entries the counts include: this session, this account, or every account of the volume (needs privilege: elevated). The limits are those of the volume whichever scope is given. |
 
 ## Input and output
 
@@ -90,6 +99,12 @@ Report the journal of the volume that holds a project:
 journal.status volume: "/home/user/project"
 ```
 
+Count the entries of every account that shares the volume:
+
+```nurt example
+journal.status scope: all_accounts
+```
+
 List the volumes where the journal is off:
 
 ```nurt example
@@ -101,6 +116,8 @@ journal.status |> filter active == false
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_NOT_FOUND` | no journal volume contains `volume` | omit `volume` or name a path on a volume with a journal |
+| `E_INVALID_VALUE` | `scope` is none of the three words | give `session`, `account` or `all_accounts` |
+| `E_PRIVILEGE` | `scope: all_accounts` without the privilege `elevated` | give `privilege: elevated`, or use `scope: account` |
 | `E_CONFIG` | a configuration file has an invalid journal setting | correct the key named in the error |
 | `E_IO` | a journal directory cannot be read | check the permissions of the journal directory |
 

@@ -32,8 +32,8 @@ use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::journal::{
-    EffectiveRetention, EntryState, JournalState, LimitsOutcome, LimitsRequest, LimitsScope,
-    OldestEntry, OpId, SessionId, VolumeRetention,
+    EffectiveRetention, EntryState, JournalScope, JournalState, LimitsOutcome, LimitsRequest,
+    LimitsScope, OldestEntry, OpId, SessionId, StatusRequest, VolumeRetention,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -41,7 +41,7 @@ use sha2::{Digest, Sha256};
 use toml_edit::{DocumentMut, Item, TableLike};
 
 use super::ctx::CtxStore;
-use super::expiry::{Snapshot, expirable, select_volumes};
+use super::expiry::{Snapshot, expirable, grouped, in_journal_scope, select_volumes};
 use super::port::{Area, EntryFacts, RetentionStore, VolumeFacts};
 use super::resolve::{LimitValues, RuntimeLimits, validate};
 use super::tomb;
@@ -439,8 +439,9 @@ fn bytes_of(entries: &[EntryFacts], ops: &[OpId]) -> u64 {
 /// cannot be read.
 pub(crate) fn status_store(
     store: &dyn RetentionStore,
-    volume: Option<&AbsPath>,
+    request: &StatusRequest,
 ) -> Result<Vec<JournalState>> {
+    let volume = request.volume.as_ref();
     let mut snapshot = Snapshot::load(store)?;
     let mut unused = None;
     if let Some(path) = volume
@@ -458,6 +459,16 @@ pub(crate) fn status_store(
         .map(|expired| expired.op)
         .collect();
     let resolver = snapshot.resolver();
+    // The scope is decided for the whole entry, on every volume it spans, as
+    // `journal.purge` does: the counts of an account never include the entries
+    // that another account made on the shared volume.
+    let groups = grouped(snapshot.entries.iter().filter(|part| !part.rolled_back));
+    let account = snapshot.account.as_deref();
+    let in_scope = |op: OpId| {
+        groups.get(&op).is_some_and(|parts| {
+            in_journal_scope(request.scope, request.session.as_ref(), parts, account)
+        })
+    };
     let mut states = Vec::new();
     for volume in selected {
         let Some(effective) = limits.get(&volume.mount).cloned() else {
@@ -466,12 +477,27 @@ pub(crate) fn status_store(
         let parts: Vec<&EntryFacts> = snapshot
             .entries
             .iter()
-            .filter(|part| part.volume == volume.mount && !part.rolled_back)
+            .filter(|part| part.volume == volume.mount && !part.rolled_back && in_scope(part.op))
             .collect();
         let expired = if unused.as_ref() == Some(&volume.mount) {
             0
         } else {
-            u64::try_from(tomb::list(store, &volume.mount)?.len()).unwrap_or(u64::MAX)
+            let tombstones = tomb::list(store, &volume.mount)?;
+            let mut kept = 0_usize;
+            for op in &tombstones {
+                // A tombstone of another account is not counted; one that
+                // cannot be read is counted as before.
+                let own = request.scope == JournalScope::AllAccounts
+                    || match (account, tomb::read(store, &volume.mount, *op)) {
+                        (Some(account), Ok(Some(tombstone))) => tombstone
+                            .account
+                            .as_deref()
+                            .is_none_or(|owner| owner == account),
+                        _ => true,
+                    };
+                kept += usize::from(own);
+            }
+            u64::try_from(kept).unwrap_or(u64::MAX)
         };
         let available =
             |part: &&&EntryFacts| matches!(part.state, EntryState::Committed | EntryState::Partial);
@@ -524,8 +550,8 @@ pub(crate) fn status_store(
 /// Returns `E_NOT_FOUND` when no volume contains `volume`,
 /// `E_CONFIG` for an invalid configuration and `E_IO` when a journal
 /// directory cannot be read.
-pub(crate) fn status(ctx: &JournalCtx, volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
-    status_store(&CtxStore(ctx), volume)
+pub(crate) fn status(ctx: &JournalCtx, request: &StatusRequest) -> Result<Vec<JournalState>> {
+    status_store(&CtxStore(ctx), request)
 }
 
 /// Removes the session limits of `session` from the journal store; the host
@@ -623,6 +649,88 @@ mod tests {
             .limits
             .max_ops
             .value
+    }
+
+    /// Store with the entries 1 and 3 of the account under test, 2 and 4 of
+    /// another account and 5 of the account of the call made in session `s2`.
+    fn shared_store() -> MemStore {
+        shared_store_with(true)
+    }
+
+    /// As [`shared_store`]; without `sessions` no entry records a session, so
+    /// no session is active and limits may expire any entry.
+    fn shared_store_with(sessions: bool) -> MemStore {
+        let store = store();
+        store.set_account("me");
+        for (op, account, session) in [
+            (1, Some("me"), Some("s1")),
+            (2, Some("other"), Some("s1")),
+            (3, None, None),
+            (4, Some("other"), None),
+            (5, Some("me"), Some("s2")),
+        ] {
+            store.add(
+                EntryFacts {
+                    account: account.map(str::to_owned),
+                    session: session.filter(|_| sessions).map(str::to_owned),
+                    ..entry(op, "/home")
+                },
+                StepKind::Operation,
+            );
+        }
+        store
+    }
+
+    fn counted(store: &MemStore, request: &StatusRequest) -> (u64, u64) {
+        let state = status_store(store, request).unwrap().remove(0);
+        (state.entries_available, state.bytes_held)
+    }
+
+    #[test]
+    fn the_status_counts_the_entries_of_the_account_by_default() {
+        let store = shared_store();
+        // Entries 1, 3 (made before accounts were recorded) and 5.
+        assert_eq!(counted(&store, &StatusRequest::account(None)), (3, 3 * MIB));
+        let state = status_store(&store, &StatusRequest::account(None))
+            .unwrap()
+            .remove(0);
+        assert_eq!(state.oldest.map(|oldest| oldest.op), Some(OpId(1)));
+        assert_eq!(state.entries_total, 3);
+    }
+
+    #[test]
+    fn the_status_of_all_accounts_counts_every_entry() {
+        let store = shared_store();
+        assert_eq!(
+            counted(&store, &StatusRequest::all_accounts(None)),
+            (5, 5 * MIB)
+        );
+    }
+
+    #[test]
+    fn the_status_of_a_session_counts_only_its_entries() {
+        let store = shared_store();
+        let request = StatusRequest {
+            volume: None,
+            scope: JournalScope::Session,
+            session: Some(SessionId("s2".to_owned())),
+        };
+        assert_eq!(counted(&store, &request), (1, MIB));
+    }
+
+    #[test]
+    fn the_report_of_limits_names_only_the_entries_of_the_account() {
+        let store = shared_store_with(false);
+        let outcome = limits_store(&store, &steps(2, session("s1"), true)).unwrap();
+        assert!(
+            outcome
+                .expiring
+                .iter()
+                .all(|op| ![OpId(2), OpId(4)].contains(op)),
+            "{:?}",
+            outcome.expiring
+        );
+        assert_eq!(ops(&outcome.expiring), vec![1, 3]);
     }
 
     #[test]
@@ -880,7 +988,7 @@ mod tests {
             )
             .unwrap();
         }
-        let states = status_store(&store, None).unwrap();
+        let states = status_store(&store, &StatusRequest::account(None)).unwrap();
         assert_eq!(states.len(), 1);
         let state = &states[0];
         assert_eq!(state.volume, mount("/home"));
@@ -914,7 +1022,7 @@ mod tests {
             ConfigLevel::Project,
             json!({ "journal": { "max_ops": 1, "max_age": "10s" } }),
         );
-        let state = status_store(&store, Some(&mount("/home/user")))
+        let state = status_store(&store, &StatusRequest::account(Some(mount("/home/user"))))
             .unwrap()
             .remove(0);
         assert_eq!(state.limits.max_ops.value, StepLimit::Limited(20));

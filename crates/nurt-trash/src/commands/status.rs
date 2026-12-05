@@ -13,9 +13,11 @@
 //! journal volume with the effective limits and their sources.
 
 use nurt_contracts::config::{AgeLimit, ConfigLevel, JournalFloor, SizeLimit, StepLimit};
-use nurt_contracts::error::Result;
+use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{EffectiveRetention, JournalState, JournalStore, Sourced};
+use nurt_contracts::journal::{
+    EffectiveRetention, JournalScope, JournalState, JournalStore, Sourced, StatusRequest,
+};
 use nurt_contracts::record::{JournalLimit, JournalState as StateRecord};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, ExecCtx, ReadStage, RecordStream, StageDescriptor, StageImpl, StageInput,
@@ -32,23 +34,62 @@ const NAME: &str = "journal.status";
 pub(super) struct StatusArgs {
     /// Path on the volume; `None` selects every journal volume.
     volume: Option<String>,
+    /// Whose entries the counts include.
+    scope: JournalScope,
 }
 
 /// Reads the arguments of `journal.status`.
 pub(super) fn parse(args: &BoundArgs) -> Result<StatusArgs> {
+    let params = Params::new(args);
+    let scope = match params.value("scope")? {
+        None => JournalScope::Account,
+        Some(Value::Enum(word) | Value::Text(word)) => JournalScope::from_word(word)
+            .ok_or_else(|| params.invalid("`scope` is `session`, `account` or `all_accounts`"))?,
+        Some(_) => return Err(params.type_error("scope", "session, account or all_accounts")),
+    };
     Ok(StatusArgs {
-        volume: Params::new(args).path("volume")?,
+        volume: params.path("volume")?,
+        scope,
+    })
+}
+
+/// The request of a status for the call. The scope `all_accounts` counts the
+/// entries that other accounts made on the shared volume, so it needs the
+/// privilege `elevated`, as the same scope of `journal.purge` does.
+fn request(parsed: &StatusArgs, ctx: &ExecCtx) -> Result<StatusRequest> {
+    if parsed.scope == JournalScope::AllAccounts && !super::is_elevated(ctx) {
+        return Err(Error::new(
+            ErrorCode::Privilege,
+            "`scope: all_accounts` counts the journal entries of other accounts and needs the \
+             privilege `elevated`; give `privilege: elevated` in the call, or use `scope: account` \
+             for the entries of your account",
+        )
+        .with_detail("required", serde_json::json!("elevated"))
+        .with_detail("scope", serde_json::json!(parsed.scope.word())));
+    }
+    Ok(StatusRequest {
+        volume: super::resolve_opt(ctx, parsed.volume.as_deref())?,
+        scope: parsed.scope,
+        session: super::session(ctx),
     })
 }
 
 /// `journal_state` records of the journal volumes, or of the volume that
-/// contains `volume`.
+/// contains `volume`, over the entries of the account of the call.
 pub(super) fn state_records(
     store: &dyn JournalStore,
     volume: Option<&AbsPath>,
 ) -> Result<Vec<Record>> {
+    state_records_for(store, &StatusRequest::account(volume.cloned()))
+}
+
+/// `journal_state` records of the volumes that `request` selects.
+pub(super) fn state_records_for(
+    store: &dyn JournalStore,
+    request: &StatusRequest,
+) -> Result<Vec<Record>> {
     Ok(store
-        .status(volume)?
+        .status_for(request)?
         .iter()
         .map(|state| Record::from(state_record(state)))
         .collect())
@@ -177,8 +218,8 @@ impl ReadStage for Status {
         ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
         let parsed = parse(args)?;
-        let volume = super::resolve_opt(ctx, parsed.volume.as_deref())?;
-        let records = state_records(super::store(ctx)?, volume.as_ref())?;
+        let request = request(&parsed, ctx)?;
+        let records = state_records_for(super::store(ctx)?, &request)?;
         Ok(StageOutput::records(RecordStream::from_records(records)))
     }
 }
@@ -214,6 +255,38 @@ mod tests {
             limits[0].get("source"),
             Some(&Value::Text("default".to_owned()))
         );
+    }
+
+    #[test]
+    fn the_scope_all_accounts_needs_the_privilege_elevated() {
+        let env = Env::new();
+        env.three_operations();
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[("scope", Value::Enum("all_accounts".to_owned()))]);
+        let error = read(&Status, &args, &ctx).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Privilege, "{error}");
+    }
+
+    #[test]
+    fn an_unknown_scope_is_an_invalid_value() {
+        let env = Env::new();
+        env.three_operations();
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[("scope", Value::Enum("everyone".to_owned()))]);
+        let error = read(&Status, &args, &ctx).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue, "{error}");
+    }
+
+    #[test]
+    fn the_scopes_session_and_account_count_the_entries_of_the_account() {
+        let env = Env::new();
+        env.three_operations();
+        let ctx = env.ctx(NAME);
+        for scope in ["account", "session"] {
+            let args = call(NAME, &[("scope", Value::Enum(scope.to_owned()))]);
+            let listed = read(&Status, &args, &ctx).unwrap();
+            assert_eq!(listed[0].get("entries"), Some(&Value::Int(3)), "{scope}");
+        }
     }
 
     #[test]

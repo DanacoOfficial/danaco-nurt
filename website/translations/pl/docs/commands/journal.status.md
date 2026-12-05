@@ -23,6 +23,13 @@ journal.status [name: value]...
 jedyne polecenie raportujące stan przechowywania; wyniki innych poleceń podają,
 czy operację można cofnąć, nigdy na jak długo.
 
+Dziennik woluminu jest wspólny dla kont, które do niego zapisują, więc liczby
+(`entries`, `bytes`, `oldest`, `oldest_id`) obejmują domyślnie wpisy konta
+wywołania (`scope: account`). `scope: session` liczy wpisy, które wykonała sesja
+wywołania. `scope: all_accounts` liczy wpisy każdego konta woluminu i wymaga
+uprawnienia `elevated`; bez niego wywołanie kończy się błędem `E_PRIVILEGE`.
+Limity są limitami woluminu niezależnie od zakresu.
+
 Obowiązujące limity są rozstrzygane z siedmiu poziomów konfiguracji, w rosnącej
 kolejności pierwszeństwa: wartości domyślne wbudowane, plik systemowy, plik
 użytkownika, plik projektu `.nurt.toml` (tylko dla zaufanego projektu), plik
@@ -55,6 +62,7 @@ wyłączony.
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `volume` | `path` | brak | Tylko dziennik woluminu, który zawiera tę ścieżkę. |
+| `scope` | `enum(session\|account\|all_accounts)` | `account` | Czyje wpisy obejmują liczby: tej sesji, tego konta albo każdego konta woluminu (wymaga privilege: elevated). Limity są limitami woluminu niezależnie od zakresu. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -85,6 +93,12 @@ Zaraportuj dziennik woluminu, który przechowuje projekt:
 journal.status volume: "/home/user/project"
 ```
 
+Policz wpisy każdego konta, które współdzieli wolumin:
+
+```nurt example
+journal.status scope: all_accounts
+```
+
 Wyświetl woluminy, na których dziennik jest wyłączony:
 
 ```nurt example
@@ -96,6 +110,8 @@ journal.status |> filter active == false
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_NOT_FOUND` | żaden wolumin dziennika nie zawiera `volume` | pomiń `volume` albo wskaż ścieżkę na woluminie z dziennikiem |
+| `E_INVALID_VALUE` | `scope` nie jest żadnym z trzech słów | podaj `session`, `account` albo `all_accounts` |
+| `E_PRIVILEGE` | `scope: all_accounts` bez uprawnienia `elevated` | podaj `privilege: elevated` albo użyj `scope: account` |
 | `E_CONFIG` | plik konfiguracji zawiera nieprawidłowe ustawienie dziennika | popraw klucz wskazany w błędzie |
 | `E_IO` | nie można odczytać katalogu dziennika | sprawdź uprawnienia katalogu dziennika |
 

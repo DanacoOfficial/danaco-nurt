@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `journal.status` takes `scope` (`session`, `account`, `all_accounts`), as
+  `journal.purge` does. The counts (`entries`, `bytes`, `oldest`, `oldest_id`)
+  cover the entries of the account of the call by default, no longer those of
+  every account that shares the volume; `scope: all_accounts` counts them all
+  and needs `privilege: elevated` (`E_PRIVILEGE` otherwise). The limits are
+  those of the volume whichever scope is given.
+
 - `+` joins a text with a number or a truth value, in either order, as text
   (`"n=" + 1` is `"n=1"`), and the function `text(value)` is the name of
   `to_text(value)`. The error of `+` on other operands lists the types that it
