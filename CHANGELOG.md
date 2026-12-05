@@ -126,6 +126,10 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `ports` gives `pid` and `process` in every record: `null` for a socket whose
+  owner the account may not read, the values for the sockets of its own
+  processes. The note `source_unavailable` names the fix `privilege: elevated`.
+
 - `firewall.allow`, `firewall.deny`, `firewall.remove` and `firewall.rules`
   report a refusal of the program for want of rights as `E_PRIVILEGE` with the
   fix `privilege: elevated` also when the program words it in the language of
