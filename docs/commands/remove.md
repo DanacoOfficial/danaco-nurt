@@ -58,7 +58,10 @@ call. `item`, `node` and `job` records are removed by the stages of the
 document, syntax and job commands.
 
 `check_references: true` searches the files below the base directory, or
-below the directory of the first removed path, for whole-word occurrences of
+below the root of the project of the first removed path (the nearest
+directory above it with `.git`, `pyproject.toml`, `setup.py`, `Cargo.toml`,
+`package.json`, `go.mod` or `pom.xml`, else its own directory), for whole-word
+occurrences of
 the removed names and of the names without their last extension, and
 reports them as `references_left` with up to 20 locations. Hidden entries,
 version control, dependency, build and cache directories, binary files and

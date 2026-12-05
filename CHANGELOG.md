@@ -93,6 +93,13 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `check_references: true` of `remove`, `rename` and `replace` looks for the
+  importers of a module in the whole project: without `base` it searches below
+  the nearest directory with a marker of a project (`.git`, `pyproject.toml`,
+  `Cargo.toml`, `package.json`, `go.mod`, ...) above the first path. Before it
+  searched only the directory of the path, so `from pkg.mathx import mul` in a
+  file next to `pkg/` was not found.
+
 - `disown` reports `job jN detached from its session` as the irreversible
   effect, not `priority of job jN`.
 - A program that is not found is offered only the names that are close to it:

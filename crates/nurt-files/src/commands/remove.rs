@@ -1117,6 +1117,23 @@ mod tests {
     }
 
     #[test]
+    fn check_references_finds_the_importers_above_the_directory_of_a_module() {
+        let test = TestContext::new();
+        file(&test, "/p/pyproject.toml", b"[project]\n");
+        let target = file(&test, "/p/pkg/mathx.py", b"def mul(a, b): return a * b\n");
+        file(
+            &test,
+            "/p/app.py",
+            b"from pkg.mathx import mul\nfrom pkg import mathx\n",
+        );
+        let call =
+            args(&[&target]).with(CHECK_REFERENCES, ArgValue::Value(Value::Bool(true)), false);
+        let run = run(&Remove, &test, &call, None).unwrap();
+        assert_eq!(run.codes(), [Notable::ReferencesLeft]);
+        assert_eq!(run.notable[0].count, Some(2));
+    }
+
+    #[test]
     fn a_file_held_open_fails_with_the_holders() {
         let test = TestContext::new();
         let path = file(&test, "/data/a.txt", b"a");
