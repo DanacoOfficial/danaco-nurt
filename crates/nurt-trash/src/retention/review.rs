@@ -124,6 +124,26 @@ pub(crate) fn is_fresh(store: &dyn RetentionStore, interval: Duration) -> bool {
     ReviewStamp::observe(store).is_ok_and(|now| recorded.covers(&now, interval))
 }
 
+/// Whether a review ended less than `interval` ago in the same boot, whatever
+/// changed since; `false` for a zero interval and a missing or unreadable
+/// record. A commit consults only the time, because every commit changes the
+/// operation index that [`is_fresh`] compares.
+pub(crate) fn is_recent(store: &dyn RetentionStore, interval: Duration) -> bool {
+    if interval.is_zero() {
+        return false;
+    }
+    let Ok(Some(content)) = store.read_file(Area::State, REVIEW_FILE) else {
+        return false;
+    };
+    let Ok(recorded) = serde_json::from_slice::<ReviewStamp>(&content) else {
+        return false;
+    };
+    let now = store.clock();
+    let elapsed_ns = now.wall.unix_nanos() - recorded.at.wall.unix_nanos();
+    recorded.at.boot == now.boot
+        && (0..i128::try_from(interval.as_nanos()).unwrap_or(i128::MAX)).contains(&elapsed_ns)
+}
+
 /// Records that a review ended now.
 ///
 /// # Errors

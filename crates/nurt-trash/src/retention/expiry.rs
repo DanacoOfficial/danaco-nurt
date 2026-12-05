@@ -922,6 +922,27 @@ pub(crate) fn sweep_if_due(ctx: &JournalCtx) -> Result<SweepReport> {
     Ok(report)
 }
 
+/// The expiry review after a commit: as [`sweep`] when the review interval
+/// has passed since the last review, otherwise nothing. Unlike
+/// [`sweep_if_due`] it does not compare the operation index, which the commit
+/// itself has just changed. A zero interval never reviews. A review that ran
+/// is recorded.
+///
+/// # Errors
+///
+/// As [`sweep`].
+pub(crate) fn sweep_after_commit(ctx: &JournalCtx) -> Result<SweepReport> {
+    let store = CtxStore(ctx);
+    let interval = ctx.settings.review_interval;
+    if interval.is_zero() || review::is_recent(&store, interval) {
+        return Ok(SweepReport::default());
+    }
+    let report = sweep_store(&store)?;
+    // A record that cannot be written only makes the next commit review.
+    let _ = review::record(&store);
+    Ok(report)
+}
+
 /// Completes the reclaim of an entry of the journal store moved to
 /// `reap/<N>`, under the lock of the entry; idempotent. Used by recovery and
 /// by reclaim for space.

@@ -384,12 +384,18 @@ impl Env {
         self.journal.status(None).unwrap()[0].entries_available
     }
 
+    /// Whether operation `op` exists and is pinned; an operation that the
+    /// history does not list is not pinned.
     pub(super) fn pinned(&self, op: u64) -> bool {
         let query = HistoryQuery {
             id: Some(OpId(op)),
             ..HistoryQuery::default()
         };
-        self.journal.history(&query).unwrap()[0].pinned
+        self.journal
+            .history(&query)
+            .unwrap()
+            .first()
+            .is_some_and(|entry| entry.pinned)
     }
 
     /// Context of `command` with the journal, the session and the program.
