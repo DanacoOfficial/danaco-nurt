@@ -6,7 +6,7 @@
 // Responsibility:   Library of the `nurt` command line interface.
 // Dependencies:     app, interpreters
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Library of the `nurt` command line interface.

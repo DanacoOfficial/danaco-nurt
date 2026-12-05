@@ -6,7 +6,7 @@
 // Responsibility:   ConPTY pseudoconsoles of Windows and the pump between them and the console of the user.
 // Dependencies:     attachment, modes, nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! ConPTY pseudoconsoles of Windows and the pump between them and the console

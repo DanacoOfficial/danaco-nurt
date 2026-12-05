@@ -6,7 +6,7 @@
 // Responsibility:   On-disk layout of a volume journal.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! On-disk layout of a volume journal.

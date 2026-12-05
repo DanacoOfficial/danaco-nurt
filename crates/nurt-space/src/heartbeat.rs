@@ -6,7 +6,7 @@
 // Responsibility:   Heartbeat of the space service (`service.hb`) and liveness of the service as seen by callers.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Heartbeat of the space service (`service.hb`) and liveness of the service

@@ -6,7 +6,7 @@
 // Responsibility:   `git.resolve`: lists the conflicts of a stopped merge or rebase and resolves them by hunk or by side.
 // Dependencies:     bstr, command, gix, markers, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `git.resolve`: lists the conflicts of a stopped merge or rebase and

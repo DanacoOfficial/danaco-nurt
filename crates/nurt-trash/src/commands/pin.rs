@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `trash.pin` command: protects journal entries from expiry by steps, age and size, or releases that protection.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `trash.pin` command: protects journal entries from expiry

@@ -6,7 +6,7 @@
 // Responsibility:   The text of results that the acceptance test found wanting: jobs, runs, tests, decisions, findings and tables.
 // Dependencies:     nurt_contracts, nurt_report, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The text of a finished job, a cut run, a timeout, a failed test, a request

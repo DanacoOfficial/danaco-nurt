@@ -6,7 +6,7 @@
 // Responsibility:   Named arguments in the call of a function inside an expression: parsing, printing, validation and unchanged text of calls without names.
 // Dependencies:     nurt_contracts, parse_a_support
 // Author:           Danaco Official
-// Version:          0.1.0, 2026-12-05
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Named arguments in the call of a function inside an expression:

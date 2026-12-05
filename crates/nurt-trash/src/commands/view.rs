@@ -6,7 +6,7 @@
 // Responsibility:   Net changes of a session with their line counts and differences, shared by the stages of the session commands.
 // Dependencies:     nurt_contracts, globset, similar
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Net changes of a session with their line counts and differences, shared

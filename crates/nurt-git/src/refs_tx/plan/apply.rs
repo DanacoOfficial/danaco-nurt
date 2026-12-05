@@ -6,7 +6,7 @@
 // Responsibility:   Declaration and execution of the planned file changes.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Declaration and execution of the planned file changes.
