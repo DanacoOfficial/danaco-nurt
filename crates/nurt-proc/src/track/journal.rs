@@ -112,22 +112,29 @@ impl Recorder<'_> {
             .iter()
             .flat_map(|change| self.externals(change))
             .collect();
-        if externals.is_empty() {
+        if detected.is_empty() {
             return Ok(Vec::new());
         }
-        let applied = tx.observe_external(&externals)?;
-        let hashes: HashMap<PathBuf, String> = if applied.len() == externals.len() {
-            externals
-                .iter()
-                .zip(applied)
-                .filter_map(|(external, applied)| {
-                    let hash = applied.after.hash?.to_string();
-                    Some((external.path.as_path().to_path_buf(), hash))
-                })
-                .collect()
+        // The changes of disposable paths are not reported to the journal,
+        // but their change records stay in the report.
+        let applied = if externals.is_empty() {
+            Vec::new()
         } else {
-            HashMap::new()
+            tx.observe_external(&externals)?
         };
+        let hashes: HashMap<PathBuf, String> =
+            if !externals.is_empty() && applied.len() == externals.len() {
+                externals
+                    .iter()
+                    .zip(applied)
+                    .filter_map(|(external, applied)| {
+                        let hash = applied.after.hash?.to_string();
+                        Some((external.path.as_path().to_path_buf(), hash))
+                    })
+                    .collect()
+            } else {
+                HashMap::new()
+            };
         Ok(detected
             .iter()
             .filter(|change| !matches!(change.action, Action::Rename { implied: true, .. }))
