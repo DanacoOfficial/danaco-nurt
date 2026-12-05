@@ -1219,9 +1219,9 @@ summary = "Tolerance of whitespace differences."
 [[command.param]]
 name = "on_missing"
 type = "enum(skip|error)"
-default = "skip"
+default = "error"
 values = ["skip", "error"]
-summary = "Behaviour when a change matches nothing."
+summary = "Behaviour when a change matches nothing: fail with E_NO_MATCH, or skip it with the note nothing_matched."
 
 [[command.param]]
 name = "validate"

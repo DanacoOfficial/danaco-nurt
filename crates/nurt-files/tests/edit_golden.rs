@@ -357,7 +357,10 @@ fn whitespace_of_the_command_and_of_a_change() {
             ("replace", text("    go()")),
             ("with", text("    stop()")),
         ])],
-        &[("whitespace", choice("exact"))],
+        &[
+            ("whitespace", choice("exact")),
+            ("on_missing", choice("skip")),
+        ],
     );
     let ctx = test.ctx();
     let stage = stage();
