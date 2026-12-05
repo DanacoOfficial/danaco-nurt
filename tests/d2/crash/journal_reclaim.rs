@@ -4,7 +4,7 @@
 //
 // Module:           tests/d2/crash/journal_reclaim.rs
 // Responsibility:   Crash corpus of reclaim and `journal.purge`.
-// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_journal
+// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -36,7 +36,7 @@ use nurt_crashfs::oracle::{
 };
 use nurt_crashfs::points::{CrashPoint, Enumeration, Harness, Phase, Scenario, Trigger};
 use nurt_fs::failpoint::{FailPlan, FailPoint, SeededFailpoints};
-use nurt_journal::store::Journal;
+use nurt_trash::store::Journal;
 
 use crate::corpus::assert_clean;
 use crate::journal::{NEW, absolute, before, setup};

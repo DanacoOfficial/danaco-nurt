@@ -459,6 +459,7 @@ pub(crate) fn run(parts: PumpParts) {
         attachment,
         sink,
         input,
+        leader: _,
         stopped: _,
         exited: _,
     } = parts;

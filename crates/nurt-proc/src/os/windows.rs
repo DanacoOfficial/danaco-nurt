@@ -1377,6 +1377,12 @@ fn create_on_console(
     let mut startup: STARTUPINFOEXW = unsafe { std::mem::zeroed() };
     startup.StartupInfo.cb = u32::try_from(std::mem::size_of::<STARTUPINFOEXW>()).unwrap_or(0);
     startup.lpAttributeList = attributes.as_ptr();
+    // Invalid standard handles keep the program from taking over the
+    // redirected handles of this process; it then uses the pseudoconsole.
+    startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    startup.StartupInfo.hStdInput = INVALID_HANDLE_VALUE;
+    startup.StartupInfo.hStdOutput = INVALID_HANDLE_VALUE;
+    startup.StartupInfo.hStdError = INVALID_HANDLE_VALUE;
     let flags =
         CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT | priority;
     // SAFETY: `PROCESS_INFORMATION` is a plain structure written by the call.

@@ -81,9 +81,6 @@ exceptions = [
   # available from crates.io and is not modified.
   { allow = ["MPL-2.0"], crate = "uluru" },
   { allow = ["MPL-2.0"], crate = "option-ext" },
-  # LLVM libFuzzer runtime (University of Illinois/NCSA license); linked only
-  # into fuzzing targets, never into distributed artifacts.
-  { allow = ["NCSA"], crate = "libfuzzer-sys" },
 ]
 
 [licenses.private]

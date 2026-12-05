@@ -33,8 +33,6 @@ flamegraph.svg
 /fuzz/coverage/
 
 # Journal directories created by the program in a working copy.
-.nurt-journal/
-.nurt-journal.noindex/
 .nurt/
 .nurt.noindex/
 .nurt.trash/

@@ -81,7 +81,7 @@ bash tools/ci/check-commits.sh origin/main..HEAD
 
 Dalsze wymagania z CONTRIBUTING.md i z szablonu pull requesta:
 
-- minimalne pokrycie wierszy 80% dla przestrzeni roboczej i 90% dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` i `nurt-ffi`, mierzone przez `cargo-llvm-cov`;
+- minimalne pokrycie wierszy 80% dla przestrzeni roboczej i 90% dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` i `nurt-ffi`, mierzone przez `cargo-llvm-cov`;
 - żadnych `unwrap`, `expect` ani `panic!` w kodzie produkcyjnym; kod `unsafe` tylko w modułach wywołujących interfejsy systemu operacyjnego, każdy blok z komentarzem `// SAFETY:`; każdy publiczny element udokumentowany;
 - każdy plik źródłowy w formacie z komentarzami zaczyna się od nagłówka producenta i nie zawiera identyfikatora licencji w pliku;
 - nowe zależności są deklarowane w `[workspace.dependencies]`, mają dozwoloną licencję i są uzasadnione w pull requeście;

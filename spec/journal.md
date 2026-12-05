@@ -78,10 +78,8 @@ as it exists and moves the entries of the directory used before into it, one
 rename per entry and only while no transaction of that directory is open. The
 registry of the account (`volumes.json`) records the earlier directory, so
 that the directory a manifest or an index row names is translated to the
-current one. Journal directories of earlier releases (`.nurt-journal`,
-`.nurt-journal.noindex` on macOS) are emptied into the trash the same way, and
-the files `seq` and `ops.jsonl` move from the state directory into the command
-log. The key `journal.dir_name` (default `.nurt`) names the directory that
+current one. The files `seq` and `ops.jsonl` move into the command log directory the
+same way. The key `journal.dir_name` (default `.nurt`) names the directory that
 holds `nurt.log` and `nurt.trash` without the system directories; Windows
 always uses it.
 
@@ -652,7 +650,7 @@ unless configured otherwise; a configured decision applies to every request.
 
 ## 13. Coverage table
 
-`tables/journal-coverage.toml` (format `nurt-journal-coverage/1`) is the source
+`tables/journal-coverage.toml` (format `nurt-coverage/1`) is the source
 of the coverage table. It has one row per command, or per command and action,
 of the categories change and run, and of journal commands with an effect.
 

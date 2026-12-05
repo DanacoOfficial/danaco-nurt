@@ -64,7 +64,7 @@ Some paths are never removed, moved or overwritten as a whole, whatever the appr
 | `root` | The root of a file system: `/`, and the root of every drive on Windows. |
 | `home` | The home directory of the account and every parent of it; the home directory of any account (`/root`, `/home/NAME`, `/Users/NAME`, `C:\Users\NAME`). |
 | `system_path` | A system directory and, for the directories that only hold other directories, its direct children. Unix: `/bin /boot /dev /etc /lib /lib32 /lib64 /libx32 /opt /proc /run /sbin /srv /sys /usr /var /home /mnt /media /snap`. macOS adds `/System /Library /Applications /Users /private /Volumes`. Windows: `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, `C:\Users`. |
-| `journal` | The state directory of the product and every parent of it, what lies in it, and a directory named `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash`, `.nurt-journal` (earlier releases) or `.nurt-rescue`. |
+| `journal` | The state directory of the product and every parent of it, what lies in it, and a directory named `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash` or `.nurt-rescue`. |
 | `mount_point` | The root of a mount. |
 
 The protection covers the directory itself, not the files in it: a file such as `/etc/hosts` follows the ordinary rules of the approval above. `erase`, which cannot be undone, also refuses everything that lies in a system directory.

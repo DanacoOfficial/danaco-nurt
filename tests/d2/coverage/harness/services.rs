@@ -4,7 +4,7 @@
 //
 // Module:           tests/d2/coverage/harness/services.rs
 // Responsibility:   Services of the journal under test and their assembly.
-// Dependencies:     nurt_contracts, nurt_fs, nurt_journal, nurt_space, serde_json
+// Dependencies:     nurt_contracts, nurt_fs, nurt_trash, nurt_space, serde_json
 // Author:           Danaco Official
 // Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -35,13 +35,13 @@ use nurt_contracts::journal::{
 };
 use nurt_fs::audit::{AuditFs, StateOracle, WriteClass};
 use nurt_fs::failpoint::NoFailpoints;
-use nurt_journal::layout::JournalLayout;
-use nurt_journal::manifest::read_state;
-use nurt_journal::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
-use nurt_journal::volumes::location::TRASH_NAME;
-use nurt_journal::volumes::{JournalDirectories, Registry, evaluate_eligibility};
-use nurt_journal::{ConfiguredLimits, Journal, JournalBuilder};
 use nurt_space::admission::{ServiceLink, SpaceAdmission};
+use nurt_trash::layout::JournalLayout;
+use nurt_trash::manifest::read_state;
+use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
+use nurt_trash::volumes::location::TRASH_NAME;
+use nurt_trash::volumes::{JournalDirectories, Registry, evaluate_eligibility};
+use nurt_trash::{ConfiguredLimits, Journal, JournalBuilder};
 use serde_json::{Map, Value};
 
 use super::fixture::FixtureOptions;

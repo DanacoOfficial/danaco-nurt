@@ -38,6 +38,7 @@ Każdy moduł udostępnia elementy re-eksportowane przez jego plik `lib.rs`, a j
 | `nurt-types` | Wartości, rekordy, jednostki i zakresy języka. |
 | `nurt-catalog` | Katalog poleceń: rejestr, sygnatury i ładowanie katalogu. |
 | `nurt-fs` | Warstwa systemu plików niezależna od platformy. |
+| `nurt-log` | Dziennik poleceń: plik sekwencji, indeks operacji i błędy plików dziennika. |
 | `nurt-syntax` | Analizator leksykalny, parsery, drukarka kanoniczna i kodeki JSON/CBOR programów. |
 | `nurt-testkit` | Wsparcie testów: wirtualny system plików, atrapy i uruchamiacz plików wzorcowych. |
 | `nurt-interp-host` | Wybór interpretera zgodności (sh, bash, cmd, pwsh, node, npm, npx) według nazwy programu i zmiennej `NURT_PERSONALITY` oraz wspólny rekord uruchomienia. |
@@ -46,7 +47,7 @@ Każdy moduł udostępnia elementy re-eksportowane przez jego plik `lib.rs`, a j
 
 | Moduł | Do czego służy |
 |---|---|
-| `nurt-journal` | Dziennik operacji: zapis, odtwarzanie, cofanie, ponawianie i retencja. |
+| `nurt-trash` | Kosz dziennika: zapis, odtwarzanie, cofanie, ponawianie i retencja. |
 | `nurt-space` | Pomiar wolnego miejsca, dopuszczanie i odzyskiwanie miejsca dla dziennika. |
 | `nurt-crashfs` | Zestaw do wstrzykiwania awarii i błędów w testach dziennika. |
 | `nurt-report` | Model raportu zmian i jego renderery. |

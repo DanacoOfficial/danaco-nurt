@@ -28,8 +28,8 @@ or a lower layer, and the graph is acyclic.
 |---|---|---|
 | contract | `nurt-contracts` | types, traits and schemas shared by every crate; depends on no workspace crate |
 | foundation | `nurt-types`, `nurt-catalog` | values of the language and the command registry |
-| base | `nurt-fs`, `nurt-syntax`, `nurt-testkit`, `nurt-interp-host` | file system layer, syntax, test support, selection of the compatibility interpreter |
-| library | `nurt-journal`, `nurt-space`, `nurt-report`, `nurt-plan`, `nurt-correct`, `nurt-text`, `nurt-doc`, `nurt-code`, `nurt-proc`, `nurt-shcompat`, `nurt-git-transport`, `nurt-syslog`, `nurt-pdf-extract`, `nurt-crashfs`, `jaq-json` | reusable services |
+| base | `nurt-fs`, `nurt-log`, `nurt-syntax`, `nurt-testkit`, `nurt-interp-host` | file system layer, syntax, test support, selection of the compatibility interpreter |
+| library | `nurt-trash`, `nurt-space`, `nurt-report`, `nurt-plan`, `nurt-correct`, `nurt-text`, `nurt-doc`, `nurt-code`, `nurt-proc`, `nurt-shcompat`, `nurt-git-transport`, `nurt-syslog`, `nurt-pdf-extract`, `nurt-crashfs`, `jaq-json` | reusable services |
 | component | `nurt-bind`, `nurt-help`, `nurt-langserver`, `nurt-migrate`, `nurt-exec`, `nurt-ext`, `nurt-archive`, `nurt-notebook`, `nurt-files`, `nurt-lspclient`, `nurt-verify`, `nurt-git`, `nurt-git-ops`, `nurt-sys`, `nurt-net`, `nurt-sched`, `nurt-programs`, `nurt-tooldef` | commands, binding, execution, extension points |
 | host | `nurt-core`, `nurt-service` | composition of all components: the engine facade and the background service |
 | interface | `nurt-ffi`, `nurt-cli`, `nurt-mcp`, `nurt-node`, `nurt` | entry points: C interface, command line, Model Context Protocol server, Node.js addon, published facade |
@@ -68,7 +68,8 @@ shared crates:
 | `nurt-types` | values and records |
 | `nurt-catalog` | the command registry used by binding, help and the language server |
 | `nurt-fs` | the file system layer of every platform |
-| `nurt-journal` | the journal of changes |
+| `nurt-log` | the command log and the errors of the journal files |
+| `nurt-trash` | the journal of changes |
 | `nurt-testkit` | test support; may also be a development dependency of any crate of the base layer or above |
 | `nurt-interp-host` | the selection of the compatibility interpreter and the invocation record that every interpreter crate receives |
 

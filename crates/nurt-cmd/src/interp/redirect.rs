@@ -20,7 +20,7 @@
 //! name counts in every directory and with any extension (`nul.txt`).
 //!
 //! Opening a file here is creating or extending a file and is not an
-//! operation of the journal of `nurt-journal`; the journal covers the file
+//! operation of the journal of `nurt-trash`; the journal covers the file
 //! commands of the interpreter.
 
 use std::fs::{File, OpenOptions};

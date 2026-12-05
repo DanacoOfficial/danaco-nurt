@@ -38,6 +38,7 @@ Each crate exposes what its `lib.rs` re-exports, and its internal modules are pr
 | `nurt-types` | Values, records, units and ranges of the language. |
 | `nurt-catalog` | Command catalog: registry, signatures and catalog loading. |
 | `nurt-fs` | Platform-independent file system layer. |
+| `nurt-log` | Command log: sequence file, index of the operations and errors of the journal files. |
 | `nurt-syntax` | Lexer, parsers, canonical printer and JSON/CBOR codecs of programs. |
 | `nurt-testkit` | Test support: virtual file system, test doubles and golden file runner. |
 | `nurt-interp-host` | Selection of the compatibility interpreter (sh, bash, cmd, pwsh, node, npm, npx) by the program name and the variable `NURT_PERSONALITY`, and the invocation record they share. |
@@ -46,7 +47,7 @@ Each crate exposes what its `lib.rs` re-exports, and its internal modules are pr
 
 | Crate | What it does |
 |---|---|
-| `nurt-journal` | Operation journal: recording, recovery, undo, redo and retention. |
+| `nurt-trash` | Trash of the journal: recording, recovery, undo, redo and retention. |
 | `nurt-space` | Free space measurement, admission and reclamation for the journal. |
 | `nurt-crashfs` | Crash and fault injection harness of the journal. |
 | `nurt-report` | Change report model and renderers. |

@@ -114,10 +114,10 @@ fn links() -> io::Result<Vec<(String, Link)>> {
     let head = unsafe { list.assume_init() };
     let mut order: Vec<(String, Link)> = Vec::new();
     let mut cursor = head;
-    while !cursor.is_null() {
-        // SAFETY: `cursor` is a non-null element of the list returned by
-        // `getifaddrs`, which stays valid until `freeifaddrs`.
-        let entry = unsafe { &*cursor };
+    // SAFETY: `cursor` is null or an element of the list returned by
+    // `getifaddrs`, which stays valid until `freeifaddrs`; `as_ref` yields
+    // `None` for the null end of the list.
+    while let Some(entry) = unsafe { cursor.as_ref() } {
         record_entry(entry, &mut order);
         cursor = entry.ifa_next;
     }

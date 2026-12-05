@@ -731,10 +731,10 @@ pub(crate) fn edit_error(error: &EditError, path: &AbsPath) -> Error {
     }
 }
 
-/// Adds the ready fixes of a replacement whose number of matches is outside
-/// its `expect`: the same replacement with `expect` set to the number found,
-/// and one that replaces only the first match. Only the failing change is
-/// written; the other changes of the call stay as they are.
+/// Adds the ready fix of a replacement whose number of matches is outside
+/// its `expect`: the same replacement that replaces only the first match.
+/// Only the failing change is written; the other changes of the call stay as
+/// they are.
 fn with_count_fixes(
     error: Error,
     source: &EditError,

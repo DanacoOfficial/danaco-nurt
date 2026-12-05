@@ -278,6 +278,7 @@ impl Supervised {
             attachment,
             sink: Arc::clone(&self.sink),
             input,
+            leader: self.tree.pid(),
             stopped: Box::new(move || probe.has_stopped()),
             exited: Box::new(move || exit_state.lock().exited),
         };

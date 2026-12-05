@@ -559,7 +559,7 @@ Obsługiwane strony kodowe obejmują 437, 850, 852, 1250, 1252 i 65001.
 ## 10. Dziennik i cofanie {#10-journal-and-undo}
 
 Każde polecenie zmieniające pliki lub katalogi przechodzi przez warstwę plików
-Nurt (`nurt-fs`) i dziennik (`nurt-journal`), więc zmianę można cofnąć poleceniem
+Nurt (`nurt-fs`) i dziennik (`nurt-trash`), więc zmianę można cofnąć poleceniem
 `nurt undo` po zakończeniu procesu. Są to polecenia `del`, `erase`, `copy`, `move`,
 `ren`, `rename`, `md`, `mkdir`, `rd`, `rmdir` i `mklink` oraz przekierowania `>` i
 `>>`, które tworzą, obcinają lub rozszerzają plik.

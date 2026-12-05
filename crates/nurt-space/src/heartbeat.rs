@@ -4,7 +4,7 @@
 //
 // Module:           nurt-space::heartbeat
 // Responsibility:   Heartbeat of the space service (`service.hb`) and liveness of the service as seen by callers.
-// Dependencies:     nurt_contracts, nurt_fs, nurt_journal, serde
+// Dependencies:     nurt_contracts, nurt_fs, nurt_trash, serde
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -34,7 +34,7 @@ use nurt_contracts::fs::{
     AbsPath, Fs, FsError, FsErrorKind, FsResult, FsWrite, RenameMode, VolumeId,
 };
 use nurt_contracts::journal::{ServiceLiveness, VolumeState};
-use nurt_journal::layout::HEARTBEAT_FILE;
+use nurt_trash::layout::HEARTBEAT_FILE;
 use serde::{Deserialize, Serialize};
 
 use crate::reclaim::maintenance_scope;
@@ -275,7 +275,7 @@ mod tests {
         AbsPath::for_test(path)
     }
 
-    /// File system with the journal directory `/data/.nurt-journal` and a
+    /// File system with the journal directory `/data/nurt.trash` and a
     /// virtual clock shared with it.
     fn setup() -> (MemFs, Arc<VirtualClock>, AbsPath) {
         let clock = Arc::new(VirtualClock::default());
@@ -284,7 +284,7 @@ mod tests {
             .volume(VolumeSpec::posix(abs("/data")))
             .build()
             .unwrap();
-        let dir = abs("/data/.nurt-journal");
+        let dir = abs("/data/nurt.trash");
         fs.seed_dir(&dir).unwrap();
         (fs, clock, dir)
     }
