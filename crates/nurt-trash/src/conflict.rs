@@ -1285,7 +1285,7 @@ mod tests {
         assert_eq!(two.details["conflicts"].as_array().map(Vec::len), Some(2));
 
         let unknown = noop_error(OpId(5), None);
-        assert!(unknown.message.contains("is not in the journal"));
+        assert!(unknown.message.contains("is not in the trash"));
         assert!(!unknown.details.contains_key("state"));
         let partial = noop_error(OpId(5), Some(EntryState::Partial));
         assert!(partial.message.contains("nothing left to restore"));

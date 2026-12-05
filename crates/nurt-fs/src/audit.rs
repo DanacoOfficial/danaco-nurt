@@ -134,7 +134,7 @@ fn classify_user_write(purpose: ScopePurpose, state: Option<EntryState>) -> Opti
 #[allow(clippy::panic, reason = "the audit fails the offending test by design")]
 fn reject(method: &str, targets: &str, scope: &TxScope, state: Option<EntryState>) -> ! {
     panic!(
-        "mutation outside a journal transaction: {method} on {targets} \
+        "mutation outside a trash transaction: {method} on {targets} \
          (operation {}, purpose {:?}, entry state {state:?})",
         scope.op().0,
         scope.purpose()

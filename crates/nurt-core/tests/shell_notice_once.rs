@@ -77,9 +77,10 @@ fn a_program_with_several_shell_runs_has_one_note_of_one_short_line() {
     let temp = tempfile::tempdir().unwrap();
     let engine = engine(temp.path());
     let long = "for f in a b c d e f g h; do echo $f | tr a-z A-Z | sort | uniq; done";
-    let program = format!("run [\"bash\", \"-c\", \"{long}\"]\n{SHELL}");
-    let notes = shell_notes(&run(&engine, &program, "s-long"));
-    assert_eq!(notes.len(), 1, "{notes:?}");
+    let program = format!("steps {{\n    run [\"bash\", \"-c\", \"{long}\"]\n    {SHELL}\n}}");
+    let response = run(&engine, &program, "s-long");
+    let notes = shell_notes(&response);
+    assert_eq!(notes.len(), 1, "{notes:?} {:?}", response.report.error);
     assert!(notes[0].chars().count() <= 120, "{}", notes[0]);
     assert!(!notes[0].contains('\n'), "{}", notes[0]);
 }
