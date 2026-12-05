@@ -59,6 +59,13 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The short signatures of `help`, of the core description and of the group
+  descriptions show the required parameters, the groups of mutually exclusive
+  parameters (`paths`, `all` and `staged` of `git.commit` are one group of the
+  catalog) and the key parameters of `run` (`background`, `show`, `tail`,
+  `watch`) before the other named parameters, never cut a group, and end with
+  `…` when they leave parameters out. A test keeps the short signatures in step
+  with the parameter schema of every command.
 - `info` of a path that does not exist gives an `entry` with `exists: false`
   and only the path and name fields: it no longer carries `type: file`, `size`
   zero, the Unix epoch as `modified`, or a `stem` and an `extension` taken from

@@ -475,6 +475,17 @@ impl<'a> CoreModel<'a> {
     }
 }
 
+/// Note below the commands of a group whose signatures leave parameters out.
+const MORE_NOTE: (&str, &str) = (
+    "… at the end of a signature = more parameters: help \"command\"",
+    "… na końcu sygnatury = więcej parametrów: help \"polecenie\"",
+);
+
+/// Whether a signature ends with the marker of left out parameters.
+fn shows_more_mark(signature: &str) -> bool {
+    signature.ends_with(&format!(" {}", signature::MORE_MARK))
+}
+
 /// Section of the command list: 0 sources, 1 stages, 2 changes.
 fn command_section(command: &StageSpec) -> usize {
     match command.category {
@@ -488,7 +499,7 @@ fn command_section(command: &StageSpec) -> usize {
 /// Line of a command: its signature with `named` named parameters and, when
 /// `with_summary` is set, the one-sentence description `summary`.
 fn command_line(command: &StageSpec, summary: &str, named: usize, with_summary: bool) -> String {
-    let signature = signature::compact(command, named);
+    let signature = signature::short(command, named);
     if with_summary {
         format!("{signature} — {summary}")
     } else {
@@ -812,6 +823,7 @@ fn render_group(
             .to_owned(),
         );
     }
+    let first_command = lines.len();
     for (index, command) in commands.iter().enumerate() {
         lines.push(command_line(
             command,
@@ -819,6 +831,12 @@ fn render_group(
             params[index],
             summaries[index],
         ));
+    }
+    if lines[first_command..]
+        .iter()
+        .any(|line| line.split(" — ").next().is_some_and(shows_more_mark))
+    {
+        lines.push(pick(MORE_NOTE, language).to_owned());
     }
     if !shown_examples.is_empty() {
         lines.push(pick(("Examples:", "Przykłady:"), language).to_owned());

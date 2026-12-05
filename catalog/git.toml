@@ -814,18 +814,21 @@ summary = "Commit message."
 [[command.param]]
 name = "paths"
 type = "list<path>"
+exclusive_group = "selection"
 summary = "Files to stage before committing."
 
 [[command.param]]
 name = "all"
 type = "bool"
 default = "false"
+exclusive_group = "selection"
 summary = "Stage all changes to tracked files before committing."
 
 [[command.param]]
 name = "staged"
 type = "bool"
 default = "false"
+exclusive_group = "selection"
 summary = "Commit exactly the content of the index."
 
 [[command.param]]
