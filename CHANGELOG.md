@@ -126,6 +126,14 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `firewall.allow`, `firewall.deny`, `firewall.remove` and `firewall.rules`
+  report a refusal of the program for want of rights as `E_PRIVILEGE` with the
+  fix `privilege: elevated` also when the program words it in the language of
+  the account (`ufw`: `Skrypt wymaga uprawnień administracyjnych`). A call with
+  `preview: true` that cannot read the rules no longer fails: it returns the
+  plan with the state before marked `unverified`, and starts no program that
+  changes the firewall.
+
 - `analyze.check` finds the project from the paths it is given: without `base`
   it uses the nearest ancestor of the first path that holds `pyproject.toml`,
   `Cargo.toml`, `package.json` or `.git`, no longer the working directory of
