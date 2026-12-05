@@ -152,7 +152,7 @@ pub fn time_recovery_among_empty_entries(empty_entries: u64) -> Duration {
             .build()
             .expect("the volume is valid"),
     );
-    let journal = JournalLayout::new(abs("/a/.nurt"));
+    let journal = JournalLayout::new(abs("/a/nurt.trash"));
     for dir in journal.structure().expect("the layout has a structure") {
         fs.seed_dir(&dir).expect("the directory is seeded");
     }

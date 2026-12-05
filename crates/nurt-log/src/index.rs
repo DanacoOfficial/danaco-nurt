@@ -218,6 +218,124 @@ pub fn parse_rows(bytes: &[u8]) -> Result<Vec<IndexRow>, ReadError> {
         .collect()
 }
 
+#[cfg(test)]
+mod tests {
+    use nurt_contracts::env::WallTime;
+    use nurt_contracts::fs::{AbsPath, ContentHash, VolumeId};
+    use nurt_contracts::journal::{OpId, OpKind, SessionId};
+
+    use super::{IndexPart, IndexRow, parse_rows};
+    use crate::error::{FormatError, ReadError};
+
+    fn part(seed: u8) -> IndexPart {
+        IndexPart {
+            vol: VolumeId {
+                dev: 2049,
+                uuid: Some("uuid-1".to_owned()),
+                subvolume: 0,
+            },
+            dir: AbsPath::for_test("/vol/nurt.trash"),
+            manifest_sha256: ContentHash([seed; 32]),
+        }
+    }
+
+    fn row(op: u64, parts: Vec<IndexPart>) -> IndexRow {
+        IndexRow {
+            op: OpId(op),
+            time: WallTime(1_763_720_047_412_000_000),
+            kind: OpKind::command("write"),
+            session: Some(SessionId("session-1".to_owned())),
+            bulk: false,
+            counts_as_step: true,
+            parts,
+        }
+    }
+
+    #[test]
+    fn an_encoded_row_is_one_line_that_parses_back() {
+        let original = row(1, vec![part(7)]);
+        let line = original.encode().unwrap();
+        assert_eq!(line.last(), Some(&b'\n'));
+        assert_eq!(line.iter().filter(|&&byte| byte == b'\n').count(), 1);
+        assert_eq!(parse_rows(&line).unwrap(), vec![original]);
+    }
+
+    #[test]
+    fn rows_are_read_in_append_order() {
+        let rows = vec![
+            row(1, vec![part(1)]),
+            row(2, Vec::new()),
+            row(3, vec![part(3)]),
+        ];
+        let mut bytes = Vec::new();
+        for row in &rows {
+            bytes.extend(row.encode().unwrap());
+        }
+        assert_eq!(parse_rows(&bytes).unwrap(), rows);
+    }
+
+    #[test]
+    fn a_torn_last_line_is_ignored() {
+        let first = row(1, vec![part(1)]);
+        let mut bytes = first.encode().unwrap();
+        let second = row(2, vec![part(2)]).encode().unwrap();
+        bytes.extend(&second[..second.len() / 2]);
+        assert_eq!(parse_rows(&bytes).unwrap(), vec![first]);
+    }
+
+    #[test]
+    fn a_single_row_without_its_line_end_yields_no_rows() {
+        let line = row(1, vec![part(1)]).encode().unwrap();
+        assert!(parse_rows(&line[..line.len() - 1]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_empty_index_yields_no_rows() {
+        assert!(parse_rows(b"").unwrap().is_empty());
+    }
+
+    #[test]
+    fn blank_lines_are_skipped() {
+        let original = row(1, vec![part(1)]);
+        let mut bytes = b"\n\n".to_vec();
+        bytes.extend(original.encode().unwrap());
+        bytes.extend(b"\n");
+        assert_eq!(parse_rows(&bytes).unwrap(), vec![original]);
+    }
+
+    #[test]
+    fn a_malformed_complete_line_is_a_decoding_error() {
+        let mut bytes = row(1, vec![part(1)]).encode().unwrap();
+        bytes.extend(b"{not json}\n");
+        let error = parse_rows(&bytes).unwrap_err();
+        assert!(
+            matches!(error, ReadError::Format(FormatError::Decoding(_))),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn the_session_and_the_bulk_flag_default_when_a_line_omits_them() {
+        let mut value = serde_json::to_value(row(4, vec![part(4)])).unwrap();
+        let object = value.as_object_mut().unwrap();
+        object.remove("session");
+        object.remove("bulk");
+        let mut bytes = serde_json::to_vec(&value).unwrap();
+        bytes.push(b'\n');
+        let rows = parse_rows(&bytes).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].session, None);
+        assert!(!rows[0].bulk);
+    }
+
+    #[test]
+    fn the_digest_of_a_row_is_the_digest_of_its_first_part() {
+        let with_parts = row(1, vec![part(5), part(6)]);
+        assert_eq!(with_parts.digest(), Some(ContentHash([5; 32])));
+        assert_eq!(row(2, Vec::new()).digest(), None);
+    }
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

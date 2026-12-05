@@ -13,7 +13,7 @@
 //! that could not be kept.
 //!
 //! The journal of a volume is made unusable by failing the creation of its
-//! markers (`create_new` below `<volume>/.nurt`), which is what a
+//! markers (`create_new` below `<volume>/nurt.trash`), which is what a
 //! full or failing volume does to the first write of an entry. The places of
 //! the cascade are refused by failing `create_dir` below their
 //! `.nurt-rescue` directories. Every scenario checks that the operation was
@@ -105,7 +105,7 @@ fn undo_op(ctx: &JournalCtx, op: nurt_contracts::journal::OpId) {
 fn break_journal(fixture: &Fixture, volume: &str) {
     fixture.fs.fail_always(
         "create_new",
-        &format!("{volume}/.nurt"),
+        &format!("{volume}/nurt.trash"),
         FsErrorKind::NoSpace,
     );
 }

@@ -1184,7 +1184,7 @@ pub(crate) mod tests {
                     uuid: Some("uuid-1".to_owned()),
                     subvolume: 0,
                 },
-                dir: abs("/home/user/.nurt"),
+                dir: abs("/home/user/.nurt/nurt.trash"),
             }],
             bytes_held: 1127,
             irreversible: Vec::new(),
@@ -1226,7 +1226,7 @@ pub(crate) mod tests {
         let expected = if cfg!(windows) {
             "sha256:a78c7d9cecfaee7036e880eda5d7a3c3b46ad54fb578751f3bf383ffcc94d30e"
         } else {
-            "sha256:ed4645d1180df8cd7e98424d56da0ebe5533bd629bc7342d0bd7f9ba4d5396f8"
+            "sha256:bc20d9dde8f97c909a591f3800d594d8be09fb4278ae9278d79e89cac69756f8"
         };
         assert_eq!(digest.to_string(), expected);
     }

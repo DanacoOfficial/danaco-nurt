@@ -2493,7 +2493,7 @@ mod pass_tests {
         }
     }
 
-    /// Two volumes `/a` and `/b`, each with a journal in `.nurt`;
+    /// Two volumes `/a` and `/b`, each with a journal in `nurt.trash`;
     /// the account state lives in `/a/state`.
     struct World {
         fs: Arc<MemFs>,
@@ -2512,7 +2512,7 @@ mod pass_tests {
             let mut locations = HashMap::new();
             let mut journals = Vec::new();
             for mount in VOLUMES {
-                let journal = JournalLayout::new(abs(&format!("{mount}/.nurt")));
+                let journal = JournalLayout::new(abs(&format!("{mount}/nurt.trash")));
                 for dir in journal.structure().unwrap() {
                     fs.seed_dir(&dir).unwrap();
                 }

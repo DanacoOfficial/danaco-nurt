@@ -181,10 +181,11 @@ fn exists(fs: &dyn FsWrite, path: &AbsPath) -> FsResult<bool> {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::env::Os;
-    use nurt_contracts::fs::{SpaceInfo, VolumeKind};
+    use nurt_contracts::fs::{AbsPath, SpaceInfo, VolumeKind};
 
     use super::move_entries;
-    use crate::volumes::anchor::ensure_journal_dir;
+    use crate::volumes::anchor::{ensure_journal_dir, select_nested};
+    use crate::volumes::location::{FALLBACK_NAME, TRASH_NAME};
     use crate::volumes::testfs::{TestFs, abs, volume_info};
 
     const SPACE: SpaceInfo = SpaceInfo {
@@ -195,55 +196,47 @@ mod tests {
         purgeable_system: None,
     };
 
-    fn journals() -> TestFs {
+    /// Volume `/data` with the trash `.nurt/nurt.trash` chosen as the journal
+    /// chooses it and the prepared system trash `/data/.nurt.trash/1000`; the
+    /// result holds the file system, the old trash and the system trash.
+    fn trashes() -> (TestFs, AbsPath, AbsPath) {
         let fs = TestFs::new();
         let volume = volume_info(1, "/data", "ext4", VolumeKind::Fixed);
         fs.add_volume("/data", volume.clone(), SPACE);
-        fs.mkdir_p("/data/work/.nurt");
-        ensure_journal_dir(&fs, &abs("/data/work"), ".nurt", Os::Linux, &volume).unwrap();
-        ensure_journal_dir(
-            &fs,
-            &abs("/data/work/.nurt"),
-            "nurt.trash",
-            Os::Linux,
-            &volume,
-        )
-        .unwrap();
-        fs
+        let old = select_nested(&fs, &volume, &[], FALLBACK_NAME, TRASH_NAME, Os::Linux)
+            .unwrap()
+            .unwrap();
+        fs.mkdir_p("/data/.nurt.trash");
+        let system =
+            ensure_journal_dir(&fs, &abs("/data/.nurt.trash"), "1000", Os::Linux, &volume).unwrap();
+        (fs, old, system)
     }
 
     #[test]
     fn entries_tombstones_and_pins_move_and_the_old_directory_goes() {
-        let fs = journals();
-        fs.mkdir_p("/data/work/.nurt/ops/000000000007/blobs");
-        fs.write_file("/data/work/.nurt/ops/000000000007/op.json", b"{}");
-        fs.write_file("/data/work/.nurt/tomb/000000000003.json", b"{}");
-        fs.write_file("/data/work/.nurt/pins.json", b"[]");
-        let moved = move_entries(
-            &fs,
-            &abs("/data/work/.nurt"),
-            &abs("/data/work/.nurt/nurt.trash"),
-        )
-        .unwrap();
+        let (fs, old, system) = trashes();
+        assert_eq!(old, abs("/data/.nurt/nurt.trash"));
+        assert_eq!(system, abs("/data/.nurt.trash/1000"));
+        fs.mkdir_p(&format!("{old}/ops/000000000007/blobs"));
+        fs.write_file(&format!("{old}/ops/000000000007/op.json"), b"{}");
+        fs.write_file(&format!("{old}/tomb/000000000003.json"), b"{}");
+        fs.write_file(&format!("{old}/pins.json"), b"[]");
+        let moved = move_entries(&fs, &old, &system).unwrap();
         assert!(moved);
-        assert!(fs.exists("/data/work/.nurt/nurt.trash/ops/000000000007/op.json"));
-        assert!(fs.exists("/data/work/.nurt/nurt.trash/tomb/000000000003.json"));
-        assert!(fs.exists("/data/work/.nurt/nurt.trash/pins.json"));
-        assert!(!fs.exists("/data/work/.nurt"));
+        assert!(fs.exists(&format!("{system}/ops/000000000007/op.json")));
+        assert!(fs.exists(&format!("{system}/tomb/000000000003.json")));
+        assert!(fs.exists(&format!("{system}/pins.json")));
+        assert!(!fs.exists(&old.to_string()));
+        assert!(fs.exists("/data/.nurt"));
     }
 
     #[test]
     fn an_open_transaction_keeps_the_old_directory_in_use() {
-        let fs = journals();
-        fs.write_file("/data/work/.nurt/pending/000000000009", b"");
-        fs.mkdir_p("/data/work/.nurt/ops/000000000009");
-        let moved = move_entries(
-            &fs,
-            &abs("/data/work/.nurt"),
-            &abs("/data/work/.nurt/nurt.trash"),
-        )
-        .unwrap();
+        let (fs, old, system) = trashes();
+        fs.write_file(&format!("{old}/pending/000000000009"), b"");
+        fs.mkdir_p(&format!("{old}/ops/000000000009"));
+        let moved = move_entries(&fs, &old, &system).unwrap();
         assert!(!moved);
-        assert!(fs.exists("/data/work/.nurt/ops/000000000009"));
+        assert!(fs.exists(&format!("{old}/ops/000000000009")));
     }
 }

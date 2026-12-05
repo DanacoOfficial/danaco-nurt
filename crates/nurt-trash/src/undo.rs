@@ -4625,11 +4625,11 @@ mod tests {
             parts: vec![
                 PartRef {
                     vol: volume(1),
-                    dir: abs("/home/user/.nurt"),
+                    dir: abs("/home/user/nurt.trash"),
                 },
                 PartRef {
                     vol: volume(2),
-                    dir: abs("/media/disk/.nurt"),
+                    dir: abs("/media/disk/nurt.trash"),
                 },
             ],
             bytes_held: 0,
@@ -5074,7 +5074,7 @@ mod journal_ctx_tests {
     /// Mount point of the single test volume.
     const MOUNT: &str = "/a";
     /// Journal directory of the test volume.
-    const JOURNAL: &str = "/a/.nurt";
+    const JOURNAL: &str = "/a/nurt.trash";
 
     fn abs(text: &str) -> AbsPath {
         AbsPath::for_test(text)

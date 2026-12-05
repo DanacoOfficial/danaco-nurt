@@ -17,8 +17,8 @@
 //! and the lock of the account. Its directory is the system directory of the
 //! account when the administrator prepared it, otherwise `nurt.log` in the
 //! directory `.nurt` at the highest writable directory of the volume of the
-//! state directory, next to the trash of that volume. Earlier releases kept
-//! these files in the state directory.
+//! state directory, next to the trash of that volume. Where no such directory
+//! can be used, the files stay in the state directory.
 //!
 //! When the selected directory differs from the one recorded in the registry,
 //! the sequence and the index move there under the lock of the account: by

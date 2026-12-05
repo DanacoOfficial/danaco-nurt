@@ -497,7 +497,7 @@ mod tests {
     }
 
     fn select_for(fs: &TestFs, volume: &VolumeInfo, within: &str) -> Option<AbsPath> {
-        select(fs, volume, &[abs(within)], ".nurt", Os::Linux).unwrap()
+        select(fs, volume, &[abs(within)], "nurt.trash", Os::Linux).unwrap()
     }
 
     fn sorted_children(fs: &TestFs, dir: &str) -> Vec<String> {
@@ -514,7 +514,7 @@ mod tests {
         fs.mkdir_p("/mnt/data/a/b");
         assert_eq!(
             select_for(&fs, &volume, "/mnt/data/a/b"),
-            Some(abs("/mnt/data/.nurt"))
+            Some(abs("/mnt/data/nurt.trash"))
         );
     }
 
@@ -523,7 +523,7 @@ mod tests {
         let (fs, volume) = home();
         assert_eq!(
             select_for(&fs, &volume, "/home/user/project/src"),
-            Some(abs("/home/user/.nurt"))
+            Some(abs("/home/user/nurt.trash"))
         );
     }
 
@@ -533,10 +533,10 @@ mod tests {
         fs.deny_write("/home/user");
         fs.mkdir_p("/home/shared");
         let within = [abs("/home/user/project"), abs("/home/shared")];
-        let dir = select(&fs, &volume, &within, ".nurt", Os::Linux).unwrap();
-        assert_eq!(dir, Some(abs("/home/user/project/.nurt")));
+        let dir = select(&fs, &volume, &within, "nurt.trash", Os::Linux).unwrap();
+        assert_eq!(dir, Some(abs("/home/user/project/nurt.trash")));
         assert!(
-            select(&fs, &volume, &[], ".nurt", Os::Linux)
+            select(&fs, &volume, &[], "nurt.trash", Os::Linux)
                 .unwrap()
                 .is_none()
         );
@@ -553,7 +553,7 @@ mod tests {
         fs.mkdir_p("/srv/sub/data");
         assert_eq!(
             select_for(&fs, &inner, "/srv/sub/data"),
-            Some(abs("/srv/sub/.nurt"))
+            Some(abs("/srv/sub/nurt.trash"))
         );
     }
 
@@ -572,17 +572,17 @@ mod tests {
         fs.symlink("/home/user/link", "/elsewhere");
         assert_eq!(
             select_for(&fs, &volume, "/home/user/link/new/dir"),
-            Some(abs("/home/user/.nurt"))
+            Some(abs("/home/user/nurt.trash"))
         );
     }
 
     #[test]
     fn refuses_link_planted_under_the_journal_name() {
         let (fs, volume) = home();
-        fs.symlink("/home/user/.nurt", "/home/other/.nurt");
+        fs.symlink("/home/user/nurt.trash", "/home/other/nurt.trash");
         assert_eq!(
             select_for(&fs, &volume, "/home/user/project"),
-            Some(abs("/home/user/project/.nurt"))
+            Some(abs("/home/user/project/nurt.trash"))
         );
     }
 
@@ -592,13 +592,13 @@ mod tests {
         let within = [abs("/home/user/project")];
         let failures = [
             ("volume", "/home/user", FsErrorKind::Io),
-            ("create_dir", "/home/user/.nurt", FsErrorKind::NoSpace),
+            ("create_dir", "/home/user/nurt.trash", FsErrorKind::NoSpace),
             ("metadata", "/home/user", FsErrorKind::Io),
         ];
         for (op, path, kind) in failures {
             fs.clear_failures();
             fs.fail(op, path, kind);
-            let error = select(&fs, &volume, &within, ".nurt", Os::Linux).unwrap_err();
+            let error = select(&fs, &volume, &within, "nurt.trash", Os::Linux).unwrap_err();
             assert_eq!(error.kind, kind, "{op}");
         }
     }
@@ -606,8 +606,9 @@ mod tests {
     #[test]
     fn creates_private_hidden_directory_with_markers_and_format_files() {
         let (fs, volume) = home();
-        let dir = ensure_journal_dir(&fs, &abs("/home/user"), ".nurt", Os::Linux, &volume).unwrap();
-        let root = "/home/user/.nurt";
+        let dir =
+            ensure_journal_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume).unwrap();
+        let root = "/home/user/nurt.trash";
         assert_eq!(dir, abs(root));
         assert_eq!(fs.mode(root), Some(0o700));
         assert_eq!(fs.mode(&format!("{root}/ops")), Some(0o700));
@@ -658,38 +659,42 @@ mod tests {
     #[test]
     fn completes_existing_directory_without_rewriting_files() {
         let (fs, volume) = home();
-        fs.mkdir_p("/home/user/.nurt/ops");
-        fs.write_file("/home/user/.nurt/.gitignore", b"custom\n");
-        ensure_journal_dir(&fs, &abs("/home/user"), ".nurt", Os::Linux, &volume).unwrap();
+        fs.mkdir_p("/home/user/nurt.trash/ops");
+        fs.write_file("/home/user/nurt.trash/.gitignore", b"custom\n");
+        ensure_journal_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume).unwrap();
         assert_eq!(
-            fs.read("/home/user/.nurt/.gitignore").unwrap(),
+            fs.read("/home/user/nurt.trash/.gitignore").unwrap(),
             b"custom\n".to_vec()
         );
-        assert_eq!(sorted_children(&fs, "/home/user/.nurt"), JOURNAL_ENTRIES);
-        assert!(fs.is_hidden("/home/user/.nurt"));
+        assert_eq!(
+            sorted_children(&fs, "/home/user/nurt.trash"),
+            JOURNAL_ENTRIES
+        );
+        assert!(fs.is_hidden("/home/user/nurt.trash"));
     }
 
     #[test]
     fn rejects_journal_directory_of_another_account() {
         let (fs, volume) = home();
-        fs.mkdir_p("/home/user/.nurt");
-        fs.deny_write("/home/user/.nurt");
-        let error =
-            ensure_journal_dir(&fs, &abs("/home/user"), ".nurt", Os::Linux, &volume).unwrap_err();
+        fs.mkdir_p("/home/user/nurt.trash");
+        fs.deny_write("/home/user/nurt.trash");
+        let error = ensure_journal_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume)
+            .unwrap_err();
         assert_eq!(error.kind, FsErrorKind::PermissionDenied);
     }
 
     #[test]
     fn leaves_no_temporary_file_when_a_write_fails() {
         let (fs, volume) = home();
-        fs.mkdir_p("/home/user/.nurt");
+        fs.mkdir_p("/home/user/nurt.trash");
         for op in ["sync", "rename", "write"] {
             fs.clear_failures();
-            fs.fail(op, "/home/user/.nurt", FsErrorKind::Io);
-            let error = ensure_journal_dir(&fs, &abs("/home/user"), ".nurt", Os::Linux, &volume)
-                .unwrap_err();
+            fs.fail(op, "/home/user/nurt.trash", FsErrorKind::Io);
+            let error =
+                ensure_journal_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume)
+                    .unwrap_err();
             assert_eq!(error.kind, FsErrorKind::Io, "{op}");
-            assert!(fs.children("/home/user/.nurt").is_empty(), "{op}");
+            assert!(fs.children("/home/user/nurt.trash").is_empty(), "{op}");
         }
     }
 
@@ -702,15 +707,21 @@ mod tests {
                 let fs = Arc::clone(&fs);
                 let volume = volume.clone();
                 thread::spawn(move || {
-                    ensure_journal_dir(&*fs, &abs("/home/user"), ".nurt", Os::Linux, &volume)
+                    ensure_journal_dir(&*fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume)
                 })
             })
             .collect();
         for worker in workers {
-            assert_eq!(worker.join().unwrap().unwrap(), abs("/home/user/.nurt"));
+            assert_eq!(
+                worker.join().unwrap().unwrap(),
+                abs("/home/user/nurt.trash")
+            );
         }
-        assert_eq!(sorted_children(&fs, "/home/user/.nurt"), JOURNAL_ENTRIES);
-        assert_eq!(fs.mode("/home/user/.nurt"), Some(0o700));
+        assert_eq!(
+            sorted_children(&fs, "/home/user/nurt.trash"),
+            JOURNAL_ENTRIES
+        );
+        assert_eq!(fs.mode("/home/user/nurt.trash"), Some(0o700));
     }
 }
 

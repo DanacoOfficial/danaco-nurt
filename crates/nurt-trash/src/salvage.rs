@@ -793,7 +793,7 @@ mod tests {
         }
     }
 
-    const JOURNAL: &str = "/v/.nurt";
+    const JOURNAL: &str = "/v/nurt.trash";
 
     fn entry(op: u64) -> EntryLayout {
         JournalLayout::new(abs(JOURNAL)).entry(OpId(op)).unwrap()

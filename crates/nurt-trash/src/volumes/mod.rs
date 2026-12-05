@@ -494,47 +494,6 @@ mod tests {
     }
 
     #[test]
-    fn a_journal_of_an_earlier_release_moves_into_the_trash() {
-        let (fs, registry) = setup();
-        let config = JournalConfig::default();
-        let volume = volume_info(1, "/home", "ext4", VolumeKind::Fixed);
-        let legacy = abs("/home/user/.nurt");
-        super::anchor::ensure_journal_dir(
-            &fs,
-            &abs("/home/user"),
-            ".nurt",
-            nurt_contracts::env::Os::Linux,
-            &volume,
-        )
-        .unwrap();
-        fs.mkdir_p("/home/user/.nurt/ops/000000000005");
-        fs.write_file("/home/user/.nurt/ops/000000000005/op.json", b"{}");
-        registry
-            .store(&fs, super::record(&volume, &legacy, Vec::new()))
-            .unwrap();
-        let resolved = resolve(&fs, &config, &registry, &abs("/home/user/project/a")).unwrap();
-        let trash = abs(&format!("/home/user/{}", expected_name()));
-        assert_eq!(
-            resolved.place,
-            JournalPlace::Active {
-                dir: trash.clone(),
-                change: Some(RegistryChange::Moved {
-                    previous: legacy.clone(),
-                }),
-            }
-        );
-        assert!(fs.exists(&format!(
-            "/home/user/{}/ops/000000000005/op.json",
-            expected_name()
-        )));
-        assert!(!fs.exists("/home/user/.nurt"));
-        let record = &registry.load(&fs).unwrap()[0];
-        assert_eq!(record.journal, trash);
-        assert_eq!(record.previous, vec![legacy.clone()]);
-        assert_eq!(registry.current_dir(&fs, &legacy), trash);
-    }
-
-    #[test]
     fn reports_ineligible_volume_without_writing() {
         let (fs, registry) = setup();
         let resolved = resolve(

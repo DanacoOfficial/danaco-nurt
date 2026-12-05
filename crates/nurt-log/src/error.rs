@@ -95,6 +95,63 @@ impl From<ReadError> for Error {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use nurt_contracts::error::{Error, ErrorCode};
+    use nurt_contracts::fs::{FsError, FsErrorKind};
+
+    use super::{FormatError, ReadError};
+
+    #[test]
+    fn every_format_error_names_its_cause() {
+        assert_eq!(
+            FormatError::Decoding("bad".to_owned()).to_string(),
+            "malformed journal file: bad"
+        );
+        assert_eq!(
+            FormatError::Encoding("bad".to_owned()).to_string(),
+            "journal file cannot be encoded: bad"
+        );
+        assert_eq!(
+            FormatError::Version(9).to_string(),
+            "unsupported manifest version 9"
+        );
+        assert_eq!(
+            FormatError::State("odd\n".to_owned()).to_string(),
+            "unknown entry state `odd`"
+        );
+        assert_eq!(
+            FormatError::Checksum.to_string(),
+            "checksum of the item state file does not match"
+        );
+        assert_eq!(
+            FormatError::Unreadable("/v/f".to_owned()).to_string(),
+            "journal file /v/f cannot be read: permission denied"
+        );
+    }
+
+    #[test]
+    fn a_read_error_displays_the_error_it_wraps() {
+        let format = FormatError::Checksum;
+        assert_eq!(
+            ReadError::from(format.clone()).to_string(),
+            format.to_string()
+        );
+        let fs = FsError::new(FsErrorKind::NotFound, "read", None);
+        assert_eq!(ReadError::from(fs.clone()).to_string(), fs.to_string());
+    }
+
+    #[test]
+    fn malformed_content_is_a_corrupt_journal_and_a_file_system_error_keeps_its_code() {
+        let corrupt = Error::from(ReadError::Format(FormatError::Checksum));
+        assert_eq!(corrupt.code(), ErrorCode::JournalCorrupt);
+        let fs = FsError::new(FsErrorKind::NotFound, "read", None);
+        let kept = Error::from(ReadError::Fs(fs.clone()));
+        assert_eq!(kept.code(), Error::from(fs).code());
+        assert_ne!(kept.code(), ErrorCode::JournalCorrupt);
+    }
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

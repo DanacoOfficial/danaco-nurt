@@ -66,9 +66,8 @@ pub struct VolumeRecord {
 struct RegistryFile {
     version: u32,
     volumes: Vec<VolumeRecord>,
-    /// Directory of the command log (`nurt.log`) of the account; absent in a
-    /// registry of an earlier release, whose command log is the state
-    /// directory.
+    /// Directory of the command log (`nurt.log`) of the account; absent while
+    /// the command log is kept in the state directory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     log: Option<AbsPath>,
 }
@@ -96,9 +95,8 @@ pub enum RegistryChange {
         /// Mount point recorded earlier.
         previous: AbsPath,
     },
-    /// The entries of the recorded journal directory were moved into a new
-    /// one: the system trash of the account, or the trash of a journal of an
-    /// earlier release.
+    /// The entries of the recorded journal directory were moved into the
+    /// system trash of the account.
     Moved {
         /// Journal directory recorded earlier.
         previous: AbsPath,
@@ -442,7 +440,7 @@ mod tests {
             SPACE,
         );
         fs.mkdir_p("/home/user");
-        fs.mkdir_p("/mnt/data/.nurt");
+        fs.mkdir_p("/mnt/data/nurt.trash");
         let registry = Registry::new(abs("/home/user/.local/state/nurt"));
         (fs, registry)
     }
@@ -452,17 +450,17 @@ mod tests {
         let (fs, registry) = setup();
         assert!(registry.load(&fs).unwrap().is_empty());
         registry
-            .store(&fs, record(2, "/mnt/data", "/mnt/data/.nurt"))
+            .store(&fs, record(2, "/mnt/data", "/mnt/data/nurt.trash"))
             .unwrap();
         registry
-            .store(&fs, record(1, "/home", "/home/user/.nurt"))
+            .store(&fs, record(1, "/home", "/home/user/nurt.trash"))
             .unwrap();
         let records = registry.load(&fs).unwrap();
         assert_eq!(
             records,
             [
-                record(1, "/home", "/home/user/.nurt"),
-                record(2, "/mnt/data", "/mnt/data/.nurt"),
+                record(1, "/home", "/home/user/nurt.trash"),
+                record(2, "/mnt/data", "/mnt/data/nurt.trash"),
             ]
         );
         assert_eq!(fs.mode("/home/user/.local/state"), Some(0o700));
@@ -496,12 +494,12 @@ mod tests {
     fn keeps_previous_registry_when_writing_fails() {
         let (fs, registry) = setup();
         registry
-            .store(&fs, record(2, "/mnt/data", "/mnt/data/.nurt"))
+            .store(&fs, record(2, "/mnt/data", "/mnt/data/nurt.trash"))
             .unwrap();
         let before = fs.read("/home/user/.local/state/nurt/volumes.json");
         fs.fail("rename", "/home/user/.local/state/nurt", FsErrorKind::Io);
         let error = registry
-            .store(&fs, record(1, "/home", "/home/user/.nurt"))
+            .store(&fs, record(1, "/home", "/home/user/nurt.trash"))
             .unwrap_err();
         assert_eq!(error.kind, FsErrorKind::Io);
         assert_eq!(fs.read("/home/user/.local/state/nurt/volumes.json"), before);
@@ -529,12 +527,12 @@ mod tests {
     fn finds_current_journal_directory() {
         let (fs, registry) = setup();
         registry
-            .store(&fs, record(2, "/mnt/data", "/mnt/data/.nurt"))
+            .store(&fs, record(2, "/mnt/data", "/mnt/data/nurt.trash"))
             .unwrap();
         let volume = volume_info(2, "/mnt/data", "ext4", VolumeKind::Fixed);
         assert_eq!(
             registry.lookup(&fs, &volume).unwrap(),
-            Lookup::Current(abs("/mnt/data/.nurt"))
+            Lookup::Current(abs("/mnt/data/nurt.trash"))
         );
         let other = volume_info(1, "/home", "ext4", VolumeKind::Fixed);
         assert_eq!(registry.lookup(&fs, &other).unwrap(), Lookup::Unknown);
@@ -544,13 +542,13 @@ mod tests {
     fn detects_other_volume_under_the_same_mount_point() {
         let (fs, registry) = setup();
         registry
-            .store(&fs, record(2, "/mnt/data", "/mnt/data/.nurt"))
+            .store(&fs, record(2, "/mnt/data", "/mnt/data/nurt.trash"))
             .unwrap();
         let replacement = volume_info(9, "/mnt/data", "ext4", VolumeKind::Fixed);
         assert_eq!(
             registry.lookup(&fs, &replacement).unwrap(),
             Lookup::Changed(RegistryChange::VolumeReplaced {
-                previous: record(2, "/mnt/data", "/mnt/data/.nurt").id,
+                previous: record(2, "/mnt/data", "/mnt/data/nurt.trash").id,
             })
         );
     }
@@ -559,14 +557,14 @@ mod tests {
     fn detects_missing_journal_directory() {
         let (fs, registry) = setup();
         registry
-            .store(&fs, record(2, "/mnt/data", "/mnt/data/.nurt"))
+            .store(&fs, record(2, "/mnt/data", "/mnt/data/nurt.trash"))
             .unwrap();
-        fs.remove_all("/mnt/data/.nurt");
+        fs.remove_all("/mnt/data/nurt.trash");
         let volume = volume_info(2, "/mnt/data", "ext4", VolumeKind::Fixed);
         assert_eq!(
             registry.lookup(&fs, &volume).unwrap(),
             Lookup::Changed(RegistryChange::JournalMissing {
-                previous: abs("/mnt/data/.nurt"),
+                previous: abs("/mnt/data/nurt.trash"),
             })
         );
     }
@@ -575,18 +573,18 @@ mod tests {
     fn follows_volume_mounted_at_another_place() {
         let (fs, registry) = setup();
         registry
-            .store(&fs, record(2, "/media/old", "/media/old/.nurt"))
+            .store(&fs, record(2, "/media/old", "/media/old/nurt.trash"))
             .unwrap();
         let mut volume = volume_info(2, "/mnt/data", "ext4", VolumeKind::Fixed);
         volume.id.dev = 77;
         assert_eq!(
             registry.lookup(&fs, &volume).unwrap(),
             Lookup::Relocated {
-                dir: abs("/mnt/data/.nurt"),
+                dir: abs("/mnt/data/nurt.trash"),
                 previous: abs("/media/old"),
             }
         );
-        fs.remove_all("/mnt/data/.nurt");
+        fs.remove_all("/mnt/data/nurt.trash");
         assert_eq!(
             registry.lookup(&fs, &volume).unwrap(),
             Lookup::Changed(RegistryChange::Remounted {
@@ -598,14 +596,14 @@ mod tests {
     #[test]
     fn compares_device_numbers_without_uuid() {
         let (fs, registry) = setup();
-        let mut stored = record(2, "/mnt/data", "/mnt/data/.nurt");
+        let mut stored = record(2, "/mnt/data", "/mnt/data/nurt.trash");
         stored.id.uuid = None;
         registry.store(&fs, stored).unwrap();
         let mut volume = volume_info(2, "/mnt/data", "ext4", VolumeKind::Fixed);
         volume.id.uuid = None;
         assert_eq!(
             registry.lookup(&fs, &volume).unwrap(),
-            Lookup::Current(abs("/mnt/data/.nurt"))
+            Lookup::Current(abs("/mnt/data/nurt.trash"))
         );
         volume.id.dev = 3;
         assert!(matches!(
@@ -624,7 +622,7 @@ mod tests {
                 let registry = registry.clone();
                 thread::spawn(move || {
                     let mount = format!("/mnt/v{index}");
-                    let journal = format!("{mount}/.nurt");
+                    let journal = format!("{mount}/nurt.trash");
                     registry
                         .store(&*fs, record(10 + index, &mount, &journal))
                         .unwrap();
@@ -646,7 +644,7 @@ mod tests {
             FsErrorKind::InUse,
         );
         let error = registry
-            .store(&fs, record(2, "/mnt/data", "/mnt/data/.nurt"))
+            .store(&fs, record(2, "/mnt/data", "/mnt/data/nurt.trash"))
             .unwrap_err();
         assert_eq!(error.kind, FsErrorKind::InUse);
 
@@ -659,7 +657,7 @@ mod tests {
         fs.write_file("/home/state", b"");
         let blocked = Registry::new(abs("/home/state/nurt"));
         let error = blocked
-            .store(&fs, record(2, "/mnt/data", "/mnt/data/.nurt"))
+            .store(&fs, record(2, "/mnt/data", "/mnt/data/nurt.trash"))
             .unwrap_err();
         assert_eq!(error.kind, FsErrorKind::NotADirectory);
 
@@ -667,13 +665,13 @@ mod tests {
         fs.deny_write("/home/user");
         let denied = Registry::new(abs("/home/user/state"));
         let error = denied
-            .store(&fs, record(2, "/mnt/data", "/mnt/data/.nurt"))
+            .store(&fs, record(2, "/mnt/data", "/mnt/data/nurt.trash"))
             .unwrap_err();
         assert_eq!(error.kind, FsErrorKind::PermissionDenied);
 
         fs.fail("metadata", "/home/user", FsErrorKind::Io);
         let error = denied
-            .store(&fs, record(2, "/mnt/data", "/mnt/data/.nurt"))
+            .store(&fs, record(2, "/mnt/data", "/mnt/data/nurt.trash"))
             .unwrap_err();
         assert_eq!(error.kind, FsErrorKind::Io);
     }

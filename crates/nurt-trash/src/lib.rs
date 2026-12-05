@@ -31,6 +31,8 @@ pub(crate) mod conflict;
 pub(crate) mod history;
 pub(crate) mod integrity;
 pub mod layout;
+#[cfg(test)]
+mod log_tests;
 pub mod manifest;
 pub(crate) mod merge;
 pub(crate) mod overwrite;

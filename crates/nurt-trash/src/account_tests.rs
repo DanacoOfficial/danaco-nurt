@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-trash.account_tests
+// Module:           nurt-trash::account_tests
 // Responsibility:   Write, undo and redo of an entry through the descriptor mode of the file system of an account journal.
 // Dependencies:     nurt_contracts, nurt_fs, store, tx, undo
 // Author:           Danaco Official
