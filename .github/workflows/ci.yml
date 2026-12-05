@@ -245,6 +245,10 @@ jobs:
             mkdir -p coverage-profiles
             export LLVM_PROFILE_FILE="${PWD}/coverage-profiles/nurt-%16m.profraw"
           fi
+          # Tests create their temporary directories in CARGO_TARGET_TMPDIR,
+          # whose compile-time path lies in the target directory of the build
+          # job; the archive does not carry it, so it is created here.
+          mkdir -p target/tmp
           cargo nextest run --archive-file nextest-archive.tar.zst --workspace-remap . \
             --partition "count:${{ matrix.part }}/3" --no-fail-fast --no-tests=warn
       - name: Upload the coverage profiles
