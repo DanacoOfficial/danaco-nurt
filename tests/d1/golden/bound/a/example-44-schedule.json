@@ -1,7 +1,7 @@
 {
   "nurt": "1.2",
   "bound": "1.2",
-  "catalog_rev": "sha256:994bc4cbfafd249c8000af1305fad0e64debe76e9621ef9ffd656fe4321e44a9",
+  "catalog_rev": "sha256:7df4a9c792cc2f33fe80a6852acbe46a1596f45037f1cea947dfe503935d4581",
   "corr_rev": "sha256:38f02e7e7c9247b7bb3d66d3cdbb52d76831526d4d89e3a4d34eb35ccb203c16",
   "program": {
     "statements": [
@@ -190,16 +190,14 @@
                       {
                         "name": "head",
                         "value": {
-                          "t": "int",
-                          "v": 20
+                          "t": "null"
                         },
                         "default": true
                       },
                       {
                         "name": "tail",
                         "value": {
-                          "t": "int",
-                          "v": 40
+                          "t": "null"
                         },
                         "default": true
                       },
@@ -207,7 +205,7 @@
                         "name": "max_bytes",
                         "value": {
                           "t": "int",
-                          "v": 4096
+                          "v": 1048576
                         },
                         "default": true
                       },
