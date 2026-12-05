@@ -152,6 +152,8 @@ impl ReclaimCase {
                 .purge(&PurgeRequest {
                     volume: None,
                     selector,
+                    scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                    session: None,
                 })
                 .map(|_| ())
         };

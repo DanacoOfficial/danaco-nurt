@@ -1351,6 +1351,8 @@ mod tests {
         let request = PurgeRequest {
             volume: Some(mount(HOME)),
             selector: PurgeSelector::All,
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         };
         purge(&env.ctx(), &request).unwrap();
         assert!(orphans.iter().all(|path| !env.exists(path)));
@@ -1554,6 +1556,8 @@ mod tests {
         let request = |volume: Option<&str>, selector| PurgeRequest {
             volume: volume.map(mount),
             selector,
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         };
         let first = purge(&ctx, &request(Some(HOME), PurgeSelector::UpTo(OpId(2)))).unwrap();
         assert_eq!((ops(&first.released), first.bytes), (vec![1, 2], 2 * MIB));
@@ -1595,6 +1599,8 @@ mod tests {
             &PurgeRequest {
                 volume: Some(mount(DATA)),
                 selector: PurgeSelector::All,
+                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                session: None,
             },
         )
         .unwrap();

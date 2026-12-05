@@ -41,8 +41,8 @@ use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileLock};
 use nurt_contracts::journal::{
-    EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason, JournalNotable, OpId, PurgeOutcome,
-    PurgeRequest, PurgeSelector, SweepReport,
+    EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason, JournalNotable, JournalScope, OpId,
+    PurgeOutcome, PurgeRequest, PurgeSelector, SweepReport,
 };
 use nurt_fs::failpoint::FailPoint;
 
@@ -667,6 +667,24 @@ fn purge_selection(snapshot: &Snapshot, request: &PurgeRequest) -> Result<Vec<Op
         PurgeSelector::UpTo(last) => op <= *last,
         PurgeSelector::Ids(ids) => ids.contains(&op),
     };
+    // The scope is decided for the whole entry, on every volume it spans, and
+    // before the selector: a number that another account or session holds
+    // never matches. The preview and the release share this function, so the
+    // preview shows what the release takes and no more.
+    let groups = grouped(snapshot.entries.iter());
+    let account = snapshot.account.as_deref();
+    let in_scope = |parts: &[&EntryFacts]| match request.scope {
+        JournalScope::AllAccounts => true,
+        JournalScope::Account => is_own(parts, account),
+        JournalScope::Session => {
+            is_own(parts, account)
+                && request.session.as_ref().is_none_or(|session| {
+                    parts
+                        .iter()
+                        .all(|part| part.session.as_deref() == Some(session.0.as_str()))
+                })
+        }
+    };
     Ok(snapshot
         .entries
         .iter()
@@ -675,6 +693,7 @@ fn purge_selection(snapshot: &Snapshot, request: &PurgeRequest) -> Result<Vec<Op
                 && !part.rolled_back
                 && expirable(part.state)
                 && chosen(part.op)
+                && groups.get(&part.op).is_some_and(|parts| in_scope(parts))
         })
         .map(|part| part.op)
         .collect::<BTreeSet<_>>()
@@ -1230,6 +1249,8 @@ mod tests {
         let request = PurgeRequest {
             volume: None,
             selector: PurgeSelector::Ids(vec![OpId(2)]),
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         };
         let error = purge_store(&store, &request).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InUse);
@@ -1530,6 +1551,8 @@ mod tests {
             &PurgeRequest {
                 volume: Some(mount("/home/user/project")),
                 selector: PurgeSelector::All,
+                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                session: None,
             },
         )
         .unwrap();
@@ -1556,6 +1579,8 @@ mod tests {
             &PurgeRequest {
                 volume: None,
                 selector: PurgeSelector::UpTo(OpId(3)),
+                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                session: None,
             },
         )
         .unwrap();
@@ -1572,12 +1597,99 @@ mod tests {
             &PurgeRequest {
                 volume: None,
                 selector: PurgeSelector::Ids(vec![OpId(4), OpId(9)]),
+                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                session: None,
             },
         )
         .unwrap();
         assert_eq!(outcome.released, [OpId(4)]);
         assert_eq!(store.live("/home"), [1, 2, 3, 5]);
         assert!(store.steps().unwrap().len() == 5);
+    }
+
+    /// Entries 1, 2 and 3 of the account `a` (1 and 2 of the session `s1`, 3 of
+    /// `s2`) and entries 2 and 4 of the account `b`, for a call of `a`.
+    fn two_accounts_and_two_sessions() -> MemStore {
+        let store = store();
+        store.set_account("a");
+        for (op, session) in [(1, "s1"), (2, "s1"), (3, "s2")] {
+            let mut facts = owned(op, "a");
+            facts.session = Some(session.to_owned());
+            store.add(facts, StepKind::Operation);
+        }
+        for op in [2, 4] {
+            let mut facts = owned(op, "b");
+            facts.session = Some("other".to_owned());
+            store.add(facts, StepKind::Operation);
+        }
+        store
+    }
+
+    fn scoped(scope: JournalScope, session: Option<&str>, selector: PurgeSelector) -> PurgeRequest {
+        PurgeRequest {
+            volume: None,
+            selector,
+            scope,
+            session: session.map(|id| nurt_contracts::journal::SessionId(id.to_owned())),
+        }
+    }
+
+    #[test]
+    fn the_default_scope_of_a_purge_is_the_session_of_the_call() {
+        let store = two_accounts_and_two_sessions();
+        let request = scoped(JournalScope::Session, Some("s1"), PurgeSelector::All);
+        let plan = purge_plan_store(&store, &request).unwrap();
+        assert_eq!(
+            plan.iter().map(|facts| facts.op).collect::<Vec<_>>(),
+            [OpId(1)],
+            "entry 2 belongs to both accounts and to no single session"
+        );
+        let outcome = purge_store(&store, &request).unwrap();
+        assert_eq!(outcome.released, [OpId(1)]);
+    }
+
+    #[test]
+    fn the_scope_account_leaves_the_entries_of_other_accounts_and_the_preview_agrees() {
+        let store = two_accounts_and_two_sessions();
+        let request = scoped(JournalScope::Account, Some("s1"), PurgeSelector::All);
+        let plan = purge_plan_store(&store, &request).unwrap();
+        let outcome = purge_store(&store, &request).unwrap();
+        assert_eq!(
+            plan.iter().map(|facts| facts.op).collect::<Vec<_>>(),
+            outcome.released,
+            "the preview shows what the release takes, and no more"
+        );
+        assert!(
+            outcome.released.iter().all(|op| *op != OpId(4)),
+            "the entry of the account `b` stays: {:?}",
+            outcome.released
+        );
+    }
+
+    #[test]
+    fn a_number_that_another_account_holds_is_never_released_by_an_account_scope() {
+        let store = two_accounts_and_two_sessions();
+        let request = scoped(
+            JournalScope::Account,
+            None,
+            PurgeSelector::Ids(vec![OpId(4)]),
+        );
+        assert!(purge_plan_store(&store, &request).unwrap().is_empty());
+        assert!(purge_store(&store, &request).unwrap().released.is_empty());
+    }
+
+    #[test]
+    fn the_scope_all_accounts_reaches_every_entry() {
+        let store = two_accounts_and_two_sessions();
+        let request = scoped(JournalScope::AllAccounts, None, PurgeSelector::All);
+        let plan = purge_plan_store(&store, &request).unwrap();
+        assert!(plan.iter().any(|facts| facts.op == OpId(4)));
+        assert!(
+            purge_store(&store, &request)
+                .unwrap()
+                .released
+                .contains(&OpId(4))
+        );
     }
 
     #[test]
@@ -1587,6 +1699,8 @@ mod tests {
         let request = PurgeRequest {
             volume: None,
             selector: PurgeSelector::UpTo(OpId(3)),
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         };
         let plan = purge_plan_store(&store, &request).unwrap();
         assert_eq!(
@@ -1612,6 +1726,8 @@ mod tests {
             &PurgeRequest {
                 volume: Some(mount("/srv")),
                 selector: PurgeSelector::All,
+                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                session: None,
             },
         )
         .unwrap_err();
@@ -1626,6 +1742,8 @@ mod tests {
             &PurgeRequest {
                 volume: Some(mount("/srv")),
                 selector: PurgeSelector::All,
+                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                session: None,
             },
         )
         .unwrap_err();
@@ -1903,6 +2021,8 @@ mod tests {
                 &PurgeRequest {
                     volume: None,
                     selector,
+                    scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                    session: None,
                 },
             )
             .unwrap();

@@ -1787,6 +1787,44 @@ pub enum PurgeSelector {
     Ids(Vec<OpId>),
 }
 
+/// Whose entries a journal command reads or releases (`scope`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum JournalScope {
+    /// The entries of the session of the call (every entry of the account when
+    /// the call has no session). This is the default.
+    #[default]
+    Session,
+    /// The entries of the account of the call, of every session.
+    Account,
+    /// The entries of every account that shares the journal of the volume;
+    /// needs the privilege `elevated`.
+    AllAccounts,
+}
+
+impl JournalScope {
+    /// The word that names the scope in a call.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Session => "session",
+            Self::Account => "account",
+            Self::AllAccounts => "all_accounts",
+        }
+    }
+
+    /// The scope that a word names.
+    #[must_use]
+    pub fn from_word(word: &str) -> Option<Self> {
+        match word {
+            "session" => Some(Self::Session),
+            "account" => Some(Self::Account),
+            "all_accounts" => Some(Self::AllAccounts),
+            _ => None,
+        }
+    }
+}
+
 /// Parameters of `journal.purge`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PurgeRequest {
@@ -1794,6 +1832,26 @@ pub struct PurgeRequest {
     pub volume: Option<AbsPath>,
     /// Selection.
     pub selector: PurgeSelector,
+    /// Whose entries the selection reaches; the preview and the release use
+    /// the same scope.
+    #[serde(default)]
+    pub scope: JournalScope,
+    /// Session of the call, which the scope `session` keeps the entries of.
+    #[serde(default)]
+    pub session: Option<SessionId>,
+}
+
+impl PurgeRequest {
+    /// A request for the entries of every account, with no session.
+    #[must_use]
+    pub fn all_accounts(volume: Option<AbsPath>, selector: PurgeSelector) -> Self {
+        Self {
+            volume,
+            selector,
+            scope: JournalScope::AllAccounts,
+            session: None,
+        }
+    }
 }
 
 /// Result of `journal.purge`.

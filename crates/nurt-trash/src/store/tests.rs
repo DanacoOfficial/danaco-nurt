@@ -709,6 +709,8 @@ fn purge_releases_selected_entries_and_sweep_finds_nothing_more() {
         .purge(&PurgeRequest {
             volume: None,
             selector: PurgeSelector::Ids(vec![OpId(2)]),
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         })
         .unwrap();
     assert_eq!(ids(&purged.released), [2]);

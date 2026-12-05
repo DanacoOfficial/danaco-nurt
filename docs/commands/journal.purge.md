@@ -26,9 +26,22 @@ journal.purge [name: value]...
 ## Description
 
 `journal.purge` releases journal entries at once, together with the space
-their data holds. Without `up_to` and `id` every entry of the selected volumes
-is released; `up_to` releases the entries up to and including that operation
-number; `id` releases exactly the listed entries and keeps older ones.
+their data holds. Without `up_to` and `id` every entry in the scope of the call
+on the selected volumes is released; `up_to` releases the entries up to and
+including that operation number; `id` releases exactly the listed entries and
+keeps older ones.
+
+The scope (`scope`) says whose entries the call reaches. The default,
+`session`, is the entries that the session of the call made (every entry of the
+account when the call has no session); `account` is the entries of the account
+of the call, of every session; `all_accounts` is the entries of every account
+that shares the journal of the volume, and it needs the privilege `elevated`.
+The selection is decided by the scope first and by `up_to` or `id` after it, so
+a number that another account or session holds never matches. The preview and
+the release use the same selection: the preview shows what the release takes,
+and no more. A call with `scope: all_accounts` and without the privilege fails
+with `E_PRIVILEGE`, in the preview as well, and shows nothing about the entries
+of others.
 
 Pinned entries are released as well: a pin protects an entry from expiry by
 steps, age and size, not from an explicit release. An operation that spans
@@ -36,11 +49,10 @@ several volumes is released on all of them, so that no entry is left
 partially undoable.
 
 The journal of a volume is shared by the accounts and sessions that write to
-it, and the default selection takes every entry of the selected volumes, as it
-did before; the default scope is kept so that the documented behaviour of the
-command does not change. A preview shows whose entries a call would take
-(see below), so that a purge of entries of other sessions is seen before it is
-run.
+it. The default scope keeps a purge to the session of the call; a script that
+released the whole volume gives `scope: account`, or `scope: all_accounts` with
+`privilege: elevated`. A preview shows whose entries a call would take (see
+below).
 
 A released entry becomes `expired` with the reason `purge`; a tombstone with
 its metrics remains for `history`. Committed, partial and undone entries are
@@ -61,6 +73,7 @@ program removes them as well, at most 512 per volume in one pass.
 | `volume` | `path \| enum(all)` | `all` | Volume whose journal is purged, or all volumes. |
 | `up_to` | `int` | none | Release all entries up to and including this operation number. |
 | `id` | `list<int>` | none | Release only these entries, keeping older ones. |
+| `scope` | `enum(session\|account\|all_accounts)` | `session` | Whose entries the purge reaches: this session, this account, or every account of the volume (needs privilege: elevated). The preview and the release use the same scope. |
 
 ## Input and output
 
@@ -132,7 +145,8 @@ journal.purge id: [131, 134]
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_NOT_FOUND` | no journal volume contains `volume` | omit `volume` or name a path on a volume with a journal |
-| `E_INVALID_VALUE` | both `up_to` and `id` are given, or `id` lists no entry | give one of them |
+| `E_INVALID_VALUE` | both `up_to` and `id` are given, `id` lists no entry, or `scope` is none of the three words | give one of them, or one of the three words |
+| `E_PRIVILEGE` | `scope: all_accounts` without the privilege `elevated` | give `privilege: elevated`, or use `scope: account` |
 | `E_IO` | a journal directory cannot be changed | check the permissions of the journal directory |
 
 ## Related

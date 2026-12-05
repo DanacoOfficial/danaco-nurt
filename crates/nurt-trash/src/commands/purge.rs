@@ -12,9 +12,10 @@
 //! Stage of the `journal.purge` command: releases journal entries and the
 //! space they hold at once.
 
-use nurt_contracts::error::Result;
+use nurt_contracts::envelope::Privilege;
+use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::journal::{
-    MutationTx, OpId, PurgeCandidate, PurgeRequest, PurgeSelector, SessionId,
+    JournalScope, MutationTx, OpId, PurgeCandidate, PurgeRequest, PurgeSelector, SessionId,
 };
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
@@ -37,6 +38,8 @@ pub(super) struct PurgeArgs {
     /// Path on the volume; `None` selects every volume.
     volume: Option<String>,
     selector: PurgeSelector,
+    /// Whose entries the purge reaches.
+    scope: JournalScope,
 }
 
 /// Reads the arguments of `journal.purge`.
@@ -47,6 +50,12 @@ pub(super) fn parse(args: &BoundArgs) -> Result<PurgeArgs> {
         Some(Value::Enum(word) | Value::Text(word)) if word == ALL_VOLUMES => None,
         Some(Value::Path(path) | Value::Text(path)) => Some(path.clone()),
         Some(_) => return Err(params.type_error("volume", "path or `all`")),
+    };
+    let scope = match params.value("scope")? {
+        None => JournalScope::default(),
+        Some(Value::Enum(word) | Value::Text(word)) => JournalScope::from_word(word)
+            .ok_or_else(|| params.invalid("`scope` is `session`, `account` or `all_accounts`"))?,
+        Some(_) => return Err(params.type_error("scope", "session, account or all_accounts")),
     };
     let up_to = params.op("up_to")?;
     let ids = params.ops("id")?;
@@ -63,7 +72,44 @@ pub(super) fn parse(args: &BoundArgs) -> Result<PurgeArgs> {
         (None, Some(ids)) => PurgeSelector::Ids(ids),
         (None, None) => PurgeSelector::All,
     };
-    Ok(PurgeArgs { volume, selector })
+    Ok(PurgeArgs {
+        volume,
+        selector,
+        scope,
+    })
+}
+
+/// The request of a purge for the call: the scope of the entries and the
+/// session that the scope `session` keeps. The scope `all_accounts` reaches
+/// the entries that other accounts made on the shared volume, so it needs the
+/// privilege `elevated`, in the preview as much as in the release: a call
+/// without it learns nothing about the entries of others.
+fn request(parsed: &PurgeArgs, ctx: &ExecCtx) -> Result<PurgeRequest> {
+    if parsed.scope == JournalScope::AllAccounts && !is_elevated(ctx) {
+        return Err(Error::new(
+            ErrorCode::Privilege,
+            "`scope: all_accounts` reaches the journal entries of other accounts and needs the \
+             privilege `elevated`; give `privilege: elevated` in the call, or use `scope: account` \
+             for the entries of your account",
+        )
+        .with_detail("required", serde_json::json!("elevated"))
+        .with_detail("scope", serde_json::json!(parsed.scope.word())));
+    }
+    Ok(PurgeRequest {
+        volume: super::resolve_opt(ctx, parsed.volume.as_deref())?,
+        selector: parsed.selector.clone(),
+        scope: parsed.scope,
+        session: super::session(ctx),
+    })
+}
+
+/// Whether the call runs with the rights of an administrator.
+fn is_elevated(ctx: &ExecCtx) -> bool {
+    ctx.options().effective_privilege() == Privilege::Elevated
+        || ctx
+            .extensions()
+            .get::<nurt_contracts::stage::ElevatedRun>()
+            .is_some()
 }
 
 /// Most entries listed in each sample of a plan.
@@ -307,10 +353,7 @@ impl EffectStage for Purge {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         let parsed = parse(args)?;
-        let request = PurgeRequest {
-            volume: super::resolve_opt(ctx, parsed.volume.as_deref())?,
-            selector: parsed.selector,
-        };
+        let request = request(&parsed, ctx)?;
         let candidates = super::store(ctx)?.purge_plan(&request)?.candidates;
         let described = describe(&candidates, super::session(ctx).as_ref());
         let mut plan = EffectPlan::new();
@@ -333,10 +376,7 @@ impl EffectStage for Purge {
     ) -> Result<EffectOutcome<'a>> {
         ctx.checkpoint()?;
         let parsed = parse(args)?;
-        let request = PurgeRequest {
-            volume: super::resolve_opt(ctx, parsed.volume.as_deref())?,
-            selector: parsed.selector,
-        };
+        let request = request(&parsed, ctx)?;
         let store = super::store(ctx)?;
         let mut candidates = store.purge_plan(&request)?.candidates;
         let result = store.purge(&request)?;
@@ -396,6 +436,31 @@ mod tests {
         assert_eq!(env.available(), 2);
     }
 
+    #[test]
+    fn the_scope_all_accounts_needs_the_privilege_elevated_in_the_preview_too() {
+        let env = Env::new();
+        env.three_operations();
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[("scope", Value::Enum("all_accounts".to_owned()))]);
+        for error in [
+            plan(&Purge, &args, &ctx).unwrap_err(),
+            apply(&env, &Purge, &args, &ctx).unwrap_err(),
+        ] {
+            assert_eq!(error.code(), ErrorCode::Privilege, "{error}");
+        }
+        assert_eq!(env.available(), 3, "nothing was released");
+    }
+
+    #[test]
+    fn an_unknown_scope_is_an_invalid_value() {
+        let env = Env::new();
+        env.three_operations();
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[("scope", Value::Enum("everything".to_owned()))]);
+        let error = plan(&Purge, &args, &ctx).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+    }
+
     fn int(value: Option<&Value>) -> i64 {
         match value {
             Some(Value::Int(number)) => *number,
@@ -416,7 +481,7 @@ mod tests {
         let env = Env::new();
         two_sessions(&env);
         let ctx = env.ctx(NAME);
-        let args = call(NAME, &[]);
+        let args = call(NAME, &[("scope", Value::Enum("account".to_owned()))]);
         let planned = plan(&Purge, &args, &ctx).unwrap();
 
         let record = &planned.preview[0];
@@ -437,7 +502,7 @@ mod tests {
         let env = Env::new();
         two_sessions(&env);
         let ctx = env.ctx(NAME);
-        let args = call(NAME, &[]);
+        let args = call(NAME, &[("scope", Value::Enum("account".to_owned()))]);
         let planned = plan(&Purge, &args, &ctx).unwrap();
 
         let after = planned.preview[0].get("after").unwrap();
@@ -455,7 +520,7 @@ mod tests {
         let env = Env::new();
         two_sessions(&env);
         let ctx = env.ctx(NAME);
-        let args = call(NAME, &[]);
+        let args = call(NAME, &[("scope", Value::Enum("account".to_owned()))]);
         let planned = plan(&Purge, &args, &ctx).unwrap();
 
         let after = planned.preview[0].get("after").unwrap();
@@ -477,7 +542,7 @@ mod tests {
         let env = Env::new();
         two_sessions(&env);
         let ctx = env.ctx(NAME);
-        let args = call(NAME, &[]);
+        let args = call(NAME, &[("scope", Value::Enum("account".to_owned()))]);
         let planned = plan(&Purge, &args, &ctx).unwrap();
 
         let marker = &planned.irreversible[0];
@@ -497,7 +562,10 @@ mod tests {
         let ctx = env.ctx(NAME);
         let args = call(
             NAME,
-            &[("id", Value::List(vec![Value::Int(2), Value::Int(3)]))],
+            &[
+                ("id", Value::List(vec![Value::Int(2), Value::Int(3)])),
+                ("scope", Value::Enum("account".to_owned())),
+            ],
         );
         let preview = plan(&Purge, &args, &ctx).unwrap().preview[0]
             .get("after")

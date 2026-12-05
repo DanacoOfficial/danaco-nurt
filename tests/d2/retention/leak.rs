@@ -351,6 +351,8 @@ fn operation_results_carry_no_expiry_time() {
         .purge(&nurt_contracts::journal::PurgeRequest {
             volume: None,
             selector: nurt_contracts::journal::PurgeSelector::Ids(vec![second]),
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         })
         .expect("entry is purged");
     assert_no_expiry("purge outcome", &json(&purged), &deadlines);
@@ -371,6 +373,8 @@ fn channel_carries_no_expiry(channel: Channel) {
         .purge(&nurt_contracts::journal::PurgeRequest {
             volume: None,
             selector: nurt_contracts::journal::PurgeSelector::Ids(vec![purged]),
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         })
         .expect("entry is purged");
     let deadlines = deadlines(&fixture);

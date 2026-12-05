@@ -503,6 +503,8 @@ fn purge(fixture: &Fixture, selector: PurgeSelector) -> Vec<OpId> {
         .purge(&PurgeRequest {
             volume: None,
             selector,
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         })
         .expect("entries are purged");
     before.assert_same(&fixture.snapshot(), "purge changes no user data");

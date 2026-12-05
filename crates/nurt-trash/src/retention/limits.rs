@@ -944,6 +944,8 @@ mod tests {
             &PurgeRequest {
                 volume: None,
                 selector: PurgeSelector::All,
+                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                session: None,
             },
         )
         .unwrap();

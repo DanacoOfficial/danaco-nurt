@@ -40,6 +40,13 @@ name = "id"
 type = "list<int>"
 summary = "Release only these entries, keeping older ones."
 
+[[command.param]]
+name = "scope"
+type = "enum(session|account|all_accounts)"
+default = "session"
+values = ["session", "account", "all_accounts"]
+summary = "Whose entries the purge reaches: this session, this account, or every account of the volume (needs privilege: elevated). The preview and the release use the same scope."
+
 [[command]]
 name = "journal.space"
 category = "journal"

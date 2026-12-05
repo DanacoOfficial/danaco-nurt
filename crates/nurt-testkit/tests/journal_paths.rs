@@ -111,6 +111,8 @@ fn every_store_query_of_both_journals_is_answered_and_recorded() {
     let purge = PurgeRequest {
         volume: None,
         selector: PurgeSelector::All,
+        scope: nurt_contracts::journal::JournalScope::AllAccounts,
+        session: None,
     };
     let redo = RedoRequest {
         undo_entry: None,

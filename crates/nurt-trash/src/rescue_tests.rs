@@ -510,6 +510,8 @@ fn expiry_releases_the_content_the_entry_names() {
         .purge(&PurgeRequest {
             volume: None,
             selector: PurgeSelector::Ids(vec![handle.op.unwrap()]),
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         })
         .unwrap();
 
