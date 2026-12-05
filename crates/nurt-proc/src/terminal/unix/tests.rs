@@ -140,6 +140,14 @@ impl FakeUser {
 
     /// Reads the screen until it shows `marker`; fails after [`BOUND`].
     fn screen_until(&self, marker: &str) -> String {
+        self.try_screen_until(marker).unwrap_or_else(|text| {
+            panic!("no {marker:?} on the screen: {text:?}");
+        })
+    }
+
+    /// Reads the screen until it shows `marker`; returns what was shown when
+    /// [`BOUND`] passes without it.
+    fn try_screen_until(&self, marker: &str) -> Result<String, String> {
         let deadline = Instant::now() + BOUND;
         let mut seen: Vec<u8> = Vec::new();
         let mut buffer = [0u8; 4096];
@@ -169,11 +177,11 @@ impl FakeUser {
             }
         }
         let text = String::from_utf8_lossy(&seen).into_owned();
-        assert!(
-            text.contains(marker),
-            "no {marker:?} on the screen: {text:?}"
-        );
-        text
+        if text.contains(marker) {
+            Ok(text)
+        } else {
+            Err(text)
+        }
     }
 
     /// Changes the size of the window of the user.
@@ -327,7 +335,20 @@ fn ctrl_z_stops_a_program_and_fg_continues_it() {
     let waiting = std::thread::spawn(move || terminal::foreground(Some(number)));
     std::thread::sleep(Duration::from_millis(300));
     user.type_keys(b"\n");
-    user.screen_until("resumed");
+    if let Err(text) = user.try_screen_until("resumed") {
+        // Says where the continue stopped, so that a failure on a runner can
+        // be told from a lost key.
+        panic!(
+            "no \"resumed\" on the screen: {text:?}; the call of fg {}; the terminal jobs are {:?}; the process is {}",
+            if waiting.is_finished() {
+                "has returned"
+            } else {
+                "is still waiting"
+            },
+            terminal::jobs(),
+            process_state(pid),
+        );
+    }
     let outcome = waiting
         .join()
         .expect("fg returns")
@@ -373,6 +394,17 @@ fn without_job_control_a_stop_is_continued_at_once() {
     assert_eq!(finish(process.as_mut()).exit_code, Some(0));
 }
 
+/// State of the process `pid` in the process table, as `ps` prints it.
+fn process_state(pid: u32) -> String {
+    std::process::Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .map_or_else(
+            |error| format!("unknown ({error})"),
+            |output| String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+        )
+}
+
 /// Waits until the terminal job of process `pid` has `state`; returns its
 /// number.
 fn wait_for_state(pid: u32, state: TerminalJobState) -> u32 {
@@ -386,7 +418,9 @@ fn wait_for_state(pid: u32, state: TerminalJobState) -> u32 {
         }
         assert!(
             Instant::now() < deadline,
-            "the job of process {pid} did not become {state:?}"
+            "the job of process {pid} did not become {state:?}; the terminal jobs are {:?}; the process is {}",
+            terminal::jobs(),
+            process_state(pid),
         );
         std::thread::sleep(Duration::from_millis(20));
     }
