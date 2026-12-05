@@ -146,7 +146,7 @@ drugiego fragmentu, a następnie zakończenie scalania.
 
 ```nurt example
 git.resolve "/home/user/project" action: list
-git.resolve "/home/user/project" action: resolve path: "src/main.rs" hunks: {"1": ours, "2": theirs}
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/main.rs" hunks: {"1": ours, "2": theirs}
 git.merge "/home/user/project" action: continue
 ```
 

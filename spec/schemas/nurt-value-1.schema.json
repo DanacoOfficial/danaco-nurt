@@ -10790,6 +10790,31 @@
             }
           ],
           "description": "Time taken."
+        },
+        "files": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of files the check examined."
+        },
+        "skipped": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of files in scope that the check could not examine."
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the check did, for example `checked 3 files`, or why it did not run, for example `tool unavailable: ruff`."
         }
       },
       "required": [

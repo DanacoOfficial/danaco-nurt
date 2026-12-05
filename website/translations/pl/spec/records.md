@@ -1769,6 +1769,9 @@ Jedna kontrola analizy.
 | `status` | enum(ok\|failed\|skipped\|missing) | tak | Wynik. |
 | `findings` | int | nie | Liczba ustaleń. |
 | `duration` | duration | nie | Czas, który upłynął. |
+| `files` | int | nie | Liczba plików zbadanych przez kontrolę. |
+| `skipped` | int | nie | Liczba plików w zakresie, których kontrola nie mogła zbadać. |
+| `message` | text | nie | Co zrobiła kontrola, na przykład `checked 3 files`, albo dlaczego się nie uruchomiła, na przykład `tool unavailable: ruff`. |
 
 ### CheckStepSummary {#checkstepsummary}
 

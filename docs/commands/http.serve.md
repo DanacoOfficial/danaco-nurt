@@ -174,6 +174,7 @@ The result is one `map` record:
 | `static_files` | Requests answered with a file below `root`. |
 | `handled` | Requests answered by the pipeline `handler`. |
 | `failures` | Runs of a pipeline that failed. |
+| `last_error` | Request or event, code and message of the last pipeline that failed, or `null`; the client only gets `500`, so the cause is read here. |
 | `rejected` | Connections and requests refused by `max_connections` and `rate_limit`. |
 | `websocket_connections`, `websocket_messages` | WebSocket connections opened and messages received. |
 

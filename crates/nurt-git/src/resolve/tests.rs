@@ -473,6 +473,72 @@ fn unsupported_and_invalid_requests_fail_with_a_next_step() {
 }
 
 #[test]
+fn several_paths_are_resolved_in_one_operation_with_take() {
+    let fixture = conflicted(TWO_HUNKS);
+    conflict(
+        &fixture,
+        "other.txt",
+        [Some(b"other\n"), Some(b"o ours\n"), Some(b"o theirs\n")],
+    );
+    fixture.write(
+        "other.txt",
+        "<<<<<<< HEAD\no ours\n=======\no theirs\n>>>>>>> topic\n",
+    );
+    let journal = RecordingJournal::new();
+    let paths = || {
+        (
+            "path",
+            Value::List(vec![
+                Value::Text("f.txt".to_owned()),
+                Value::Text("other.txt".to_owned()),
+            ]),
+        )
+    };
+    let error = resolve(&fixture, &journal, &[paths(), hunks(&[("1", "ours")])]).unwrap_err();
+    assert_eq!(error_problem(&error), Some("one_path_only"), "{error:?}");
+    assert_eq!(read(&fixture, "f.txt"), TWO_HUNKS);
+
+    let effect = resolve(&fixture, &journal, &[paths(), take("ours")]).unwrap();
+    assert_eq!(
+        read(&fixture, "f.txt"),
+        "top\nours one\nmiddle\nours two\nbottom\n"
+    );
+    assert_eq!(read(&fixture, "other.txt"), "o ours\n");
+    assert_eq!(stage_count(&fixture), 0);
+    assert_eq!(effect.conflicts_left, Some(0));
+}
+
+#[test]
+fn the_hints_name_the_files_by_absolute_paths() {
+    let binary = Fixture::new();
+    binary.commit(&[("a.bin", "x")]);
+    conflict(&binary, "a.bin", [Some(b"x"), Some(b"\0o"), Some(b"\0t")]);
+    binary.write_bytes("a.bin", b"\0o");
+    let journal = RecordingJournal::new();
+    let error = resolve(&binary, &journal, &[text("path", "a.bin")]).unwrap_err();
+    let absolute = format!(
+        "\"{}/a.bin\"",
+        binary.root().to_string_lossy().replace('\\', "/")
+    );
+    assert!(
+        error
+            .next_steps
+            .iter()
+            .any(|step| step.contains(&format!("action: add paths: [{absolute}]"))),
+        "{:?}",
+        error.next_steps
+    );
+    assert!(
+        error
+            .next_steps
+            .iter()
+            .any(|step| step.contains(&format!("action: resolve path: {absolute}"))),
+        "{:?}",
+        error.next_steps
+    );
+}
+
+#[test]
 fn malformed_markers_are_reported_with_the_line() {
     let fixture = conflicted("top\n<<<<<<< HEAD\nours\n=======\ntheirs\n");
     let journal = RecordingJournal::new();

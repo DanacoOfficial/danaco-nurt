@@ -571,7 +571,7 @@ summary = "Operation on checkpoints."
 [[command.param]]
 name = "label"
 type = "text"
-summary = "Label of a new checkpoint."
+summary = "Label of a new checkpoint, or of the checkpoint to compare, restore or delete."
 
 [[command.param]]
 name = "checkpoint_id"
@@ -1304,8 +1304,8 @@ summary = "List the conflicts with their hunks, or resolve one file."
 
 [[command.param]]
 name = "path"
-type = "path"
-summary = "Conflicted file; required to resolve, limits the list to one file."
+type = "path | list<path>"
+summary = "Conflicted file or files; required to resolve, limits the list to these files. Hunks and content need one file."
 
 [[command.param]]
 name = "take"

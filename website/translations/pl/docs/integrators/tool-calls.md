@@ -13,7 +13,7 @@
 
 ## Argumenty i żądanie {#arguments-and-request}
 
-Wywołanie narzędzia jest zamieniane na żądanie przez umieszczenie `program`, `ast`, `cursor` i `accept` na najwyższym poziomie, a każdego innego argumentu w `options`:
+Wywołanie narzędzia jest zamieniane na żądanie przez umieszczenie `program`, `ast`, `cursor`, `accept` i `params` na najwyższym poziomie, a każdego innego argumentu w `options`. `params` to obiekt z wartościami parametrów programu, który zaczyna się od `params { … }`, według nazwy: typowany JSON albo tekst, który odczytuje zadeklarowany typ, tak jak przekazuje go wiersz poleceń. Wartości są sprawdzane z deklaracją przed jakimkolwiek skutkiem, a brak wartości bez wartości domyślnej albo wartość złego typu jest błędem języka:
 
 <!-- schema: arguments -->
 ```json

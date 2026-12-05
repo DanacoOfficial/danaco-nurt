@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The tool `nurt` (MCP, and every format of `nurt-tooldef`) takes the argument
+  `params`: an object with the values of the parameters of a program that
+  starts with `params { … }`, by name, as `nurt run file.nurt` takes them from
+  the command line. A program with parameters without defaults can now be run
+  through the tool. The values are checked against the declaration before any
+  effect, as for the command line.
+
 - `git.merge`, `git.rebase` and `git.pull` take `sign` (`auto`, `true`,
   `false`), as `git.commit` does, and sign the commits they create through the
   one path of `git.commit`: `auto` follows `commit.gpgSign`. A merge commit
@@ -125,6 +132,65 @@ their own version numbers, described in the specification.
   changes and of the packages that depend on them (`Test changed crates`).
 
 ### Fixed
+
+- `git.checkpoint` takes `label` with `action: compare`, `restore` and `delete`
+  as the name of the checkpoint, instead of `checkpoint_id`: the label is
+  resolved to the identifier. A label that no checkpoint has fails with
+  `E_NOT_FOUND`, a label of several with `E_ARG` (`ambiguous_label`) that names
+  them, and `label` with `checkpoint_id` with `E_INVALID_VALUE`. The example of
+  the Git guide (`restore label: "before-refactoring"`) now works.
+
+- `git.resolve` takes a list of files in `path`, which `take` applies to each in
+  one operation (`hunks`, `hunk` and `content` still need one file). The
+  `next_step` and `fix` of `git.resolve`, `git.stage` and the error of an index
+  with conflicts name the files as absolute paths, as the language accepts
+  them, no longer as paths relative to the repository, which `E_PATH_RELATIVE`
+  refused. The examples of the pages of `git.resolve`, `git.merge` and
+  `git.rebase` use absolute paths.
+
+- `http.serve` reports the error of a handler in the record of the command:
+  `last_error` holds the request or event, the code and the message of the last
+  pipeline that failed, so that a `500` has a cause that can be read. The tests
+  run the handler of the documentation through the real executor
+  (`crates/nurt-core/tests/http_serve_handler.rs`).
+
+- The examples of the documentation are bound with `base`, and the examples of
+  files run in a sandbox of their snapshot, in the tests of `nurt-core`
+  (`doc_examples.rs`); the examples of `journal.*`, `log.*` and `trash.*` are
+  left out.
+
+- `http.download` takes `parents` (`true` by default, as `write`): the missing
+  directories above `to` are created, each one a `create` entry of `changes`.
+  With `parents: false` a missing directory fails with `E_NOT_FOUND` as before.
+
+- `program.find` with `versions: true` asks a program that the index gives no
+  version for: it runs `--version` (then `-V`) without a shell, with empty
+  input, in an empty directory, with a limit of 2 seconds and under the
+  refusals of `program.describe`, and returns the first version number of its
+  output with `version_source: probe`.
+
+- `ports` gives `pid` and `process` in every record: `null` for a socket whose
+  owner the account may not read, the values for the sockets of its own
+  processes. The note `source_unavailable` names the fix `privilege: elevated`.
+
+- `firewall.allow`, `firewall.deny`, `firewall.remove` and `firewall.rules`
+  report a refusal of the program for want of rights as `E_PRIVILEGE` with the
+  fix `privilege: elevated` also when the program words it in the language of
+  the account (`ufw`: `Skrypt wymaga uprawnień administracyjnych`). A call with
+  `preview: true` that cannot read the rules no longer fails: it returns the
+  plan with the state before marked `unverified`, and starts no program that
+  changes the firewall.
+
+- `analyze.check` finds the project from the paths it is given: without `base`
+  it uses the nearest ancestor of the first path that holds `pyproject.toml`,
+  `Cargo.toml`, `package.json` or `.git`, no longer the working directory of
+  the process, so `ruff`, `complexity` and `duplication` examine the files of
+  the call. A path that does not exist fails with `E_NOT_FOUND`, a path that is
+  in no project or outside the project directory with `E_INVALID_VALUE`. Every
+  entry of `checks` has `files`, `skipped` and `message` (`checked 3 files` or
+  `tool unavailable: <reason>`); a built-in check that examined no file has the
+  status `skipped`, so the verdict is `incomplete`; the note `nothing_matched`
+  is no longer given.
 
 - `check_references: true` of `remove`, `rename` and `replace` looks for the
   importers of a module in the whole project: without `base` it searches below

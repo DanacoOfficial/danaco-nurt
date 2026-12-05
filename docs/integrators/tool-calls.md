@@ -13,7 +13,7 @@
 
 ## Arguments and request
 
-A tool call is turned into a request by placing `program`, `ast`, `cursor` and `accept` at the top level and every other argument in `options`:
+A tool call is turned into a request by placing `program`, `ast`, `cursor`, `accept` and `params` at the top level and every other argument in `options`. `params` is an object with the values of the parameters of a program that starts with `params { … }`, by name: typed JSON, or text that the declared type reads, as the command line passes it. The values are checked against the declaration before any effect, and a missing value without a default or a value of the wrong type is a language error:
 
 <!-- schema: arguments -->
 ```json

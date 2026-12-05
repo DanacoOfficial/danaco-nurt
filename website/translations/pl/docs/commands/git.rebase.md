@@ -141,7 +141,7 @@ fragmenty, weź stronę odtwarzanej rewizji w całym pliku, a następnie kontynu
 
 ```nurt example
 git.resolve "/home/user/project" action: list
-git.resolve "/home/user/project" action: resolve path: "src/main.rs" take: theirs
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/main.rs" take: theirs
 git.rebase "/home/user/project" action: continue
 ```
 

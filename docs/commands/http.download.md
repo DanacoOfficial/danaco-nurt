@@ -50,8 +50,11 @@ arrive, including the bytes of a resumed partial file. A mismatch removes the
 partial file and leaves the target unchanged.
 
 After a complete transfer with a matching digest, the content replaces the
-target in one step and the partial file is removed. The directory of `to`
-must exist.
+target in one step and the partial file is removed. With `parents: true` (the
+default, as in `write`) the missing directories above `to` are created first,
+the topmost first, and each is a `create` entry of `changes`; they are not
+removed by `undo`, which restores the file only. With `parents: false` a
+missing directory fails the command with `E_NOT_FOUND`.
 
 ## Parameters
 
@@ -60,6 +63,7 @@ must exist.
 | `url` | `text` | required | Address of the file. |
 | `to` | `path` | required | File to write. |
 | `resume` | `bool` | `true` | Continue a partial download. |
+| `parents` | `bool` | `true` | Create missing parent directories of the file. |
 | `hash` | `text` | none | Expected digest of the file, for example sha256:<hex>; a mismatch keeps the target unchanged. |
 | `headers` | `map<text>` | none | Request headers. |
 | `timeout` | `duration` | `300s` | Time limit of the download. |
@@ -129,7 +133,7 @@ http.download "https://example.org/data.csv" "/home/user/data.csv" |> select aft
 |---|---|---|
 | `E_ARG` | `url` is not a valid HTTP or HTTPS address. | Give an address such as `https://example.org/file`. |
 | `E_INVALID_VALUE` | `hash` has no known algorithm or a wrong number of digits, `headers` sets `Range` or `If-Range`, `timeout` is zero, or `to` is not a regular file. | Correct the value as described in the message. |
-| `E_NOT_FOUND` | The directory of `to` does not exist. | Create the directory, then run the command again. |
+| `E_NOT_FOUND` | The directory of `to` does not exist and `parents` is `false`. | Create the directory or leave `parents` at `true`. |
 | `E_NETWORK` | The server cannot be reached, the TLS handshake fails, the connection closes before the end of the body (`problem` `incomplete`), or the server answers with a status of 400 or above (`problem` `http_status`, the status in `status`). | Check the address and the network; run the command again to resume an incomplete download. |
 | `E_HASH_MISMATCH` | The digest of the content differs from `hash`. | Check the expected digest and the address. |
 | `E_TIMEOUT` | The download did not finish within `timeout`. | Increase `timeout`; the next run resumes the partial download. |

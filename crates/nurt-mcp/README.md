@@ -32,7 +32,7 @@ The server negotiates the protocol versions `2024-11-05`, `2025-03-26`, `2025-06
 
 | Tool | Arguments | Result |
 |---|---|---|
-| `nurt` | the request `nurt-request/1`: one of `program`, `ast`, `cursor`, `accept`, and the call options (`preview`, `format`, `limit`, `session`, ...) at the top level | `content[0]`: the report rendered in `format` (default `text`); `structuredContent`: the report `nurt-report/1` |
+| `nurt` | the request `nurt-request/1`: one of `program`, `ast`, `cursor`, `accept` (a `program` that starts with `params { … }` takes the values of the parameters in `params`), and the call options (`preview`, `format`, `limit`, `session`, ...) at the top level | `content[0]`: the report rendered in `format` (default `text`); `structuredContent`: the report `nurt-report/1` |
 | `nurt_help` | `topic`, `kind`, `examples`, `language` | built-in help as text |
 | `nurt_check` | one of `program` and `accept`; optional `session` | `content[0]` and `structuredContent`: the document `nurt-check/1` with the member `bound`; `isError: true` with `structuredContent.error` when the program is rejected |
 

@@ -30,16 +30,27 @@ const STDERR_TAIL: usize = 400;
 /// `odmowa dost` is the start of the Polish text of the Windows error 5, cut
 /// before the first letter outside ASCII; `reg`, `netsh`, `net` and `sc` print
 /// the text of the system language.
-const DENIED: [&str; 9] = [
+///
+/// The programs run with `LC_ALL=C`, so the English phrases decide; the Polish
+/// and the root phrases cover a program that words its refusal in the language
+/// of the account anyway (`ufw` prints `Skrypt wymaga uprawnień
+/// administracyjnych`).
+const DENIED: &[&str] = &[
     "permission denied",
     "operation not permitted",
     "must be root",
     "need to be root",
     "you need to be root",
+    "run as root",
+    "requires root",
+    "root privileges",
     "access is denied",
     "requires elevation",
     "not authorized",
     "odmowa dost",
+    "uprawnień administracyjnych",
+    "wymaga uprawnień",
+    "brak uprawnień",
 ];
 
 /// Family of the operating system the programs run on.
@@ -413,6 +424,31 @@ mod tests {
         assert_eq!(failed(elevation).code(), ErrorCode::Privilege);
         let registry = "ERROR: Access is denied.";
         assert_eq!(failed(registry).code(), ErrorCode::Privilege);
+    }
+
+    #[test]
+    fn a_polish_refusal_of_ufw_is_a_privilege_error_with_a_fix() {
+        let output = Output {
+            code: Some(1),
+            stdout: String::new(),
+            stderr: "ERROR: Skrypt wymaga uprawnie\u{144} administracyjnych\n".to_owned(),
+        };
+        let error = failure(&Call::new("ufw", &["status"]), &output);
+        assert_eq!(error.code(), ErrorCode::Privilege);
+        assert!(
+            error
+                .data()
+                .fix
+                .iter()
+                .any(|fix| fix.contains("privilege: elevated")),
+            "{error:?}"
+        );
+        let english = Output {
+            stderr: "ERROR: You need to be root to run this script".to_owned(),
+            ..output
+        };
+        let error = failure(&Call::new("ufw", &["status"]), &english);
+        assert_eq!(error.code(), ErrorCode::Privilege);
     }
 
     #[test]
