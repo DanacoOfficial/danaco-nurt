@@ -162,6 +162,7 @@ offers the removal of the lock as a fix.
 | [`git.checkpoint`](../commands/git.checkpoint.md) | snapshots of the working tree |
 | [`git.worktree`](../commands/git.worktree.md) | linked working trees |
 | [`git.clone`](../commands/git.clone.md) | copy of a repository |
+| [`git.init`](../commands/git.init.md) | new repository in a directory |
 | [`git.fetch`](../commands/git.fetch.md) | download from a remote |
 | [`git.switch`](../commands/git.switch.md) | change of the current branch |
 | [`git.restore`](../commands/git.restore.md) | restore files from a revision or the index |

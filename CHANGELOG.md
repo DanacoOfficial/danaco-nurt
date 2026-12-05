@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `git.init` creates a repository in a new directory or in an existing one
+  without a repository (`bare: true` for a bare repository, `initial_branch`
+  for the first branch; without it `init.defaultBranch`, else `master`). Undo
+  removes the new directory, or only `.git` of an existing one. A directory
+  that already holds a repository is refused with `already_repository`, where
+  `git init` would reinitialize it; a bare repository needs a path that does
+  not exist.
 - `git.merge`, `git.rebase` and `git.pull` take `sign` (`auto`, `true`,
   `false`), as `git.commit` does, and sign the commits they create through the
   one path of `git.commit`: `auto` follows `commit.gpgSign`. A merge commit

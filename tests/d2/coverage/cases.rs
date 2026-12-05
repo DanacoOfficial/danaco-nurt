@@ -289,6 +289,7 @@ coverage_cases! {
     git_fetch_is_undone_and_redone => Table(&[("git.fetch", None)]), Plain, procedure::round_trip;
     git_fetch_prune_is_undone_and_redone => Table(&[("git.fetch", Some("prune"))]), Plain, procedure::round_trip;
     git_clone_is_undone_and_redone => Table(&[("git.clone", None)]), Plain, procedure::round_trip;
+    git_init_is_undone_and_redone => Table(&[("git.init", None)]), Plain, procedure::round_trip;
     git_switch_is_undone_and_redone => Table(&[("git.switch", None)]), Plain, procedure::round_trip;
     git_switch_create_is_undone_and_redone => Table(&[("git.switch", Some("create"))]), Plain, procedure::round_trip;
     git_restore_is_undone_and_redone => Table(&[("git.restore", None)]), Plain, procedure::round_trip;

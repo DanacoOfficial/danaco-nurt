@@ -1033,6 +1033,35 @@ type = "text"
 summary = "SHA-256 fingerprint (SHA256:<base64>) of the SSH host key to accept when the host is not known."
 
 [[command]]
+name = "git.init"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Create a repository in a new directory or in an existing one that has none."
+reversibility_note = "Undo removes the new directory, or only .git when the directory existed; the files of an existing directory are not touched."
+
+[[command.param]]
+name = "path"
+type = "path"
+position = 1
+required = true
+summary = "Directory of the repository; a bare repository needs a path that does not exist."
+
+[[command.param]]
+name = "initial_branch"
+type = "text"
+summary = "Name of the branch HEAD points to; init.defaultBranch of the user configuration, else master, when not given."
+
+[[command.param]]
+name = "bare"
+type = "bool"
+default = "false"
+summary = "Create a repository without a working tree."
+
+[[command]]
 name = "git.switch"
 category = "change"
 reversibility = "reversible"

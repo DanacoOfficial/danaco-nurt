@@ -158,6 +158,7 @@ proponuje usunięcie blokady jako poprawkę.
 | [`git.checkpoint`](../commands/git.checkpoint.md) | migawki drzewa roboczego |
 | [`git.worktree`](../commands/git.worktree.md) | powiązane drzewa robocze |
 | [`git.clone`](../commands/git.clone.md) | kopia repozytorium |
+| [`git.init`](../commands/git.init.md) | nowe repozytorium w katalogu |
 | [`git.fetch`](../commands/git.fetch.md) | pobranie ze zdalnego repozytorium |
 | [`git.switch`](../commands/git.switch.md) | zmiana bieżącej gałęzi |
 | [`git.restore`](../commands/git.restore.md) | przywrócenie plików z rewizji lub indeksu |
