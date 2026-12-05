@@ -59,6 +59,15 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The schedule commands find the background service the way `host` does (the
+  heartbeat file and the answer on `service.sock`): the command line registers
+  the link of the service with the engine, so `schedule.create` of a running
+  service no longer reports `service_not_running`. The reason of a schedule
+  that is paused, completed or expired is that state, `paused` for a paused
+  one, whether or not the service runs. `schedule.run` takes the label of a
+  schedule as well as its identifier (a label that names several schedules
+  fails with the identifiers), and a run made by the console without the
+  service is recorded in `schedule.history` with `trigger: manual`.
 - The short signatures of `help`, of the core description and of the group
   descriptions show the required parameters, the groups of mutually exclusive
   parameters (`paths`, `all` and `staged` of `git.commit` are one group of the

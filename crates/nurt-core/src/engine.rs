@@ -2271,6 +2271,14 @@ impl Engine {
         if let Some(registry) = &self.inner.registry_access {
             extensions.insert::<dyn RegistryAccess>(Arc::clone(registry));
         }
+        if let Some(state) = &self.inner.state
+            && let Some(link) = crate::service_link::link_for(
+                state.root(),
+                Duration::from_millis(u64::from(config.space.heartbeat_max_age_ms)),
+            )
+        {
+            extensions.insert::<dyn nurt_sched::module::ServiceLink>(link);
+        }
         if let Some(mark) = &prepared.elevation {
             extensions.insert::<nurt_contracts::stage::ElevatedRun>(Arc::new(
                 nurt_contracts::stage::ElevatedRun {
