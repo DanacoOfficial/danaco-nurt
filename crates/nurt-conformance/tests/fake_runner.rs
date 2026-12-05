@@ -34,7 +34,16 @@ use nurt_conformance::report::ConformanceReport;
 use nurt_conformance::runner::{self, RunOptions};
 use nurt_conformance::schemas::SchemaSet;
 
-const BIN: &str = env!("CARGO_BIN_EXE_nurt-conformance");
+/// Path of the binary under test. A nextest archive runs outside the build
+/// directory, so the path nextest sets at run time takes precedence over the
+/// compile-time path, which exists only in the build directory.
+fn bin() -> &'static str {
+    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        std::env::var("NEXTEST_BIN_EXE_nurt-conformance")
+            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt-conformance").to_owned())
+    })
+}
 
 /// Time limit of the start of a fake server process and of `initialize`.
 const STARTUP_LIMIT: Duration = Duration::from_secs(300);
@@ -65,7 +74,11 @@ fn conformance() -> PathBuf {
 }
 
 fn command(deviation: Option<Break>) -> String {
-    let mut command = format!("'{BIN}' fake-serve --cases '{}'", conformance().display());
+    let mut command = format!(
+        "'{}' fake-serve --cases '{}'",
+        bin(),
+        conformance().display()
+    );
     if let Some(deviation) = deviation {
         command.push_str(&format!(" --break {}", deviation.name()));
     }
@@ -203,7 +216,7 @@ fn the_program_reports_through_its_exit_code() {
     let dir = tempfile::tempdir().unwrap();
     let report = dir.path().join("report.json");
     let cases = conformance();
-    let pass = Command::new(BIN)
+    let pass = Command::new(bin())
         .args([
             "run",
             "--impl",
@@ -233,7 +246,7 @@ fn the_program_reports_through_its_exit_code() {
     assert!(String::from_utf8_lossy(&pass.stdout).contains("mandatory: 1 passed"));
     assert!(report.is_file());
 
-    let fail = Command::new(BIN)
+    let fail = Command::new(bin())
         .args([
             "run",
             "--impl",
@@ -258,7 +271,7 @@ fn the_program_reports_through_its_exit_code() {
         vec!["run", "--impl", "x", "--startup-timeout", "soon"],
         vec!["fake-serve", "--break", "everything"],
     ] {
-        let output = Command::new(BIN)
+        let output = Command::new(bin())
             .args(&args)
             .arg("--cases")
             .arg(&cases)
@@ -268,7 +281,7 @@ fn the_program_reports_through_its_exit_code() {
         assert_eq!(output.status.code(), Some(2), "{args:?}");
         assert!(String::from_utf8_lossy(&output.stderr).starts_with("nurt-conformance: "));
     }
-    let missing = Command::new(BIN)
+    let missing = Command::new(bin())
         .args(["serve", "--stdio"])
         .env_remove("NURT_CONFORMANCE_CASES")
         .output()
@@ -279,7 +292,7 @@ fn the_program_reports_through_its_exit_code() {
 #[test]
 fn serve_reads_the_cases_from_the_environment() {
     use std::io::Write as _;
-    let mut child = Command::new(BIN)
+    let mut child = Command::new(bin())
         .args(["serve", "--stdio"])
         .env("NURT_CONFORMANCE_CASES", conformance())
         .stdin(std::process::Stdio::piped())
