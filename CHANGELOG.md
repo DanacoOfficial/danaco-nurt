@@ -480,6 +480,17 @@ their own version numbers, described in the specification.
   elapsed time of a progress line is normalised in the assertions.
 - Dependencies: `wasmtime` 51.0.1, which fixes RUSTSEC-2026-0640 and the
   advisory of the stale exit frame pointer in `resource.drop`.
+- The example of the module `record` of `nurt-contracts` builds again: it
+  writes `kind`, `size` and `modified` of an `Entry` as optional values, as
+  the fields are declared, so the documentation tests of the workspace pass.
+- The interface list of the `os` module of the Node binding is read with a
+  single uninitialised slot for the head and walked with `as_ref`, as the
+  interface lists of `nurt-net` are, so no raw pointer is dereferenced in the
+  walk.
+- `ConvertFrom-SecureString` takes the initialization vector of a sealed text
+  from the random source of the operating system. It took it from the shared
+  generator of the cmdlets, which `Get-Random -SetSeed` makes repeatable; that
+  generator is now used only when the system source fails.
 
 ## [0.1.7] - 2026-12-04
 
