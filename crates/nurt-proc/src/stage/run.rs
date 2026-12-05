@@ -936,8 +936,8 @@ pub(crate) fn run_tool(
         },
         view: OutputView {
             show: ShowMode::Both,
-            head: Some(config.output.head),
-            tail: Some(config.output.tail),
+            head: Some(crate::iface::line_limit(config.output.head)),
+            tail: Some(crate::iface::line_limit(config.output.tail)),
             ..OutputView::default()
         },
         kind: match run.kind {

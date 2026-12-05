@@ -176,14 +176,18 @@ group as its first line, ` … `, its last line and ` (×N)`, for example
 `item 1 … item 3 (×3)`; `off` keeps every line; `true` and `false` are read
 as `identical` and `off`),
 selected by `filter` with `context` lines around each match (or, for `show:
-errors` and for `show: auto` after a failure of output longer than 20 lines,
-by the built-in error line patterns with 2 lines of context), limited to the
-first `head` and the last `tail` lines, and cut to 400 characters per line
-(the rest becomes `… [+N characters]`). The text of all streams together then
-fits in `max_bytes` bytes (4096 by default, key `output.max_bytes`, `0` is no
+errors`, by the built-in error line patterns with 2 lines of context), limited
+to the first `head` and the last `tail` lines when the call gives them, and
+cut to 4000 characters per line (the rest becomes `… [+N characters]`).
+Without `head` and `tail` every line is kept, and the budget of the response
+(`output.budget_chars`, 4000 characters by default; see `next`) is the only
+limit of the text: an output that fits in it is shown whole, a longer one ends
+with `more: next`. The record keeps at most `max_bytes` bytes of the text of
+all streams together (1048576 by default, key `output.max_bytes`, `0` is no
 limit), filled in this order: the errors found in the output of a known tool,
 the end of standard error, the end of standard output, the beginning of the
-output; the end has precedence over the beginning. `quiet_on_success` and
+output; the end has precedence over the beginning. The whole output is in the
+file that the result names. `quiet_on_success` and
 `show: none` return no text but keep the counters, `summary_lines` and
 `progress`. `shown` reports, per stream, the lines kept from the start and
 from the end, the lines left out between them and the lines removed by the
@@ -194,11 +198,11 @@ Standard error is shown next to standard output with every `show` mode except
 diagnostics of a program are written there; `shown.stderr` reports how many of
 its lines the text holds, and `stderr_file` holds all of them.
 
-With `show: auto` and without `head`, `tail` and `filter`, a run that exits
-with 0 returns the last 5 lines of each stream and the field `digest`, one line
-with the exit code, the time, and the lines and bytes of output (for a known
-tool also its counters, for example `cargo: 0 errors, 3 warnings`). A failed
-run returns the full budget.
+With `show: auto` a run returns the whole output of each stream, up to the
+budget of the response. `show: summary` returns the last 5 lines of each
+stream and the field `digest`, one line with the exit code, the time, and the
+lines and bytes of output (for a known tool also its counters, for example
+`cargo: 0 errors, 3 warnings`).
 
 Known formats. After a failure of output longer than 20 lines, `show: auto`
 recognises the output of `cargo` and `rustc` (`error[E0308]` with
@@ -207,9 +211,7 @@ traceback line). The field `diagnostics` then has `tool`, `errors` and
 `warnings` (the numbers of all of them) and `first`, the first 10 distinct
 errors, each with the one-line fields `file`, `line`, `col`, `code`, `message`
 and `severity` (and `count` when the same error was reported in several
-places); the text keeps only the last 10 lines of the output instead of
-hundreds of warnings. A shorter output is returned whole and has no
-`diagnostics`. A line `error: message` without a code and a location counts as
+places). A shorter output has no `diagnostics`. A line `error: message` without a code and a location counts as
 an error of `cargo` only when the output shows another mark of it.
 
 Verdict in the text. A record with `diagnostics` is written as the verdict
@@ -217,16 +219,12 @@ first: a line with the counters (`cargo: 40 errors, 40 warnings`), then one
 line for each of the first at most 10 errors in the form
 `file:line:col  code  message`, with `(×N)` when the error was reported in
 several places, and a line `… N more errors` for the errors that are not
-listed. Below the verdict the text keeps only the last 5 lines of each stream
-(caption `stdout tail 5`) with the file that holds the whole output. A record
-without `diagnostics` is written as before: the first 10 and the last 10 lines
-of an output longer than 20 lines. At verbosity `detailed` nothing is cut. A
-run that exits with 0 and has a `digest` has the last 5 lines of each stream
-in its record, and the text writes them below the first line, as it writes
-any output; the line `digest <text>` follows them only when lines are left
-out, and the stream then has the caption `stdout last N of M lines (full:
-<file>; next page: cursor <c>)`. The file and the cursor are named only when
-lines are left out. The line with `cwd`, `command`, `decoded` and `pid`, and the
+listed. Below the verdict the text writes the whole output of each stream, as
+it writes any output; the budget of the response is its only cut. A run with
+`show: summary` that exits with 0 has a `digest`, and the text writes the line
+`digest <text>` after the last lines when lines are left out; the stream then
+has the caption `stdout last N of M lines (full: <file>; next page: cursor
+<c>)`. The file and the cursor are named only when lines are left out. The line with `cwd`, `command`, `decoded` and `pid`, and the
 line with the sizes of the streams belong to the verbosity `detailed`; at
 `normal` the sizes are written only when lines are left out and there is no
 `digest`. The formats `markdown` and
@@ -703,9 +701,9 @@ run ["bc", "-l"] coproc: "calc" close: true
 | `background` | `bool` | `false` | Start as a job at once, the same as wait: 0s. |
 | `merge_stderr` | `bool` | `false` | Merge standard error into standard output. |
 | `show` | `enum(auto\|both\|stdout\|stderr\|errors\|summary\|none)` | `auto` | Output returned in the result; the full output is always kept in a file. |
-| `head` | `int` | `20` | Number of first output lines returned. |
-| `tail` | `int` | `40` | Number of last output lines returned. |
-| `max_bytes` | `int` | `4096` | Bytes of output text returned in all streams together; 0 is no limit. |
+| `head` | `int` | none | Number of first output lines returned; without head and tail every line is returned and the budget of the response cuts the text. |
+| `tail` | `int` | none | Number of last output lines returned; without head and tail every line is returned and the budget of the response cuts the text. |
+| `max_bytes` | `int` | `1048576` | Bytes of output text kept in all streams together (the whole output is in the file); 0 is no limit. |
 | `filter` | `regex` | none | Return only output lines that match. |
 | `context` | `int` | `0` | Lines of context around lines matching filter. |
 | `dedupe` | `bool \| enum(off\|identical\|numbers)` | `identical` | Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers. |

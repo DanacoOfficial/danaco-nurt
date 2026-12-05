@@ -291,10 +291,11 @@ Without the approval the answer is the same as for a threshold: the status `plan
 |---|---|---|---|
 | `output.language` | `en`, `pl` | `en` | language of messages and help |
 | `output.color` | `auto`, `always`, `never` | `auto` | colours for people |
-| `output.head` | integer | `20` | first lines of program output shown in a response |
-| `output.tail` | integer | `40` | last lines of program output shown in a response |
-| `output.max_bytes` | integer | `4096` | bytes of text of one program output stream shown in a response; `0` is no limit |
-| `output.first_chars` | integer | `100000` | characters of a part of the text of a response; a text longer than a part and half of it is cut at the part, ends with a summary line and is continued by `next`; `0` is no limit |
+| `output.head` | integer | `0` | first lines of program output kept in the record of a run; `0` is no limit of lines |
+| `output.tail` | integer | `0` | last lines of program output kept in the record of a run; `0` is no limit of lines |
+| `output.max_bytes` | integer | `1048576` | bytes of text of one program output stream kept in the record of a run (the whole output stays in the spool file); `0` is no limit |
+| `output.budget_chars` | integer | `4000` | characters of the text of a response; a text up to the budget is given whole, a longer text is cut at the end of a line, ends with `more: next` and is continued by `next` (the following budget) or `next all` (the rest); the call parameter `budget_chars` overrides it; `0` is no limit |
+| `output.first_chars` | integer | none | the earlier name of `output.budget_chars`; when set, it takes the place of the budget |
 | `output.spool_ttl` | duration | `1h` | lifetime of files with complete program output |
 | `output.results_dir` | path | none: `results` in the state directory | directory of complete results saved to files |
 

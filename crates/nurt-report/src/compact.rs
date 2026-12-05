@@ -20,7 +20,7 @@ use crate::facts::{error_facts, json_text, short_hash, value_text};
 use crate::lines::{single_line, visible_controls};
 use crate::options::RenderOptions;
 use crate::shape::Shaped;
-use crate::verdict::{self, DIAGNOSTICS_FIELD, Diagnostics, MAX_ENTRIES, TAIL_LINES};
+use crate::verdict::{self, DIAGNOSTICS_FIELD, Diagnostics, MAX_ENTRIES};
 
 /// Renders a shaped report as one line per record.
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
@@ -141,8 +141,8 @@ fn succeeded(record: &Record) -> bool {
 /// `diagnostics` or a `digest` is the line of the record without
 /// `diagnostics`, then the line `diagnostics` with the counters of the tool
 /// and one line `diagnostic` for each of the first errors. The output of the
-/// record is cut to its last 5 lines when it has `diagnostics`, and left out
-/// when a run that succeeded has a `digest`; `trim` is false at the verbosity
+/// record stays whole (the budget of the response cuts the text), and is left
+/// out when a run that succeeded has a `digest`; `trim` is false at the verbosity
 /// `detailed`, which cuts nothing. Every other record is one line.
 fn result_lines(record: &Record, trim: bool) -> Vec<String> {
     let diagnostics = Diagnostics::of(record);
@@ -157,13 +157,6 @@ fn result_lines(record: &Record, trim: bool) -> Vec<String> {
     if trim && digest.is_some() && succeeded(record) {
         shown.remove("stdout");
         shown.remove("stderr");
-    } else if trim && diagnostics.is_some() {
-        for stream in ["stdout", "stderr"] {
-            if let Some(Value::Text(text)) = record.get(stream) {
-                let tail = verdict::last_lines(text, TAIL_LINES).join("\n");
-                shown.set(stream, Value::Text(tail));
-            }
-        }
     }
     let mut lines = vec![record_line(&shown)];
     if let Some(found) = diagnostics {

@@ -1819,20 +1819,18 @@ summary = "Output returned in the result; the full output is always kept in a fi
 [[command.param]]
 name = "head"
 type = "int"
-default = "20"
-summary = "Number of first output lines returned."
+summary = "Number of first output lines returned; without head and tail every line is returned and the budget of the response cuts the text."
 
 [[command.param]]
 name = "tail"
 type = "int"
-default = "40"
-summary = "Number of last output lines returned."
+summary = "Number of last output lines returned; without head and tail every line is returned and the budget of the response cuts the text."
 
 [[command.param]]
 name = "max_bytes"
 type = "int"
-default = "4096"
-summary = "Bytes of output text returned in all streams together; 0 is no limit."
+default = "1048576"
+summary = "Bytes of output text kept in all streams together (the whole output is in the file); 0 is no limit."
 
 [[command.param]]
 name = "filter"

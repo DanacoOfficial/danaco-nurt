@@ -95,23 +95,16 @@ fn the_place_and_the_sizes_of_a_run_belong_to_the_detailed_text() {
 }
 
 #[test]
-fn a_long_output_is_cut_to_its_last_lines_and_says_where_the_rest_is() {
+fn a_long_output_that_fits_in_the_budget_is_written_whole() {
     let home = tempfile::tempdir().unwrap();
     let (_, program) = project(home.path(), 40);
     let shown = text(home.path(), &[&program]);
     let lines: Vec<&str> = shown.lines().collect();
     assert!(lines[0].starts_with("OK run \u{b7} exit_code 0"), "{shown}");
-    assert!(lines[0].ends_with("more: next"), "{shown}");
-    assert!(
-        lines[1].starts_with("  stdout last 5 of 40 lines ("),
-        "{shown}"
-    );
-    assert!(lines[1].contains("(full: "), "{shown}");
-    assert!(
-        !shown.contains("next page"),
-        "a finished run has no page after its end: {shown}"
-    );
-    assert_eq!(lines[2], "    item 36", "{shown}");
-    assert_eq!(lines[6], "    item 40", "{shown}");
-    assert!(shown.contains("digest exit 0 in "), "{shown}");
+    assert!(!lines[0].ends_with("more: next"), "{shown}");
+    assert_eq!(lines[1], "  item 1", "{shown}");
+    assert_eq!(lines[40], "  item 40", "{shown}");
+    for left_out in ["last 5 of", "digest", "next page", "(full: "] {
+        assert!(!shown.contains(left_out), "{left_out}: {shown}");
+    }
 }

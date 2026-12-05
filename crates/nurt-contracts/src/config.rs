@@ -1776,20 +1776,28 @@ pub struct OutputConfig {
     /// Key `output.color`, variable `NURT_COLOR`: colours for people (`auto`,
     /// `always` or `never`). Default `auto`.
     pub color: ColorMode,
-    /// Key `output.head`: first lines of program output shown in a response.
-    /// Default `20`.
+    /// Key `output.head`: first lines of program output kept in the record of
+    /// a run; `0` is no limit of lines, so that the budget of the response
+    /// (`output.budget_chars`) is the only limit. Default `0`.
     pub head: u32,
-    /// Key `output.tail`: last lines of program output shown in a response.
-    /// Default `40`.
+    /// Key `output.tail`: last lines of program output kept in the record of
+    /// a run; `0` is no limit of lines. Default `0`.
     pub tail: u32,
     /// Key `output.max_bytes`: bytes of text of one program output stream
-    /// shown in a response; `0` is no limit. Default `4096`.
+    /// kept in the record of a run (the whole output stays in the spool
+    /// file); `0` is no limit. Default `1048576`.
     pub max_bytes: u32,
-    /// Key `output.first_chars`: characters of a part of the text of a
-    /// response; a text longer than a part and half of it is cut at the part,
-    /// ends with a summary line and is continued by `next`; `0` is no limit.
-    /// Default `100000`.
-    pub first_chars: u32,
+    /// Key `output.budget_chars`: characters
+    /// of the text of a response. A text up to the budget is given whole; a
+    /// longer text is cut at the end of the last line that fits, ends with
+    /// `more: next`, and `next` gives the following budget of the same text
+    /// (`next all` gives the rest). A call overrides it with `budget_chars`;
+    /// `0` is no limit. Default `4000`.
+    pub budget_chars: u32,
+    /// Key `output.first_chars`: the earlier name of `output.budget_chars`.
+    /// When the key is set it takes the place of the budget; it never cuts
+    /// below the budget unless it is set explicitly. Default none.
+    pub first_chars: Option<u32>,
     /// Key `output.spool_ttl`: lifetime of files with complete program output.
     /// Default `1h`.
     pub spool_ttl: DurationSetting,
@@ -1804,13 +1812,23 @@ impl Default for OutputConfig {
         Self {
             language: Language::En,
             color: ColorMode::Auto,
-            head: 20,
-            tail: 40,
-            max_bytes: 4096,
-            first_chars: 100_000,
+            head: 0,
+            tail: 0,
+            max_bytes: 1_048_576,
+            budget_chars: 4000,
+            first_chars: None,
             spool_ttl: DurationSetting::from_secs(3600),
             results_dir: None,
         }
+    }
+}
+
+impl OutputConfig {
+    /// Characters of the text of a response: `output.first_chars` when the
+    /// earlier key is set, else `output.budget_chars`; `0` is no limit.
+    #[must_use]
+    pub fn budget(&self) -> u32 {
+        self.first_chars.unwrap_or(self.budget_chars)
     }
 }
 

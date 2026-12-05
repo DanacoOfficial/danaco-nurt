@@ -775,7 +775,7 @@ mod stage {
             (
                 crate::iface::ShowMode::Errors,
                 Some(5),
-                Some(40),
+                Some(0),
                 Some("(?i)err"),
                 ["passed".to_owned()].as_slice(),
                 None,

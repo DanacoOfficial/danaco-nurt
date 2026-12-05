@@ -1838,10 +1838,12 @@ impl Engine {
             let rows = report.records.as_ref().map_or(0, |page| page.rows.len());
             let mut options = prepared.options.clone();
             options.limit = Some(limit.max(u32::try_from(rows).unwrap_or(u32::MAX)));
+            options.budget_chars = None;
             respond_with(&report, &options)
         } else {
             let mut options = prepared.options.clone();
             options.limit = Some(limit);
+            options.budget_chars = None;
             respond_with(&report, &options)
         };
         let mut pipelines = pipelines.to_vec();
@@ -1891,14 +1893,7 @@ impl Engine {
             _ if self.cuts_lines(&response, prepared) => {
                 self.shorten_lines(response, prepared, program)
             }
-            _ if gives_whole_text(
-                &response.report,
-                prepared.asked_max_chars || prepared.asked_save_to,
-                program,
-            ) =>
-            {
-                response
-            }
+            _ if gives_whole_text(prepared.asked_max_chars || prepared.asked_save_to) => response,
             _ => self.shorten(response, prepared, program),
         }
     }
@@ -1931,7 +1926,7 @@ impl Engine {
         let keep = usize::try_from(prepared.options.limit())
             .unwrap_or(usize::MAX)
             .saturating_add(1);
-        let part = match u64::from(prepared.config.config().output.first_chars) {
+        let part = match text_budget(prepared) {
             0 => u64::MAX,
             chars => chars,
         };
@@ -1956,12 +1951,12 @@ impl Engine {
         prepared: &Prepared,
         program: Option<&ProgramRef>,
     ) -> Response {
-        let first = u64::from(prepared.config.config().output.first_chars);
+        let first = text_budget(prepared);
         let Some(rendered) = response.rendered.as_ref() else {
             return response;
         };
         let total = u64::try_from(rendered.text.chars().count()).unwrap_or(u64::MAX);
-        if first == 0 || total <= whole_limit(first) {
+        if first == 0 || total <= first {
             return response;
         }
         self.cut_text(response, prepared, program, first, |text| {
@@ -3128,66 +3123,21 @@ fn failure(
         .unwrap_or_else(|_| failed_report(&program.kind, error))
 }
 
-/// Parameters of `read` that select a part of a file; a call that names one
-/// asks for exactly that part.
-const READ_SELECTORS: [&str; 6] = ["lines", "last", "around", "symbol", "section", "cell"];
-
-/// Whether the program text names a selector of `read` as a parameter.
-fn names_read_selector(text: &str) -> bool {
-    READ_SELECTORS.iter().any(|name| {
-        text.match_indices(name).any(|(start, _)| {
-            let before = text[..start].chars().next_back();
-            let after = text[start + name.len()..].trim_start();
-            before.is_none_or(|c| !c.is_alphanumeric() && c != '_' && c != '-')
-                && after.starts_with(':')
-        })
-    })
+/// Characters of the text of a response: the `budget_chars` that the call
+/// gave, else `output.budget_chars` of the configuration; `0` is no limit.
+fn text_budget(prepared: &Prepared) -> u64 {
+    prepared
+        .options
+        .budget_chars
+        .unwrap_or_else(|| u64::from(prepared.config.config().output.budget()))
 }
 
-/// Source commands whose text grows without bound with the data they read:
-/// file content, directory trees, match lists, logs and large text diffs.
-/// Only the text of these is given in parts. The text of every other command
-/// is finite and is given whole, so a listing such as `disks`, `processes`,
-/// `jobs`, `ports`, `info` or `help` is never cut to `output.first_chars`.
-const BULK_READ_KINDS: [&str; 12] = [
-    "read",
-    "lines",
-    "find",
-    "list",
-    "search",
-    "logs",
-    "diff",
-    "http.request",
-    "code.references",
-    "code.symbols",
-    "code.outline",
-    "code.call_hierarchy",
-];
-
-/// Whether the text of a response is given whole, whatever
-/// `output.first_chars` says. Only the text of a reading program that no one
-/// asked for in particular is bulk data and is given in parts: the text of
-/// an effect report, of a `run`, `job`, `test`, `analysis` or `git` result
-/// and of an error is what a caller needs whole, and so is a part of a file
-/// that the call selected (`lines`, `last`, `around`, `symbol`, `section`,
-/// `cell`) or a length that the call gave with `max_chars`.
-fn gives_whole_text(report: &Report, asked_max_chars: bool, program: Option<&ProgramRef>) -> bool {
-    let diagnostic = [
-        &report.exec,
-        &report.job,
-        &report.test,
-        &report.analysis,
-        &report.git,
-    ]
-    .iter()
-    .any(|record| record.is_some());
-    let effect = report.op.is_some() || !report.changes.is_empty();
-    let selected = report.kind == "read"
-        && program
-            .and_then(|program| program.text.as_deref())
-            .is_some_and(names_read_selector);
-    let bulk = BULK_READ_KINDS.contains(&report.kind.as_str());
-    asked_max_chars || diagnostic || effect || report.error.is_some() || selected || !bulk
+/// Whether the text of a response is given whole, whatever the budget says.
+/// The budget cuts the text of every response, a `run`, a change and an error
+/// included; only a length that the call gave with `max_chars` is the call's
+/// own decision and leaves the text whole.
+fn gives_whole_text(asked_max_chars: bool) -> bool {
+    asked_max_chars
 }
 
 /// Page size of the first response. A call that gave `limit` gets exactly
@@ -3227,9 +3177,9 @@ fn default_part(request: &ContinuationRequest, prepared: &Prepared) -> u64 {
     let lines = if prepared.asked_limit {
         u64::from(prepared.options.limit())
     } else {
-        let configured = u64::from(prepared.config.config().output.first_chars);
+        let configured = text_budget(prepared);
         let chars = if configured == 0 {
-            u64::from(nurt_contracts::config::OutputConfig::default().first_chars)
+            u64::from(nurt_contracts::config::OutputConfig::default().budget_chars)
         } else {
             configured
         };
@@ -3258,7 +3208,7 @@ fn part_summary(continuation: &Continuation, lines: Option<(usize, usize)>) -> S
         ),
         None => format!("{} of {total} chars", continuation.shown),
     };
-    format!("[{counted}; next part: {call}, the rest: {call} all]")
+    format!("[{counted}; {more}, the rest: {call} all]")
 }
 
 /// Response with the result rendered for the options of the request; the
@@ -3931,71 +3881,9 @@ mod tests {
     }
 
     #[test]
-    fn a_selector_of_read_is_a_parameter_and_not_a_part_of_a_word() {
-        for text in [
-            "read \"/a/f\" lines: [10..20]",
-            "read \"/a/f\" last: 20",
-            "read \"/a/f\" around: /todo/ context: 2",
-            "read \"/a/f\" symbol: \"Server.start\"",
-            "read \"/a/f\" section : \"Intro\"",
-        ] {
-            assert!(names_read_selector(text), "{text}");
-        }
-        for text in [
-            "read \"/a/f\"",
-            "read \"/a/lines.txt\"",
-            "read \"/a/f\" view: outline",
-            "read \"/a/f\" first_lines: 3",
-        ] {
-            assert!(!names_read_selector(text), "{text}");
-        }
-    }
-
-    #[test]
-    fn only_a_reading_program_that_selected_nothing_is_given_in_parts() {
-        let with = |text: &str| Some(ProgramRef::of(&text, Some(text.to_owned())));
-        let read = Report::new(ReportStatus::Ok, "read");
-        let whole = |report: &Report, asked: bool, text: &str| {
-            gives_whole_text(report, asked, with(text).as_ref())
-        };
-        assert!(!whole(&read, false, "read \"/a/f\""));
-        assert!(whole(&read, false, "read \"/a/f\" lines: [1..40]"));
-        let find = Report::new(ReportStatus::Ok, "find");
-        assert!(!whole(&find, false, "find \"/a\" lines: 3"));
-        assert!(whole(&find, true, "find \"/a\""));
-        assert!(gives_whole_text(&find, true, None));
-        let mut effect = Report::new(ReportStatus::Ok, "replace");
-        effect.op = Some(7);
-        assert!(whole(&effect, false, "replace /a/ \"b\""));
-        let mut run = Report::new(ReportStatus::Ok, "run");
-        run.exec = Some(Record::new(RecordKind::Exec));
-        assert!(whole(&run, false, "run [\"make\"]"));
-    }
-
-    #[test]
-    fn a_finite_listing_is_given_whole_and_a_bulk_reader_in_parts() {
-        for kind in [
-            "disks",
-            "processes",
-            "jobs",
-            "ports",
-            "info",
-            "help",
-            "history",
-        ] {
-            let report = Report::new(ReportStatus::Ok, kind);
-            assert!(
-                gives_whole_text(&report, false, None),
-                "{kind} is a finite listing and is given whole"
-            );
-        }
-        for kind in ["read", "lines", "find", "list", "search", "logs", "diff"] {
-            let report = Report::new(ReportStatus::Ok, kind);
-            assert!(
-                !gives_whole_text(&report, false, None),
-                "{kind} reads bulk data and is given in parts"
-            );
-        }
+    fn only_a_length_that_the_call_gave_leaves_the_text_whole() {
+        assert!(gives_whole_text(true));
+        assert!(!gives_whole_text(false));
     }
 
     /// Response of a `read` of a whole file whose text has a header line and
@@ -4022,15 +3910,15 @@ mod tests {
     }
 
     #[test]
-    fn a_read_of_a_normal_file_is_given_whole_by_default() {
+    fn a_text_up_to_the_budget_is_given_whole_and_a_longer_one_in_parts() {
         let temp = tempfile::tempdir().unwrap();
         let engine = engine(&temp.path().join("state"));
         assert_eq!(
-            nurt_contracts::config::OutputConfig::default().first_chars,
-            100_000
+            nurt_contracts::config::OutputConfig::default().budget(),
+            4000
         );
         let request = Request::program("read \"/a/f\"");
-        // 52 lines of 60 characters: 3 kB, six times the old first part.
+        // 52 lines of 60 characters: 3.1 kB, within the budget of 4000.
         let response = read_response(&request.options, 52, 60);
         let whole = text_of(&response).to_owned();
         let given = fitted(&engine, response, &request);
@@ -4040,8 +3928,25 @@ mod tests {
         let response = read_response(&request.options, 1500, 100);
         let given = fitted(&engine, response, &request);
         let continuation = given.report.continuation.as_ref().expect("a continuation");
-        assert!(continuation.shown <= 100_000, "{}", continuation.shown);
-        assert!(text_of(&given).contains("next part: next"));
+        assert!(continuation.shown <= 4000, "{}", continuation.shown);
+        assert!(text_of(&given).contains("; more: next, the rest: next all]"));
+    }
+
+    #[test]
+    fn a_call_overrides_the_budget_of_the_configuration() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let mut request = Request::program("read \"/a/f\"");
+        request.options.budget_chars = Some(10_000);
+        let response = read_response(&request.options, 100, 60);
+        let whole = text_of(&response).to_owned();
+        let given = fitted(&engine, response, &request);
+        assert_eq!(text_of(&given), whole);
+        request.options.budget_chars = Some(1000);
+        let response = read_response(&request.options, 100, 60);
+        let given = fitted(&engine, response, &request);
+        let continuation = given.report.continuation.as_ref().expect("a continuation");
+        assert!(continuation.shown <= 1000, "{}", continuation.shown);
     }
 
     #[test]

@@ -28,7 +28,7 @@ use crate::options::RenderOptions;
 use crate::shape::Shaped;
 use crate::tree;
 use crate::units::plural;
-use crate::verdict::{self, DIAGNOSTICS_FIELD, DIGEST_FIELD, Diagnostics, MAX_ENTRIES, TAIL_LINES};
+use crate::verdict::{self, DIAGNOSTICS_FIELD, DIGEST_FIELD, Diagnostics, MAX_ENTRIES};
 
 const FENCE: &str = "```";
 
@@ -262,10 +262,10 @@ fn succeeded(record: &Record) -> bool {
 }
 
 /// Writes the verdict of a run record: the counters and the first errors of
-/// a known tool as a list, then the output of each stream, cut to its last 5
-/// lines when there is a verdict and `trim` is set. With a `digest` of a run
-/// that succeeded the output is the digest and the file with the full
-/// output. A record without `diagnostics` and `digest` is written whole.
+/// a known tool as a list, then the output of each stream, whole: the budget
+/// of the response is the only cut of the text. With a `digest` of a run that
+/// succeeded the output is the digest and the file with the full output. A
+/// record without `diagnostics` and `digest` is written whole.
 fn run_result(blocks: &mut Vec<String>, record: &Record, trim: bool) {
     let diagnostics = Diagnostics::of(record);
     if let Some(found) = &diagnostics {
@@ -292,18 +292,9 @@ fn run_result(blocks: &mut Vec<String>, record: &Record, trim: bool) {
         let Some(text) = field_str(record, stream).filter(|text| !text.is_empty()) else {
             continue;
         };
-        let whole = text.trim_end_matches('\n');
-        let lines: Vec<&str> = whole.lines().collect();
-        let (caption, body) = if trim && diagnostics.is_some() && lines.len() > TAIL_LINES {
-            (
-                format!("{stream} (last {TAIL_LINES} lines)"),
-                lines[lines.len() - TAIL_LINES..].join("\n"),
-            )
-        } else {
-            (stream.to_owned(), whole.to_owned())
-        };
-        let fence = fence_for(&body);
-        blocks.push(format!("**{caption}**\n{fence}\n{body}\n{fence}"));
+        let body = text.trim_end_matches('\n');
+        let fence = fence_for(body);
+        blocks.push(format!("**{stream}**\n{fence}\n{body}\n{fence}"));
     }
 }
 

@@ -34,6 +34,18 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The text of a response has one budget: `output.budget_chars`, 4000
+  characters by default (the call parameter `budget_chars` overrides it, `0` is
+  no limit). A text up to the budget is given whole: the output of a `run` is
+  no longer cut to its last 5 lines, to its first and last 10 lines or to 4096
+  bytes, and the head and tail of 20 and 40 lines are gone. A longer text is cut
+  at the end of the last line that fits, ends with `more: next`, `next` gives
+  the following 4000 characters of the same text and `next all` the rest. The
+  text of a run, a job, a change and an error is cut by the budget as well. The
+  keys `output.head` and `output.tail` now default to `0` (no limit of lines),
+  `output.max_bytes` to `1048576` and the key `output.first_chars` is the
+  earlier name of `output.budget_chars`. The whole output of a run stays in the
+  spool file. A line longer than 4000 characters is cut and marked.
 - A program on the terminal of the user is watched on events: a stop, a
   continue or the end of the program and the commands `fg`, `bg` and `kill`
   wake the terminal pump at once through a pipe that a handler of `SIGCHLD`

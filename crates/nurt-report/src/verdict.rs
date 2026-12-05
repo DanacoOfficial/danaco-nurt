@@ -204,12 +204,6 @@ pub(crate) fn digest_counters(digest: &str) -> Option<&str> {
     })
 }
 
-/// The last `count` lines of a text.
-pub(crate) fn last_lines(text: &str, count: usize) -> Vec<&str> {
-    let lines: Vec<&str> = text.lines().collect();
-    lines[lines.len().saturating_sub(count)..].to_vec()
-}
-
 fn fields_of(value: &Value) -> Option<&Fields> {
     match value {
         Value::Map(fields) => Some(fields),
@@ -379,13 +373,6 @@ mod tests {
             digest_counters("exit 0 in 4 ms; 1 lines, 3 bytes of output"),
             None
         );
-    }
-
-    #[test]
-    fn takes_the_last_lines() {
-        assert_eq!(last_lines("a\nb\nc", 2), ["b", "c"]);
-        assert_eq!(last_lines("a", 5), ["a"]);
-        assert!(last_lines("", 5).is_empty());
     }
 }
 

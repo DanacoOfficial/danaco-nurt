@@ -30,7 +30,7 @@ części, gdy ten wiersz kończy się w drugiej połowie części, a w przeciwny
 między dwoma znakami; kończy się wierszem podsumowania:
 
 ```text
-[466 of 1025 chars, 12 of 26 lines; next part: next, the rest: next all]
+[466 of 1025 chars, 12 of 26 lines; more: next, the rest: next all]
 ```
 
 `next` podaje następną część tego tekstu albo całą resztę, gdy reszta ma do

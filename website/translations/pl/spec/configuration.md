@@ -296,10 +296,11 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 |---|---|---|---|
 | `output.language` | `en`, `pl` | `en` | język komunikatów i pomocy |
 | `output.color` | `auto`, `always`, `never` | `auto` | kolory dla ludzi |
-| `output.head` | liczba całkowita | `20` | pierwsze wiersze wyjścia programu pokazywane w odpowiedzi |
-| `output.tail` | liczba całkowita | `40` | ostatnie wiersze wyjścia programu pokazywane w odpowiedzi |
-| `output.max_bytes` | liczba całkowita | `4096` | bajty tekstu jednego strumienia wyjścia programu pokazywane w odpowiedzi; `0` oznacza brak limitu |
-| `output.first_chars` | liczba całkowita | `100000` | znaki części tekstu odpowiedzi; tekst dłuższy niż część i jej połowa jest obcinany na tej części, kończy się wierszem podsumowania i jest kontynuowany przez `next`; `0` oznacza brak limitu |
+| `output.head` | liczba całkowita | `0` | pierwsze wiersze wyjścia programu zachowane w rekordzie `run`; `0` oznacza brak limitu wierszy |
+| `output.tail` | liczba całkowita | `0` | ostatnie wiersze wyjścia programu zachowane w rekordzie `run`; `0` oznacza brak limitu wierszy |
+| `output.max_bytes` | liczba całkowita | `1048576` | bajty tekstu jednego strumienia wyjścia programu zachowane w rekordzie `run` (całe wyjście zostaje w pliku); `0` oznacza brak limitu |
+| `output.budget_chars` | liczba całkowita | `4000` | znaki tekstu odpowiedzi; tekst do budżetu jest podawany w całości, dłuższy jest cięty na końcu wiersza, kończy się `more: next` i jest kontynuowany przez `next` (kolejny budżet) lub `next all` (reszta); parametr wywołania `budget_chars` go nadpisuje; `0` oznacza brak limitu |
+| `output.first_chars` | liczba całkowita | brak | wcześniejsza nazwa `output.budget_chars`; gdy ustawiony, zastępuje budżet |
 | `output.spool_ttl` | czas trwania | `1h` | czas życia plików z pełnym wyjściem programu |
 | `output.results_dir` | ścieżka | brak: `results` w katalogu stanu | katalog pełnych wyników zapisanych do plików |
 

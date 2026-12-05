@@ -36,8 +36,6 @@ use crate::verdict::{self, DIAGNOSTICS_FIELD, DIGEST_FIELD, Diagnostics, MAX_ENT
 
 const ELLIPSIS: &str = "\u{2026}";
 const INDENT: &str = "  ";
-const OUTPUT_HEAD_LINES: usize = 10;
-const OUTPUT_TAIL_LINES: usize = 10;
 
 /// Errors that the one-line text of a failed run at verbosity `quiet` lists.
 const QUIET_ENTRIES: usize = 3;
@@ -129,13 +127,13 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     let first = headline::line(report, options.verbosity == Verbosity::Quiet);
     out.styled(first.clone(), verdict_style(verdict));
     cause(&mut out, report, verdict, options);
-    job_block(&mut out, report, options);
+    job_block(&mut out, report);
     records(&mut out, report, options);
     changes(&mut out, shaped, options.verbosity, base);
     diff(&mut out, shaped, base);
     bulk(&mut out, report);
     if options.verbosity != Verbosity::Quiet {
-        exec_output(&mut out, report, &shaped.folded, options, base);
+        exec_output(&mut out, report, &shaped.folded, base);
         exec_place(&mut out, report, options.verbosity);
     }
     corrections(&mut out, report, options.verbosity);
@@ -251,17 +249,11 @@ fn targets(out: &mut Lines, report: &Report, verbosity: Verbosity) {
 
 /// Writes what a run produced: the verdict of a known tool and the output,
 /// then the files that it changed.
-fn exec_output(
-    out: &mut Lines,
-    report: &Report,
-    folded: &[FoldedDirectory],
-    options: &RenderOptions,
-    base: Option<&str>,
-) {
+fn exec_output(out: &mut Lines, report: &Report, folded: &[FoldedDirectory], base: Option<&str>) {
     let Some(exec) = &report.exec else {
         return;
     };
-    run_result(out, exec, options.verbosity != Verbosity::Detailed);
+    run_result(out, exec);
     run_changes(out, report, folded, exec, base);
 }
 
@@ -274,7 +266,7 @@ fn exec_place(out: &mut Lines, report: &Report, verbosity: Verbosity) {
         return;
     };
     if verbosity != Verbosity::Detailed {
-        if output_cut(exec, true) && digest_shown(exec, true).is_none() {
+        if output_cut(exec) && digest_shown(exec).is_none() {
             out.plain(sizes_line(exec));
         }
         return;
@@ -306,54 +298,27 @@ fn sizes_line(exec: &Record) -> String {
     .join(SEPARATOR)
 }
 
-/// How much of a stream of output the text shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Cut {
-    /// The whole stream.
-    Whole,
-    /// The first and the last 10 lines of a stream longer than 20 lines.
-    HeadTail,
-    /// The last 5 lines of a longer stream; the verdict has the errors.
-    Tail,
-}
-
 /// Writes what a run (a record `exec`, or a record `job` of a finished job)
 /// has to tell below its first lines: the verdict of a known tool, that is
 /// the counters and the first errors, and the output of each stream. The
-/// output is written whenever the record holds it; it is cut to its last 5
-/// lines when the record has a verdict (`diagnostics`, or a `digest` of a run
-/// that succeeded), else to its first and last 10 lines when it is longer than
-/// 20 lines. The line `digest` follows the output only when lines of it are
-/// left out. `trim` is false at the verbosity `detailed`, which cuts nothing.
-fn run_result(out: &mut Lines, record: &Record, trim: bool) {
+/// output is written whole whenever the record holds it: the text is cut only
+/// by the budget of the response (`output.budget_chars`), which `next`
+/// continues. The line `digest` follows the output only when the run left
+/// lines of it out of the record.
+fn run_result(out: &mut Lines, record: &Record) {
     if let Some(found) = Diagnostics::of(record) {
         for line in verdict::lines(&found, INDENT, MAX_ENTRIES) {
             out.plain(single_line(&line));
         }
     }
-    let how = cut_of(record, trim);
     let both = ["stdout", "stderr"]
         .iter()
         .all(|stream| field_str(record, stream).is_some_and(|text| !text.is_empty()));
     for stream in ["stdout", "stderr"] {
-        output_block(out, record, stream, how, both);
+        output_block(out, record, stream, both);
     }
-    if let Some(digest) = digest_shown(record, trim) {
+    if let Some(digest) = digest_shown(record) {
         out.plain(single_line(&format!("digest {digest}")));
-    }
-}
-
-/// How much of the output of a record the text shows.
-fn cut_of(record: &Record, trim: bool) -> Cut {
-    let verdict = Diagnostics::of(record).is_some()
-        || (headline::succeeded(record)
-            && verdict::digest_of(record)
-                .and_then(verdict::digest_counters)
-                .is_some());
-    match (trim, verdict) {
-        (false, _) => Cut::Whole,
-        (true, true) => Cut::Tail,
-        (true, false) => Cut::HeadTail,
     }
 }
 
@@ -361,9 +326,8 @@ fn cut_of(record: &Record, trim: bool) -> Cut {
 /// output out: it then says how much the run wrote. When the text shows all
 /// the output the digest says nothing that the first line and the output do
 /// not say.
-fn digest_shown(record: &Record, trim: bool) -> Option<&str> {
-    verdict::digest_of(record)
-        .filter(|_| trim && headline::succeeded(record) && output_cut(record, trim))
+fn digest_shown(record: &Record) -> Option<&str> {
+    verdict::digest_of(record).filter(|_| headline::succeeded(record) && output_cut(record))
 }
 
 /// Lines of a stream that the run left out of its record: what `shown` says
@@ -392,26 +356,16 @@ fn left_out(record: &Record, stream: &str) -> u64 {
 }
 
 /// Whether the text leaves lines of a stream out: the run left some out of its
-/// record, or the text cuts the lines that the record holds.
-fn stream_cut(record: &Record, stream: &str, how: Cut) -> bool {
-    let Some(text) = field_str(record, stream).filter(|text| !text.is_empty()) else {
-        return false;
-    };
-    let held = text.lines().count();
-    let by_text = match how {
-        Cut::Whole => false,
-        Cut::HeadTail => held > OUTPUT_HEAD_LINES + OUTPUT_TAIL_LINES,
-        Cut::Tail => held > TAIL_LINES,
-    };
-    by_text || left_out(record, stream) > 0
+/// record.
+fn stream_cut(record: &Record, stream: &str) -> bool {
+    field_str(record, stream).is_some_and(|text| !text.is_empty()) && left_out(record, stream) > 0
 }
 
 /// Whether the text leaves lines of the output of a run out.
-fn output_cut(record: &Record, trim: bool) -> bool {
-    let how = cut_of(record, trim);
+fn output_cut(record: &Record) -> bool {
     ["stdout", "stderr"]
         .iter()
-        .any(|stream| stream_cut(record, stream, how))
+        .any(|stream| stream_cut(record, stream))
 }
 
 /// The file that holds the whole output of a stream of a run: the file of the
@@ -433,39 +387,21 @@ fn stream_summary(exec: &Record, stream: &str, with_size: bool) -> String {
 /// Writes the output of one stream: its lines, below a caption when the text
 /// leaves lines out (the caption then says how many are shown and where the
 /// rest is) or when the other stream has output too.
-fn output_block(out: &mut Lines, exec: &Record, stream: &str, how: Cut, both: bool) {
+fn output_block(out: &mut Lines, exec: &Record, stream: &str, both: bool) {
     let Some(text) = field_str(exec, stream).filter(|text| !text.is_empty()) else {
         return;
     };
-    let lines: Vec<&str> = text.lines().collect();
-    let by_text = match how {
-        Cut::Whole => false,
-        Cut::HeadTail => lines.len() > OUTPUT_HEAD_LINES + OUTPUT_TAIL_LINES,
-        Cut::Tail => lines.len() > TAIL_LINES,
-    };
-    let cut = stream_cut(exec, stream, how);
-    let shown: Vec<&str> = match (by_text, how) {
-        (true, Cut::Tail) => lines[lines.len() - TAIL_LINES..].to_vec(),
-        (true, _) => {
-            let mut kept = lines[..OUTPUT_HEAD_LINES].to_vec();
-            kept.push(ELLIPSIS);
-            kept.extend_from_slice(&lines[lines.len() - OUTPUT_TAIL_LINES..]);
-            kept
-        }
-        (false, _) => lines.clone(),
-    };
+    let shown: Vec<&str> = text.lines().collect();
+    let cut = stream_cut(exec, stream);
     if cut || both {
-        let mut caption = match (by_text, how) {
-            (true, Cut::Tail) => format!("{stream} tail {TAIL_LINES}"),
-            (true, _) => format!("{stream} head {OUTPUT_HEAD_LINES} / tail {OUTPUT_TAIL_LINES}"),
-            (false, _) if cut => {
-                let total = field_u64(exec, &format!("{stream}_lines")).unwrap_or(0);
-                format!(
-                    "{stream} last {} of {total} lines",
-                    format_count(lines.len() as u64)
-                )
-            }
-            (false, _) => stream.to_owned(),
+        let mut caption = if cut {
+            let total = field_u64(exec, &format!("{stream}_lines")).unwrap_or(0);
+            format!(
+                "{stream} last {} of {total} lines",
+                format_count(shown.len() as u64)
+            )
+        } else {
+            stream.to_owned()
         };
         let stdout_empty = field_str(exec, "stdout").is_none_or(str::is_empty);
         if cut && (stream == "stdout" || stdout_empty) {
@@ -568,7 +504,7 @@ fn has_verdict(record: &Record) -> bool {
     output || Diagnostics::of(record).is_some() || verdict::digest_of(record).is_some()
 }
 
-fn job_block(out: &mut Lines, report: &Report, options: &RenderOptions) {
+fn job_block(out: &mut Lines, report: &Report) {
     let Some(job) = &report.job else {
         return;
     };
@@ -593,7 +529,7 @@ fn job_block(out: &mut Lines, report: &Report, options: &RenderOptions) {
         out.plain(single_line(line));
     }
     if has_verdict(job) {
-        run_result(out, job, options.verbosity != Verbosity::Detailed);
+        run_result(out, job);
     }
 }
 
@@ -1103,7 +1039,7 @@ fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
     if options.verbosity == Verbosity::Detailed || options.fields.is_some() || !finished {
         records_page(out, report, &table, options);
     }
-    run_result(out, job, options.verbosity != Verbosity::Detailed);
+    run_result(out, job);
 }
 
 /// Writes the tests of a run that did not pass, each with its place and its

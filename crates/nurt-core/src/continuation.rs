@@ -574,12 +574,6 @@ impl ContinuationStore {
                         "this continuation has no cut lines to read whole",
                     ));
                 }
-                let fits = count_of(rest.chars().count()) <= whole_limit(take);
-                let take = if query.count.is_none() && fits {
-                    u64::MAX
-                } else {
-                    take
-                };
                 let (part, consumed) = split_text(rest, take);
                 body.shown = body.shown.saturating_add(consumed);
                 body.remaining = count_signed(rest.chars().count());
@@ -979,10 +973,10 @@ struct Fetched {
     next: Option<String>,
 }
 
-/// Most characters of a text that are given whole where a part has `part`
-/// characters: the part and half of it. A text or a rest that is a little
-/// longer than a part costs less whole than cut, because the cut adds the
-/// summary line and one more call.
+/// Most records that are given whole where a page has `part` records: the page
+/// and half of it. A result that is a little longer than a page costs less
+/// whole than cut, because the cut adds one more call. The text of a response
+/// has no such margin: it is given in parts of exactly the budget.
 pub(crate) fn whole_limit(part: u64) -> u64 {
     part.saturating_add(part / 2)
 }
@@ -1390,7 +1384,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rest_up_to_a_part_and_half_of_it_is_given_whole() {
+    fn a_rest_is_given_in_parts_of_exactly_the_budget_and_a_page_has_a_margin() {
         assert_eq!(whole_limit(500), 750);
         assert_eq!(whole_limit(100_000), 150_000);
         assert_eq!(whole_limit(3), 4);
@@ -1408,8 +1402,11 @@ mod tests {
             )
             .unwrap();
         let part = read(&store, "").unwrap();
-        assert_eq!(part.text.as_deref(), Some(within));
-        assert_eq!(part.continuation.unwrap().remaining, 0);
+        assert_eq!(part.text.as_deref(), Some("0123456789"));
+        assert_eq!(part.continuation.unwrap().remaining, 4);
+        let last = read(&store, "").unwrap();
+        assert_eq!(last.text.as_deref(), Some("abcd"));
+        assert_eq!(last.continuation.unwrap().remaining, 0);
         assert!(store.is_empty());
 
         let longer = "0123456789\nabcde";

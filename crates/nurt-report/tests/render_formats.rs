@@ -418,22 +418,16 @@ fn report_with_output(count: usize) -> Report {
 }
 
 #[test]
-fn long_output_is_cut_to_its_head_and_tail_except_at_the_detailed_level() {
+fn long_output_is_written_whole_at_every_level_below_the_budget() {
     let report = report_with_output(30);
-    let head: Vec<String> = (0..10).map(|index| format!("    l{index}")).collect();
-    let tail: Vec<String> = (20..30).map(|index| format!("    l{index}")).collect();
-    let cut = format!(
-        "  stdout head 10 / tail 10\n{}\n    \u{2026}\n{}",
-        head.join("\n"),
-        tail.join("\n")
-    );
-    let normal = render(&report, &with_verbosity(Verbosity::Normal));
-    assert!(normal.contains(&cut), "{normal}");
-    assert!(!normal.contains("l10"));
-
-    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
-    assert!(detailed.contains("\n  l0\n  l1\n"), "{detailed}");
-    assert!(detailed.contains("\n  l28\n  l29\n"), "{detailed}");
+    for verbosity in [Verbosity::Normal, Verbosity::Detailed] {
+        let text = render(&report, &with_verbosity(verbosity));
+        assert!(text.contains("\n  l0\n  l1\n"), "{text}");
+        assert!(text.contains("\n  l10\n"), "{text}");
+        assert!(text.contains("\n  l28\n  l29"), "{text}");
+        assert!(!text.contains("head 10 / tail 10"), "{text}");
+        assert!(!text.contains('\u{2026}'), "{text}");
+    }
 }
 
 #[test]
