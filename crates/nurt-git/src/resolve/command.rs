@@ -25,7 +25,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, Value};
 
 use super::markers::{Choice, Side};
-use super::{COMMAND, ResolvePlan, ResolveRequest, describe_left, list, plan};
+use super::{COMMAND, ResolvePlan, ResolveRequest, apply_all, describe_left, list, plan};
 use crate::branch::command::{effect_record, open_repo, wrong_plan};
 use crate::checkpoint::args;
 use crate::stage::command::relative_path;
@@ -38,13 +38,10 @@ use crate::stage::command::relative_path;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GitResolveCommand;
 
-/// Plan carried from [`EffectStage::plan`] to [`EffectStage::apply`]: the
-/// requests, one per path, and the plan of each against the state of the
-/// preview. The first plan is applied as it is; the next files are planned
-/// again after the one before them is applied, because each resolution
-/// rewrites the index.
+/// Plan carried from [`EffectStage::plan`] to [`EffectStage::apply`]. It
+/// holds one plan per path, all made against the same index, and they are
+/// applied together as one index write.
 struct Planned {
-    requests: Vec<ResolveRequest>,
     plans: Vec<ResolvePlan>,
 }
 
@@ -134,7 +131,7 @@ impl EffectStage for GitResolveCommand {
             ));
         }
         effect.bulk = requests.len() > 1;
-        Ok(effect.with_state(Planned { requests, plans }))
+        Ok(effect.with_state(Planned { plans }))
     }
 
     fn apply<'a>(
@@ -146,19 +143,12 @@ impl EffectStage for GitResolveCommand {
     ) -> Result<EffectOutcome<'a>> {
         let changes = std::mem::take(&mut plan.changes);
         let notable = std::mem::take(&mut plan.notable);
-        let Planned { requests, plans } = plan
+        let Planned { plans } = plan
             .take_state::<Planned>()
             .ok_or_else(|| wrong_plan(COMMAND))?;
         let repo = open_repo(args, ctx)?;
         let head = repo.head_id()?;
-        for (index, (request, prepared)) in requests.iter().zip(plans).enumerate() {
-            let planned = if index == 0 {
-                prepared
-            } else {
-                self::plan(&repo, request)?
-            };
-            planned.apply(&repo, tx)?;
-        }
+        apply_all(plans, &repo, tx)?;
         let mut record = effect_record(&repo, GitEffectState::Completed, head)?;
         describe_left(&repo, &mut record)?;
         let mut outcome = EffectOutcome::new(StageOutput::records(RecordStream::once(

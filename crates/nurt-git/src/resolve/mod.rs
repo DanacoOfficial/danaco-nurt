@@ -252,6 +252,7 @@ pub struct ResolveRequest {
 #[derive(Debug)]
 pub struct ResolvePlan {
     stage: crate::stage::StagePlan,
+    resolved: Vec<(BString, Resolved)>,
     files: Vec<FileEdit>,
     path: BString,
     hunks_resolved: u64,
@@ -315,6 +316,28 @@ impl ResolvePlan {
     pub fn apply(self, repo: &GitRepo, tx: &mut dyn MutationTx) -> Result<Vec<StagedPath>> {
         self.stage.apply_with_files(repo, tx, &self.files)
     }
+}
+
+/// Writes the working tree files of all `plans` and one index in which all
+/// their resolved paths are staged. The transaction receives every target
+/// in one declaration before the first change, and one undo restores them.
+///
+/// # Errors
+///
+/// Returns `E_IO`, `E_GIT_LOCKED` and `E_STALE` as the stage plan reports
+/// them, and the errors of the transaction.
+pub fn apply_all(
+    plans: Vec<ResolvePlan>,
+    repo: &GitRepo,
+    tx: &mut dyn MutationTx,
+) -> Result<Vec<StagedPath>> {
+    let mut resolved = Vec::new();
+    let mut files = Vec::new();
+    for plan in plans {
+        resolved.extend(plan.resolved);
+        files.extend(plan.files);
+    }
+    plan_resolved(repo, &resolved)?.apply_with_files(repo, tx, &files)
 }
 
 /// Plans the resolution of `request`.
@@ -411,6 +434,7 @@ fn by_hunk(
     };
     Ok(ResolvePlan {
         stage: plan_resolved(repo, &items)?,
+        resolved: items,
         files: vec![FileEdit::Write {
             path: full.to_path_buf(),
             bytes: merged,
@@ -499,8 +523,10 @@ fn whole_file(
                 }),
         ),
     };
+    let items = vec![(request.path.clone(), resolved)];
     Ok(ResolvePlan {
-        stage: plan_resolved(repo, &[(request.path.clone(), resolved)])?,
+        stage: plan_resolved(repo, &items)?,
+        resolved: items,
         files: edit.into_iter().collect(),
         path: request.path.clone(),
         hunks_resolved: 0,
