@@ -950,7 +950,7 @@
           ]
         },
         {
-          "description": "Function call, `ago(1h)`.",
+          "description": "Function call, `ago(1h)` or `scale(@n, factor: 2)`.",
           "type": "object",
           "properties": {
             "t": {
@@ -966,6 +966,13 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Expr"
+              }
+            },
+            "names": {
+              "description": "Names of the last `names.len()` arguments, which are named; omitted when every argument is positional.",
+              "type": "array",
+              "items": {
+                "type": "string"
               }
             },
             "span": {

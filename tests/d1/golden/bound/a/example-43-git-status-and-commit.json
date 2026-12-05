@@ -1,8 +1,8 @@
 {
   "nurt": "1.2",
   "bound": "1.2",
-  "catalog_rev": "sha256:82a9f7b012c95d9fa5827a49705e4be32670db69d9aca14d34b94c1aaa571fba",
-  "corr_rev": "sha256:38f02e7e7c9247b7bb3d66d3cdbb52d76831526d4d89e3a4d34eb35ccb203c16",
+  "catalog_rev": "sha256:8696b4b053a48e4c8a3e1d5f6fc6e0d3a0aad1ac1cab288035f24b695423d54c",
+  "corr_rev": "sha256:fae0a081fc60f9aa0bce5719637ae25d2e2e12042b15359dce7083c3878b5316",
   "program": {
     "statements": [
       {
@@ -215,7 +215,8 @@
             {
               "name": "sign",
               "value": {
-                "t": "null"
+                "t": "enum",
+                "v": "auto"
               },
               "default": true
             },

@@ -27,6 +27,10 @@
         "minLength": 1,
         "description": "Identifier of a candidate from an earlier E_AMBIGUOUS error."
       },
+      "params": {
+        "type": "object",
+        "description": "Values of the parameters of a script that starts with `params { … }`, by name: typed JSON, or text that the declared type reads."
+      },
       "preview": {
         "type": "boolean",
         "default": false,

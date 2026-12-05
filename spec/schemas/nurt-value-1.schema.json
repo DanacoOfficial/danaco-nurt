@@ -8961,7 +8961,18 @@
         },
         "trash_bytes": {
           "$ref": "#/$defs/Size",
-          "description": "Bytes held by the log."
+          "description": "Bytes held by the trash, the entries that are being released\nincluded."
+        },
+        "bytes_expiring": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The part of `trash_bytes` that belongs to the entries that are\nbeing released."
         },
         "trash": {
           "type": "boolean",
@@ -11606,7 +11617,60 @@
         },
         "bytes": {
           "$ref": "#/$defs/Size",
-          "description": "Bytes held."
+          "description": "Bytes held; the entries that are being released are not counted."
+        },
+        "bytes_physical": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Estimated bytes on disk, a block that files share counted once."
+        },
+        "bytes_expiring": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Bytes of the entries that are being released."
+        },
+        "bytes_reclaimable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Bytes that reclaim for space may release now."
+        },
+        "entries_in_active_sessions": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Entries that the step and age limits do not expire yet, because\ntheir session has not ended."
+        },
+        "session_idle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Duration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Time without an operation after which a session has ended."
         },
         "limits": {
           "type": "array",
