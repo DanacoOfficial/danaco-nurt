@@ -4886,6 +4886,17 @@ macro_rules! typed_records {
                 }
             }
 
+            /// Whether `name` is a field that records of `kind` declare. A
+            /// declared field may be absent from one record (an entry that
+            /// is a directory has no `extension`), and reading it gives
+            /// `null`; a name that no record of the kind declares is a
+            /// mistake.
+            #[must_use]
+            pub fn is_declared_field(kind: RecordKind, name: &str) -> bool {
+                Self::field_types(kind)
+                    .is_some_and(|fields| fields.iter().any(|(field, _)| *field == name))
+            }
+
             /// Kind of the record.
             #[must_use]
             pub const fn kind(&self) -> RecordKind {

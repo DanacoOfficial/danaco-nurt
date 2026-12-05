@@ -217,10 +217,10 @@ fn args_map(name: &str, constant: Value) -> nurt_contracts::stage::BoundArgs {
 
 #[test]
 fn select_rejects_unknown_fields_and_missing_fields() {
-    let unknown = args("select", &[("fields", fields(&["owner"]))]);
+    let unknown = args("select", &[("fields", fields(&["nope"]))]);
     let error = error_of(&Select, &unknown, files());
     assert_eq!(error.code(), ErrorCode::UnknownField);
-    assert_eq!(error.found.as_deref(), Some("owner"));
+    assert_eq!(error.found.as_deref(), Some("nope"));
     let none = args("select", &[]);
     assert_eq!(
         code(&error_of(&Select, &none, files())),
@@ -337,7 +337,7 @@ fn sort_rejects_unknown_order_and_fields_and_respects_the_limit() {
         code(&error_of(&Sort, &order, files())),
         ErrorCode::UnknownValue
     );
-    let unknown = args("sort", &[("by", fields(&["owner"]))]);
+    let unknown = args("sort", &[("by", fields(&["nope"]))]);
     assert_eq!(
         code(&error_of(&Sort, &unknown, files())),
         ErrorCode::UnknownField
@@ -753,7 +753,7 @@ fn group_keeps_items_and_groups_by_expressions() {
     assert_eq!(groups[1].get("count"), Some(&Value::Int(2)));
     assert!(records_of(&Group, &group_by("extension", false), Vec::new()).is_empty());
     assert_eq!(
-        code(&error_of(&Group, &group_by("owner", false), files())),
+        code(&error_of(&Group, &group_by("nope", false), files())),
         ErrorCode::UnknownField
     );
     let limited = context(Setup {
@@ -939,7 +939,7 @@ fn distinct_is_deterministic_and_bounded() {
         code(&run(&Distinct, &args, files(), &limited).unwrap_err()),
         ErrorCode::Limit
     );
-    let unknown = args_by("owner");
+    let unknown = args_by("nope");
     assert_eq!(
         code(&error_of(&Distinct, &unknown, files())),
         ErrorCode::UnknownField
