@@ -50,6 +50,12 @@ use crate::model::DocHandle;
 /// Largest document read by default (`documents.max_bytes`).
 const DEFAULT_MAX_BYTES: u64 = 256 * 1024 * 1024;
 
+/// Extensions of files that hold plain text, not a structured document: a
+/// patch, a note, a log. Their content is never sniffed for a format.
+pub const PLAIN_TEXT_EXTENSIONS: &[&str] = &[
+    "diff", "patch", "rej", "txt", "md", "markdown", "log", "rst", "text",
+];
+
 /// How certain a format is that a text is one of its documents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Confidence {
@@ -330,6 +336,9 @@ impl Registry {
 
     /// Detects the format from the path and the content.
     ///
+    /// A file with an extension of plain text (see [`PLAIN_TEXT_EXTENSIONS`])
+    /// that no format claims is not detected by its content.
+    ///
     /// A file name pattern wins, the pattern with the larger number of path
     /// components first; then the formats with the extension, the one whose
     /// sniffing is the surest; then sniffing alone, at least
@@ -354,6 +363,15 @@ impl Registry {
             .collect();
         if let Some(format) = best_sniffed(&by_extension, content, Confidence::None) {
             return Some(format);
+        }
+        // A file whose extension names plain text, such as a patch or a
+        // note, is never taken for a structured document by its content: a
+        // unified diff starts with `--- ` as a YAML document may.
+        if extension
+            .as_deref()
+            .is_some_and(|ext| PLAIN_TEXT_EXTENSIONS.contains(&ext))
+        {
+            return None;
         }
         let all: Vec<&dyn DocFormat> = self.formats.iter().map(AsRef::as_ref).collect();
         best_sniffed(&all, content, Confidence::Medium)
