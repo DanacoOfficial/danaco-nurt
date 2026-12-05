@@ -116,6 +116,15 @@ pub(crate) fn run_pump(parts: PumpParts) {
     windows::run(parts);
 }
 
+/// Tells the pumps of attached programs that the state of a program or of a
+/// job changed, so that they look at it now instead of at their next timer.
+/// The pseudoconsole of Windows ends the pump by itself, so there is nothing
+/// to wake there.
+pub(crate) fn notify_state_change() {
+    #[cfg(unix)]
+    unix::wake_all();
+}
+
 /// Rows of the pseudoterminal of a captured run.
 pub(crate) const CAPTURE_ROWS: u16 = 50;
 /// Columns of the pseudoterminal of a captured run.

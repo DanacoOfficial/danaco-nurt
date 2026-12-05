@@ -34,6 +34,14 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- A program on the terminal of the user is watched on events: a stop, a
+  continue or the end of the program and the commands `fg`, `bg` and `kill`
+  wake the terminal pump at once through a pipe that a handler of `SIGCHLD`
+  feeds (installed with the first attached program, chained to the handler
+  installed before it). The pump looks at the size of the window every 250 ms
+  and otherwise sleeps, instead of waking every 50 ms. On macOS the wait for
+  the end of a program is a `kqueue` event (`EVFILT_PROC`, `NOTE_EXIT`)
+  instead of a repeated `waitid`.
 - The crate `nurt-journal` is split into `nurt-log` (the sequence file, the
   index of the operations and the errors of the journal files) and
   `nurt-trash` (the entries, recovery, undo, redo and retention). The

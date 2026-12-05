@@ -154,7 +154,9 @@ impl Attachment {
         state.stopped = true;
         state.foreground = false;
         drop(state);
-        self.changed.notify_all();
+        // The pump that calls this gives the terminal back on its next turn,
+        // so it wakes itself too.
+        self.announce_change();
         registry::announce(self.number, &self.command, TerminalJobState::Stopped);
         StopAction::Stopped
     }
@@ -172,13 +174,20 @@ impl Attachment {
         true
     }
 
+    /// Wakes the waiters of the attachment and the pump, which looks at the
+    /// state only when something wakes it.
+    fn announce_change(&self) {
+        self.changed.notify_all();
+        super::notify_state_change();
+    }
+
     /// Records that the program continues without the control of the
     /// attachment (for example through the `resume` command).
     pub(crate) fn note_continued(&self) {
         let mut state = self.lock();
         state.stopped = false;
         drop(state);
-        self.changed.notify_all();
+        self.announce_change();
     }
 
     /// Records that the program ended and wakes the waiters.
@@ -216,7 +225,7 @@ impl Attachment {
             state.stopped = false;
         }
         state.foreground = true;
-        self.changed.notify_all();
+        self.announce_change();
         loop {
             if state.ended {
                 return Ok(ForegroundOutcome::Finished);
@@ -248,7 +257,7 @@ impl Attachment {
         }
         state.foreground = false;
         drop(state);
-        self.changed.notify_all();
+        self.announce_change();
         Ok(())
     }
 

@@ -303,6 +303,9 @@ impl Supervised {
             state.collected |= collect;
             drop(state);
             shared.changed.notify_all();
+            // The pump of an attached program learns of the end from the
+            // state above; this wakes it instead of leaving it to its timer.
+            terminal::notify_state_change();
             if collect {
                 tree.finish().ok();
             }
