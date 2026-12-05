@@ -74,7 +74,7 @@ from the log of `HEAD`.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The exact previous content of every changed file is kept in the journal. |
+| Reversibility conditions | The exact previous content of every changed file is kept in the trash. |
 
 ## Examples
 

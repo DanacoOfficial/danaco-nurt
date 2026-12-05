@@ -24,7 +24,7 @@ and filter drivers are the only programs of the user that these commands
 run, and they run under the rules of `run`.
 
 Every change of the working tree and of the repository directory is one
-operation of the journal and can be undone with `undo`. Objects added to the
+operation of the log and can be undone with `undo`. Objects added to the
 object store are kept by `undo`; `git gc` removes those that become
 unreachable.
 

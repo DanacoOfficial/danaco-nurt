@@ -97,7 +97,7 @@ ustawienie konsoli; pominięte programy są zgłaszane jako wpisy uwag.
 | Skutek | `external` |
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Zmiany lokalne w drzewie roboczym są zachowane w dzienniku; transferu sieciowego nie można odwrócić. |
+| Warunki odwracalności | Zmiany lokalne w drzewie roboczym są zachowane w koszu; transferu sieciowego nie można odwrócić. |
 
 ## Przykłady {#examples}
 

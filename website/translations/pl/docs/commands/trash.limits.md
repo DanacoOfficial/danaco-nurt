@@ -1,6 +1,6 @@
 ---
-command: journal.limits
-group: journal
+command: trash.limits
+group: trash
 summary: Pokazuje aktywne limity wygasania albo je zmienia i raportuje, ile wpisów wygaśnie.
 since: 0.1.0
 ---
@@ -8,17 +8,17 @@ since: 0.1.0
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 
-# journal.limits
+# trash.limits
 
 ## Składnia {#synopsis}
 
 ```text
-journal.limits [name: value]...
+trash.limits [name: value]...
 ```
 
 ## Opis {#description}
 
-`journal.limits` pokazuje limity, które decydują, jak długo dziennik przechowuje
+`trash.limits` pokazuje limity, które decydują, jak długo kosz przechowuje
 wpisy, albo je zmienia. Bez `steps`, `age` i `size` polecenie tylko odczytuje:
 raportuje obowiązujące limity każdego woluminu albo woluminu, który zawiera
 `volume`, wraz z poziomem konfiguracji, który ustawił każdy z nich.
@@ -32,7 +32,7 @@ Wpis wygasa, gdy przekroczony zostanie dowolny z trzech limitów:
 | `size` | `journal.max_size` | gdy bajty przechowywane na woluminie przekroczą budżet, najstarsze wpisy wygasają, aż przechowywane bajty się zmieszczą |
 
 `unlimited` wyłącza limit. Wolne miejsce dla użytkownika jest w każdym
-przypadku chronione: dziennik nigdy nie przechowuje danych poniżej rezerwy
+przypadku chronione: kosz nigdy nie przechowuje danych poniżej rezerwy
 miejsca woluminu.
 
 Limit kroków i limit wieku nie powodują wygasania wpisów sesji, która się nie
@@ -66,10 +66,10 @@ obowiązujące limity i wpisy, które by wygasły, i niczego nie zmienia.
 `session.ttl` bez wywołań sesji. `scope: user` zapisuje sekcję `[journal]` pliku
 konfiguracji użytkownika, albo tabelę `[journal.volume."<mount>"]` z `volume`,
 zachowując jego komentarze i układ. Brakujące katalogi pliku są tworzone. Zmiana
-jest zapisywana jako wpis dziennika rodzaju `journal.limits`, który nie liczy
+jest zapisywana jako wpis kosza rodzaju `trash.limits`, który nie liczy
 się jako krok; `undo` tego wpisu przywraca poprzednią zawartość pliku.
 `scope: user` wymaga skonfigurowania lokalizacji pliku konfiguracji
-użytkownika dla dziennika; w przeciwnym razie wywołanie, które ustawia limit,
+użytkownika dla kosza; w przeciwnym razie wywołanie, które ustawia limit,
 kończy się błędem `E_UNSUPPORTED`, a wywołanie bez `steps`, `age` i `size` tylko
 raportuje.
 
@@ -79,19 +79,19 @@ raportuje.
 |---|---|---|---|
 | `steps` | `int \| enum(unlimited)` | brak | Maksymalna liczba przechowywanych wpisów. |
 | `age` | `duration \| enum(unlimited)` | brak | Maksymalny wiek przechowywanych wpisów. |
-| `size` | `size \| percent \| enum(unlimited)` | brak | Maksymalny rozmiar dziennika jako rozmiar, taki jak 20gib, udział woluminu, taki jak "10%", albo udział wolnego miejsca, taki jak "50%free". |
+| `size` | `size \| percent \| enum(unlimited)` | brak | Maksymalny rozmiar kosza jako rozmiar, taki jak 20gib, udział woluminu, taki jak "10%", albo udział wolnego miejsca, taki jak "50%free". |
 | `scope` | `enum(session\|user)` | `session` | Zmienia limity dla tej sesji albo trwale dla konta. |
-| `volume` | `path` | brak | Tylko dziennik woluminu, który zawiera tę ścieżkę. |
+| `volume` | `path` | brak | Tylko kosz woluminu, który zawiera tę ścieżkę. |
 
 ## Wejście i wyjście {#input-and-output}
 
 | Postać | Wejście | Wyjście |
 |---|---|---|
-| domyślna | `none` | `journal_state`, `effect`, `row` |
+| domyślna | `none` | `log_state`, `effect`, `row` |
 
-Bez `steps`, `age` i `size` wyjściem jest jeden rekord `journal_state` na
-wybrany wolumin, jak z `journal.status`. W przeciwnym razie wyjściem jest jeden
-rekord `effect` rodzaju `journal.limits`: `after.applied` podaje, czy nowe
+Bez `steps`, `age` i `size` wyjściem jest jeden rekord `log_state` na
+wybrany wolumin, jak z `log.status`. W przeciwnym razie wyjściem jest jeden
+rekord `effect` rodzaju `trash.limits`: `after.applied` podaje, czy nowe
 limity zostały ustawione, `after.expiring` wymienia wpisy, które wygasają (albo
 wygasłyby z `preview`), `after.expiring_bytes` podaje ich rozmiar logiczny, a
 `after.volumes` wymienia obowiązujące limity każdego wybranego woluminu wraz z
@@ -99,7 +99,7 @@ ich źródłami. Po nim następuje rekord `row` z limitami, które podało wywo�
 (`steps`, `age` i `size`, zapisane tak, jak zapisuje je konfiguracja), `scope`,
 liczbą wpisów, które wygasają (`expiring`), i informacją, czy limity zostały
 ustawione (`applied`).
-Pierwszy wiersz tekstu powstaje z rekordu `row` (`OK journal.limits · age 2h ·
+Pierwszy wiersz tekstu powstaje z rekordu `row` (`OK trash.limits · age 2h ·
 scope session`, a `· 3 entries expiring`, gdy wpisy wygasają) i nie mówi, że nic nie
 dopasowano, ponieważ polecenie nie wybiera celów.
 
@@ -115,33 +115,33 @@ dopasowano, ponieważ polecenie nie wybiera celów.
 
 Limity cofa się, ustawiając je ponownie. Wpisów, które wygasły przy nowych
 limitach, nie można przywrócić; wynik zawiera wtedy znacznik nieodwracalności
-`journal_entries_expired`. Bez parametrów polecenie tylko odczytuje.
+`trash_entries_expired`. Bez parametrów polecenie tylko odczytuje.
 
 ## Przykłady {#examples}
 
 Pokaż limity każdego woluminu i poziomy, które je ustawiły:
 
 ```nurt example
-journal.limits
+trash.limits
 ```
 
 Zachowaj ostatnie 10 operacji przez pięć minut w tej sesji:
 
 ```nurt example
-journal.limits steps: 10 age: 5m
+trash.limits steps: 10 age: 5m
 ```
 
 Zachowaj ostatnie 100 operacji przez jedną dobę w tej sesji:
 
 ```nurt example
-journal.limits steps: 100 age: 24h
+trash.limits steps: 100 age: 24h
 ```
 
-Ogranicz dziennik na woluminie projektu do jednej dziesiątej jego pojemności,
+Ogranicz kosz na woluminie projektu do jednej dziesiątej jego pojemności,
 trwale dla konta:
 
 ```nurt example
-journal.limits size: "10%" scope: user volume: "/home/user/project"
+trash.limits size: "10%" scope: user volume: "/home/user/project"
 ```
 
 ## Błędy {#errors}
@@ -149,11 +149,11 @@ journal.limits size: "10%" scope: user volume: "/home/user/project"
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_INVALID_VALUE` | wartość jest poza zakresem albo `scope: session` jest użyte przez żądanie bez sesji | użyj wartości z zakresu; ustaw opcję żądania `session` albo użyj `scope: user` |
-| `E_NOT_FOUND` | żaden wolumin dziennika nie zawiera `volume` | pomiń `volume` albo wskaż ścieżkę na woluminie z dziennikiem |
+| `E_NOT_FOUND` | żaden wolumin kosza nie zawiera `volume` | pomiń `volume` albo wskaż ścieżkę na woluminie z koszem |
 | `E_CONFIG` | plik konfiguracji użytkownika nie jest prawidłowym TOML ani UTF-8 | popraw plik, a następnie powtórz wywołanie |
-| `E_UNSUPPORTED` | `scope: user` i żaden plik konfiguracji użytkownika nie jest skonfigurowany dla dziennika | skonfiguruj lokalizację pliku konfiguracji użytkownika albo użyj `scope: session` |
-| `E_IO` | nie można zapisać pliku dziennika ani konfiguracji | sprawdź uprawnienia katalogu stanu |
+| `E_UNSUPPORTED` | `scope: user` i żaden plik konfiguracji użytkownika nie jest skonfigurowany dla kosza | skonfiguruj lokalizację pliku konfiguracji użytkownika albo użyj `scope: session` |
+| `E_IO` | nie można zapisać pliku kosza ani konfiguracji | sprawdź uprawnienia katalogu stanu |
 
 ## Powiązane {#related}
 
-`journal.status`, `journal.purge`, `journal.pin`, `journal.space`.
+`log.status`, `trash.purge`, `trash.pin`, `trash.space`.

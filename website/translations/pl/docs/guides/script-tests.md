@@ -43,7 +43,7 @@ Asercjami są etapy języka. `assert` stwierdza jeden warunek dotyczący rekord�
 
 ## Piaskownica i cofanie {#sandbox-and-undo}
 
-Każdy test ma piaskownicę. Nowy katalog jest opcją wywołania `base` testu, więc ścieżka względna, taka jak `"out/a.log"`, prowadzi do niego, a katalog jest usuwany po zakończeniu testu, niezależnie od wyniku. Sesja dziennika testu jest cofana przez `undo session: true`, więc zmiana, którą test wykonał pod ścieżką bezwzględną, także jest cofana, w granicach dziennika; skutek, którego nie można cofnąć, jak żądanie zmieniające zdalny system, nie jest. Test, który zapisuje poza piaskownicą, powinien to mówić w swojej nazwie.
+Każdy test ma piaskownicę. Nowy katalog jest opcją wywołania `base` testu, więc ścieżka względna, taka jak `"out/a.log"`, prowadzi do niego, a katalog jest usuwany po zakończeniu testu, niezależnie od wyniku. Sesja kosza testu jest cofana przez `undo session: true`, więc zmiana, którą test wykonał pod ścieżką bezwzględną, także jest cofana, w granicach kosza; skutek, którego nie można cofnąć, jak żądanie zmieniające zdalny system, nie jest. Test, który zapisuje poza piaskownicą, powinien to mówić w swojej nazwie.
 
 ## Uruchamianie {#running}
 

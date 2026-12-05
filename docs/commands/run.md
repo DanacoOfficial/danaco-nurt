@@ -92,7 +92,7 @@ without them. A program given by name is looked up in the `PATH` of that
 environment, so on Unix it needs `PATH` in `env` (or in `run.env_defaults`)
 with `inherit_env: none`, otherwise the result is `E_PROGRAM_NOT_FOUND`. The
 result lists the names given in `env` in `env_keys`; values
-never appear in the result or in the journal. The static check reports the
+never appear in the result or in the trash. The static check reports the
 variables of `run.env_defaults` in `env_defaults`.
 
 Without a terminal, standard input is empty (`/dev/null`, `NUL`) unless
@@ -160,7 +160,7 @@ A program that has its input (`stdin`) or its command given (`python -c`,
 or `VISUAL` in `env` lets `git` run without a terminal.
 
 A run with a terminal for the user has no `wait` and no `idle_timeout`: the
-user sees the program. `track_changes`, `watch`, `timeout` and the journal
+user sees the program. `track_changes`, `watch`, `timeout` and the trash
 work as for a run without a terminal.
 
 Output processing. The full output is kept in spool files; the parameters
@@ -272,7 +272,7 @@ passes. A `wait` or `background` written in the call is kept. When the
 `timeout` of the call passes, the processes of the program are ended before the
 call goes on, the call fails with `E_TIMEOUT` and `steps` rolls its changes
 back. The files that the program changes inside `steps` or in a pipeline with
-further stages are recorded in the journal entry of that call, so one `undo`
+further stages are recorded in the trash entry of that call, so one `undo`
 restores them with the other changes. Parameters the program does not give
 take their values from the configuration keys `run.timeout`, `run.wait`,
 `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`,
@@ -345,7 +345,7 @@ events when both go to the same file or to the response (the response is
 `merge_stderr: true`). `tee: ["a.log", "b.log"]` writes a copy of the standard
 output of the last program to the files while it flows on. Relative paths are
 taken against `cwd`. The files are changes of the run: their previous content
-is kept before the program starts and the entry of the journal restores it
+is kept before the program starts and the entry of the trash restores it
 with `undo`; `exec.stdout_file` and `exec.stderr_file` name them, so
 `run ... stdout: "/tmp/out.txt" |> lines` reads the file.
 
@@ -464,19 +464,19 @@ wrote a file. The text of the report therefore says `changes observed in
 directories, `shared` when the watched directory is shared with other
 processes, namely the temporary directory of the system (`/tmp`, `/var/tmp` or
 the directory the host reports) or a directory in which other sessions changed
-files while the program ran. A change below a path that the journal records
+files while the program ran. A change below a path that the trash records
 with an operation of another session, committed while the program ran, is left
 out of the list; the report counts them in `other_sessions` and writes one line
 `N changes by other sessions not shown`. A report with `changes_scope: shared`
 carries a warning note `detection_scope` that says the list may hold changes of
 other processes and advises narrowing `watch` to the working directory of the
 program, for example `watch: ["/home/user/project"]`. Changes of other
-processes that the journal does not record, such as those of a program run
+processes that the trash does not record, such as those of a program run
 outside Nurt, cannot be told apart and stay in the list.
 
 Names of the configuration key `run.track_ignore` (default `.git`) are not
 scanned. An entry with such a name that the program creates, for example by
-`git init`, is recorded in the journal as created together with everything
+`git init`, is recorded in the trash as created together with everything
 below it, so `undo` removes it. Changes below an entry with such a name that
 existed before the program ran are not recorded and `undo` does not revert
 them; when the change tracker saw such changes, the report carries the note
@@ -770,9 +770,9 @@ run ["bc", "-l"] coproc: "calc" close: true
 | Implementation | `user_program` |
 | Reversibility conditions | Changes of files under watch are reversible when their previous content was kept; effects outside the file system are irreversible. |
 
-Changes of files under `watch` are recorded in the journal and are
+Changes of files under `watch` are recorded in the trash and are
 reversible when their previous content was kept; effects outside the file
-system are irreversible. A run that changes no file creates no journal entry.
+system are irreversible. A run that changes no file creates no trash entry.
 
 A command line that matches the built-in table of programs with effects
 outside the computer (for example `git push` or `kubectl apply`, also behind

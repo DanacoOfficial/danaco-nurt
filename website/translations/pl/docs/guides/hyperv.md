@@ -17,7 +17,7 @@ Obiekty zwracane przez `vm.list` to rekordy `cim_object`: `class` to klasa CIM, 
 
 ## Wskazywanie maszyny {#naming-a-machine}
 
-Każde polecenie przyjmuje maszynę jako `name`: nazwę nadaną przez użytkownika albo GUID. Nazwa, którą ma kilka maszyn, kończy się `E_INVALID_VALUE`; błąd wymienia ich GUID, a GUID wskazuje dokładnie jedną maszynę. Cele zapisywane w dzienniku używają GUID, więc `undo` trafia w tę samą maszynę także po zmianie nazwy.
+Każde polecenie przyjmuje maszynę jako `name`: nazwę nadaną przez użytkownika albo GUID. Nazwa, którą ma kilka maszyn, kończy się `E_INVALID_VALUE`; błąd wymienia ich GUID, a GUID wskazuje dokładnie jedną maszynę. Cele zapisywane w koszu używają GUID, więc `undo` trafia w tę samą maszynę także po zmianie nazwy.
 
 ## Od PowerShell do Nurt {#from-powershell-to-nurt}
 

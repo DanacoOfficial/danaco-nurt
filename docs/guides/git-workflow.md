@@ -44,7 +44,7 @@ git.commit "/srv/app" message: "fix: parser" paths: ["/srv/app/a.go"]
 
 ## Checkpoints and undo
 
-`git.checkpoint` keeps a snapshot of the working tree and index outside the branches, and `action: restore` returns to it. Operations that change local state, such as commit, switch, merge, rebase, reset and stash, are recorded in the journal; `undo` reverts a commit or a merge by moving the branch back to its previous revision.
+`git.checkpoint` keeps a snapshot of the working tree and index outside the branches, and `action: restore` returns to it. Operations that change local state, such as commit, switch, merge, rebase, reset and stash, are recorded in the trash; `undo` reverts a commit or a merge by moving the branch back to its previous revision.
 
 ```nurt
 git.checkpoint "/srv/app" action: create label: "before-refactoring"

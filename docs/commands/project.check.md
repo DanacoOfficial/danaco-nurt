@@ -46,7 +46,7 @@ directory always gives the same plan.
 
 The steps run in the order `format`, `build`, `lint`, `test`, whatever the
 order of `steps`. `format` rewrites the files that the available formatters
-would change; the previous content is kept in the journal. `changed_only`
+would change; the previous content is kept in the trash. `changed_only`
 narrows `format` and `lint` to the files changed in the repository.
 
 `commands` replaces a step with a command of the call, by step name. A command

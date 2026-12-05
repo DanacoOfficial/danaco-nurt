@@ -17,7 +17,7 @@ repozytorium i sterowniki filtrów to jedyne programy użytkownika, które te
 polecenia uruchamiają, i działają one według reguł `run`.
 
 Każda zmiana drzewa roboczego i katalogu repozytorium jest jedną operacją
-dziennika i można ją cofnąć za pomocą `undo`. Obiekty dodane do magazynu
+kosza i można ją cofnąć za pomocą `undo`. Obiekty dodane do magazynu
 obiektów są zachowywane przez `undo`; `git gc` usuwa te, które stają się
 nieosiągalne.
 

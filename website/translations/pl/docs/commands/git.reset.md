@@ -30,9 +30,9 @@ Przesuwa bieżącą gałąź albo odłączony `HEAD` na rewizję wskazaną przez
   śledzonych są odrzucane, a nieśledzony plik stojący na drodze pliku
   śledzonego z rewizji jest nadpisywany. Pozostałe pliki nieśledzone zostają.
 
-Poprzednia rewizja `HEAD` jest zapisywana w `ORIG_HEAD`. Dziennik odwołań
+Poprzednia rewizja `HEAD` jest zapisywana w `ORIG_HEAD`. Kosz odwołań
 gałęzi otrzymuje wpis `reset: moving to <revision>`, gdy gałąź się przesuwa;
-dziennik odwołań `HEAD` otrzymuje ten sam wpis. Pliki stanu trwającego
+kosz odwołań `HEAD` otrzymuje ten sam wpis. Pliki stanu trwającego
 scalania, cherry-pick lub revert (`MERGE_HEAD`, `MERGE_MSG`, `MERGE_MODE`,
 `MERGE_RR`, `AUTO_MERGE`, `SQUASH_MSG`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`)
 są usuwane. Skonfigurowane sterowniki filtrów nie są uruchamiane; stosowane są
@@ -60,7 +60,7 @@ wbudowane konwersje końców wierszy, `ident` i kodowania drzewa roboczego.
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Poprzednie odwołanie i dokładna poprzednia zawartość każdego zmienionego pliku są przechowywane w dzienniku. |
+| Warunki odwracalności | Poprzednie odwołanie i dokładna poprzednia zawartość każdego zmienionego pliku są przechowywane w koszu. |
 
 ## Przykłady {#examples}
 

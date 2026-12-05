@@ -27,7 +27,7 @@ environment.unset <name> [name: value]...
 
 `environment.unset` removes a persistent environment variable that `environment.set` or the system set: the registry value on Windows, every line of the variable in `~/.profile` (`~/.zshenv` on macOS) or in `/etc/environment` on Linux. A variable that is not set changes nothing and the report carries the note `unchanged`. The variable of the running session is removed with `session env: {"NAME": null}`.
 
-The change is one target of the journal, so `undo` sets the variable again. The programs that run already keep their environment.
+The change is one target of the trash, so `undo` sets the variable again. The programs that run already keep their environment.
 
 ## Parameters
 

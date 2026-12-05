@@ -24,7 +24,7 @@ The command catalog is the single source of command signatures. It is used by pr
   <Fact id="optionalGroups" />
 </Stats>
 
-The definition of each command specifies its name, its category (`source`, `transform`, `check`, `change`, `run`, `system`, `journal` or `help`), its reversibility (`read`, `reversible`, `reversible_if_preserved` or `irreversible`), the kinds of input and output records, and its parameters with type, position, default value and description. A command may be available on only one operating system; on other systems, verification returns the code `E_OS_ONLY`.
+The definition of each command specifies its name, its category (`source`, `transform`, `check`, `change`, `run`, `system`, `trash` or `help`), its reversibility (`read`, `reversible`, `reversible_if_preserved` or `irreversible`), the kinds of input and output records, and its parameters with type, position, default value and description. A command may be available on only one operating system; on other systems, verification returns the code `E_OS_ONLY`.
 
 ```toml
 [[command]]
@@ -42,11 +42,11 @@ Changes made by a command are recorded in the [journal](/product/journal-and-und
 
 ## Core commands and optional groups
 
-The 37 core commands are always made available to the model. They cover operations on files (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), text (`search`, `replace`, `insert`, `edit`) and records (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), verification (`assert`, `verify`), program execution (`run`, `jobs`, `stop`, `retry`, `recipe`), the journal (`history`, `undo`, `redo`), session state (`session`), paging of shortened responses (`next`) and help (`help`). The remaining commands belong to optional groups whose definitions are provided on request.
+The 37 core commands are always made available to the model. They cover operations on files (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), text (`search`, `replace`, `insert`, `edit`) and records (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), verification (`assert`, `verify`), program execution (`run`, `jobs`, `stop`, `retry`, `recipe`), the trash (`history`, `undo`, `redo`), session state (`session`), paging of shortened responses (`next`) and help (`help`). The remaining commands belong to optional groups whose definitions are provided on request.
 
 | Group | Commands | Scope | Documentation |
 |---|---|---|---|
-| core | 37 | files, text, records, programs, the journal and help | [command pages](/docs/commands/) |
+| core | 37 | files, text, records, programs, the log, the trash and help | [command pages](/docs/commands/) |
 | documents | 3 | structured data by key path and SQLite databases | [`set`](/docs/commands/set/) |
 | text | 13 | differences, patches, hashes, character encodings, expressions and record operations | [`diff`](/docs/commands/diff/) |
 | code | 15 | symbols, definitions, references, diagnostics, renaming, repository profile | [`code.symbols`](/docs/commands/code.symbols/) |
@@ -60,7 +60,9 @@ The 37 core commands are always made available to the model. They cover operatio
 | package | 5 | system package managers | [package group](/docs/groups/package/) |
 | network | 9 | HTTP requests and server, WebSocket, file downloads, name resolution, ping, interfaces, sockets | [network group](/docs/groups/network/) |
 | schedule | 7 | program execution schedules | [schedule group](/docs/groups/schedule/) |
-| journal | 8 | the journal: space used, limits, state, pinned entries, cleanup; session changes, marks and summary | [`journal.status`](/docs/commands/journal.status/) |
+| trash | 4 | the trash: space used, limits, pinned entries, release of entries | [`trash.space`](/docs/commands/trash.space/) |
+| log | 1 | the operation log: entries, oldest entry, scope | [`log.status`](/docs/commands/log.status/) |
+| session | 3 | changes, marks and summary of a session | [`session.summary`](/docs/commands/session.summary/) |
 | iis | 6 | Internet Information Services: sites, application pools, bindings, applications, virtual directories | [`iis.list`](/docs/commands/iis.list/) |
 | hyperv | 6 | Hyper-V virtual machines, checkpoints, virtual hard disks and switches | [`vm.list`](/docs/commands/vm.list/) |
 | remote | 2 | running programs on a remote host over SSH or WinRM | [`remote.exec`](/docs/commands/remote.exec/) |

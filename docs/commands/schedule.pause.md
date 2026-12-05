@@ -26,7 +26,7 @@ schedule.pause <id>... [name: value]...
 ## Description
 
 `schedule.pause` marks the selected active schedules as paused in one
-operation of the journal and returns one `effect` record per selected
+operation of the log and returns one `effect` record per selected
 schedule. A paused schedule keeps its definition and history and makes no
 runs; run times that pass while it is paused are not made up. A run in
 progress is not stopped.

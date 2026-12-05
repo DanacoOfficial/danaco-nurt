@@ -25,18 +25,18 @@ accounts.remove <name> [name: value]...
 
 ## Description
 
-`accounts.remove` removes an account with `userdel` on Linux, `sysadminctl` on macOS and `net user` on Windows. The home directory is not deleted by the system program: unless `keep_home` is true it is removed through the journal, so `undo` brings it back with its content. The account with identifier 0 is never removed. The report records the whole state of the account before the change.
+`accounts.remove` removes an account with `userdel` on Linux, `sysadminctl` on macOS and `net user` on Windows. The home directory is not deleted by the system program: unless `keep_home` is true it is removed through the trash, so `undo` brings it back with its content. The account with identifier 0 is never removed. The report records the whole state of the account before the change.
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
-`undo` runs `accounts.create` with the recorded identifier, shell, home, groups and comment (`create_home: false`), then `accounts.modify` for a locked account; the journal restores the home directory.
+`undo` runs `accounts.create` with the recorded identifier, shell, home, groups and comment (`create_home: false`), then `accounts.modify` for a locked account; the trash restores the home directory.
 
 ## Parameters
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `name` | `text` | required | Account name. |
-| `keep_home` | `bool` | `false` | Keep the home directory; otherwise it is removed through the journal. |
+| `keep_home` | `bool` | `false` | Keep the home directory; otherwise it is removed through the trash. |
 
 ## Input and output
 
@@ -52,7 +52,7 @@ Rights: the command accepts `privilege`; write `privilege: elevated` when the ac
 | Effect | `external` |
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `system_program` |
-| Reversibility conditions | Undo creates the account again with its identifier, shell, groups and comment; the home directory returns with the journal. |
+| Reversibility conditions | Undo creates the account again with its identifier, shell, groups and comment; the home directory returns with the trash. |
 | External use | `system_program`: `userdel`, `sysadminctl`, `net`; Accounts are removed with userdel on Linux, sysadminctl on macOS and net user on Windows. |
 
 ## Examples

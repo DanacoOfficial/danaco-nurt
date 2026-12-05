@@ -35,7 +35,7 @@ write "/srv/app/notes.txt" "first\nsecond\n" mode: create line_ending: crlf bom:
 
 ## Konwersja {#conversion}
 
-`convert` zmienia kodowanie, zakończenia wierszy lub znacznik kolejności bajtów plików. Parametr, który nie został podany, pozostawia daną właściwość bez zmian, a `line_ending: keep` stwierdza to jawnie. Konwersja jest rejestrowana w dzienniku i można ją cofnąć.
+`convert` zmienia kodowanie, zakończenia wierszy lub znacznik kolejności bajtów plików. Parametr, który nie został podany, pozostawia daną właściwość bez zmian, a `line_ending: keep` stwierdza to jawnie. Konwersja jest rejestrowana w koszu i można ją cofnąć.
 
 ```nurt
 convert "/srv/legacy/readme.txt" encoding: "utf-8" line_ending: lf

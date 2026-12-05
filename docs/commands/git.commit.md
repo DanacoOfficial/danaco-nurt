@@ -96,7 +96,7 @@ DECISION git.commit · "second" · main · 2 files · lines +2 −2 · next: pre
 ```
 
 The files that the repository keeps inside `.git` (the index,
-`COMMIT_EDITMSG`, the branch reference) are the changes that the journal
+`COMMIT_EDITMSG`, the branch reference) are the changes that the trash
 records to undo the commit; the result lists them in `changes` and does not
 count them as files of the commit.
 

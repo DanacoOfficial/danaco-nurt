@@ -36,7 +36,7 @@ where it checks all the steps of the block as one transaction.
 program, with the `effect` records as its input, and reads its whole output.
 When the check succeeds, the `effect` records pass on unchanged. When any stage
 of the check fails, for example an `assert` inside it, the change is rolled
-back from the journal and the program ends with `E_ROLLED_BACK`, which carries
+back from the trash and the program ends with `E_ROLLED_BACK`, which carries
 the error of the check; when the rollback cannot restore every file, the error
 is `E_ROLLBACK_FAILED` with the files concerned.
 
@@ -71,7 +71,7 @@ read the records of the effect.
 ### Several steps in one transaction
 
 A `verify` that is the last statement of a `steps` block checks the result of
-every step before it. The block is one journal entry, as without `verify`: the
+every step before it. The block is one trash entry, as without `verify`: the
 steps change any number of files with any of the changing commands (`edit`,
 `write`, `replace`, `insert`, `rename`, `remove`, `move`, `copy`, `code.rename`
 and the others), and they stand or fall together.
@@ -95,7 +95,7 @@ The whole block ends in one of three ways.
 
 | Outcome | Files | Result |
 |---|---|---|
-| The check passes | all steps are kept | one record with the number of steps, files and changes, the digest of the check and `op`, the number of the one journal entry; `undo <op>` reverts every file of the block |
+| The check passes | all steps are kept | one record with the number of steps, files and changes, the digest of the check and `op`, the number of the one trash entry; `undo <op>` reverts every file of the block |
 | A step fails | the steps already done are rolled back, the rest does not run | `E_ROLLED_BACK` whose `cause` is the error of the step, with `details.step` (the number of the step) and `details.command` |
 | The check fails | every step is rolled back | `E_ROLLED_BACK` whose `cause` is the error of the check, with `details.diff` |
 
@@ -162,7 +162,7 @@ one, the check is chosen at the end of the run instead.
 | Effect | `read` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | A failed check rolls back the preceding change from the journal. |
+| Reversibility conditions | A failed check rolls back the preceding change from the trash. |
 
 ## Examples
 

@@ -35,7 +35,7 @@ nurt mcp [--stdio | --http <address>]
 nurt lsp
 nurt migrate <file.sh | file.ps1>
 nurt service install|uninstall|status|run
-nurt journal salvage <volume>
+nurt trash salvage <volume>
 nurt ext install|update|remove|list|trust
 nurt sh|bash|cmd|pwsh|node|npm|npx [arguments]
 nurt doctor
@@ -79,13 +79,13 @@ License: Apache-2.0
 | `schema` | prints a JSON schema, or the definition of the tool for an AI platform |
 | `catalog` | prints the catalog, a group or one command |
 | `help` | built-in help |
-| `history`, `undo`, `redo` | shortcuts for the journal commands |
+| `history`, `undo`, `redo` | shortcuts for the trash commands |
 | `serve` | JSON-RPC server `nurt-rpc/1` for a host program |
 | `mcp` | Model Context Protocol server that provides the tool `nurt` |
 | `lsp` | language server for `.nurt` files |
 | `migrate` | translates a shell script into a `.nurt` file |
-| `service` | manages the background service of the journal |
-| `journal salvage` | repairs entries marked `corrupt` |
+| `service` | manages the background service of the trash |
+| `trash salvage` | repairs entries marked `corrupt` |
 | `ext` | manages extensions |
 | `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm`, `npx` | run the compatibility interpreter of that name with the arguments that follow; the exit code is the exit code of the interpreter |
 | `doctor` | reports file system properties, permissions, the service, versions and language servers |

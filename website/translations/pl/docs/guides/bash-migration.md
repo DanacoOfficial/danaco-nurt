@@ -217,7 +217,7 @@ Podstawienie polecenia `$(CMD)` w argumencie jest potokiem w nawiasach: `git tag
 
 ## Listy jako jeden blok kroków {#lists-as-one-block-of-steps}
 
-Lista `A && B && C` lub `A ; B` z kilkoma poleceniami zmieniającymi staje się jednym blokiem `steps`: kroki są wykonywane po kolei, blok jest jednym wpisem dziennika, a niepowodzenie dowolnego kroku wycofuje wcześniejsze (krok `run` jest wymieniany jako nieodwracalny). W pojedynczym wywołaniu odpowiedzią jest `E_ONE_EFFECT`; `candidates` ma blok `steps` jako pierwszy program, a `next_steps` ma osobne wywołania.
+Lista `A && B && C` lub `A ; B` z kilkoma poleceniami zmieniającymi staje się jednym blokiem `steps`: kroki są wykonywane po kolei, blok jest jednym wpisem kosza, a niepowodzenie dowolnego kroku wycofuje wcześniejsze (krok `run` jest wymieniany jako nieodwracalny). W pojedynczym wywołaniu odpowiedzią jest `E_ONE_EFFECT`; `candidates` ma blok `steps` jako pierwszy program, a `next_steps` ma osobne wywołania.
 
 ```text
 mkdir -p /srv/out && cp -a /srv/in/data.csv /srv/out/

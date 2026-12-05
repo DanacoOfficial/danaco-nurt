@@ -23,7 +23,7 @@ rotate_logs("/var/log/app2", keep: 14)
 
 ## Wyniki i typy {#results-and-types}
 
-Wartość ostatniej instrukcji ciała jest wynikiem albo wartością `return`, które natychmiast kończy funkcję. Typ po parametrach, `define fact(n: int): int { … }`, sprawia, że silnik sprawdza wynik, gdy funkcja się kończy (`E_TYPE`); bez niego wynikiem jest to, co dała ostatnia instrukcja, dla potoku lista rekordów. Funkcję, która zmienia świat, wywołuje się jako instrukcję; jest jednym wpisem w dzienniku i w wyrażeniu jest odrzucana.
+Wartość ostatniej instrukcji ciała jest wynikiem albo wartością `return`, które natychmiast kończy funkcję. Typ po parametrach, `define fact(n: int): int { … }`, sprawia, że silnik sprawdza wynik, gdy funkcja się kończy (`E_TYPE`); bez niego wynikiem jest to, co dała ostatnia instrukcja, dla potoku lista rekordów. Funkcję, która zmienia świat, wywołuje się jako instrukcję; jest jednym wpisem w koszu i w wyrażeniu jest odrzucana.
 
 ## Wywołania w wyrażeniach {#calls-in-expressions}
 

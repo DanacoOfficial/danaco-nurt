@@ -137,7 +137,7 @@ Targets computed at run time (a URL read from a file) have `source: "record"` an
 
 ## Confirmation by the user
 
-A host that asks the user before a change runs the program with `preview: true`, shows the targets and differences of the report, and then runs the same program without `preview`. The journal records every change; `undo` reverts an operation by its number `op`.
+A host that asks the user before a change runs the program with `preview: true`, shows the targets and differences of the report, and then runs the same program without `preview`. The trash records every change; `undo` reverts an operation by its number `op`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

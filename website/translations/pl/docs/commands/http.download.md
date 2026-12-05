@@ -79,7 +79,7 @@ Zdarzenia postępu fazy `receive` raportują odebrane bajty.
 | Warunki odwracalności | Zapisany plik jest odwracalny; samo żądanie tylko odczytuje z sieci. |
 
 Żądanie tylko odczytuje z sieci i nie jest zapisywane jako skutek nieodwracalny.
-Plik częściowy i jego opis są zapisywane poza dziennikiem i nie są cofane; są
+Plik częściowy i jego opis są zapisywane poza koszem i nie są cofane; są
 usuwane po udanym pobraniu oraz po niezgodności skrótu.
 
 ## Przykłady {#examples}

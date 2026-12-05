@@ -79,12 +79,12 @@ License: Apache-2.0
 | `schema` | wypisuje schemat JSON albo definicję narzędzia dla platformy AI |
 | `catalog` | wypisuje katalog, grupę albo jedno polecenie |
 | `help` | pomoc wbudowana |
-| `history`, `undo`, `redo` | skróty poleceń dziennika |
+| `history`, `undo`, `redo` | skróty poleceń kosza |
 | `serve` | serwer JSON-RPC `nurt-rpc/1` dla programu hosta |
 | `mcp` | serwer Model Context Protocol udostępniający narzędzie `nurt` |
 | `lsp` | serwer języka dla plików `.nurt` |
 | `migrate` | tłumaczy skrypt powłoki na plik `.nurt` |
-| `service` | zarządza usługą dziennika działającą w tle |
+| `service` | zarządza usługą kosza działającą w tle |
 | `journal salvage` | naprawia wpisy oznaczone jako `corrupt` |
 | `ext` | zarządza rozszerzeniami |
 | `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm`, `npx` | uruchamiają interpreter zgodności o tej nazwie z argumentami, które po niej następują; kod wyjścia jest kodem wyjścia interpretera |

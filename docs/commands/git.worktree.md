@@ -86,7 +86,7 @@ deleted.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | Remove moves the working tree directory into the journal before unregistering it. |
+| Reversibility conditions | Remove moves the working tree directory into the trash before unregistering it. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|

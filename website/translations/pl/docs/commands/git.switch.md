@@ -34,11 +34,11 @@ Aktualizacja przebiega według reguł dwóch drzew z `git switch`:
   w miejscu, w którym cel ma plik, powoduje odmowę przełączenia.
 
 Wszystkie odmowy są wykrywane, zanim cokolwiek się zmieni, i raportowane
-razem. Dziennik `HEAD` otrzymuje wpis `checkout: moving from <old> to <new>`,
+razem. Kosz `HEAD` otrzymuje wpis `checkout: moving from <old> to <new>`,
 także gdy celem jest bieżąca gałąź. Przy `detach` stara i nowa nazwa to nazwa
 gałęzi lub pełny identyfikator rewizji, tak jak zapisuje je `git`.
 
-Cel `-` wybiera gałąź wyewidencjonowaną przed bieżącą, odczytaną z dziennika
+Cel `-` wybiera gałąź wyewidencjonowaną przed bieżącą, odczytaną z kosza
 `HEAD`.
 
 ## Parametry {#parameters}
@@ -68,7 +68,7 @@ Cel `-` wybiera gałąź wyewidencjonowaną przed bieżącą, odczytaną z dzien
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Dokładna poprzednia zawartość każdego zmienionego pliku jest przechowywana w dzienniku. |
+| Warunki odwracalności | Dokładna poprzednia zawartość każdego zmienionego pliku jest przechowywana w koszu. |
 
 ## Przykłady {#examples}
 

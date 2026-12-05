@@ -71,7 +71,7 @@ nią, porównywanych dosłownie. `source` i przywracanie obu stron nie mogą by�
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Dokładna poprzednia zawartość każdego zmienionego pliku jest przechowywana w dzienniku. |
+| Warunki odwracalności | Dokładna poprzednia zawartość każdego zmienionego pliku jest przechowywana w koszu. |
 
 ## Przykłady {#examples}
 

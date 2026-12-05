@@ -83,7 +83,7 @@ skutków.
 częściowe pobieranie, gdy serwer to obsługuje (`resume: true`). Z `hash`
 pobrany plik jest weryfikowany względem podanego skrótu, na przykład `sha256:`
 a po nim skrót. Plik z innym skrótem nie jest zachowywany, a polecenie kończy
-się błędem `E_HASH_MISMATCH`. Zapis pliku przechodzi przez dziennik operacji,
+się błędem `E_HASH_MISMATCH`. Zapis pliku przechodzi przez log operacji,
 więc `undo` usuwa pobrany plik albo przywraca plik, który został zastąpiony.
 
 ## Serwer HTTP i WebSocket {#http-server-and-websocket}

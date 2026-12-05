@@ -1,24 +1,24 @@
 ---
-command: journal.purge
-group: journal
-summary: Zwalnia wpisy dziennika i miejsce, które zajmują.
+command: trash.purge
+group: trash
+summary: Zwalnia wpisy kosza i miejsce, które zajmują.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 
-# journal.purge
+# trash.purge
 
 ## Składnia {#synopsis}
 
 ```text
-journal.purge [name: value]...
+trash.purge [name: value]...
 ```
 
 ## Opis {#description}
 
-`journal.purge` natychmiast zwalnia wpisy dziennika wraz z miejscem, które
+`trash.purge` natychmiast zwalnia wpisy kosza wraz z miejscem, które
 zajmują ich dane. Bez `up_to` i `id` zwalniany jest każdy wpis wybranych
 woluminów; `up_to` zwalnia wpisy do podanego numeru operacji włącznie; `id`
 zwalnia dokładnie wymienione wpisy i zachowuje starsze.
@@ -28,7 +28,7 @@ z powodu kroków, wieku i rozmiaru, a nie przed jawnym zwolnieniem. Operacja
 obejmująca kilka woluminów jest zwalniana na wszystkich, aby żaden wpis nie
 pozostał częściowo możliwy do cofnięcia.
 
-Dziennik woluminu jest wspólny dla kont i sesji, które do niego zapisują, a wybór
+Kosz woluminu jest wspólny dla kont i sesji, które do niego zapisują, a wybór
 domyślny obejmuje każdy wpis wybranych woluminów, tak jak dotąd; zakres domyślny
 jest zachowany, aby udokumentowane działanie polecenia się nie zmieniło. Podgląd
 pokazuje, czyje wpisy obejmowałoby wywołanie (zob. niżej), więc czyszczenie wpisów
@@ -37,8 +37,8 @@ innych sesji jest widoczne przed jego wykonaniem.
 Zwolniony wpis przyjmuje stan `expired` z przyczyną `purge`; dla `history`
 pozostaje znacznik usunięcia z jego metrykami. Zwalniane są wpisy zatwierdzone,
 częściowe i cofnięte; wpisy już wygasłe, odzyskiwane lub uszkodzone nie są
-zmieniane. Zwolnienie jest zapisywane w dzienniku audytu konta; nie tworzy wpisu
-dziennika i nie zużywa kroku.
+zmieniane. Zwolnienie jest zapisywane w koszu audytu konta; nie tworzy wpisu
+kosza i nie zużywa kroku.
 
 Wywołanie usuwa też pliki blokad (`lock/<N>.lock`) wybranych woluminów, które nie
 należą do żadnego wpisu i których żaden proces nie trzyma. Plik blokady młodszy niż
@@ -50,7 +50,7 @@ początku programu, usuwa je również, najwyżej 512 na wolumin w jednym przebi
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `volume` | `path \| enum(all)` | `all` | Wolumin, którego dziennik jest czyszczony, albo wszystkie woluminy. |
+| `volume` | `path \| enum(all)` | `all` | Wolumin, którego kosz jest czyszczony, albo wszystkie woluminy. |
 | `up_to` | `int` | brak | Zwalnia wszystkie wpisy do tego numeru operacji włącznie. |
 | `id` | `list<int>` | brak | Zwalnia tylko te wpisy, zachowując starsze. |
 
@@ -60,7 +60,7 @@ początku programu, usuwa je również, najwyżej 512 na wolumin w jednym przebi
 |---|---|---|
 | domyślna | `none` | `effect` |
 
-Rekord `effect` rodzaju `journal.purge` wymienia numery zwolnionych wpisów w
+Rekord `effect` rodzaju `trash.purge` wymienia numery zwolnionych wpisów w
 `after.released` i ich rozmiar logiczny w `after.bytes`; `summary.released`
 zlicza je, a `irreversible` zawiera `purged`, gdy zwolniono co najmniej jeden
 wpis.
@@ -75,7 +75,7 @@ ze statusem `planned`, z tymi samymi licznikami, które wynik zawiera po zwolnie
 | `oldest`, `newest` | Daty najstarszego i najnowszego wpisu. |
 | `bytes` | Rozmiar logiczny, który zwolnienie uwalnia. |
 | `pinned` | Ile z wpisów jest przypiętych. |
-| `by_owner` | `entries` i `bytes` dla `own_session` (sesja wywołania), `other_sessions` (to samo konto, inna sesja lub brak zapisanej sesji) i `other_accounts` (inne konta współdzielące dziennik woluminu). |
+| `by_owner` | `entries` i `bytes` dla `own_session` (sesja wywołania), `other_sessions` (to samo konto, inna sesja lub brak zapisanej sesji) i `other_accounts` (inne konta współdzielące kosz woluminu). |
 | `by_session`, `by_account` | `entries` i `bytes` dla każdej sesji i każdego konta. |
 | `oldest_entries`, `largest_entries` | Do pięciu wpisów każdy, z `op`, `time`, `files`, `bytes`, `owner`, `session` i `pinned`. |
 | `cannot_be_undone` | Numery operacji (co najwyżej 200), których po zwolnieniu nie można już cofnąć. |
@@ -102,29 +102,29 @@ nieodwracalności `purged`.
 Zwolnij każdy wpis każdego woluminu:
 
 ```nurt example
-journal.purge
+trash.purge
 ```
 
 Zwolnij wpisy do operacji 120 na woluminie projektu:
 
 ```nurt example
-journal.purge volume: "/home/user/project" up_to: 120
+trash.purge volume: "/home/user/project" up_to: 120
 ```
 
 Zwolnij dwa duże wpisy i zachowaj resztę:
 
 ```nurt example
-journal.purge id: [131, 134]
+trash.purge id: [131, 134]
 ```
 
 ## Błędy {#errors}
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_NOT_FOUND` | żaden wolumin dziennika nie zawiera `volume` | pomiń `volume` albo wskaż ścieżkę na woluminie z dziennikiem |
+| `E_NOT_FOUND` | żaden wolumin kosza nie zawiera `volume` | pomiń `volume` albo wskaż ścieżkę na woluminie z koszem |
 | `E_INVALID_VALUE` | podano jednocześnie `up_to` i `id` albo `id` nie wymienia żadnego wpisu | podaj jeden z nich |
-| `E_IO` | nie można zmienić katalogu dziennika | sprawdź uprawnienia katalogu dziennika |
+| `E_IO` | nie można zmienić katalogu kosza | sprawdź uprawnienia katalogu kosza |
 
 ## Powiązane {#related}
 
-`journal.status`, `journal.limits`, `journal.pin`, `history`.
+`log.status`, `trash.limits`, `trash.pin`, `history`.

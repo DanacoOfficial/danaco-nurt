@@ -17,7 +17,7 @@ any syntax variant is corrected and parsed into a **surface tree**
 **bound tree** (`nurt-bound/1`). An instance on a remote device receives a
 surface tree encoded as JSON or CBOR and binds it with its own catalog, so a
 program never passes through another interpreter and no quoting layers are
-involved. The journal and the effect report store the bound tree.
+involved. The trash and the effect report store the bound tree.
 
 The normative definitions are the JSON Schemas
 [`schemas/nurt-ast-1.schema.json`](schemas/nurt-ast-1.schema.json) and
@@ -177,7 +177,7 @@ Rules of the constructs:
    before the next one runs, and the failure is not an error of the chain
    while a later `||` handles it; cancellation and the time limit end the
    chain. A chain that ends on a statement that failed with an error ends
-   with that error, and, as every construct is one journal entry, the whole
+   with that error, and, as every construct is one trash entry, the whole
    chain is then rolled back. A program that ends with a code other than 0
    leaves its exit code to the report and no error.
 3. A `try` block is all or nothing: when a statement of the block fails, the
@@ -191,7 +191,7 @@ Rules of the constructs:
    nothing. The cleanups run
    after the last statement, after an error, after `exit` and, for
    `on_signal`, when the signal arrives; they run in the reverse order of the
-   registration, each as a journal entry of its own, after the cancellation
+   registration, each as a trash entry of its own, after the cancellation
    of the program was lifted for them. A cleanup is not rolled back by the
    failure it follows, and its failure does not replace the error of the
    program. Two cleanups of the same signal are allowed; one cleanup does not
@@ -408,7 +408,7 @@ fails with `E_TYPE`.
 | `source` | the head stage that produces records | read only |
 | `transform` | record transformations before the effect | none |
 | `check` | `assert` before the effect; failure changes nothing | none |
-| `mutate` | the single change stage | change, journaled |
+| `mutate` | the single change stage | change, recorded |
 | `run` | the single program-running stage | program effects, tracked |
 | `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split` on the records produced by the effect | none; a failed `assert` reports `E_ASSERT` without rolling the effect back |
 | `verify` | `verify (…)`; failure rolls the effect back | rollback |
@@ -441,7 +441,7 @@ serializing the decoded, typed tree, so omitted optional members and members
 written with their default value (`"waits": false`, `"default": false`) never
 change the hash. Programs that differ only in layout or comments, or are
 written in syntax variants A and B, have the same surface `ast_hash`; programs
-in every syntax variant have the same bound tree. The report and the journal
+in every syntax variant have the same bound tree. The report and the trash
 use `ast_hash` of the bound tree, which includes every default; a later change
 of a default value never changes the hash or the meaning of a recorded
 program. The member `ast_hash` of the result of `check` is the hash of the

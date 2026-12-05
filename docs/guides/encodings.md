@@ -35,7 +35,7 @@ write "/srv/app/notes.txt" "first\nsecond\n" mode: create line_ending: crlf bom:
 
 ## Conversion
 
-`convert` changes the encoding, the line endings or the byte order mark of files. A parameter that is not given leaves that property unchanged, and `line_ending: keep` states this explicitly. The conversion is recorded in the journal and can be undone.
+`convert` changes the encoding, the line endings or the byte order mark of files. A parameter that is not given leaves that property unchanged, and `line_ending: keep` states this explicitly. The conversion is recorded in the trash and can be undone.
 
 ```nurt
 convert "/srv/legacy/readme.txt" encoding: "utf-8" line_ending: lf

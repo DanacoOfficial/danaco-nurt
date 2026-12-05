@@ -30,7 +30,7 @@ rotate_logs("/var/log/app2", keep: 14)
 
 ## Results and types
 
-The value of the last statement of the body is the result, or the value of `return`, which ends the function at once. A type after the parameters, `define fact(n: int): int { … }`, makes the engine check the result when the function ends (`E_TYPE`); without it the result is what the last statement gave, a list of records for a pipeline. A function that changes the world is called as a statement; it is one journal entry, and it is refused in an expression.
+The value of the last statement of the body is the result, or the value of `return`, which ends the function at once. A type after the parameters, `define fact(n: int): int { … }`, makes the engine check the result when the function ends (`E_TYPE`); without it the result is what the last statement gave, a list of records for a pipeline. A function that changes the world is called as a statement; it is one trash entry, and it is refused in an expression.
 
 ## Calls in expressions
 

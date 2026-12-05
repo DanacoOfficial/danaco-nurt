@@ -47,7 +47,7 @@ celu; jego cel nie jest kopiowany.
 uprawnienia użytkownika nie obejmują odczytu, zapisu lub przeszukiwania, jest
 tworzony z `rwx` dla użytkownika, ponieważ jego zawartość jest do niego
 kopiowana później; wpis szczególny `attributes_changed` wskazuje ścieżkę i oba
-tryby. Pozwala także dzienniku zachować czasy, uprawnienia i atrybuty
+tryby. Pozwala także koszu zachować czasy, uprawnienia i atrybuty
 rozszerzone plików tam, gdzie system plików je obsługuje. `clone: auto` używa
 klonów bloków, gdy źródło i miejsce docelowe leżą na tym samym woluminie, który
 je obsługuje, a w przeciwnym razie kopii bajtów; `clone: always` kończy się
@@ -118,7 +118,7 @@ Skopiowanie drzewa katalogów do nowego katalogu:
 copy "/srv/app/src" into: "/backup/2026-11-22"
 ```
 
-Skopiowanie znalezionych plików dziennika z zachowaniem kopii, które już istnieją:
+Skopiowanie znalezionych plików kosza z zachowaniem kopii, które już istnieją:
 
 ```nurt example
 find "/srv/app/logs" glob: "*.log" |> copy into: "/archive/logs" on_conflict: skip

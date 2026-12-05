@@ -194,7 +194,7 @@ request. They go to the event stream of the call.
 The static check reports the address as a network target (`http` or `https`)
 and `root`, `cert` and `key` as paths, and marks the command as one that
 waits. Files below `root` are only read. A pipeline of the call may change
-files, and those changes are journaled as the effects of the pipeline.
+files, and those changes are recorded as the effects of the pipeline.
 
 ## Examples
 

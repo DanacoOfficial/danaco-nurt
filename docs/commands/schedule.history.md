@@ -1,7 +1,7 @@
 ---
 command: schedule.history
 group: schedule
-summary: List past runs of schedules with their result and journal operation.
+summary: List past runs of schedules with their result and log operation.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -36,7 +36,7 @@ because it was late or no client provided the action) and `skipped_overlap`
 (a run time reached while a run was in progress). `trigger_time` is the run
 time, or the start for manual runs. `message` names the run, its trigger and
 its outcome, for example `#4 schedule ok` or
-`#5 schedule skipped (misfire)`. `operation` is the journal operation of the
+`#5 schedule skipped (misfire)`. `operation` is the log operation of the
 run.
 
 The service keeps `schedule.history_keep` runs per schedule (default 20).

@@ -56,14 +56,14 @@ program that the caller wrote, and `show` prints it before it runs.
 
 The files are TOML documents of the format `nurt-recipes/1`, written whole by
 the command, with the recipes in the order of their names. `save` and `remove`
-change one file in one operation of the journal, so `undo` restores the file
+change one file in one operation of the log, so `undo` restores the file
 as it was; `remove` of the last recipe of a file deletes the file. A name has
 lower-case letters, digits, `-` and `_`, starts with a letter or a digit and
 has at most 64 characters, so it never holds a path separator.
 
 `run` replaces the call by the program of the recipe before anything is
 planned. The program is then corrected, bound, planned, approved, limited,
-journaled and reported exactly as if the caller had sent it, with the same
+recorded and reported exactly as if the caller had sent it, with the same
 call parameters (`base`, `preview`, `script`, `timeout`, `format` and the
 others); a recipe has no rights or limits of its own, and a program that
 changes the world needs `script: true` when it has several pipelines that do.
@@ -120,7 +120,7 @@ program of the recipe gives.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | Saving and removing change one recipe file, which the journal keeps. A run has the effects, and the reversibility, of the program of the recipe. |
+| Reversibility conditions | Saving and removing change one recipe file, which the trash keeps. A run has the effects, and the reversibility, of the program of the recipe. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|

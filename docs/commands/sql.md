@@ -42,7 +42,7 @@ call read-only: a statement that changes the database then fails with
 without `write: false` as `fix`. Every statement of a read is prepared and
 checked before the first row is produced.
 
-A change journals the database file and its `-wal`, `-shm` and `-journal`
+A change records the database file and its `-wal`, `-shm` and `-trash`
 files before the first statement runs. The statements run in one
 `BEGIN IMMEDIATE` transaction. The transaction is committed when every
 statement succeeds and rolled back when one fails; nothing is changed then.
@@ -52,12 +52,12 @@ its file with `TRUNCATE`, so the files hold the new state.
 | Statement | Rule |
 |---|---|
 | `BEGIN`, `COMMIT`, `END` | merged with the transaction of the call; they change nothing |
-| `ROLLBACK` | rolls the call back and ends it with `E_ROLLED_BACK`; the database and the journal stay as before |
+| `ROLLBACK` | rolls the call back and ends it with `E_ROLLED_BACK`; the database and the trash stay as before |
 | `SAVEPOINT`, `RELEASE`, `ROLLBACK TO` | run inside the transaction |
-| `ATTACH` | allowed; runs outside the transaction (the transaction is committed before it and opened again for the next change). The file is computed (a literal, a parameter or any expression, evaluated with a `SELECT` first), resolved like every path argument (a relative file needs `base` or `scope.base`, otherwise `E_PATH_RELATIVE`), and journaled before the statement; a `file:` URI is read to its path and `mode=memory` or `:memory:` needs no file. SQLite then receives the resolved name, so it opens the file that the journal preserved. A new file is journaled as created and `undo` removes it. When the file cannot be told (a URI with a host, an expression that gives no text), the call is marked irreversible (`external_effect`) before the change |
+| `ATTACH` | allowed; runs outside the transaction (the transaction is committed before it and opened again for the next change). The file is computed (a literal, a parameter or any expression, evaluated with a `SELECT` first), resolved like every path argument (a relative file needs `base` or `scope.base`, otherwise `E_PATH_RELATIVE`), and recorded before the statement; a `file:` URI is read to its path and `mode=memory` or `:memory:` needs no file. SQLite then receives the resolved name, so it opens the file that the trash preserved. A new file is kept in the trash as created and `undo` removes it. When the file cannot be told (a URI with a host, an expression that gives no text), the call is marked irreversible (`external_effect`) before the change |
 | `DETACH` | allowed; runs in its place, after the transaction is committed |
-| `VACUUM`, `VACUUM schema` | run outside the transaction automatically, after the other statements; the database file is journaled first |
-| `VACUUM INTO` | allowed; runs in its place after the earlier statements are committed, so the copy holds their result. The new file is resolved and journaled as created like the file of `ATTACH`, so `undo` removes it |
+| `VACUUM`, `VACUUM schema` | run outside the transaction automatically, after the other statements; the database file is kept in the trash first |
+| `VACUUM INTO` | allowed; runs in its place after the earlier statements are committed, so the copy holds their result. The new file is resolved and recorded as created like the file of `ATTACH`, so `undo` removes it |
 | pragmas that set a value or act | run outside the transaction, in their place, so `journal_mode`, `foreign_keys` and `temp_store_directory` work; `temp_store_directory` and `data_store_directory` are allowed and change the state of the whole Nurt process (SQLite keeps them in global variables); the call reports each as an effect that is not undone, and `undo` does not reset them |
 | preview | the plan lists the effects of `load_extension` and of the two pragmas as irreversible entries (`external_effect`, "from the text of the statements"); the run reports what the authorizer saw |
 | `load_extension` | allowed under any spelling (quoted or in another case); the report marks the call with `external_effect`, because the effects of the extension are unknown and cannot be undone |
@@ -143,8 +143,8 @@ rows, or a cancelled execution, interrupts the running statement.
 |---|---|---|---|
 | `write` | `local` | `reversible_if_preserved` | Applies when write is true, and without write when a statement changes anything. |
 
-With a change the operation journal preserves the database file and the
-files `-wal`, `-shm` and `-journal` next to it before the first statement
+With a change the operation log preserves the database file and the
+files `-wal`, `-shm` and `-trash` next to it before the first statement
 runs. `undo` restores the database and these files to their previous bytes
 and removes journal files created by the change. Without space for the copy
 the change is made and reported as irreversible with `no_space_for_copy`.

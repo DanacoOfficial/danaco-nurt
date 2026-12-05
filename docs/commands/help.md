@@ -27,7 +27,7 @@ help [<topic>] [name: value]...
 
 `help` returns documentation as text. Without arguments it prints the
 introduction: the product line, a short description of programs and the
-journal, and the lists of core commands, groups, guides and topics. The first
+trash, and the lists of core commands, groups, guides and topics. The first
 line is `Danaco Nurt <version> - command shell and language where every change
 can be undone`.
 

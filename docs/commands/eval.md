@@ -39,7 +39,7 @@ applies to a program applies to it. `eval` adds three rules:
 - The program only reads. A text that changes the world, that is a program
   with an effect on files, programs, services, the registry or a repository,
   is refused with `E_ARG` before anything runs; such a program is run by a
-  call of its own, which has its own journal entry and its own approval.
+  call of its own, which has its own trash entry and its own approval.
 - The text does not call `eval`. A program that builds a program that builds a
   program is refused with `E_ARG`.
 - The text does not see the names of the program around it. A value reaches

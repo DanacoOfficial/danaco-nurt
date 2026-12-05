@@ -1,13 +1,13 @@
 ---
 title: Przegląd
-description: "Danaco Nurt: powłoka poleceń dla Linux, Windows i macOS z walidacją programów, dziennikiem zmian i integracją z agentami AI."
+description: "Danaco Nurt: powłoka poleceń dla Linux, Windows i macOS z walidacją programów, koszem zmian i integracją z agentami AI."
 section: product
 order: 1
 eyebrow: Produkt
 lead: Danaco Nurt to powłoka poleceń i język skryptowy, w których każdą zmianę w systemie plików można wycofać. Przeznaczony dla administratorów, programistów i agentów AI.
 updated: 2026-12-04
 related: [product/journal-and-undo, product/language, product/ai-agents]
-keywords: [powłoka, język, dziennik, cofanie, agenci]
+keywords: [powłoka, język, kosz, cofanie, agenci]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -18,7 +18,7 @@ keywords: [powłoka, język, dziennik, cofanie, agenci]
 
 `nurt` (wymowa: *NURT*) to powłoka poleceń i język skryptowy do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemu. Działa w systemach Linux, Windows i macOS jako pojedynczy plik wykonywalny (`nurt`, `nurt.exe`); wersja dla Linuksa w kompilacji musl jest linkowana statycznie.
 
-Program Nurt to ciąg poleceń połączonych operatorem `|>`. Przed wykonaniem Nurt waliduje cały program, po wykonaniu zwraca raport zmian, a każda modyfikacja plików jest rejestrowana w dzienniku i może zostać wycofana.
+Program Nurt to ciąg poleceń połączonych operatorem `|>`. Przed wykonaniem Nurt waliduje cały program, po wykonaniu zwraca raport zmian, a każda modyfikacja plików jest rejestrowana w koszu i może zostać wycofana.
 
 ```nurt
 find "/home/user/project" glob: "**/*.go"
@@ -33,7 +33,7 @@ Program wyświetla 20 największych plików źródłowych Go zmodyfikowanych w c
 
 <CardGrid columns={2}>
   <Card title="Wycofywanie zmian" icon="undo-2" href="/pl/product/journal-and-undo/">
-    Każda modyfikacja plików jest rejestrowana w dzienniku zmian. Polecenie history wyświetla wykonane operacje, undo przywraca stan sprzed wybranej operacji, a redo ponownie ją stosuje.
+    Każda modyfikacja plików jest rejestrowana w koszu zmian. Polecenie history wyświetla wykonane operacje, undo przywraca stan sprzed wybranej operacji, a redo ponownie ją stosuje.
   </Card>
   <Card title="Walidacja przed wykonaniem" icon="scan-search" href="/pl/product/language/">
     Nurt weryfikuje nazwy poleceń, parametry i typy wartości przed wprowadzeniem jakichkolwiek zmian. Komunikat błędu zawiera kod, lokalizację w programie i proponowaną poprawkę.
@@ -59,13 +59,13 @@ Silnik Nurt jest biblioteką Rust z interfejsem C (`libnurt`, `nurt.h`). Program
 
 Program wiersza poleceń udostępnia pełny zakres funkcji: `nurt check` waliduje program i wyświetla jego postać kanoniczną, `nurt serve` i `nurt mcp` udostępniają silnik innym aplikacjom, `nurt lsp` obsługuje edytory kodu, a `nurt migrate` konwertuje skrypty bash i PowerShell na programy Nurt. Polecenia dzielą się na polecenia podstawowe i grupy opcjonalne; pełny wykaz zawiera strona [Funkcje](/pl/product/features/).
 
-Nurt wykonuje także skrypty innych powłok i środowisk: pliki wsadowe jako `cmd`, skrypty PowerShell jako `pwsh` bez instalacji PowerShell i .NET, programy JavaScript jako `node` oraz polecenia `npm` i `npx` bez instalacji Node.js, a także polecenia przekazywane do `sh` i `bash`. Zmiany plików wprowadzone przez skrypty wsadowe, skrypty PowerShell i polecenia npm modyfikujące projekt są rejestrowane w dzienniku i mogą zostać wycofane poleceniem `nurt undo`.
+Nurt wykonuje także skrypty innych powłok i środowisk: pliki wsadowe jako `cmd`, skrypty PowerShell jako `pwsh` bez instalacji PowerShell i .NET, programy JavaScript jako `node` oraz polecenia `npm` i `npx` bez instalacji Node.js, a także polecenia przekazywane do `sh` i `bash`. Zmiany plików wprowadzone przez skrypty wsadowe, skrypty PowerShell i polecenia npm modyfikujące projekt są rejestrowane w koszu i mogą zostać wycofane poleceniem `nurt undo`.
 
 ## Zastosowania
 
 - **Administratorzy i programiści.** Błędne wykonanie `remove` lub `replace` można wycofać jednym poleceniem, a program z błędem nie jest wykonywany i nie modyfikuje żadnego pliku. Szczegóły: [Zastosowania](/pl/product/use-cases/).
 - **Agenci AI i platformy agentowe.** Silnik jest dostępny przez Model Context Protocol, serwer JSON-RPC i bibliotekę C, a każde wywołanie zwraca raport zmian w formacie JSON. Szczegóły: [Nurt dla agentów AI](/pl/product/ai-agents/).
-- **Migracja z bash i PowerShell.** Dokumentacja wskazuje odpowiedniki poleceń i konstrukcji obu powłok, a `nurt migrate` konwertuje warunki, pętle, funkcje i parametry skryptów na `when`, `each`, `define` i `params`. Skrypty, które nie zostały przekonwertowane, działają bez zmian pod `pwsh`, `cmd` i `sh`, a zmiany wprowadzone przez `pwsh` i `cmd` są rejestrowane w dzienniku. Szczegóły: [Migracja](/pl/product/migration/).
+- **Migracja z bash i PowerShell.** Dokumentacja wskazuje odpowiedniki poleceń i konstrukcji obu powłok, a `nurt migrate` konwertuje warunki, pętle, funkcje i parametry skryptów na `when`, `each`, `define` i `params`. Skrypty, które nie zostały przekonwertowane, działają bez zmian pod `pwsh`, `cmd` i `sh`, a zmiany wprowadzone przez `pwsh` i `cmd` są rejestrowane w koszu. Szczegóły: [Migracja](/pl/product/migration/).
 
 ## Wydanie i wersje
 

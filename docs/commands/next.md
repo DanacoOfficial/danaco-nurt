@@ -134,7 +134,7 @@ continuation belongs to the session that made it: another session gets
 `E_CONTINUATION_EXPIRED`. A result larger than `continuation.max_size` is not
 kept; the response has no `continuation`, and a notice explains why.
 
-`next` is a reading command: it changes nothing, writes no journal entry and
+`next` is a reading command: it changes nothing, writes no trash entry and
 costs no effect in `E_ONE_EFFECT`. The answer carries its own `continuation`
 with the same `id` while something remains; the last part has `remaining: 0`
 and no hint. The lifetime and the space of the kept results are set by

@@ -89,7 +89,7 @@ watched together with the directories below it unless `recursive: false`.
 | Implementation | `builtin` |
 | Waits | always blocks the call |
 
-The command only reads. It opens no journal operation and its static check
+The command only reads. It opens no log operation and its static check
 reports the watched paths and that it waits.
 
 ## Examples

@@ -47,7 +47,7 @@ Rekord ma rodzaj i pola w ustalonej kolejności. Pole oznaczone jako wymagane je
 
 Ścieżka jest tekstem w postaci kanonicznej, więc ścieżka zawierająca bajty niebędące poprawnym Unicode (nazwa uniksowa z bajtem `0xFF`) jest zapisywana z każdym takim bajtem zastąpionym przez U+FFFD, czyli w postaci do wyświetlania. Tekst ten nie prowadzi z powrotem do wpisu, dlatego każde pole ścieżki rekordu, które może przechowywać taką ścieżkę, ma pole towarzyszące `raw_<field>` typu `bytes` (`raw_path` dla `path`, `raw_parent` dla `parent`, `raw_from` dla `from`). Pole towarzyszące zawiera natywne bajty całej ścieżki w postaci przyjmowanej przez system: w systemie Unix bajty ścieżki, bezwzględne, z separatorami `/`. Jest obecne tylko wtedy, gdy ścieżka nie jest poprawnym Unicode; dla każdej innej ścieżki rekord ma wyłącznie pole do wyświetlania. Pola towarzyszące mają tylko systemy, w których ścieżki są łańcuchami bajtów (Unix); ścieżka systemu Windows jest zawsze pokazywana w postaci do wyświetlania. `raw_name` jest starsze i obejmuje także nazwę, która jest poprawnym Unicode, lecz nie jest w NFC.
 
-Polecenie przyjmujące rekordy poprzedniego etapu odczytuje ścieżkę rekordu z `raw_path`, gdy rekord ją ma, a jego `path` jest nadal postacią do wyświetlania tej ścieżki, a w przeciwnym razie z `path`, tak aby `find ... |> remove`, `move`, `copy`, `replace` i pozostałe polecenia działały na wpis, który został wylistowany. Ścieżka zapisana w programie jest tekstem i nie może wskazać takiego wpisu; do wpisu dociera się przez rekordy `list`, `find`, `info` lub `search`. Dziennik przechowuje natywne bajty celów operacji, więc `undo` i `redo` przywracają wpis pod jego pierwotną nazwą. Raporty pokazują postać do wyświetlania w formatach `text`, `markdown` i `compact`, a postać surową podają w formacie `json`.
+Polecenie przyjmujące rekordy poprzedniego etapu odczytuje ścieżkę rekordu z `raw_path`, gdy rekord ją ma, a jego `path` jest nadal postacią do wyświetlania tej ścieżki, a w przeciwnym razie z `path`, tak aby `find ... |> remove`, `move`, `copy`, `replace` i pozostałe polecenia działały na wpis, który został wylistowany. Ścieżka zapisana w programie jest tekstem i nie może wskazać takiego wpisu; do wpisu dociera się przez rekordy `list`, `find`, `info` lub `search`. Kosz przechowuje natywne bajty celów operacji, więc `undo` i `redo` przywracają wpis pod jego pierwotną nazwą. Raporty pokazują postać do wyświetlania w formatach `text`, `markdown` i `compact`, a postać surową podają w formacie `json`.
 
 Rekordy poleceń systemu plików (`entry`, `content`, `line`, `match`, `hunk`, `change` oraz elementy `operation`) i rekordy `git_status` (`raw_path`, `raw_renamed_from`) oraz `git_conflict` (`raw_path`), które przechowują ścieżki względem korzenia repozytorium, podlegają tej regule; rekordy innych rodzin, na przykład `symbol`, `item` lub `cell`, pokazują wyłącznie postać do wyświetlania. Pola raportu nazywające ścieżkę podlegają tej samej regule: `raw_path`, `raw_from`, `raw_to` i `raw_link_target` rekordu [`change`](#change), `raw_path` rekordu [`hunk`](#hunk), wpisów `notable` i `irreversible`, `raw_directory` katalogów zbiorczego podsumowania oraz `raw_sample_head` i `raw_sample_tail` jego próbki (jeden element dla każdego celu próbki, `null` dla celu, który jest poprawnym Unicode).
 
@@ -81,9 +81,9 @@ Rekordy poleceń systemu plików (`entry`, `content`, `line`, `match`, `hunk`, `
 | [`git_status`](#git_status) | Stan ścieżki w repozytorium. |
 | [`branch`](#branch) | Gałąź repozytorium. |
 | [`schedule`](#schedule) | Zaplanowane zadanie. |
-| [`operation`](#operation) | Wpis dziennika operacji. |
+| [`operation`](#operation) | Wpis logu operacji. |
 | [`response`](#response) | Odpowiedź otrzymana na żądanie HTTP. |
-| [`volume`](#volume) | Wolumin widziany przez dziennik. |
+| [`volume`](#volume) | Wolumin widziany przez kosz. |
 | [`program_card`](#program_card) | Opis programu. |
 | [`archive_entry`](#archive_entry) | Element archiwum. |
 | [`test_run`](#test_run) | Przebieg testów. |
@@ -92,7 +92,7 @@ Rekordy poleceń systemu plików (`entry`, `content`, `line`, `match`, `hunk`, `
 | [`effect`](#effect) | Skutek etapu zmieniającego lub uruchamiającego, jako rekord dla etapów następujących po skutku. |
 | [`git_effect`](#git_effect) | Skutek operacji na repozytorium. |
 | [`registry_value`](#registry_value) | Wartość w rejestrze systemu Windows. |
-| [`journal_state`](#journal_state) | Stan i limity dziennika operacji. |
+| [`log_state`](#log_state) | Stan i limity logu operacji. |
 | [`value`](#value) | Wynik wyrażenia. |
 | [`group`](#group) | Grupa rekordów o tym samym kluczu. |
 | [`summary`](#summary) | Statystyki pola. |
@@ -448,7 +448,7 @@ Zmiana jednego pliku w ramach skutku.
 | `removed` | int | nie | Usunięte wiersze. |
 | `replacements` | int | nie | Wykonane zamiany. |
 | `rows_changed` | int | nie | Wiersze wstawione, zaktualizowane lub usunięte przez instrukcje SQL. |
-| `operations` | int | nie | Operacje dziennika sesji, które zmieniły plik; występuje tylko w wyniku `session.changes`. |
+| `operations` | int | nie | Operacje logu sesji, które zmieniły plik; występuje tylko w wyniku `session.changes`. |
 | `flags` | list<text> | nie | Uwagi o zmianie, na przykład `crlf_preserved`. |
 | `similarity` | int | nie | Podobieństwo przy zmianie nazwy w procentach. |
 | `encoding_before` | text | nie | Kodowanie przed zmianą. |
@@ -557,7 +557,7 @@ Zadanie w tle.
 | `stderr_file` | path | nie | Plik ze standardowym wyjściem błędów. |
 | `output_cursor` | text | nie | Kursor do odczytu dalszego wyjścia. |
 | `retry_of` | text | nie | Zadanie, które to zadanie powtarza. |
-| `op` | int | nie | Numer operacji dziennika dla zadania. |
+| `op` | int | nie | Numer operacji kosza dla zadania. |
 | `changes` | list<record [`change`](#change)> | nie | Zmienione pliki, po zakończeniu. |
 | `session` | text | nie | Sesja, która uruchomiła zadanie. |
 | `suspended_total` | duration | nie | Łączny czas zawieszenia. |
@@ -834,7 +834,7 @@ Zaplanowane zadanie.
 
 ### operation {#operation}
 
-Wpis dziennika operacji.
+Wpis logu operacji.
 
 Rekord nie pokazuje czasu wygaśnięcia ani niczego, z czego można by go wyprowadzić.
 
@@ -866,7 +866,7 @@ Rekord nie pokazuje czasu wygaśnięcia ani niczego, z czego można by go wyprow
 |---|---|---|---|
 | `path` | path | tak | Cel elementu. |
 | `raw_path` | bytes | nie | Natywne bajty `path`; obecne tylko wtedy, gdy ścieżka nie jest poprawnym Unicode. |
-| `action` | text | tak | Akcja na celu, nazwa akcji celu dziennika, na przykład `create`, `modify` lub `rename`. |
+| `action` | text | tak | Akcja na celu, nazwa akcji celu kosza, na przykład `create`, `modify` lub `rename`. |
 | `mode` | text | tak | Tryb zachowania poprzedniej treści, na przykład `clone` lub `none`. |
 | `before_hash` | text | nie | Skrót treści przed operacją; nieobecny, gdy treści nie było. |
 | `after_hash` | text | nie | Skrót treści po operacji; nieobecny, gdy treści nie ma. |
@@ -901,7 +901,7 @@ Odpowiedź otrzymana na żądanie HTTP.
 
 ### volume {#volume}
 
-Wolumin widziany przez dziennik.
+Wolumin widziany przez kosz.
 
 | Pole | Typ | Wymagane | Znaczenie |
 |---|---|---|---|
@@ -909,13 +909,13 @@ Wolumin widziany przez dziennik.
 | `filesystem` | text | tak | System plików. |
 | `total` | size | tak | Rozmiar całkowity. |
 | `free` | size | tak | Wolny rozmiar. |
-| `free_without_journal` | size | tak | Wolny rozmiar, gdyby dziennik nic nie zajmował. |
-| `reclaimable` | size | tak | Rozmiar, który dziennik może zwolnić. |
+| `free_without_trash` | size | tak | Wolny rozmiar, gdyby kosz nic nie zajmował. |
+| `reclaimable` | size | tak | Rozmiar, który kosz może zwolnić. |
 | `reserve` | size | tak | Rezerwa utrzymywana jako wolna. |
 | `soft` | size | tak | Miękki próg wolnego miejsca. |
-| `journal_bytes` | size | tak | Bajty zajęte przez dziennik. |
-| `journal` | bool | tak | Dziennik jest aktywny na woluminie. |
-| `journal_reason` | text | nie | Dlaczego dziennik nie jest aktywny. |
+| `trash_bytes` | size | tak | Bajty zajęte przez kosz. |
+| `journal` | bool | tak | Kosz jest aktywny na woluminie. |
+| `trash_reason` | text | nie | Dlaczego kosz nie jest aktywny. |
 
 ### program_card {#programcard}
 
@@ -1020,7 +1020,7 @@ Przebieg testów.
 | `exit_code` | int | nie | Kod wyjścia frameworka. |
 | `output_file` | path | nie | Plik z kompletnym wyjściem. |
 | `retry_of` | text | nie | Przebieg, który ten przebieg powtarza. |
-| `op` | int | nie | Operacja dziennika dla przebiegu. |
+| `op` | int | nie | Operacja kosza dla przebiegu. |
 | `coverage` | object [`Coverage`](#coverage) | nie | Pokrycie kodu. |
 | `baseline` | text | nie | Wcześniejszy przebieg, z którym porównano wyniki. |
 | `regressions` | list<text> | nie | Testy, które zaliczono w bazie porównawczej, a teraz nie przechodzą. |
@@ -1085,7 +1085,7 @@ Pełny skutek opisuje raport skutku; ten rekord zawiera części, które późni
 |---|---|---|---|
 | `status` | enum(ok\|planned\|running\|failed\|rolled_back) | tak | Status. |
 | `kind` | text | tak | Polecenie, na przykład `replace`. |
-| `op` | int | nie | Numer operacji dziennika. |
+| `op` | int | nie | Numer operacji kosza. |
 | `targets` | int | nie | Liczba celów. |
 | `summary` | map<int> | nie | Liczniki podsumowania, na przykład `files_modified`. |
 | `changes` | list<record [`change`](#change)> | nie | Zmienione pliki. |
@@ -1166,13 +1166,13 @@ Wartość w rejestrze systemu Windows.
 | `size` | size | tak | Rozmiar w bajtach. |
 | `view` | enum(64\|32) | nie | Widok rejestru. |
 
-### journal_state {#journalstate}
+### log_state {#journalstate}
 
-Stan i limity dziennika operacji.
+Stan i limity logu operacji.
 
 | Pole | Typ | Wymagane | Znaczenie |
 |---|---|---|---|
-| `active` | bool | tak | Dziennik jest aktywny. |
+| `active` | bool | tak | Kosz jest aktywny. |
 | `entries` | int | tak | Liczba wpisów. |
 | `bytes` | size | tak | Przechowywane bajty. |
 | `limits` | list<object [`JournalLimit`](#journallimit)> | tak | Aktywne limity wraz z ich źródłami. |
@@ -1181,7 +1181,7 @@ Stan i limity dziennika operacji.
 | `oldest_id` | int | nie | Numer najstarszego wpisu. |
 | `newest_id` | int | nie | Numer najnowszego wpisu. |
 | `pinned` | int | nie | Przypięte wpisy. |
-| `reason` | text | nie | Dlaczego dziennik nie jest aktywny. |
+| `reason` | text | nie | Dlaczego kosz nie jest aktywny. |
 
 ### value {#value}
 
@@ -1414,7 +1414,7 @@ Jedno uruchomienie zaplanowanego zadania.
 | `exit_state` | enum(ok\|failed\|timed_out\|skipped_overlap\|missed\|cancelled) | tak | Wynik. |
 | `trigger_time` | instant | tak | Czas planowany. |
 | `elapsed` | duration | nie | Czas, który upłynął. |
-| `operation` | int | nie | Operacja dziennika dla uruchomienia. |
+| `operation` | int | nie | Operacja kosza dla uruchomienia. |
 | `message` | text | nie | Komunikat. |
 
 ### analysis {#analysis}
@@ -1436,7 +1436,7 @@ Werdykt analizy.
 | `duration` | duration | tak | Czas, który upłynął. |
 | `fingerprint` | text | nie | Odcisk stanu kodu. |
 | `duplication_percent` | number | nie | Udział zduplikowanych wierszy w analizowanych plikach, w procentach. |
-| `op` | int | nie | Operacja dziennika dla analizy. |
+| `op` | int | nie | Operacja kosza dla analizy. |
 | `status` | enum(passed\|failed\|incomplete) | nie | Werdykt w trzech stanach; `passed` ma wartość prawda tylko dla `passed`. |
 | `not_run` | list<text> | nie | Kontrole, które nie zostały uruchomione, każda w postaci `check: reason`. |
 | `hint` | text | nie | Co zrobić, aby kontrole, które nie zostały uruchomione, mogły zostać uruchomione. |
@@ -1582,7 +1582,7 @@ Werdykt kontroli projektu.
 | `more` | int | nie | Diagnostyki tego kroku, których nie wymieniono w `first`. |
 | `rerun` | text | nie | Program, który uruchamia ponownie tylko nieudany krok. |
 | `baseline` | text | nie | Wcześniejsza kontrola, z którą porównano diagnostyki. |
-| `op` | int | nie | Operacja dziennika dla kontroli. |
+| `op` | int | nie | Operacja kosza dla kontroli. |
 | `status` | enum(passed\|failed\|incomplete) | nie | Werdykt w trzech stanach; `passed` ma wartość prawda tylko dla `passed`. |
 | `not_run` | list<text> | nie | Kroki, które nie zostały wykonane, każdy w postaci `step: reason`. |
 | `hint` | text | nie | Co zrobić, aby kroki, które nie zostały wykonane, mogły zostać wykonane. |
@@ -1843,7 +1843,7 @@ Stan podmodułu.
 
 ### JournalLimit {#journallimit}
 
-Aktywny limit dziennika.
+Aktywny limit kosza.
 
 | Pole | Typ | Wymagane | Znaczenie |
 |---|---|---|---|

@@ -107,7 +107,7 @@ uruchamiane podczas przebazowania.
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Poprzednie odwołania i dokładna poprzednia zawartość każdego zmienionego pliku są przechowywane w dzienniku. |
+| Warunki odwracalności | Poprzednie odwołania i dokładna poprzednia zawartość każdego zmienionego pliku są przechowywane w koszu. |
 | External use | `user_program`: `gpg`, `gpgsm`, `ssh-keygen`; Uruchamia program formatu podpisu, gdy odtwarzane rewizje są podpisywane, niezależnie od tego, czy podano sign, czy ustawiono commit.gpgSign: gpg dla OpenPGP, gpgsm dla X.509, ssh-keygen, gdy dla SSH ustawiono gpg.ssh.program lub gpg.ssh.defaultKeyCommand. |
 
 ## Przykłady {#examples}
