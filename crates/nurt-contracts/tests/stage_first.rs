@@ -483,6 +483,25 @@ fn per_stage_context_shares_cancellation_and_notes() {
 }
 
 #[test]
+fn text_reads_a_word_of_an_enumeration_as_it_reads_quoted_text() {
+    let args = BoundArgs::new("program.search")
+        .with(
+            "kind",
+            ArgValue::Value(Value::Enum("programs".to_owned())),
+            false,
+        )
+        .with(
+            "name",
+            ArgValue::Value(Value::Text("cargo".to_owned())),
+            false,
+        )
+        .with("count", ArgValue::Value(Value::Int(3)), false);
+    assert_eq!(args.text("kind").unwrap(), Some("programs"));
+    assert_eq!(args.text("name").unwrap(), Some("cargo"));
+    assert!(args.text("count").is_err(), "a number is not text");
+}
+
+#[test]
 fn bound_args_report_given_and_defaulted_values() {
     let args = BoundArgs::new("find")
         .with("depth", ArgValue::Value(Value::Int(2)), false)
