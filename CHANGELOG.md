@@ -55,13 +55,24 @@ their own version numbers, described in the specification.
   base exists; `CI` and `Repository hygiene` run in full after every merge
   into the release branch. A fix reaches `main` only with the release that
   contains it.
+- `CI` compiles the tests of each system once into a nextest archive and runs
+  them in three parts on three runners; `Test (<system>)` reports the build and
+  the parts together. The coverage of Linux comes from the instrumented test
+  run itself, so the separate coverage build is gone, and the critical crates
+  are counted over the tests of the whole workspace. The jobs cache only the
+  compiled dependencies (`Swatinem/rust-cache`), the test executables of
+  Windows are linked with `rust-lld`, and the dependencies are built without
+  debug information. A newer run of a branch cancels the older one also for
+  pushes and manual runs. A pull request runs the tests of the packages it
+  changes and of the packages that depend on them (`Test changed crates`).
 
 ### Fixed
 
-- The workflow `python-binding` installs the Rust toolchain with `rustup`. The
-  action `actions-rust-lang/setup-rust-toolchain` refers to
-  `Swatinem/rust-cache`, which the actions policy of the organization does not
-  allow, so every job of the workflow failed at its start.
+- The workflow `python-binding` installs the Rust toolchain with `rustup`, as
+  `CI` does. The action `actions-rust-lang/setup-rust-toolchain` refers to
+  `Swatinem/rust-cache`, which the actions policy of the enterprise did not
+  allow, so every job of the workflow failed at its start; the workflow also
+  runs when its own file changes.
 - On macOS a program on the terminal of the user stops with Ctrl-Z and
   continues with `fg` or `bg`. The wait for the end of the program took the
   report of the stop for its end, because `waitid` of macOS returns a stop

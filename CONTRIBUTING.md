@@ -194,6 +194,18 @@ coverage is 80% for the workspace and 90% for the crates `nurt-contracts`,
 cargo llvm-cov nextest --workspace --locked --fail-under-lines 80
 ```
 
+Continuous integration builds the tests of each system once into a nextest
+archive and runs them in three parts on three runners
+(`cargo nextest run --archive-file <archive> --partition count:<part>/3`); the
+job `Test (<system>)` reports the build and the three parts together. On Linux
+the archive is built with coverage instrumentation, the parts write the
+coverage profiles, and the job `Coverage` merges them into one report, in which
+the critical crates are counted over the tests of the whole workspace. A pull
+request runs the job `Test changed crates`: the tests of the packages that it
+changes and of every package that depends on them
+(`bash tools/ci/changed-packages.sh origin/<base>` prints the selection); the
+full run follows after the merge into the release branch.
+
 ## Pull requests
 
 - Keep a pull request focused on one change; split unrelated changes.
