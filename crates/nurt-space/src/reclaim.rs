@@ -55,7 +55,7 @@ const MAINTENANCE_OP: OpId = OpId(0);
 /// Scope of a reclaim of entry `op`.
 #[allow(
     clippy::disallowed_methods,
-    reason = "the space service releases journal entries and needs a reclaim scope"
+    reason = "the space service releases trash entries and needs a reclaim scope"
 )]
 pub(crate) fn reclaim_scope(op: OpId) -> TxScope {
     TxScope::new_for_journal(op, ScopePurpose::Reclaim)
@@ -64,7 +64,7 @@ pub(crate) fn reclaim_scope(op: OpId) -> TxScope {
 /// Scope of journal maintenance that belongs to no entry.
 #[allow(
     clippy::disallowed_methods,
-    reason = "calibration writes in the journal directory and needs a maintenance scope"
+    reason = "calibration writes in the trash directory and needs a maintenance scope"
 )]
 pub(crate) fn maintenance_scope() -> TxScope {
     TxScope::new_for_journal(MAINTENANCE_OP, ScopePurpose::Maintenance)

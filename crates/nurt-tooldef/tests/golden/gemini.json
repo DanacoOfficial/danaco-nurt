@@ -107,7 +107,7 @@
       "session": {
         "type": "STRING",
         "minLength": 1,
-        "description": "Session identifier recorded in the journal."
+        "description": "Session identifier recorded in the log."
       },
       "language": {
         "enum": [

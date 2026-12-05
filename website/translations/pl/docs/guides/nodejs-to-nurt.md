@@ -9,7 +9,7 @@ commands: [read, write, list, find, info, create, remove, copy, move, hash, set,
 
 # nodejs-to-nurt
 
-Ta ściągawka podaje dla tego, co robi skrypt Node.js, formę Nurt, która robi to samo. Ścieżki są ścieżkami hosta z Linuksem. Program Nurt jest potokiem rekordów z typami, więc forma zwraca rekordy, które czyta następny etap, a zmiana plików przechodzi przez dziennik i można ją cofnąć przez `undo`.
+Ta ściągawka podaje dla tego, co robi skrypt Node.js, formę Nurt, która robi to samo. Ścieżki są ścieżkami hosta z Linuksem. Program Nurt jest potokiem rekordów z typami, więc forma zwraca rekordy, które czyta następny etap, a zmiana plików przechodzi przez kosz i można ją cofnąć przez `undo`.
 
 ## Pliki i katalogi {#files-and-directories}
 

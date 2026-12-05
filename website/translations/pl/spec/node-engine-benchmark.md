@@ -21,7 +21,7 @@ Dokument jest procedurą pomiaru, który rozstrzyga o silniku warstwy Node (rozd
 | czas obliczeń | zestaw `js-compute`: `fib(30)`, sortowanie, JSON, łańcuchy znaków, `acorn` na pliku 9,1 MB, `terser` na pliku 544 KB | `results/js-compute/<podmiot>.json` |
 | scenariusze bramek | zestaw `js-compute`: `tsc --version` i `npm run build` projektu wzorcowego | `results/js-compute/<podmiot>.json` |
 | czas instalacji | zestaw `npm-install`: `npm ci` z zimną i ciepłą pamięcią podręczną, `npm install` bez pliku blokady, `npx` programu lokalnego | `results/npm-install/<podmiot>.json` |
-| zgodność | test262 w jednym przypiętym commicie, jeden przebieg na silnik | `results/facts.toml` i dzienniki |
+| zgodność | test262 w jednym przypiętym commicie, jeden przebieg na silnik | `results/facts.toml` i kosze |
 | rozmiar pliku wykonywalnego | rozmiar po usunięciu symboli każdego programu silnika, rozmiar `nurt` względem wydania 0.1.5 | `results/facts.toml` |
 | czas budowy | czysta budowa wydania każdego programu silnika | `results/facts.toml` |
 
@@ -155,7 +155,7 @@ cd "$WORK"/engines/boa-src
 target/release/boa_tester run --test262-path "$WORK"/test262 --suite test --output "$WORK"/results/test262-boa -c test262_config.toml 2>&1 | tee "$WORK"/results/test262-boa.log | tail -n 20
 ```
 
-Sumy znajdują się w `results/test262-boa/latest.json` (`t` testów łącznie, `o` zaliczonych, `i` ignorowanych, `p` awarii) oraz na końcu dziennika. `failed` to `t - o - i`.
+Sumy znajdują się w `results/test262-boa/latest.json` (`t` testów łącznie, `o` zaliczonych, `i` ignorowanych, `p` awarii) oraz na końcu kosza. `failed` to `t - o - i`.
 
 ### 4.3 V8 {#43-v8}
 

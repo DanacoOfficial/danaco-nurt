@@ -114,7 +114,7 @@ impl EngineError {
         Self {
             status: AbiStatus::Internal,
             code: error.code,
-            message: format!("cannot assemble the journal: {}", error.message),
+            message: format!("cannot assemble the trash: {}", error.message),
             config: None,
         }
     }

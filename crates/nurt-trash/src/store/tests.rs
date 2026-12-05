@@ -1025,6 +1025,42 @@ fn sweep_does_not_consult_the_review_interval() {
 }
 
 #[test]
+fn a_commit_applies_the_limits_once_the_review_interval_has_passed() {
+    let env = Env::new(&json!({}));
+    let journal = reviewing_journal(&env);
+    let a = env.seed("/home/user/docs/a.txt", b"a");
+    write(&journal, &a, b"A");
+    env.clock.advance(PAST_AGE_LIMIT);
+    env.clock.advance(REVIEW_INTERVAL);
+    let b = env.seed("/home/user/docs/b.txt", b"b");
+    write(&journal, &b, b"B");
+    // The commit of the second change reviewed the first entry, which is
+    // older than the age limit, so nothing is left for the sweep.
+    assert!(journal.sweep().unwrap().expired.is_empty());
+}
+
+#[test]
+fn a_commit_without_a_review_interval_leaves_the_limits_to_the_sweep() {
+    let env = Env::new(&json!({}));
+    let journal = env.journal();
+    let a = env.seed("/home/user/docs/a.txt", b"a");
+    write(&journal, &a, b"A");
+    env.clock.advance(PAST_AGE_LIMIT);
+    let b = env.seed("/home/user/docs/b.txt", b"b");
+    write(&journal, &b, b"B");
+    assert_eq!(
+        ids(&journal
+            .sweep()
+            .unwrap()
+            .expired
+            .iter()
+            .map(|entry| entry.op)
+            .collect::<Vec<_>>()),
+        [1]
+    );
+}
+
+#[test]
 fn user_scope_writes_the_configuration_file_in_an_undoable_entry() {
     let env = Env::new(&json!({}));
     let original = "# account settings\n[journal]\nmax_age = \"1h\"\n";
@@ -1050,7 +1086,7 @@ fn user_scope_writes_the_configuration_file_in_an_undoable_entry() {
     assert!(written.contains("max_ops = 2"), "{written}");
 
     let row = env.index_row(OpId(4));
-    assert_eq!(row.kind, OpKind::command("journal.limits"));
+    assert_eq!(row.kind, OpKind::command("trash.limits"));
     assert!(!row.counts_as_step);
     let undone = journal
         .undo(&UndoRequest {
@@ -1093,7 +1129,7 @@ fn user_scope_without_a_configuration_file_is_unsupported() {
         assert_eq!(error.code, ErrorCode::Unsupported);
         assert_eq!(
             error.message,
-            "the journal has no user configuration file; configure its path or use scope: session"
+            "the trash has no user configuration file; configure its path or use scope: session"
         );
     }
     assert_eq!(journal.status(None).unwrap()[0].entries_available, 3);

@@ -92,7 +92,7 @@ Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcomm
 - `type` is one of `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`,
   `ci`, `style`, `chore`, `revert`.
 - `scope` is the name of the affected crate without the `nurt-` prefix (for
-  example `contracts`, `journal`, `git-ops`) or one of the repository areas
+  example `contracts`, `trash`, `git-ops`) or one of the repository areas
   `workspace`, `deps`, `ci`, `spec`, `catalog`, `tables`, `docs`, `tools`,
   `release`, `repo`, `website`.
 - `summary` is written in the imperative mood, starts with a lowercase letter,

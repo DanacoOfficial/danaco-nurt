@@ -59,7 +59,7 @@ druga zmieniła. Plik przyjmuje zawartość wybranej strony; gdy ta strona usun�
 ścieżkę, plik jest usuwany, a jego wpisy opuszczają indeks. `both` nie ma
 znaczenia dla takiego pliku, a fragmentów nie można wybierać.
 
-Plik i indeks zmieniają się w jednej operacji dziennika, więc jedno `undo`
+Plik i indeks zmieniają się w jednej operacji kosza, więc jedno `undo`
 przywraca znaczniki, plik i etapy konfliktu. Polecenie nie tworzy rewizji, nie
 przesuwa gałęzi i nie kontynuuje operacji.
 
@@ -100,7 +100,7 @@ po ręcznej edycji.
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Poprzednia zawartość pliku i indeksu jest przechowywana w dzienniku. |
+| Warunki odwracalności | Poprzednia zawartość pliku i indeksu jest przechowywana w koszu. |
 
 | Działanie | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|

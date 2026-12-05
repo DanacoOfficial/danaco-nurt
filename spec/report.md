@@ -30,10 +30,10 @@ name never appears in the output of a program.
    hashes before and after, a sample of differences, a summary of bulk
    operations, and unusual effects.
 2. The report carries the operation number `op` and nothing else about the
-   journal. No field, flag or sentence of the report states whether, how or
-   until when an operation can be undone; there is no journal state and no
+   trash. No field, flag or sentence of the report states whether, how or
+   until when an operation can be undone; there is no trash state and no
    expiry. The first line of the text names the number as `undo <op>`, the
-   operand of the command `undo`, and says no more. The state of journal
+   operand of the command `undo`, and says no more. The state of trash
    entries is shown only by an explicit `history` query. The report of `undo`
    and `redo` is an ordinary effect report.
 3. `irreversible` is present only when an effect is irreversible. Its absence
@@ -51,7 +51,7 @@ name never appears in the output of a program.
 | `status` | code, required | outcome, section 3 |
 | `verdict` | `OK`, `ERROR`, `DECISION` | the verdict of the result, section 4.1; set when the report is reduced for a response, absent in a report as the executor builds it |
 | `kind` | text, required | the changing command, or the source command of a reading program (`replace`, `remove`, `run`, `find`); `request` for envelope errors detected before any program is known |
-| `op` | integer from 1 | journal entry of the operation; absent for reading programs, previews and changing programs without targets |
+| `op` | integer from 1 | trash entry of the operation; absent for reading programs, previews and changing programs without targets |
 | `ran` | text | canonical text of the program that ran; present only when corrections were applied |
 | `elevated` | `true` | present only when the operation ran with elevated rights |
 | `backend` | `self`, `broker`, `sudo`, `doas`, `run0` | elevation backend that ran the operation; present only with `elevated` |
@@ -85,7 +85,7 @@ name never appears in the output of a program.
 ### 2.1 Parts of a control construct
 
 A program that holds a control construct (`when`, `each`, `repeat`, `while`,
-`steps`, a call of a function) is one operation and one journal entry; `op`
+`steps`, a call of a function) is one operation and one trash entry; `op`
 is the number of the entry and `kind` the word of the construct. The report
 lists the parts in order in `parts`, each with:
 
@@ -102,7 +102,7 @@ lists the parts in order in `parts`, each with:
 | `irreversible` | the effects of the part cannot be rolled back; they are listed in `irreversible` |
 | `error` | code of the error that ended the part |
 | `iterations` | number of iterations of a `loop` part |
-| `op` | journal entry of an iteration of a loop with `atomic: false` |
+| `op` | trash entry of an iteration of a loop with `atomic: false` |
 | `note` | remark: the limit ended the loop, a preview plans one iteration |
 
 When a part fails the whole construct is rolled back: the status is
@@ -141,7 +141,7 @@ statement in the program, two spaces and the text:
 The trace shows what ran, not what failed: an error is in the member `error`.
 The probe that plans the iterations of `parallel` before they run is not
 traced, and the cleanups of `on_exit` and `on_signal` are traced when they
-run. The member is not part of the effect and is not recorded in the journal.
+run. The member is not part of the effect and is not recorded in the trash.
 In a text result the lines follow the line `defaulted …` and are not
 shortened.
 
@@ -388,7 +388,7 @@ command that observed the condition.
 | `size_shrunk` | warning | report | size shrank by `shrink_ratio` (50%, files from 1 KiB) or more |
 | `many_per_file` | notice | report | `per_file_repl` (100) or more replacements in one file |
 | `target_count_high` | notice | report | `targets_high` (500) or more targets |
-| `nothing_matched` | notice | report | a changing stage that selects targets (paths or records) received none; never for `run`, which has no targets to select, and never for a command whose effect is not a selection, such as `suspend`, `stop`, `journal.purge` or `git.fetch` |
+| `nothing_matched` | notice | report | a changing stage that selects targets (paths or records) received none; never for `run`, which has no targets to select, and never for a command whose effect is not a selection, such as `suspend`, `stop`, `trash.purge` or `git.fetch` |
 | `unchanged` | info | command | a write produced identical content |
 | `binary_target` | warning | command | a binary file was changed |
 | `binary_skipped` | notice | command | binary files were skipped (`count`) |
@@ -430,8 +430,8 @@ command that observed the condition.
 | `tests_none` | notice | command | no tests were found or run |
 | `trust_config_ignored` | warning | command | trust settings in a project configuration file were ignored; a project cannot make itself trusted |
 | `project_config_ignored` | notice | command | keys of a project configuration file outside the keys allowed for projects were ignored |
-| `journal_config_ignored` | notice | command | journal settings of an untrusted project were ignored |
-| `journal_oversize` | warning | command | the operation exceeds the journal size limit; shown by the preview before the change |
+| `trash_config_ignored` | notice | command | trash settings of an untrusted project were ignored |
+| `trash_oversize` | warning | command | the operation exceeds the trash size limit; shown by the preview before the change |
 | `source_unavailable` | warning | command | a data source of the operating system was unavailable; results are incomplete |
 | `settings_broadcast` | notice | command | a settings change was broadcast to running programs |
 | `hooks_skipped` | notice | command | repository hooks were not run |
@@ -487,16 +487,16 @@ native bytes of `path` when it is not valid Unicode.
 | `package_changed` | system packages were installed, removed or upgraded |
 | `previous_content_not_kept` | a program changed a file whose previous content was not preserved; `detail` gives the cause, for example the time budget or a file system without block sharing |
 | `no_space_for_copy` | no space for a copy of the previous content; the change was made directly |
-| `journal_inactive` | the journal is disabled or its space service is not running |
-| `network_volume`, `removable_volume` | the target is on such a volume, which has no journal by default |
-| `purged` | journal entries were purged |
+| `trash_inactive` | the trash is disabled or its space service is not running |
+| `network_volume`, `removable_volume` | the target is on such a volume, which has no trash by default |
+| `purged` | trash entries were purged |
 | `special_file` | a device, pipe, socket or pseudo file was written |
-| `too_large_for_journal` | the operation is larger than the limit for one journal entry |
+| `too_large_for_trash` | the operation is larger than the limit for one trash entry |
 | `released_for_space` | preserved content of part of a bulk operation was released to free disk space |
 | `job_output_removed` | the kept output of a background job was removed together with the job |
 | `process_state_changed` | the state of a running process was changed: suspended, resumed, signalled or given another priority |
-| `journal_entries_expired` | journal entries of earlier operations expired because of this operation, for example when the journal limits were lowered |
-| `journal_error` | the journal failed while recording the operation; the change was made without preserved previous content |
+| `trash_entries_expired` | trash entries of earlier operations expired because of this operation, for example when the trash limits were lowered |
+| `trash_error` | the trash failed while recording the operation; the change was made without preserved previous content |
 
 A target is listed once: an entry of a change and the entry of the journal for
 the same reason and path are merged into one, and the entry that gives only a
@@ -573,7 +573,7 @@ below. Options of the call override the configuration.
 | `budget_chars` | int, `0` | largest number of characters of the rendered text of the response; `0` means no limit. A longer text is cut after the last line that fits and ends with a line `[cut to N of M chars; full: <file>; more: next]`, which names the file with the full result (`result_file`, or the output file of the run or job) or, without one, tells to raise the budget; the format `json` is never cut |
 | `save_to` | absolute path | file that receives the full result; the report gives `result_file` |
 | `timeout` | duration, `120s` | time limit of the whole program, for example `250ms`, `30s`, `5m`, `1h30m` or `7d` |
-| `session` | text | session identifier recorded in the journal |
+| `session` | text | session identifier recorded in the trash |
 | `language` | `en` or `pl`, `en` | language of messages and help; codes, fields and keywords are always English |
 | `script` | bool, `false` | several pipelines, each its own operation |
 | `trace` | bool, `false` | write the trace of the execution into the report member `trace` (the option `--trace` of the command line) |

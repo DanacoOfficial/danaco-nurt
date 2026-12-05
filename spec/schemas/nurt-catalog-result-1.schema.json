@@ -49,7 +49,7 @@
       "properties": {
         "name": { "type": "string" },
         "summary": { "type": "string" },
-        "category": { "enum": ["source", "transform", "check", "change", "run", "system", "journal", "help"] },
+        "category": { "enum": ["source", "transform", "check", "change", "run", "system", "log", "help"] },
         "effect": { "enum": ["read", "local", "external", "process"] },
         "reversibility": { "enum": ["read", "reversible", "reversible_if_preserved", "irreversible"] },
         "implementation": { "enum": ["builtin", "user_program", "language_server", "package_manager", "system_program"] }

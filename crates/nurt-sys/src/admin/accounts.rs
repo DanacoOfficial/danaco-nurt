@@ -39,7 +39,7 @@ use super::native::{NativeOp, Secret};
 use super::sys::{Call, Sys, attempt};
 use super::{Plan, StateChange, args};
 
-/// State of an account as recorded in the journal.
+/// State of an account as recorded in the log.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub(crate) struct AccountState {
     /// Numeric identifier; absent on Windows.

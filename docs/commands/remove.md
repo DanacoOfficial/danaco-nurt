@@ -33,7 +33,7 @@ its target stays. A path inside another removed path is removed once, with
 the enclosing directory.
 
 Unlike the trash of the system, `remove` moves nothing to a trash directory
-that the user browses: it keeps the removed content in the journal under the
+that the user browses: it keeps the removed content in the trash under the
 operation number `op` of the result, and `undo <op>` restores it.
 
 In a path written in the program, `..` that follows a symbolic link is refused
@@ -67,7 +67,7 @@ reports them as `references_left` with up to 20 locations. Hidden entries,
 version control, dependency, build and cache directories, binary files and
 files larger than 1 MiB are not searched.
 
-`remove` keeps every removed entry in the journal, so `undo` brings it back,
+`remove` keeps every removed entry in the trash, so `undo` brings it back,
 but the kept copy holds the disk space and a very large removal is slow. To
 free disk space at once without keeping anything, use `erase`, which removes
 files and directory trees permanently, after a preview and a confirmation
@@ -111,11 +111,11 @@ number of removed lines or matches. The `summary` counts `removed`, `files`,
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | Removed files, directories and content are kept in the journal. |
+| Reversibility conditions | Removed files, directories and content are kept in the trash. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|
-| `job` | `local` | `irreversible` | Removing a job deletes its record and output files without a journal copy. |
+| `job` | `local` | `irreversible` | Removing a job deletes its record and output files without a trash copy. |
 
 ## Examples
 
@@ -148,7 +148,7 @@ lines "/home/user/notes.txt" 2..3 |> remove
 | `E_MISSING_PARAM` | the source form has no path | give `path` |
 | `E_NOT_FOUND` | a path does not exist with `on_missing: error` | check the path or use `on_missing: skip` |
 | `E_STALE` | an entry or file changed since it was read, or a line or match is no longer where the record says | read or search the file again |
-| `E_INVALID_VALUE` | a file is removed and edited in the same call, a path has `..` after a symbolic link, or a target is a protected path (a root, a home directory, a system directory, the journal or a mount point; see [Protected paths](../site/effect-report.md#protected-paths)) | remove the file or its lines, not both, or write the path without `..`; a protected path is refused with `approve` and with `privilege: elevated` as well, so name a path below it |
+| `E_INVALID_VALUE` | a file is removed and edited in the same call, a path has `..` after a symbolic link, or a target is a protected path (a root, a home directory, a system directory, the trash or a mount point; see [Protected paths](../site/effect-report.md#protected-paths)) | remove the file or its lines, not both, or write the path without `..`; a protected path is refused with `approve` and with `privilege: elevated` as well, so name a path below it |
 | `E_TYPE` | a record of a kind `remove` does not accept, or a `line` or `match` record without its number fields | pass records of `list`, `find`, `lines`, `read` or `search` |
 | `E_IN_USE` | Windows: an entry is open in another process; the error lists the processes | close the entry there |
 | `E_PATH_RELATIVE` | a relative path without a base directory | give an absolute path or set `base` |

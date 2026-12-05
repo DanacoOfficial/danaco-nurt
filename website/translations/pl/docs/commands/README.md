@@ -62,7 +62,7 @@ a nie edytowane.
 | `## Description` | co robi polecenie, w kilku akapitach; zachowanie przy pustym wejściu; sposób wyznaczania celów | pisana |
 | `## Parameters` | tabela: nazwa, typ, wartość domyślna, opis; parametry wymagane na początku | generowana, opisy można rozszerzać |
 | `## Input and output` | przyjmowane i wytwarzane rodzaje rekordów, dla każdej postaci | generowana |
-| `## Effect` | kategoria, skutek, odwracalność i jej warunki, programy zewnętrzne, zachowanie dziennika | generowana, uwagi pisane |
+| `## Effect` | kategoria, skutek, odwracalność i jej warunki, programy zewnętrzne, zachowanie kosza | generowana, uwagi pisane |
 | `## Examples` | co najmniej trzy przykłady wykonywane przez budowę (sekcja 4) | pisana |
 | `## Errors` | kody błędów zgłaszane przez polecenie z typowym sposobem naprawy | pisana |
 | `## Related` | powiązane polecenia i poradniki | pisana |

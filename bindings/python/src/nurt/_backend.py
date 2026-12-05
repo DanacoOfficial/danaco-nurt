@@ -106,11 +106,11 @@ class Backend(abc.ABC):
 
     @abc.abstractmethod
     def history(self, query: Any) -> Json:
-        """Return journal history; ``query`` is ``None``, an object or a query text."""
+        """Return trash history; ``query`` is ``None``, an object or a query text."""
 
     @abc.abstractmethod
     def space(self, volume: Optional[str]) -> Json:
-        """Return free space and journal usage."""
+        """Return free space and trash usage."""
 
     @abc.abstractmethod
     def info(self) -> Json:

@@ -1,7 +1,7 @@
 ---
 name: journal-undo
-description: Naprawianie pomyłki za pomocą dziennika: historia, cofnięcie, ponowienie, limity i miejsce.
-commands: [history, undo, redo, journal.status, journal.space, journal.limits, journal.pin, journal.purge]
+description: Naprawianie pomyłki za pomocą kosza: historia, cofnięcie, ponowienie, limity i miejsce.
+commands: [history, undo, redo, log.status, trash.space, trash.limits, trash.pin, trash.purge]
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -14,9 +14,9 @@ commands: [history, undo, redo, journal.status, journal.space, journal.limits, j
 <!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# dziennik i cofnięcie {#journal-undo}
+# kosz i cofnięcie {#journal-undo}
 
-## Dziennik {#the-journal}
+## Kosz {#the-journal}
 
 Każda zmiana plików, wartości dostawców lub stanu repozytorium jest rejestrowana wraz z poprzednim stanem. `history` wyświetla operacje, od najnowszej, wraz z ich stanem: `available`, `partial`, `expired` lub `undone`. `limit`, `since`, `before` i `path` zawężają listę.
 
@@ -36,7 +36,7 @@ redo
 
 ## Konflikty {#conflicts}
 
-Gdy plik zmienił się po operacji, jej cofnięcie odrzuciłoby późniejszą zmianę. `on_conflict` wybiera zachowanie: `report` zatrzymuje i wyświetla konflikty, `abort` pozostawia wszystko bez zmian, `force` cofa tylko zmiany operacji i zachowuje późniejsze zmiany pliku tekstowego (kończy się błędem z listą nakładających się wierszy, gdy późniejsza zmiana dotyka tych samych wierszy), `restore` przywraca cały plik i usuwa późniejsze zmiany, `include_later` cofa także późniejsze operacje, a `partial` przywraca ścieżki bez konfliktu. Błąd `E_JOURNAL_CONFLICT` wymienia ścieżki będące w konflikcie.
+Gdy plik zmienił się po operacji, jej cofnięcie odrzuciłoby późniejszą zmianę. `on_conflict` wybiera zachowanie: `report` zatrzymuje i wyświetla konflikty, `abort` pozostawia wszystko bez zmian, `force` cofa tylko zmiany operacji i zachowuje późniejsze zmiany pliku tekstowego (kończy się błędem z listą nakładających się wierszy, gdy późniejsza zmiana dotyka tych samych wierszy), `restore` przywraca cały plik i usuwa późniejsze zmiany, `include_later` cofa także późniejsze operacje, a `partial` przywraca ścieżki bez konfliktu. Błąd `E_LOG_CONFLICT` wymienia ścieżki będące w konflikcie.
 
 ```nurt
 undo on_conflict: partial
@@ -44,16 +44,16 @@ undo on_conflict: partial
 
 ## Wpisy częściowe i nieodwracalne {#partial-and-irreversible-entries}
 
-Wpis jest `partial`, gdy nie udało się zachować poprzedniego stanu niektórych celów. `history state: partial` wyświetla takie wpisy, a `undo on_conflict: partial` przywraca to, co zostało zachowane. Skutki poza systemem plików, takie jak uruchomienie usługi lub wypchnięcie do repozytorium zdalnego, są rejestrowane jako nieodwracalne i zgłaszane osobno. Błąd `E_JOURNAL_PARTIAL` oznacza cofnięcie, które przywróciło tylko część operacji.
+Wpis jest `partial`, gdy nie udało się zachować poprzedniego stanu niektórych celów. `history state: partial` wyświetla takie wpisy, a `undo on_conflict: partial` przywraca to, co zostało zachowane. Skutki poza systemem plików, takie jak uruchomienie usługi lub wypchnięcie do repozytorium zdalnego, są rejestrowane jako nieodwracalne i zgłaszane osobno. Błąd `E_LOG_PARTIAL` oznacza cofnięcie, które przywróciło tylko część operacji.
 
 ## Limity i miejsce {#limits-and-space}
 
-Wpisy wygasają, gdy limity dziennika zostaną przekroczone. `journal.status` pokazuje liczbę wpisów, zajęte miejsce, najstarszy wpis i obowiązujące limity. `journal.limits` pokazuje lub zmienia limity, `journal.pin` chroni wpisy przed wygaśnięciem, a `journal.space` zgłasza miejsce zajmowane przez dziennik na każdym woluminie. `journal.purge` zwalnia wpisy i zajmowane przez nie miejsce, i nie można go cofnąć.
+Wpisy wygasają, gdy limity kosza zostaną przekroczone. `log.status` pokazuje liczbę wpisów, zajęte miejsce, najstarszy wpis i obowiązujące limity. `trash.limits` pokazuje lub zmienia limity, `trash.pin` chroni wpisy przed wygaśnięciem, a `trash.space` zgłasza miejsce zajmowane przez kosz na każdym woluminie. `trash.purge` zwalnia wpisy i zajmowane przez nie miejsce, i nie można go cofnąć.
 
 ```nurt
-journal.status
-journal.limits scope: user
-journal.space
+log.status
+trash.limits scope: user
+trash.space
 ```
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

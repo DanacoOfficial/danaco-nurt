@@ -40,7 +40,7 @@ Parametr wywołania `preview: true` uruchamia program zmieniający bez wprowadza
 
 ## Czytanie raportu {#reading-the-report}
 
-Program zmieniający pliki zwraca raport skutków: status, numer operacji w dzienniku, cele, zmiany i ewentualne nietypowe skutki. [Raport skutków](effect-report.md) wymienia pola.
+Program zmieniający pliki zwraca raport skutków: status, numer operacji w koszu, cele, zmiany i ewentualne nietypowe skutki. [Raport skutków](effect-report.md) wymienia pola.
 
 ```nurt example
 replace /oldName\(/ "newName(" in: ["/home/user/app/src"] glob: "**/*.go"
@@ -48,13 +48,13 @@ replace /oldName\(/ "newName(" in: ["/home/user/app/src"] glob: "**/*.go"
 
 ## Cofanie zmiany {#undoing-a-change}
 
-Każda operacja zmieniająca pliki jest zapisywana w dzienniku. `history` wypisuje operacje, a `undo` cofa jedną z nich.
+Każda operacja zmieniająca pliki jest zapisywana w koszu. `history` wypisuje operacje, a `undo` cofa jedną z nich.
 
 ```nurt example
 undo 18
 ```
 
-Konflikty, retencję i operacje, których nie można odwrócić, opisuje [Dziennik i cofanie](journal.md).
+Konflikty, retencję i operacje, których nie można odwrócić, opisuje [Kosz i cofanie](journal.md).
 
 ## Uzyskiwanie pomocy {#getting-help}
 

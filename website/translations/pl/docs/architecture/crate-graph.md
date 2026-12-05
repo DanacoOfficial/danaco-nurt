@@ -42,7 +42,7 @@ foundation   nurt-types  nurt-catalog
                  |
 base         nurt-fs  nurt-syntax  nurt-testkit  nurt-interp-host
                  |
-library      journal space report plan correct text doc code proc shcompat git-transport syslog
+library      trash space report plan correct text doc code proc shcompat git-transport syslog
              pdf-extract crashfs jaq-json
                  |
 component    bind help langserver migrate exec ext archive notebook files
@@ -68,7 +68,7 @@ skrzynki wspólne:
 | `nurt-types` | wartości i rekordy |
 | `nurt-catalog` | rejestr poleceń używany przez wiązanie, pomoc i serwer języka |
 | `nurt-fs` | warstwa systemu plików każdej platformy |
-| `nurt-trash` | dziennik zmian |
+| `nurt-trash` | kosz zmian |
 | `nurt-testkit` | wsparcie testów; może być także zależnością deweloperską dowolnej skrzynki warstwy bazowej lub wyższej |
 | `nurt-interp-host` | wybór interpretera zgodności i rekord uruchomienia, który otrzymuje każda skrzynka interpretera |
 
@@ -76,7 +76,7 @@ Polecenia jednego obszaru nigdy nie wywołują bezpośrednio innego obszaru. Gdy
 usługi innego obszaru (na przykład dokumentów strukturalnych w poleceniu
 testowym), usługa jest cechą w `nurt-contracts`, implementowaną we własnym
 obszarze i przekazywaną przez warstwę hosta. Zmiany plików przechodzą przez
-interfejs transakcji dziennika w `nurt-contracts`, nigdy poza nim.
+interfejs transakcji kosza w `nurt-contracts`, nigdy poza nim.
 
 Warstwy integrujące (`host`, `interface`, `tool`) składają skrzynki wszystkich
 obszarów i są zwolnione z reguły obszarów.

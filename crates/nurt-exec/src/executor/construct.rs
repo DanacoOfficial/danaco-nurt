@@ -251,7 +251,7 @@ impl<'e> Execution<'e> {
                 operation.fail(
                     Error::new(
                         ErrorCode::StageFailed,
-                        format!("`{name}` needs the journal to change the world"),
+                        format!("`{name}` needs the trash to change the world"),
                     )
                     .with_stage(ExecStep::Apply),
                 );

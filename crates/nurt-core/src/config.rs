@@ -259,7 +259,7 @@ pub struct JournalLimits {
     pub max_ops: StepLimit,
     /// Effective `journal.max_age`.
     pub max_age: AgeLimit,
-    /// Limits that were raised, for `journal.status`.
+    /// Limits that were raised, for `log.status`.
     pub raised: Vec<FloorRaise>,
 }
 

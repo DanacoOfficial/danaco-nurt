@@ -92,7 +92,7 @@ Progress events of phase `receive` report the bytes received.
 
 The request only reads from the network and is not recorded as an
 irreversible effect. The partial file and its description are written outside
-the journal and are not undone; they are removed after a successful download
+the trash and are not undone; they are removed after a successful download
 and after a digest mismatch.
 
 ## Examples

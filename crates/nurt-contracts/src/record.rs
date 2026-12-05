@@ -1518,7 +1518,7 @@ text_enum! {
 }
 
 text_enum! {
-    /// State of an operation of the journal as shown by `history`.
+    /// State of an operation of the log as shown by `history`.
     OperationState {
         /// Can be undone.
         #[default]
@@ -2339,7 +2339,7 @@ object_struct! {
 }
 
 object_struct! {
-    /// Active limit of the journal.
+    /// Active limit of the log.
     JournalLimit {
         /// Limit: `steps`, `age` or `size`.
         name: String,
@@ -2928,7 +2928,7 @@ record_struct! {
         replacements: Option<u64>,
         /// Rows inserted, updated or deleted by SQL statements.
         rows_changed: Option<u64>,
-        /// Journal operations of the session that changed the file; present
+        /// Logged operations of the session that changed the file; present
         /// only in the result of `session.changes`.
         operations: Option<u64>,
         /// Notes about the change, for example `crlf_preserved`.
@@ -3041,7 +3041,7 @@ record_struct! {
         /// What the list of changes holds; absent when changes are not
         /// detected.
         changes_scope: Option<ChangesScope>,
-        /// Number of changes left out of the list because the journal holds
+        /// Number of changes left out of the list because the log holds
         /// them as operations of other sessions made while the program ran.
         other_sessions: Option<u64>,
         /// How the program was started.
@@ -3170,7 +3170,7 @@ record_struct! {
         output_cursor: Option<String>,
         /// Job this one repeats.
         retry_of: Option<String>,
-        /// Number of the journal operation of the job.
+        /// Number of the log operation of the job.
         op: Option<u64>,
         /// Files changed, after the end.
         changes: Option<Vec<Change>>,
@@ -3618,14 +3618,14 @@ record_struct! {
 }
 
 object_struct! {
-    /// Item of a journal entry: one target of the operation.
+    /// Item of a log entry: one target of the operation.
     OperationItem {
         /// Target of the item.
         path: Path,
         /// Native bytes of the target; present only when it is not valid
         /// Unicode.
         raw_path: Option<Bytes>,
-        /// Action on the target, the name of the journal target action, for
+        /// Action on the target, the name of the log target action, for
         /// example `create`, `modify` or `rename`.
         action: String,
         /// Preserve mode of the previous content, for example `clone` or
@@ -3645,7 +3645,7 @@ object_struct! {
 }
 
 record_struct! {
-    /// Entry of the operation journal.
+    /// Entry of the operation log.
     ///
     /// The record shows no expiry time and nothing from which one could be
     /// derived.
@@ -3743,7 +3743,7 @@ record_struct! {
 }
 
 record_struct! {
-    /// Volume as seen by the journal.
+    /// Volume as seen by the trash.
     Volume (Volume) {
         /// Mount point.
         mount: Path,
@@ -3753,20 +3753,24 @@ record_struct! {
         total: Size,
         /// Free size.
         free: Size,
-        /// Free size if the journal held nothing.
-        free_without_journal: Size,
-        /// Size the journal can release.
+        /// Free size if the log held nothing.
+        free_without_trash: Size,
+        /// Size the log can release.
         reclaimable: Size,
         /// Reserve kept free.
         reserve: Size,
         /// Soft threshold of free space.
         soft: Size,
-        /// Bytes held by the journal.
-        journal_bytes: Size,
-        /// The journal is active on the volume.
-        journal: bool,
-        /// Why the journal is not active.
-        journal_reason: Option<String>,
+        /// Bytes held by the trash, the entries that are being released
+        /// included.
+        trash_bytes: Size,
+        /// The part of `trash_bytes` that belongs to the entries that are
+        /// being released.
+        bytes_expiring: Option<Size>,
+        /// The log is active on the volume.
+        trash: bool,
+        /// Why the log is not active.
+        trash_reason: Option<String>,
     }
 }
 
@@ -3961,7 +3965,7 @@ record_struct! {
         output_file: Option<Path>,
         /// Run this one repeats.
         retry_of: Option<String>,
-        /// Journal operation of the run.
+        /// Log operation of the run.
         op: Option<u64>,
         /// Code coverage.
         coverage: Option<Coverage>,
@@ -4068,7 +4072,7 @@ record_struct! {
         status: EffectStatus,
         /// Command, for example `replace`.
         kind: String,
-        /// Number of the journal operation.
+        /// Number of the log operation.
         op: Option<u64>,
         /// Number of targets.
         targets: Option<u64>,
@@ -4220,14 +4224,25 @@ record_struct! {
 }
 
 record_struct! {
-    /// State and limits of the operation journal.
+    /// State and limits of the operation log.
     JournalState (JournalState) {
-        /// The journal is active.
+        /// The log is active.
         active: bool,
         /// Number of entries.
         entries: u64,
-        /// Bytes held.
+        /// Bytes held; the entries that are being released are not counted.
         bytes: Size,
+        /// Estimated bytes on disk, a block that files share counted once.
+        bytes_physical: Option<Size>,
+        /// Bytes of the entries that are being released.
+        bytes_expiring: Option<Size>,
+        /// Bytes that reclaim for space may release now.
+        bytes_reclaimable: Option<Size>,
+        /// Entries that the step and age limits do not expire yet, because
+        /// their session has not ended.
+        entries_in_active_sessions: Option<u64>,
+        /// Time without an operation after which a session has ended.
+        session_idle: Option<Duration>,
         /// Active limits with their sources.
         limits: Vec<JournalLimit>,
         /// Volume, when one was selected.
@@ -4240,7 +4255,7 @@ record_struct! {
         newest_id: Option<u64>,
         /// Pinned entries.
         pinned: Option<u64>,
-        /// Why the journal is not active.
+        /// Why the log is not active.
         reason: Option<String>,
     }
 }
@@ -4570,7 +4585,7 @@ record_struct! {
         trigger_time: Instant,
         /// Time taken.
         elapsed: Option<Duration>,
-        /// Journal operation of the run.
+        /// Log operation of the run.
         operation: Option<u64>,
         /// Message.
         message: Option<String>,
@@ -4606,7 +4621,7 @@ record_struct! {
         fingerprint: Option<String>,
         /// Share of duplicated lines in the analysed files, in percent.
         duplication_percent: Option<f64>,
-        /// Journal operation of the analysis.
+        /// Log operation of the analysis.
         op: Option<u64>,
         /// Verdict in three states; `passed` is true only for `passed`.
         status: Option<VerdictStatus>,
@@ -4665,7 +4680,7 @@ record_struct! {
         rerun: Option<String>,
         /// Earlier check the diagnostics were compared with.
         baseline: Option<String>,
-        /// Journal operation of the check.
+        /// Log operation of the check.
         op: Option<u64>,
         /// Verdict in three states; `passed` is true only for `passed`.
         status: Option<VerdictStatus>,
@@ -4988,7 +5003,7 @@ typed_records! {
     Finding(Finding) = "finding",
     Effect(Effect) = "effect",
     RegistryValue(RegistryValue) = "registry_value",
-    JournalState(JournalState) = "journal_state",
+    JournalState(JournalState) = "log_state",
     Value(Evaluation) = "value",
     Group(Group) = "group",
     Summary(FieldSummary) = "summary",

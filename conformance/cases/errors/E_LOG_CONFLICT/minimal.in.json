@@ -3,7 +3,7 @@
   "status": "failed",
   "kind": "replace",
   "error": {
-    "code": "E_JOURNAL_EXPIRED",
+    "code": "E_LOG_CONFLICT",
     "message": "conformance case",
     "at": { "stage": "4" }
   }

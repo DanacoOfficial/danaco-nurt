@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use super::sys::{Call, Sys};
 use super::{Plan, StateChange, args};
 
-/// State of a group as recorded in the journal.
+/// State of a group as recorded in the log.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub(crate) struct GroupState {
     /// Numeric identifier; absent on Windows.

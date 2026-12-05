@@ -239,7 +239,7 @@ pub struct RunContextRequest {
     pub schedule: String,
     /// Run number within the schedule.
     pub run: u64,
-    /// Session recorded in the journal, `schedule:<id>`.
+    /// Session recorded in the log, `schedule:<id>`.
     pub session: String,
     /// Base directory saved when the schedule was created.
     pub base: Option<String>,

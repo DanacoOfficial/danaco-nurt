@@ -377,7 +377,7 @@ pub(crate) struct EntryCheck {
 
 impl EntryCheck {
     /// Whether the entry must not be used for undo or details
-    /// (`E_JOURNAL_CORRUPT`): it is marked corrupt, its state is unreadable
+    /// (`E_TRASH_CORRUPT`): it is marked corrupt, its state is unreadable
     /// or its manifest fails verification.
     pub(crate) fn is_corrupt(&self) -> bool {
         let marked = self

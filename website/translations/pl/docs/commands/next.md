@@ -127,7 +127,7 @@ Kontynuacja należy do sesji, która ją utworzyła: inna sesja otrzymuje
 zachowywany; odpowiedź nie ma `continuation`, a uwaga wyjaśnia powód.
 
 `next` jest poleceniem odczytu: niczego nie zmienia, nie zapisuje wpisu
-dziennika i nie kosztuje skutku w `E_ONE_EFFECT`. Odpowiedź zawiera własne
+kosza i nie kosztuje skutku w `E_ONE_EFFECT`. Odpowiedź zawiera własne
 `continuation` z tym samym `id`, dopóki coś pozostaje; ostatnia część ma
 `remaining: 0` i nie ma wskazówki. Czas życia i miejsce zachowanych wyników
 ustalają `continuation.max_age` (1 godzina), `continuation.max_count` (50) i

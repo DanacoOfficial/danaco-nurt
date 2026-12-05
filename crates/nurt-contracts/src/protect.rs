@@ -139,7 +139,7 @@ impl Protection {
 
     const JOURNAL: Self = Self {
         problem: "journal",
-        why: "is, holds or lies in a journal directory of the product",
+        why: "is, holds or lies in a trash directory of the product",
     };
 
     /// The error `E_INVALID_VALUE` of a refused `path`. It has no `fix` and

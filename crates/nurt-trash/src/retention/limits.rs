@@ -11,7 +11,7 @@
 
 //! Run-time limit changes and retention status.
 //!
-//! `journal.limits` with `scope: session` keeps the limits of a session in a
+//! `trash.limits` with `scope: session` keeps the limits of a session in a
 //! file of the state directory (`journal-limits/<hash>.json`), never in the
 //! memory of a process; the file is removed after `session.ttl` without
 //! calls of the session or when the session ends. The limits of all live
@@ -21,7 +21,7 @@
 //! a step.
 //!
 //! Lowering a limit expires entries at once; raising it never restores
-//! expired entries. `journal.status` is the only report of retention state.
+//! expired entries. `log.status` is the only report of retention state.
 
 use std::collections::BTreeSet;
 
@@ -169,7 +169,7 @@ pub(crate) fn end_session_store(store: &dyn RetentionStore, session: &SessionId)
     store.remove_file(Area::State, &session_file(session))
 }
 
-/// Shows or changes limits (`journal.limits`).
+/// Shows or changes limits (`trash.limits`).
 ///
 /// Without values the effective limits of the selected volumes are
 /// reported and nothing changes. With values the limits are validated,
@@ -427,7 +427,7 @@ fn bytes_of(entries: &[EntryFacts], ops: &[OpId]) -> u64 {
         .sum()
 }
 
-/// Retention state of the selected volumes (`journal.status`).
+/// Retention state of the selected volumes (`log.status`).
 ///
 /// A volume that contains the requested path but has no journal yet reports
 /// an empty journal.
@@ -459,8 +459,10 @@ pub(crate) fn status_store(
         .map(|expired| expired.op)
         .collect();
     let resolver = snapshot.resolver();
+    let in_active_sessions = snapshot.in_active_sessions(&limits);
+    let session_idle_secs = snapshot.session_idle_secs();
     // The scope is decided for the whole entry, on every volume it spans, as
-    // `journal.purge` does: the counts of an account never include the entries
+    // `trash.purge` does: the counts of an account never include the entries
     // that another account made on the shared volume.
     let groups = grouped(snapshot.entries.iter().filter(|part| !part.rolled_back));
     let account = snapshot.account.as_deref();
@@ -514,6 +516,20 @@ pub(crate) fn status_store(
             entries_expired: expired,
             bytes_held: held(&parts, |part| part.bytes_held),
             bytes_physical: held(&parts, |part| part.bytes_physical),
+            bytes_expiring: bytes_where(&parts, |part| part.state == EntryState::Expiring),
+            bytes_reclaimable: bytes_where(&parts, |part| {
+                matches!(
+                    part.state,
+                    EntryState::Committed | EntryState::Partial | EntryState::Undone
+                )
+            }),
+            entries_in_active_sessions: count(
+                parts
+                    .iter()
+                    .filter(|part| in_active_sessions.contains(&part.op))
+                    .count(),
+            ),
+            session_idle_secs,
             oldest: parts
                 .iter()
                 .filter(available)
@@ -540,7 +556,7 @@ pub(crate) fn status_store(
     Ok(states)
 }
 
-/// Retention state of the journal store per volume (`journal.status`).
+/// Retention state of the journal store per volume (`log.status`).
 ///
 /// A volume that contains `volume` but has no journal yet reports an empty
 /// journal.
@@ -565,11 +581,11 @@ pub(crate) fn end_session(ctx: &JournalCtx, session: &SessionId) -> Result<()> {
     end_session_store(&CtxStore(ctx), session)
 }
 
-/// Shows or changes the limits of the journal store (`journal.limits`).
+/// Shows or changes the limits of the journal store (`trash.limits`).
 ///
 /// `scope: user` writes the user configuration file set by
 /// [`JournalBuilder::user_config`](crate::JournalBuilder::user_config)
-/// through a transaction of kind `journal.limits` that does not count as a
+/// through a transaction of kind `trash.limits` that does not count as a
 /// step and can be undone.
 ///
 /// # Errors
@@ -582,6 +598,16 @@ pub(crate) fn limits(ctx: &JournalCtx, request: &LimitsRequest) -> Result<Limits
 
 fn count(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
+}
+
+/// Logical bytes of the parts for which `select` holds: the one definition
+/// of the sizes that `log.status`, `trash.limits` and `trash.space` report.
+fn bytes_where(parts: &[&EntryFacts], select: impl Fn(&EntryFacts) -> bool) -> u64 {
+    parts
+        .iter()
+        .filter(|part| select(part))
+        .map(|part| part.bytes_held)
+        .sum()
 }
 
 fn held(parts: &[&EntryFacts], bytes: impl Fn(&EntryFacts) -> u64) -> u64 {
@@ -1001,6 +1027,14 @@ mod tests {
             (5, 2, 2)
         );
         assert_eq!((state.bytes_held, state.bytes_physical), (3 * MIB, 2 * MIB));
+        assert_eq!(
+            (state.bytes_expiring, state.bytes_reclaimable),
+            (0, 3 * MIB)
+        );
+        assert_eq!(
+            (state.entries_in_active_sessions, state.session_idle_secs),
+            (0, 4 * 3600)
+        );
         assert_eq!(state.oldest.as_ref().map(|oldest| oldest.op), Some(OpId(1)));
         assert_eq!(state.limits.max_ops.source, ConfigLevel::User);
         assert_eq!(state.over_limit, 1);
@@ -1008,6 +1042,26 @@ mod tests {
         assert_eq!(state.floor, None);
         assert!(state.notes.is_empty());
         assert_eq!(store.live("/home"), [1, 2, 3]);
+    }
+
+    #[test]
+    fn status_keeps_the_entries_being_released_out_of_the_held_bytes() {
+        let store = store();
+        store.commit("/home", [1]);
+        let mut expiring = entry(2, "/home");
+        expiring.state = EntryState::Expiring;
+        store.add(expiring, StepKind::Operation);
+        let state = status_store(&store, &StatusRequest::account(None))
+            .unwrap()
+            .remove(0);
+        assert_eq!(
+            (
+                state.bytes_held,
+                state.bytes_expiring,
+                state.bytes_reclaimable
+            ),
+            (MIB, MIB, MIB)
+        );
     }
 
     #[test]
@@ -1032,7 +1086,7 @@ mod tests {
         assert_eq!(
             state.notes,
             [
-                JournalNotable::JournalConfigIgnored {
+                JournalNotable::TrashConfigIgnored {
                     file: "project.toml".to_owned()
                 },
                 JournalNotable::RaisedToFloor {

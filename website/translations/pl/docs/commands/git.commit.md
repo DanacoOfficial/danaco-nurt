@@ -88,7 +88,7 @@ DECISION git.commit · "second" · main · 2 files · lines +2 −2 · next: pre
 ```
 
 Pliki, które repozytorium przechowuje wewnątrz `.git` (indeks,
-`COMMIT_EDITMSG`, odwołanie do gałęzi), są zmianami, które dziennik zapisuje, aby
+`COMMIT_EDITMSG`, odwołanie do gałęzi), są zmianami, które kosz zapisuje, aby
 cofnąć rewizję; wynik wymienia je w `changes` i nie zalicza ich do plików
 rewizji.
 

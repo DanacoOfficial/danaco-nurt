@@ -107,11 +107,11 @@ fn entries_follow_the_declaration_order_of_reasons() {
 
 #[test]
 fn duplicate_entries_are_merged_and_counts_added() {
-    let changes = [change("/srv/app/a", Some(Irreversible::JournalError))];
+    let changes = [change("/srv/app/a", Some(Irreversible::TrashError))];
     let reported = vec![
-        entry(Irreversible::JournalError, Some("/srv/app/a"), None),
-        entry(Irreversible::JournalEntriesExpired, None, Some(2)),
-        entry(Irreversible::JournalEntriesExpired, None, Some(3)),
+        entry(Irreversible::TrashError, Some("/srv/app/a"), None),
+        entry(Irreversible::TrashEntriesExpired, None, Some(2)),
+        entry(Irreversible::TrashEntriesExpired, None, Some(3)),
         entry(Irreversible::ServiceChanged, Some("service:nginx"), None),
         entry(Irreversible::ServiceChanged, Some("service:nginx"), None),
     ];
@@ -119,8 +119,8 @@ fn duplicate_entries_are_merged_and_counts_added() {
         collect_irreversible(&changes, reported),
         vec![
             entry(Irreversible::ServiceChanged, Some("service:nginx"), None),
-            entry(Irreversible::JournalEntriesExpired, None, Some(5)),
-            entry(Irreversible::JournalError, Some("/srv/app/a"), None),
+            entry(Irreversible::TrashEntriesExpired, None, Some(5)),
+            entry(Irreversible::TrashError, Some("/srv/app/a"), None),
         ]
     );
 }

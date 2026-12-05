@@ -80,7 +80,7 @@ jako tekst i konwertowane na dany typ.
 `remove` usuwa wartość albo klucz ze wszystkimi jego podkluczami i wartościami. Klucza
 głównego nie można usunąć. `copy` i `move` kopiują klucz wraz z poddrzewem albo
 wartość; miejsce docelowe nie może istnieć, a brakujące klucze nad nim są
-tworzone. `move` jest jedną operacją dziennika.
+tworzone. `move` jest jedną operacją kosza.
 
 ## Polecenia {#commands}
 
@@ -95,7 +95,7 @@ tworzone. `move` jest jedną operacją dziennika.
 | `copy`, `move` | `to` nazywa miejsce docelowe jednego źródła, `into` klucz, który przyjmuje każde źródło pod jego własną nazwą. Źródła i miejsce docelowe muszą być ścieżkami rejestru. Miejsce docelowe nie może istnieć, niezależnie od `on_conflict`. |
 
 `list`, `find`, `read` i `info` zwracają rekordy rodzajów nazwanych w sekcji Rekordy.
-`remove`, `copy` i `move` deklarują swoje cele dziennikowi tak jak
+`remove`, `copy` i `move` deklarują swoje cele koszowi tak jak
 zmiany plików; `move` deklaruje kopię i usunięcie źródła w
 jednej operacji. Polecenie, które przyjmuje wyłącznie ścieżki plików, odrzuca ścieżkę `registry:`
 z `E_INVALID_VALUE`, a host bez rejestru odrzuca ją z
@@ -103,7 +103,7 @@ z `E_INVALID_VALUE`, a host bez rejestru odrzuca ją z
 
 ## Skutek {#effect}
 
-Każda zmiana jest odwracalna przez `undo`. Przed zmianą dziennik przechowuje:
+Każda zmiana jest odwracalna przez `undo`. Przed zmianą kosz przechowuje:
 
 | Cel | Zachowany stan |
 |---|---|
@@ -116,7 +116,7 @@ kluczy jest czasem przywrócenia. Klucze ulotne i klucze będące dowiązaniami 
 wewnątrz poddrzewa nie są zachowywane: raport oznacza je
 `irreversible: previous_content_not_kept`. Stan większy niż
 `journal.max_op_size` nie jest zachowywany i jest oznaczany
-`irreversible: too_large_for_journal`; zmiana mimo to jest wykonywana.
+`irreversible: too_large_for_trash`; zmiana mimo to jest wykonywana.
 
 Zmiana poniżej `HKCU/Environment` lub
 `HKLM/SYSTEM/CurrentControlSet/Control/Session Manager/Environment` oraz jej

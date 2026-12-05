@@ -52,7 +52,7 @@ schedule.run "backup"
 
 ## Historia {#history}
 
-`schedule.history` wyświetla minione uruchomienia wraz z ich wynikiem i operacją dziennika dla dokonanych przez nie zmian. Zmianę dokonaną przez zaplanowane uruchomienie można cofnąć jak każdą inną zmianę.
+`schedule.history` wyświetla minione uruchomienia wraz z ich wynikiem i operacją kosza dla dokonanych przez nie zmian. Zmianę dokonaną przez zaplanowane uruchomienie można cofnąć jak każdą inną zmianę.
 
 ```nurt
 schedule.history "backup" limit: 10

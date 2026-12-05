@@ -27,7 +27,7 @@ The Windows registry is not a command of this group. It is a provider of
 paths: `registry:/HKCU/Software/Example` addresses a key and
 `registry:/HKCU/Software/Example/Mode` a value, and the file commands of the
 core group (`list`, `find`, `read`, `write`, `remove`, `copy`, `move`) work on
-them. The previous value is preserved in the operation journal, so a registry
+them. The previous value is preserved in the operation log, so a registry
 change made with `write` can be undone.
 
 | Task | Command | Group |
@@ -116,7 +116,7 @@ and `disable` are the last stage that changes anything: `services name: "nginx"
 |> restart` selects in the read step and restarts in the apply step.
 
 Changing the state of a service is an effect outside the file system. The
-operation journal records the state before and after; `undo` runs the opposite
+operation log records the state before and after; `undo` runs the opposite
 command for `start`, `enable` and `disable`, and a service whose state before
 no command restores stays irreversible. `restart` has no inverse. The catalog
 classifies `start`, `enable` and `disable` as `reversible_if_preserved` and
@@ -151,13 +151,13 @@ rights of the original call:
 | `firewall.remove` | `firewall.allow` or `firewall.deny` of every removed rule |
 | `network.route_add` | `network.route_remove` of the route |
 | `network.route_remove` | `network.route_add` of every removed route |
-| `network.dns_set` | `network.dns_set` with the previous servers and domains; a change of `/etc/resolv.conf` is restored by the journal |
+| `network.dns_set` | `network.dns_set` with the previous servers and domains; a change of `/etc/resolv.conf` is restored from the trash |
 | `clock.timezone_set` | `clock.timezone_set` with the previous zone |
 | `clock.ntp` | `clock.ntp` with the previous state |
 | `clock.set` | irreversible |
 
 A change that the system already holds (a rule that exists, the same zone) is
-reported as `unchanged`, opens no journal entry and runs no program. A preview
+reported as `unchanged`, opens no trash entry and runs no program. A preview
 reads the system and lists the effects without changing anything.
 
 ## Platform differences
@@ -261,7 +261,7 @@ services name: "cups" |> disable
 ```
 
 Read a registry value and then change it; the previous value stays in the
-journal:
+trash:
 
 ```nurt example
 read "registry:/HKCU/Software/Example/Mode"
@@ -297,13 +297,13 @@ those states:
 | Command | Undo |
 |---|---|
 | `accounts.create` | `accounts.remove` with `keep_home: true` |
-| `accounts.remove` | `accounts.create` with the recorded values; the home directory returns with the journal |
+| `accounts.remove` | `accounts.create` with the recorded values; the home directory returns with the trash |
 | `accounts.modify` | `accounts.modify` with the recorded values |
 | `accounts.password` | irreversible |
 | `groups.create`, `groups.remove` | pairwise; a removed group returns with its members |
 | `groups.add_member`, `groups.remove_member` | pairwise |
-| `mount`, `unmount` | pairwise; `/etc/fstab` is restored by the journal |
-| `sysctl.set` | `sysctl.set` with the previous value; the file of `persistent` is restored by the journal |
+| `mount`, `unmount` | pairwise; `/etc/fstab` is restored from the trash |
+| `sysctl.set` | `sysctl.set` with the previous value; the file of `persistent` is restored from the trash |
 | `modules.load`, `modules.unload` | pairwise |
 | `power.restart`, `power.shutdown` | `power.cancel` when scheduled; irreversible when immediate |
 | `power.cancel`, `disks.partition`, `disks.format` | irreversible |

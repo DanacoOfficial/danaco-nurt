@@ -193,11 +193,11 @@ class AsyncNurt:
         return await _in_executor(self._nurt.schema, which)
 
     async def history(self, query: HistoryQuery = None) -> Dict[str, Any]:
-        """Return journal history; see :meth:`nurt.Nurt.history`."""
+        """Return trash history; see :meth:`nurt.Nurt.history`."""
         return await _in_executor(self._nurt.history, query)
 
     async def space(self, volume: Optional[str] = None) -> Dict[str, Any]:
-        """Return free space and journal usage; see :meth:`nurt.Nurt.space`."""
+        """Return free space and trash usage; see :meth:`nurt.Nurt.space`."""
         return await _in_executor(self._nurt.space, volume)
 
     async def info(self) -> Dict[str, Any]:

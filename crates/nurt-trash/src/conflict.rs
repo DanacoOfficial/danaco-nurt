@@ -149,7 +149,7 @@ pub(crate) fn lines_text(lines: &[(usize, usize)]) -> String {
     parts.join(", ")
 }
 
-/// `E_JOURNAL_CONFLICT` for items that the merge of `on_conflict: force`
+/// `E_LOG_CONFLICT` for items that the merge of `on_conflict: force`
 /// cannot undo, with the lines that overlap; nothing changed.
 pub(crate) fn merge_refused_error(refused: &[Refused], fixes: &[String]) -> Error {
     let overlapping = refused
@@ -480,7 +480,7 @@ where
 /// Compares the preserved content of an item, hashed by
 /// [`preserved_hashes`], with the hash recorded before the change.
 ///
-/// Fails with `E_JOURNAL_CORRUPT` when the preserved content is missing.
+/// Fails with `E_TRASH_CORRUPT` when the preserved content is missing.
 pub(crate) fn check_blob(
     hashes: &BlobHashes,
     op: OpId,
@@ -614,7 +614,7 @@ impl TargetProbe for JournalCtx {
     }
 }
 
-/// `E_JOURNAL_NOOP` for an entry that cannot be undone or redone in its
+/// `E_LOG_NOOP` for an entry that cannot be undone or redone in its
 /// state, or that does not exist (`state: None`).
 pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
     let message = match state.and_then(OpState::from_entry) {
@@ -625,7 +625,7 @@ pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
             )
         }
         None => format!(
-            "operation {} is not in the journal; list operations with history",
+            "operation {} is not in the trash; list operations with history",
             op.0
         ),
         Some(OpState::Undone) => format!(
@@ -641,7 +641,7 @@ pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
     }
 }
 
-/// `E_JOURNAL_NOOP` for an entry of `erase`: the command removed its targets
+/// `E_LOG_NOOP` for an entry of `erase`: the command removed its targets
 /// on request without keeping their content, so there is nothing to restore.
 pub(crate) fn erased_error(op: OpId) -> Error {
     Error::new(
@@ -655,12 +655,12 @@ pub(crate) fn erased_error(op: OpId) -> Error {
     .with_problem("not_kept_on_request")
 }
 
-/// `E_JOURNAL_NOOP` when the selection is empty.
+/// `E_LOG_NOOP` when the selection is empty.
 pub(crate) fn nothing_error(message: &str) -> Error {
     Error::new(ErrorCode::JournalNoop, message)
 }
 
-/// `E_JOURNAL_EXPIRED` listing the expired entries of the selection.
+/// `E_TRASH_EXPIRED` listing the expired entries of the selection.
 pub(crate) fn expired_error(ops: &[OpId]) -> Error {
     let numbers: Vec<u64> = ops.iter().map(|op| op.0).collect();
     let message = format!(
@@ -670,7 +670,7 @@ pub(crate) fn expired_error(ops: &[OpId]) -> Error {
     Error::new(ErrorCode::JournalExpired, message).with_detail("expired", Value::from(numbers))
 }
 
-/// `E_JOURNAL_CORRUPT` for an entry that failed its integrity check.
+/// `E_TRASH_CORRUPT` for an entry that failed its integrity check.
 pub(crate) fn corrupt_error(op: OpId) -> Error {
     Error::new(
         ErrorCode::JournalCorrupt,
@@ -682,7 +682,7 @@ pub(crate) fn corrupt_error(op: OpId) -> Error {
     .with_detail("op", Value::from(op.0))
 }
 
-/// `E_JOURNAL_CONFLICT` listing the differences, with ready programs that
+/// `E_LOG_CONFLICT` listing the differences, with ready programs that
 /// resolve them.
 pub(crate) fn conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error {
     let message = format!(
@@ -699,7 +699,7 @@ pub(crate) fn conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error 
     error
 }
 
-/// `E_JOURNAL_CONFLICT` for `on_conflict: abort`: only the fact of the abort
+/// `E_LOG_CONFLICT` for `on_conflict: abort`: only the fact of the abort
 /// and the number of differences are reported.
 pub(crate) fn aborted_error(count: usize) -> Error {
     Error::new(
@@ -713,7 +713,7 @@ pub(crate) fn aborted_error(count: usize) -> Error {
     .with_detail("count", Value::from(count))
 }
 
-/// `E_JOURNAL_PARTIAL` for a selection with items released for space when
+/// `E_LOG_PARTIAL` for a selection with items released for space when
 /// the call asked for whole entries.
 pub(crate) fn partial_error(
     ops: &[OpId],
@@ -748,7 +748,7 @@ pub(crate) fn partial_error(
 pub(crate) fn unrecorded_error() -> Error {
     Error::new(
         ErrorCode::Io,
-        "the journal is not available, so the restoration cannot be recorded; nothing changed, run doctor for the cause",
+        "the trash is not available, so the restoration cannot be recorded; nothing changed, run doctor for the cause",
     )
     .with_problem("journal_unavailable")
 }

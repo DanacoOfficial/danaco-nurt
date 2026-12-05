@@ -187,7 +187,7 @@ fn the_line_of_a_mark_names_the_mark_and_the_operation_it_follows() {
 
 #[test]
 fn the_line_of_journal_limits_names_the_limits_and_the_scope() {
-    let mut report = Report::new(ReportStatus::Ok, "journal.limits");
+    let mut report = Report::new(ReportStatus::Ok, "trash.limits");
     let row = Record::new(RecordKind::Row)
         .with("age", Value::Text("2h".to_owned()))
         .with("scope", Value::Enum("session".to_owned()))
@@ -201,13 +201,13 @@ fn the_line_of_journal_limits_names_the_limits_and_the_scope() {
     });
     assert_eq!(
         first_line(&report),
-        "OK journal.limits \u{b7} age 2h \u{b7} scope session"
+        "OK trash.limits \u{b7} age 2h \u{b7} scope session"
     );
     let row = row.with("expiring", Value::Int(3));
     report.records.as_mut().unwrap().rows = vec![row];
     assert_eq!(
         first_line(&report),
-        "OK journal.limits \u{b7} age 2h \u{b7} scope session \u{b7} 3 entries expiring"
+        "OK trash.limits \u{b7} age 2h \u{b7} scope session \u{b7} 3 entries expiring"
     );
     let shown = text(&report, &RenderOptions::default());
     assert_eq!(shown.lines().count(), 1, "{shown}");

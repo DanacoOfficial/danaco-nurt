@@ -55,7 +55,7 @@ repository area:
 
 | Scope | Content |
 |---|---|
-| `contracts`, `syntax`, `journal`, `git-ops` and the name of any other crate | the crate `nurt-<scope>` in `crates/` |
+| `contracts`, `syntax`, `trash`, `git-ops` and the name of any other crate | the crate `nurt-<scope>` in `crates/` |
 | `workspace` | the root manifest, the lock file, the toolchain file |
 | `deps` | dependency updates |
 | `ci` | workflows and scripts of continuous integration |
@@ -89,7 +89,7 @@ characters. Footers follow the Git trailer format:
 ## Examples
 
 ```text
-feat(journal): record the pre-image of truncated files
+feat(trash): record the pre-image of truncated files
 
 Truncation is now recorded before the file is opened for writing, so
 that undo restores the original content after an interrupted write.

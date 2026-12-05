@@ -77,7 +77,7 @@ fn a_run_without_a_journal_keeps_no_previous_content() {
             .iter()
             .all(|entry| entry.mode == PreserveMode::None
                 && entry.bytes_held == 0
-                && entry.irreversible == Some(Irreversible::JournalInactive))
+                && entry.irreversible == Some(Irreversible::TrashInactive))
     );
     let staged = tx.stage(TargetIndex(0)).err().map(|error| error.code);
     assert_eq!(staged, Some(ErrorCode::StageFailed));
@@ -135,9 +135,9 @@ fn observed_changes_carry_their_state_after_the_run() {
     assert_eq!(
         reasons,
         [
-            Irreversible::JournalInactive,
-            Irreversible::JournalInactive,
-            Irreversible::JournalInactive,
+            Irreversible::TrashInactive,
+            Irreversible::TrashInactive,
+            Irreversible::TrashInactive,
             Irreversible::ProcessStopped,
         ]
     );
@@ -215,7 +215,7 @@ fn without_a_journal_store_a_run_marks_its_lost_content_irreversible() {
     let handle = tx.commit().unwrap();
     assert_eq!(handle.kind, OpKind::command("run"));
     assert_eq!(handle.irreversible.len(), 1, "a created file lost nothing");
-    assert_eq!(handle.irreversible[0].reason, Irreversible::JournalInactive);
+    assert_eq!(handle.irreversible[0].reason, Irreversible::TrashInactive);
     assert_eq!(
         handle.irreversible[0].path.as_deref(),
         Some(&*changed.to_string_lossy())

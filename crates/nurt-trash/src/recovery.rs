@@ -475,7 +475,7 @@ pub(crate) fn recover(ctx: &JournalCtx) -> Result<RecoveryReport> {
     Err(Error::new(
         ErrorCode::Io,
         format!(
-            "{} journal entries could not be recovered; they are retried at the next start",
+            "{} trash entries could not be recovered; they are retried at the next start",
             ops.len()
         ),
     )
@@ -490,7 +490,7 @@ pub(crate) fn recover(ctx: &JournalCtx) -> Result<RecoveryReport> {
 /// # Errors
 ///
 /// Returns the error of the first pass. The caller then keeps no previous
-/// content (reason `journal_error`) and proceeds with the operation.
+/// content (reason `trash_error`) and proceeds with the operation.
 pub(crate) fn ensure_recovered(ctx: &JournalCtx) -> Result<()> {
     ctx.startup
         .get_or_init(|| recover(ctx))

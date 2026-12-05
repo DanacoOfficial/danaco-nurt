@@ -29,11 +29,11 @@ remote.run <host> <program> [name: value]...
 
 The remote host runs `nurt serve`, the JSON-RPC server of the engine. The program travels to it as a string of a JSON message, so no quoting of a shell reaches it, and the answer is read from the standard output of the server. `via: ssh` (the default) runs the `ssh` program of the system, with `BatchMode`: it asks no question, so a key from the agent or from `identity` logs in, and the key of an unknown host is refused unless `accept_new_host` is true. `via: winrm` posts WS-Management messages over HTTPS to the port 5986 of a Windows host and logs in with `user` and `password` through NTLM (`auth: ntlm`) or Basic (`auth: basic`); the messages are never sent over plain HTTP.
 
-The result is the records of the remote report. A program that gives no records, such as a change, gives one record with the host, the status, the kind of the operation, the number of changes and the number of the entry of the remote journal.
+The result is the records of the remote report. A program that gives no records, such as a change, gives one record with the host, the status, the kind of the operation, the number of changes and the number of the entry of the remote trash.
 
-What the program changes is journaled by the remote engine. The call is therefore named irreversible before it runs, and `undo` on the local side does not reach it: undo the change on that host with `remote.run "host" "undo"`. With `dry: true` the remote engine runs the program as a preview, changes nothing, and the call is not marked.
+What the program changes is kept in the trash by the remote engine. The call is therefore named irreversible before it runs, and `undo` on the local side does not reach it: undo the change on that host with `remote.run "host" "undo"`. With `dry: true` the remote engine runs the program as a preview, changes nothing, and the call is not marked.
 
-A password is read from `password` or from `NURT_REMOTE_PASSWORD` and is masked in the journal and the report; the user is read from `user` or from `NURT_REMOTE_USER`.
+A password is read from `password` or from `NURT_REMOTE_PASSWORD` and is masked in the log and the report; the user is read from `user` or from `NURT_REMOTE_USER`.
 
 ## Parameters
 
@@ -44,7 +44,7 @@ A password is read from `password` or from `NURT_REMOTE_PASSWORD` and is masked 
 | `dry` | `bool` | `false` | Let the remote engine preview the program instead of running it. |
 | `via` | `enum(ssh\|winrm)` | `ssh` | Transport: the ssh program of the system, or WinRM over HTTPS. |
 | `user` | `text` | none | Account on the host; NURT_REMOTE_USER when omitted; for ssh the account of the login when both are omitted. |
-| `password` | `text` | none | Password for WinRM; masked in the journal and the report; NURT_REMOTE_PASSWORD when omitted. ssh asks for no password: use a key. |
+| `password` | `text` | none | Password for WinRM; masked in the log and the report; NURT_REMOTE_PASSWORD when omitted. ssh asks for no password: use a key. |
 | `domain` | `text` | none | Domain of the account for WinRM; empty for a local account. |
 | `auth` | `enum(ntlm\|basic)` | `ntlm` | Authentication of WinRM: NTLM, or Basic when the service allows it. |
 | `port` | `int` | none | Port; 22 for ssh and 5986 for WinRM when omitted. |
@@ -68,7 +68,7 @@ A password is read from `password` or from `NURT_REMOTE_PASSWORD` and is masked 
 | Effect | `external` |
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The remote engine journals its own changes: undo them on that host with remote.run and undo. With dry the remote engine only previews the program and changes nothing. |
+| Reversibility conditions | The remote engine records its own changes: undo them on that host with remote.run and undo. With dry the remote engine only previews the program and changes nothing. |
 | External use | `system_program`: `ssh`; Through ssh the program runs `nurt serve` on the remote host; WinRM over HTTPS needs no program. |
 
 ## Examples

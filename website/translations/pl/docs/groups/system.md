@@ -21,7 +21,7 @@ Polecenia działające na stanie zgłaszanym tutaj należą do innych grup:
 | Zadanie | Polecenie | Grupa |
 |---|---|---|
 | Zatrzymanie procesu, zadania lub usługi | `stop` | core |
-| Odczyt dziennika operacji Danaco Nurt | `journal.*` | journal |
+| Odczyt logu operacji i kosza Danaco Nurt | `log.*`, `trash.*` | log, trash |
 | Odczyt i zmiana plików, w tym ścieżek `registry:` | `read`, `write`, `list` | core |
 | Zarządzanie usługami | `services`, `start`, `restart` | administration |
 

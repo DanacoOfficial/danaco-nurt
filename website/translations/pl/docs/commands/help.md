@@ -19,7 +19,7 @@ help [<topic>] [name: value]...
 ## Opis {#description}
 
 `help` zwraca dokumentację jako tekst. Bez argumentów wypisuje wprowadzenie:
-linię produktów, krótki opis programów i dziennika oraz listy poleceń
+linię produktów, krótki opis programów i kosza oraz listy poleceń
 podstawowych, grup, przewodników i tematów. Pierwszy wiersz to
 `Danaco Nurt <version> - command shell and language where every change
 can be undone`.

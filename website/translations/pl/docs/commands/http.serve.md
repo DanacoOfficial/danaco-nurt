@@ -169,7 +169,7 @@ Wynikiem jest jeden rekord `map`:
 | `rejected` | Połączenia i żądania odrzucone przez `max_connections` i `rate_limit`. |
 | `websocket_connections`, `websocket_messages` | Otwarte połączenia WebSocket i odebrane wiadomości. |
 
-Zdarzenia dziennika poziomu `info` zgłaszają adres i zatrzymanie, poziomu `warn`
+Zdarzenia kosza poziomu `info` zgłaszają adres i zatrzymanie, poziomu `warn`
 błędy potoków, a poziomu `debug` każde obsłużone żądanie. Trafiają do strumienia
 zdarzeń wywołania.
 
@@ -186,7 +186,7 @@ zdarzeń wywołania.
 Sprawdzenie statyczne zgłasza adres jako cel sieciowy (`http` lub `https`),
 `root`, `cert` i `key` jako ścieżki oraz oznacza polecenie jako czekające. Pliki
 w `root` są tylko odczytywane. Potok wywołania może zmieniać pliki, a te zmiany
-trafiają do dziennika jako skutki potoku.
+trafiają do kosza jako skutki potoku.
 
 ## Przykłady {#examples}
 

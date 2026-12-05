@@ -27,7 +27,7 @@ use crate::app::CliError;
 
 pub mod ext;
 pub mod ext_packages;
-#[cfg(feature = "journal")]
+#[cfg(feature = "trash")]
 pub mod journal;
 #[cfg(feature = "lsp")]
 pub mod lsp;
@@ -78,9 +78,9 @@ pub const COMPONENTS: &[Component] = &[
         linked: cfg!(feature = "service"),
     },
     Component {
-        subcommand: "journal",
-        feature: Some("journal"),
-        linked: cfg!(feature = "journal"),
+        subcommand: "trash",
+        feature: Some("trash"),
+        linked: cfg!(feature = "trash"),
     },
     Component {
         subcommand: "ext",
@@ -177,8 +177,8 @@ pub fn run(name: &str, args: &[String]) -> Result<u8, CliError> {
         "sh" | "bash" | "cmd" | "pwsh" | "node" | "npm" | "npx" => {
             crate::interpreters::run_subcommand(name, args)
         }
-        #[cfg(feature = "journal")]
-        "journal" => journal::run(args),
+        #[cfg(feature = "trash")]
+        "trash" => journal::run(args),
         #[cfg(feature = "lsp")]
         "lsp" => lsp::run(args),
         #[cfg(feature = "migrate")]
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn connected_subcommands_are_reported_as_connected() {
         assert!(NOT_CONNECTED.is_empty());
-        assert_eq!(is_connected("journal"), cfg!(feature = "journal"));
+        assert_eq!(is_connected("trash"), cfg!(feature = "trash"));
         assert!(is_connected("check"));
     }
 
@@ -220,7 +220,7 @@ mod tests {
             cfg!(feature = "lsp").then_some("lsp"),
             cfg!(feature = "migrate").then_some("migrate"),
             cfg!(feature = "service").then_some("service"),
-            cfg!(feature = "journal").then_some("journal"),
+            cfg!(feature = "trash").then_some("trash"),
             cfg!(feature = "sh").then_some("sh"),
             cfg!(feature = "sh").then_some("bash"),
             cfg!(feature = "cmd").then_some("cmd"),
@@ -244,7 +244,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                "serve", "mcp", "lsp", "migrate", "service", "journal", "ext", "sh", "bash", "cmd",
+                "serve", "mcp", "lsp", "migrate", "service", "trash", "ext", "sh", "bash", "cmd",
                 "pwsh", "node", "npm", "npx"
             ]
         );

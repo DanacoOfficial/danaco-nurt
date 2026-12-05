@@ -988,10 +988,7 @@ impl<'e> Execution<'e> {
         let journal = self.env.journal.as_deref().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
-                format!(
-                    "`{}` needs the journal to change the world",
-                    stage.command()
-                ),
+                format!("`{}` needs the trash to change the world", stage.command()),
             )
             .with_stage(ExecStep::Apply)
         })?;

@@ -1331,7 +1331,7 @@ pub(crate) mod testing {
                 JournalCall::Preserve { .. } | JournalCall::Apply { ok: true, .. }
             )
         });
-        assert!(!changed, "the journal recorded a change");
+        assert!(!changed, "the trash recorded a change");
     }
 }
 

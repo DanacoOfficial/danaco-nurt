@@ -9,9 +9,9 @@
 <!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# Kontrakt dziennika i systemu plików {#journal-and-file-system-contract}
+# Kontrakt kosza i systemu plików {#journal-and-file-system-contract}
 
-Ten dokument określa kontrakt dziennika operacji (moduł
+Ten dokument określa kontrakt logu operacji (moduł
 `nurt_contracts::journal`) oraz interfejsu systemu plików (moduł
 `nurt_contracts::fs`). Dokumentacja Rust obu modułów jest normatywna dla
 sygnatur; ten dokument jest normatywny dla protokołu, gwarancji i semantyki
@@ -21,22 +21,22 @@ odniesienia implementacji testowych.
 
 1. Pokrycie. Każda zmiana plików, wartości dostawców lub stanu repozytorium
    wykonana przez polecenie przechodzi przez transakcję mutacji i jest
-   zapisywana w dzienniku. Jedyne wyjątki są wymienione w tabeli pokrycia
+   zapisywana w koszu. Jedyne wyjątki są wymienione w tabeli pokrycia
    (`tables/journal-coverage.toml`, sekcja 13) i są zawsze raportowane z
    jawnym znacznikiem nieodwracalności.
 2. Kolejność. Poprzednia zawartość każdego celu jest zachowywana, zanim
    cokolwiek zostanie zmienione. W każdej chwili awarii poprzednia zawartość
    istnieje w co najmniej jednym miejscu.
 3. Priorytet miejsca. Wolne miejsce użytkownika ma pierwszeństwo przed
-   dziennikiem. Dziennik nigdy nie powoduje niepowodzenia operacji
+   koszem. Kosz nigdy nie powoduje niepowodzenia operacji
    użytkownika z powodu braku miejsca, kwalifikacji lub limitów: gdy
    dopuszczenie odmawia zachowania poprzedniej zawartości, operacja jest
    wykonywana bez zachowania, a cel jest oznaczany jako nieodwracalny.
-   Awaria samego dziennika podczas przenoszenia usuwanego celu do dziennika
+   Awaria samego kosza podczas przenoszenia usuwanego celu do kosza
    (każdy błąd inny niż zmiana nazwy między urządzeniami, która przechodzi
    na kopię, oraz brak miejsca na tę kopię) powoduje niepowodzenie operacji
    przy celu pozostawionym na miejscu; usunięcie nigdy nie kasuje danych po
-   tym, jak dziennik nie zdołał ich zachować.
+   tym, jak kosz nie zdołał ich zachować.
 4. Jawność. Brak pokrycia jest zawsze widoczny w wyniku. Wyniki nigdy nie
    podają, do kiedy operację można cofnąć.
 
@@ -55,44 +55,44 @@ Termin zmiana jest zdefiniowany w [słowniku](glossary.md#change).
 Numery operacji tworzą jeden ciąg na konto, zaczynający się od 1. Odczyty i
 podglądy nie zużywają numerów. Numery są unikalne, ale niekoniecznie gęste.
 
-### 2.1 Dziennik poleceń i kosz
+### 2.1 Kosz poleceń i kosz
 
-Dziennik ma dwie części. Dziennik poleceń (`nurt.log`) przechowuje sekwencję
+Kosz ma dwie części. Kosz poleceń (`nurt.log`) przechowuje sekwencję
 numerów operacji (`seq`), indeks operacji konta (`ops.jsonl`, jeden wiersz na
 polecenie) i blokadę konta (`account.lock`). Kosz (`nurt.trash`) jest
-katalogiem dziennika jednego woluminu: przechowuje wpisy z poprzednią
+katalogiem kosza jednego woluminu: przechowuje wpisy z poprzednią
 zawartością każdego zmienionego, przeniesionego lub usuniętego celu.
 Zawartość trafia do kosza przez zmianę nazwy, która działa tylko w obrębie
-jednego systemu plików, dlatego każdy wolumin ma własny kosz, a dziennik
+jednego systemu plików, dlatego każdy wolumin ma własny kosz, a kosz
 poleceń jest jednym katalogiem konta.
 
 | Część | Katalog systemowy (po `sudo nurt setup`) | Bez katalogu systemowego |
 |---|---|---|
-| dziennik poleceń | `/var/lib/nurt.log/<uid>` (Linux), `/Library/Application Support/Nurt/nurt.log/<uid>` (macOS) | `.nurt/nurt.log` w najwyżej położonym zapisywalnym katalogu woluminu katalogu stanu |
+| kosz poleceń | `/var/lib/nurt.log/<uid>` (Linux), `/Library/Application Support/Nurt/nurt.log/<uid>` (macOS) | `.nurt/nurt.log` w najwyżej położonym zapisywalnym katalogu woluminu katalogu stanu |
 | kosz woluminu systemowego | `/var/lib/nurt.trash/<uid>` (Linux), `/.nurt.trash/<uid>` (macOS) | `.nurt/nurt.trash` w punkcie montowania, gdy konto może w nim pisać, w przeciwnym razie w najwyżej położonym zapisywalnym katalogu celu na woluminie |
 | kosz innego woluminu | `<punkt montowania>/.nurt.trash/<uid>` | jak wyżej |
 
 `nurt setup`, uruchamiane jednorazowo przez administratora, zakłada katalogi
 główne z użytkownikiem i grupą `0` oraz trybem `0711`, a katalog konta
-wywołującego (`SUDO_UID`) z trybem `0700`. Dziennik wybiera katalog systemowy,
+wywołującego (`SUDO_UID`) z trybem `0700`. Kosz wybiera katalog systemowy,
 gdy tylko on istnieje, i przenosi do niego wpisy katalogu używanego wcześniej:
 jedna zmiana nazwy na wpis i tylko wtedy, gdy w tamtym katalogu nie ma
 otwartej transakcji. Rejestr konta (`volumes.json`) zapisuje wcześniejszy
 katalog, dzięki czemu katalog wskazany w manifeście lub w wierszu indeksu jest
-tłumaczony na bieżący. Pliki `seq` i `ops.jsonl` przechodzą w ten sam sposób do katalogu dziennika
+tłumaczony na bieżący. Pliki `seq` i `ops.jsonl` przechodzą w ten sam sposób do katalogu kosza
 poleceń. Klucz `journal.dir_name` (domyślnie `.nurt`) nazywa
 katalog z `nurt.log` i `nurt.trash` używany bez katalogów systemowych; Windows
 używa go zawsze.
 
-Dziennik zapisuje wyłącznie katalogi użytkownika, jako który pisze:
-efektywnego użytkownika procesu albo konta, którego dziennik prowadzi proces
-administratora (`privilege: elevated`). Katalog stanu lub katalog dziennika
+Kosz zapisuje wyłącznie katalogi użytkownika, jako który pisze:
+efektywnego użytkownika procesu albo konta, którego kosz prowadzi proces
+administratora (`privilege: elevated`). Katalog stanu lub katalog kosza
 innego użytkownika jest odrzucany, więc proces administratora uruchomiony
-z katalogiem stanu konta nigdy nie zapisuje własnych plików w dzienniku tego
+z katalogiem stanu konta nigdy nie zapisuje własnych plików w koszu tego
 konta. Plik wpisu, którego proces nie może odczytać, oznacza wpis uszkodzony
-(`E_JOURNAL_CORRUPT`); pozostałe wpisy pozostają dostępne.
+(`E_TRASH_CORRUPT`); pozostałe wpisy pozostają dostępne.
 
-Katalog dziennika woluminu jest wspólny dla każdego konta pracującego na
+Katalog kosza woluminu jest wspólny dla każdego konta pracującego na
 woluminie. Wpis i jego nagrobek zapisują konto, które je utworzyło (katalog
 stanu konta). `history`, `undo` i `redo` widzą tylko wpisy konta
 wywołującego; wpisy zapisane, zanim konto zaczęto zapisywać, nie mają takiego
@@ -103,12 +103,12 @@ Konta z oddzielnymi katalogami stanu numerują swoje operacje lokalnie.
 Wyłączne utworzenie znacznika `pending/<N>` rozstrzyga, kto jest właścicielem
 numeru. Transakcja, która przegrywa to zajęcie (znacznik lub wpis o tym numerze
 już istnieje), pobiera nowy numer i próbuje ponownie, co najwyżej osiem razy,
-dopóki nie ma jeszcze otwartej żadnej części; dopiero wtedy dziennik jest
+dopóki nie ma jeszcze otwartej żadnej części; dopiero wtedy kosz jest
 porzucany dla tej operacji. Poprzednia zawartość jest wtedy zachowywana przez
 kaskadę ścieżek zachowania (inne miejsce na woluminie, katalog stanu, inny
 wolumin, wynik, plik obok wyniku, pamięć) i, gdy przechowuje ją plik, jest
 wskazana przez wpis. Dopiero gdy żadna ścieżka jej nie przyjmuje, cel jest
-oznaczany jako nieodwracalny z `journal_error` lub `no_space_for_copy`, a
+oznaczany jako nieodwracalny z `trash_error` lub `no_space_for_copy`, a
 `detail` znacznika zawiera pełny alarm: że operacji nie można cofnąć, dlaczego oraz
 każdą wypróbowaną ścieżkę.
 
@@ -120,7 +120,7 @@ powrocie etapu. Etap nigdy nie zatwierdza.
 
 1. Deklaracja i zachowanie. Etap deklaruje każdy cel przez
    `MutationTx::preserve`, w jednym wywołaniu lub w partiach. Dla każdego celu
-   dziennik wybiera tryb zachowania, korzystając z `Admission`; przypisuje
+   kosz wybiera tryb zachowania, korzystając z `Admission`; przypisuje
    numer operacji przy pierwszym wywołaniu, zapisuje wpis w stanie `prepared`
    i zachowuje poprzedni stan wszystkich zadeklarowanych celów przed
    powrotem. `preserve` nie jest dozwolone po pierwszej zmianie. W wywołaniu
@@ -131,10 +131,10 @@ powrocie etapu. Etap nigdy nie zatwierdza.
    zanim `preserve` zwróci wynik.
 2. Zastosowanie. Etap zmienia cele przez `MutationTx::apply`. Nowa zawartość
    jest zapisywana do pliku tymczasowego w katalogu celu, wypełnianego albo
-   przez dziennik (`Mutation::WriteBytes`), albo przez etap za pomocą uchwytu
+   przez kosz (`Mutation::WriteBytes`), albo przez etap za pomocą uchwytu
    zwróconego przez `MutationTx::stage` (`Mutation::CommitStaged`), i
    przełączana atomowo. Metadane poprzedniego pliku są przenoszone przez
-   dziennik. W transakcji z co najmniej 64 celami dziennik nie opróżnia
+   kosz. W transakcji z co najmniej 64 celami kosz nie opróżnia
    każdego nowego pliku i katalogu zaraz po zmianie; opróżnia je wszystkie
    jednym wywołaniem `FsWrite::sync_paths` przed jakimkolwiek innym rodzajem
    zmiany i przed zatwierdzeniem. Jest to bezpieczne, ponieważ poprzedni stan
@@ -148,13 +148,13 @@ powrocie etapu. Etap nigdy nie zatwierdza.
    podczas tworzenia lub wypełniania pliku pośredniego), a nowa zawartość nie
    powiększa pliku (`WriteBytes` i `CopyFrom` co najwyżej o rozmiarze pliku,
    `WriteAt` kończący się wewnątrz pliku, `SetLength` nie większy niż rozmiar),
-   dziennik zapisuje zawartość w samym pliku, po zachowaniu poprzedniej
+   kosz zapisuje zawartość w samym pliku, po zachowaniu poprzedniej
    zawartości: przez kopię we wpisie albo, gdy ta kopia zawodzi z braku
    miejsca, przez kaskadę ścieżek zachowania. Wpis zapisuje cel jako zapisany w
    miejscu, tak aby wycofanie i `undo` przywracały zawartość przez zapisanie jej
    z powrotem. Zmiana, która powiększa plik, `CommitStaged` i zmiana pliku, który
    nie istnieje, nie są zapisywane w miejscu: kończą się błędem
-   `E_NO_SPACE` i nic nie jest zmieniane. Brak miejsca dla samego dziennika nigdy
+   `E_NO_SPACE` i nic nie jest zmieniane. Brak miejsca dla samego kosza nigdy
    nie kończy operacji błędem: ani kopia poprzedniej zawartości, ani
    przeniesienie poprzedniego pliku lub zastąpionego celu do wpisu, ani
    zatwierdzenie.
@@ -182,7 +182,7 @@ powrocie etapu. Etap nigdy nie zatwierdza.
    objęte.
 4. Zewnętrzni zapisujący. Cele zapisywane przez bibliotekę (osadzony silnik
    bazy danych, zapisujący indeks repozytorium) lub przez uruchomiony program
-   są deklarowane z akcją `external_write`; dziennik zachowuje ich pełną
+   są deklarowane z akcją `external_write`; kosz zachowuje ich pełną
    poprzednią zawartość przez klon lub kopię. Po zakończeniu pracy
    zapisującego etap raportuje zmiany przez `MutationTx::observe_external`.
    Zadeklarowane cele zewnętrzne, które nie zostały zgłoszone, są usuwane z
@@ -193,7 +193,7 @@ powrocie etapu. Etap nigdy nie zatwierdza.
    usługi i zainstalowane pakiety są zapisywane przez
    `MutationTx::mark_irreversible`. Transakcja może składać się wyłącznie ze
    znaczników.
-6. Zapisy wyłączone. Zapisy, które z założenia są poza dziennikiem i nigdy nie
+6. Zapisy wyłączone. Zapisy, które z założenia są poza koszem i nigdy nie
    są cofane (obiekty adresowane zawartością dodawane do magazynu obiektów
    repozytorium), są zapisywane przez `MutationTx::record_exempt`.
 7. Zatwierdzenie lub wycofanie. `MutationTx::commit` czyni zmiany trwałymi, a
@@ -247,7 +247,7 @@ operacja, raportowana jako operacja zbiorcza i cofana w całości.
 wykonuje jeden przebieg protokołu: deklaruje i zachowuje każdy cel jednym
 wywołaniem `preserve`, a następnie stosuje mutacje po kolei. Polecenie nigdy
 więc nie wybiera trybu zachowania, kolejności protokołu ani strategii między
-woluminami; robi to dziennik.
+woluminami; robi to kosz.
 
 Zawartość strumieniowana i zapisy biblioteki zachowują jawną postać:
 zadeklaruj wszystkie cele przez `preserve`, a następnie `stage` i
@@ -255,7 +255,7 @@ zadeklaruj wszystkie cele przez `preserve`, a następnie `stage` i
 przez bibliotekę. Zastosowanie mutacji do niezadeklarowanego celu jest
 naruszeniem protokołu (sekcja 3).
 
-`AfterState.meta`, gdy jest obecne, zawiera metadane odczytane przez dziennik
+`AfterState.meta`, gdy jest obecne, zawiera metadane odczytane przez kosz
 po zmianie, aby wywołujący zapisujący stan plików (indeks repozytorium) nie
 powtarzali `stat`.
 
@@ -275,25 +275,25 @@ Manifest operacji z co najmniej 256 celami ma wersję formatu 2: rekordy celów
 są spakowane (`targets_z`: tablica JSON skompresowana Zstandard, Base64), a
 skrót obejmuje rozpakowany manifest. Elementy wpisu cofnięcia lub ponowienia
 są pakowane w ten sam sposób (`items_z`), dzięki czemu wpis cofnięcia wielu
-plików pozostaje proporcjonalny do ich liczby z małą stałą. Dziennik zapisany
+plików pozostaje proporcjonalny do ich liczby z małą stałą. Kosz zapisany
 przed tym formatem jest odczytywany bez zmian (wersja 1); czytnik wersji 1
 odrzuca wersję 2 i niczego nie zmienia.
 
 `JournalStore::recover` działa przed pierwszą transakcją procesu i przed
 pierwszą operacją po restarcie; wygasza także przeterminowane wpisy.
-Przebieg wygaszania odczytuje każdy wpis każdego woluminu dziennika, także
+Przebieg wygaszania odczytuje każdy wpis każdego woluminu kosza, także
 wpisy innych kont, więc host uruchamiany często może ustawić odstęp
 przeglądu (`JournalBuilder::review_interval`; program `nurt` ustawia 60
 sekund). W odstępie po przeglądzie `recover` pomija przebieg wygaszania, chyba
 że zmienił się rozruch, konto wykonało operację (zmieniła się długość jego
 indeksu operacji) albo zmieniły się ustawienia retencji. Zapis ostatniego
 przeglądu to plik `review-stamp.json` w katalogu stanu. Usługa miejsca,
-`sweep`, `journal.limits`, `journal.pin` i `journal.purge` nie korzystają z
+`sweep`, `trash.limits`, `trash.pin` i `trash.purge` nie korzystają z
 odstępu. Wpis może więc przeżyć swój limit wieku najwyżej o długość odstępu, a
 wpisy dodawane przez inne konta mogą w tym czasie przekraczać budżet rozmiaru.
 Przebieg wygaszania odczytuje manifest wpisu innego konta, ale nie jego plik
 stanu, ponieważ wygasza wyłącznie wpisy własnego konta. Systemy
-plików bez trwałych metadanych po opróżnieniu mają dziennik domyślnie
+plików bez trwałych metadanych po opróżnieniu mają kosz domyślnie
 wyłączony.
 
 ## 5. Tryby zachowania {#5-preserve-modes}
@@ -311,7 +311,7 @@ wyłączony.
 | `meta` | wyłącznie zmiana metadanych | przywraca zapisane metadane |
 | `ref` | referencje i indeks repozytorium, przechowywane jako pliki | przywraca zapisane pliki |
 | `value` | wartość dostawcy lub poddrzewo klucza | przywraca migawkę, łącznie z nieobecnością |
-| `append` | dopisanie, dziennik referencji; poprzednia długość i skrót prefiksu | obcina |
+| `append` | dopisanie, kosz referencji; poprzednia długość i skrót prefiksu | obcina |
 | `rename` | zmiana nazwy w obrębie woluminu | zmienia nazwę z powrotem |
 | `external` | skutek poza systemem plików; zawsze ze znacznikiem nieodwracalności | niemożliwe |
 
@@ -340,14 +340,14 @@ zawartość jest zachowywana przez klon lub kopię, a raport pokazuje
 
 ## 7. Dopuszczenie i priorytet miejsca {#7-admission-and-space-priority}
 
-Przed zachowaniem celu dziennik pyta `Admission`. Dopuszczenie zachowuje
+Przed zachowaniem celu kosz pyta `Admission`. Dopuszczenie zachowuje
 poprzednią zawartość tylko wtedy, gdy zachodzi wszystko naraz: wolumin
 kwalifikuje się (`Admission::eligibility`), usługa miejsca działa, wolne
 miejsce po zapisie pozostaje co najmniej na poziomie rezerwy plus marginesu, a
 budżet rozmiaru jest zachowany. W przeciwnym razie zwalnia najstarsze wpisy w
 ramach synchronicznego budżetu czasu; gdy to nie wystarcza, zwraca `skip` z
-przyczyną raportowaną użytkownikowi (`journal_inactive`, `no_space_for_copy`,
-`too_large_for_journal`, `network_volume`, `removable_volume`). Dopuszczenie
+przyczyną raportowaną użytkownikowi (`trash_inactive`, `no_space_for_copy`,
+`too_large_for_trash`, `network_volume`, `removable_volume`). Dopuszczenie
 nigdy nie kończy się niepowodzeniem.
 
 | Stan woluminu | Warunek | Zachowanie |
@@ -357,7 +357,7 @@ nigdy nie kończy się niepowodzeniem.
 | `hard` | poniżej rezerwy | dane nie są akceptowane; natychmiastowe odzyskiwanie miejsca |
 | `emergency` | poniżej połowy rezerwy | jak `hard`, odzyskiwanie miejsca na wszystkich rdzeniach, wywołujący nie czekają |
 
-Dziennik jest domyślnie nieaktywny na woluminach sieciowych, wymiennych i
+Kosz jest domyślnie nieaktywny na woluminach sieciowych, wymiennych i
 opartych na pamięci oraz na woluminach bez trwałych metadanych; jest aktywny
 na woluminach overlay, gdzie wpisy warstw niższych są zachowywane przez
 kopię.
@@ -373,9 +373,9 @@ Operacja, której cel leży na pominiętym woluminie, kończy się błędem `E_T
 zamontować wolumin lub sprawdzić zasób. Wolumin pozostaje w `volumes.json`; jest
 odpytywany ponownie przy następnym uruchomieniu i po minucie. Na uruchomienie
 samego modułu czeka się co najwyżej czterokrotność tego limitu; uruchomienie, które
-trwa dłużej, jest zgłaszane jako problem dziennika, a dopuszczenie uznaje usługę
+trwa dłużej, jest zgłaszane jako problem kosza, a dopuszczenie uznaje usługę
 za wyłączoną do jego zakończenia. Odzyskiwanie i każdy inny odczyt katalogów
-dziennika konta pomijają pominięty wolumin, więc nie czekają na niego. Program,
+kosza konta pomijają pominięty wolumin, więc nie czekają na niego. Program,
 który zmienia zapisaną w nim ścieżkę leżącą na pominiętym woluminie, kończy się
 niepowodzeniem przed uruchomieniem z problemem `volume_unavailable`; ścieżka na
 dostępnym woluminie nigdy nie jest odrzucana z powodu innego woluminu. Pominięte
@@ -396,12 +396,12 @@ woluminy są wymieniane raz na strumieniu błędów pierwszego wywołania proces
 Kontrola konfliktów porównuje bieżący skrót każdego elementu ze skrótem
 zapisanym po operacji (dla zachowanych danych: skrótem sprzed) dla całego
 wyboru przed pierwszym zapisem. Przy `on_conflict: report` (domyślnie)
-różnice kończą się błędem `E_JOURNAL_CONFLICT` i nic się nie zmienia; `force`
+różnice kończą się błędem `E_LOG_CONFLICT` i nic się nie zmienia; `force`
 mimo to cofa i zachowuje bieżącą zawartość we wpisie cofnięcia, a w pliku
 tekstowym zmienionym po operacji cofa tylko zmiany operacji (trójstronne
 scalenie zawartości przed, po i teraz; późniejsza zmiana tych samych wierszy,
 zawartość binarna albo niezachowana zawartość po operacji kończy się błędem
-`E_JOURNAL_CONFLICT`); `restore` przywraca cały plik i usuwa późniejsze zmiany;
+`E_LOG_CONFLICT`); `restore` przywraca cały plik i usuwa późniejsze zmiany;
 `include_later` cofa także późniejsze wpisy dotykające tych samych elementów;
 `partial` cofa pozostałe elementy wpisu częściowego; `abort` niczego nie
 zmienia. Cofnięcie jest samo wpisem z własnym numerem; zachowuje bieżący stan
@@ -412,10 +412,10 @@ konfliktów.
 ### 8.1 Wpisy z podwyższonymi uprawnieniami {#81-elevated-entries}
 
 Operacja wykonywana z `privilege: elevated` jest uruchamiana przez osobny
-proces z tożsamością administratora. Jej wpisy znajdują się w dzienniku konta,
+proces z tożsamością administratora. Jej wpisy znajdują się w koszu konta,
 które o nią poprosiło, jak każdy inny wpis, a konto ma dostęp do ich kopii.
-Istnieje jeden dziennik i jeden licznik: wpis z podwyższonymi uprawnieniami
-otrzymuje następny numer konta, a `history`, `journal.status`, `undo`, `redo` i
+Istnieje jeden kosz i jeden licznik: wpis z podwyższonymi uprawnieniami
+otrzymuje następny numer konta, a `history`, `log.status`, `undo`, `redo` i
 `pin` traktują go jak każdy inny wpis. Wpis wskazuje backend w swoim `action`
 (`elevated:<backend>`), a raport operacji podaje `elevated: true` oraz
 `backend`.
@@ -425,11 +425,11 @@ właścicielem, grupą, trybem, listą kontroli dostępu, atrybutami rozszerzony
 kontekstem bezpieczeństwa każdego celu (sekcje 3–7), z uprawnieniami konta, a
 nie administratora: w systemie Linux może przełączyć użytkownika i grupę
 systemu plików wątku wywołującego (`fsuid`, `fsgid`) na użytkownika i grupę
-konta dla każdego wywołania dotyczącego katalogu stanu lub katalogu dziennika
+konta dla każdego wywołania dotyczącego katalogu stanu lub katalogu kosza
 konta, więc jądro sprawdza każdy składnik ścieżki, łącznie z dowiązaniem, z
 uprawnieniami konta, a każdy plik i katalog jest tworzony jako należący do
 konta. W systemie macOS i innych systemach Unix, które nie mają `fsuid`, proces
-otwiera katalog dziennika bez podążania za dowiązaniami (musi to być katalog
+otwiera katalog kosza bez podążania za dowiązaniami (musi to być katalog
 należący do konta), tworzy każdy plik przez `openat(O_CREAT | O_EXCL |
 O_NOFOLLOW)` i każdy katalog przez `mkdirat` względem tego deskryptora oraz
 przekazuje każdy nowy wpis kontu przez `fchown` (`fchownat` z
@@ -438,20 +438,20 @@ zapisane; w systemie Windows backend `self` działa jako to samo konto i nie
 potrzebuje żadnego z tych mechanizmów. W każdym przypadku proces nigdy nie
 podąża za dowiązaniem z większymi uprawnieniami, niż ma konto, i nigdy nie
 pozostawia pliku należącego do administratora poniżej katalogu stanu. Kopia
-celu do dziennika jest odczytywana z uprawnieniami administratora i zapisywana
+celu do kosza jest odczytywana z uprawnieniami administratora i zapisywana
 z uprawnieniami konta, blok po bloku; twarde dowiązanie, klon ani zmiana nazwy
-celu do dziennika nie są używane (dziennik kopiuje zamiast tego). Konto
+celu do kosza nie są używane (kosz kopiuje zamiast tego). Konto
 przesyła użytkownika, grupę i katalog stanu w żądaniu (`nurt-elevated/1`);
 proces z podwyższonymi uprawnieniami odrzuca katalog stanu, który nie jest
 istniejącym katalogiem należącym do tego użytkownika, oraz użytkownika
 różniącego się od zapisanego przez backend (`SUDO_UID`). Żądanie operacji z
-`as_user` nie niesie właściciela: wpis znajduje się w dzienniku tego konta.
+`as_user` nie niesie właściciela: wpis znajduje się w koszu tego konta.
 
 `undo` i `redo` wpisu zapisanego przez operację z podwyższonymi uprawnieniami
 przywracają cele z uprawnieniami administratora, przez ten sam backend z tą
 samą regułą dostępu, i raportują `elevation_reason: elevated_entry`; bez
 backendu kończą się błędem `E_PRIVILEGE` z `next_steps`. `undo` i `redo` bez
-numeru najpierw znajdują wpis, który by przywróciły, tak jak robi to dziennik
+numeru najpierw znajdują wpis, który by przywróciły, tak jak robi to kosz
 (najnowszy dostępny wpis, który nie jest cofnięciem, albo najnowsze dostępne
 cofnięcie sesji); gdy ten wpis zapisała operacja z podwyższonymi uprawnieniami,
 kończą się błędem `E_PRIVILEGE` i następnym krokiem `undo N privilege:
@@ -479,18 +479,18 @@ Operacje poza systemem plików są cofane przez operacje odwrotne:
 | `firewall.allow`, `firewall.deny` | cel `firewall:<rule>`, `absent` na `present` | `firewall.remove` reguły, w backendzie i tabeli, które zostały użyte |
 | `firewall.remove` | cel `firewall:<rule>`, `present` na `absent`, jedna zmiana na usuniętą regułę | `firewall.allow` lub `firewall.deny` każdej usuniętej reguły |
 | `network.route_add`, `network.route_remove` | cel `route:<destination>` z `via=<gateway> dev=<interface> metric=<n>` | polecenie przeciwne z zapisaną trasą |
-| `network.dns_set` | cel `dns:<interface>` z `servers=<list>;search=<list>` | `network.dns_set` z poprzednimi serwerami i domenami; `/etc/resolv.conf` jest celem plikowym przywracanym przez dziennik |
+| `network.dns_set` | cel `dns:<interface>` z `servers=<list>;search=<list>` | `network.dns_set` z poprzednimi serwerami i domenami; `/etc/resolv.conf` jest celem plikowym przywracanym przez kosz |
 | `clock.timezone_set`, `clock.ntp` | cele `clock:timezone` i `clock:ntp` | to samo polecenie z poprzednią wartością |
 | `clock.set` | cel `clock:time` | nieodwracalne; raport zachowuje znacznik `external_effect`, a jego `detail` podaje przyczynę |
 | `windows.cim` z `invoke` | cel `cim:<class>.<method>` z przestrzenią nazw i warunkiem | udokumentowana metoda przeciwna na tych samych instancjach; w przeciwnym razie nieodwracalne |
 | `accounts.create` | wcześniej nieobecne | `accounts.remove` z `keep_home: true` |
 | `accounts.modify` | powłoka, katalog domowy, grupy, komentarz i stan blokady przed i po | `accounts.modify` z zapisanymi wartościami pól, które się zmieniły |
-| `accounts.remove` | cały stan konta; katalog domowy przechodzi przez dziennik | `accounts.create` z zapisanym identyfikatorem, powłoką, katalogiem domowym, grupami i komentarzem oraz `accounts.modify` dla konta zablokowanego; dziennik przywraca katalog domowy |
+| `accounts.remove` | cały stan konta; katalog domowy przechodzi przez kosz | `accounts.create` z zapisanym identyfikatorem, powłoką, katalogiem domowym, grupami i komentarzem oraz `accounts.modify` dla konta zablokowanego; kosz przywraca katalog domowy |
 | `accounts.password` | brak | nieodwracalne |
 | `groups.create`, `groups.remove` | wcześniej nieobecne; identyfikator i członkowie | parami; usunięta grupa wraca przez `groups.add_member` jej członków |
 | `groups.add_member`, `groups.remove_member` | członkowie przed i po | polecenie przeciwne |
-| `mount`, `unmount` | wcześniej nieobecne; urządzenie, typ i opcje | parami; edycja `/etc/fstab` jest plikiem dziennika |
-| `sysctl.set` | poprzednia wartość | `sysctl.set` z tą wartością; plik z `persistent: true` jest plikiem dziennika |
+| `mount`, `unmount` | wcześniej nieobecne; urządzenie, typ i opcje | parami; edycja `/etc/fstab` jest plikiem kosza |
+| `sysctl.set` | poprzednia wartość | `sysctl.set` z tą wartością; plik z `persistent: true` jest plikiem kosza |
 | `modules.load`, `modules.unload` | załadowany lub nie | polecenie przeciwne |
 | `power.restart`, `power.shutdown` | harmonogram | `power.cancel` dla zaplanowanej akcji; nieodwracalne, gdy akcja wykonuje się od razu |
 | `power.cancel`, `disks.partition`, `disks.format` | brak | nieodwracalne; podgląd zmiany dysku wymienia dane, które zostaną utracone |
@@ -501,7 +501,7 @@ nie są zachowywane; wpis jest nieodwracalny, a raport to podaje.
 ## 9. Błędy {#9-errors}
 
 Wszystkie metody `MutationTx` i `JournalStore` zwracają błąd języka. Szczegóły
-błędów dziennika niosą typy modułu dziennika:
+błędów kosza niosą typy modułu kosza:
 
 | Kod | Kiedy | Szczegóły |
 |---|---|---|
@@ -511,14 +511,14 @@ błędów dziennika niosą typy modułu dziennika:
 | `E_ROLLED_BACK` | wywołanie na transakcji, która została wycofana; nieudane sprawdzenie po zmianie | `reason` |
 | `E_ROLLBACK_FAILED` | wycofanie lub cofnięcie nie mogło przywrócić każdego elementu | `failed`: lista `TargetPath` |
 | `E_STAGE_FAILED` | niewłaściwe użycie protokołu w kompilacjach produkcyjnych | `problem` |
-| `E_JOURNAL_NOOP` | brak takiego wpisu, nic do cofnięcia ani ponowienia | `op`, `state` |
-| `E_JOURNAL_EXPIRED` | wpis wyboru wygasł; nic się nie zmieniło | `expired`: lista `OpId` |
-| `E_JOURNAL_CONFLICT` | kontrola cofnięcia wykryła różnice; nic się nie zmieniło | `conflicts`: lista `Conflict` |
-| `E_JOURNAL_PARTIAL` | wpis częściowy, a wywołanie zażądało całego wpisu | `op`, `available`, `unavailable` |
-| `E_JOURNAL_CORRUPT` | wpis nie przeszedł kontroli integralności | `op` |
+| `E_LOG_NOOP` | brak takiego wpisu, nic do cofnięcia ani ponowienia | `op`, `state` |
+| `E_TRASH_EXPIRED` | wpis wyboru wygasł; nic się nie zmieniło | `expired`: lista `OpId` |
+| `E_LOG_CONFLICT` | kontrola cofnięcia wykryła różnice; nic się nie zmieniło | `conflicts`: lista `Conflict` |
+| `E_LOG_PARTIAL` | wpis częściowy, a wywołanie zażądało całego wpisu | `op`, `available`, `unavailable` |
+| `E_TRASH_CORRUPT` | wpis nie przeszedł kontroli integralności | `op` |
 
-Brak miejsca dla dziennika, nieaktywny dziennik i błędy wejścia/wyjścia
-dziennika nigdy nie są błędami operacji użytkownika.
+Brak miejsca dla kosza, nieaktywny kosz i błędy wejścia/wyjścia
+kosza nigdy nie są błędami operacji użytkownika.
 
 ## 10. Retencja {#10-retention}
 
@@ -535,13 +535,13 @@ więc uśpienie i wyłączenie zasilania się liczą, a cofnięty zegar ścienny
 otwartej sesji; domyślnie 4 godziny, `0s`
 kończy sesję natychmiast). Wpisy bez sesji nie należą do żadnej sesji. Budżet
 rozmiaru, budżet dla wszystkich woluminów i potrzeba wolnego miejsca dotyczą
-każdego wpisu, więc reguła, że wolne miejsce dla użytkownika ma priorytet, a dziennik
+każdego wpisu, więc reguła, że wolne miejsce dla użytkownika ma priorytet, a kosz
 nigdy nie odrzuca operacji, pozostaje bez zmian: zawartość zwolniona dla miejsca
 sprawia, że wpis staje się `partial`, a alarm jest ten sam.
 
 ### 10.1 Sesje: znaczniki, zmiany i podgląd cofnięcia {#101-sessions-marks-changes-and-the-preview-of-an-undo}
 
-Znacznik (`session.mark`) nazywa punkt dziennika sesji: zapisuje numer
+Znacznik (`session.mark`) nazywa punkt logu sesji: zapisuje numer
 najnowszego wpisu konta w chwili ustawienia. Znaczniki nie mają numeru i nie są
 wpisami; są przechowywane dla sesji w katalogu stanu (`session-marks/<hash>.json`,
 wersja 1, usuwane po `session.ttl` bez zmiany) i odczytywane przez
@@ -569,7 +569,7 @@ różnice kontroli cofnięcia jako listę zamiast błędu, pominięte wpisy inny
 oraz wygasłe wpisy zakresu. Nie zużywa numeru.
 
 Stan retencji (liczba wpisów, przechowywane bajty, najstarszy wpis, obowiązujące
-limity i ich źródła) jest raportowany wyłącznie przez `journal.status`
+limity i ich źródła) jest raportowany wyłącznie przez `log.status`
 (`JournalStore::status`). `OpHandle`, `OperationRecord`, `UndoOutcome` i każdy
 inny wynik nie niosą czasu wygaśnięcia ani wielkości, z której można go
 wyprowadzić.
@@ -578,7 +578,7 @@ wyprowadzić.
 
 `Fs` jest interfejsem tylko do odczytu, przekazywanym każdemu poleceniu.
 `FsWrite` wykonuje mutacje; każda metoda wymaga `TxScope`, który tworzą
-wyłącznie implementacje dziennika i miejsca, więc polecenia zmieniają dane
+wyłącznie implementacje kosza i miejsca, więc polecenia zmieniają dane
 tylko przez `MutationTx`. `Provider` i `ProviderWrite` obsługują zasoby
 podobne do ścieżek, takie jak `registry:` i `env:`; dostawcy z możliwością
 zapisu obsługują migawki i dokładne przywracanie.
@@ -608,23 +608,23 @@ na kod języka:
 Implementacje testowe muszą zachowywać się dokładnie tak, jak opisano poniżej,
 aby testy napisane względem nich obowiązywały dla implementacji rzeczywistych.
 
-### 12.1 Dziennik przepustowy (`NoopJournal`) {#121-pass-through-journal-noopjournal}
+### 12.1 Kosz przepustowy (`NoopJournal`) {#121-pass-through-journal-noopjournal}
 
 1. `begin` zwraca transakcję, która stosuje mutacje bezpośrednio do
    bazowego `FsWrite` z zakresem o przeznaczeniu `operation`.
-2. `preserve` waliduje deklaracje tak jak dziennik rzeczywisty (istnienie dla
+2. `preserve` waliduje deklaracje tak jak kosz rzeczywisty (istnienie dla
    `create`, `modify`, `delete`; oczekiwany stan) i zwraca dla każdego celu tryb
-   `none` z przyczyną `journal_inactive`.
+   `none` z przyczyną `trash_inactive`.
 3. Numery operacji są przypisywane od 1 w górę dla każdej instancji, przy
    pierwszym `preserve` lub, dla transakcji wyłącznie ze znacznikami, przy
    zatwierdzeniu.
 4. `apply` sprawdza oczekiwany stan bezpośrednio przed zmianą i kończy się
    błędem `E_STALE` przy niezgodności; po każdym niepowodzeniu każde dalsze
    wywołanie kończy się błędem `E_ROLLED_BACK`.
-5. `commit` zwraca uchwyt ze wszystkimi celami oznaczonymi `journal_inactive`;
+5. `commit` zwraca uchwyt ze wszystkimi celami oznaczonymi `trash_inactive`;
    `rollback` niczego nie przywraca i wymienia każdy zmieniony cel w `failed`.
 6. `history` zwraca pustą listę; `details`, `undo`, `redo` i
-   `rollback_committed` kończą się błędem `E_JOURNAL_NOOP`; `pin` raportuje
+   `rollback_committed` kończą się błędem `E_LOG_NOOP`; `pin` raportuje
    każdy wpis jako niedostępny; `purge`, `status` i `space` zwracają puste
    wyniki; `limits` zwraca `applied: false`; `recover` i `sweep` zwracają
    puste raporty.
@@ -666,7 +666,7 @@ Testowe dopuszczenie zwraca `eligible`, `keep`, stan `normal` i `alive`, chyba
 
 `tables/journal-coverage.toml` (format `nurt-coverage/1`) jest źródłem
 tabeli pokrycia. Ma jeden wiersz na polecenie, albo na polecenie i akcję,
-kategorii zmiany i uruchamiania oraz poleceń dziennika ze skutkiem.
+kategorii zmiany i uruchamiania oraz poleceń kosza ze skutkiem.
 
 | Pole | Znaczenie |
 |---|---|
@@ -687,14 +687,14 @@ jeden tryb zachowujący dane oraz wyjątek; wiersze `none` wymieniają `none` lu
 wyjątek; wiersze `no_effect` nie wymieniają żadnych trybów.
 
 Przyczyny wymienione w `generic_irreversible` mogą pogorszyć dowolny wiersz
-(nieaktywny dziennik, wolumin sieciowy lub wymienny, brak miejsca na kopię,
-limity rozmiaru, awaria dziennika podczas zapisu). Zestaw testów sprawdza, że
+(nieaktywny kosz, wolumin sieciowy lub wymienny, brak miejsca na kopię,
+limity rozmiaru, awaria kosza podczas zapisu). Zestaw testów sprawdza, że
 tabela jest poprawnie zbudowana, że każde polecenie katalogu i każda akcja
 katalogu ze skutkiem ma wiersz, że każdy wiersz nazywa polecenie katalogu oraz
 że nieodwracalne wpisy katalogu nie są oznaczone `full`, a odwracalne nie są
 oznaczone `none`.
 
-Test pokrycia implementacji dziennika wykonuje każdy wiersz: wykonuje
+Test pokrycia implementacji kosza wykonuje każdy wiersz: wykonuje
 operację, porównuje pełny stan drzewa (skróty i metadane) przed operacją i po
 cofnięciu, sprawdza tryb zachowania względem tabeli, sprawdza przyczyny
 nieodwracalności wierszy `partial` i `none` oraz wykrywa mutacje poza

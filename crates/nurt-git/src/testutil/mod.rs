@@ -24,7 +24,7 @@
     clippy::expect_used,
     clippy::unwrap_used,
     clippy::panic,
-    reason = "fixtures and the test journal fail the test that uses them instead of returning errors"
+    reason = "fixtures and the test trash fail the test that uses them instead of returning errors"
 )]
 
 use std::collections::BTreeMap;

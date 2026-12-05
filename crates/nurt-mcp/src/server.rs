@@ -505,14 +505,14 @@ mod tests {
         let result = as_json(
             run_result(Ok(Err(CallError::new(
                 AbiStatus::Io,
-                "journal is not writable",
+                "trash is not writable",
             ))))
             .unwrap(),
         );
         assert_eq!(result["isError"], true);
         assert_eq!(
             result["content"][0]["text"],
-            "call failed: NURT_E_IO: journal is not writable"
+            "call failed: NURT_E_IO: trash is not writable"
         );
         assert!(result["structuredContent"].is_null());
     }

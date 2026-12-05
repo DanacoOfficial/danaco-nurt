@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::status
-// Responsibility:   Stage of the `journal.status` command: one `journal_state` record per journal volume with the effective limits and their sources.
+// Responsibility:   Stage of the `log.status` command: one `log_state` record per journal volume with the effective limits and their sources.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `journal.status` command: one `journal_state` record per
+//! Stage of the `log.status` command: one `log_state` record per
 //! journal volume with the effective limits and their sources.
 
 use nurt_contracts::config::{AgeLimit, ConfigLevel, JournalFloor, SizeLimit, StepLimit};
@@ -27,9 +27,9 @@ use nurt_contracts::value::{self, Instant, Path, Record, Size, Value};
 
 use super::Params;
 
-const NAME: &str = "journal.status";
+const NAME: &str = "log.status";
 
-/// Arguments of `journal.status`.
+/// Arguments of `log.status`.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct StatusArgs {
     /// Path on the volume; `None` selects every journal volume.
@@ -38,7 +38,7 @@ pub(super) struct StatusArgs {
     scope: JournalScope,
 }
 
-/// Reads the arguments of `journal.status`.
+/// Reads the arguments of `log.status`.
 pub(super) fn parse(args: &BoundArgs) -> Result<StatusArgs> {
     let params = Params::new(args);
     let scope = match params.value("scope")? {
@@ -55,7 +55,7 @@ pub(super) fn parse(args: &BoundArgs) -> Result<StatusArgs> {
 
 /// The request of a status for the call. The scope `all_accounts` counts the
 /// entries that other accounts made on the shared volume, so it needs the
-/// privilege `elevated`, as the same scope of `journal.purge` does.
+/// privilege `elevated`, as the same scope of `trash.purge` does.
 fn request(parsed: &StatusArgs, ctx: &ExecCtx) -> Result<StatusRequest> {
     if parsed.scope == JournalScope::AllAccounts && !super::is_elevated(ctx) {
         return Err(Error::new(
@@ -74,7 +74,7 @@ fn request(parsed: &StatusArgs, ctx: &ExecCtx) -> Result<StatusRequest> {
     })
 }
 
-/// `journal_state` records of the journal volumes, or of the volume that
+/// `log_state` records of the journal volumes, or of the volume that
 /// contains `volume`, over the entries of the account of the call.
 pub(super) fn state_records(
     store: &dyn JournalStore,
@@ -83,7 +83,7 @@ pub(super) fn state_records(
     state_records_for(store, &StatusRequest::account(volume.cloned()))
 }
 
-/// `journal_state` records of the volumes that `request` selects.
+/// `log_state` records of the volumes that `request` selects.
 pub(super) fn state_records_for(
     store: &dyn JournalStore,
     request: &StatusRequest,
@@ -100,6 +100,14 @@ fn state_record(state: &JournalState) -> StateRecord {
         active: state.inactive.is_none(),
         entries: state.entries_available,
         bytes: Size::from_bytes(state.bytes_held),
+        bytes_physical: Some(Size::from_bytes(state.bytes_physical)),
+        bytes_expiring: Some(Size::from_bytes(state.bytes_expiring)),
+        bytes_reclaimable: Some(Size::from_bytes(state.bytes_reclaimable)),
+        entries_in_active_sessions: Some(state.entries_in_active_sessions),
+        session_idle: i64::try_from(state.session_idle_secs)
+            .ok()
+            .and_then(|secs| secs.checked_mul(1000))
+            .map(value::Duration::from_millis),
         limits: journal_limits(
             &state.limits,
             state.floor.as_ref().map(|floor| &floor.value),
@@ -191,7 +199,7 @@ fn size_value(limit: SizeLimit) -> Value {
     }
 }
 
-/// The `journal.status` command.
+/// The `log.status` command.
 pub(super) struct Status;
 
 impl StageImpl for Status {

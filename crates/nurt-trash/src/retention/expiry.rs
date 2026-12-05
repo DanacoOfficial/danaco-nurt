@@ -223,6 +223,22 @@ pub(crate) fn plan(input: &ExpiryInput<'_>) -> Vec<ExpiredEntry> {
     plan
 }
 
+/// Entries of the account that the step and age limits cannot expire yet:
+/// they can be removed, and the session that made them has not ended.
+pub(crate) fn in_active_sessions(input: &ExpiryInput<'_>) -> BTreeSet<OpId> {
+    let groups = groups(input.entries);
+    let own: Groups<'_> = groups
+        .iter()
+        .filter(|(_, parts)| is_own(parts, input.account))
+        .map(|(op, parts)| (*op, parts.clone()))
+        .collect();
+    let active = active_sessions(&own, input);
+    own.iter()
+        .filter(|(_, parts)| removable(parts) && in_active_session(parts, &active))
+        .map(|(op, _)| *op)
+        .collect()
+}
+
 /// Sessions that have not ended: the newest entry of the session is younger
 /// than `journal.session_idle`. The entries of such a session stay undoable
 /// whatever their number and age; the limits apply to them after the session
@@ -425,8 +441,26 @@ impl Snapshot {
 
     /// Expiry plan under `limits`.
     pub(crate) fn plan(&self, limits: &BTreeMap<AbsPath, EffectiveRetention>) -> Vec<ExpiredEntry> {
+        plan(&self.input(limits))
+    }
+
+    /// Entries of the account that the step and age limits do not expire
+    /// yet, because the session that made them has not ended.
+    pub(crate) fn in_active_sessions(
+        &self,
+        limits: &BTreeMap<AbsPath, EffectiveRetention>,
+    ) -> BTreeSet<OpId> {
+        in_active_sessions(&self.input(limits))
+    }
+
+    /// Seconds without an operation after which a session has ended.
+    pub(crate) fn session_idle_secs(&self) -> u64 {
+        self.resolved.config.journal.session_idle.as_std().as_secs()
+    }
+
+    fn input<'a>(&'a self, limits: &'a BTreeMap<AbsPath, EffectiveRetention>) -> ExpiryInput<'a> {
         let journal = &self.resolved.config.journal;
-        plan(&ExpiryInput {
+        ExpiryInput {
             entries: &self.entries,
             steps: &self.steps,
             limits,
@@ -438,7 +472,7 @@ impl Snapshot {
             ages: AgeEvaluator::new(&self.age, &self.now),
             session_idle: journal.session_idle.as_std(),
             account: self.account.as_deref(),
-        })
+        }
     }
 
     /// Expires the planned entries and records the clock observation.
@@ -515,7 +549,7 @@ pub(crate) fn select_volumes<'a>(
         .ok_or_else(|| {
             Error::new(
                 ErrorCode::NotFound,
-                format!("no journal volume contains {path}; omit volume to select all volumes"),
+                format!("no trash volume contains {path}; omit volume to select all volumes"),
             )
         })
 }
@@ -795,7 +829,7 @@ pub(crate) fn purge_store(
     let selected = select_volumes(&snapshot.volumes, request.volume.as_ref())?;
     discard_orphan_locks(store, selected, usize::MAX);
     store.audit(&serde_json::json!({
-        "event": "journal.purge",
+        "event": "trash.purge",
         "time": snapshot.now.wall,
         "released": released,
         "bytes": bytes,
@@ -813,7 +847,7 @@ pub(crate) fn purge_store(
 ///
 /// # Errors
 ///
-/// Returns `E_JOURNAL_NOOP` when the entry is neither being reclaimed nor
+/// Returns `E_LOG_NOOP` when the entry is neither being reclaimed nor
 /// expired, and `E_IO` when it cannot be completed.
 pub(crate) fn complete_reap_store(store: &dyn RetentionStore, op: OpId) -> Result<ExpiredEntry> {
     let volumes = store.volumes()?;
@@ -894,14 +928,14 @@ pub(crate) fn sweep_if_due(ctx: &JournalCtx) -> Result<SweepReport> {
 ///
 /// # Errors
 ///
-/// Returns `E_JOURNAL_NOOP` when the entry is neither being reclaimed nor
+/// Returns `E_LOG_NOOP` when the entry is neither being reclaimed nor
 /// expired, `E_IN_USE` when another process holds the entry lock and `E_IO`
 /// when the reclaim cannot be completed.
 pub(crate) fn complete_reap(ctx: &JournalCtx, op: OpId) -> Result<ExpiredEntry> {
     complete_reap_store(&CtxStore(ctx), op)
 }
 
-/// Releases entries of the journal store immediately (`journal.purge`).
+/// Releases entries of the journal store immediately (`trash.purge`).
 ///
 /// # Errors
 ///
@@ -912,7 +946,7 @@ pub(crate) fn purge(ctx: &JournalCtx, request: &PurgeRequest) -> Result<PurgeOut
     purge_store(&CtxStore(ctx), request)
 }
 
-/// The entries `journal.purge` would release, without releasing them.
+/// The entries `trash.purge` would release, without releasing them.
 ///
 /// # Errors
 ///
@@ -932,7 +966,7 @@ pub(crate) enum BudgetAdmission {
     },
     /// The operation exceeds the budget or the single-operation limit and
     /// `oversize = skip`: it runs without preservation, marked
-    /// `too_large_for_journal`, and no entry expires.
+    /// `too_large_for_trash`, and no entry expires.
     TooLarge {
         /// Logical size of the operation.
         size: u64,
@@ -1008,7 +1042,7 @@ pub(crate) fn budget_admission_for(
     BudgetAdmission::Fits { victims }
 }
 
-/// Note `journal_oversize` shown by a preview when the operation exceeds
+/// Note `trash_oversize` shown by a preview when the operation exceeds
 /// the size budget or the single-operation limit; the smaller exceeded
 /// limit is reported.
 pub(crate) fn oversize_note(op_size: u64, limits: &EffectiveRetention) -> Option<JournalNotable> {
@@ -1021,7 +1055,7 @@ pub(crate) fn oversize_note(op_size: u64, limits: &EffectiveRetention) -> Option
         .flatten()
         .filter(|limit| op_size > *limit)
         .min()
-        .map(|limit| JournalNotable::JournalOversize {
+        .map(|limit| JournalNotable::TrashOversize {
             size: op_size,
             limit,
         })
@@ -1580,7 +1614,7 @@ mod tests {
         assert_eq!(tombstone.reason, ExpiryReason::Purge);
         let audit = store.audit_records();
         assert_eq!(audit.len(), 1);
-        assert_eq!(audit[0]["event"], "journal.purge");
+        assert_eq!(audit[0]["event"], "trash.purge");
         assert_eq!(audit[0]["released"], json!([1, 3, 4]));
     }
 
@@ -1864,7 +1898,7 @@ mod tests {
         let limits = effective(json!({ "max_size": "4gib", "max_op_size": "2gib" }));
         assert_eq!(
             oversize_note(3 * GIB, &limits),
-            Some(JournalNotable::JournalOversize {
+            Some(JournalNotable::TrashOversize {
                 size: 3 * GIB,
                 limit: 2 * GIB
             })
@@ -2116,7 +2150,7 @@ mod tests {
         assert_eq!(oversize_note(GIB, &limits), None);
         assert_eq!(
             oversize_note(GIB + 1, &limits),
-            Some(JournalNotable::JournalOversize {
+            Some(JournalNotable::TrashOversize {
                 size: GIB + 1,
                 limit: GIB
             })

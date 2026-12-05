@@ -39,7 +39,7 @@ use crate::iface::RunRequest;
 /// unavailable as on a volume whose space service is not running.
 const NO_STORE: InactiveReason = InactiveReason::ServiceDown;
 
-/// Bound program recorded in the journal entry of a run: the program given
+/// Bound program recorded in the log entry of a run: the program given
 /// by the executor in the context extensions, or a program of the single
 /// command `command_name` with the command line of the run.
 pub(crate) fn bound_program(
@@ -237,7 +237,7 @@ fn after_state(change: &ExternalChange) -> AfterState {
 fn direct_writes() -> Error {
     Error::new(
         ErrorCode::StageFailed,
-        "a run records the changes of its program only; direct writes need a journal store",
+        "a run records the changes of its program only; direct writes need an operation store",
     )
 }
 

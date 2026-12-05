@@ -249,7 +249,7 @@ fn untrusted_project_file_keeps_journal_defaults() {
     assert!(
         notes
             .iter()
-            .all(|(kind, _)| *kind == ConfigNoteKind::JournalConfigIgnored)
+            .all(|(kind, _)| *kind == ConfigNoteKind::TrashConfigIgnored)
     );
     assert!(notes.iter().any(|(_, key)| key == "journal.max_ops"));
 }

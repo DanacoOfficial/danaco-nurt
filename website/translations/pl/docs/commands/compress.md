@@ -89,7 +89,7 @@ OK compress · 4 files · created 2 · deleted 2 · undo 42
   /srv/app/b.csv  delete  63.8kib → 0  0a1b2c3d
 ```
 
-Skompresowanie starych dzienników katalogu za pomocą xz.
+Skompresowanie starych koszy katalogu za pomocą xz.
 
 ```nurt example
 find "/srv/app/logs" glob: "*.log" type: file |> compress algorithm: xz

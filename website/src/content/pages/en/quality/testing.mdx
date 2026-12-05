@@ -22,7 +22,7 @@ keywords: [tests, nextest, ci, root, aarch64, windows, scenarios, packaging]
   <Fact id="scenarios" />
 </Stats>
 
-The tests are unit tests inside the crates, integration tests in `crates/*/tests`, and the shared suites in `tests/`: journal, correction, binding and syntax goldens, data and query corpora, and static checks of the repository. The journal suites in `tests/d2` cover crash points and fault injection, a coverage table against the command catalog, retention limits, random sequences against a reference model, latency and operation counts, and prepared volumes.
+The tests are unit tests inside the crates, integration tests in `crates/*/tests`, and the shared suites in `tests/`: trash, correction, binding and syntax goldens, data and query corpora, and static checks of the repository. The trash suites in `tests/d2` cover crash points and fault injection, a coverage table against the command catalog, retention limits, random sequences against a reference model, latency and operation counts, and prepared volumes.
 
 The commands of a contributor are in `CONTRIBUTING.md`:
 
@@ -61,7 +61,7 @@ Some tests need privileges or prepared volumes. They are marked `#[ignore]` with
 | `NURT_TEST_OVERLAY_DIR`, `NURT_TEST_OVERLAY_SMALL_DIR` | overlay mounts, the second with a 64 MiB upper layer |
 | `NURT_TEST_TMPFS_DIR` | tmpfs |
 
-The journal is inactive on `tmpfs`, so the tests of an active journal use the file-backed volumes.
+The trash is inactive on `tmpfs`, so the tests of an active trash use the file-backed volumes.
 
 ## ARM
 

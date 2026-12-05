@@ -71,7 +71,7 @@ pub(crate) struct EntryFacts {
     pub(crate) bytes_physical: u64,
     /// Irreversible reasons recorded for the operation.
     pub(crate) irreversible: Vec<Irreversible>,
-    /// The entry is pinned by `journal.pin`.
+    /// The entry is pinned by `trash.pin`.
     pub(crate) pinned: bool,
     /// The operation was rolled back before it committed; reclaiming the
     /// entry leaves no tombstone.
@@ -87,7 +87,7 @@ pub(crate) enum StepKind {
     /// An undo or redo requested by the user; one step unless
     /// `journal.count_undo_as_op` is false.
     Undo,
-    /// Journal maintenance that does not count (`journal.limits` with user
+    /// Journal maintenance that does not count (`trash.limits` with user
     /// scope).
     NotCounted,
 }
@@ -276,7 +276,7 @@ pub(crate) trait RetentionStore {
     fn read_user_config(&self) -> Result<Option<String>>;
 
     /// Writes the user configuration file through a mutation transaction of
-    /// kind `journal.limits` that does not count as a step.
+    /// kind `trash.limits` that does not count as a step.
     ///
     /// # Errors
     ///

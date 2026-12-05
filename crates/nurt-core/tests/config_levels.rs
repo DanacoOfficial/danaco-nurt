@@ -211,7 +211,7 @@ fn journal_keys_of_an_untrusted_project_are_ignored() {
     setup.project_file("[journal]\nmax_ops = 3\n");
     let loaded = setup.load(ConfigSources::isolated(), &TestHost::linux());
     assert_eq!(loaded.config().journal.max_ops, StepLimit::Limited(30));
-    assert_eq!(loaded.notes()[0].kind, ConfigNoteKind::JournalConfigIgnored);
+    assert_eq!(loaded.notes()[0].kind, ConfigNoteKind::TrashConfigIgnored);
 }
 
 #[test]

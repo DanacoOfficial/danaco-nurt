@@ -223,7 +223,7 @@ impl ReadStage for SessionSummary {
         let store = ctx.journal().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
-                format!("the execution context of `{COMMAND}` has no journal store"),
+                format!("the execution context of `{COMMAND}` has no operation store"),
             )
         })?;
         let session = match parsed.agent.as_deref() {

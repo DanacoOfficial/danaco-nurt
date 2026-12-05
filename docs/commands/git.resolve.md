@@ -65,7 +65,7 @@ changed. The file takes the content of the chosen side; when that side
 deleted the path, the file is removed and its entries leave the index.
 `both` has no meaning for such a file, and hunks cannot be chosen.
 
-The file and the index change through one journal operation, so one `undo`
+The file and the index change through one log operation, so one `undo`
 restores the markers, the file and the conflict stages. The command does not
 create commits, does not move a branch and does not continue the operation.
 
@@ -107,7 +107,7 @@ edited by hand.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The previous content of the file and of the index is kept in the journal. |
+| Reversibility conditions | The previous content of the file and of the index is kept in the trash. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|

@@ -29,6 +29,32 @@ their own version numbers, described in the specification.
   through the tool. The values are checked against the declaration before any
   effect, as for the command line.
 
+- `git.init` creates a repository in a new directory or in an existing one
+  without a repository (`bare: true` for a bare repository, `initial_branch`
+  for the first branch; without it `init.defaultBranch`, else `master`). Undo
+  removes the new directory, or only `.git` of an existing one. A directory
+  that already holds a repository is refused with `already_repository`, where
+  `git init` would reinitialize it; a bare repository needs a path that does
+  not exist.
+- `trash.pin` that pinned or released entries counts them as targets in the
+  first line (`2 targets`) instead of saying `nothing matched`, and the same
+  holds for the other commands whose effect record states a number of targets
+  without listing changes (`suspend`, `stop`). A call whose entries are all
+  unavailable fails with `E_LOG_NOOP` and the numbers.
+- The limits of the trash are also applied after a commit, once the review
+  interval has passed since the last review, so that a long-running process
+  (the MCP server) no longer keeps entries over the limits until its next
+  start. `log.status` reports `entries_in_active_sessions` and `session_idle`
+  (the entries of a session that has not ended are exempt from the step and
+  age limits), and the sizes have one definition: `bytes`, `bytes_physical`,
+  `bytes_expiring` and `bytes_reclaimable` in `log.status` and `trash.limits`,
+  and `bytes_expiring` next to `trash_bytes` and `reclaimable` in
+  `trash.space`.
+- `sql` creates the database file when a change names a file that does not
+  exist and its directory does; the report lists the file as `create`, a
+  preview shows it, undo removes it, and a statement that fails leaves no new
+  file behind. A read of a missing file stays `E_NOT_FOUND`; a missing
+  directory is `E_NOT_FOUND` with the problem `parent_missing`.
 - `git.merge`, `git.rebase` and `git.pull` take `sign` (`auto`, `true`,
   `false`), as `git.commit` does, and sign the commits they create through the
   one path of `git.commit`: `auto` follows `commit.gpgSign`. A merge commit
@@ -42,8 +68,8 @@ their own version numbers, described in the specification.
   signature is still made in process. A program that the format does not use
   is reported as `signing_program_ignored`.
 
-- `journal.status` takes `scope` (`session`, `account`, `all_accounts`), as
-  `journal.purge` does. The counts (`entries`, `bytes`, `oldest`, `oldest_id`)
+- `log.status` takes `scope` (`session`, `account`, `all_accounts`), as
+  `trash.purge` does. The counts (`entries`, `bytes`, `oldest`, `oldest_id`)
   cover the entries of the account of the call by default, no longer those of
   every account that shares the volume; `scope: all_accounts` counts them all
   and needs `privilege: elevated` (`E_PRIVILEGE` otherwise). The limits are
@@ -105,6 +131,28 @@ their own version numbers, described in the specification.
   path ignored by a `.gitignore` file of its repository are no longer announced
   as lost; the entry of a change and the entry of the journal for the same
   file, and the total of `erase` next to its named files, are one entry.
+- The name `journal` is gone from the interface: the store is the operation
+  log (`nurt.log`) and the trash (`nurt.trash`), and the names say which one
+  a command, a code or a record concerns. The commands are `log.status`
+  (entries of the log, in place of `journal.status`) and `trash.space`,
+  `trash.limits`, `trash.pin` and `trash.purge` (in place of `journal.space`,
+  `journal.limits`, `journal.pin` and `journal.purge`); the catalog files are
+  `log.toml`, `trash.toml` and `session.toml` and the help groups `log`,
+  `trash` and `session`; the category of the commands of the store is `log`.
+  The error codes are `E_LOG_NOOP`, `E_LOG_CONFLICT`, `E_LOG_PARTIAL`,
+  `E_TRASH_EXPIRED` and `E_TRASH_CORRUPT`. The record `journal_state` is
+  `log_state`; `free_without_journal` and `journal` of the record `volume` are
+  `free_without_trash` and `trash`; the reasons of the report `journal_inactive`,
+  `journal_oversize`, `journal_entries_expired`, `journal_error` and the note
+  `journal_config_ignored` are `trash_inactive`, `trash_oversize`,
+  `trash_entries_expired`, `trash_error` and `trash_config_ignored`. The
+  subcommand and the build feature `journal` are `trash` (`nurt trash
+  salvage`), the `nurt doctor` component is `trash`, and the variable
+  `NURT_NODE_JOURNAL` is `NURT_NODE_UNDO`. An old name is an unknown command or
+  code, as any other; the similar names that an error lists include the new
+  one. The configuration section `[journal]` and the variables `NURT_JOURNAL_*`
+  keep their names.
+
 - The tables of `code.*` in the text and compact views no longer carry the
   entity tag `etag` of the file in every row: symbols show `name, kind, path,
   line, end_line, container, signature, text`, references `name, path, line,
@@ -285,7 +333,7 @@ their own version numbers, described in the specification.
   account running Nurt and ended with `E_GIT_SIGN no_key` for a key that git
   signs with.
 - The preview of an `undo` or `redo` names the conflicts that the undo itself
-  would refuse with `E_JOURNAL_CONFLICT` (`notable conflicts`, with the paths).
+  would refuse with `E_LOG_CONFLICT` (`notable conflicts`, with the paths).
 
 - The workflow `python-binding` installs the Rust toolchain with `rustup`, as
   `CI` does. The action `actions-rust-lang/setup-rust-toolchain` refers to
@@ -305,11 +353,11 @@ their own version numbers, described in the specification.
   `nurt.log` lies on another volume than the state directory, as
   `/var/lib/nurt.log` does on a server whose accounts keep their state on a
   data volume, the rename failed across volumes and every change was recorded
-  as irreversible with `journal_error`.
+  as irreversible with `trash_error`.
 - A file of a journal entry that the process may not read, such as a state
   file written by a process of the administrator, makes that entry damaged
-  instead of stopping the journal, `undo`, `journal.status` and
-  `journal.purge` of the account.
+  instead of stopping the journal, `undo`, `log.status` and
+  `trash.purge` of the account.
 - A process of the administrator refuses a state directory or a journal
   directory of another user, so it never writes files of its own into the
   journal of an account.
@@ -527,7 +575,7 @@ their own version numbers, described in the specification.
   (descriptors, `stat` arrays, `readdir`, `mkdir`, `rename`, `copyFile`,
   `symlink`, `cp`, `FSReqCallback`, `FileHandle`, `kUsePromises`,
   `StatWatcher`), `opendir` and `fs.watch` through `notify`. Changes of files
-  go through `nurt-fs`; with `NURT_NODE_JOURNAL=on` each call is one journal
+  go through `nurt-fs`; with `NURT_NODE_UNDO=on` each call is one journal
   entry that `nurt undo` reverts. The default is off.
 
 - The crate `nurt-ps` is the entry point of the `pwsh` and `powershell.exe`
@@ -1789,7 +1837,7 @@ their own version numbers, described in the specification.
   file that changed after the operation it undoes only the changes of the
   operation (a three-way merge of the content before, after and now). A later
   change of the same lines, a binary file, a file over 64 KiB and an entry
-  written before this fix fail with `E_JOURNAL_CONFLICT` and the list of
+  written before this fix fail with `E_LOG_CONFLICT` and the list of
   overlapping lines in `overlaps`; the new value `on_conflict: restore`
   restores the whole file and the plan warns with `restores the whole file;
   removes later changes: N lines`. The plan and the preview of `undo id` show
@@ -1842,7 +1890,7 @@ their own version numbers, described in the specification.
   `E_LIMIT`, and its `fix` repeats the same program. The thresholds apply to
   the sum of the effects of a program or script, not to each effect. `erase`
   keeps its own confirmation (`E_CONFIRM`).
-- The preview of `journal.purge` returns the plan: the number of entries, the
+- The preview of `trash.purge` returns the plan: the number of entries, the
   range of operation numbers and dates, the bytes freed, the division into the
   entries of the current session, of other sessions and of other accounts (also
   per session and per account), a sample of the oldest and of the largest
@@ -1855,7 +1903,7 @@ their own version numbers, described in the specification.
   true` walks them again, and a directory given as `path` is searched as any
   other.
 - The note `nothing_matched` is made only for a command that selects targets
-  and selected none. `suspend`, `resume`, `stop`, `journal.purge` and
+  and selected none. `suspend`, `resume`, `stop`, `trash.purge` and
   `git.fetch` act on something that is not a list of paths or records, and the
   report no longer says that nothing matched when they did their work.
 - The setting `mcp.notify_jobs` (default `false`): the MCP server sends
@@ -1941,7 +1989,7 @@ their own version numbers, described in the specification.
 - The rule of the zones of risk (`scope.zones`, default `true`): below the
   thresholds a program changes the project and the temporary directory without
   approval; a write, removal or move outside them, and a command whose effect
-  is external or irreversible, such as `git.push` and `journal.purge`, needs
+  is external or irreversible, such as `git.push` and `trash.purge`, needs
   approval whatever its size. `scope.free_dirs` adds directories to the free
   zone. `erase` keeps its own confirmation with a token.
 - Every refusal carries a ready program in `fix` or the accepted values in
@@ -2060,7 +2108,7 @@ their own version numbers, described in the specification.
   number at the same moment. The operation that lost the race waited for the
   lock of the entry, which the other operation holds until it ends, and after
   the lock timeout of 5 s made the change without the journal and reported it
-  as `irreversible: JournalError`. A lock of the entry that stays held now
+  as `irreversible: TrashError`. A lock of the entry that stays held now
   counts as a number another process has claimed: the operation takes a new
   number and tries again, up to eight times, as it already did when it found
   the marker of the number. State directories share the journal of a volume
@@ -2153,12 +2201,12 @@ their own version numbers, described in the specification.
   rows compactly, with directories relative to `base`.
 - The history of an account no longer reads the entries of other accounts in
   a shared volume journal whole: such an entry is dropped after its manifest.
-- `journal.limits` describes the limits a call set instead of reporting that
+- `trash.limits` describes the limits a call set instead of reporting that
   nothing matched, and `session.changes diff: true` writes one block of
   differences.
 - A volume whose mount point the account cannot write gets its journal in
   the highest writable ancestor of the changed path, so a write there is no
-  longer reported as `irreversible: journal_inactive`.
+  longer reported as `irreversible: trash_inactive`.
 - An elevated operation on a volume whose mount point only the administrator
   can write keeps its entry: the elevated process creates the journal
   directory of the account at the mount point and gives it to the account, so
@@ -2180,7 +2228,7 @@ their own version numbers, described in the specification.
   the completeness check of `code.rename` skips `target`, `build` and `dist`.
 - The expiry pass removes the lock files that belong to no entry, at most 512
   per volume in one pass and only when no process holds them, and
-  `journal.purge` removes every such file on the volumes it selects. Journals
+  `trash.purge` removes every such file on the volumes it selects. Journals
   written by earlier releases kept one such file for every reclaimed entry.
 - A merge or rebase stopped by conflicts is a `DECISION` with the number of
   conflicts and the next program (`git.resolve "<repo>" action: list`); its
@@ -2216,7 +2264,7 @@ their own version numbers, described in the specification.
   the machine was restarted, and it reads only the manifest of an entry of
   another account: `nurt 'pwd'` on a volume whose shared journal holds
   3 300 entries of other accounts starts in 38 ms instead of 275 ms. The
-  space service, `journal.purge`, `journal.limits` and `journal.pin` still
+  space service, `trash.purge`, `trash.limits` and `trash.pin` still
   enforce every limit; an entry can outlive its age limit by at most that
   minute.
 - A truncation, a shorter text or another rewrite that makes an existing file
@@ -2426,7 +2474,7 @@ their own version numbers, described in the specification.
   lock of the entry, which the other process holds until its operation ends;
   when that takes longer than the lock timeout of 5 s, the loser makes the
   change without a journal entry and reports it as `irreversible:
-  JournalError`. That change has no entry in `history` and `undo` cannot
+  TrashError`. That change has no entry in `history` and `undo` cannot
   reverse it. State directories share the journal of a volume when accounts
   of the system work on one volume, or when processes of one account run with
   different `state.dir` or `XDG_STATE_HOME`; one process, or processes that
@@ -2550,7 +2598,7 @@ their own version numbers, described in the specification.
 - `nurt check` (and the `check` request of the engine) no longer rejects a
   valid program whose argument is a duration, a size, a regular expression, an
   instant with a zone or a map of literals, for example `sleep 500ms`,
-  `parse /(?<key>\w+)/` or `journal.limits age: 5m`. The static check passed
+  `parse /(?<key>\w+)/` or `trash.limits age: 5m`. The static check passed
   such literals to the command as expressions, so the command reported a
   missing or mistyped value that the run accepted.
 - `nurt check` no longer rejects a command whose argument is computed before
@@ -2579,7 +2627,7 @@ their own version numbers, described in the specification.
   journal") while another process keeps the lock of a journal entry that is
   due to expire, for example while it reclaims the same entry. The expiry pass
   of the start leaves such an entry to its holder or to the next pass.
-  `journal.purge`, `journal.limits` and the reclaim for space still report
+  `trash.purge`, `trash.limits` and the reclaim for space still report
   `E_IN_USE`.
 - macOS: the change tracking of `nurt-proc` waits for the delivery of the
   events of FSEvents before it reads them. The wait ended after 50 ms of
@@ -2731,7 +2779,7 @@ their own version numbers, described in the specification.
   before. The defect was present in 0.1.1.
 - `undo` without a number did not run the inverse operation kept for a change
   of packages, of services or of the system configuration; it ended with
-  `E_JOURNAL_NOOP` ("has nothing left to restore"), while `undo` with the
+  `E_LOG_NOOP` ("has nothing left to restore"), while `undo` with the
   number of the entry ran it. `undo` without a number now runs the inverse
   operation of the entry that the journal chooses. An entry that an inverse
   operation wrote is undone by its number, and `undo` without a number of an
@@ -2850,7 +2898,7 @@ their own version numbers, described in the specification.
   later one; `--force` only makes `winget` start it.
 - `undo` without a number does not step over an entry that changed only
   packages, services or the system configuration and that is already undone
-  or was written by an inverse operation: it ends with `E_JOURNAL_NOOP` for
+  or was written by an inverse operation: it ends with `E_LOG_NOOP` for
   that entry. Earlier entries are undone by their numbers.
 - The administration commands recognise a refusal for missing rights by the
   text of the system program. On Windows the texts of Windows PowerShell
@@ -3064,7 +3112,7 @@ their own version numbers, described in the specification.
   `privilege` and `as_user`, and the test of the Python binding expects the
   tree format 1.1 that the engine reports.
 - The tests of the journal that undo operations create their directories on
-  the disk of the build and no longer end with `E_JOURNAL_NOOP` when
+  the disk of the build and no longer end with `E_LOG_NOOP` when
   `TMPDIR` is a tmpfs, where the journal of a volume is inactive.
 - The code review of 0.1.0 corrected the defects found in every crate of the
   workspace, the bindings, the packaging and the documentation; the main ones:

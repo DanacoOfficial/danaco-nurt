@@ -64,7 +64,7 @@ create "/srv/app/events.fifo" type: fifo mode: "0660"
 create "/dev/app0" type: device kind: char major: 1 minor: 3 privilege: elevated
 ```
 
-Oba są rejestrowane w dzienniku jako utworzone pliki, więc `undo` je usuwa. `info` i `list` zgłaszają `type: fifo` i `type: device`; węzeł urządzenia ma także `major` i `minor`. Parametry `kind`, `major`, `minor` i `mode` kolidują z innymi typami (`E_PARAM_CONFLICT`), urządzenie bez `kind`, `major` lub `minor` kończy się błędem `E_MISSING_PARAM`, a liczba spoza zakresu 0..4294967295 lub tryb, który nie jest ósemkowy, kończy się błędem `E_INVALID_VALUE`.
+Oba są rejestrowane w koszu jako utworzone pliki, więc `undo` je usuwa. `info` i `list` zgłaszają `type: fifo` i `type: device`; węzeł urządzenia ma także `major` i `minor`. Parametry `kind`, `major`, `minor` i `mode` kolidują z innymi typami (`E_PARAM_CONFLICT`), urządzenie bez `kind`, `major` lub `minor` kończy się błędem `E_MISSING_PARAM`, a liczba spoza zakresu 0..4294967295 lub tryb, który nie jest ósemkowy, kończy się błędem `E_INVALID_VALUE`.
 
 ## Warunki i kilka zmian {#conditions-and-several-changes}
 

@@ -20,7 +20,7 @@
 //! 4. `ping` on the control channel answers within 50 ms.
 //!
 //! The journal applies the same rule: without a running service it does not
-//! keep data (`journal_inactive`).
+//! keep data (`trash_inactive`).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

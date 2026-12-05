@@ -21,7 +21,7 @@ The group lists, searches, installs, removes and upgrades packages through the
 package manager of the system and returns the result as `package` records. The
 commands do not replace the package manager: it carries out every operation,
 and the group gives its output a typed form and records the change in the
-operation journal.
+operation log.
 
 | Task | Command | Group |
 |---|---|---|
@@ -78,7 +78,7 @@ that the manager reports with another origin. A value of `manager` that the
 host does not have fails with `E_EXTERNAL_MISSING`.
 
 Installation, removal and upgrade change the system outside the file system.
-The operation journal records the state before and after of every package, and
+The operation log records the state before and after of every package, and
 `undo` runs the inverse operation: `package.remove` for a package that was
 installed by the command, `package.install` of the recorded version for a
 removed or upgraded package. A version that the repository no longer offers

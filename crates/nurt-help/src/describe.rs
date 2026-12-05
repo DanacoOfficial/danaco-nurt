@@ -492,7 +492,7 @@ fn command_section(command: &StageSpec) -> usize {
         Category::Source | Category::Help => 0,
         Category::Transform | Category::Check => 1,
         Category::Change | Category::Run | Category::System => 2,
-        Category::Journal => usize::from(command.effect != EffectKind::Read) * 2,
+        Category::Log => usize::from(command.effect != EffectKind::Read) * 2,
     }
 }
 
@@ -641,9 +641,9 @@ const GROUP_NOTES: &[(&str, &str, &str)] = &[
         "Harmonogramy działają tylko wtedy, gdy działa nurt service; w przeciwnym razie wynik zawiera active: false.",
     ),
     (
-        "journal",
-        "Only the command journal.status shows the state of the journal: entries, size held, oldest entry and active limits.",
-        "Tylko polecenie journal.status pokazuje stan dziennika: wpisy, zajęte miejsce, najstarszy wpis i aktywne limity.",
+        "log",
+        "Only the command log.status shows how many entries the operation log holds, the oldest entry and the scope.",
+        "Tylko polecenie log.status pokazuje, ile wpisów zawiera log operacji, najstarszy wpis i zakres.",
     ),
     (
         "verify",
@@ -726,7 +726,9 @@ const GROUP_EXAMPLES: &[(&str, &str)] = &[
         "schedule",
         r#"schedule.create "backup" cron: "0 3 * * *" action: (run ["backup"] cwd: "/srv")"#,
     ),
-    ("journal", "journal.status"),
+    ("log", "log.status"),
+    ("trash", "trash.space"),
+    ("session", "session.changes"),
     ("program", r#"program.find "git""#),
     (
         "verify",
@@ -991,7 +993,7 @@ mod tests {
 
     #[test]
     fn group_examples_are_selected_by_group() {
-        assert_eq!(group_examples("journal"), ["journal.status"]);
+        assert_eq!(group_examples("log"), ["log.status"]);
         assert!(group_examples("core").is_empty());
     }
 

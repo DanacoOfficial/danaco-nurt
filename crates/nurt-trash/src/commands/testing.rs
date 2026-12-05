@@ -102,11 +102,12 @@ impl FixedSpace {
             filesystem: "ext4".to_owned(),
             total: 100 * GIB,
             free: 40 * GIB,
-            free_without_journal: 42 * GIB,
+            free_without_trash: 42 * GIB,
             reclaimable: 2 * GIB,
             reserve: 15 * GIB,
             soft: 20 * GIB,
-            journal_bytes: 2 * GIB,
+            trash_bytes: 2 * GIB,
+            bytes_expiring: 0,
             inactive,
         }
     }
@@ -516,12 +517,12 @@ fn value_json(value: &toml_edit::Value) -> serde_json::Value {
     }
 }
 
-/// Commands of the catalog files `journal.toml` and `core.toml`, by name.
+/// Commands of the catalog files `trash.toml`, `log.toml`, `session.toml` and `core.toml`, by name.
 fn catalog() -> &'static BTreeMap<String, StageSpec> {
     static CATALOG: OnceLock<BTreeMap<String, StageSpec>> = OnceLock::new();
     CATALOG.get_or_init(|| {
         let mut commands = BTreeMap::new();
-        for name in ["journal.toml", "core.toml"] {
+        for name in ["trash.toml", "log.toml", "session.toml", "core.toml"] {
             let file = format!(
                 "{}/../../catalog/{name}",
                 std::env::var("CARGO_MANIFEST_DIR")

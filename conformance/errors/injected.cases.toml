@@ -385,51 +385,51 @@ expect = { report = { error = { code = "E_ROLLBACK_FAILED" } } }
 id = "errors/injected/journal-expired"
 kind = "error"
 class = "optional:testkit"
-code = "E_JOURNAL_EXPIRED"
+code = "E_TRASH_EXPIRED"
 summary = "Undoing an expired entry changes nothing."
 
 [[case.step]]
 method = "testkit.failpoint.set"
-params = { stage = "plan", code = "E_JOURNAL_EXPIRED" }
+params = { stage = "plan", code = "E_TRASH_EXPIRED" }
 expect = {}
 
 [[case.step]]
 program = 'undo 1'
-expect = { report = { status = "failed", error = { code = "E_JOURNAL_EXPIRED" } } }
+expect = { report = { status = "failed", error = { code = "E_TRASH_EXPIRED" } } }
 fs_after = "unchanged"
 
 [[case]]
 id = "errors/injected/journal-partial"
 kind = "error"
 class = "optional:testkit"
-code = "E_JOURNAL_PARTIAL"
+code = "E_LOG_PARTIAL"
 summary = "Undoing a partial entry as a whole changes nothing."
 
 [[case.step]]
 method = "testkit.failpoint.set"
-params = { stage = "plan", code = "E_JOURNAL_PARTIAL" }
+params = { stage = "plan", code = "E_LOG_PARTIAL" }
 expect = {}
 
 [[case.step]]
 program = 'undo 1'
-expect = { report = { status = "failed", error = { code = "E_JOURNAL_PARTIAL" } } }
+expect = { report = { status = "failed", error = { code = "E_LOG_PARTIAL" } } }
 fs_after = "unchanged"
 
 [[case]]
 id = "errors/injected/journal-corrupt"
 kind = "error"
 class = "optional:testkit"
-code = "E_JOURNAL_CORRUPT"
+code = "E_TRASH_CORRUPT"
 summary = "An entry that fails its integrity check is reported and kept."
 
 [[case.step]]
 method = "testkit.failpoint.set"
-params = { stage = "plan", code = "E_JOURNAL_CORRUPT" }
+params = { stage = "plan", code = "E_TRASH_CORRUPT" }
 expect = {}
 
 [[case.step]]
 program = 'undo 1'
-expect = { report = { status = "failed", error = { code = "E_JOURNAL_CORRUPT" } } }
+expect = { report = { status = "failed", error = { code = "E_TRASH_CORRUPT" } } }
 fs_after = "unchanged"
 
 [[case]]

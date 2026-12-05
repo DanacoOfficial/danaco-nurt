@@ -120,12 +120,12 @@ scn_T01() {
   for i in 1 2 3; do
     h "$PWD/home-a" "write \"$a/fa.txt\" text: \"a$i\" mode: overwrite"
     [ "$RC" -eq 0 ] || fail "write $i from the first HOME ended with $RC"
-    case "$OUT" in *journal_error*) fail "write $i from the first HOME: journal_error" ;; esac
+    case "$OUT" in *trash_error*) fail "write $i from the first HOME: trash_error" ;; esac
     numbers="$numbers $(op_number)"
   done
   h "$PWD/home-b" "write \"$b/fb.txt\" text: \"b1\" mode: overwrite"
   [ "$RC" -eq 0 ] || fail "write from a new HOME ended with $RC"
-  case "$OUT" in *journal_error*) fail "write from a new HOME: journal_error" ;; esac
+  case "$OUT" in *trash_error*) fail "write from a new HOME: trash_error" ;; esac
   number="$(op_number)"
   case " $numbers " in
     *" $number "*) fail "operation number $number of the new HOME was already used by the first HOME" ;;
@@ -338,8 +338,8 @@ scn_T17() {
 scn_T18() {
   n doctor
   [ "$RC" -eq 0 ] || fail "doctor ended with $RC"
-  printf '%s\n' "$OUT" | grep -Eq 'features +ok +.*mcp.*lsp.*migrate.*service.*journal' \
-    || fail "the features row does not list mcp, lsp, migrate, service and journal"
+  printf '%s\n' "$OUT" | grep -Eq 'features +ok +.*mcp.*lsp.*migrate.*service.*trash' \
+    || fail "the features row does not list mcp, lsp, migrate, service and trash"
   ok "doctor lists the linked components"
 }
 

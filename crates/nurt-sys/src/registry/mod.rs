@@ -328,7 +328,7 @@ impl RegistryProvider {
     /// `max_bytes` of data (`journal.max_op_size`).
     ///
     /// A larger state is not kept: the snapshot is `None` and the preimage
-    /// carries `too_large_for_journal`. Volatile and symbolic link keys
+    /// carries `too_large_for_trash`. Volatile and symbolic link keys
     /// inside a subtree are left out and carry `previous_content_not_kept`.
     ///
     /// # Errors
@@ -879,7 +879,7 @@ fn relative_path(root: &KeyPath, key: &KeyPath) -> String {
 }
 
 fn too_large(path: &str) -> Preimage {
-    let mut entry = IrreversibleEntry::new(Irreversible::TooLargeForJournal);
+    let mut entry = IrreversibleEntry::new(Irreversible::TooLargeForTrash);
     entry.path = Some(path.to_owned());
     Preimage {
         snapshot: None,

@@ -209,7 +209,7 @@ mod platform {
 
     pub(super) fn run(_args: &[String], _io: &mut Io<'_>) -> Result<u8, CliError> {
         Err(CliError::Usage(
-            "`setup` prepares the system directories on Linux; on this system the journal \
+            "`setup` prepares the system directories on Linux; on this system Nurt \
              keeps `.nurt/nurt.log` and `.nurt/nurt.trash` on each volume"
                 .to_owned(),
         ))

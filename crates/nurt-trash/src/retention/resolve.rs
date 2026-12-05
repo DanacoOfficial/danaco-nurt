@@ -19,7 +19,7 @@
 //! * every setting is resolved on its own; the value comes from the highest
 //!   level that sets it, and `journal.volume."<mount>".*` takes precedence
 //!   over the general key of the same level;
-//! * limits set by `journal.limits` for a session form the run-time level;
+//! * limits set by `trash.limits` for a session form the run-time level;
 //! * a value from a project file is raised to at least
 //!   [`PROJECT_FLOOR_MAX_OPS`] and [`PROJECT_FLOOR_MAX_AGE`];
 //! * a value below `journal.floor.*` is raised to the floor, whatever level
@@ -58,7 +58,7 @@ const FLOOR_MAX_AGE_KEY: &str = "journal.floor.max_age";
 const HUNDREDTHS_IN_WHOLE: u128 = 10_000;
 
 /// Values of the three limits set together, for example by one call of
-/// `journal.limits`; `None` leaves the lower level in force.
+/// `trash.limits`; `None` leaves the lower level in force.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct LimitValues {
     /// Step limit.
@@ -253,13 +253,13 @@ impl<'a> RetentionResolver<'a> {
         })
     }
 
-    /// Notes of `journal.status`: ignored project settings, once per file,
+    /// Notes of `log.status`: ignored project settings, once per file,
     /// and limits raised to a floor.
     pub(crate) fn notes(&self, effective: &EffectiveRetention) -> Vec<JournalNotable> {
         let mut notes: Vec<JournalNotable> = Vec::new();
         for note in &self.resolved.notes {
             let notable = match note.kind {
-                ConfigNoteKind::JournalConfigIgnored => JournalNotable::JournalConfigIgnored {
+                ConfigNoteKind::TrashConfigIgnored => JournalNotable::TrashConfigIgnored {
                     file: note.origin.clone(),
                 },
                 ConfigNoteKind::TrustConfigIgnored => JournalNotable::TrustConfigIgnored {
@@ -458,7 +458,7 @@ fn volume_key(mount: &str, field: &str) -> String {
 ///
 /// The budget of a percentage of free space is computed from the space
 /// available to the account, without the bytes held by the journal, so it is
-/// never larger than the budget reported by `journal.status`. Unreadable
+/// never larger than the budget reported by `log.status`. Unreadable
 /// session files are skipped; the expiry pass removes them.
 pub struct ConfiguredLimits {
     resolved: Resolved,
@@ -844,7 +844,7 @@ mod tests {
         assert_eq!(limits.max_ops.source, ConfigLevel::Builtin);
         assert_eq!(
             resolver.notes(&limits),
-            vec![JournalNotable::JournalConfigIgnored {
+            vec![JournalNotable::TrashConfigIgnored {
                 file: "project.toml".to_owned()
             }]
         );
@@ -870,7 +870,7 @@ mod tests {
                 JournalNotable::TrustConfigIgnored {
                     file: "project.toml".to_owned()
                 },
-                JournalNotable::JournalConfigIgnored {
+                JournalNotable::TrashConfigIgnored {
                     file: "project.toml".to_owned()
                 },
             ]

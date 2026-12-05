@@ -9,7 +9,7 @@
 // Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The journal is requested (`NURT_NODE_JOURNAL=on`) but the host installed no
+//! The journal is requested (`NURT_NODE_UNDO=on`) but the host installed no
 //! store. This test binary never installs one, so the state is
 //! `Unavailable`, and a change still happens, without an entry.
 
@@ -55,7 +55,7 @@ fn a_missing_journal_does_not_refuse_the_operation() {
         .tempdir()
         .expect("temporary directory");
     let _requested = JournalRequested::start();
-    assert_eq!(plan::journal_state(), JournalState::Unavailable);
+    assert_eq!(plan::log_state(), JournalState::Unavailable);
     let created = directory.path().join("made");
     ops::mkdir_one(&created, 0o777).expect("mkdir without a journal");
     assert!(created.is_dir());

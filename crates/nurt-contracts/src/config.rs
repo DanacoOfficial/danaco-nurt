@@ -987,7 +987,7 @@ fixed_schema!(
 #[serde(rename_all = "snake_case")]
 pub enum Oversize {
     /// Perform the operation without keeping the previous content; the report
-    /// marks it as irreversible (`too_large_for_journal`).
+    /// marks it as irreversible (`too_large_for_trash`).
     #[default]
     Skip,
     /// Keep the entry above the budget; other entries expire first.
@@ -1298,7 +1298,7 @@ pub struct Config {
     pub state: StateConfig,
     /// Diagnostic logs.
     pub log: LogConfig,
-    /// Session recorded in the journal.
+    /// Session recorded in the log.
     pub session: SessionConfig,
     /// Privilege elevation.
     pub privilege: PrivilegeConfig,
@@ -1474,7 +1474,7 @@ pub struct JournalConfig {
     pub age_clock: AgeClock,
     /// Keys `journal.floor.*`: protection floors.
     pub floor: JournalFloor,
-    /// Key `journal.pin_max_age`: default duration of `journal.pin`. Default
+    /// Key `journal.pin_max_age`: default duration of `trash.pin`. Default
     /// `24h`.
     pub pin_max_age: DurationSetting,
     /// Key `journal.session_idle`: time without an operation of a session after
@@ -1531,7 +1531,7 @@ impl Default for JournalConfig {
 
 /// Section `[journal.floor]`: lowest limits that other settings cannot go
 /// below. Lower values are raised to the floor and the change is noted in
-/// `journal.status`. Values that come from a project file are raised at least
+/// `log.status`. Values that come from a project file are raised at least
 /// to [`PROJECT_FLOOR_MAX_OPS`] and [`PROJECT_FLOOR_MAX_AGE`].
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
@@ -2503,7 +2503,7 @@ pub enum ConfigLevel {
     /// `NURT_*` environment variables, read when the process starts.
     Environment,
     /// Run-time settings: invocation parameters, request options and
-    /// `journal.limits`.
+    /// `trash.limits`.
     Runtime,
 }
 
@@ -2548,7 +2548,7 @@ pub enum ConfigNoteKind {
     /// A trust key or a service key outside the levels that may set it.
     TrustConfigIgnored,
     /// A journal key in the file of a project that is not trusted.
-    JournalConfigIgnored,
+    TrashConfigIgnored,
     /// A key that a project file may not set.
     ProjectConfigIgnored,
     /// A key that the format does not define.
@@ -2561,7 +2561,7 @@ impl ConfigNoteKind {
     pub const fn notable(self) -> Option<&'static str> {
         match self {
             Self::TrustConfigIgnored => Some("trust_config_ignored"),
-            Self::JournalConfigIgnored => Some("journal_config_ignored"),
+            Self::TrashConfigIgnored => Some("trash_config_ignored"),
             Self::ProjectConfigIgnored => Some("project_config_ignored"),
             Self::UnknownKey => None,
         }
@@ -2590,7 +2590,7 @@ impl KeyAccess {
         match self {
             Self::Allowed => Ok(()),
             Self::TrustedProjectOnly if project_trusted => Ok(()),
-            Self::TrustedProjectOnly => Err(ConfigNoteKind::JournalConfigIgnored),
+            Self::TrustedProjectOnly => Err(ConfigNoteKind::TrashConfigIgnored),
             Self::Ignored(kind) => Err(kind),
         }
     }
@@ -3311,7 +3311,7 @@ mod tests {
         assert_eq!(
             kinds,
             [
-                ConfigNoteKind::JournalConfigIgnored,
+                ConfigNoteKind::TrashConfigIgnored,
                 ConfigNoteKind::ProjectConfigIgnored
             ]
         );
@@ -3401,7 +3401,7 @@ mod tests {
         let project = [ConfigLayer::new(ConfigLevel::Project, ".nurt.toml", values)];
         let ignored = resolve(&project, false).unwrap();
         assert!(ignored.config.journal.volume.is_empty());
-        assert_eq!(ignored.notes[0].kind, ConfigNoteKind::JournalConfigIgnored);
+        assert_eq!(ignored.notes[0].kind, ConfigNoteKind::TrashConfigIgnored);
         assert_eq!(ignored.notes[0].key, key);
     }
 

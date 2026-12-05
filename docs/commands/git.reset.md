@@ -67,7 +67,7 @@ ending, `ident` and working tree encoding conversions are applied.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The previous reference and the exact previous content of every changed file are kept in the journal. |
+| Reversibility conditions | The previous reference and the exact previous content of every changed file are kept in the trash. |
 
 ## Examples
 

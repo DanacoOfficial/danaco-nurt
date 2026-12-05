@@ -229,7 +229,7 @@
           }
         },
         "pin_max_age": {
-          "description": "Key `journal.pin_max_age`: default duration of `journal.pin`. Default\n`24h`.",
+          "description": "Key `journal.pin_max_age`: default duration of `trash.pin`. Default\n`24h`.",
           "$ref": "#/$defs/DurationSetting",
           "default": "1d"
         },
@@ -326,7 +326,7 @@
       "description": "Handling of an operation larger than the size budget of the journal.",
       "oneOf": [
         {
-          "description": "Perform the operation without keeping the previous content; the report\nmarks it as irreversible (`too_large_for_journal`).",
+          "description": "Perform the operation without keeping the previous content; the report\nmarks it as irreversible (`too_large_for_trash`).",
           "type": "string",
           "const": "skip"
         },
@@ -353,7 +353,7 @@
       ]
     },
     "JournalFloor": {
-      "description": "Section `[journal.floor]`: lowest limits that other settings cannot go\nbelow. Lower values are raised to the floor and the change is noted in\n`journal.status`. Values that come from a project file are raised at least\nto [`PROJECT_FLOOR_MAX_OPS`] and [`PROJECT_FLOOR_MAX_AGE`].",
+      "description": "Section `[journal.floor]`: lowest limits that other settings cannot go\nbelow. Lower values are raised to the floor and the change is noted in\n`log.status`. Values that come from a project file are raised at least\nto [`PROJECT_FLOOR_MAX_OPS`] and [`PROJECT_FLOOR_MAX_AGE`].",
       "type": "object",
       "properties": {
         "max_ops": {
@@ -2191,7 +2191,7 @@
       }
     },
     "session": {
-      "description": "Session recorded in the journal.",
+      "description": "Session recorded in the log.",
       "$ref": "#/$defs/SessionConfig",
       "default": {
         "id": null,

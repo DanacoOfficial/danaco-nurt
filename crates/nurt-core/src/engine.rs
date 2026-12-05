@@ -1184,7 +1184,7 @@ impl Engine {
         })
     }
 
-    /// Operations recorded in the journal.
+    /// Operations recorded in the log.
     ///
     /// # Errors
     ///
@@ -2967,7 +2967,7 @@ fn add_shared_operation<'c>(
 /// A command that selects targets lists them as changes, or states their
 /// number in its `effect` record. A command whose `effect` record states no
 /// number (`git.fetch`), or states a number above zero without changes
-/// (`suspend`, `stop`, `journal.purge`), acts on something that is not a list
+/// (`suspend`, `stop`, `trash.purge`), acts on something that is not a list
 /// of paths or records it could have missed, and the report does not say that
 /// nothing matched. An operation without an `effect` record keeps the rule of
 /// the report: no changes, no targets. An operation whose result opens with an
@@ -2991,6 +2991,24 @@ fn lists_targets(operation: &OperationOutcome) -> bool {
     )
 }
 
+/// The number of targets that the `effect` records of an operation state
+/// when the operation lists no changes: the entries that `trash.pin` pinned,
+/// the processes that `suspend` stopped. The report counts them as targets.
+fn stated_targets(operation: &OperationOutcome) -> u64 {
+    let preview = operation
+        .effect
+        .iter()
+        .flat_map(|effect| effect.preview.iter());
+    preview
+        .chain(&operation.result.records)
+        .filter(|record| record.kind == RecordKind::Effect)
+        .filter_map(|record| match record.get("targets") {
+            Some(Value::Int(number)) => u64::try_from(*number).ok(),
+            _ => None,
+        })
+        .fold(0, u64::saturating_add)
+}
+
 /// [`lists_targets`] for an effect with or without changes and the records
 /// that describe it.
 fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Record>) -> bool {
@@ -3000,7 +3018,7 @@ fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Recor
     let mut stated = false;
     let mut count: Option<u64> = None;
     for record in records {
-        // `journal.limits` without limits reports the state of the journal: it
+        // `trash.limits` without limits reports the state of the journal: it
         // selects nothing, so an empty selection is not its outcome.
         if record.kind == RecordKind::JournalState {
             return false;
@@ -3072,7 +3090,9 @@ fn add_operation<'c>(
     status: ReportStatus,
 ) -> ReportBuilder<'c> {
     if !lists_targets(&operation) {
-        builder = builder.lists_targets(false);
+        builder = builder
+            .lists_targets(false)
+            .stated_targets(stated_targets(&operation));
     }
     let OperationOutcome {
         index,
@@ -3136,7 +3156,7 @@ fn add_operation<'c>(
 
 /// The notice of the conflicts that the preview of an `undo` or `redo` found:
 /// entries that a later operation or an edit outside Nurt changed since, which
-/// the undo itself refuses with `E_JOURNAL_CONFLICT`. The preview shows them
+/// the undo itself refuses with `E_LOG_CONFLICT`. The preview shows them
 /// as the undo would, with their paths, so that it does not promise a success
 /// that the call cannot keep.
 fn preview_conflicts(record: &Record) -> Option<NotableEntry> {
@@ -3163,7 +3183,7 @@ fn preview_conflicts(record: &Record) -> Option<NotableEntry> {
     let mut entry = NotableEntry::new(Notable::Conflicts);
     entry.count = u64::try_from(conflicts.len()).ok();
     entry.detail = Some(format!(
-        "the undo would be refused with E_JOURNAL_CONFLICT: {} item(s) differ from the journal{}{}; \
+        "the undo would be refused with E_LOG_CONFLICT: {} item(s) differ from the journal{}{}; \
          `on_conflict: include_later`, `force` or `restore` decide what to do",
         conflicts.len(),
         if paths.is_empty() { "" } else { ": " },
@@ -3904,7 +3924,7 @@ mod tests {
         };
         // A command with changes lists them.
         assert!(targets_listed(true, [effect(None)].iter()));
-        // `suspend`, `stop`, `journal.purge`: targets stated, no changes.
+        // `suspend`, `stop`, `trash.purge`: targets stated, no changes.
         assert!(!targets_listed(false, [effect(Some(1))].iter()));
         assert!(!targets_listed(
             false,
@@ -4025,7 +4045,7 @@ mod tests {
         assert_eq!(entry.count, Some(2));
         let detail = entry.detail.unwrap();
         assert!(detail.contains("/a/x.py, /a/y.py"), "{detail}");
-        assert!(detail.contains("E_JOURNAL_CONFLICT"), "{detail}");
+        assert!(detail.contains("E_LOG_CONFLICT"), "{detail}");
         assert!(preview_conflicts(&record(Vec::new())).is_none());
         assert!(preview_conflicts(&Record::new(RecordKind::Effect)).is_none());
     }

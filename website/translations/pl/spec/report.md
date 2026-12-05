@@ -29,10 +29,10 @@ nigdy nie pojawia się w wyjściu programu.
    i usunięte pliki wraz z ich liczbą i łącznym rozmiarem, rozmiary i skróty
    przed i po, próbkę różnic, podsumowanie operacji zbiorczych oraz
    nietypowe skutki.
-2. Raport niesie numer operacji `op` i nic więcej o dzienniku. Żadne pole,
+2. Raport niesie numer operacji `op` i nic więcej o koszu. Żadne pole,
    flaga ani zdanie raportu nie podaje, czy, jak ani do kiedy operację można
-   cofnąć; nie ma stanu dziennika ani wygaśnięcia. Pierwszy wiersz tekstu podaje ten numer jako `undo <op>`,
-   operand polecenia `undo`, i nic więcej. Stan wpisów dziennika pokazuje
+   cofnąć; nie ma stanu kosza ani wygaśnięcia. Pierwszy wiersz tekstu podaje ten numer jako `undo <op>`,
+   operand polecenia `undo`, i nic więcej. Stan wpisów kosza pokazuje
    wyłącznie jawne zapytanie `history`. Raport `undo` i `redo` jest zwykłym
    raportem skutków.
 3. `irreversible` jest obecne tylko wtedy, gdy skutek jest nieodwracalny. Jego
@@ -50,7 +50,7 @@ nigdy nie pojawia się w wyjściu programu.
 | `status` | kod, wymagane | wynik, sekcja 3 |
 | `verdict` | `OK`, `ERROR`, `DECISION` | werdykt wyniku, sekcja 4.1; ustawiany, gdy raport jest redukowany do odpowiedzi, nieobecny w raporcie takim, jaki buduje wykonawca |
 | `kind` | tekst, wymagane | polecenie zmieniające albo polecenie źródłowe programu odczytującego (`replace`, `remove`, `run`, `find`); `request` dla błędów koperty wykrytych, zanim znany jest jakikolwiek program |
-| `op` | liczba całkowita od 1 | wpis dziennika operacji; nieobecne dla programów odczytujących, podglądów i programów zmieniających bez celów |
+| `op` | liczba całkowita od 1 | wpis logu operacji; nieobecne dla programów odczytujących, podglądów i programów zmieniających bez celów |
 | `ran` | tekst | kanoniczny tekst programu, który się wykonał; obecne tylko wtedy, gdy zastosowano poprawki |
 | `elevated` | `true` | obecne tylko wtedy, gdy operacja wykonała się z podwyższonymi uprawnieniami |
 | `backend` | `self`, `broker`, `sudo`, `doas`, `run0` | backend podwyższania uprawnień, który wykonał operację; obecne tylko z `elevated` |
@@ -84,7 +84,7 @@ nigdy nie pojawia się w wyjściu programu.
 ### 2.1 Części konstrukcji sterującej {#21-parts-of-a-control-construct}
 
 Program zawierający konstrukcję sterującą (`when`, `each`, `repeat`, `while`,
-`steps`, wywołanie funkcji) jest jedną operacją i jednym wpisem dziennika; `op`
+`steps`, wywołanie funkcji) jest jedną operacją i jednym wpisem kosza; `op`
 jest numerem wpisu, a `kind` słowem konstrukcji. Raport wymienia części po
 kolei w `parts`, każdą z:
 
@@ -101,7 +101,7 @@ kolei w `parts`, każdą z:
 | `irreversible` | skutków części nie można wycofać; są wymienione w `irreversible` |
 | `error` | kod błędu, który zakończył część |
 | `iterations` | liczba iteracji części `loop` |
-| `op` | wpis dziennika iteracji pętli z `atomic: false` |
+| `op` | wpis kosza iteracji pętli z `atomic: false` |
 | `note` | uwaga: limit zakończył pętlę, podgląd planuje jedną iterację |
 
 Gdy część zawodzi, cała konstrukcja jest wycofywana: status to `rolled_back`,
@@ -150,7 +150,7 @@ dwie spacje i treść:
 Ślad pokazuje, co się wykonało, a nie co zawiodło: błąd jest w składniku `error`.
 Sonda, która planuje iteracje `parallel` przed ich uruchomieniem, nie jest
 śledzona, a sprzątania `on_exit` i `on_signal` są śledzone, gdy się wykonują.
-Składnik nie jest częścią skutku i nie jest zapisywany w dzienniku. W wyniku
+Składnik nie jest częścią skutku i nie jest zapisywany w koszu. W wyniku
 tekstowym wiersze następują po wierszu `defaulted …` i nie są skracane.
 
 ### 2.1 Kontynuacja skróconej odpowiedzi {#21-continuation-of-a-shortened-response}
@@ -383,7 +383,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `size_shrunk` | warning | report | rozmiar zmalał o `shrink_ratio` (50%, pliki od 1 KiB) lub więcej |
 | `many_per_file` | notice | report | `per_file_repl` (100) lub więcej zamian w jednym pliku |
 | `target_count_high` | notice | report | `targets_high` (500) lub więcej celów |
-| `nothing_matched` | notice | report | etap zmieniający, który wybiera cele (ścieżki lub rekordy), nie otrzymał żadnego; nigdy dla `run`, które nie ma celów do wyboru, i nigdy dla polecenia, którego skutek nie jest wyborem, takiego jak `suspend`, `stop`, `journal.purge` lub `git.fetch` |
+| `nothing_matched` | notice | report | etap zmieniający, który wybiera cele (ścieżki lub rekordy), nie otrzymał żadnego; nigdy dla `run`, które nie ma celów do wyboru, i nigdy dla polecenia, którego skutek nie jest wyborem, takiego jak `suspend`, `stop`, `trash.purge` lub `git.fetch` |
 | `unchanged` | info | command | zapis dał identyczną zawartość |
 | `binary_target` | warning | command | zmieniono plik binarny |
 | `binary_skipped` | notice | command | pominięto pliki binarne (`count`) |
@@ -425,8 +425,8 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `tests_none` | notice | command | nie znaleziono ani nie uruchomiono żadnych testów |
 | `trust_config_ignored` | warning | command | ustawienia zaufania w pliku konfiguracji projektu zostały zignorowane; projekt nie może sam uczynić się zaufanym |
 | `project_config_ignored` | notice | command | klucze pliku konfiguracji projektu spoza kluczy dozwolonych dla projektów zostały zignorowane |
-| `journal_config_ignored` | notice | command | ustawienia dziennika niezaufanego projektu zostały zignorowane |
-| `journal_oversize` | warning | command | operacja przekracza limit rozmiaru dziennika; pokazywane przez podgląd przed zmianą |
+| `trash_config_ignored` | notice | command | ustawienia kosza niezaufanego projektu zostały zignorowane |
+| `trash_oversize` | warning | command | operacja przekracza limit rozmiaru kosza; pokazywane przez podgląd przed zmianą |
 | `source_unavailable` | warning | command | źródło danych systemu operacyjnego było niedostępne; wyniki są niekompletne |
 | `settings_broadcast` | notice | command | zmiana ustawień została rozesłana do działających programów |
 | `hooks_skipped` | notice | command | haki repozytorium nie zostały uruchomione |
@@ -482,16 +482,16 @@ zawiera natywne bajty `path`, gdy nie jest ono poprawnym Unicode.
 | `package_changed` | pakiety systemowe zostały zainstalowane, usunięte lub zaktualizowane |
 | `previous_content_not_kept` | program zmienił plik, którego poprzednia zawartość nie została zachowana; `detail` podaje przyczynę, na przykład budżet czasu lub system plików bez współdzielenia bloków |
 | `no_space_for_copy` | brak miejsca na kopię poprzedniej zawartości; zmianę wykonano bezpośrednio |
-| `journal_inactive` | dziennik jest wyłączony lub jego usługa miejsca nie działa |
-| `network_volume`, `removable_volume` | cel znajduje się na takim woluminie, który domyślnie nie ma dziennika |
-| `purged` | wpisy dziennika zostały wyczyszczone |
+| `trash_inactive` | kosz jest wyłączony lub jego usługa miejsca nie działa |
+| `network_volume`, `removable_volume` | cel znajduje się na takim woluminie, który domyślnie nie ma kosza |
+| `purged` | wpisy kosza zostały wyczyszczone |
 | `special_file` | zapisano urządzenie, potok, gniazdo lub plik pseudo |
-| `too_large_for_journal` | operacja jest większa niż limit dla jednego wpisu dziennika |
+| `too_large_for_trash` | operacja jest większa niż limit dla jednego wpisu kosza |
 | `released_for_space` | zachowana zawartość części operacji zbiorczej została zwolniona dla miejsca na dysku |
 | `job_output_removed` | zachowane wyjście zadania w tle zostało usunięte wraz z zadaniem |
 | `process_state_changed` | zmieniono stan działającego procesu: wstrzymany, wznowiony, zasygnalizowany lub z innym priorytetem |
-| `journal_entries_expired` | wpisy dziennika wcześniejszych operacji wygasły z powodu tej operacji, na przykład gdy obniżono limity dziennika |
-| `journal_error` | dziennik zawiódł podczas zapisu operacji; zmianę wykonano bez zachowanej poprzedniej zawartości |
+| `trash_entries_expired` | wpisy kosza wcześniejszych operacji wygasły z powodu tej operacji, na przykład gdy obniżono limity kosza |
+| `trash_error` | kosz zawiódł podczas zapisu operacji; zmianę wykonano bez zachowanej poprzedniej zawartości |
 
 Cel jest wymieniony raz: wpis zmiany i wpis dziennika o tej samej przyczynie i
 ścieżce są scalane w jeden, a wpis podający tylko liczbę celów (jak plan
@@ -578,7 +578,7 @@ domyślnej. Opcje wywołania mają pierwszeństwo przed konfiguracją.
 | `budget_chars` | int, `0` | największa liczba znaków wyrenderowanego tekstu odpowiedzi; `0` oznacza brak limitu. Dłuższy tekst jest obcinany po ostatnim mieszczącym się wierszu i kończy się wierszem `[cut to N of M chars; full: <file>; more: next]`, który wskazuje plik z pełnym wynikiem (`result_file` albo plik wyjścia uruchomienia lub zadania) albo, gdy go nie ma, radzi podnieść budżet; format `json` nigdy nie jest obcinany |
 | `save_to` | ścieżka bezwzględna | plik, który otrzymuje pełny wynik; raport podaje `result_file` |
 | `timeout` | czas trwania, `120s` | limit czasu całego programu, na przykład `250ms`, `30s`, `5m`, `1h30m` lub `7d` |
-| `session` | tekst | identyfikator sesji zapisywany w dzienniku |
+| `session` | tekst | identyfikator sesji zapisywany w koszu |
 | `language` | `en` lub `pl`, `en` | język komunikatów i pomocy; kody, pola i słowa kluczowe są zawsze angielskie |
 | `script` | bool, `false` | kilka potoków, każdy jako osobna operacja |
 | `trace` | bool, `false` | zapisz ślad wykonania w składniku raportu `trace` (opcja `--trace` wiersza poleceń) |

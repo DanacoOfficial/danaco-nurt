@@ -126,7 +126,7 @@ impl AgeState {
         serde_json::to_vec(self).map_err(|error| {
             Error::new(
                 ErrorCode::Internal,
-                format!("cannot serialize the journal age state: {error}"),
+                format!("cannot serialize the trash age state: {error}"),
             )
         })
     }

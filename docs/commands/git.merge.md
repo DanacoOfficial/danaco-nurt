@@ -121,7 +121,7 @@ The `merge.directoryRenames` setting is not read.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The previous references and the exact previous content of every changed file are kept in the journal. |
+| Reversibility conditions | The previous references and the exact previous content of every changed file are kept in the trash. |
 | External use | `user_program`: `gpg`, `gpgsm`, `ssh-keygen`; Runs the program of the signature format when the merge commit is signed, whether sign is given or commit.gpgSign is set: gpg for OpenPGP, gpgsm for X.509, ssh-keygen when gpg.ssh.program or gpg.ssh.defaultKeyCommand is set for SSH. |
 
 ## Examples

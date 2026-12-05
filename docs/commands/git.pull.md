@@ -102,7 +102,7 @@ allows them; skipped programs are reported as notable entries.
 | Effect | `external` |
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | Local changes to the working tree are kept in the journal; the network transfer cannot be reversed. |
+| Reversibility conditions | Local changes to the working tree are kept in the trash; the network transfer cannot be reversed. |
 
 ## Examples
 

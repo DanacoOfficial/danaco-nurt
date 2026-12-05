@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::pin
-// Responsibility:   Pinned entries (`journal.pin`).
+// Responsibility:   Pinned entries (`trash.pin`).
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Pinned entries (`journal.pin`).
+//! Pinned entries (`trash.pin`).
 //!
 //! A pin protects an entry from expiry by steps, age and size until a given
 //! wall time; it never protects it from reclaim when the user needs space.
@@ -147,11 +147,11 @@ fn checksum(pins: &[PinRecord]) -> Result<u32> {
 fn damaged() -> Error {
     Error::new(
         ErrorCode::Io,
-        "the pin file of the journal is damaged; pin the entries again",
+        "the pin file of the trash is damaged; pin the entries again",
     )
 }
 
-/// Storage of pins and the journal services `journal.pin` relies on.
+/// Storage of pins and the journal services `trash.pin` relies on.
 pub(crate) trait PinBackend: EntrySource {
     /// Pins of one volume; an absent pin file yields an empty set.
     fn read_pins(&self, volume: &VolumeId) -> Result<PinSet>;
@@ -204,7 +204,7 @@ impl PinBackend for JournalCtx {
         let journal = volume_journal(self, volume)?.ok_or_else(|| {
             Error::new(
                 ErrorCode::Io,
-                "the journal of a volume of the entry is not available; mount the volume and pin again",
+                "the trash of a volume of the entry is not available; mount the volume and pin again",
             )
         })?;
         let scope = store::scope(PIN_SCOPE_OP, ScopePurpose::Maintenance);

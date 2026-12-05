@@ -1,31 +1,39 @@
 ---
-command: journal.space
-group: journal
-summary: Raportuje wolne miejsce, miejsce możliwe do odzyskania z dziennika i rezerwę każdego woluminu.
+command: trash.space
+group: trash
+summary: Raportuje wolne miejsce, miejsce możliwe do odzyskania z kosza i rezerwę każdego woluminu.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 
-# journal.space
+# trash.space
 
 ## Składnia {#synopsis}
 
 ```text
-journal.space [name: value]...
+trash.space [name: value]...
 ```
 
 ## Opis {#description}
 
-Raportuje jeden rekord `volume` na wolumin dziennika: wolne miejsce widziane
-przez inne programy, miejsce, które dziennik zajmuje i mógłby zwolnić, oraz
+Raportuje jeden rekord `volume` na wolumin kosza: wolne miejsce widziane
+przez inne programy, miejsce, które kosz zajmuje i mógłby zwolnić, oraz
 progi chroniące miejsce użytkownika. Bez `volume` polecenie raportuje każdy
 wolumin znany usłudze miejsca; z `volume` raportuje wolumin, który zawiera
 ścieżkę.
 
+Rozmiary są takie jak w `log.status` dla każdego konta woluminu
+(`scope: all_accounts`): `trash_bytes` to bajty logiczne wpisów, czyli `bytes`
+plus `bytes_expiring` z `log.status`; `bytes_expiring` to ich część należąca do
+wpisów, które są zwalniane; `reclaimable` to `bytes_reclaimable` z
+`log.status`, czyli bajty, które odzyskiwanie miejsca może teraz zwolnić.
+`log.status` domyślnie liczy konto wywołania, więc jego liczby są mniejsze, gdy
+na wolumin piszą inne konta.
+
 Wolne miejsce `F` to miejsce dostępne dla konta po zajęciu swojej części przez
-dziennik i po uwzględnieniu limitu konta, gdy limity obowiązują (`statvfs` w
+kosz i po uwzględnieniu limitu konta, gdy limity obowiązują (`statvfs` w
 systemie Linux, `volumeAvailableCapacityKey` w systemie macOS,
 `GetDiskFreeSpaceExW` w systemie Windows). Miejsce możliwe do wyczyszczenia
 raportowane przez macOS nie jest wliczane.
@@ -44,18 +52,18 @@ Dysk 1 TB ma `R` = 50 GiB i `S` = 70 GiB; dysk 32 GB ma `R` = 5 GiB i
 
 Progi określają stan woluminu:
 
-| Stan | Warunek | Zachowanie dziennika |
+| Stan | Warunek | Zachowanie kosza |
 |---|---|---|
 | normal | `F ≥ S` | poprzednia zawartość jest zachowywana; wpisy wygasają tylko według swoich limitów |
 | soft | `R ≤ F < S` | poprzednia zawartość jest zachowywana tylko wtedy, gdy po zapisie `F − extra ≥ R + m`; usługa zwalnia stare wpisy w tle, aż `F ≥ S + h` |
 | hard | `F < R` | poprzednia zawartość nie jest zachowywana (`no_space_for_copy`); usługa zwalnia wpisy od razu, aż `F ≥ R + m`, duże wpisy częściowo, od największych plików |
 | emergency | `F < R / 2` | jak hard, ze zwalnianiem na każdym rdzeniu procesora; polecenia nie czekają na usługę |
 
-Przed zmianą dziennik zachowuje poprzednią zawartość celu tylko wtedy, gdy
+Przed zmianą kosz zachowuje poprzednią zawartość celu tylko wtedy, gdy
 wolumin się kwalifikuje, usługa miejsca działa, operacja mieści się w
 `journal.max_op_size` i `journal.max_size`, a po zapisie spełnione są oba
 warunki `F − extra ≥ R + m` i `bytes_held + extra ≤ journal.max_size`, gdzie
-`extra` to miejsce, które dziennik zajmuje dodatkowo. W przeciwnym razie wpisy
+`extra` to miejsce, które kosz zajmuje dodatkowo. W przeciwnym razie wpisy
 wygasłe, a następnie stare wpisy są zwalniane w ramach `space.sync_budget_ms`
 (1500 ms); gdy to nie wystarcza, cel jest zmieniany bez zachowania, a wynik
 oznacza to jako nieodwracalne. Wpisy zwalniane dla miejsca są wybierane według
@@ -64,10 +72,10 @@ miejsca tak samo jak każdy inny wpis.
 
 Gwarancje:
 
-- Dziennik nigdy nie powoduje niepowodzenia operacji użytkownika z braku
+- Kosz nigdy nie powoduje niepowodzenia operacji użytkownika z braku
   miejsca.
-- Gdy usługa miejsca nie działa, dziennik nie zachowuje nowych danych.
-- Sam dziennik nigdy nie obniża wolnego miejsca poniżej rezerwy; inne programy
+- Gdy usługa miejsca nie działa, kosz nie zachowuje nowych danych.
+- Sam kosz nigdy nie obniża wolnego miejsca poniżej rezerwy; inne programy
   mogą.
 - Zapis, który potrzebuje nie więcej niż `F` w chwili początku, gdy `F ≥ R`,
   kończy się powodzeniem; w szczególności każdy zapis co najwyżej `R` bajtów.
@@ -95,7 +103,7 @@ Brak gwarancji:
 |---|---|---|
 | domyślna | `none` | `volume` |
 
-Rozmiary są logiczne: dane współdzielone z nazwami poza dziennikiem przez twarde
+Rozmiary są logiczne: dane współdzielone z nazwami poza koszem przez twarde
 dowiązania liczą się jako zero, a w systemach plików, które zwalniają bloki
 leniwie, `free` rośnie do kilku sekund po zwolnieniu.
 
@@ -103,30 +111,30 @@ leniwie, `free` rośnie do kilku sekund po zwolnieniu.
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
 
 ## Przykłady {#examples}
 
-Zaraportuj wolne miejsce i udział dziennika każdego woluminu dziennika:
+Zaraportuj wolne miejsce i udział kosza każdego woluminu kosza:
 
 ```nurt example
-journal.space
+trash.space
 ```
 
 Zaraportuj wolumin katalogu domowego:
 
 ```nurt example
-journal.space volume: "/home/user"
+trash.space volume: "/home/user"
 ```
 
 Zaraportuj wolumin, który zawiera katalog projektu; ścieżka wybiera jego
 wolumin i nie musi być punktem montowania:
 
 ```nurt example
-journal.space volume: "/home/user/projects/app"
+trash.space volume: "/home/user/projects/app"
 ```
 
 ## Błędy {#errors}
@@ -135,10 +143,10 @@ journal.space volume: "/home/user/projects/app"
 |---|---|---|
 | `E_NOT_FOUND` | żaden wolumin nie zawiera ścieżki | podaj istniejącą ścieżkę albo pomiń `volume` |
 | `E_SERVICE_NOT_RUNNING` | usługa miejsca nie działa, więc nie można zmierzyć żadnego woluminu | uruchom usługę miejsca, a następnie powtórz polecenie |
-| `E_IO` | nie można odczytać wolnego miejsca ani indeksu dziennika | sprawdź wolumin i powtórz polecenie |
+| `E_IO` | nie można odczytać wolnego miejsca ani indeksu kosza | sprawdź wolumin i powtórz polecenie |
 
 ## Powiązane {#related}
 
-`journal.status` raportuje wpisy, limity i ich źródła; `journal.purge`
-natychmiast zwalnia wpisy; `journal.limits` zmienia limity kroków, wieku i
+`log.status` raportuje wpisy, limity i ich źródła; `trash.purge`
+natychmiast zwalnia wpisy; `trash.limits` zmienia limity kroków, wieku i
 rozmiaru.

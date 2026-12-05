@@ -1,0 +1,24 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+id = "init/existing-directory"
+description = "An existing directory keeps its files and gets only the repository."
+corpus = "empty"
+setup = [
+  { write = "../made/a.txt", content = "a\n" },
+]
+platforms = ["linux", "macos", "windows"]
+
+[git]
+args = ["init", "-q", "-b", "main", "../made"]
+expect_exit = 0
+
+[nurt]
+command = "git.init"
+params = { path = "../made", initial_branch = "main" }
+expect = "ok"
+
+[compare]
+state = ["refs@../made", "config@../made"]
+undo = false
+ignore = []

@@ -69,7 +69,7 @@ impl Command {
     pub(crate) fn is_journaled(&self) -> bool {
         match self.category {
             Category::Change | Category::Run => true,
-            Category::Journal => self.reversibility != Reversibility::Read,
+            Category::Log => self.reversibility != Reversibility::Read,
             _ => false,
         }
     }

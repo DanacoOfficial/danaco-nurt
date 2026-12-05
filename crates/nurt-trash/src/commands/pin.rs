@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::pin
-// Responsibility:   Stage of the `journal.pin` command: protects journal entries from expiry by steps, age and size, or releases that protection.
+// Responsibility:   Stage of the `trash.pin` command: protects journal entries from expiry by steps, age and size, or releases that protection.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `journal.pin` command: protects journal entries from expiry
+//! Stage of the `trash.pin` command: protects journal entries from expiry
 //! by steps, age and size, or releases that protection.
 
 use std::time::Duration;
@@ -26,9 +26,9 @@ use nurt_contracts::value::{Fields, Value};
 
 use super::{Params, records};
 
-const NAME: &str = "journal.pin";
+const NAME: &str = "trash.pin";
 
-/// Arguments of `journal.pin`.
+/// Arguments of `trash.pin`.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct PinArgs {
     ids: Vec<OpId>,
@@ -37,7 +37,7 @@ pub(super) struct PinArgs {
     until: Option<Duration>,
 }
 
-/// Reads the arguments of `journal.pin`.
+/// Reads the arguments of `trash.pin`.
 pub(super) fn parse(args: &BoundArgs) -> Result<PinArgs> {
     let params = Params::new(args);
     let ids = params.ops("id")?.unwrap_or_default();
@@ -91,7 +91,26 @@ fn effect(parsed: &PinArgs, result: &PinOutcome) -> nurt_contracts::record::Effe
     }
 }
 
-/// The `journal.pin` command.
+/// `E_LOG_NOOP` for a call whose entries are all unavailable: nothing was
+/// pinned or released, and the numbers say which entries were meant.
+fn none_available(parsed: &PinArgs, not_available: &[OpId]) -> Error {
+    let numbers = not_available
+        .iter()
+        .map(|op| op.0.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let done = if parsed.release { "released" } else { "pinned" };
+    Error::new(
+        ErrorCode::JournalNoop,
+        format!(
+            "no entry was {done}: entry {numbers} does not exist, expired, was undone or belongs to another account; list the entries with `history`"
+        ),
+    )
+    .with_problem("entries_not_available")
+    .with_found(numbers)
+}
+
+/// The `trash.pin` command.
 pub(super) struct Pin;
 
 impl StageImpl for Pin {
@@ -123,7 +142,7 @@ impl EffectStage for Pin {
     }
 
     /// Pins or releases the entries; entries that expire at once because a
-    /// release brought them over a limit carry `journal_entries_expired`.
+    /// release brought them over a limit carry `trash_entries_expired`.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -138,7 +157,10 @@ impl EffectStage for Pin {
             release: parsed.release,
             until: parsed.until,
         })?;
-        let irreversible = records::marker(Irreversible::JournalEntriesExpired, &result.expired)
+        if result.changed.is_empty() && !result.not_available.is_empty() {
+            return Err(none_available(&parsed, &result.not_available));
+        }
+        let irreversible = records::marker(Irreversible::TrashEntriesExpired, &result.expired)
             .into_iter()
             .collect();
         Ok(records::outcome(
@@ -182,6 +204,17 @@ mod tests {
             Some(&Value::Text("release".to_owned()))
         );
         assert!(!env.pinned(1));
+    }
+
+    #[test]
+    fn refuses_a_call_whose_entries_are_all_unavailable() {
+        let env = Env::new();
+        let ctx = env.ctx(NAME);
+        let error = apply(&env, &Pin, &call(NAME, &[("id", ids(&[8, 9]))]), &ctx).unwrap_err();
+        assert_eq!(error.code, ErrorCode::JournalNoop);
+        assert_eq!(error.problem.as_deref(), Some("entries_not_available"));
+        assert!(error.message.contains("8, 9"), "{}", error.message);
+        assert!(!env.pinned(8));
     }
 
     #[test]

@@ -1,36 +1,44 @@
 ---
-command: journal.space
-group: journal
-summary: Report free space, space reclaimable from the journal and the reserve of each volume.
+command: trash.space
+group: trash
+summary: Report free space, space reclaimable from the trash and the reserve of each volume.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
-<!-- Module:           docs/commands/journal.space.md -->
-<!-- Responsibility:   Documents journal.space. -->
+<!-- Module:           docs/commands/trash.space.md -->
+<!-- Responsibility:   Documents trash.space. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# journal.space
+# trash.space
 
 ## Synopsis
 
 ```text
-journal.space [name: value]...
+trash.space [name: value]...
 ```
 
 ## Description
 
-Reports one `volume` record per journal volume: free space as other programs
-see it, the space the journal holds and could release, and the thresholds that
+Reports one `volume` record per trash volume: free space as other programs
+see it, the space the trash holds and could release, and the thresholds that
 protect user space. Without `volume` the command reports every volume known to
 the space service; with `volume` it reports the volume that contains the path.
 
-Free space `F` is the space available to the account after the journal took
+The sizes are those of `log.status` for every account of the volume
+(`scope: all_accounts`): `trash_bytes` is the logical bytes of the entries,
+`bytes` plus `bytes_expiring` of `log.status`; `bytes_expiring` is the part of
+them that belongs to the entries that are being released; `reclaimable` is
+`bytes_reclaimable` of `log.status`, the bytes that reclaim for space may
+release now. `log.status` counts the account of the call by default, so its
+numbers are smaller when other accounts write to the volume.
+
+Free space `F` is the space available to the account after the trash took
 its share and after the account quota, when quotas apply (`statvfs` on Linux,
 `volumeAvailableCapacityKey` on macOS, `GetDiskFreeSpaceExW` on Windows).
 Purgeable space reported by macOS is not counted.
@@ -50,18 +58,18 @@ A 1 TB disk has `R` = 50 GiB and `S` = 70 GiB; a 32 GB disk has `R` = 5 GiB and
 
 The thresholds define the state of the volume:
 
-| State | Condition | Journal behaviour |
+| State | Condition | Trash behaviour |
 |---|---|---|
 | normal | `F ≥ S` | previous content is kept; entries expire by their limits only |
 | soft | `R ≤ F < S` | previous content is kept only when `F − extra ≥ R + m` after the write; the service releases old entries in the background until `F ≥ S + h` |
 | hard | `F < R` | no previous content is kept (`no_space_for_copy`); the service releases entries at once until `F ≥ R + m`, large entries in part, largest files first |
 | emergency | `F < R / 2` | as hard, with release on every processor core; commands do not wait for the service |
 
-Before a change the journal keeps previous content of a target only when the
+Before a change the trash keeps previous content of a target only when the
 volume is eligible, the space service is running, the operation fits
 `journal.max_op_size` and `journal.max_size`, and `F − extra ≥ R + m` and
 `bytes_held + extra ≤ journal.max_size` both hold after the write, where
-`extra` is the space the journal additionally occupies. Otherwise expired
+`extra` is the space the trash additionally occupies. Otherwise expired
 entries and then old entries are released within `space.sync_budget_ms`
 (1500 ms); when that is not enough, the target is changed without preservation
 and the result marks it irreversible. Entries released for space are chosen by
@@ -70,9 +78,9 @@ like any other entry.
 
 Guarantees:
 
-- The journal never causes a user operation to fail for lack of space.
-- While the space service is not running, the journal keeps no new data.
-- The journal itself never lowers free space below the reserve; other
+- The trash never causes a user operation to fail for lack of space.
+- While the space service is not running, the trash keeps no new data.
+- The trash itself never lowers free space below the reserve; other
   programs can.
 - A write that needs no more than `F` at its start, while `F ≥ R`, succeeds;
   in particular every write of at most `R` bytes.
@@ -99,7 +107,7 @@ Not guaranteed:
 |---|---|---|
 | default | `none` | `volume` |
 
-Sizes are logical: data shared with names outside the journal through hard
+Sizes are logical: data shared with names outside the trash through hard
 links counts as zero, and on file systems that release blocks lazily `free`
 grows up to a few seconds after the release.
 
@@ -107,30 +115,30 @@ grows up to a few seconds after the release.
 
 | Property | Value |
 |---|---|
-| Category | `journal` |
+| Category | `log` |
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
 
 ## Examples
 
-Report free space and the journal share of every journal volume:
+Report free space and the trash share of every trash volume:
 
 ```nurt example
-journal.space
+trash.space
 ```
 
 Report the volume of the home directory:
 
 ```nurt example
-journal.space volume: "/home/user"
+trash.space volume: "/home/user"
 ```
 
 Report the volume that contains a project directory; the path selects its
 volume and need not be the mount point:
 
 ```nurt example
-journal.space volume: "/home/user/projects/app"
+trash.space volume: "/home/user/projects/app"
 ```
 
 ## Errors
@@ -139,12 +147,12 @@ journal.space volume: "/home/user/projects/app"
 |---|---|---|
 | `E_NOT_FOUND` | no volume contains the path | give an existing path or omit `volume` |
 | `E_SERVICE_NOT_RUNNING` | the space service is not running, so no volume can be measured | start the space service, then repeat the command |
-| `E_IO` | free space or the journal index cannot be read | check the volume and repeat the command |
+| `E_IO` | free space or the trash index cannot be read | check the volume and repeat the command |
 
 ## Related
 
-`journal.status` reports entries, limits and their sources; `journal.purge`
-releases entries at once; `journal.limits` changes the step, age and size
+`log.status` reports entries, limits and their sources; `trash.purge`
+releases entries at once; `trash.limits` changes the step, age and size
 limits.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

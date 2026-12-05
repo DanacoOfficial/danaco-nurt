@@ -61,10 +61,10 @@ minor version of the library is not lower, otherwise `NURT_E_ABI`.
 | `NURT_E_CANCELLED` | 2 | `nurt_exec_wait`: the execution ended because it was cancelled. |
 | `NURT_E_ARG` | 3 | A null pointer where a value is required, text that is not UTF-8, or JSON that is not valid for the argument. |
 | `NURT_E_ABI` | 4 | Incompatible interface version (`nurt_abi_check`, `nurt_ext_load`). |
-| `NURT_E_IO` | 5 | A configuration file, the journal, the state directory or an extension cannot be opened or read. |
+| `NURT_E_IO` | 5 | A configuration file, the trash, the state directory or an extension cannot be opened or read. |
 | `NURT_E_INTERNAL` | 6 | Internal failure, including a panic caught at the boundary. |
 
-Errors of the language (syntax, binding, assertions, stale targets, journal
+Errors of the language (syntax, binding, assertions, stale targets, trash
 errors) are not call failures. The call returns `NURT_OK` and the response
 carries `report.error` with a stable `E_*` code. A request envelope that is
 not JSON or does not match the schema `nurt-request/1` is `NURT_E_ARG`; an
@@ -260,7 +260,7 @@ own execution with a timeout other than 0.
 | `nurt_exec_wait(x, NURT_WAIT_FOREVER, out)` | Waits without limit. |
 | After completion | Every call returns the same status and the same response. |
 | `nurt_exec_cancel(x)` | Requests cancellation and returns `NURT_OK`. Repeated calls have no further effect. |
-| Cancellation of a running execution | The execution stops at the next cancellation point. `nurt_exec_wait` returns `NURT_E_CANCELLED` and a response with status `failed` and the error `E_CANCELLED`. Changes already committed stay in the journal and can be undone. |
+| Cancellation of a running execution | The execution stops at the next cancellation point. `nurt_exec_wait` returns `NURT_E_CANCELLED` and a response with status `failed` and the error `E_CANCELLED`. Changes already committed stay in the trash and can be undone. |
 | Cancellation after completion | Has no effect: the result stays `NURT_OK` or the failure status the execution ended with. |
 | `nurt_exec_free(x)` | Cancels a running execution, waits for its threads and releases the handle. |
 | `nurt_engine_close(e)` | Cancels the running executions of the engine and waits until they complete. |

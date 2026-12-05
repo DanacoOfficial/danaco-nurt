@@ -31,8 +31,8 @@
 //! Any other case, including a missing or unreadable record, makes the review
 //! due. Entries that other accounts add, and the age of the entries, can
 //! exceed a limit during the interval; the next review expires them. The space
-//! service runs the review in its own period and `journal.purge` and
-//! `journal.limits` never consult the stamp.
+//! service runs the review in its own period and `trash.purge` and
+//! `trash.limits` never consult the stamp.
 
 use std::time::Duration;
 

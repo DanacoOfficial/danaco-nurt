@@ -67,7 +67,7 @@ błędzie `E_IN_USE`.
 
 ## Przykłady {#examples}
 
-Wyświetlenie procesów, które trzymają plik dziennika:
+Wyświetlenie procesów, które trzymają plik kosza:
 
 ```nurt example
 open_files "/var/log/app/current.log"

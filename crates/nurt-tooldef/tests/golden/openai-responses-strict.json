@@ -159,7 +159,7 @@
           "string",
           "null"
         ],
-        "description": "Session identifier recorded in the journal. Minimum length: `1`."
+        "description": "Session identifier recorded in the log. Minimum length: `1`."
       },
       "language": {
         "enum": [

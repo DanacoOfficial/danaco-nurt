@@ -873,7 +873,7 @@ fn switch_in(
     let target = preserved
         .into_iter()
         .next()
-        .ok_or_else(|| Error::new(ErrorCode::Internal, "the journal declared no target"))?;
+        .ok_or_else(|| Error::new(ErrorCode::Internal, "the trash declared no target"))?;
     {
         let mut handle = tx.stage(target.index)?;
         let mut source =

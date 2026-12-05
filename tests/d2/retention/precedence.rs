@@ -52,7 +52,7 @@ impl Dimension {
         }
     }
 
-    /// Value in the form of `journal.status`.
+    /// Value in the form of `log.status`.
     fn parsed(self, text: &str) -> Value {
         let value = match self {
             Self::Steps => {

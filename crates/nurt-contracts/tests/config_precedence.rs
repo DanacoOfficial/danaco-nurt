@@ -95,7 +95,7 @@ fn untrusted_project_level_is_skipped_for_journal_keys() {
     let resolved = resolve(&layers, false).unwrap();
     assert_eq!(resolved.notes.len(), 3);
     for note in &resolved.notes {
-        assert_eq!(note.kind, ConfigNoteKind::JournalConfigIgnored);
+        assert_eq!(note.kind, ConfigNoteKind::TrashConfigIgnored);
         assert_eq!(note.level, ConfigLevel::Project);
         assert_eq!(note.origin, "project.toml");
     }
@@ -265,7 +265,7 @@ fn allowed_at_table() {
     assert_eq!(KeyAccess::TrustedProjectOnly.permits(true), Ok(()));
     assert_eq!(
         KeyAccess::TrustedProjectOnly.permits(false),
-        Err(ConfigNoteKind::JournalConfigIgnored)
+        Err(ConfigNoteKind::TrashConfigIgnored)
     );
 }
 
