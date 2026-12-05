@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The tool `nurt` (MCP, and every format of `nurt-tooldef`) takes the argument
+  `params`: an object with the values of the parameters of a program that
+  starts with `params { … }`, by name, as `nurt run file.nurt` takes them from
+  the command line. A program with parameters without defaults can now be run
+  through the tool. The values are checked against the declaration before any
+  effect, as for the command line.
+
 - `git.merge`, `git.rebase` and `git.pull` take `sign` (`auto`, `true`,
   `false`), as `git.commit` does, and sign the commits they create through the
   one path of `git.commit`: `auto` follows `commit.gpgSign`. A merge commit

@@ -138,6 +138,29 @@ mod tests {
         assert_eq!(request.options.preview, Some(true));
     }
 
+    #[test]
+    fn params_go_to_the_envelope_and_not_to_the_options() {
+        let request = request_from_arguments(
+            ToolFormat::Mcp,
+            &json!({"program": "params { dir: path }", "params": {"dir": "/srv/app", "keep": 7}}),
+        )
+        .unwrap();
+        let params = request.params.expect("the parameters of the script");
+        assert_eq!(params["dir"], "/srv/app");
+        assert_eq!(params["keep"], 7);
+        assert!(request.options.is_empty());
+    }
+
+    #[test]
+    fn params_given_as_text_are_read_in_the_formats_that_pass_objects_as_text() {
+        let request = request_from_arguments(
+            ToolFormat::Gemini,
+            &json!({"program": "help", "params": "{\"keep\": 7}"}),
+        )
+        .unwrap();
+        assert_eq!(request.params.unwrap()["keep"], 7);
+    }
+
     /// A minimal syntax tree from the published examples.
     const TREE: &str = include_str!("../../../spec/golden/ast/example-37-journal-space.json");
 

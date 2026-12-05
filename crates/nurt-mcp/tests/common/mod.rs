@@ -300,6 +300,14 @@ impl Backend for MockBackend {
                 failed(ErrorCode::ApprovalRequired, "the call does not approve"),
                 "error E_APPROVAL_REQUIRED",
             )),
+            "echo-params" => {
+                let echoed = serde_json::to_string(&request.params).unwrap_or_default();
+                Ok(response(
+                    request,
+                    Report::new(ReportStatus::Ok, "find"),
+                    &echoed,
+                ))
+            }
             "fail" => Ok(response(
                 request,
                 failed(ErrorCode::Syntax, "unexpected token"),
