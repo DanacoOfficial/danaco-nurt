@@ -61,7 +61,7 @@ pub(crate) struct Runner<'a> {
 }
 
 /// Status line of GnuPG: the keyword and the text after it.
-type Status = (String, String);
+pub(crate) type Status = (String, String);
 
 pub(crate) fn sign(
     runner: Option<Runner<'_>>,
@@ -308,7 +308,7 @@ fn run_sign(
 }
 
 /// The error for a run of GnuPG that created no signature.
-fn sign_failure(
+pub(crate) fn sign_failure(
     program: &str,
     key: Option<&str>,
     outcome: &ProgramOutcome,
@@ -422,7 +422,7 @@ fn execute(
 /// As [`execute`], with `GNUPGHOME` set to `home` when it is given: the
 /// directory that the caller named explicitly. Without it the program keeps
 /// the variable that it inherits and its own default.
-fn execute_with_home(
+pub(crate) fn execute_with_home(
     runner: Runner<'_>,
     program: &str,
     args: Vec<String>,
@@ -460,7 +460,7 @@ fn execute_with_home(
     Ok(outcome)
 }
 
-fn statuses(output: &[u8]) -> Vec<Status> {
+pub(crate) fn statuses(output: &[u8]) -> Vec<Status> {
     String::from_utf8_lossy(output)
         .lines()
         .filter_map(|line| line.strip_prefix(STATUS_PREFIX))
@@ -472,7 +472,7 @@ fn statuses(output: &[u8]) -> Vec<Status> {
 }
 
 /// The armored signature with LF line endings and a final line feed.
-fn armored_lf(output: &[u8]) -> Vec<u8> {
+pub(crate) fn armored_lf(output: &[u8]) -> Vec<u8> {
     let mut armored: Vec<u8> = output
         .iter()
         .copied()
@@ -490,7 +490,7 @@ fn program_of(config: &SigningConfig) -> &str {
 
 /// The key to sign with: `user.signingKey`, otherwise the identity of the
 /// committer or tagger, as Git does.
-fn key_spec(config: &SigningConfig) -> Option<&str> {
+pub(crate) fn key_spec(config: &SigningConfig) -> Option<&str> {
     config
         .signing_key
         .as_deref()
@@ -515,7 +515,7 @@ fn keyring_of(home: &Path) -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
-fn scratch_dir() -> Result<tempfile::TempDir> {
+pub(crate) fn scratch_dir() -> Result<tempfile::TempDir> {
     tempfile::Builder::new()
         .prefix("nurt-gnupg-")
         .tempdir()
@@ -555,7 +555,7 @@ fn msys_path(arg: String) -> String {
 /// Path argument of `gpg`; on Windows with `/` separators, which both the
 /// native GnuPG and the MSYS build that comes with Git for Windows read,
 /// while the MSYS build takes a path with `\\` for a relative one.
-fn path_arg(path: &Path) -> String {
+pub(crate) fn path_arg(path: &Path) -> String {
     let text = path.to_string_lossy();
     if cfg!(windows) {
         text.replace('\\', "/")

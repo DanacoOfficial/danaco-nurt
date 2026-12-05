@@ -219,6 +219,13 @@ fn finish(
     })
 }
 
+/// The SSH fingerprint `SHA256:…` of the key that made the armored signature.
+pub(crate) fn fingerprint_of(armored: &[u8]) -> Option<String> {
+    let sshsig = SshSig::from_pem(armored).ok()?;
+    let public = PublicKey::from(sshsig.public_key().clone());
+    Some(public.fingerprint(HashAlg::Sha256).to_string())
+}
+
 pub(crate) fn verify(
     payload: &[u8],
     signature: &[u8],

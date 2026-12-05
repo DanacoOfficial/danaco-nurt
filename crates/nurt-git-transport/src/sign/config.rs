@@ -30,12 +30,14 @@ const NANOS_PER_SECOND: i128 = 1_000_000_000;
 /// of precedence.
 const OPENPGP_PROGRAM_KEYS: [&str; 2] = ["gpg.openpgp.program", "gpg.program"];
 
-/// Configuration keys naming signing programs that Nurt does not run.
-const PROGRAM_KEYS: [&str; 3] = [
-    "gpg.x509.program",
-    "gpg.ssh.program",
-    "gpg.ssh.defaultKeyCommand",
-];
+/// Key naming the program of X.509 signatures.
+const X509_PROGRAM_KEY: &str = "gpg.x509.program";
+
+/// Key naming the program of SSH signatures.
+const SSH_PROGRAM_KEY: &str = "gpg.ssh.program";
+
+/// Key naming the command that gives the SSH key when none is configured.
+const SSH_DEFAULT_KEY_COMMAND_KEY: &str = "gpg.ssh.defaultKeyCommand";
 
 const ENV_GNUPGHOME: &str = "GNUPGHOME";
 const ENV_SSH_AUTH_SOCK: &str = "SSH_AUTH_SOCK";
@@ -68,6 +70,9 @@ impl SigningConfig {
             ssh_passphrase_file: None,
             gnupg_home: None,
             gpg_program: None,
+            ssh_program: None,
+            ssh_default_key_command: None,
+            x509_program: None,
             ssh_auth_sock: None,
             home: None,
             work_dir: None,
@@ -85,10 +90,13 @@ impl SigningConfig {
     /// variables `GNUPGHOME`, `SSH_AUTH_SOCK`, `NURT_GPG_PASSPHRASE_FILE` and
     /// `NURT_SSH_KEY_PASSPHRASE_FILE` from the host of `ctx`, and the time
     /// from its clock. `gpg.openpgp.program` or `gpg.program` names the
-    /// program of OpenPGP signatures. Keys naming other programs
-    /// (`gpg.ssh.program`, `gpg.ssh.defaultKeyCommand` and the like) are
-    /// listed in [`ignored_settings`](SigningConfig::ignored_settings);
-    /// `gpg.program` is listed there too when the format is not `openpgp`.
+    /// program of OpenPGP signatures, `gpg.x509.program` the program of X.509
+    /// signatures (`gpgsm` by default), `gpg.ssh.program` the program of SSH
+    /// signatures (`ssh-keygen`; without it the signature is made in process)
+    /// and `gpg.ssh.defaultKeyCommand` the command that names the SSH key
+    /// when `user.signingKey` is not set. A key of a program that the format
+    /// does not use is listed in
+    /// [`ignored_settings`](SigningConfig::ignored_settings).
     ///
     /// # Errors
     ///
@@ -117,13 +125,25 @@ impl SigningConfig {
         config.gnupg_home = env.gnupg_home();
         config.ssh_auth_sock = env.ssh_auth_sock();
         config.gpg_program = openpgp_program(git);
-        config.ignored_settings = OPENPGP_PROGRAM_KEYS
-            .iter()
-            .filter(|_| format != SignatureFormat::Openpgp)
-            .chain(PROGRAM_KEYS.iter())
-            .filter(|key| git.string(**key).is_some())
-            .map(|key| (*key).to_owned())
-            .collect();
+        config.x509_program = program_of(git, X509_PROGRAM_KEY);
+        config.ssh_program = program_of(git, SSH_PROGRAM_KEY);
+        config.ssh_default_key_command = program_of(git, SSH_DEFAULT_KEY_COMMAND_KEY);
+        let unused = |key: &str, used: bool| !used && git.string(key).is_some();
+        let mut ignored: Vec<String> = Vec::new();
+        for key in OPENPGP_PROGRAM_KEYS {
+            if unused(key, format == SignatureFormat::Openpgp) {
+                ignored.push(key.to_owned());
+            }
+        }
+        if unused(X509_PROGRAM_KEY, format == SignatureFormat::X509) {
+            ignored.push(X509_PROGRAM_KEY.to_owned());
+        }
+        for key in [SSH_PROGRAM_KEY, SSH_DEFAULT_KEY_COMMAND_KEY] {
+            if unused(key, format == SignatureFormat::Ssh) {
+                ignored.push(key.to_owned());
+            }
+        }
+        config.ignored_settings = ignored;
         Ok(config)
     }
 }
@@ -151,7 +171,8 @@ impl SigningConfig {
     }
 
     /// Notable entry `signing_program_ignored` when the configuration names
-    /// signing programs, which Nurt does not run; `None` otherwise.
+    /// signing programs that the format of the signature does not use;
+    /// `None` otherwise.
     #[must_use]
     pub fn ignored_programs_note(&self) -> Option<NotableEntry> {
         if self.ignored_settings.is_empty() {
@@ -160,7 +181,8 @@ impl SigningConfig {
         let mut entry = NotableEntry::new(Notable::SigningProgramIgnored);
         entry.count = u64::try_from(self.ignored_settings.len()).ok();
         entry.detail = Some(format!(
-            "no program is run for these signatures; ignored {}",
+            "the format `{}` runs no such program; ignored {}",
+            self.format,
             self.ignored_settings.join(", ")
         ));
         Some(entry)
@@ -215,6 +237,13 @@ impl VerifyConfig {
     }
 }
 
+/// The non-empty value of the configuration key `key`.
+fn program_of(git: &gix::config::File, key: &str) -> Option<String> {
+    git.string(key)
+        .map(|value| value.to_str_lossy().trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
 /// The program of OpenPGP signatures named by the Git configuration.
 fn openpgp_program(git: &gix::config::File) -> Option<String> {
     OPENPGP_PROGRAM_KEYS.iter().find_map(|key| {
@@ -243,7 +272,7 @@ fn format_of(git: &gix::config::File) -> Result<SignatureFormat> {
         Err(_) => Err(sign_error(
             UNSUPPORTED_FORMAT,
             format!(
-                "`gpg.format` has the unknown value `{}`; use `openpgp` or `ssh`",
+                "`gpg.format` has the unknown value `{}`; use `openpgp`, `ssh` or `x509`",
                 value.to_str_lossy()
             ),
         )),
