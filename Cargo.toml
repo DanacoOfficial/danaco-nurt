@@ -425,8 +425,17 @@ rcgen = { version = "0.14.10", default-features = false, features = ["aws_lc_rs"
 [profile.dev]
 debug = "line-tables-only"
 
+# Dependencies carry no debug information: the build directory and the CI
+# cache are smaller and linking is shorter; the packages of the workspace keep
+# the line tables for backtraces.
+[profile.dev.package."*"]
+debug = 0
+
 [profile.test]
 debug = "line-tables-only"
+
+[profile.test.package."*"]
+debug = 0
 
 [profile.release]
 lto = "thin"
