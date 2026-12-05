@@ -52,7 +52,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::{Read as _, Seek, SeekFrom};
 
 use nurt_contracts::config::{AgeLimit, ByteLimit, Oversize, StepLimit};
-use nurt_contracts::env::ClockStamp;
+use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, ContentHash, Durability, ExtendedMeta, FileKind, FileLock, Follow, FsError,
@@ -318,6 +318,12 @@ pub(crate) struct Tx<'a> {
     exempt: Vec<ExemptWrite>,
     uuid: uuid::Uuid,
     stamp: ClockStamp,
+    /// The real wall time of the commit, which the entry shows as its time.
+    /// `stamp` holds the effective wall time of the retention clock, which
+    /// never runs backwards and so can stay ahead of the real time for good
+    /// after the clock of the host was set forward; it ages the entry and
+    /// does not date it.
+    real_time: WallTime,
     ast: serde_json::Value,
     ast_hash: ContentHash,
     external_since: Option<std::time::Duration>,
@@ -626,6 +632,7 @@ impl<'a> Tx<'a> {
             exempt: Vec::new(),
             uuid: uuid::Uuid::new_v4(),
             stamp: ctx.clock.stamp(),
+            real_time: ctx.clock.now(),
             external_since: None,
             budgeted: Vec::new(),
             volumes: HashMap::new(),
@@ -928,7 +935,7 @@ impl<'a> Tx<'a> {
             },
             op: self.op.unwrap_or(OpId(0)),
             uuid: self.uuid,
-            time: self.stamp.wall,
+            time: self.real_time,
             time_basis: self.stamp.clone(),
             kind: self.request.kind.clone(),
             session: self.request.session.clone(),
