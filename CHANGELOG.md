@@ -20,6 +20,8 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-05
+
 ### Added
 
 - The call of a function inside an expression (`filter`, `assert`, `select`,
