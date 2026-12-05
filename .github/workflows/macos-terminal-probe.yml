@@ -1,0 +1,51 @@
+# Temporary probe of job control on a pseudoterminal on macOS; removed before
+# the pull request is merged.
+name: macOS terminal probe
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  probe:
+    name: macOS terminal probe
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Probe the stop with Python
+        run: python3 -I tools/ci/probe-stop.py
+      - name: Install toolchain
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
+        with:
+          tool: cargo-nextest
+      - name: Build the tests of nurt-proc
+        run: cargo nextest run -p nurt-proc --lib --locked --no-run
+      - name: Run the job control tests with a process listing
+        env:
+          RUST_BACKTRACE: "1"
+        run: |
+          ( for _ in $(seq 1 600); do
+              ps -A -o pid,ppid,pgid,sess,tpgid,stat,tty,command | grep -E '[s]h -c echo started' || true
+              sleep 0.05
+            done ) > ps.log 2>&1 &
+          watcher=$!
+          status=0
+          cargo nextest run -p nurt-proc --lib --locked --no-fail-fast \
+            -E 'test(/terminal::unix::tests::(ctrl_z|bg_continues|without_job_control)/)' || status=$?
+          cargo test -p nurt-proc --lib --locked -- --test-threads=1 \
+            terminal::unix::tests::ctrl_z terminal::unix::tests::bg_continues || status=$?
+          kill "$watcher" 2>/dev/null || true
+          echo "---- process listing (changes only) ----"
+          uniq ps.log | head -400
+          exit "$status"
