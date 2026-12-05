@@ -1184,7 +1184,7 @@ impl Engine {
         })
     }
 
-    /// Operations recorded in the journal.
+    /// Operations recorded in the log.
     ///
     /// # Errors
     ///
@@ -2973,6 +2973,24 @@ fn lists_targets(operation: &OperationOutcome) -> bool {
     )
 }
 
+/// The number of targets that the `effect` records of an operation state
+/// when the operation lists no changes: the entries that `trash.pin` pinned,
+/// the processes that `suspend` stopped. The report counts them as targets.
+fn stated_targets(operation: &OperationOutcome) -> u64 {
+    let preview = operation
+        .effect
+        .iter()
+        .flat_map(|effect| effect.preview.iter());
+    preview
+        .chain(&operation.result.records)
+        .filter(|record| record.kind == RecordKind::Effect)
+        .filter_map(|record| match record.get("targets") {
+            Some(Value::Int(number)) => u64::try_from(*number).ok(),
+            _ => None,
+        })
+        .fold(0, u64::saturating_add)
+}
+
 /// [`lists_targets`] for an effect with or without changes and the records
 /// that describe it.
 fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Record>) -> bool {
@@ -3054,7 +3072,9 @@ fn add_operation<'c>(
     status: ReportStatus,
 ) -> ReportBuilder<'c> {
     if !lists_targets(&operation) {
-        builder = builder.lists_targets(false);
+        builder = builder
+            .lists_targets(false)
+            .stated_targets(stated_targets(&operation));
     }
     let OperationOutcome {
         index,

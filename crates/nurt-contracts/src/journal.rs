@@ -2045,10 +2045,25 @@ pub struct JournalState {
     pub entries_available: u64,
     /// Tombstones of expired entries kept for `history`.
     pub entries_expired: u64,
-    /// Logical bytes held.
+    /// Logical bytes held; the entries that are being released are not
+    /// counted (see `bytes_expiring`).
     pub bytes_held: u64,
-    /// Estimated physical bytes, block sharing taken into account.
+    /// Estimated physical bytes, block sharing taken into account; the entries
+    /// that are being released are not counted.
     pub bytes_physical: u64,
+    /// Logical bytes of the entries that are being released. `trash.space`
+    /// reports `bytes_held + bytes_expiring` of every account as `trash_bytes`.
+    pub bytes_expiring: u64,
+    /// Logical bytes that reclaim may release now: the entries that are
+    /// available, partial or undone. `trash.space` reports the same measure of
+    /// every account as `reclaimable`.
+    pub bytes_reclaimable: u64,
+    /// Entries that the step and age limits do not expire yet, because the
+    /// session that made them has not ended.
+    pub entries_in_active_sessions: u64,
+    /// Seconds without an operation after which a session has ended
+    /// (`journal.session_idle`).
+    pub session_idle_secs: u64,
     /// Oldest available entry.
     pub oldest: Option<OldestEntry>,
     /// Effective limits with their sources.
@@ -2077,14 +2092,20 @@ pub struct VolumeSpace {
     pub free: u64,
     /// Free bytes if the journal were empty.
     pub free_without_trash: u64,
-    /// Bytes the journal could release now.
+    /// Bytes the trash could release now: the `bytes_reclaimable` of
+    /// `log.status` for every account.
     pub reclaimable: u64,
     /// Reserve.
     pub reserve: u64,
     /// Soft threshold.
     pub soft: u64,
-    /// Logical bytes held by the journal.
+    /// Logical bytes held by the journal, the entries that are being released
+    /// included: `bytes_held + bytes_expiring` of `log.status` for every
+    /// account.
     pub trash_bytes: u64,
+    /// The part of `trash_bytes` that belongs to the entries that are being
+    /// released.
+    pub bytes_expiring: u64,
     /// Why the journal is off; `None` when it is on.
     pub inactive: Option<InactiveReason>,
 }

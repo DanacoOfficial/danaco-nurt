@@ -43,7 +43,12 @@ limit ma źródło `floor`.
 |---|---|
 | `active` | kosz przechowuje dane na woluminie |
 | `entries` | wpisy, które można cofnąć, łącznie z wpisami częściowymi |
-| `bytes` | bajty logiczne przechowywane przez kosz |
+| `bytes` | bajty logiczne przechowywane przez kosz; wpisy, które są zwalniane, nie są liczone |
+| `bytes_physical` | szacowane bajty na dysku, blok współdzielony przez pliki liczony raz |
+| `bytes_expiring` | bajty logiczne wpisów, które są zwalniane |
+| `bytes_reclaimable` | część `bytes`, którą odzyskiwanie miejsca może teraz zwolnić: wpisy, które można cofnąć, wpisy częściowe i wpisy cofnięte |
+| `entries_in_active_sessions` | wpisy, których limity `steps` i `age` jeszcze nie wygaszają, bo sesja, która je wykonała, jeszcze się nie skończyła |
+| `session_idle` | czas bez operacji, po którym sesja jest zakończona (`journal.session_idle`) |
 | `limits` | limity `steps`, `age` i `size`, każdy z `name`, `value`, `source`, `scope` i `floor` |
 | `volume` | punkt montowania woluminu |
 | `oldest` | czas zatwierdzenia najstarszego wpisu, który można cofnąć |
@@ -56,6 +61,21 @@ limit ma źródło `floor`.
 `floor` podaje dolny próg ochrony dla `steps` i `age`; jest nieobecny, gdy
 obowiązuje tylko minimum projektu. `unlimited` jest wartością limitu, który jest
 wyłączony.
+
+Rozmiary mają jedną definicję w `log.status`, `trash.limits` (które podaje te
+same rekordy bez wartości) i `trash.space`. Z `scope: all_accounts`
+`trash.space` podaje te same miary dla całego woluminu: `trash_bytes` to
+`bytes` plus `bytes_expiring`, `reclaimable` to `bytes_reclaimable`, a
+`bytes_expiring` jest polem o tej samej nazwie. `trash.purge` z
+`preview: true` podaje bajty wpisów, które by zwolniło.
+
+Limity `steps` i `age` dotyczą wpisów sesji dopiero po jej zakończeniu, czyli
+gdy nie wykonała operacji przez `session_idle` (domyślnie 4 godziny). Do tego
+czasu wszystkie jej wpisy można cofnąć bez względu na ich liczbę i wiek, więc
+wolumin może przechowywać więcej wpisów, niż pozwalają limity;
+`entries_in_active_sessions` je liczy. Wygaszanie według limitów działa przy
+starcie programu, w usłudze miejsca oraz po zatwierdzeniu, gdy od ostatniego
+przeglądu minął odstęp przeglądu; w międzyczasie nie działa.
 
 ## Parametry {#parameters}
 
@@ -74,7 +94,7 @@ wyłączony.
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |

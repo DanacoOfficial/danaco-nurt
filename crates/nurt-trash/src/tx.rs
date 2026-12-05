@@ -4096,6 +4096,13 @@ impl MutationTx for Tx<'_> {
         if self.phase != Phase::Halted {
             self.phase = Phase::Done;
         }
+        if result.is_ok() && !self.ctx.settings.review_interval.is_zero() {
+            // The limits are also applied after a commit, once the review
+            // interval has passed, so that a long-running process does not
+            // keep entries over the limits until its next start. A failure
+            // of the review does not fail the change that was committed.
+            let _ = crate::retention::expiry::sweep_if_due(self.ctx);
+        }
         result
     }
 

@@ -100,6 +100,14 @@ fn state_record(state: &JournalState) -> StateRecord {
         active: state.inactive.is_none(),
         entries: state.entries_available,
         bytes: Size::from_bytes(state.bytes_held),
+        bytes_physical: Some(Size::from_bytes(state.bytes_physical)),
+        bytes_expiring: Some(Size::from_bytes(state.bytes_expiring)),
+        bytes_reclaimable: Some(Size::from_bytes(state.bytes_reclaimable)),
+        entries_in_active_sessions: Some(state.entries_in_active_sessions),
+        session_idle: i64::try_from(state.session_idle_secs)
+            .ok()
+            .and_then(|secs| secs.checked_mul(1000))
+            .map(value::Duration::from_millis),
         limits: journal_limits(
             &state.limits,
             state.floor.as_ref().map(|floor| &floor.value),

@@ -35,7 +35,11 @@ który przechowuje część operacji. Przypięcie nie zmienia ani wpisu, ani jeg
 skrótu, nie tworzy wpisu kosza i nie zużywa numeru operacji ani kroku.
 
 Wpisy, które nie istnieją, wygasły albo zostały cofnięte, są wymienione w
-`not_available` i pozostawione bez zmian. Wynik nie podaje, kiedy przypięcie się
+`not_available` i pozostawione bez zmian. Gdy część wpisów została przypięta lub
+zwolniona, pierwszy wiersz liczy je jako cele (`2 targets`), a rekord podaje
+`changed`, `not_available` i `expired`. Gdy żaden wpis nie został przypięty ani
+zwolniony, bo wszystkie podane wpisy są niedostępne, wywołanie kończy się
+błędem `E_LOG_NOOP` i wymienia numery. Wynik nie podaje, kiedy przypięcie się
 kończy; `history` pokazuje, czy operacja jest przypięta.
 
 ## Parametry {#parameters}
@@ -56,7 +60,7 @@ kończy; `history` pokazuje, czy operacja jest przypięta.
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
@@ -86,6 +90,7 @@ trash.pin 18 release: true
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
+| `E_LOG_NOOP` | żaden z podanych wpisów nie jest dostępny (`entries_not_available`): nie istnieje, wygasł, został cofnięty albo należy do innego konta | wypisz wpisy poleceniem `history` i podaj numery dostępnych wpisów |
 | `E_IO` | nie można zapisać pliku przypięcia woluminu albo kosz woluminu wpisu jest niedostępny | zamontuj wolumin i sprawdź jego kosz poleceniem `log.status` |
 
 ## Powiązane {#related}

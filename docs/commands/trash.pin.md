@@ -42,7 +42,11 @@ nor its hash, creates no trash entry and consumes no operation number and
 no step.
 
 Entries that do not exist, expired or were undone are listed in
-`not_available` and left alone. The result does not state when a pin ends;
+`not_available` and left alone. When some of the entries were pinned or
+released, the first line counts them as targets (`2 targets`) and the record
+lists `changed`, `not_available` and `expired`. When none was pinned or
+released because every given entry is not available, the call fails with
+`E_LOG_NOOP` and names the numbers. The result does not state when a pin ends;
 `history` shows whether an operation is pinned.
 
 ## Parameters
@@ -63,7 +67,7 @@ Entries that do not exist, expired or were undone are listed in
 
 | Property | Value |
 |---|---|
-| Category | `trash` |
+| Category | `log` |
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
@@ -93,6 +97,7 @@ trash.pin 18 release: true
 
 | Code | Meaning | Typical fix |
 |---|---|---|
+| `E_LOG_NOOP` | no given entry is available (`entries_not_available`): none exists, expired, was undone or belongs to another account | list the entries with `history` and give numbers of entries that are available |
 | `E_IO` | the pin file of a volume cannot be written, or the trash of a volume of the entry is not available | mount the volume and check its trash with `log.status` |
 
 ## Related

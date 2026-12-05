@@ -3747,8 +3747,12 @@ record_struct! {
         reserve: Size,
         /// Soft threshold of free space.
         soft: Size,
-        /// Bytes held by the log.
+        /// Bytes held by the trash, the entries that are being released
+        /// included.
         trash_bytes: Size,
+        /// The part of `trash_bytes` that belongs to the entries that are
+        /// being released.
+        bytes_expiring: Option<Size>,
         /// The log is active on the volume.
         trash: bool,
         /// Why the log is not active.
@@ -4212,8 +4216,19 @@ record_struct! {
         active: bool,
         /// Number of entries.
         entries: u64,
-        /// Bytes held.
+        /// Bytes held; the entries that are being released are not counted.
         bytes: Size,
+        /// Estimated bytes on disk, a block that files share counted once.
+        bytes_physical: Option<Size>,
+        /// Bytes of the entries that are being released.
+        bytes_expiring: Option<Size>,
+        /// Bytes that reclaim for space may release now.
+        bytes_reclaimable: Option<Size>,
+        /// Entries that the step and age limits do not expire yet, because
+        /// their session has not ended.
+        entries_in_active_sessions: Option<u64>,
+        /// Time without an operation after which a session has ended.
+        session_idle: Option<Duration>,
         /// Active limits with their sources.
         limits: Vec<JournalLimit>,
         /// Volume, when one was selected.

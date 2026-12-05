@@ -24,6 +24,14 @@ progi chroniące miejsce użytkownika. Bez `volume` polecenie raportuje każdy
 wolumin znany usłudze miejsca; z `volume` raportuje wolumin, który zawiera
 ścieżkę.
 
+Rozmiary są takie jak w `log.status` dla każdego konta woluminu
+(`scope: all_accounts`): `trash_bytes` to bajty logiczne wpisów, czyli `bytes`
+plus `bytes_expiring` z `log.status`; `bytes_expiring` to ich część należąca do
+wpisów, które są zwalniane; `reclaimable` to `bytes_reclaimable` z
+`log.status`, czyli bajty, które odzyskiwanie miejsca może teraz zwolnić.
+`log.status` domyślnie liczy konto wywołania, więc jego liczby są mniejsze, gdy
+na wolumin piszą inne konta.
+
 Wolne miejsce `F` to miejsce dostępne dla konta po zajęciu swojej części przez
 kosz i po uwzględnieniu limitu konta, gdy limity obowiązują (`statvfs` w
 systemie Linux, `volumeAvailableCapacityKey` w systemie macOS,

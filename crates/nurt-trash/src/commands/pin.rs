@@ -91,6 +91,25 @@ fn effect(parsed: &PinArgs, result: &PinOutcome) -> nurt_contracts::record::Effe
     }
 }
 
+/// `E_LOG_NOOP` for a call whose entries are all unavailable: nothing was
+/// pinned or released, and the numbers say which entries were meant.
+fn none_available(parsed: &PinArgs, not_available: &[OpId]) -> Error {
+    let numbers = not_available
+        .iter()
+        .map(|op| op.0.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let done = if parsed.release { "released" } else { "pinned" };
+    Error::new(
+        ErrorCode::JournalNoop,
+        format!(
+            "no entry was {done}: entry {numbers} does not exist, expired, was undone or belongs to another account; list the entries with `history`"
+        ),
+    )
+    .with_problem("entries_not_available")
+    .with_found(numbers)
+}
+
 /// The `trash.pin` command.
 pub(super) struct Pin;
 
@@ -138,6 +157,9 @@ impl EffectStage for Pin {
             release: parsed.release,
             until: parsed.until,
         })?;
+        if result.changed.is_empty() && !result.not_available.is_empty() {
+            return Err(none_available(&parsed, &result.not_available));
+        }
         let irreversible = records::marker(Irreversible::TrashEntriesExpired, &result.expired)
             .into_iter()
             .collect();
@@ -182,6 +204,17 @@ mod tests {
             Some(&Value::Text("release".to_owned()))
         );
         assert!(!env.pinned(1));
+    }
+
+    #[test]
+    fn refuses_a_call_whose_entries_are_all_unavailable() {
+        let env = Env::new();
+        let ctx = env.ctx(NAME);
+        let error = apply(&env, &Pin, &call(NAME, &[("id", ids(&[8, 9]))]), &ctx).unwrap_err();
+        assert_eq!(error.code, ErrorCode::JournalNoop);
+        assert_eq!(error.problem.as_deref(), Some("entries_not_available"));
+        assert!(error.message.contains("8, 9"), "{}", error.message);
+        assert!(!env.pinned(8));
     }
 
     #[test]

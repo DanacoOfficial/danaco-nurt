@@ -913,8 +913,9 @@ Wolumin widziany przez kosz.
 | `reclaimable` | size | tak | Rozmiar, który kosz może zwolnić. |
 | `reserve` | size | tak | Rezerwa utrzymywana jako wolna. |
 | `soft` | size | tak | Miękki próg wolnego miejsca. |
-| `trash_bytes` | size | tak | Bajty zajęte przez kosz. |
-| `journal` | bool | tak | Kosz jest aktywny na woluminie. |
+| `trash_bytes` | size | tak | Bajty zajęte przez kosz, łącznie z wpisami, które są zwalniane. |
+| `bytes_expiring` | size | nie | Część `trash_bytes` należąca do wpisów, które są zwalniane. |
+| `trash` | bool | tak | Kosz jest aktywny na woluminie. |
 | `trash_reason` | text | nie | Dlaczego kosz nie jest aktywny. |
 
 ### program_card {#programcard}
@@ -1174,7 +1175,12 @@ Stan i limity logu operacji.
 |---|---|---|---|
 | `active` | bool | tak | Kosz jest aktywny. |
 | `entries` | int | tak | Liczba wpisów. |
-| `bytes` | size | tak | Przechowywane bajty. |
+| `bytes` | size | tak | Przechowywane bajty; wpisy, które są zwalniane, nie są liczone. |
+| `bytes_physical` | size | nie | Szacowane bajty na dysku, blok współdzielony przez pliki liczony raz. |
+| `bytes_expiring` | size | nie | Bajty wpisów, które są zwalniane. |
+| `bytes_reclaimable` | size | nie | Bajty, które odzyskiwanie miejsca może teraz zwolnić. |
+| `entries_in_active_sessions` | int | nie | Wpisy, których limity kroków i wieku jeszcze nie wygaszają, bo ich sesja się nie skończyła. |
+| `session_idle` | duration | nie | Czas bez operacji, po którym sesja jest zakończona. |
 | `limits` | list<object [`JournalLimit`](#journallimit)> | tak | Aktywne limity wraz z ich źródłami. |
 | `volume` | path | nie | Wolumin, gdy został wybrany. |
 | `oldest` | instant | nie | Czas najstarszego wpisu. |

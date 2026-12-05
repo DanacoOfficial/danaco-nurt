@@ -30,6 +30,14 @@ see it, the space the trash holds and could release, and the thresholds that
 protect user space. Without `volume` the command reports every volume known to
 the space service; with `volume` it reports the volume that contains the path.
 
+The sizes are those of `log.status` for every account of the volume
+(`scope: all_accounts`): `trash_bytes` is the logical bytes of the entries,
+`bytes` plus `bytes_expiring` of `log.status`; `bytes_expiring` is the part of
+them that belongs to the entries that are being released; `reclaimable` is
+`bytes_reclaimable` of `log.status`, the bytes that reclaim for space may
+release now. `log.status` counts the account of the call by default, so its
+numbers are smaller when other accounts write to the volume.
+
 Free space `F` is the space available to the account after the trash took
 its share and after the account quota, when quotas apply (`statvfs` on Linux,
 `volumeAvailableCapacityKey` on macOS, `GetDiskFreeSpaceExW` on Windows).

@@ -51,6 +51,7 @@ fn volume_record(space: &VolumeSpace) -> Volume {
         reserve: Size::from_bytes(space.reserve),
         soft: Size::from_bytes(space.soft),
         trash_bytes: Size::from_bytes(space.trash_bytes),
+        bytes_expiring: Some(Size::from_bytes(space.bytes_expiring)),
         trash: space.inactive.is_none(),
         trash_reason: space.inactive.map(|reason| reason.as_str().to_owned()),
     }

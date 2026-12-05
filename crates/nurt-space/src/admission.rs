@@ -31,7 +31,7 @@ use nurt_contracts::env::Clock;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FsWrite, VolumeId, VolumeInfo};
 use nurt_contracts::journal::{
-    Admission, AdmissionDecision, AdmissionRequest, Eligibility, InactiveReason, OpId,
+    Admission, AdmissionDecision, AdmissionRequest, Eligibility, EntryState, InactiveReason, OpId,
     ServiceLiveness, Thresholds, VolumeSpace, VolumeState, VolumeStatus,
 };
 use nurt_contracts::report::Irreversible;
@@ -167,6 +167,10 @@ fn space_record(
         .iter()
         .filter(|entry| reclaim::releasable(entry))
         .fold(0_u64, |sum, entry| sum.saturating_add(entry.bytes));
+    let bytes_expiring = entries
+        .iter()
+        .filter(|entry| entry.state == EntryState::Expiring)
+        .fold(0_u64, |sum, entry| sum.saturating_add(entry.bytes));
     let inactive = match eligibility {
         Eligibility::Inactive(reason) => Some(reason),
         Eligibility::Eligible => hard(thresholds::state(reading.free, thresholds))
@@ -182,6 +186,7 @@ fn space_record(
         reserve: thresholds.reserve,
         soft: thresholds.soft,
         trash_bytes,
+        bytes_expiring,
         inactive,
     }
 }
@@ -1041,6 +1046,40 @@ mod tests {
             pinned: false,
             overdue: None,
         }
+    }
+
+    #[test]
+    fn space_record_names_the_bytes_of_the_entries_being_released() {
+        let thresholds = Thresholds {
+            reserve: RESERVE,
+            soft: SOFT,
+            margin: MARGIN,
+            hysteresis: HYSTERESIS,
+        };
+        let entries = [
+            entry(1, EntryState::Committed, 300),
+            entry(2, EntryState::Expiring, 400),
+        ];
+        let reading = Measurement {
+            free: 5_000,
+            total: CAPACITY,
+            quota_limited: false,
+        };
+        let record = space_record(
+            &volume_info(false),
+            &reading,
+            &thresholds,
+            &entries,
+            Eligibility::Eligible,
+        );
+        assert_eq!(
+            (
+                record.trash_bytes,
+                record.bytes_expiring,
+                record.reclaimable
+            ),
+            (700, 400, 300)
+        );
     }
 
     #[test]

@@ -74,6 +74,7 @@ pub struct ReportBuilder<'c> {
     list_limit: Option<usize>,
     effect: Option<EffectKind>,
     lists_targets: bool,
+    stated_targets: u64,
     lsp_edits: Option<u64>,
     syntax_edits: Option<u64>,
 }
@@ -107,6 +108,7 @@ impl<'c> ReportBuilder<'c> {
             list_limit: None,
             effect: None,
             lists_targets: true,
+            stated_targets: 0,
             lsp_edits: None,
             syntax_edits: None,
         }
@@ -131,6 +133,18 @@ impl<'c> ReportBuilder<'c> {
     #[must_use]
     pub fn lists_targets(mut self, lists: bool) -> Self {
         self.lists_targets = lists;
+        self
+    }
+
+    /// Adds the number of targets that the `effect` record of a command
+    /// states when the command lists no changes, as `trash.pin` does for the
+    /// entries it pinned. The report counts them as targets, so that the first
+    /// line does not say `nothing matched` about a call that did something;
+    /// the counts of several operations add up. Changes that are listed count
+    /// by themselves, and the number is not used then.
+    #[must_use]
+    pub fn stated_targets(mut self, count: u64) -> Self {
+        self.stated_targets = self.stated_targets.saturating_add(count);
         self
     }
 
@@ -384,11 +398,18 @@ impl<'c> ReportBuilder<'c> {
             list_limit,
             effect,
             lists_targets,
+            stated_targets,
             lsp_edits,
             syntax_edits,
             ..
         } = self;
-        let targets = targets.unwrap_or_else(|| count_targets(&changes));
+        let targets = targets.unwrap_or_else(|| {
+            let mut counted = count_targets(&changes);
+            if changes.is_empty() {
+                counted.count = stated_targets;
+            }
+            counted
+        });
         let config = ctx.config();
         report.summary = summarize_changes(&changes);
         if lsp_edits.is_some() || syntax_edits.is_some() {

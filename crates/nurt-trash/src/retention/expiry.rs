@@ -223,6 +223,22 @@ pub(crate) fn plan(input: &ExpiryInput<'_>) -> Vec<ExpiredEntry> {
     plan
 }
 
+/// Entries of the account that the step and age limits cannot expire yet:
+/// they can be removed, and the session that made them has not ended.
+pub(crate) fn in_active_sessions(input: &ExpiryInput<'_>) -> BTreeSet<OpId> {
+    let groups = groups(input.entries);
+    let own: Groups<'_> = groups
+        .iter()
+        .filter(|(_, parts)| is_own(parts, input.account))
+        .map(|(op, parts)| (*op, parts.clone()))
+        .collect();
+    let active = active_sessions(&own, input);
+    own.iter()
+        .filter(|(_, parts)| removable(parts) && in_active_session(parts, &active))
+        .map(|(op, _)| *op)
+        .collect()
+}
+
 /// Sessions that have not ended: the newest entry of the session is younger
 /// than `journal.session_idle`. The entries of such a session stay undoable
 /// whatever their number and age; the limits apply to them after the session
@@ -425,8 +441,26 @@ impl Snapshot {
 
     /// Expiry plan under `limits`.
     pub(crate) fn plan(&self, limits: &BTreeMap<AbsPath, EffectiveRetention>) -> Vec<ExpiredEntry> {
+        plan(&self.input(limits))
+    }
+
+    /// Entries of the account that the step and age limits do not expire
+    /// yet, because the session that made them has not ended.
+    pub(crate) fn in_active_sessions(
+        &self,
+        limits: &BTreeMap<AbsPath, EffectiveRetention>,
+    ) -> BTreeSet<OpId> {
+        in_active_sessions(&self.input(limits))
+    }
+
+    /// Seconds without an operation after which a session has ended.
+    pub(crate) fn session_idle_secs(&self) -> u64 {
+        self.resolved.config.journal.session_idle.as_std().as_secs()
+    }
+
+    fn input<'a>(&'a self, limits: &'a BTreeMap<AbsPath, EffectiveRetention>) -> ExpiryInput<'a> {
         let journal = &self.resolved.config.journal;
-        plan(&ExpiryInput {
+        ExpiryInput {
             entries: &self.entries,
             steps: &self.steps,
             limits,
@@ -438,7 +472,7 @@ impl Snapshot {
             ages: AgeEvaluator::new(&self.age, &self.now),
             session_idle: journal.session_idle.as_std(),
             account: self.account.as_deref(),
-        })
+        }
     }
 
     /// Expires the planned entries and records the clock observation.

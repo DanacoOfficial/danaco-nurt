@@ -29,6 +29,20 @@ their own version numbers, described in the specification.
   that already holds a repository is refused with `already_repository`, where
   `git init` would reinitialize it; a bare repository needs a path that does
   not exist.
+- `trash.pin` that pinned or released entries counts them as targets in the
+  first line (`2 targets`) instead of saying `nothing matched`, and the same
+  holds for the other commands whose effect record states a number of targets
+  without listing changes (`suspend`, `stop`). A call whose entries are all
+  unavailable fails with `E_LOG_NOOP` and the numbers.
+- The limits of the trash are also applied after a commit, once the review
+  interval has passed since the last review, so that a long-running process
+  (the MCP server) no longer keeps entries over the limits until its next
+  start. `log.status` reports `entries_in_active_sessions` and `session_idle`
+  (the entries of a session that has not ended are exempt from the step and
+  age limits), and the sizes have one definition: `bytes`, `bytes_physical`,
+  `bytes_expiring` and `bytes_reclaimable` in `log.status` and `trash.limits`,
+  and `bytes_expiring` next to `trash_bytes` and `reclaimable` in
+  `trash.space`.
 - `sql` creates the database file when a change names a file that does not
   exist and its directory does; the report lists the file as `create`, a
   preview shows it, undo removes it, and a statement that fails leaves no new

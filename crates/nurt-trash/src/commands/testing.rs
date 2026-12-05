@@ -107,6 +107,7 @@ impl FixedSpace {
             reserve: 15 * GIB,
             soft: 20 * GIB,
             trash_bytes: 2 * GIB,
+            bytes_expiring: 0,
             inactive,
         }
     }

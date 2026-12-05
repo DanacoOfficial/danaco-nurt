@@ -51,12 +51,32 @@ raises lower values from any level; a raised limit has the source `floor`.
 |---|---|
 | `active` | the trash keeps data on the volume |
 | `entries` | entries that can be undone, partial entries included |
-| `bytes` | logical bytes held by the trash |
+| `bytes` | logical bytes held by the trash; the entries that are being released are not counted |
+| `bytes_physical` | estimated bytes on disk, a block that files share counted once |
+| `bytes_expiring` | logical bytes of the entries that are being released |
+| `bytes_reclaimable` | the part of `bytes` that reclaim for space may release now: the entries that can be undone, partial entries and undone entries |
+| `entries_in_active_sessions` | entries that the limits `steps` and `age` do not expire yet, because the session that made them has not ended |
+| `session_idle` | time without an operation after which a session has ended (`journal.session_idle`) |
 | `limits` | the limits `steps`, `age` and `size`, each with `name`, `value`, `source`, `scope` and `floor` |
 | `volume` | mount point of the volume |
 | `oldest` | commit time of the oldest entry that can be undone |
 | `oldest_id` | number of that entry |
 | `reason` | why the trash is off on the volume, for example `service_down` or `network_volume`; absent when it is on |
+
+The sizes have one definition in `log.status`, `trash.limits` (which reports
+the same records without values) and `trash.space`. With `scope: all_accounts`
+`trash.space` reports the same measures for the whole volume: `trash_bytes` is
+`bytes` plus `bytes_expiring`, `reclaimable` is `bytes_reclaimable`, and
+`bytes_expiring` is the field of the same name. `trash.purge` with
+`preview: true` reports the bytes of the entries that it would release.
+
+The limits `steps` and `age` apply to the entries of a session only after the
+session has ended, that is when it made no operation for `session_idle` (4
+hours by default). Until then all its entries stay undoable whatever their
+number and age, so a volume can hold more entries than the limits allow;
+`entries_in_active_sessions` counts them. The expiry by the limits runs when a
+program starts, in the service of the space, and after a commit once the review
+interval has passed since the last review; it does not run in between.
 
 `source` names the level that set the value: `default`, `system`, `user`,
 `project`, `config_file`, `environment`, `session` (set by `trash.limits`
@@ -81,7 +101,7 @@ minimum applies. `unlimited` is the value of a limit that is off.
 
 | Property | Value |
 |---|---|
-| Category | `trash` |
+| Category | `log` |
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |

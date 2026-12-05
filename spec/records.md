@@ -915,7 +915,8 @@ Volume as seen by the trash.
 | `reclaimable` | size | yes | Size the trash can release. |
 | `reserve` | size | yes | Reserve kept free. |
 | `soft` | size | yes | Soft threshold of free space. |
-| `trash_bytes` | size | yes | Bytes held by the trash. |
+| `trash_bytes` | size | yes | Bytes held by the trash, the entries that are being released included. |
+| `bytes_expiring` | size | no | The part of `trash_bytes` that belongs to the entries that are being released. |
 | `trash` | bool | yes | The trash is active on the volume. |
 | `trash_reason` | text | no | Why the trash is not active. |
 
@@ -1176,7 +1177,12 @@ State and limits of the operation log.
 |---|---|---|---|
 | `active` | bool | yes | The trash is active. |
 | `entries` | int | yes | Number of entries. |
-| `bytes` | size | yes | Bytes held. |
+| `bytes` | size | yes | Bytes held; the entries that are being released are not counted. |
+| `bytes_physical` | size | no | Estimated bytes on disk, a block that files share counted once. |
+| `bytes_expiring` | size | no | Bytes of the entries that are being released. |
+| `bytes_reclaimable` | size | no | Bytes that reclaim for space may release now. |
+| `entries_in_active_sessions` | int | no | Entries that the step and age limits do not expire yet, because their session has not ended. |
+| `session_idle` | duration | no | Time without an operation after which a session has ended. |
 | `limits` | list<object [`JournalLimit`](#journallimit)> | yes | Active limits with their sources. |
 | `volume` | path | no | Volume, when one was selected. |
 | `oldest` | instant | no | Time of the oldest entry. |
