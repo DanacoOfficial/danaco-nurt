@@ -87,6 +87,9 @@ pub(crate) struct PumpParts {
     pub(crate) sink: Arc<dyn OutputSink>,
     /// Bytes written to the program before any key.
     pub(crate) input: Vec<u8>,
+    /// Identifier of the main process, which leads the process group and the
+    /// session of the program.
+    pub(crate) leader: u32,
     /// Whether the main process of the program is stopped.
     pub(crate) stopped: Box<dyn Fn() -> bool + Send>,
     /// Whether the main process of the program ended.
@@ -104,6 +107,7 @@ pub(crate) fn run_pump(parts: PumpParts) {
         attachment: parts.attachment,
         sink: parts.sink,
         input: parts.input,
+        leader: parts.leader,
         stopped: parts.stopped,
         exited: parts.exited,
     }

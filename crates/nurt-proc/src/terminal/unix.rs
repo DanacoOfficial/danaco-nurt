@@ -459,6 +459,9 @@ pub(crate) struct Pump {
     pub(crate) sink: Arc<dyn OutputSink>,
     /// Bytes written to the program before any key.
     pub(crate) input: Vec<u8>,
+    /// Identifier of the main process, which leads the process group and the
+    /// session of the program.
+    pub(crate) leader: u32,
     /// Whether the main process of the program is stopped.
     pub(crate) stopped: Box<dyn Fn() -> bool + Send>,
     /// Whether the main process of the program ended.
@@ -554,7 +557,12 @@ impl Pump {
                 match count {
                     0 => user_open = false,
                     count if count > 0 => {
-                        forward_keys(master, &buffer[..count.cast_unsigned()], &mut pending);
+                        forward_keys(
+                            master,
+                            self.leader,
+                            &buffer[..count.cast_unsigned()],
+                            &mut pending,
+                        );
                     }
                     _ => {
                         if !matches!(
@@ -642,12 +650,12 @@ impl Pump {
 /// foreground group of the program with `SIGSTOP`: the program leads a
 /// session of its own, its group is orphaned, and the kernel drops the
 /// `SIGTSTP` that the line discipline would send to such a group.
-fn forward_keys(master: RawFd, keys: &[u8], pending: &mut Vec<u8>) {
+fn forward_keys(master: RawFd, leader: u32, keys: &[u8], pending: &mut Vec<u8>) {
     let suspend = suspend_key(master);
     for &key in keys {
         if Some(key) == suspend {
             flush_pending(master, pending);
-            stop_foreground(master);
+            stop_foreground(master, leader);
         } else {
             pending.push(key);
         }
@@ -673,9 +681,18 @@ fn suspend_key(master: RawFd) -> Option<u8> {
 }
 
 /// Stops the foreground process group of the pseudoterminal.
-fn stop_foreground(master: RawFd) {
+///
+/// macOS gives the foreground group only to the session of the terminal, so
+/// `tcgetpgrp` on the master side fails there; the group of the main process,
+/// `leader`, which leads the session of the program, is stopped instead.
+fn stop_foreground(master: RawFd, leader: u32) {
     // SAFETY: `tcgetpgrp` only reads the foreground group of the terminal.
-    let group = unsafe { libc::tcgetpgrp(master) };
+    let reported = unsafe { libc::tcgetpgrp(master) };
+    let group = if reported > 0 {
+        reported
+    } else {
+        libc::pid_t::try_from(leader).unwrap_or(0)
+    };
     if group > 0 {
         // SAFETY: the signal goes to the group of the program on this
         // terminal, which this process started.

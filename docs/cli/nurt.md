@@ -74,7 +74,7 @@ The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` and the compati
 | `lsp` | `nurt-langserver` | `lsp` |
 | `migrate` | `nurt-migrate` | `migrate` |
 | `service` | `nurt-service` | `service` |
-| `journal` | `nurt-journal` | `journal salvage` |
+| `journal` | `nurt-trash` | `journal salvage` |
 | `sh` | `nurt-shcompat` | `sh`, `bash` |
 | `cmd` | `nurt-cmd` | `cmd` |
 | `pwsh` | `nurt-ps` | `pwsh` |

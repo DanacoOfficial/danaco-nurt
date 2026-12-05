@@ -34,15 +34,44 @@ their own version numbers, described in the specification.
 
 ### Changed
 
-- The journal moves the entries of a journal directory of an earlier release
-  (`.nurt-journal`), and of `.nurt/nurt.trash` once the system trash exists,
-  into the new trash by renaming; the registry of the account translates the
+- The crate `nurt-journal` is split into `nurt-log` (the sequence file, the
+  index of the operations and the errors of the journal files) and
+  `nurt-trash` (the entries, recovery, undo, redo and retention). The
+  directories `.nurt-journal` and `.nurt-journal.noindex` of earlier releases
+  are not recognised any more and their entries are not moved: the journal of
+  this release starts empty in `nurt.log` and `nurt.trash`. The format version
+  file of a trash directory reads `nurt-trash/1`, in the form `<name>/<version>`
+  of the other formats.
+- The journal moves the entries of `.nurt/nurt.trash` into the system trash
+  once it exists, by renaming; the registry of the account translates the
   directories recorded in manifests and in the index. The files `seq` and
-  `ops.jsonl` move from the state directory into the command log.
+  `ops.jsonl` move into the command log directory when that directory
+  changes.
 - The default of `journal.dir_name` is `.nurt`.
+- The repository keeps only `main`, one open branch `release-X.Y.Z` and the
+  heads of the open pull requests into it. The workflow `Branch policy`
+  retargets a pull request into `main` to the open release branch and fails
+  when another branch, a second release branch or a pull request into another
+  base exists; `CI` and `Repository hygiene` run in full after every merge
+  into the release branch. A fix reaches `main` only with the release that
+  contains it.
 
 ### Fixed
 
+- On macOS a program on the terminal of the user stops with Ctrl-Z and
+  continues with `fg` or `bg`. The wait for the end of the program took the
+  report of the stop for its end, because `waitid` of macOS returns a stop
+  also when only ends are requested; the terminal of the program was closed
+  and the hangup ended the stopped program.
+- `jobs` with a list of identifiers returns one record for every job of the
+  list, also for a job that ended before the call; such a job was left out of
+  the result and the header did not count it as finished.
+- The sequence file of the command log is replaced through a temporary file in
+  the directory of the command log, not in the state directory. When
+  `nurt.log` lies on another volume than the state directory, as
+  `/var/lib/nurt.log` does on a server whose accounts keep their state on a
+  data volume, the rename failed across volumes and every change was recorded
+  as irreversible with `journal_error`.
 - A file of a journal entry that the process may not read, such as a state
   file written by a process of the administrator, makes that entry damaged
   instead of stopping the journal, `undo`, `journal.status` and
@@ -114,6 +143,24 @@ their own version numbers, described in the specification.
 - The smoke test of the container images pulls an image that is not present
   before it runs it; the message of the pull reached the check of the version
   output, so the publication of the images of 0.1.7 failed.
+- On Windows a program on a pseudoconsole no longer takes over the redirected
+  standard handles of the process that starts it: the startup information
+  gives it invalid handles, so its output reaches the screen of the
+  pseudoconsole instead of the output of the parent.
+- On macOS the suspend key (Ctrl-Z) stops the process group of the program
+  when the terminal reports no foreground group: `tcgetpgrp` fails on the
+  master side of a pseudoterminal there, so nothing was stopped.
+- `rename` counts the groups of a pattern correctly when a character class
+  starts with `]` or `[^]`; the first `]` is a member of the class.
+- The `mypy` check of the Python binding accepts the lookup of a pending
+  request by a string, and the Go binding carries the file `NOTICE` that its
+  workflow compares with the one of the repository.
+- The tests of waiting for jobs and of the progress lines no longer depend on
+  the speed of the runner: the wait before the move to the background is 2 s,
+  the clock of the wait for any finished job starts before the jobs, and the
+  elapsed time of a progress line is normalised in the assertions.
+- Dependencies: `wasmtime` 51.0.1, which fixes RUSTSEC-2026-0640 and the
+  advisory of the stale exit frame pointer in `resource.drop`.
 
 ## [0.1.7] - 2026-12-04
 

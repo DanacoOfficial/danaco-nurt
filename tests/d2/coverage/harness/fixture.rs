@@ -374,7 +374,7 @@ impl Fixture {
         TreeSnapshot::take(
             self.fs.as_ref(),
             self.volume(index),
-            &[journal_dir.as_str(), nurt_journal::rescue::RESCUE_DIR],
+            &[journal_dir.as_str(), nurt_trash::rescue::RESCUE_DIR],
         )
     }
 

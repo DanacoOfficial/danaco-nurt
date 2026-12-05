@@ -140,7 +140,26 @@ impl FakeUser {
 
     /// Reads the screen until it shows `marker`; fails after [`BOUND`].
     fn screen_until(&self, marker: &str) -> String {
-        let deadline = Instant::now() + BOUND;
+        self.try_screen_until(marker).unwrap_or_else(|text| {
+            panic!("no {marker:?} on the screen: {text:?}");
+        })
+    }
+
+    /// Reads the screen until it shows `marker`; returns what was shown when
+    /// [`BOUND`] passes without it.
+    fn try_screen_until(&self, marker: &str) -> Result<String, String> {
+        self.read_screen(Some(marker), BOUND)
+    }
+
+    /// What the screen shows within `wait`, without waiting for a marker.
+    fn screen_now(&self, wait: Duration) -> String {
+        self.read_screen(None, wait).unwrap_or_else(|text| text)
+    }
+
+    /// Reads the screen for `wait` or until it shows `marker`; `Ok` when the
+    /// marker was shown, `Err` with what was shown otherwise.
+    fn read_screen(&self, marker: Option<&str>, wait: Duration) -> Result<String, String> {
+        let deadline = Instant::now() + wait;
         let mut seen: Vec<u8> = Vec::new();
         let mut buffer = [0u8; 4096];
         while Instant::now() < deadline {
@@ -164,16 +183,16 @@ impl FakeUser {
                     seen.extend_from_slice(&buffer[..count.cast_unsigned()]);
                 }
             }
-            if String::from_utf8_lossy(&seen).contains(marker) {
+            if marker.is_some_and(|marker| String::from_utf8_lossy(&seen).contains(marker)) {
                 break;
             }
         }
         let text = String::from_utf8_lossy(&seen).into_owned();
-        assert!(
-            text.contains(marker),
-            "no {marker:?} on the screen: {text:?}"
-        );
-        text
+        if marker.is_some_and(|marker| text.contains(marker)) {
+            Ok(text)
+        } else {
+            Err(text)
+        }
     }
 
     /// Changes the size of the window of the user.
@@ -319,15 +338,28 @@ fn ctrl_z_stops_a_program_and_fg_continues_it() {
     let _session = enter_interactive_session(true);
     let user = FakeUser::new();
     let script = "echo started; read line; echo resumed";
-    let (mut process, _sink) = start(request(script, TerminalUse::Attach));
+    let (mut process, sink) = start(request(script, TerminalUse::Attach));
     let pid = process.pid();
     user.screen_until("started");
     user.type_keys(&[0x1a]);
-    let number = wait_for_state(pid, TerminalJobState::Stopped);
+    let number = wait_for_stop(process.as_mut(), &user, &sink);
     let waiting = std::thread::spawn(move || terminal::foreground(Some(number)));
     std::thread::sleep(Duration::from_millis(300));
     user.type_keys(b"\n");
-    user.screen_until("resumed");
+    if let Err(text) = user.try_screen_until("resumed") {
+        // Says where the continue stopped, so that a failure on a runner can
+        // be told from a lost key.
+        panic!(
+            "no \"resumed\" on the screen: {text:?}; the call of fg {}; the terminal jobs are {:?}; the process is {}",
+            if waiting.is_finished() {
+                "has returned"
+            } else {
+                "is still waiting"
+            },
+            terminal::jobs(),
+            process_state(pid),
+        );
+    }
     let outcome = waiting
         .join()
         .expect("fg returns")
@@ -346,7 +378,7 @@ fn bg_continues_a_stopped_program_without_the_terminal() {
     let pid = process.pid();
     user.screen_until("started");
     user.type_keys(&[0x1a]);
-    let number = wait_for_state(pid, TerminalJobState::Stopped);
+    let number = wait_for_stop(process.as_mut(), &user, &sink);
     terminal::background(Some(number)).expect("the job continues");
     wait_for_state(pid, TerminalJobState::Running);
     // The program reads from the terminal it no longer owns: it keeps
@@ -373,23 +405,59 @@ fn without_job_control_a_stop_is_continued_at_once() {
     assert_eq!(finish(process.as_mut()).exit_code, Some(0));
 }
 
+/// State of the process `pid` in the process table, as `ps` prints it.
+fn process_state(pid: u32) -> String {
+    std::process::Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .map_or_else(
+            |error| format!("unknown ({error})"),
+            |output| String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+        )
+}
+
 /// Waits until the terminal job of process `pid` has `state`; returns its
 /// number.
 fn wait_for_state(pid: u32, state: TerminalJobState) -> u32 {
+    try_wait_for_state(pid, state).unwrap_or_else(|text| panic!("{text}"))
+}
+
+/// Waits until the terminal job of process `pid` has `state`; returns its
+/// number, or the jobs and the state of the process when [`BOUND`] passes.
+fn try_wait_for_state(pid: u32, state: TerminalJobState) -> Result<u32, String> {
     let deadline = Instant::now() + BOUND;
     loop {
         if let Some(job) = terminal::jobs()
             .into_iter()
             .find(|job| job.pid == pid && job.state == state)
         {
-            return job.number;
+            return Ok(job.number);
         }
-        assert!(
-            Instant::now() < deadline,
-            "the job of process {pid} did not become {state:?}"
-        );
+        if Instant::now() >= deadline {
+            return Err(format!(
+                "the job of process {pid} did not become {state:?}; the terminal jobs are {:?}; the process is {}",
+                terminal::jobs(),
+                process_state(pid),
+            ));
+        }
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// Waits until the job of the attached `process` stops and returns its
+/// number. When it does not, the test fails with what the user saw, what the
+/// output store holds and how the program ended, so that a failure on a
+/// runner tells a lost key from a program that ended.
+fn wait_for_stop(process: &mut dyn RunningProcess, user: &FakeUser, sink: &Memory) -> u32 {
+    let pid = process.pid();
+    try_wait_for_state(pid, TerminalJobState::Stopped).unwrap_or_else(|text| {
+        let screen = user.screen_now(Duration::from_millis(300));
+        let end = process.wait(Some(Duration::from_secs(2)));
+        panic!(
+            "{text}; the screen then showed {screen:?}; the output store holds {:?}; the program ended with {end:?}",
+            sink.text(),
+        )
+    })
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -55,10 +55,10 @@ pub(super) fn addresses() -> io::Result<Vec<InterfaceAddress>> {
     let head = unsafe { list.assume_init() };
     let mut found = Vec::new();
     let mut cursor = head;
-    while !cursor.is_null() {
-        // SAFETY: `cursor` is a non-null element of the list returned by
-        // `getifaddrs`, which stays valid until `freeifaddrs`.
-        let entry = unsafe { &*cursor };
+    // SAFETY: `cursor` is null or an element of the list returned by
+    // `getifaddrs`, which stays valid until `freeifaddrs`; `as_ref` yields
+    // `None` for the null end of the list.
+    while let Some(entry) = unsafe { cursor.as_ref() } {
         if let Some(address) = entry_address(entry) {
             found.push(address);
         }

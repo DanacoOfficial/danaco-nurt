@@ -85,14 +85,12 @@ const SAMPLE: usize = 5;
 /// Names of the directories of the journal of the product; a tree that holds
 /// one of them is never erased, because its removal would destroy the journal
 /// of the volume.
-const JOURNAL_NAMES: [&str; 8] = [
+const JOURNAL_NAMES: [&str; 6] = [
     ".nurt",
     ".nurt.noindex",
     ".nurt.trash",
     "nurt.log",
     "nurt.trash",
-    ".nurt-journal",
-    ".nurt-journal.noindex",
     ".nurt-rescue",
 ];
 
@@ -1372,7 +1370,7 @@ mod tests {
             ("/etc", "system_path"),
             ("/etc/hosts", "system_path"),
             ("/usr/local/share/x", "system_path"),
-            ("/data/.nurt-journal", "journal"),
+            ("/data/.nurt.trash", "journal"),
             ("/data/vol/.nurt-rescue/x", "journal"),
         ] {
             let target = abs(path);
@@ -1423,7 +1421,7 @@ mod tests {
     fn a_tree_that_holds_a_journal_directory_is_refused() {
         let test = TestContext::new();
         file(&test, "/data/vol/a.bin", b"a");
-        dir(&test, "/data/vol/sub/.nurt-journal");
+        dir(&test, "/data/vol/sub/.nurt.trash");
         let error = run(&Erase, &test, &args(&[&abs("/data/vol")]), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
         assert_eq!(error.problem.as_deref(), Some("journal"));

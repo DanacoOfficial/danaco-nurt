@@ -27,7 +27,7 @@ Operacje na wielu małych plikach, na przykład `replace` na tysiącach plików 
 - w wywołaniu `preserve` z co najmniej 64 celami poprzednia zawartość plików do 4096 bajtów jest przechowywana w manifeście, a nowe pliki i katalogi są zapisywane na dysk jednym wywołaniem przed zatwierdzeniem, a nie jednym zapisem na plik;
 - manifesty operacji z co najmniej 256 celami używają formatu w wersji 2, a wpis cofnięcia tysięcy plików jest około siedmiu razy mniejszy.
 
-Test cofnięcia w pełnej skali `undo_mass_full_scale_within_six_times_the_operation` w `crates/nurt-journal/src/undo.rs` dopuszcza do sześciu czasów trwania operacji. Scenariusz T12 w `tools/release/scenarios.sh` uruchamia `replace` i `undo` na 3000 plików i wymaga, by każde zakończyło się w 60 sekund.
+Test cofnięcia w pełnej skali `undo_mass_full_scale_within_six_times_the_operation` w `crates/nurt-trash/src/undo.rs` dopuszcza do sześciu czasów trwania operacji. Scenariusz T12 w `tools/release/scenarios.sh` uruchamia `replace` i `undo` na 3000 plików i wymaga, by każde zakończyło się w 60 sekund.
 
 ## Limity wykonania
 
@@ -50,7 +50,7 @@ Testy niosą limity czasu i kosztu, które produkt musi dotrzymać.
 | cofnięcie operacji zbiorczej na 1000 plikach | najwyżej trzy czasy trwania operacji | `tests/d2/perf/main.rs` |
 | usunięcie drzewa | liczone jako jedna zmiana nazwy, przez liczenie operacji systemu plików, co nie zależy od maszyny | `tests/d2/perf/main.rs` |
 | odtworzenie dziennika o milionie wpisów | budżet 5 sekund w kompilacji wydaniowej | `tests/d2/crash/journal_scale.rs` |
-| odtworzenie wśród miliona pustych katalogów wpisów | poniżej 5 sekund | `crates/nurt-journal/tests/perf.rs` |
+| odtworzenie wśród miliona pustych katalogów wpisów | poniżej 5 sekund | `crates/nurt-trash/tests/perf.rs` |
 | wyszukiwanie względem `rg` na korpusie 1 GiB; przejście 10^6 wpisów względem `fd` | najwyżej 1,3 czasu drugiego programu | `crates/nurt-files/tests/perf_search.rs`, `perf_walk.rs` |
 | polecenia przeszukujące programy systemu, syntetyczny system z 2000 plikami wykonywalnymi | od 5 ms do 1 s zależnie od przypadku, kompilacje wydaniowe; 25 razy więcej w kompilacjach debug | `crates/nurt-programs/tests/perf.rs` |
 

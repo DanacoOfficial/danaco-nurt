@@ -19,7 +19,7 @@ use nurt_contracts::report::Irreversible;
 use serde::Deserialize;
 
 /// Format identifier of the table.
-pub(crate) const FORMAT: &str = "nurt-journal-coverage/1";
+pub(crate) const FORMAT: &str = "nurt-coverage/1";
 
 /// Coverage value of a row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]

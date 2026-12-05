@@ -4,7 +4,7 @@
 //
 // Module:           nurt-cli::integrations::journal
 // Responsibility:   The `journal` subcommand: maintenance of the journal of a volume.
-// Dependencies:     nurt_contracts, nurt_core, nurt_fs, nurt_journal, serde_json
+// Dependencies:     nurt_contracts, nurt_core, nurt_fs, nurt_trash, serde_json
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -25,8 +25,8 @@ use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::{AbsPath, Fs};
 use nurt_core::config::{ConfigLoader, ConfigSources};
 use nurt_core::system::SystemHost;
-use nurt_journal::salvage::{self, Damage, DamagedEntry, LinkStatus};
-use nurt_journal::volumes::{Registry, state_dir};
+use nurt_trash::salvage::{self, Damage, DamagedEntry, LinkStatus};
+use nurt_trash::volumes::{Registry, state_dir};
 use serde_json::Value;
 
 use crate::app::CliError;

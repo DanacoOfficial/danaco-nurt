@@ -903,7 +903,7 @@ impl PrivateJournal {
     /// A new unique name; `roots` are the directories the test works in.
     fn new(roots: &[&std::path::Path]) -> Self {
         let name = format!(
-            ".nurt-journal-test-{}-{}",
+            ".nurt.test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

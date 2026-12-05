@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use nurt_contracts::config::Config;
 use nurt_contracts::envelope::{Language, Privilege, Request, RequestOptions, Response};
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::HistoryQuery;
+use nurt_contracts::journal::{HistoryQuery, SessionId};
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::record::OperationState;
 use nurt_contracts::report::ReportStatus;
@@ -131,6 +131,10 @@ struct World {
     dir: tempfile::TempDir,
     programs: Arc<Mutex<Programs>>,
     journal_name: String,
+    /// Session of the requests of this test: the command log of the account can
+    /// be shared with other tests and other processes, so the entries of this
+    /// test are told apart by their session.
+    session: String,
 }
 
 impl Drop for World {
@@ -187,6 +191,7 @@ impl World {
         let options = RequestOptions {
             privilege,
             approve: Some(true),
+            session: Some(self.session.clone()),
             ..RequestOptions::default()
         };
         let response = self
@@ -253,7 +258,7 @@ fn world() -> World {
     // reserve is small, so that a disk that other work fills below the default
     // 15 % does not make the journal skip the preservation of a file.
     let journal_name = format!(
-        ".nurt-journal-test-{}-{}",
+        ".nurt.test-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     );
@@ -291,12 +296,19 @@ fn world() -> World {
         engine: Engine::open(config).unwrap(),
         dir,
         programs,
+        session: format!("elevation-journal{}", journal_name.replace('.', "-")),
         journal_name,
     }
 }
 
+/// The entries of the session of the test, newest first, whatever other
+/// sessions write to the same command log.
 fn history(world: &World) -> Vec<nurt_contracts::journal::OperationRecord> {
-    world.engine.history(&HistoryQuery::default()).unwrap()
+    let query = HistoryQuery {
+        session: Some(SessionId(world.session.clone())),
+        ..HistoryQuery::default()
+    };
+    world.engine.history(&query).unwrap()
 }
 
 #[test]
@@ -308,12 +320,20 @@ fn account_and_elevated_entries_share_one_counter() {
     for response in [&first, &second, &third] {
         assert_eq!(response.report.status, ReportStatus::Ok, "{response:?}");
     }
-    let base = first.report.op.unwrap();
-    let numbers = [first.report.op, second.report.op, third.report.op];
+    // Other sessions take numbers from the same sequence while the test runs,
+    // and the numbers are unique but not dense, so the counter is shown by the
+    // strict order and by the history of the session, which lists the three
+    // entries and nothing else.
+    let numbers = [first.report.op, second.report.op, third.report.op].map(Option::unwrap);
+    assert!(
+        numbers[0] < numbers[1] && numbers[1] < numbers[2],
+        "one counter, strictly increasing: {numbers:?}"
+    );
+    let listed: Vec<u64> = history(&world).iter().map(|record| record.id).collect();
     assert_eq!(
-        numbers,
-        [Some(base), Some(base + 1), Some(base + 2)],
-        "one counter, no gaps"
+        listed,
+        [numbers[2], numbers[1], numbers[0]],
+        "the entries of the account and the elevated entry are in one journal"
     );
     assert!(second.report.elevated);
     assert_eq!(second.report.backend.as_deref(), Some("self"));
@@ -329,7 +349,7 @@ fn history_lists_the_elevated_entry_between_the_account_entries() {
     let entries = history(&world);
     let newest: Vec<_> = entries.iter().take(3).collect();
     let ids: Vec<u64> = newest.iter().map(|record| record.id).collect();
-    assert_eq!(ids, [ids[2] + 2, ids[2] + 1, ids[2]], "newest first");
+    assert!(ids[0] > ids[1] && ids[1] > ids[2], "newest first: {ids:?}");
     let actions: Vec<Option<&str>> = newest
         .iter()
         .map(|record| record.action.as_deref())

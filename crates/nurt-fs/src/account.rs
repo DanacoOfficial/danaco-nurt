@@ -24,8 +24,7 @@
 //!
 //! - **File system identity** (Linux, the default there). A call that concerns
 //!   a path of the account (the directories of the journal `.nurt`,
-//!   `.nurt.trash`, `nurt.log` and `nurt.trash`, those of earlier releases
-//!   `.nurt-journal`, and the
+//!   `.nurt.trash`, `nurt.log` and `nurt.trash`, and the
 //!   state directory of the account) runs with the file system user and group
 //!   (`fsuid`, `fsgid`) of the calling thread set to the account, so the
 //!   kernel checks every component of the path, a link included, with the
@@ -1300,8 +1299,8 @@ mod tests {
     fn journal_directories_and_the_state_directory_belong_to_the_account() {
         let who = identity();
         let path = |text: &str| AbsPath::new(text).unwrap();
-        assert!(is_account_path(&who, &path("/.nurt-journal/ops/1/op.json")));
-        assert!(is_account_path(&who, &path("/home/user/.nurt-journal")));
+        assert!(is_account_path(&who, &path("/.nurt/ops/1/op.json")));
+        assert!(is_account_path(&who, &path("/home/user/.nurt")));
         assert!(is_account_path(
             &who,
             &path("/home/user/.local/state/nurt/user-config.toml")
@@ -1345,7 +1344,7 @@ mod tests {
             state_dir: AbsPath::new(&state).unwrap(),
         };
         let fs = AccountFs::new(crate::system_fs(), who);
-        let journal = AbsPath::new(state.join(".nurt-journal")).unwrap();
+        let journal = AbsPath::new(state.join(".nurt")).unwrap();
         fs.create_dir(&scope(), &journal, 0o700).unwrap();
         let copy = journal.join_name("blob").unwrap();
         let source = AbsPath::new(&secret).unwrap();
@@ -1358,8 +1357,8 @@ mod tests {
         // the administrator may write is not followed with more rights.
         let outside = dir.path().join("outside");
         std::fs::create_dir(&outside).unwrap();
-        std::os::unix::fs::symlink(&outside, state.join(".nurt-journal/link")).unwrap();
-        let through = AbsPath::new(state.join(".nurt-journal/link/planted")).unwrap();
+        std::os::unix::fs::symlink(&outside, state.join(".nurt/link")).unwrap();
+        let through = AbsPath::new(state.join(".nurt/link/planted")).unwrap();
         assert!(fs.create_new(&scope(), &through).is_err());
         assert!(!outside.join("planted").exists());
     }
@@ -1386,7 +1385,7 @@ mod tests {
         let state = dir.path().join("state");
         std::fs::create_dir(&state).unwrap();
         let fs = descriptor_fs(&state);
-        let journal = AbsPath::new(state.join(".nurt-journal")).unwrap();
+        let journal = AbsPath::new(state.join(".nurt")).unwrap();
         fs.create_dir(&scope(), &journal, 0o700).unwrap();
         let file = journal.join_name("entry.json").unwrap();
         let mut handle = fs.create_new(&scope(), &file).unwrap();
@@ -1430,9 +1429,9 @@ mod tests {
         let outside = dir.path().join("outside");
         std::fs::create_dir(&state).unwrap();
         std::fs::create_dir(&outside).unwrap();
-        std::os::unix::fs::symlink(&outside, state.join(".nurt-journal")).unwrap();
+        std::os::unix::fs::symlink(&outside, state.join(".nurt")).unwrap();
         let fs = descriptor_fs(&state);
-        let planted = AbsPath::new(state.join(".nurt-journal/planted")).unwrap();
+        let planted = AbsPath::new(state.join(".nurt/planted")).unwrap();
         assert!(fs.create_new(&scope(), &planted).is_err());
         assert!(
             fs.create_dir(&scope(), &planted, 0o700).is_err(),
@@ -1474,7 +1473,7 @@ mod tests {
             state_dir: AbsPath::new(&state).unwrap(),
         };
         let fs = AccountFs::new(crate::system_fs(), who).with_descriptors();
-        let journal = AbsPath::new(state.join(".nurt-journal")).unwrap();
+        let journal = AbsPath::new(state.join(".nurt")).unwrap();
         fs.create_dir(&scope(), &journal, 0o700).unwrap();
         let copy = journal.join_name("blob").unwrap();
         let source = AbsPath::new(&secret).unwrap();
@@ -1490,8 +1489,8 @@ mod tests {
 
         let outside = dir.path().join("outside");
         std::fs::create_dir(&outside).unwrap();
-        std::os::unix::fs::symlink(&outside, state.join(".nurt-journal/link")).unwrap();
-        let through = AbsPath::new(state.join(".nurt-journal/link/planted")).unwrap();
+        std::os::unix::fs::symlink(&outside, state.join(".nurt/link")).unwrap();
+        let through = AbsPath::new(state.join(".nurt/link/planted")).unwrap();
         assert!(fs.create_new(&scope(), &through).is_err());
         assert!(fs.create_dir(&scope(), &through, 0o700).is_err());
         assert!(!outside.join("planted").exists());
@@ -1551,7 +1550,7 @@ mod tests {
             if descriptors {
                 fs = fs.with_descriptors();
             }
-            let journal = AbsPath::new(state.join(".nurt-journal")).unwrap();
+            let journal = AbsPath::new(state.join(".nurt")).unwrap();
             fs.create_dir(&scope(), &journal, 0o700).unwrap();
             let blob = journal.join_name("blob").unwrap();
             let target = AbsPath::new(dir.path().join("target")).unwrap();
@@ -1579,20 +1578,20 @@ mod tests {
         }
     }
 
-    /// State directory whose `.nurt-journal/ops` is a link to a directory
+    /// State directory whose `.nurt/ops` is a link to a directory
     /// outside it, as the account can leave it between the check of a chain
     /// and a call: the file system, the planted path of a file, the directory
     /// outside and the path of the journal directory.
     fn planted_link(root: &Path) -> (AccountFs, AbsPath, PathBuf, PathBuf) {
         let state = root.join("state");
         let outside = root.join("outside");
-        std::fs::create_dir_all(state.join(".nurt-journal")).unwrap();
+        std::fs::create_dir_all(state.join(".nurt")).unwrap();
         std::fs::create_dir_all(outside.join("tree")).unwrap();
         for name in ["file", "other"] {
             std::fs::write(outside.join(name), b"outside").unwrap();
         }
         std::fs::write(outside.join("tree/leaf"), b"outside").unwrap();
-        let ops = state.join(".nurt-journal/ops");
+        let ops = state.join(".nurt/ops");
         std::os::unix::fs::symlink(&outside, &ops).unwrap();
         let file = AbsPath::new(ops.join("file")).unwrap();
         (descriptor_fs(&state), file, outside, ops)
@@ -1687,7 +1686,7 @@ mod tests {
     fn descriptors_read_move_and_remove_inside_the_journal() {
         let root = tempfile::tempdir().unwrap();
         let state = root.path().join("state");
-        let ops = state.join(".nurt-journal/ops");
+        let ops = state.join(".nurt/ops");
         std::fs::create_dir_all(&ops).unwrap();
         std::fs::write(ops.join("file"), b"inside").unwrap();
         let fs = descriptor_fs(&state);
@@ -1765,7 +1764,7 @@ mod tests {
     fn descriptors_change_metadata_and_restore_it_on_the_open_entry() {
         let root = tempfile::tempdir().unwrap();
         let state = root.path().join("state");
-        let ops = state.join(".nurt-journal/ops");
+        let ops = state.join(".nurt/ops");
         std::fs::create_dir_all(&ops).unwrap();
         let file = ops.join("file");
         std::fs::write(&file, b"inside").unwrap();
@@ -1815,7 +1814,7 @@ mod tests {
     fn descriptors_make_a_named_pipe_with_the_requested_mode() {
         let root = tempfile::tempdir().unwrap();
         let state = root.path().join("state");
-        let ops = state.join(".nurt-journal/ops");
+        let ops = state.join(".nurt/ops");
         std::fs::create_dir_all(&ops).unwrap();
         let fs = descriptor_fs(&state);
         let pipe = AbsPath::new(ops.join("pipe")).unwrap();

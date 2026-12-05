@@ -570,7 +570,7 @@ The supported code pages include 437, 850, 852, 1250, 1252 and 65001.
 ## 10. Journal and undo
 
 Every command that changes files or directories goes through the file layer of
-Nurt (`nurt-fs`) and the journal (`nurt-journal`), so the change can be undone
+Nurt (`nurt-fs`) and the journal (`nurt-trash`), so the change can be undone
 with `nurt undo` after the process ended. The commands are `del`, `erase`,
 `copy`, `move`, `ren`, `rename`, `md`, `mkdir`, `rd`, `rmdir` and `mklink`, and
 the redirections `>` and `>>` that create, truncate or extend a file.

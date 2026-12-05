@@ -188,7 +188,7 @@ NURT_PROPTEST_FULL=1 cargo nextest run -p nurt-syntax -E 'binary(cbor_roundtrip)
 Test coverage is measured with
 [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov). The minimum line
 coverage is 80% for the workspace and 90% for the crates `nurt-contracts`,
-`nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` and `nurt-ffi`:
+`nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` and `nurt-ffi`:
 
 ```sh
 cargo llvm-cov nextest --workspace --locked --fail-under-lines 80
