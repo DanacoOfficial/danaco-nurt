@@ -3084,7 +3084,10 @@ fn add_operation<'c>(
                     // that the first line states.
                     RecordKind::Effect => match record.get("git") {
                         Some(Value::Record(git)) => builder.git(git.clone()),
-                        _ => builder,
+                        _ => match preview_conflicts(record) {
+                            Some(entry) => builder.notes(vec![entry]),
+                            None => builder,
+                        },
                     },
                     _ => builder,
                 };
@@ -3095,6 +3098,44 @@ fn add_operation<'c>(
         builder = builder.records(page);
     }
     builder
+}
+
+/// The notice of the conflicts that the preview of an `undo` or `redo` found:
+/// entries that a later operation or an edit outside Nurt changed since, which
+/// the undo itself refuses with `E_JOURNAL_CONFLICT`. The preview shows them
+/// as the undo would, with their paths, so that it does not promise a success
+/// that the call cannot keep.
+fn preview_conflicts(record: &Record) -> Option<NotableEntry> {
+    let Some(Value::Map(after)) = record.get("after") else {
+        return None;
+    };
+    let Some(Value::List(conflicts)) = after.get("conflicts") else {
+        return None;
+    };
+    if conflicts.is_empty() {
+        return None;
+    }
+    let paths: Vec<String> = conflicts
+        .iter()
+        .filter_map(|conflict| match conflict {
+            Value::Map(fields) => match fields.get("path") {
+                Some(Value::Path(path) | Value::Text(path)) => Some(path.clone()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .take(5)
+        .collect();
+    let mut entry = NotableEntry::new(Notable::Conflicts);
+    entry.count = u64::try_from(conflicts.len()).ok();
+    entry.detail = Some(format!(
+        "the undo would be refused with E_JOURNAL_CONFLICT: {} item(s) differ from the journal{}{}; \
+         `on_conflict: include_later`, `force` or `restore` decide what to do",
+        conflicts.len(),
+        if paths.is_empty() { "" } else { ": " },
+        paths.join(", ")
+    ));
+    Some(entry)
 }
 
 /// Report of a program that failed before execution, assembled by the report
@@ -3930,6 +3971,29 @@ mod tests {
         let continuation = given.report.continuation.as_ref().expect("a continuation");
         assert!(continuation.shown <= 4000, "{}", continuation.shown);
         assert!(text_of(&given).contains("; more: next, the rest: next all]"));
+    }
+
+    #[test]
+    fn the_conflicts_of_an_undo_preview_become_a_notice_and_none_leaves_it_out() {
+        let conflict = |path: &str| {
+            let mut fields = nurt_contracts::value::Fields::new();
+            fields.insert("path".to_owned(), Value::Path(path.to_owned()));
+            Value::Map(fields)
+        };
+        let record = |conflicts: Vec<Value>| {
+            let mut after = nurt_contracts::value::Fields::new();
+            after.insert("conflicts".to_owned(), Value::List(conflicts));
+            Record::new(RecordKind::Effect).with("after", Value::Map(after))
+        };
+        let entry = preview_conflicts(&record(vec![conflict("/a/x.py"), conflict("/a/y.py")]))
+            .expect("a notice");
+        assert_eq!(entry.code, Notable::Conflicts);
+        assert_eq!(entry.count, Some(2));
+        let detail = entry.detail.unwrap();
+        assert!(detail.contains("/a/x.py, /a/y.py"), "{detail}");
+        assert!(detail.contains("E_JOURNAL_CONFLICT"), "{detail}");
+        assert!(preview_conflicts(&record(Vec::new())).is_none());
+        assert!(preview_conflicts(&Record::new(RecordKind::Effect)).is_none());
     }
 
     #[test]
