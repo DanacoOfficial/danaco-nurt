@@ -48,6 +48,13 @@ their own version numbers, described in the specification.
   `ops.jsonl` move into the command log directory when that directory
   changes.
 - The default of `journal.dir_name` is `.nurt`.
+- The repository keeps only `main`, one open branch `release-X.Y.Z` and the
+  heads of the open pull requests into it. The workflow `Branch policy`
+  retargets a pull request into `main` to the open release branch and fails
+  when another branch, a second release branch or a pull request into another
+  base exists; `CI` and `Repository hygiene` run in full after every merge
+  into the release branch. A fix reaches `main` only with the release that
+  contains it.
 
 ### Fixed
 
