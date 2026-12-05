@@ -55,6 +55,11 @@ their own version numbers, described in the specification.
   base exists; `CI` and `Repository hygiene` run in full after every merge
   into the release branch. A fix reaches `main` only with the release that
   contains it.
+- The workflow `CodeQL` analyses the code of every language of the repository
+  (Actions, C and C++, C#, Go, Java and Kotlin, JavaScript and TypeScript,
+  Python and Rust) on `main`, on the release branch, on pull requests and
+  weekly; the default setup of the repository analysed Actions only, so the
+  alerts of the other languages were never closed by a later scan.
 
 ### Fixed
 
