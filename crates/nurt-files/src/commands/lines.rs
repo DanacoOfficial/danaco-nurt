@@ -492,7 +492,7 @@ impl StageLines<'_> {
 
     fn open_entry(&mut self, record: &Record) -> Result<Option<FileLines>> {
         let kind = Entry::try_from(record.clone()).map(|entry| entry.kind);
-        if matches!(kind, Ok(EntryType::Directory)) {
+        if matches!(kind, Ok(Some(EntryType::Directory))) {
             return Ok(None);
         }
         let path = record_path(record, self.ctx)?;

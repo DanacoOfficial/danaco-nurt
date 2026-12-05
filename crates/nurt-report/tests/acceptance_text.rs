@@ -274,6 +274,32 @@ fn an_effect_that_cannot_be_undone_has_no_undo_in_the_first_line() {
     assert!(shown.lines().next().unwrap().contains("undo 8"), "{shown}");
 }
 
+#[test]
+fn a_missing_entry_of_info_shows_only_its_path_and_exists() {
+    let present = Record::new(RecordKind::Entry)
+        .with("path", Value::Path(format!("{BASE}/notes.txt")))
+        .with("name", text_of("notes.txt"))
+        .with("type", Value::Enum("file".to_owned()))
+        .with("exists", Value::Bool(true))
+        .with("size", Value::Int(12))
+        .with("modified", Value::Text("2026-11-21T09:12:00Z".to_owned()));
+    let missing = Record::new(RecordKind::Entry)
+        .with("path", Value::Path(format!("{BASE}/gone.txt")))
+        .with("name", text_of("gone.txt"))
+        .with("exists", Value::Bool(false));
+    let mut report = Report::new(ReportStatus::Ok, "info");
+    report.records = Some(page(RecordKind::Entry, vec![present, missing]));
+    let shown = text(&report, Verbosity::Normal);
+    let row = shown
+        .lines()
+        .find(|line| line.contains("gone.txt"))
+        .unwrap_or_default();
+    for absent in ["1970", "file", "0b"] {
+        assert!(!row.contains(absent), "{absent}: {shown}");
+    }
+    assert!(row.contains("false"), "{shown}");
+}
+
 fn lost_content(name: &str) -> IrreversibleEntry {
     IrreversibleEntry {
         path: Some(format!("{BASE}/{name}")),

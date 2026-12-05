@@ -59,6 +59,13 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `info` of a path that does not exist gives an `entry` with `exists: false`
+  and only the path and name fields: it no longer carries `type: file`, `size`
+  zero, the Unix epoch as `modified`, or a `stem` and an `extension` taken from
+  the name. The text view shows `path` and `exists` only. In the contract the
+  fields `type`, `size` and `modified` of the record `entry` are optional
+  (`Option` in `nurt_contracts::record::Entry`); the JSON form of an existing
+  entry is unchanged.
 - The warning `irreversible` is one short line per reason with the number of
   files (`irreversible  previous_content_not_kept  3 files  (first: a.txt)`);
   the complete descriptions stay in the JSON form and at the verbosity

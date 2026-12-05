@@ -420,7 +420,7 @@ mod tests {
         let entry = Entry::try_from(output[0].clone()).unwrap();
         assert_eq!(entry.hash.as_deref(), Some(SAMPLE_SHA256));
         assert_eq!(entry.name, "a.txt");
-        assert_eq!(entry.kind, EntryType::File);
+        assert_eq!(entry.kind, Some(EntryType::File));
         assert_eq!(entry.path.as_str(), abs("/data/a.txt").to_language_string());
         assert!(entry.etag.is_some());
     }
@@ -564,7 +564,7 @@ mod tests {
         )
         .unwrap();
         let entry = Entry::try_from(output[0].clone()).unwrap();
-        assert_eq!(entry.kind, EntryType::Link);
+        assert_eq!(entry.kind, Some(EntryType::Link));
         assert_eq!(entry.hash.as_deref(), Some(SAMPLE_SHA256));
     }
 

@@ -1839,7 +1839,7 @@ fn bare_entry(path: &AbsPath) -> Entry {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default(),
-        kind: EntryType::File,
+        kind: Some(EntryType::File),
         ..Entry::default()
     }
 }

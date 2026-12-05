@@ -2352,7 +2352,9 @@ record_struct! {
     /// File system entry: file, directory, link or another object.
     ///
     /// For an entry that does not exist (`exists: false` in the result of
-    /// `info`), `size` is zero and `modified` is the Unix epoch.
+    /// `info`), only the path and name fields and `exists` are present: a
+    /// missing entry has no type, size or time, and its name is no evidence
+    /// of a stem or an extension.
     Entry (Entry) {
         /// Absolute path in canonical form.
         path: Path,
@@ -2370,14 +2372,16 @@ record_struct! {
         /// Native bytes of the parent directory; present only when it is not
         /// valid Unicode.
         raw_parent: Option<Bytes>,
-        /// Type of the entry.
-        kind as "type": EntryType,
+        /// Type of the entry; absent for an entry that does not exist.
+        kind as "type": Option<EntryType>,
         /// Whether the entry exists; set in the result of `info`.
         exists: Option<bool>,
-        /// Size in bytes; for directories as reported by the system.
-        size: Size,
-        /// Time of the last modification.
-        modified: Instant,
+        /// Size in bytes; for directories as reported by the system; absent
+        /// for an entry that does not exist.
+        size: Option<Size>,
+        /// Time of the last modification; absent for an entry that does not
+        /// exist.
+        modified: Option<Instant>,
         /// Time of creation.
         created: Option<Instant>,
         /// Time of the last access.
@@ -5014,9 +5018,9 @@ mod tests {
         Entry {
             path: Path::from("/home/user/a.txt"),
             name: "a.txt".to_owned(),
-            kind: EntryType::File,
-            size: Size::from_bytes(3),
-            modified: Instant::UNIX_EPOCH,
+            kind: Some(EntryType::File),
+            size: Some(Size::from_bytes(3)),
+            modified: Some(Instant::UNIX_EPOCH),
             ..Entry::default()
         }
     }
@@ -5157,12 +5161,38 @@ mod tests {
         record.set("size", Value::Int(7));
         record.set("exists", Value::Null);
         let read = Entry::try_from(record).unwrap();
-        assert_eq!(read.size, Size::from_bytes(7));
+        assert_eq!(read.size, Some(Size::from_bytes(7)));
         assert_eq!(read.exists, None);
         let mut record = Record::from(entry());
         record.set("size", Value::Int(-1));
         assert!(matches!(field_error(record), RecordError::FieldType { .. }));
         assert_eq!(Record::from(entry()).get("stem"), None);
+    }
+
+    #[test]
+    fn an_entry_that_does_not_exist_has_no_type_size_or_time() {
+        let missing = Entry {
+            path: Path::from("/home/user/gone.txt"),
+            name: "gone.txt".to_owned(),
+            exists: Some(false),
+            ..Entry::default()
+        };
+        let record = Record::from(missing.clone());
+        for field in ["type", "size", "modified", "stem", "extension"] {
+            assert_eq!(record.get(field), None, "{field}");
+        }
+        assert_eq!(record.get("exists"), Some(&Value::Bool(false)));
+        assert_eq!(Entry::try_from(record).unwrap(), missing);
+        let json = serde_json::to_value(&missing).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "path": "/home/user/gone.txt",
+                "name": "gone.txt",
+                "exists": false
+            })
+        );
+        assert_eq!(serde_json::from_value::<Entry>(json).unwrap(), missing);
     }
 
     #[test]

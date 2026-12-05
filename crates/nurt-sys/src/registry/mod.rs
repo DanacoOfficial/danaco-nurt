@@ -608,13 +608,13 @@ impl RegistryProvider {
             parent: key
                 .parent()
                 .map(|parent| Path::new(parent.to_language_string())),
-            kind: EntryType::Directory,
-            size: Size::ZERO,
-            modified: info.last_write,
+            kind: Some(EntryType::Directory),
+            size: Some(Size::ZERO),
+            modified: Some(info.last_write),
             ..Entry::default()
         };
         if info.link {
-            entry.kind = EntryType::Link;
+            entry.kind = Some(EntryType::Link);
             entry.link_type = Some(LinkType::Symbolic);
             entry.link_target = self.link_target(key);
         }
