@@ -264,9 +264,16 @@ impl<'a> Journaled<'a> {
             let changed = !own.is_empty();
             changes.extend(own);
             if position == 0 {
+                // A file that does not exist has no size, not the size zero.
                 sizes = (
-                    set.before.first().map(FileState::len),
-                    after.first().map(FileState::len),
+                    set.before
+                        .first()
+                        .filter(|state| state.exists())
+                        .map(FileState::len),
+                    after
+                        .first()
+                        .filter(|state| state.exists())
+                        .map(FileState::len),
                 );
             } else if let (true, Some(old), Some(new)) =
                 (changed, set.before.first(), after.first())
