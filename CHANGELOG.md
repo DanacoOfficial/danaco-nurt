@@ -126,6 +126,12 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `program.find` with `versions: true` asks a program that the index gives no
+  version for: it runs `--version` (then `-V`) without a shell, with empty
+  input, in an empty directory, with a limit of 2 seconds and under the
+  refusals of `program.describe`, and returns the first version number of its
+  output with `version_source: probe`.
+
 - `ports` gives `pid` and `process` in every record: `null` for a socket whose
   owner the account may not read, the values for the sockets of its own
   processes. The note `source_unavailable` names the fix `privilege: elevated`.
