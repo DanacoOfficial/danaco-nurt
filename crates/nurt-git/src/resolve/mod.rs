@@ -48,7 +48,7 @@ use nurt_contracts::value::Bytes;
 pub use command::GitResolveCommand;
 pub use markers::{Choice, Side};
 
-use crate::branch::quoted_repo;
+use crate::branch::{quoted_path, quoted_repo};
 use crate::repo::GitRepo;
 use crate::stage::{FileEdit, Resolved, StagedPath, plan_resolved};
 
@@ -441,12 +441,14 @@ fn whole_file(
         .with_next_step(resolve_call(repo, request.path.as_bstr(), "take: ours")));
     }
     let Some(side) = request.take else {
-        return Err(nothing_selected(repo, request.path.as_bstr()).with_next_step(format!(
-            "git.stage {} action: add paths: [\"{}\"] when the file was resolved by hand, or {}",
-            quoted_repo(repo.gix()),
-            request.path,
-            resolve_call(repo, request.path.as_bstr(), "take: ours")
-        )));
+        return Err(
+            nothing_selected(repo, request.path.as_bstr()).with_next_step(format!(
+                "git.stage {} action: add paths: [{}] when the file was resolved by hand, or {}",
+                quoted_repo(repo.gix()),
+                quoted_path(repo.gix(), request.path.as_bstr()),
+                resolve_call(repo, request.path.as_bstr(), "take: ours")
+            )),
+        );
     };
     let entry = match side {
         Side::Ours => item.ours,
@@ -561,15 +563,16 @@ pub fn describe_left(repo: &GitRepo, effect: &mut GitEffect) -> Result<()> {
 
 fn resolve_call(repo: &GitRepo, path: &BStr, choice: &str) -> String {
     format!(
-        "git.resolve {} action: resolve path: \"{path}\" {choice}",
-        quoted_repo(repo.gix())
+        "git.resolve {} action: resolve path: {} {choice}",
+        quoted_repo(repo.gix()),
+        quoted_path(repo.gix(), path)
     )
 }
 
 fn invalid_path(path: &BStr) -> Error {
     Error::new(
         ErrorCode::Arg,
-        format!("{path} is not a path inside the working tree; use a path relative to its root"),
+        format!("{path} is not a path inside the working tree; use a path of a file inside it, written as an absolute path"),
     )
     .with_problem("invalid_path")
     .with_found(path.to_str_lossy().into_owned())
@@ -612,8 +615,9 @@ fn unsupported(repo: &GitRepo, path: &BStr, what: &str) -> Error {
     .with_problem("unsupported_conflict")
     .with_found(path.to_str_lossy().into_owned())
     .with_next_step(format!(
-        "git.stage {} action: add paths: [\"{path}\"]",
-        quoted_repo(repo.gix())
+        "git.stage {} action: add paths: [{}]",
+        quoted_repo(repo.gix()),
+        quoted_path(repo.gix(), path)
     ))
 }
 
@@ -629,8 +633,9 @@ fn marker_error(repo: &GitRepo, path: &BStr, failure: markers::MarkerError) -> E
         )
         .with_problem("malformed_markers")
         .with_next_step(format!(
-            "git.stage {} action: add paths: [\"{path}\"]",
-            quoted_repo(repo.gix())
+            "git.stage {} action: add paths: [{}]",
+            quoted_repo(repo.gix()),
+            quoted_path(repo.gix(), path)
         )),
         MarkerError::Unterminated(line) => Error::new(
             ErrorCode::GitUnsupported,
@@ -640,8 +645,9 @@ fn marker_error(repo: &GitRepo, path: &BStr, failure: markers::MarkerError) -> E
         )
         .with_problem("malformed_markers")
         .with_next_step(format!(
-            "git.stage {} action: add paths: [\"{path}\"]",
-            quoted_repo(repo.gix())
+            "git.stage {} action: add paths: [{}]",
+            quoted_repo(repo.gix()),
+            quoted_path(repo.gix(), path)
         )),
         MarkerError::UnknownHunk(number) => Error::new(
             ErrorCode::InvalidValue,

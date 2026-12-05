@@ -80,7 +80,7 @@ po ręcznej edycji.
 |---|---|---|---|
 | `repo` | `path` | wymagany | Repozytorium lub ścieżka wewnątrz niego. |
 | `action` | `enum(list\|resolve)` | wymagany | Wymienia konflikty z ich fragmentami albo rozstrzyga jeden plik. |
-| `path` | `path` | brak | Plik w konflikcie; wymagany do rozstrzygnięcia, ogranicza listę do jednego pliku. |
+| `path` | `path \| list<path>` | brak | Plik lub pliki w konflikcie, jako ścieżki bezwzględne; wymagane do rozstrzygnięcia, ogranicza listę do tych plików. `hunks`, `hunk` i `content` wymagają jednego pliku; przy kilku plikach `take` dotyczy każdego, a pliki są rozstrzygane w jednej operacji. |
 | `take` | `enum(ours\|theirs\|both\|base)` | brak | Strona zachowywana w każdym fragmencie pliku albo w całym pliku, gdy nie ma znaczników. |
 | `hunks` | `map<enum(ours\|theirs\|both\|base)>` | brak | Strona zachowywana dla każdego fragmentu, według numeru fragmentu, na przykład {"1": "ours", "2": "theirs"}; przesłania take. |
 | `hunk` | `int` | brak | Z content: numer fragmentu do zastąpienia. |
@@ -123,7 +123,7 @@ Zachowaj bieżącą stronę w pierwszym fragmencie i drugą stronę w drugim. Ni
 zostaje, więc raport wskazuje wywołanie, które kończy scalanie.
 
 ```nurt example
-git.resolve "/home/user/project" action: resolve path: "src/lib.rs" hunks: {"1": ours, "2": theirs}
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/lib.rs" hunks: {"1": ours, "2": theirs}
 ```
 
 ```text expected
@@ -133,20 +133,20 @@ effect.git state: completed conflicts_left: 0 in_progress: merge next_step: "git
 Weź drugą stronę w całym pliku.
 
 ```nurt example
-git.resolve "/home/user/project" action: resolve path: "src/lib.rs" take: theirs
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/lib.rs" take: theirs
 ```
 
 Zastąp drugi fragment własnym tekstem i zachowaj bieżącą stronę pierwszego
 fragmentu.
 
 ```nurt example
-git.resolve "/home/user/project" action: resolve path: "src/lib.rs" take: ours hunk: 2 content: "retry(4)"
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/lib.rs" take: ours hunk: 2 content: "retry(4)"
 ```
 
 Rozstrzygnij plik binarny wersją scalanej gałęzi, w przebazowaniu.
 
 ```nurt example
-git.resolve "/home/user/project" action: resolve path: "assets/logo.png" take: theirs
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/assets/logo.png" take: theirs
 git.rebase "/home/user/project" action: continue
 ```
 
@@ -164,7 +164,7 @@ undo
 | `E_MISSING_PARAM` | Brakuje `path`, nic nie wybrano (`nothing_selected`) albo `hunk` i `content` nie zostały podane razem (`hunk_and_content`). | Podaj `take`, `hunks` albo `hunk` z `content`. |
 | `E_INVALID_VALUE` | Numer fragmentu, którego plik nie ma (`unknown_hunk`), `base` fragmentu bez bazy (`base_unavailable`), fragmenty wybrane dla pliku bez znaczników (`no_hunks`), fragment wybrany dwa razy (`duplicate_hunk`) albo nieznana strona (`unknown_side`). | Wymień fragmenty albo wybierz `ours`, `theirs` lub `both`. |
 | `E_GIT_UNSUPPORTED` | Podmoduł, katalog lub błędne znaczniki (`unsupported_conflict`, `malformed_markers`), `both` dla pliku bez znaczników (`both_unsupported`) albo repozytorium typu bare (`bare`). | Rozstrzygnij plik ręcznie i dodaj go do poczekalni przez `git.stage` albo wybierz stronę przez `take`. |
-| `E_ARG` | `path` nie jest plikiem wewnątrz drzewa roboczego (`invalid_path`). | Podaj ścieżkę względną wobec korzenia drzewa roboczego. |
+| `E_ARG` | `path` nie jest plikiem wewnątrz drzewa roboczego (`invalid_path`). | Podaj bezwzględną ścieżkę pliku w konflikcie wewnątrz drzewa roboczego. |
 | `E_GIT_LOCKED` | Istnieje `index.lock`. | Poczekaj na inny proces Git albo usuń plik blokady. |
 | `E_STALE` | Plik lub indeks zmienił się po zaplanowaniu wywołania. | Powtórz wywołanie. |
 

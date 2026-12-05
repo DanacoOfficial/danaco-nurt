@@ -133,6 +133,32 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `git.checkpoint` takes `label` with `action: compare`, `restore` and `delete`
+  as the name of the checkpoint, instead of `checkpoint_id`: the label is
+  resolved to the identifier. A label that no checkpoint has fails with
+  `E_NOT_FOUND`, a label of several with `E_ARG` (`ambiguous_label`) that names
+  them, and `label` with `checkpoint_id` with `E_INVALID_VALUE`. The example of
+  the Git guide (`restore label: "before-refactoring"`) now works.
+
+- `git.resolve` takes a list of files in `path`, which `take` applies to each in
+  one operation (`hunks`, `hunk` and `content` still need one file). The
+  `next_step` and `fix` of `git.resolve`, `git.stage` and the error of an index
+  with conflicts name the files as absolute paths, as the language accepts
+  them, no longer as paths relative to the repository, which `E_PATH_RELATIVE`
+  refused. The examples of the pages of `git.resolve`, `git.merge` and
+  `git.rebase` use absolute paths.
+
+- `http.serve` reports the error of a handler in the record of the command:
+  `last_error` holds the request or event, the code and the message of the last
+  pipeline that failed, so that a `500` has a cause that can be read. The tests
+  run the handler of the documentation through the real executor
+  (`crates/nurt-core/tests/http_serve_handler.rs`).
+
+- The examples of the documentation are bound with `base`, and the examples of
+  files run in a sandbox of their snapshot, in the tests of `nurt-core`
+  (`doc_examples.rs`); the examples of `journal.*`, `log.*` and `trash.*` are
+  left out.
+
 - `http.download` takes `parents` (`true` by default, as `write`): the missing
   directories above `to` are created, each one a `create` entry of `changes`.
   With `parents: false` a missing directory fails with `E_NOT_FOUND` as before.
