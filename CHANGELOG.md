@@ -40,7 +40,8 @@ their own version numbers, described in the specification.
   directories `.nurt-journal` and `.nurt-journal.noindex` of earlier releases
   are not recognised any more and their entries are not moved: the journal of
   this release starts empty in `nurt.log` and `nurt.trash`. The format version
-  file of a trash directory reads `nurt-trash 1`.
+  file of a trash directory reads `nurt-trash/1`, in the form `<name>/<version>`
+  of the other formats.
 - The journal moves the entries of `.nurt/nurt.trash` into the system trash
   once it exists, by renaming; the registry of the account translates the
   directories recorded in manifests and in the index. The files `seq` and

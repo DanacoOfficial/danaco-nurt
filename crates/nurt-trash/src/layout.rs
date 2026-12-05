@@ -64,7 +64,7 @@ pub use nurt_log::names::{ACCOUNT_LOCK_FILE, INDEX_FILE, SEQ_FILE};
 /// Name of the format version file.
 pub const VERSION_FILE: &str = "VERSION";
 /// Content of the format version file of this format.
-pub const VERSION_TEXT: &str = "nurt-trash 1";
+pub const VERSION_TEXT: &str = "nurt-trash/1";
 /// Name of the volume description file.
 pub const VOLUME_FILE: &str = "vol.json";
 /// Name of the heartbeat file of the space service.
