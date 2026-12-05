@@ -56,6 +56,27 @@ fn waiting_args(until: &str, wait: Option<i64>) -> BoundArgs {
     }
 }
 
+/// Request of the test program that writes a line and ends with `code` once
+/// the file `gate` of `dir` exists. A job that has its own gate is running
+/// until the test lets it end, however long the start of the others takes.
+fn gated_by(dir: &Path, gate: &str, code: i32) -> RunRequest {
+    let mut request = request(dir, 0, code, 1);
+    let path = dir.join(gate);
+    request.command.push(path.to_string_lossy().into_owned());
+    request.spawn.args.push(path.into_os_string());
+    request
+}
+
+/// Creates the file `gate` of `dir` after `delay` on a thread of its own, so
+/// that the job it gates ends while the test waits for it.
+fn release_later(dir: &Path, gate: &str, delay: Duration) -> std::thread::JoinHandle<()> {
+    let path = dir.join(gate);
+    std::thread::spawn(move || {
+        std::thread::sleep(delay);
+        fs::write(path, b"").unwrap();
+    })
+}
+
 fn header_value(header: &Option<Record>, name: &str) -> Option<Value> {
     header.as_ref().and_then(|header| header.get(name)).cloned()
 }
@@ -219,18 +240,20 @@ mod waiting_for_jobs {
         let dir = tempfile::tempdir().unwrap();
         let (ctx, _) = context(dir.path());
         let components = components();
-        // The clock starts before the quick job: its 150 ms count from its own
-        // start, which on a busy runner can come well before the wait begins.
-        let begun = Instant::now();
         let slow = background(&ctx, &components, gated(dir.path(), 1));
-        let quick = background(&ctx, &components, request(dir.path(), 150, 0, 1));
+        // The quick job runs until its own gate is opened, so it is still
+        // running when the wait begins, however long the starts take.
+        let quick = background(&ctx, &components, gated_by(dir.path(), "quick", 0));
+        let begun = Instant::now();
+        let opener = release_later(dir.path(), "quick", Duration::from_millis(200));
         let (jobs, header) = read_jobs(
             &components,
             &ctx,
             &waiting_args("any_finished", Some(10_000)),
         )
         .unwrap();
-        assert!(begun.elapsed() >= Duration::from_millis(100));
+        opener.join().unwrap();
+        assert!(begun.elapsed() >= Duration::from_millis(150));
         let ids: Vec<&str> = jobs.iter().map(|job| job.id.as_str()).collect();
         assert_eq!(ids, [quick.id.as_str()]);
         assert_eq!(jobs[0].state, JobState::Exited);
@@ -252,9 +275,11 @@ mod waiting_for_jobs {
         let (ctx, _) = context(dir.path());
         let components = components();
         let slow = background(&ctx, &components, gated(dir.path(), 1));
-        let quick = background(&ctx, &components, request(dir.path(), 100, 3, 1));
+        let quick = background(&ctx, &components, gated_by(dir.path(), "quick", 3));
         let args = BoundArgs::new("jobs").with("wait", millis(10_000), false);
+        let opener = release_later(dir.path(), "quick", Duration::from_millis(200));
         let (jobs, header) = read_jobs(&components, &ctx, &args).unwrap();
+        opener.join().unwrap();
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].id, quick.id);
         assert_eq!(jobs[0].state, JobState::Failed);
@@ -270,7 +295,9 @@ mod waiting_for_jobs {
         let (ctx, _) = context(dir.path());
         let components = components();
         background(&ctx, &components, gated(dir.path(), 1));
-        background(&ctx, &components, request(dir.path(), 50, 0, 1));
+        // Both jobs run until the gate is opened, so neither has ended before
+        // the wait begins.
+        background(&ctx, &components, gated(dir.path(), 1));
         let gate = dir.path().to_path_buf();
         let opener = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(300));
@@ -429,10 +456,12 @@ mod waiting_for_jobs {
         let (ctx, _) = context(dir.path());
         let components = components();
         let slow = background(&ctx, &components, gated(dir.path(), 1));
-        let failing = background(&ctx, &components, request(dir.path(), 100, 3, 1));
+        let failing = background(&ctx, &components, gated_by(dir.path(), "failing", 3));
         let begun = Instant::now();
+        let opener = release_later(dir.path(), "failing", Duration::from_millis(200));
         let (jobs, header) =
             read_jobs(&components, &ctx, &waiting_args("any_failed", Some(10_000))).unwrap();
+        opener.join().unwrap();
         assert!(begun.elapsed() < Duration::from_secs(9));
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].id, failing.id);
@@ -488,6 +517,59 @@ mod waiting_for_jobs {
         assert_eq!(ids, expected);
         assert_eq!(count(header_value(&header, "running")), Some(0));
         assert_eq!(header_value(&header, "timed_out_wait"), None);
+        release(dir.path());
+        wait_finished(dir.path(), &slow.id);
+    }
+
+    #[test]
+    fn a_list_of_identifiers_returns_the_jobs_that_ended_before_the_call() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let quick = background(&ctx, &components, request(dir.path(), 0, 0, 1));
+        let other = background(&ctx, &components, request(dir.path(), 0, 0, 1));
+        wait_finished(dir.path(), &quick.id);
+        wait_finished(dir.path(), &other.id);
+        let args = waiting_args("all_finished", Some(10_000)).with(
+            "id",
+            id_list(&[other.id.as_str(), quick.id.as_str()]),
+            false,
+        );
+        let begun = Instant::now();
+        let (jobs, header) = read_jobs(&components, &ctx, &args).unwrap();
+        assert!(begun.elapsed() < Duration::from_secs(5));
+        let ids: Vec<&str> = jobs.iter().map(|job| job.id.as_str()).collect();
+        assert_eq!(ids, vec![quick.id.as_str(), other.id.as_str()]);
+        assert!(jobs.iter().all(|job| job.state == JobState::Exited));
+        assert_eq!(count(header_value(&header, "finished")), Some(2));
+        assert_eq!(count(header_value(&header, "running")), Some(0));
+        assert_eq!(header_value(&header, "timed_out_wait"), None);
+    }
+
+    #[test]
+    fn a_list_of_identifiers_shows_an_ended_job_and_a_running_one_at_the_end_of_the_wait() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(dir.path());
+        let components = components();
+        let slow = background(&ctx, &components, gated(dir.path(), 1));
+        let quick = background(&ctx, &components, request(dir.path(), 0, 0, 1));
+        wait_finished(dir.path(), &quick.id);
+        let args = waiting_args("all_finished", Some(200)).with(
+            "id",
+            id_list(&[slow.id.as_str(), quick.id.as_str()]),
+            false,
+        );
+        let (jobs, header) = read_jobs(&components, &ctx, &args).unwrap();
+        let ids: Vec<&str> = jobs.iter().map(|job| job.id.as_str()).collect();
+        assert_eq!(ids, vec![slow.id.as_str(), quick.id.as_str()]);
+        assert_eq!(jobs[0].state, JobState::Running);
+        assert_eq!(jobs[1].state, JobState::Exited);
+        assert_eq!(count(header_value(&header, "finished")), Some(1));
+        assert_eq!(count(header_value(&header, "running")), Some(1));
+        assert_eq!(
+            header_value(&header, "timed_out_wait"),
+            Some(Value::Bool(true))
+        );
         release(dir.path());
         wait_finished(dir.path(), &slow.id);
     }

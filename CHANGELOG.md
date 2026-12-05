@@ -58,6 +58,9 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `jobs` with a list of identifiers returns one record for every job of the
+  list, also for a job that ended before the call; such a job was left out of
+  the result and the header did not count it as finished.
 - The sequence file of the command log is replaced through a temporary file in
   the directory of the command log, not in the state directory. When
   `nurt.log` lies on another volume than the state directory, as
