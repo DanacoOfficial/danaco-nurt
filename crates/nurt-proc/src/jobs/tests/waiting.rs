@@ -219,9 +219,11 @@ mod waiting_for_jobs {
         let dir = tempfile::tempdir().unwrap();
         let (ctx, _) = context(dir.path());
         let components = components();
+        // The clock starts before the quick job: its 150 ms count from its own
+        // start, which on a busy runner can come well before the wait begins.
+        let begun = Instant::now();
         let slow = background(&ctx, &components, gated(dir.path(), 1));
         let quick = background(&ctx, &components, request(dir.path(), 150, 0, 1));
-        let begun = Instant::now();
         let (jobs, header) = read_jobs(
             &components,
             &ctx,
@@ -778,6 +780,11 @@ mod sessions {
 mod background_result {
     use super::*;
 
+    /// Time the run waits before it moves to the background. The program is
+    /// gated, so the wait always ends at this limit; it must be long enough
+    /// for a slow runner to start the program and read its first lines.
+    const BACKGROUND_AFTER: Duration = Duration::from_secs(2);
+
     #[test]
     fn the_move_to_the_background_returns_the_id_the_output_so_far_and_its_files() {
         let dir = tempfile::tempdir().unwrap();
@@ -787,7 +794,7 @@ mod background_result {
             &ctx,
             &components,
             gated(dir.path(), 3),
-            Some(Duration::from_millis(100)),
+            Some(BACKGROUND_AFTER),
         )
         .unwrap();
         let RunWait::Background(job) = outcome else {
@@ -813,7 +820,7 @@ mod background_result {
         let components = components();
         let mut request = gated(dir.path(), 10);
         request.view.tail = Some(2);
-        let outcome = run(&ctx, &components, request, Some(Duration::from_millis(100))).unwrap();
+        let outcome = run(&ctx, &components, request, Some(BACKGROUND_AFTER)).unwrap();
         let RunWait::Background(job) = outcome else {
             panic!("the run ended");
         };
@@ -830,7 +837,7 @@ mod background_result {
         let components = components();
         let mut request = gated(dir.path(), 3);
         request.view.show = ShowMode::None;
-        let outcome = run(&ctx, &components, request, Some(Duration::from_millis(100))).unwrap();
+        let outcome = run(&ctx, &components, request, Some(BACKGROUND_AFTER)).unwrap();
         let RunWait::Background(job) = outcome else {
             panic!("the run ended");
         };
