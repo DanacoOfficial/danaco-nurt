@@ -126,6 +126,52 @@ fn duplicate_entries_are_merged_and_counts_added() {
 }
 
 #[test]
+fn an_entry_of_a_change_and_the_journal_entry_of_the_same_target_are_one() {
+    let changes = [change(
+        "/srv/app/a.pyc",
+        Some(Irreversible::PreviousContentNotKept),
+    )];
+    let described = IrreversibleEntry {
+        detail: Some("a long description".to_owned()),
+        ..entry(
+            Irreversible::PreviousContentNotKept,
+            Some("/srv/app/a.pyc"),
+            None,
+        )
+    };
+    let merged = collect_irreversible(&changes, vec![described.clone()]);
+    assert_eq!(merged, vec![described]);
+}
+
+#[test]
+fn the_total_of_a_plan_is_dropped_when_every_target_is_named() {
+    let total = IrreversibleEntry {
+        detail: Some("`erase` removes 3 files permanently".to_owned()),
+        ..entry(Irreversible::PreviousContentNotKept, None, Some(3))
+    };
+    let named: Vec<IrreversibleEntry> = ["a", "b", "c"]
+        .iter()
+        .map(|name| IrreversibleEntry {
+            detail: Some(format!("erased {name}")),
+            ..entry(
+                Irreversible::PreviousContentNotKept,
+                Some(&format!("/srv/app/{name}")),
+                None,
+            )
+        })
+        .collect();
+    let mut reported = vec![total.clone()];
+    reported.extend(named.clone());
+    assert_eq!(collect_irreversible(&[], reported), named);
+    let mut fewer = vec![total.clone()];
+    fewer.extend(named.into_iter().take(2));
+    assert!(
+        collect_irreversible(&[], fewer).contains(&total),
+        "a total that names more targets than the entries is kept"
+    );
+}
+
+#[test]
 fn entries_with_different_details_stay_separate() {
     let reported = vec![
         IrreversibleEntry {

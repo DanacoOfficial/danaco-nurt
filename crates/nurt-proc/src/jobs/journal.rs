@@ -103,8 +103,9 @@ pub(crate) fn begin<'a>(
 }
 
 /// Transaction used without a journal store: nothing is kept, every
-/// declared target and every observed change is irreversible, and no entry
-/// is written.
+/// declared target and every observed change of an existing entry is
+/// irreversible, and no entry is written. A created entry had no previous
+/// content to lose.
 pub(crate) struct Unjournaled {
     kind: OpKind,
     targets: u32,
@@ -163,7 +164,10 @@ impl MutationTx for Unjournaled {
         let mut applied = Vec::with_capacity(changes.len());
         for change in changes {
             let after = after_state(change);
-            self.not_kept(change.path.as_path().to_string_lossy().into_owned());
+            // A created entry had no previous content to lose.
+            if change.kind != ExternalChangeKind::Created {
+                self.not_kept(change.path.as_path().to_string_lossy().into_owned());
+            }
             let index = change.declared.unwrap_or_else(|| {
                 let index = TargetIndex(self.targets);
                 self.targets = self.targets.saturating_add(1);

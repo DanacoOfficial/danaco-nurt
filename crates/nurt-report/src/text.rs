@@ -22,8 +22,8 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 use crate::facts::{
     SEPARATOR, brief_correction_line, bulk_directories, bulk_extensions, bulk_sample, change_cells,
     change_marker, correction_line, error_facts_for, error_head, field_str, field_texts, field_u64,
-    hunk_location, irreversible_parts, is_cosmetic, json_array, lies_under, notable_parts,
-    record_text, relative_to, targets_parts, timing_parts, value_text,
+    hunk_location, irreversible_lines, irreversible_parts, is_cosmetic, json_array, lies_under,
+    notable_parts, record_text, relative_to, targets_parts, timing_parts, value_text,
 };
 use crate::fold::{FoldedDirectory, marker_totals};
 use crate::headline;
@@ -151,7 +151,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     }
     let changed = !report.changes.is_empty() || !shaped.folded.is_empty();
     notable(&mut out, report, base, options.verbosity, &first, changed);
-    irreversible(&mut out, report, base);
+    irreversible(&mut out, report, base, detailed);
     if let Some(path) = &report.result_file {
         out.plain(single_line(&format!("result file {path}")));
     }
@@ -1563,21 +1563,31 @@ fn notable(
     }
 }
 
-fn irreversible(out: &mut Lines, report: &Report, base: Option<&str>) {
+/// Writes the irreversible effects. The text that is not detailed has one
+/// line per reason with the number of targets; the detailed text lists every
+/// entry with its description.
+fn irreversible(out: &mut Lines, report: &Report, base: Option<&str>, detailed: bool) {
     if report.irreversible.is_empty() {
         return;
     }
-    out.plain("irreversible");
-    for entry in &report.irreversible {
-        let mut shown = entry.clone();
-        shown.path = entry
-            .path
-            .as_deref()
-            .map(|path| relative_to(path, base).to_owned());
-        out.plain(format!(
-            "{INDENT}{}",
-            single_line(&irreversible_parts(&shown).join("  "))
-        ));
+    let show = |path: &str| relative_to(path, base).to_owned();
+    if detailed {
+        out.plain("irreversible");
+        for entry in &report.irreversible {
+            let mut shown = entry.clone();
+            shown.path = entry.path.as_deref().map(show);
+            out.plain(format!(
+                "{INDENT}{}",
+                single_line(&irreversible_parts(&shown).join("  "))
+            ));
+        }
+        return;
+    }
+    for line in irreversible_lines(&report.irreversible) {
+        out.plain(single_line(&format!(
+            "irreversible  {}",
+            line.parts(show).join("  ")
+        )));
     }
 }
 

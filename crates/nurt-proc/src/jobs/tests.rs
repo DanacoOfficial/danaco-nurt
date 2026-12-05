@@ -1081,7 +1081,7 @@ mod jobs_states {
         let applied = tx
             .observe_external(&[nurt_contracts::journal::ExternalChange {
                 path: nurt_contracts::fs::AbsPath::new(dir.path().join("result.txt")).unwrap(),
-                kind: nurt_contracts::journal::ExternalChangeKind::Created,
+                kind: nurt_contracts::journal::ExternalChangeKind::Modified,
                 declared: None,
             }])
             .unwrap();

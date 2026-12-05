@@ -274,6 +274,80 @@ fn an_effect_that_cannot_be_undone_has_no_undo_in_the_first_line() {
     assert!(shown.lines().next().unwrap().contains("undo 8"), "{shown}");
 }
 
+fn lost_content(name: &str) -> IrreversibleEntry {
+    IrreversibleEntry {
+        path: Some(format!("{BASE}/{name}")),
+        detail: Some(format!(
+            "The operation changed {BASE}/{name} without any possibility of undo: \
+             the previous content was not preserved because the program changed it."
+        )),
+        ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
+    }
+}
+
+#[test]
+fn many_files_without_kept_content_are_one_line_with_their_number() {
+    let mut report = Report::new(ReportStatus::Ok, "run");
+    report.irreversible = ["a.txt", "b.txt", "c.txt"].map(lost_content).to_vec();
+    let shown = text(&report, Verbosity::Normal);
+    let lines: Vec<&str> = shown
+        .lines()
+        .filter(|line| line.starts_with("irreversible"))
+        .collect();
+    assert_eq!(
+        lines,
+        ["irreversible  previous_content_not_kept  3 files  (first: a.txt)"],
+        "{shown}"
+    );
+    assert!(!shown.contains("without any possibility"), "{shown}");
+    let detailed = text(&report, Verbosity::Detailed);
+    assert!(
+        detailed.contains("without any possibility of undo"),
+        "{detailed}"
+    );
+    assert_eq!(
+        detailed.matches("without any possibility of undo").count(),
+        3,
+        "{detailed}"
+    );
+}
+
+#[test]
+fn a_total_and_the_named_files_of_one_reason_are_one_line() {
+    let mut report = Report::new(ReportStatus::Ok, "erase");
+    let mut entries = vec![IrreversibleEntry {
+        count: Some(2),
+        detail: Some("`erase` removes 2 files permanently".to_owned()),
+        ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
+    }];
+    entries.extend(["a.txt", "b.txt"].map(lost_content));
+    report.irreversible = entries;
+    let shown = text(&report, Verbosity::Normal);
+    assert_eq!(
+        shown
+            .lines()
+            .filter(|line| line.starts_with("irreversible"))
+            .count(),
+        1,
+        "{shown}"
+    );
+    assert!(shown.contains("2 files"), "{shown}");
+}
+
+#[test]
+fn an_effect_without_a_target_keeps_its_short_description() {
+    let mut report = Report::new(ReportStatus::Ok, "stop");
+    report.irreversible = vec![IrreversibleEntry {
+        detail: Some("process 42".to_owned()),
+        ..IrreversibleEntry::new(Irreversible::ProcessStopped)
+    }];
+    let shown = text(&report, Verbosity::Normal);
+    assert!(
+        shown.contains("irreversible  process_stopped  (process 42)"),
+        "{shown}"
+    );
+}
+
 fn finding(severity: &str, rule: &str) -> Record {
     Record::new(RecordKind::Finding)
         .with("path", Value::Path(format!("{BASE}/s.txt")))

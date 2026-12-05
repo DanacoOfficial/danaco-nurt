@@ -106,9 +106,10 @@ is counted as `unreadable` in the preview already, and the token covers it.
 The journal records only the operation: the command `erase`, the targets, the
 counters, the size and the session. The entry carries the irreversible marker
 `previous_content_not_kept` for every target, with the complete description
-that the content was deliberately not kept. The report carries the same
-markers, merged when many targets share the reason, and the summary of files
-removed and bytes freed. `undo` of that entry fails with `E_JOURNAL_NOOP` and
+that the content was deliberately not kept. The JSON report and the verbosity
+`detailed` carry the same markers, once for each target; the text shows one
+line with the number of files, and the summary of files removed and bytes
+freed. `undo` of that entry fails with `E_JOURNAL_NOOP` and
 the `problem` `not_kept_on_request`; it does not report success.
 
 | Notable code | Meaning |

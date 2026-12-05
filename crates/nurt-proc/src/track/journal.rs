@@ -40,6 +40,9 @@ pub(super) struct Recorder<'a> {
     pub(super) declared: bool,
     /// Flag of a change record of a file without kept content.
     pub(super) not_kept: &'a dyn Fn(&Path) -> Option<&'static str>,
+    /// Whether a path is one whose lost content the report does not announce
+    /// (a cache, a build product, a path of a `.gitignore` file).
+    pub(super) disposable: &'a dyn Fn(&Path) -> bool,
 }
 
 impl Recorder<'_> {
@@ -49,11 +52,19 @@ impl Recorder<'_> {
             .flatten()
     }
 
+    /// The change to report to the journal. A change of a disposable path
+    /// whose previous content was not kept is left out: the journal would
+    /// mark it irreversible, and nobody wants that content back. Its change
+    /// record stays in the report.
     fn external(&self, path: &Path, kind: ExternalChangeKind) -> Option<ExternalChange> {
+        let declared = self.index(path);
+        if declared.is_none() && kind != ExternalChangeKind::Created && (self.disposable)(path) {
+            return None;
+        }
         Some(ExternalChange {
             path: AbsPath::new(path).ok()?,
             kind,
-            declared: self.index(path),
+            declared,
         })
     }
 
@@ -171,7 +182,8 @@ impl Recorder<'_> {
             }
             None => {
                 record.store = Some(STORE_NONE.to_owned());
-                record.irreversible = Some(Irreversible::PreviousContentNotKept);
+                record.irreversible =
+                    (!(self.disposable)(source)).then_some(Irreversible::PreviousContentNotKept);
                 record.flags = (self.not_kept)(source).map(|flag| vec![flag.to_owned()]);
             }
         }

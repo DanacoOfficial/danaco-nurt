@@ -100,8 +100,9 @@ próbką wpisów oraz przyczyn. Wpis, którego nie można odczytać, jest liczon
 Dziennik zapisuje tylko operację: polecenie `erase`, cele, liczniki, rozmiar i
 sesję. Wpis zawiera znacznik nieodwracalności `previous_content_not_kept` dla
 każdego celu, z pełnym opisem, że zawartość celowo nie została zachowana.
-Raport zawiera te same znaczniki, scalone, gdy wiele celów ma tę samą przyczynę,
-oraz podsumowanie usuniętych plików i zwolnionych bajtów. `undo` tego wpisu
+Raport JSON i szczegółowość `detailed` zawierają te same znaczniki, po jednym
+dla każdego celu; tekst pokazuje jeden wiersz z liczbą plików oraz
+podsumowanie usuniętych plików i zwolnionych bajtów. `undo` tego wpisu
 kończy się błędem `E_JOURNAL_NOOP` z `problem` równym `not_kept_on_request`; nie
 zgłasza powodzenia.
 

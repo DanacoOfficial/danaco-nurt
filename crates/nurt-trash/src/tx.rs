@@ -3980,16 +3980,19 @@ impl Tx<'_> {
                     .map(Target::index)
             });
             let Some(index) = declared else {
-                self.irreversible.push(IrreversibleEntry {
-                    path: Some(change.path.to_string()),
-                    raw_path: change.path.raw_bytes(),
-                    detail: Some(rescue::alert_lost(
-                        &change.path.to_string(),
-                        Irreversible::PreviousContentNotKept,
-                        &[],
-                    )),
-                    ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
-                });
+                // A created entry had no previous content to lose.
+                if change.kind != nurt_contracts::journal::ExternalChangeKind::Created {
+                    self.irreversible.push(IrreversibleEntry {
+                        path: Some(change.path.to_string()),
+                        raw_path: change.path.raw_bytes(),
+                        detail: Some(rescue::alert_lost(
+                            &change.path.to_string(),
+                            Irreversible::PreviousContentNotKept,
+                            &[],
+                        )),
+                        ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
+                    });
+                }
                 continue;
             };
             let position = self.position(index)?;
@@ -4925,7 +4928,7 @@ mod tests {
                 },
                 ExternalChange {
                     path: scanned,
-                    kind: ExternalChangeKind::Created,
+                    kind: ExternalChangeKind::Modified,
                     declared: None,
                 },
             ])
@@ -4939,6 +4942,21 @@ mod tests {
         );
         assert_eq!(env.read(&env.blob(0, 1, 0, BlobRole::Previous)), b"old db");
         assert!(!env.fixture.exists(&env.blob(0, 1, 1, BlobRole::Previous)));
+    }
+
+    #[test]
+    fn an_undeclared_created_entry_is_not_irreversible() {
+        let env = Env::new();
+        let made = env.file("vol-a/made", b"made by a program");
+        let mut tx = begin(&env.ctx, request("run"));
+        tx.observe_external(&[ExternalChange {
+            path: made,
+            kind: ExternalChangeKind::Created,
+            declared: None,
+        }])
+        .unwrap();
+        let handle = tx.commit().unwrap();
+        assert!(handle.irreversible.is_empty());
     }
 
     #[test]

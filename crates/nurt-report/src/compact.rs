@@ -54,8 +54,14 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     for entry in &report.notable {
         lines.push(object_line("notable", entry));
     }
-    for entry in &report.irreversible {
-        lines.push(object_line("irreversible", entry));
+    if options.verbosity == Verbosity::Detailed {
+        for entry in &report.irreversible {
+            lines.push(object_line("irreversible", entry));
+        }
+    } else {
+        for line in crate::facts::irreversible_lines(&report.irreversible) {
+            lines.push(object_line("irreversible", &line.entry()));
+        }
     }
     if let Some(error) = &report.error {
         error_block(&mut lines, error, "error");

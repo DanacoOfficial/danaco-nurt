@@ -59,6 +59,14 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The warning `irreversible` is one short line per reason with the number of
+  files (`irreversible  previous_content_not_kept  3 files  (first: a.txt)`);
+  the complete descriptions stay in the JSON form and at the verbosity
+  `detailed`. A file that a program created, a path below `__pycache__`,
+  `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox` or `.hypothesis` and a
+  path ignored by a `.gitignore` file of its repository are no longer announced
+  as lost; the entry of a change and the entry of the journal for the same
+  file, and the total of `erase` next to its named files, are one entry.
 - The tables of `code.*` in the text and compact views no longer carry the
   entity tag `etag` of the file in every row: symbols show `name, kind, path,
   line, end_line, container, signature, text`, references `name, path, line,
