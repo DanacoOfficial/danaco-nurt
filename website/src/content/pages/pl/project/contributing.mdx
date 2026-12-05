@@ -51,7 +51,7 @@ Komunikaty rewizji stosują Conventional Commits 1.0.0:
 [footers]
 ```
 
-`type` to jedno z: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style`, `chore`, `revert`. `scope` to nazwa zmienianego modułu bez przedrostka `nurt-` (na przykład `journal` lub `git-ops`) albo obszar, taki jak `workspace`, `deps`, `ci`, `spec`, `catalog`, `docs` lub `release`. Streszczenie ma tryb rozkazujący, zaczyna się małą literą, nie kończy się kropką i ma co najwyżej 72 znaki. Zmianę łamiącą zgodność oznacza się znakiem `!` i opisuje w stopce `BREAKING CHANGE:`. Skrypt `tools/ci/check-commits.sh` sprawdza komunikaty pull requesta.
+`type` to jedno z: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style`, `chore`, `revert`. `scope` to nazwa zmienianego modułu bez przedrostka `nurt-` (na przykład `trash` lub `git-ops`) albo obszar, taki jak `workspace`, `deps`, `ci`, `spec`, `catalog`, `docs` lub `release`. Streszczenie ma tryb rozkazujący, zaczyna się małą literą, nie kończy się kropką i ma co najwyżej 72 znaki. Zmianę łamiącą zgodność oznacza się znakiem `!` i opisuje w stopce `BREAKING CHANGE:`. Skrypt `tools/ci/check-commits.sh` sprawdza komunikaty pull requesta.
 
 ## Budowanie i testowanie
 
@@ -81,7 +81,7 @@ bash tools/ci/check-commits.sh origin/main..HEAD
 
 Dalsze wymagania z CONTRIBUTING.md i z szablonu pull requesta:
 
-- minimalne pokrycie wierszy 80% dla przestrzeni roboczej i 90% dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` i `nurt-ffi`, mierzone przez `cargo-llvm-cov`;
+- minimalne pokrycie wierszy 80% dla przestrzeni roboczej i 90% dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` i `nurt-ffi`, mierzone przez `cargo-llvm-cov`;
 - żadnych `unwrap`, `expect` ani `panic!` w kodzie produkcyjnym; kod `unsafe` tylko w modułach wywołujących interfejsy systemu operacyjnego, każdy blok z komentarzem `// SAFETY:`; każdy publiczny element udokumentowany;
 - każdy plik źródłowy w formacie z komentarzami zaczyna się od nagłówka producenta i nie zawiera identyfikatora licencji w pliku;
 - nowe zależności są deklarowane w `[workspace.dependencies]`, mają dozwoloną licencję i są uzasadnione w pull requeście;

@@ -6,7 +6,7 @@
 // Responsibility:   Types of an execution plan.
 // Dependencies:     nurt_contracts, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Types of an execution plan.
@@ -631,7 +631,7 @@ pub struct ConstructPlan {
     pub index: u32,
     /// What the construct does, with its planned statements.
     pub shape: ConstructShape,
-    /// The bound statement, recorded in the journal as the program of the
+    /// The bound statement, recorded in the log as the program of the
     /// construct.
     pub program: BoundStatement,
     /// Strongest effect of the statements inside.

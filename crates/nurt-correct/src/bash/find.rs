@@ -6,7 +6,7 @@
 // Responsibility:   Interpreter of `find` predicates.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interpreter of `find` predicates.
@@ -365,6 +365,7 @@ fn age(sign: Sign, number: u64, unit: u64) -> Expr {
             v: units.saturating_mul(unit),
             span: None,
         }],
+        names: Vec::new(),
         span: None,
     };
     let compare = |op: BinOp, units: u64| binary(op, modified(), ago(units));

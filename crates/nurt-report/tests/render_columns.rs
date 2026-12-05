@@ -6,7 +6,7 @@
 // Responsibility:   Columns of the tables of records in the text format: the default columns of test runs and the narrowing to the budget.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Columns of the tables of records in the text format: the default columns
@@ -16,7 +16,10 @@
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use nurt_contracts::record::{TestFramework, TestRun, TestRunStatus};
+use nurt_contracts::envelope::Verbosity;
+use nurt_contracts::record::{
+    Symbol, SymbolKind, SymbolSource, TestFramework, TestRun, TestRunStatus,
+};
 use nurt_contracts::report::{RecordsPage, Report, ReportStatus};
 use nurt_contracts::value::{Duration, Instant, Path, Record, RecordKind, Value};
 use nurt_report::{RenderOptions, render};
@@ -95,6 +98,50 @@ fn the_other_columns_of_a_test_run_stay_available_with_fields() {
     };
     let text = render(&report, &options);
     assert!(text.contains("/home/user/project"), "{text}");
+}
+
+fn symbol(name: &str, line: u64) -> Record {
+    Record::from(Symbol {
+        name: name.to_owned(),
+        kind: SymbolKind::Function,
+        path: Path::new("/srv/app/src/lib.rs"),
+        line,
+        column: 1,
+        end_line: line + 3,
+        language: "rust".to_owned(),
+        source: SymbolSource::default(),
+        etag: "sha256:0123456789abcdef0123456789abcdef".to_owned(),
+        ..Symbol::default()
+    })
+}
+
+#[test]
+fn the_table_of_symbols_leaves_out_the_etag() {
+    let report = listing(
+        vec![symbol("alpha", 3), symbol("beta", 9)],
+        RecordKind::Symbol,
+    );
+    let text = render(&report, &RenderOptions::default());
+    assert!(text.contains("alpha") && text.contains("beta"), "{text}");
+    assert!(
+        !text.contains("etag") && !text.contains("sha256:"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_etag_of_a_symbol_stays_available_with_fields_and_in_detail() {
+    let report = listing(vec![symbol("alpha", 3)], RecordKind::Symbol);
+    let named = RenderOptions {
+        fields: Some(vec!["name".to_owned(), "etag".to_owned()]),
+        ..RenderOptions::default()
+    };
+    assert!(render(&report, &named).contains("sha256:0123"));
+    let detailed = RenderOptions {
+        verbosity: Verbosity::Detailed,
+        ..RenderOptions::default()
+    };
+    assert!(render(&report, &detailed).contains("sha256:0123"));
 }
 
 fn wide_row(number: usize) -> Record {

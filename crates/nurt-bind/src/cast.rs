@@ -6,7 +6,7 @@
 // Responsibility:   Casting of surface expressions to the type of their place.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Casting of surface expressions to the type of their place.
@@ -276,15 +276,64 @@ impl Binder<'_> {
 
     fn list(&mut self, expr: &Expr, inner: &ParamType, place: Place<'_>) -> CastResult {
         let Expr::List { items, .. } = expr else {
+            // A map is not the single element of a list of any values:
+            // `params: {low: 1}` of a parameter `list<any> | map<any>` binds
+            // as the map, and the union reaches its map alternative.
+            if matches!(expr, Expr::Map { .. })
+                && matches!(inner, ParamType::Scalar(ScalarType::Any))
+            {
+                return Err(Cast::Mismatch);
+            }
             return self
                 .cast(expr, inner, place)
                 .map(|value| BoundExpr::List { items: vec![value] });
         };
         let mut bound = Vec::with_capacity(items.len());
         for item in items {
-            bound.push(self.element(item, inner, place)?);
+            match self.element(item, inner, place) {
+                Ok(value) => bound.push(value),
+                Err(error) => {
+                    return Err(self
+                        .unquoted_list(item, items, inner, place)
+                        .unwrap_or(error)
+                        .into());
+                }
+            }
         }
         Ok(BoundExpr::List { items: bound })
+    }
+
+    /// Type error of a value of an enumeration written as a text in a list
+    /// that has more such texts. The fix writes all of them as bare words at
+    /// once, so that the program it gives binds.
+    fn unquoted_list(
+        &self,
+        failed: &Expr,
+        items: &[Expr],
+        inner: &ParamType,
+        place: Place<'_>,
+    ) -> Option<BindError> {
+        let ParamType::Enum(values) = inner else {
+            return None;
+        };
+        let written: Vec<(Span, String)> = items
+            .iter()
+            .filter_map(|item| match item {
+                Expr::Text {
+                    v,
+                    span: Some(span),
+                } if values.contains(v) => Some((*span, v.clone())),
+                _ => None,
+            })
+            .collect();
+        let failed_is_text = written
+            .iter()
+            .any(|(span, _)| Some(*span) == expr_span(failed));
+        if written.len() < 2 || !failed_is_text {
+            return None;
+        }
+        let program = self.program_unquoting_all(&written)?;
+        Some(type_error(failed, inner, place).fix(program))
     }
 
     fn map(&mut self, expr: &Expr, inner: &ParamType, place: Place<'_>) -> CastResult {
@@ -527,27 +576,39 @@ impl Binder<'_> {
             }),
             Expr::Call {
                 function,
+                names,
+                span,
+                ..
+            } if !names.is_empty() && !self.functions.iter().any(|known| &known.name == function) => {
+                Err(builtin_named_arguments(function, names, *span))
+            }
+            Expr::Call {
+                function,
                 args,
                 span,
+                ..
             } if function == "exists" && self.allow_sub => self.exists_call(args, *span),
             Expr::Call {
                 function,
                 args,
                 span,
+                ..
             } if function == nurt_contracts::bound::CALL_BY_NAME => {
                 self.call_by_name(args, *span)
             }
             Expr::Call {
                 function,
                 args,
+                names,
                 span,
             } if self.functions.iter().any(|known| &known.name == function) => {
-                self.function_call(function, args, *span)
+                self.function_call(function, (args, names), *span)
             }
             Expr::Call {
                 function,
                 args,
                 span,
+                ..
             } => {
                 let function = self.function_name(function, *span);
                 let mut bound = Vec::with_capacity(args.len());
@@ -755,6 +816,7 @@ fn inserted_text_problem(expr: &Expr, ty: &ParamType, place: Place<'_>) -> Optio
         function,
         args,
         span,
+        ..
     } = expr
     else {
         return None;
@@ -1084,6 +1146,21 @@ fn bare_number_fix(
     } else {
         format!("{number}{unit} {symbol} {name}")
     })
+}
+
+/// Error for a named argument in a call of a built-in function: the built-in
+/// functions take their arguments by position.
+fn builtin_named_arguments(function: &str, names: &[String], span: Option<Span>) -> BindError {
+    let name = names.first().map_or("", String::as_str);
+    BindError::new(
+        ErrorCode::UnknownParam,
+        format!(
+            "the built-in function `{function}` takes positional arguments only and has no parameter `{name}`; \
+             write the arguments without names, or call a function defined with `define`, which has named parameters"
+        ),
+    )
+    .at(span)
+    .found(name)
 }
 
 /// Returns the source range of an expression.

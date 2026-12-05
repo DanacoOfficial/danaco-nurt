@@ -6,11 +6,11 @@
 # Responsibility:   Configuration or catalog data of tables/journal-coverage.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-# Journal coverage table. Every command and every catalog action of the
-# categories change and run, and every journal command with an effect, has a
+# Coverage table of what the trash preserves. Every command and every catalog action of the
+# categories change and run, and every command of the log and trash groups with an effect, has a
 # row that states how the previous content is preserved or why it is not.
 # Commands and actions that only read have a row with the coverage no_effect;
 # a row without an action covers the default form of the command and every
@@ -18,23 +18,23 @@
 # Fields and rules: spec/journal.md, section 13.
 #
 # The overwrite modes exchange, replace_backup and hardlink keep the old
-# content without copying; when they are not possible the journal falls back
+# content without copying; when they are not possible the trash falls back
 # to clone, then copy, then none with an irreversible marker.
 
-format = "nurt-journal-coverage/1"
+format = "nurt-coverage/1"
 
-# These reasons may degrade any row: the journal is inactive on the volume,
+# These reasons may degrade any row: the trash is inactive on the volume,
 # the volume is a network or removable volume, there is no space for the
-# copy, the operation exceeds the size limits, or the journal fails while
+# copy, the operation exceeds the size limits, or the trash fails while
 # recording. The operation is then performed and the target is marked
 # irreversible.
 generic_irreversible = [
-  "journal_inactive",
+  "trash_inactive",
   "network_volume",
   "removable_volume",
   "no_space_for_copy",
-  "too_large_for_journal",
-  "journal_error",
+  "too_large_for_trash",
+  "trash_error",
 ]
 
 # Group core.
@@ -309,7 +309,7 @@ group = "core"
 changes = "Name and location of entries and an overwritten destination."
 preserve = ["rename", "moved"]
 coverage = "full"
-note = "An overwritten destination is moved into the journal."
+note = "An overwritten destination is moved into the trash."
 
 [[row]]
 command = "move"
@@ -318,7 +318,7 @@ group = "core"
 changes = "Entries copied to another volume or out of a lower overlay layer and removed from the source."
 preserve = ["created", "moved", "copy"]
 coverage = "full"
-note = "The destination is recorded as created and the source is moved into the journal of its own volume; a directory of a lower overlay layer is copied before removal."
+note = "The destination is recorded as created and the source is moved into the trash of its own volume; a directory of a lower overlay layer is copied before removal."
 
 [[row]]
 command = "move"
@@ -334,7 +334,7 @@ group = "core"
 changes = "Files and directories, recursively, as one operation."
 preserve = ["moved", "copy"]
 coverage = "full"
-note = "One rename into the journal per target, also for a directory with millions of files; a directory of a lower overlay layer is copied before removal."
+note = "One rename into the trash per target, also for a directory with millions of files; a directory of a lower overlay layer is copied before removal."
 
 [[row]]
 command = "remove"
@@ -359,7 +359,7 @@ group = "core"
 changes = "Nothing the user can restore: only the entry of a finished job in the job table and its output buffer in the data directory of Nurt are deleted."
 preserve = []
 coverage = "no_effect"
-note = "The state belongs to the console, not to the user, so the removal is not a change and is not journaled."
+note = "The state belongs to the console, not to the user, so the removal is not a change and is not logged."
 
 [[row]]
 command = "remove"
@@ -376,8 +376,8 @@ changes = "Files, links and directory trees, recursively, removed permanently."
 preserve = ["none"]
 coverage = "none"
 irreversible = ["previous_content_not_kept"]
-exception = "The command exists to free disk space at once: the content of its targets is deliberately not kept anywhere, so every target is marked previous_content_not_kept with the complete description, and `undo` of the entry fails with E_JOURNAL_NOOP and the problem not_kept_on_request. The journal records only the operation: the command, the targets, the counters and the session."
-note = "Each directory tree is one target removed directly, without a rename into the journal and without hashes; a target that cannot be removed is left out of the entry."
+exception = "The command exists to free disk space at once: the content of its targets is deliberately not kept anywhere, so every target is marked previous_content_not_kept with the complete description, and `undo` of the entry fails with E_LOG_NOOP and the problem not_kept_on_request. The log records only the operation: the command, the targets, the counters and the session."
+note = "Each directory tree is one target removed directly, without a rename into the trash and without hashes; a target that cannot be removed is left out of the entry."
 
 [[row]]
 command = "rename"
@@ -393,7 +393,7 @@ group = "core"
 changes = "Names of entries and an overwritten destination."
 preserve = ["rename", "moved"]
 coverage = "full"
-note = "An overwritten destination is moved into the journal."
+note = "An overwritten destination is moved into the trash."
 
 [[row]]
 command = "create"
@@ -418,7 +418,7 @@ group = "core"
 changes = "A new temporary file or directory."
 preserve = ["created"]
 coverage = "full"
-note = "Temporary directories are often on memory-backed volumes, where the journal is inactive."
+note = "Temporary directories are often on memory-backed volumes, where the trash is inactive."
 
 [[row]]
 command = "create"
@@ -511,7 +511,7 @@ exception = "Covered as run: files in the watched scope are preserved within the
 [[row]]
 command = "session"
 group = "core"
-changes = "Nothing in the journal; the command shows the state of the session or changes it in memory, outside the file system."
+changes = "Nothing in the log; the command shows the state of the session or changes it in memory, outside the file system."
 preserve = []
 coverage = "no_effect"
 
@@ -522,7 +522,7 @@ group = "core"
 changes = "A recipe file: created with its missing directories, or replaced with the new recipe added."
 preserve = ["created", "exchange", "replace_backup", "hardlink", "clone", "copy"]
 coverage = "full"
-note = "The previous file is kept in the journal entry; undo restores it or removes the new file."
+note = "The previous file is kept in the log entry; undo restores it or removes the new file."
 
 [[row]]
 command = "recipe"
@@ -531,7 +531,7 @@ group = "core"
 changes = "A recipe file: replaced without the recipe, or deleted with its last recipe."
 preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy"]
 coverage = "full"
-note = "The previous file is kept in the journal entry; undo restores it."
+note = "The previous file is kept in the log entry; undo restores it."
 
 [[row]]
 command = "recipe"
@@ -988,7 +988,7 @@ coverage = "full"
 # Group git. Every write of the repository goes through the transaction:
 # references are recorded with their previous value, reference logs as
 # appends, the index and other files with their exact previous content.
-# Objects are added to the object store outside the journal and stay in the
+# Objects are added to the object store outside the trash and stay in the
 # repository.
 
 [[row]]
@@ -1181,7 +1181,7 @@ group = "git"
 changes = "A worktree directory and its registration."
 preserve = ["moved", "copy"]
 coverage = "full"
-note = "Both directories are moved into the journal of their own volumes before the registration is removed; a directory of a lower overlay layer is copied."
+note = "Both directories are moved into the trash of their own volumes before the registration is removed; a directory of a lower overlay layer is copied."
 
 [[row]]
 command = "git.worktree"
@@ -1266,7 +1266,14 @@ changes = "A new repository directory."
 preserve = ["created"]
 coverage = "partial"
 irreversible = ["remote_ref_updated"]
-exception = "The new directory is recorded as created and undo moves it into the journal; the network transfer cannot be undone."
+exception = "The new directory is recorded as created and undo moves it into the trash; the network transfer cannot be undone."
+
+[[row]]
+command = "git.init"
+group = "git"
+changes = "A new repository directory, or .git in an existing directory."
+preserve = ["created"]
+coverage = "full"
 
 [[row]]
 command = "git.switch"
@@ -1336,7 +1343,7 @@ group = "git"
 changes = "Working tree, index, references and merge state files."
 preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
 coverage = "full"
-note = "A merge with conflicts is committed to the journal; undo restores the state before the merge."
+note = "A merge with conflicts is recorded in the log; undo restores the state before the merge."
 
 [[row]]
 command = "git.rebase"
@@ -1352,7 +1359,7 @@ group = "git"
 changes = "Working tree, index, the stash reference and its log."
 preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
 coverage = "full"
-note = "The changes removed from the working tree, including untracked files when requested, are kept in the journal entry."
+note = "The changes removed from the working tree, including untracked files when requested, are kept in the log entry."
 
 [[row]]
 command = "git.stash"
@@ -1525,7 +1532,7 @@ group = "system"
 changes = "A persistent variable: a registry value of Windows, a line of a profile file or of /etc/environment."
 preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy", "value"]
 coverage = "full"
-note = "One target of the journal; undo restores the previous content of the file or the previous registry value."
+note = "One target of the operation; undo restores the previous content of the file or the previous registry value."
 
 [[row]]
 command = "environment.unset"
@@ -1533,7 +1540,7 @@ group = "system"
 changes = "A persistent variable: a registry value of Windows, the lines of a profile file or of /etc/environment."
 preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy", "value"]
 coverage = "full"
-note = "One target of the journal; undo sets the variable again."
+note = "One target of the operation; undo sets the variable again."
 
 [[row]]
 command = "open_files"
@@ -1956,104 +1963,104 @@ changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
-# Group journal. These commands change the state of the journal, not user
+# Groups log and trash. These commands change the state of the log and the trash, not user
 # data, and do not count as steps.
 
 [[row]]
-command = "journal.purge"
-group = "journal"
-changes = "Journal entries up to an operation or of whole volumes, released immediately."
+command = "trash.purge"
+group = "trash"
+changes = "Trash entries up to an operation or of whole volumes, released immediately."
 preserve = ["none"]
 coverage = "none"
 irreversible = ["purged"]
 exception = "Released entries can no longer be undone; a tombstone remains for history."
 
 [[row]]
-command = "journal.purge"
+command = "trash.purge"
 action = "id"
-group = "journal"
-changes = "Selected journal entries, released immediately without older ones."
+group = "trash"
+changes = "Selected trash entries, released immediately without older ones."
 preserve = ["none"]
 coverage = "none"
 irreversible = ["purged"]
 exception = "Released entries can no longer be undone; a tombstone remains for history."
 
 [[row]]
-command = "journal.space"
-group = "journal"
+command = "trash.space"
+group = "trash"
 changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
 [[row]]
-command = "journal.status"
-group = "journal"
+command = "log.status"
+group = "log"
 changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
 [[row]]
-command = "journal.pin"
-group = "journal"
-changes = "Pin marker of journal entries."
+command = "trash.pin"
+group = "trash"
+changes = "Pin marker of trash entries."
 preserve = ["meta"]
 coverage = "full"
 note = "The previous pin state is recorded outside the entry manifest; pinning does not protect entries from reclaim for space."
 
 [[row]]
-command = "journal.pin"
+command = "trash.pin"
 action = "release"
-group = "journal"
-changes = "Pin marker of journal entries; entries over the limits expire at once."
+group = "trash"
+changes = "Pin marker of trash entries; entries over the limits expire at once."
 preserve = ["meta", "none"]
 coverage = "partial"
-irreversible = ["journal_entries_expired"]
+irreversible = ["trash_entries_expired"]
 exception = "Entries that expire after a release are not restored by pinning them again."
 
 [[row]]
-command = "journal.limits"
-group = "journal"
+command = "trash.limits"
+group = "trash"
 changes = "Nothing; the effective limits are reported or previewed."
 preserve = []
 coverage = "no_effect"
 
 [[row]]
-command = "journal.limits"
+command = "trash.limits"
 action = "session"
-group = "journal"
+group = "trash"
 changes = "Retention limits of the session; entries over a lowered limit expire."
 preserve = ["value", "none"]
 coverage = "partial"
-irreversible = ["journal_entries_expired"]
+irreversible = ["trash_entries_expired"]
 exception = "A changed limit is reversed by setting it again; entries expired by lowered limits are not restored when the limits are raised."
 
 [[row]]
-command = "journal.limits"
+command = "trash.limits"
 action = "user"
-group = "journal"
+group = "trash"
 changes = "Retention limits in the user configuration file; entries over a lowered limit expire."
 preserve = ["created", "exchange", "replace_backup", "hardlink", "clone", "copy", "none"]
 coverage = "partial"
-irreversible = ["journal_entries_expired"]
+irreversible = ["trash_entries_expired"]
 exception = "The configuration file is preserved as for an overwrite; entries expired by lowered limits are not restored when the limits are raised."
 
 [[row]]
 command = "session.changes"
-group = "journal"
+group = "session"
 changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
 [[row]]
 command = "session.summary"
-group = "journal"
+group = "session"
 changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
 [[row]]
 command = "session.mark"
-group = "journal"
+group = "session"
 changes = "Mark file of the session in the state directory, outside the entry manifest."
 preserve = ["value"]
 coverage = "full"
@@ -2236,7 +2243,7 @@ group = "administration"
 changes = "Name servers and search domains of an interface."
 preserve = ["value"]
 coverage = "full"
-note = "The previous servers and domains are recorded in the entry and set again by the inverse command; a changed `/etc/resolv.conf` is also a file target of the journal."
+note = "The previous servers and domains are recorded in the entry and set again by the inverse command; a changed `/etc/resolv.conf` is also a file target of the trash."
 
 [[row]]
 command = "clock.timezone_set"
@@ -2289,7 +2296,7 @@ changes = "State of a user account and its home directory."
 preserve = ["external", "clone", "copy", "none"]
 coverage = "partial"
 irreversible = ["external_effect", "previous_content_not_kept"]
-exception = "The account is recreated by accounts.create from the recorded values; the home directory is removed through the journal and restored by undo."
+exception = "The account is recreated by accounts.create from the recorded values; the home directory is removed through the trash and restored by undo."
 
 [[row]]
 command = "accounts.password"
@@ -2343,7 +2350,7 @@ changes = "Mount table of the system and, with persistent, /etc/fstab."
 preserve = ["external", "clone", "copy", "none"]
 coverage = "partial"
 irreversible = ["external_effect", "previous_content_not_kept"]
-exception = "The mount is undone by unmount; the edit of /etc/fstab goes through the journal and is restored by undo."
+exception = "The mount is undone by unmount; the edit of /etc/fstab goes through the trash and is restored by undo."
 
 [[row]]
 command = "unmount"
@@ -2352,7 +2359,7 @@ changes = "Mount table of the system and, with persistent, /etc/fstab."
 preserve = ["external", "clone", "copy", "none"]
 coverage = "partial"
 irreversible = ["external_effect", "previous_content_not_kept"]
-exception = "The mount is restored by mount from the recorded device, type and options; the edit of /etc/fstab goes through the journal."
+exception = "The mount is restored by mount from the recorded device, type and options; the edit of /etc/fstab goes through the trash."
 
 [[row]]
 command = "sysctl.set"
@@ -2361,7 +2368,7 @@ changes = "Kernel parameter and, with persistent, /etc/sysctl.d/90-nurt.conf."
 preserve = ["external", "clone", "copy", "none"]
 coverage = "partial"
 irreversible = ["external_effect", "previous_content_not_kept"]
-exception = "The value is restored by sysctl.set from the recorded value; the edit of the file goes through the journal."
+exception = "The value is restored by sysctl.set from the recorded value; the edit of the file goes through the trash."
 
 [[row]]
 command = "modules.load"
@@ -2545,7 +2552,7 @@ changes = "Sites in applicationHost.config."
 preserve = ["clone", "copy", "none"]
 coverage = "partial"
 irreversible = ["previous_content_not_kept"]
-exception = "The edit of the file goes through the journal and undo restores it; the directories of a site are not touched."
+exception = "The edit of the file goes through the trash and undo restores it; the directories of a site are not touched."
 
 [[row]]
 command = "iis.pool"
@@ -2554,7 +2561,7 @@ changes = "Application pools in applicationHost.config."
 preserve = ["clone", "copy", "none"]
 coverage = "partial"
 irreversible = ["previous_content_not_kept"]
-exception = "The edit of the file goes through the journal and undo restores it."
+exception = "The edit of the file goes through the trash and undo restores it."
 
 [[row]]
 command = "iis.binding"
@@ -2563,7 +2570,7 @@ changes = "Bindings of a site in applicationHost.config."
 preserve = ["clone", "copy", "none"]
 coverage = "partial"
 irreversible = ["previous_content_not_kept"]
-exception = "The edit of the file goes through the journal and undo restores it."
+exception = "The edit of the file goes through the trash and undo restores it."
 
 [[row]]
 command = "iis.app"
@@ -2572,7 +2579,7 @@ changes = "Applications and virtual directories of a site in applicationHost.con
 preserve = ["clone", "copy", "none"]
 coverage = "partial"
 irreversible = ["previous_content_not_kept"]
-exception = "The edit of the file goes through the journal and undo restores it; the directories on disk are not touched."
+exception = "The edit of the file goes through the trash and undo restores it; the directories on disk are not touched."
 
 [[row]]
 command = "iis.state"
@@ -2589,7 +2596,7 @@ changes = "Whatever the program changes on the remote host."
 preserve = ["external"]
 coverage = "none"
 irreversible = ["external_effect"]
-exception = "The remote engine journals its own changes; they are undone on that host. With dry the remote engine only previews the program."
+exception = "The remote engine records its own changes in its own log; they are undone on that host. With dry the remote engine only previews the program."
 
 [[row]]
 command = "remote.exec"

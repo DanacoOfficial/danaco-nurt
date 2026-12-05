@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `nurt` executable as a process.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `nurt` executable as a process.
@@ -25,13 +25,22 @@ use std::process::{Command, Output, Stdio};
 
 use nurt_contracts::envelope::Response;
 
-const BIN: &str = env!("CARGO_BIN_EXE_nurt");
+/// Path of the binary under test. A nextest archive runs outside the build
+/// directory, so the path nextest sets at run time takes precedence over the
+/// compile-time path, which exists only in the build directory.
+fn bin() -> &'static str {
+    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        std::env::var("NEXTEST_BIN_EXE_nurt")
+            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt").to_owned())
+    })
+}
 
 /// Runs the executable with the state and configuration directories in a
 /// temporary directory and without the variables of the configuration.
 fn nurt(args: &[&str], stdin: &str) -> Output {
     let home = tempfile::tempdir().unwrap();
-    let mut command = Command::new(BIN);
+    let mut command = Command::new(bin());
     command
         .args(args)
         .env_clear()
@@ -144,7 +153,7 @@ fn check_with_the_front_end_accepts_a_valid_program() {
 fn check_accepts_arguments_whose_value_the_run_computes() {
     for program in [
         "sleep 500ms",
-        "journal.limits steps: 10 age: 5m",
+        "trash.limits steps: 10 age: 5m",
         "lines \"/srv/app.log\" |> parse /(?<level>[A-Z]+) (?<message>.*)/",
         "undo file: \"/srv/app/a.go\" since: ago(1h)",
         "define rotate_logs(dir: path, keep: int = 7) {\n    find @dir |> skip @keep\n}\nrotate_logs(\"/srv\")",
@@ -410,7 +419,7 @@ fn doctor_lists_the_features_of_the_linked_components() {
         ("lsp", cfg!(feature = "lsp")),
         ("migrate", cfg!(feature = "migrate")),
         ("service", cfg!(feature = "service")),
-        ("journal", cfg!(feature = "journal")),
+        ("trash", cfg!(feature = "trash")),
     ] {
         assert_eq!(row.contains(feature), linked, "{feature}: {row}");
     }
@@ -568,7 +577,7 @@ fn session_from_a_pipe_resolves_relative_paths_against_the_current_directory() {
 /// Command of the executable with the state and configuration directories
 /// in `home` and without the variables of the configuration.
 fn command(args: &[&str], home: &std::path::Path) -> Command {
-    let mut command = Command::new(BIN);
+    let mut command = Command::new(bin());
     command
         .args(args)
         .env_clear()
@@ -903,7 +912,7 @@ impl PrivateJournal {
     /// A new unique name; `roots` are the directories the test works in.
     fn new(roots: &[&std::path::Path]) -> Self {
         let name = format!(
-            ".nurt-journal-test-{}-{}",
+            ".nurt.test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/documents.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -130,8 +130,8 @@ effect = "local"
 implementation = "builtin"
 input = ["none"]
 output = ["row"]
-summary = "Run SQL statements on an SQLite database file; a statement that changes anything makes the call a change."
-reversibility_note = "A call that changes the database copies the database file and its journal files first, and undo restores them; the files of ATTACH and VACUUM INTO are preserved or removed the same way. Without space for the copy, and for the effects of load_extension, the change is irreversible."
+summary = "Run SQL statements on an SQLite database file; a statement that changes anything makes the call a change, and a change creates the database file when it does not exist."
+reversibility_note = "A call that changes the database copies the database file and its journal files first, and undo restores them; the files of ATTACH and VACUUM INTO, and the database file that the call creates, are preserved or removed the same way. Without space for the copy, and for the effects of load_extension, the change is irreversible."
 effects = [
   { action = "write", effect = "local", reversibility = "reversible_if_preserved", note = "Applies when write is true, and without write when a statement changes anything." },
 ]

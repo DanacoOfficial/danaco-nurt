@@ -6,7 +6,7 @@
 // Responsibility:   Stream selection, filters, head and tail, summary and decoding of responses.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stream selection, filters, head and tail, summary and decoding of
@@ -435,8 +435,8 @@ fn removes_terminal_sequences_and_shortens_long_lines() {
         Some(
             format!(
                 "{}\u{2026} [+{} characters]",
-                "a".repeat(400),
-                64 * 1024 - 400
+                "a".repeat(4000),
+                64 * 1024 - 4000
             )
             .as_str()
         )

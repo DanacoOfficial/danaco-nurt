@@ -6,7 +6,7 @@
 // Responsibility:   Fixture of the journal under test: volumes, the journal bound to them, a read view of the file system and a virtual clock.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixture of the journal under test: volumes, the journal bound to them, a
@@ -374,7 +374,7 @@ impl Fixture {
         TreeSnapshot::take(
             self.fs.as_ref(),
             self.volume(index),
-            &[journal_dir.as_str(), nurt_journal::rescue::RESCUE_DIR],
+            &[journal_dir.as_str(), nurt_trash::rescue::RESCUE_DIR],
         )
     }
 
@@ -401,7 +401,7 @@ impl Fixture {
             .unwrap_or_else(|| panic!("entry {op:?} is listed by history"))
     }
 
-    /// Status of volume `index`, as `journal.status` reports it.
+    /// Status of volume `index`, as `log.status` reports it.
     pub(crate) fn status_of(&self, index: usize) -> JournalState {
         let mut states = self
             .journal
@@ -411,7 +411,7 @@ impl Fixture {
         states.remove(0)
     }
 
-    /// Status of the working volume, as `journal.status` reports it.
+    /// Status of the working volume, as `log.status` reports it.
     pub(crate) fn status(&self) -> JournalState {
         self.status_of(0)
     }

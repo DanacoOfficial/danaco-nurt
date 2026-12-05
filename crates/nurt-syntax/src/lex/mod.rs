@@ -6,7 +6,7 @@
 // Responsibility:   Lexer driven by the parser.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lexer driven by the parser.
@@ -488,7 +488,7 @@ impl<'a> Lexer<'a> {
             b'~' | b'.' if self.options.tolerant && context == LexContext::Value => self
                 .scan_relative_path(start)
                 .unwrap_or_else(|| self.scan_simple(start)),
-            b'A'..=b'Z' | b'a'..=b'z' | b'_' => self.scan_word(start),
+            b'A'..=b'Z' | b'a'..=b'z' | b'_' => self.scan_word(start, context == LexContext::Key),
             _ if foreign::is_extra_whitespace(char::from(first)) => {
                 foreign::scan_whitespace(self.text, start)
             }
@@ -519,13 +519,13 @@ impl<'a> Lexer<'a> {
                     Lexeme::new(end, TokenKind::Foreign(foreign)),
                 ))
             }
-            None => self.scan_word(start),
+            None => self.scan_word(start, false),
         }
     }
 
     fn scan_slash(&self, start: usize, context: LexContext, space_before: bool) -> Scanned {
         let starts_regex = match context {
-            LexContext::Value => true,
+            LexContext::Value | LexContext::Key => true,
             LexContext::Operator => {
                 let rest = self.text.get(start + 1..).unwrap_or_default();
                 self.options.arguments_by_whitespace
@@ -598,7 +598,9 @@ impl<'a> Lexer<'a> {
         )))
     }
 
-    fn scan_word(&self, start: usize) -> Scanned {
+    /// Scans a word. A word that is the key of a map (`key`) may have upper
+    /// case letters: it names data, such as a variable of the environment.
+    fn scan_word(&self, start: usize, key: bool) -> Scanned {
         let rest = self.text.get(start..).unwrap_or_default();
         let Some((Simple::Word, length)) = simple::longest(rest) else {
             return Err(unexpected_character(self.text, start));
@@ -622,7 +624,11 @@ impl<'a> Lexer<'a> {
             return Ok(Lexeme::new(end, TokenKind::Foreign(ForeignKind::LooseWord)));
         }
         let word = rest.get(..length).unwrap_or_default();
-        classify_word(word, start..end)
+        let colon = self
+            .text
+            .get(end..)
+            .is_some_and(|tail| tail.starts_with(':'));
+        classify_word(word, start..end, key, colon)
     }
 
     /// Whether the single letter at `start` begins a Windows path `C:\…` or
@@ -678,14 +684,23 @@ fn span(start: Cursor, end: Cursor) -> Span {
 }
 
 /// Classifies a word of ASCII letters, digits and `_`.
-fn classify_word(word: &str, range: Range<usize>) -> Scanned {
-    let loose = word.starts_with('_') || word.bytes().any(|byte| byte.is_ascii_uppercase());
+fn classify_word(word: &str, range: Range<usize>, key: bool, colon: bool) -> Scanned {
+    let loose =
+        !key && (word.starts_with('_') || word.bytes().any(|byte| byte.is_ascii_uppercase()));
     if loose {
         let name = foreign::snake_case(word);
         let fault = Fault::lexical(
             range.clone(),
             "name_case",
-            format!("names are written in lower case with `_` between words: `{name}`"),
+            if colon {
+                format!(
+                    "names are written in lower case with `_` between words: `{name}`; \
+the key of a map may be written with capitals (`{{NAME: 1}}`) and a name \
+with capitals elsewhere is written as text (`\"NAME\"`)"
+                )
+            } else {
+                format!("names are written in lower case with `_` between words: `{name}`")
+            },
             "names",
         );
         let fault = if name.starts_with('_') {

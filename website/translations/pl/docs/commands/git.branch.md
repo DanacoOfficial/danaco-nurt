@@ -79,7 +79,7 @@ Token obejmuje `HEAD`, `packed-refs` i gałęzie lokalne; gdy się różni, nic 
 nie zmienia, a polecenie kończy się błędem `E_STALE`.
 
 Każdy plik odwołania jest zapisywany zgodnie z protokołem `<file>.lock`
-zgodnym z Git, przez dziennik; istniejąca blokada kończy polecenie błędem
+zgodnym z Git, przez kosz; istniejąca blokada kończy polecenie błędem
 `E_GIT_LOCKED`.
 
 ## Parametry {#parameters}
@@ -117,7 +117,7 @@ zgodnym z Git, przez dziennik; istniejąca blokada kończy polecenie błędem
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Zmiany gałęzi są odwracalne na podstawie dziennika, który zachowuje poprzednią wartość każdego odwołania. |
+| Warunki odwracalności | Zmiany gałęzi są odwracalne na podstawie kosza, który zachowuje poprzednią wartość każdego odwołania. |
 
 | Działanie | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|

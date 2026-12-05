@@ -24,7 +24,7 @@ iis.pool <action> <name> [name: value]...
 
 `remove` usuwa pulę. Pula, której używa aplikacja albo którą wskazują ustawienia domyślne witryn, nie jest usuwana: polecenie kończy się `E_INVALID_VALUE` i wskazuje aplikacje.
 
-Zmiana jest zmianą celu `iis:pool:<name>`. Plik przechodzi przez dziennik, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
+Zmiana jest zmianą celu `iis:pool:<name>`. Plik przechodzi przez kosz, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
 
 ## Parametry {#parameters}
 
@@ -50,7 +50,7 @@ Zmiana jest zmianą celu `iis:pool:<name>`. Plik przechodzi przez dziennik, a `u
 | Skutek | `local` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | `undo` przywraca plik konfiguracji z dziennika. Pula, której używa aplikacja albo ustawienia domyślne witryn, nie jest usuwana. |
+| Warunki odwracalności | `undo` przywraca plik konfiguracji z kosza. Pula, której używa aplikacja albo ustawienia domyślne witryn, nie jest usuwana. |
 
 ## Przykłady {#examples}
 

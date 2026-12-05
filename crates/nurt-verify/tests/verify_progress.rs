@@ -6,7 +6,7 @@
 // Responsibility:   Progress events and progress lines of the test and analysis commands, with the test program standing in for the tools.
 // Dependencies:     analyze_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Progress events and progress lines of the test and analysis commands, with
@@ -45,6 +45,27 @@ const ONE_TEST: &str = "\
 
 const TSC_REPORT: &str =
     "src/types.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.\n";
+
+/// The progress lines with every elapsed time of whole seconds written as
+/// `0s`: a tool of the test ends at once, but a busy runner can take a second
+/// or more to start it.
+fn at_start(messages: Vec<String>) -> Vec<String> {
+    const MARK: &str = "elapsed ";
+    messages
+        .into_iter()
+        .map(|message| {
+            let Some(position) = message.find(MARK) else {
+                return message;
+            };
+            let number = position + MARK.len();
+            let digits = message[number..]
+                .chars()
+                .take_while(char::is_ascii_digit)
+                .count();
+            format!("{}0{}", &message[..number], &message[number + digits..])
+        })
+        .collect()
+}
 
 fn go_project(report: &str, delay_ms: u64) -> Workspace {
     let workspace = Workspace::new();
@@ -182,11 +203,14 @@ fn analyze_check_reports_each_check_and_adds_the_estimate_from_the_second_run() 
     let check = args("analyze.check", &values);
 
     apply(&ctx, "analyze.check", &check).unwrap();
-    assert_eq!(log.progress_messages(), ["types 1/1 checks · elapsed 0s"]);
+    assert_eq!(
+        at_start(log.progress_messages()),
+        ["types 1/1 checks · elapsed 0s"]
+    );
 
     log.clear();
     apply(&ctx, "analyze.check", &check).unwrap();
-    let second = log.progress_messages();
+    let second = at_start(log.progress_messages());
     assert_eq!(second.len(), 1, "{second:?}");
     assert!(
         second[0].starts_with("types 1/1 checks · elapsed 0s · est. "),
@@ -209,7 +233,7 @@ fn a_failed_check_is_not_added_to_the_history() {
     log.clear();
     apply(&ctx, "analyze.check", &check).unwrap();
     assert_eq!(
-        log.progress_messages(),
+        at_start(log.progress_messages()),
         ["types 1/1 checks · elapsed 0s"],
         "a run that failed gives no estimate"
     );
@@ -225,7 +249,7 @@ fn analyze_format_reports_each_formatter_that_rewrote_files() {
     let (ctx, log) = workspace.tracked();
     apply(&ctx, "analyze.format", &args("analyze.format", &[])).unwrap();
     assert_eq!(
-        log.progress_messages(),
+        at_start(log.progress_messages()),
         ["prettier 1/1 formatters · elapsed 0s"]
     );
 }
@@ -242,7 +266,7 @@ fn a_project_check_names_each_step_and_the_estimate_comes_from_the_second_check(
 
     apply(&ctx, "project.check", &check).unwrap();
     assert_eq!(
-        log.progress_messages(),
+        at_start(log.progress_messages()),
         [
             "project.check step 1/4 format · elapsed 0s",
             "project.check step 2/4 build · elapsed 0s",
@@ -253,7 +277,7 @@ fn a_project_check_names_each_step_and_the_estimate_comes_from_the_second_check(
 
     log.clear();
     apply(&ctx, "project.check", &check).unwrap();
-    let second = log.progress_messages();
+    let second = at_start(log.progress_messages());
     assert_eq!(second.len(), 4, "{second:?}");
     assert!(
         second

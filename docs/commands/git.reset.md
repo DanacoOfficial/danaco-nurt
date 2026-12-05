@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.reset. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.reset
@@ -67,7 +67,7 @@ ending, `ident` and working tree encoding conversions are applied.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The previous reference and the exact previous content of every changed file are kept in the journal. |
+| Reversibility conditions | The previous reference and the exact previous content of every changed file are kept in the trash. |
 
 ## Examples
 

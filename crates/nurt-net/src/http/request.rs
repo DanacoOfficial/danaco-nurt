@@ -6,7 +6,7 @@
 // Responsibility:   The `http.request` command.
 // Dependencies:     indexmap, nurt_contracts, regex, sha2
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `http.request` command.
@@ -959,7 +959,7 @@ impl<'p> Runner<'p> {
         }])?;
         let first = preserved
             .first()
-            .ok_or_else(|| Error::new(ErrorCode::Internal, "the journal declared no target"))?;
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "the trash declared no target"))?;
         let index = first.index;
         let before = first.before.clone();
         let mut saver = |body: &mut ResponseBody| -> Result<u64> {

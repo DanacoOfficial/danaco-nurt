@@ -6,7 +6,7 @@
 // Responsibility:   Execution of a plan through one mutation transaction.
 // Dependencies:     bstr, gix_index, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of a plan through one mutation transaction.
@@ -425,7 +425,7 @@ impl Run<'_, '_, '_> {
         self.index_of.get(position).copied().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
-                "the journal returned fewer targets than declared",
+                "the trash returned fewer targets than declared",
             )
         })
     }

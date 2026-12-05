@@ -6,7 +6,7 @@
 // Responsibility:   Protected paths: the directories that no command changes as a whole.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protected paths: the directories that no command changes as a whole.
@@ -24,7 +24,7 @@
 //! | `root` | the root of a file system: `/`, and the root of every drive on Windows |
 //! | `home` | the home directory of the account and every parent of it; the home directory of any account (`/root`, `/home/NAME`, `/Users/NAME`, `C:\Users\NAME`) |
 //! | `system_path` | a system directory (below) and its direct children where it only holds system directories |
-//! | `journal` | the state directory of the product, every parent of it, what lies in it, and a directory named like a journal (`.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash`, `.nurt-journal` of earlier releases, `.nurt-rescue`) |
+//! | `journal` | the state directory of the product, every parent of it, what lies in it, and a directory named like a journal (`.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash`, `.nurt-rescue`) |
 //! | `mount_point` | the root of a mount (checked by the command, which sees the file system) |
 //!
 //! System directories: on Unix `/bin /boot /dev /etc /lib /lib32 /lib64
@@ -45,14 +45,12 @@ use crate::env::Os;
 use crate::error::{Error, ErrorCode};
 
 /// Names of the directories of the journal of the product.
-const JOURNAL_NAMES: [&str; 8] = [
+const JOURNAL_NAMES: [&str; 6] = [
     ".nurt",
     ".nurt.noindex",
     ".nurt.trash",
     "nurt.log",
     "nurt.trash",
-    ".nurt-journal",
-    ".nurt-journal.noindex",
     ".nurt-rescue",
 ];
 
@@ -141,7 +139,7 @@ impl Protection {
 
     const JOURNAL: Self = Self {
         problem: "journal",
-        why: "is, holds or lies in a journal directory of the product",
+        why: "is, holds or lies in a trash directory of the product",
     };
 
     /// The error `E_INVALID_VALUE` of a refused `path`. It has no `fix` and
@@ -453,7 +451,7 @@ mod tests {
             "/data/state/nurt",
             "/data/state",
             "/data/state/nurt/x",
-            "/work/project/.nurt-journal",
+            "/work/project/nurt.log",
             "/work/project/.nurt-rescue/x",
         ] {
             assert_eq!(

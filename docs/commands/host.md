@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents host. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # host
@@ -40,7 +40,7 @@ Windows they start with the drive letter, for example `C:/Users/user`.
 | `uid`, `groups` | user and group identifiers of the process | as Linux | security identifier, local groups |
 | `locale` | `LC_ALL`, `LC_MESSAGES`, `LANG` | as Linux | user locale |
 
-`features` lists the capabilities available to the console: `journal`,
+`features` lists the capabilities available to the console: `trash`,
 `service`, `reflink`, `hardlink`, `exchange`, `xattr`, `acl` and
 `case_sensitive`.
 

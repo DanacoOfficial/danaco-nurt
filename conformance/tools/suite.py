@@ -6,7 +6,7 @@
 # Responsibility:   Script suite.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Data model of the conformance cases for execution, journal, correction and parity.
@@ -84,17 +84,17 @@ HABITS = (
 )
 """First words of shell statements that are read as shell habits."""
 
-JOURNAL_CHANGING = ("undo", "redo", "journal.purge", "journal.pin", "journal.limits")
+JOURNAL_CHANGING = ("undo", "redo", "trash.purge", "trash.pin", "trash.limits")
 
 INACTIVE_IRREVERSIBLE = {
     "network_volume": "network_volume",
     "removable_volume": "removable_volume",
     "below_reserve": "no_space_for_copy",
-    "service_down": "journal_inactive",
-    "memory_volume": "journal_inactive",
-    "no_anchor": "journal_inactive",
-    "disabled": "journal_inactive",
-    "not_durable": "journal_inactive",
+    "service_down": "trash_inactive",
+    "memory_volume": "trash_inactive",
+    "no_anchor": "trash_inactive",
+    "disabled": "trash_inactive",
+    "not_durable": "trash_inactive",
 }
 """Irreversible reason reported for a change on a volume where the journal is inactive, by inactive reason."""
 

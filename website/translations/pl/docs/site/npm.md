@@ -10,7 +10,7 @@ order: 15
 <!-- Responsibility:   Documents the npm and npx personalities of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Pakiety (npm i npx)
 
@@ -83,17 +83,17 @@ Plik blokady to `package-lock.json` w wersji 3 (`npm-shrinkwrap.json` jest
 czytany, gdy istnieje); rozmieszczone drzewo zapisuje także plik
 `node_modules/.package-lock.json`.
 
-## Dziennik i cofanie
+## Kosz i cofanie
 
 `install`, `ci`, `uninstall`, `update` i `prune` projektu działają jako jeden
 program `run` Nurt z obserwowanym folderem projektu, więc zmiany
 `node_modules`, `package.json` i `package-lock.json`, razem ze skryptami cyklu
-życia, są jedną operacją dziennika, a `nurt undo` przywraca pliki zmienione
+życia, są jedną operacją kosza, a `nurt undo` przywraca pliki zmienione
 przez polecenie, takie jak `package.json` i `package-lock.json`. Wyjście npm
 pojawia się po zakończeniu polecenia. `--global`, `--dry-run` i polecenia,
-które tylko czytają, działają bez dziennika. Zmienna
-`NURT_NPM_JOURNAL=off` wyłącza dziennik; na woluminach w pamięci, takich jak
-`tmpfs`, dziennik jest nieaktywny, a zmiany są zgłaszane jako nieodwracalne.
+które tylko czytają, działają bez kosza. Zmienna
+`NURT_NPM_JOURNAL=off` wyłącza kosz; na woluminach w pamięci, takich jak
+`tmpfs`, kosz jest nieaktywny, a zmiany są zgłaszane jako nieodwracalne.
 
 ## Programy wykonywalne i skrypty
 

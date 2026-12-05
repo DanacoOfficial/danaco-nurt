@@ -6,7 +6,7 @@
 // Responsibility:   Process control calls of the operating system.
 // Dependencies:     nurt_contracts, target, unix, windows
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process control calls of the operating system.
@@ -29,6 +29,8 @@ use crate::iface::ResourceUsage;
 
 #[cfg(any(target_os = "macos", all(unix, test)))]
 mod descendants;
+#[cfg(target_os = "macos")]
+mod kqueue;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]

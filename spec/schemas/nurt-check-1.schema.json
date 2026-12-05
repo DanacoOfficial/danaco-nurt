@@ -12,12 +12,12 @@
           "const": "read"
         },
         {
-          "description": "Changes local files or content; recorded in the journal and reversible.",
+          "description": "Changes local files or content; recorded in the log and reversible.",
           "type": "string",
           "const": "local"
         },
         {
-          "description": "Has an effect outside the local file system (network, services, remote\nsystems); not reversible by the journal.",
+          "description": "Has an effect outside the local file system (network, services, remote\nsystems); not reversible by the log.",
           "type": "string",
           "const": "external"
         },
@@ -37,7 +37,7 @@
           "const": "read"
         },
         {
-          "description": "The command is always reversible from the journal.",
+          "description": "The command is always reversible from the log.",
           "type": "string",
           "const": "reversible"
         },
@@ -1035,7 +1035,7 @@
           "const": "schedule"
         },
         {
-          "description": "Entry of the operation journal (`history`).",
+          "description": "Entry of the operation log (`history`).",
           "type": "string",
           "const": "operation"
         },
@@ -1045,7 +1045,7 @@
           "const": "response"
         },
         {
-          "description": "Volume as seen by the journal (`journal.space`).",
+          "description": "Volume as seen by the trash (`trash.space`).",
           "type": "string",
           "const": "volume"
         },
@@ -1085,9 +1085,9 @@
           "const": "registry_value"
         },
         {
-          "description": "State and limits of the operation journal (`journal.status`,\n`journal.limits`).",
+          "description": "State and limits of the operation log (`log.status`,\n`trash.limits`).",
           "type": "string",
-          "const": "journal_state"
+          "const": "log_state"
         },
         {
           "description": "Result of an expression (`evaluate`).",

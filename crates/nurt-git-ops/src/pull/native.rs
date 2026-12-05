@@ -6,7 +6,7 @@
 // Responsibility:   Transfer and rebase engines of a pull built on the fetch and rebase planners of the crate family.
 // Dependencies:     bstr, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Transfer and rebase engines of a pull built on the fetch and rebase
@@ -19,6 +19,7 @@ use nurt_contracts::stage::ExecCtx;
 use nurt_git::apply::{ApplyContext, ApplyPlan, RefPlan, RefTarget, ReflogLine};
 use nurt_git::fetch::{FetchPlan, FetchRequest as GitFetchRequest, plan_fetch};
 use nurt_git::repo::GitRepo;
+use nurt_git_transport::sign::CommitSigning;
 
 use super::integrate::identity;
 use super::settings::RebaseKind;
@@ -182,6 +183,14 @@ impl PullRebase for PlanRebase {
         );
         engine.upstream = Some(request.upstream);
         engine.reflog_action = Some(request.reflog_action.clone());
+        engine.signing = CommitSigning::for_call(
+            request.sign,
+            repo.gix().config_snapshot().plumbing(),
+            ctx,
+            repo.gix().workdir(),
+            &format!("{} <{}>", engine.committer.name, engine.committer.email),
+        )
+        .map_err(RebaseError::Refused)?;
         let mut plan = plan_rebase(&apply_ctx, &engine).map_err(RebaseError::Refused)?;
         plan.apply.refs.extend(refs);
         plan.apply.state_files.extend(state_files);

@@ -177,7 +177,7 @@ apt install app
 
 ```
 
-Odczyt ostatnich dwóch wierszy dziennika.
+Odczyt ostatnich dwóch wierszy kosza.
 
 ```nurt example
 read "/var/log/app.log" last: 2
@@ -212,7 +212,7 @@ read "/srv/app/bin/app" view: hex lines: 1..2
 00000010: 0300 3e00 0100 0000 4010 0000 0000 0000  ..>.....@.......
 ```
 
-Odczyt ostatniego wiersza skompresowanego dziennika.
+Odczyt ostatniego wiersza skompresowanego kosza.
 
 ```nurt example
 read "/var/log/app.log.gz" last: 1

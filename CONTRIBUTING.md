@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Contributing to Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Contributing to Danaco Nurt
@@ -92,7 +92,7 @@ Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcomm
 - `type` is one of `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`,
   `ci`, `style`, `chore`, `revert`.
 - `scope` is the name of the affected crate without the `nurt-` prefix (for
-  example `contracts`, `journal`, `git-ops`) or one of the repository areas
+  example `contracts`, `trash`, `git-ops`) or one of the repository areas
   `workspace`, `deps`, `ci`, `spec`, `catalog`, `tables`, `docs`, `tools`,
   `release`, `repo`, `website`.
 - `summary` is written in the imperative mood, starts with a lowercase letter,
@@ -188,11 +188,23 @@ NURT_PROPTEST_FULL=1 cargo nextest run -p nurt-syntax -E 'binary(cbor_roundtrip)
 Test coverage is measured with
 [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov). The minimum line
 coverage is 80% for the workspace and 90% for the crates `nurt-contracts`,
-`nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` and `nurt-ffi`:
+`nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` and `nurt-ffi`:
 
 ```sh
 cargo llvm-cov nextest --workspace --locked --fail-under-lines 80
 ```
+
+Continuous integration builds the tests of each system once into a nextest
+archive and runs them in three parts on three runners
+(`cargo nextest run --archive-file <archive> --partition count:<part>/3`); the
+job `Test (<system>)` reports the build and the three parts together. On Linux
+the archive is built with coverage instrumentation, the parts write the
+coverage profiles, and the job `Coverage` merges them into one report, in which
+the critical crates are counted over the tests of the whole workspace. A pull
+request runs the job `Test changed crates`: the tests of the packages that it
+changes and of every package that depends on them
+(`bash tools/ci/changed-packages.sh origin/<base>` prints the selection); the
+full run follows after the merge into the release branch.
 
 ## Pull requests
 

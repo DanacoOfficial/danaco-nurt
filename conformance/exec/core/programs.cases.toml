@@ -361,11 +361,11 @@ fs_after = "unchanged"
 [[case]]
 id = "exec/core/undo/nothing"
 kind = "exec"
-summary = "undo without operations fails with E_JOURNAL_NOOP."
+summary = "undo without operations fails with E_LOG_NOOP."
 class = "optional:journal"
 fs_before = { entries = [] }
 program = "undo"
-expect = { report = { status = "failed", error = { code = "E_JOURNAL_NOOP" } } }
+expect = { report = { status = "failed", error = { code = "E_LOG_NOOP" } } }
 
 [[case]]
 id = "exec/core/undo/journal-disabled"
@@ -376,11 +376,11 @@ fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "a" }] 
 
 [[case.step]]
 program = 'remove "a.txt"'
-expect = { report = { status = "ok", irreversible = [{ reason = "journal_inactive" }] } }
+expect = { report = { status = "ok", irreversible = [{ reason = "trash_inactive" }] } }
 
 [[case.step]]
 program = "undo"
-expect = { report = { status = "failed", error = { code = "E_JOURNAL_NOOP" } } }
+expect = { report = { status = "failed", error = { code = "E_LOG_NOOP" } } }
 
 [[case]]
 id = "exec/core/redo/after-undo"
@@ -403,7 +403,7 @@ fs_after = { entries = [] }
 [[case]]
 id = "exec/core/redo/nothing"
 kind = "exec"
-summary = "redo of an operation that is not an undo fails with E_JOURNAL_NOOP."
+summary = "redo of an operation that is not an undo fails with E_LOG_NOOP."
 class = "optional:journal"
 fs_before = { entries = [] }
 
@@ -412,7 +412,7 @@ program = 'write "a.txt" "a" mode: create'
 
 [[case.step]]
 program = "redo ${step1/report/op}"
-expect = { report = { status = "failed", error = { code = "E_JOURNAL_NOOP" } } }
+expect = { report = { status = "failed", error = { code = "E_LOG_NOOP" } } }
 
 [[case]]
 id = "exec/core/redo/unknown"
@@ -421,7 +421,7 @@ summary = "redo of an unknown operation fails."
 class = "optional:journal"
 fs_before = { entries = [] }
 program = "redo 999999"
-expect = { report = { status = "failed", error = { code = "E_JOURNAL_NOOP" } } }
+expect = { report = { status = "failed", error = { code = "E_LOG_NOOP" } } }
 
 # Help.
 

@@ -63,6 +63,11 @@ zawiera znaczniki konfliktów, indeks zawiera etapy konfliktów, a `MERGE_HEAD`,
 konfliktów wskazują scalaną rewizję przez jej pełny identyfikator, tak jak Git
 robi to przy pull.
 
+Rewizja scalająca pull, który scala, i rewizje pull, który przebazowuje, są
+podpisywane tak jak w `git.merge` i `git.rebase`: z `sign: true` albo z
+`sign: auto` (domyślnie), gdy ustawiono `commit.gpgSign`; `sign: false`
+pozostawia je niepodpisane.
+
 Programy wskazane przez konfigurację (pomocniki poświadczeń, `core.sshCommand`,
 filtry zawartości) nie są uruchamiane, chyba że pozwala na to odpowiednie
 ustawienie konsoli; pominięte programy są zgłaszane jako wpisy uwag.
@@ -76,6 +81,7 @@ ustawienie konsoli; pominięte programy są zgłaszane jako wpisy uwag.
 | `branch` | `text` | upstream bieżącej gałęzi | Gałąź repozytorium zdalnego do włączenia. |
 | `mode` | `enum(merge\|rebase\|fast_forward_only)` | ustawienie konfiguracji repozytorium | Sposób włączania zmian. |
 | `accept_host_key` | `text` | brak | Odcisk SHA-256 (SHA256:<base64>) klucza hosta SSH do zaakceptowania, gdy host nie jest znany. |
+| `sign` | `bool \| enum(auto)` | `auto` | Podpisuje rewizję scalającą lub odtwarzane rewizje: auto stosuje się do commit.gpgSign, true podpisuje, false nie podpisuje. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -91,7 +97,7 @@ ustawienie konsoli; pominięte programy są zgłaszane jako wpisy uwag.
 | Skutek | `external` |
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Zmiany lokalne w drzewie roboczym są zachowane w dzienniku; transferu sieciowego nie można odwrócić. |
+| Warunki odwracalności | Zmiany lokalne w drzewie roboczym są zachowane w koszu; transferu sieciowego nie można odwrócić. |
 
 ## Przykłady {#examples}
 

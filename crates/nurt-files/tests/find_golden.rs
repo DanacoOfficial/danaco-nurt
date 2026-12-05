@@ -6,7 +6,7 @@
 // Responsibility:   The examples of the `find` page of the command documentation, run on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The examples of the `find` page of the command documentation, run on the
@@ -105,7 +105,11 @@ fn example_finds_sources_at_any_depth() {
     )
     .expect("the example runs");
     assert_eq!(relatives(&entries), ["src/main.rs", "src/parser/lexer.rs"]);
-    assert!(entries.iter().all(|entry| entry.kind == EntryType::File));
+    assert!(
+        entries
+            .iter()
+            .all(|entry| entry.kind == Some(EntryType::File))
+    );
 }
 
 #[test]

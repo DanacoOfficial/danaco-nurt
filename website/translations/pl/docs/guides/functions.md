@@ -23,11 +23,13 @@ rotate_logs("/var/log/app2", keep: 14)
 
 ## Wyniki i typy {#results-and-types}
 
-Wartość ostatniej instrukcji ciała jest wynikiem albo wartością `return`, które natychmiast kończy funkcję. Typ po parametrach, `define fact(n: int): int { … }`, sprawia, że silnik sprawdza wynik, gdy funkcja się kończy (`E_TYPE`); bez niego wynikiem jest to, co dała ostatnia instrukcja, dla potoku lista rekordów. Funkcję, która zmienia świat, wywołuje się jako instrukcję; jest jednym wpisem w dzienniku i w wyrażeniu jest odrzucana.
+Wartość ostatniej instrukcji ciała jest wynikiem albo wartością `return`, które natychmiast kończy funkcję. Typ po parametrach, `define fact(n: int): int { … }`, sprawia, że silnik sprawdza wynik, gdy funkcja się kończy (`E_TYPE`); bez niego wynikiem jest to, co dała ostatnia instrukcja, dla potoku lista rekordów. Funkcję, która zmienia świat, wywołuje się jako instrukcję; jest jednym wpisem w koszu i w wyrażeniu jest odrzucana.
 
 ## Wywołania w wyrażeniach {#calls-in-expressions}
 
 Wywołanie jest operandem wyrażenia: w warunku (`when fact(5) == 120 { … }`), w wartości `return` (`return @n * fact(@n - 1)`) i w argumencie etapu (`evaluate fact(5) + 1`, `write "/srv/out.txt" label(3)`). Wywołanie w argumencie jest wykonywane raz, przed etapem, a jego argumenty nie czytają pól rekordów etapu.
+
+Argumenty wywołania w wyrażeniu mogą być nazwane, jak w wywołaniu zapisanym jako instrukcja: `when scale(3, n: 2) == 6 { … }`, `return f(@x, m: 5)`. Argumenty nazwane stoją na końcu. Każdy trafia do parametru o swojej nazwie, w dowolnej kolejności, a pominięty parametr przyjmuje wartość domyślną. Nazwa, której nie ma żaden parametr, jest błędem `E_UNKNOWN_PARAM`, parametr podany dwa razy (pozycyjnie i z nazwy albo dwa razy z nazwy) jest błędem `E_PARAM_CONFLICT`, parametr bez argumentu i bez wartości domyślnej jest błędem `E_MISSING_PARAM`, a argument pozycyjny po nazwanym jest błędem `E_SYNTAX`. Funkcje wbudowane wyrażeń (`lower`, `ago`, `contains`, `len`, …) przyjmują argumenty pozycyjnie; argument nazwany w ich wywołaniu jest błędem `E_UNKNOWN_PARAM`. W wariancie składni B wywołanie z argumentami nazwanymi, które jest całą wartością argumentu etapu, czyta się jako potok podrzędny, więc zapisuje się je wewnątrz operacji albo w wariancie A.
 
 ## Rekurencja i limity {#recursion-and-limits}
 

@@ -6,7 +6,7 @@
 // Responsibility:   Liveness rule and `nurt service status`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Liveness rule and `nurt service status`.
@@ -20,7 +20,7 @@
 //! 4. `ping` on the control channel answers within 50 ms.
 //!
 //! The journal applies the same rule: without a running service it does not
-//! keep data (`journal_inactive`).
+//! keep data (`trash_inactive`).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

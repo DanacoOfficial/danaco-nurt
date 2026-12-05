@@ -6,12 +6,12 @@
 # Responsibility:   Package of the Windows setup wizard of Danaco Nurt: a drawn interface (egui) around the installation engine.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
 name = "nurt-setup"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 rust-version = "1.98"
 license = "Apache-2.0"

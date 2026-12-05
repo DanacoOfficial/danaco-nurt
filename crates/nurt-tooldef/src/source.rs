@@ -6,7 +6,7 @@
 // Responsibility:   Arguments of the tool, derived from the request schema `nurt-request/1`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Arguments of the tool, derived from the request schema `nurt-request/1`.
@@ -23,10 +23,11 @@ use serde_json::{Map, Value};
 
 use crate::error::ToolDefError;
 
-/// Envelope fields that the host fills and the tool does not expose: the
-/// values of the parameters of a script file come from the command line or
-/// the interface of the engine, not from the model.
-const HOST_FIELDS: &[&str] = &["nurt", "variant", "params"];
+/// Envelope fields that the host fills and the tool does not expose. The
+/// field `params` is an argument: a program that starts with `params { … }`
+/// gets the values of its parameters from the call, as a script file gets them
+/// from the command line.
+const HOST_FIELDS: &[&str] = &["nurt", "variant"];
 
 /// Name of the envelope field that holds the call options.
 pub(crate) const OPTIONS_FIELD: &str = "options";
@@ -229,10 +230,14 @@ mod tests {
     #[test]
     fn published_schema_gives_inputs_then_options() {
         let source = Source::published().unwrap();
-        assert_eq!(source.inputs, ["program", "ast", "cursor", "accept"]);
+        assert_eq!(
+            source.inputs,
+            ["program", "ast", "cursor", "accept", "params"]
+        );
         assert!(source.options.contains(&"preview".to_owned()));
         assert!(!source.options.contains(&"nurt".to_owned()));
         let properties = source.schema["properties"].as_object().unwrap();
+        assert!(properties.contains_key("params"));
         assert!(!properties.contains_key("variant"));
         assert!(!properties.contains_key("options"));
         assert_eq!(properties["format"]["default"], "text");

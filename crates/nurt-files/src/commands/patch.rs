@@ -6,7 +6,7 @@
 // Responsibility:   `patch`: application of a unified or git diff to the files under a root directory, in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `patch`: application of a unified or git diff to the files under a root
@@ -1328,7 +1328,7 @@ mod tests {
         let shifted = diff_text(&[
             "--- g.txt",
             "+++ g.txt",
-            "@@ -1,3 +1,3 @@",
+            "@@ -3,3 +3,3 @@",
             " a",
             "-b",
             "+B",

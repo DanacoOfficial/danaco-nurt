@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents next. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # next
@@ -29,34 +29,34 @@ next [<id>] [<count>] [name: value]...
 The first response of a command stays short; one more call returns the next
 part, then the next, until the end.
 
-The text of a response is given in parts of `output.first_chars` characters
-(100000 by default). A text of up to a part and half of it (150000
-characters) is given whole:
-a cut would add the summary line and one more call. A longer text is cut at
-the end of the last line that fits in the part, when that line ends in the
-second half of the part, and else between two characters; it ends with a
-summary line:
+The text of a response has one budget: `output.budget_chars` characters
+(4000 by default). The call parameter `budget_chars` overrides it for one
+call, and `0` means no limit. A text of up to the budget is given whole, with
+no earlier cut: the output of a `run`, the rows of a table, the text of a
+`read`, a `search`, a diff, the report of a change and an error all show every
+line while the response fits in the budget. A longer text is cut at the end of
+the last line that fits in the budget, when that line ends in the second half
+of the budget, and else between two characters; it ends with a summary line:
 
 ```text
-[466 of 1025 chars, 12 of 26 lines; next part: next, the rest: next all]
+[4000 of 10001 chars, 120 of 301 lines; more: next, the rest: next all]
+more: next
 ```
 
-`next` gives the next part of that text, or the whole rest when the rest has
-up to a part and half of it, and `next all` the whole rest; the last part has
-no summary line. A count given to the call (`next 200`) is the length of the
-part. The limit applies to the formats `text`, `markdown` and `compact`; the
-format `json` gives the report whole. With `output.first_chars = 0` the text
-is never cut.
+`next` gives the following budget (4000 characters) of the same text, with no
+repeated and no missing character; `next all` gives the whole rest. A count
+given to the call (`next 200`) is the length of the part. After the last part
+`next` answers that nothing is left. The limit applies to the formats `text`,
+`markdown` and `compact`; the format `json` gives the report whole. With
+`output.budget_chars = 0` the text is never cut. The earlier key
+`output.first_chars` stays as an alias of `output.budget_chars`; when it is
+set, it takes the place of the budget.
 
-Only the text of a reading program that selected nothing is bulk data and is
-given in parts. The text is given whole, whatever `output.first_chars` says,
-when the call asked for it: a `read` with `lines`, `last`, `around`, `symbol`,
-`section` or `cell`, or any call with the call parameter `max_chars` (`0`
-means no limit) or `save_to`. A `read` with the call parameter `limit` gives
-at most that many lines below the header line and keeps the rest for `next`.
-The text
-of the report of a program that changed something, of a `run`, `job`, `test`,
-`analysis` or `git` result and of an error is given whole as well.
+The text is given whole, whatever the budget says, when the call gave the call
+parameter `max_chars` (`0` means no limit) or `save_to`. A `read` with the call
+parameter `limit` gives at most that many lines below the header line and keeps
+the rest for `next`. The whole output of a `run` stays in the spool file whose
+path the result names.
 
 A response that leaves lines, records, bytes or the end of long lines out
 carries the field `continuation` and its text ends with the hint
@@ -92,12 +92,11 @@ long forms stay valid and give the same result.
 
 Size of a part without a count. A part of records or of text is the size of the
 first response: the page of the call (`limit`, 50 by default) or
-`output.first_chars` characters. A part of lines, which is what a long `run`
-leaves out, is the `limit` that the call gave, or else `output.first_chars`
-divided by 100 lines (1000 with the default; the default of the key when the
-key is `0`), and never fewer lines than the first response showed, so that the
-output of a program of thousands of lines is read in a few calls and not a few
-lines at a time. `next` is needed only when the report carries `continuation`
+`output.budget_chars` characters (4000 by default). A part of lines, which is
+what a `run` of more than 1 MiB leaves out of its record, is the `limit` that
+the call gave, or else `output.budget_chars` divided by 100 lines (40 with the
+default; the default of the key when the key is `0`), and never fewer lines
+than the first response showed. `next` is needed only when the report carries `continuation`
 with `remaining` other than `0`; a response without `continuation` is complete,
 and a call with `max_chars` or `save_to` gets its text whole.
 
@@ -135,7 +134,7 @@ continuation belongs to the session that made it: another session gets
 `E_CONTINUATION_EXPIRED`. A result larger than `continuation.max_size` is not
 kept; the response has no `continuation`, and a notice explains why.
 
-`next` is a reading command: it changes nothing, writes no journal entry and
+`next` is a reading command: it changes nothing, writes no trash entry and
 costs no effect in `E_ONE_EFFECT`. The answer carries its own `continuation`
 with the same `id` while something remains; the last part has `remaining: 0`
 and no hint. The lifetime and the space of the kept results are set by

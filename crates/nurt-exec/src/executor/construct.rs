@@ -6,7 +6,7 @@
 // Responsibility:   Execution of the control constructs: conditions, loops, `steps` and functions.
 // Dependencies:     nurt_contracts, nurt_plan, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the control constructs: conditions, loops, `steps` and
@@ -251,7 +251,7 @@ impl<'e> Execution<'e> {
                 operation.fail(
                     Error::new(
                         ErrorCode::StageFailed,
-                        format!("`{name}` needs the journal to change the world"),
+                        format!("`{name}` needs the trash to change the world"),
                     )
                     .with_stage(ExecStep::Apply),
                 );

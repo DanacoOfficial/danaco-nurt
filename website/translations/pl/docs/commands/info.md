@@ -20,8 +20,10 @@ info <path>... [name: value]...
 
 `info` tworzy jeden rekord `entry` na ścieżkę, w podanej kolejności. Ścieżka,
 która nie istnieje albo której element nadrzędny nie jest katalogiem, daje wpis
-z `exists: false`, `size` równym zero i epoką Unix jako `modified`; nie jest to
-błąd.
+z `exists: false` i tylko polami ścieżki i nazwy: nie ma `type`, `size`,
+`modified`, `stem` ani `extension`, bo brakujący wpis nie ma typu ani czasu, a
+jego nazwa nie jest dowodem rozszerzenia. Nie jest to błąd. Widok tekstowy
+pokazuje dla takiego wpisu tylko `path` i `exists`.
 
 Istniejący wpis zawiera pola ścieżki i nazwy, `type`, `size`, czasy, `mode` w
 zapisie ósemkowym, `readonly`, `hidden`, `links`, `etag`, konto (`owner`) i

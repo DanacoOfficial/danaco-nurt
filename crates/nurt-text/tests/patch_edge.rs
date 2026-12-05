@@ -6,7 +6,7 @@
 // Responsibility:   Edge cases of patch parsing, path resolution and planning: renames, copies, deletions, mode changes, reverse application and error reporting.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Edge cases of patch parsing, path resolution and planning: renames,
@@ -360,12 +360,14 @@ fn parses_crlf_patch_headers() {
 
 #[test]
 fn applies_hunk_anchored_at_end_of_file() {
-    let hunks = unified_diff("a\nb\nc\nd\n", "a\nb\nc\nD\n", 3, false);
+    // Context before the change and none after it ties the hunk to the end.
+    let patch = Patch::parse("--- a\n+++ a\n@@ -2,4 +2,4 @@\n a\n b\n c\n-d\n+D\n").unwrap();
+    let hunks = &patch.files[0].hunks;
     assert_eq!(
-        apply_hunks("z\na\nb\nc\nd\n", &hunks, 0).unwrap().text,
+        apply_hunks("z\na\nb\nc\nd\n", hunks, 0).unwrap().text,
         "z\na\nb\nc\nD\n"
     );
-    assert!(apply_hunks("a\nb\nc\nd\ne\n", &hunks, 0).is_err());
+    assert!(apply_hunks("z\na\nb\nc\nd\ne\n", hunks, 0).is_err());
 }
 
 #[test]

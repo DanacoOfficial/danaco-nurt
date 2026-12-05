@@ -6,7 +6,7 @@
 # Responsibility:   Script parity_safety.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.6, 2026-12-03
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Parity scenarios of the safety tools: undo, redo, transactions, checks and unusual effects.
@@ -105,7 +105,7 @@ def journal_scenarios() -> Collection:
           fs, feature="journal",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step('write "a.txt" "later\\n" mode: append', report={"status": "ok"}),
-                 step("undo ${step1/report/op}", report={"status": "failed", "error": {"code": "E_JOURNAL_CONFLICT"}},
+                 step("undo ${step1/report/op}", report={"status": "failed", "error": {"code": "E_LOG_CONFLICT"}},
                       after=changed(BASE, a_dot_txt="alpha\nBETA\nlater\n"))])
     c.add("conflict-force", "Undo with force undoes the operation and keeps a later change of other lines.", fs,
           feature="journal",
@@ -131,12 +131,12 @@ def journal_scenarios() -> Collection:
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}),
                  step("undo", report={"status": "ok"}),
                  step('write "a.txt" "x\\n" mode: overwrite', report={"status": "ok"}),
-                 step("redo ${step2/report/op}", report={"status": "failed", "error": {"code": "E_JOURNAL_CONFLICT"}},
+                 step("redo ${step2/report/op}", report={"status": "failed", "error": {"code": "E_LOG_CONFLICT"}},
                       after=changed(BASE, a_dot_txt="x\n"))])
     c.add("undo-nothing", "Undo without operations reports that there is nothing to undo.", fs, feature="journal",
-          steps=[step("undo", report={"status": "failed", "error": {"code": "E_JOURNAL_NOOP"}}, after=UNCHANGED)])
+          steps=[step("undo", report={"status": "failed", "error": {"code": "E_LOG_NOOP"}}, after=UNCHANGED)])
     c.add("undo-unknown-operation", "Undo of an unknown operation changes nothing.", fs, feature="journal",
-          steps=[step("undo 999999", report={"status": "failed", "error": {"code": "E_JOURNAL_NOOP"}}, after=UNCHANGED)])
+          steps=[step("undo 999999", report={"status": "failed", "error": {"code": "E_LOG_NOOP"}}, after=UNCHANGED)])
     c.add("history-lists-operations", "History lists the operations, newest first.", fs, feature="journal",
           steps=[step('write "x.txt" "x\\n" mode: create', report={"status": "ok"}),
                  step('remove "b.txt"', report={"status": "ok"}),
@@ -157,7 +157,7 @@ def journal_scenarios() -> Collection:
     c.add("edited-then-undone-twice", "A second undo of the same operation reports nothing to undo.", fs, feature="journal",
           steps=[step('replace "beta" "BETA" in: ["a.txt"]', report={"status": "ok"}, after=after(edited)),
                  step("undo ${step1/report/op}", report={"status": "ok"}, after=tree(BASE)),
-                 step("undo ${step1/report/op}", report={"status": "failed", "error": {"code": "E_JOURNAL_NOOP"}},
+                 step("undo ${step1/report/op}", report={"status": "failed", "error": {"code": "E_LOG_NOOP"}},
                       after=tree(BASE))])
     return c
 

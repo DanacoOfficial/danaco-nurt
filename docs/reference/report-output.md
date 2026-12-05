@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Report output. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Report output
@@ -353,7 +353,7 @@ in the directories of a bulk summary and `raw_sample_head` and
 `raw_sample_tail` in its sample. The raw field is absent when the path is
 valid Unicode. The raw form is also what the commands read from the records
 they receive, so `find ... |> remove` acts on the entry that `find` listed. The
-journal keeps the raw form of every target, so `undo` restores the entry under
+trash keeps the raw form of every target, so `undo` restores the entry under
 its name. In the formats `text`, `markdown` and `compact` a record shows the
 raw field as the number of its bytes, `<N bytes>`.
 

@@ -6,7 +6,7 @@
 # Responsibility:   Script _backend.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Interface shared by the ``library`` and ``process`` backends.
@@ -106,11 +106,11 @@ class Backend(abc.ABC):
 
     @abc.abstractmethod
     def history(self, query: Any) -> Json:
-        """Return journal history; ``query`` is ``None``, an object or a query text."""
+        """Return trash history; ``query`` is ``None``, an object or a query text."""
 
     @abc.abstractmethod
     def space(self, volume: Optional[str]) -> Json:
-        """Return free space and journal usage."""
+        """Return free space and trash usage."""
 
     @abc.abstractmethod
     def info(self) -> Json:

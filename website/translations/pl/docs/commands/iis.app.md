@@ -26,7 +26,7 @@ Z `kind: vdir` polecenie dodaje katalog wirtualny pod ścieżką `path` do aplik
 
 Ścieżka zaczyna się od `/`, nie ma pustej części ani ukośnika odwrotnego; końcowy `/` jest pomijany. Istniejąca aplikacja lub katalog kończą `add` błędem `E_EXISTS`, a pula, która nie istnieje, błędem `E_NOT_FOUND`. Katalogi na dysku nie są dotykane.
 
-Zmiana jest zmianą celu `iis:application:<site><path>` albo `iis:vdir:<site><application><path>`. Plik przechodzi przez dziennik, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
+Zmiana jest zmianą celu `iis:application:<site><path>` albo `iis:vdir:<site><application><path>`. Plik przechodzi przez kosz, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
 
 ## Parametry {#parameters}
 
@@ -55,7 +55,7 @@ Zmiana jest zmianą celu `iis:application:<site><path>` albo `iis:vdir:<site><ap
 | Skutek | `local` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | `undo` przywraca plik konfiguracji z dziennika. Katalogi na dysku pozostają. |
+| Warunki odwracalności | `undo` przywraca plik konfiguracji z kosza. Katalogi na dysku pozostają. |
 
 ## Przykłady {#examples}
 

@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents directory.create. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory.create
@@ -38,7 +38,7 @@ The distinguished name is the name of the object in the container, `CN=<name>` f
 
 `attributes` sets further attributes and replaces a default of the same name, for example `sAMAccountName`, `userPrincipalName`, `description` or `mail`; the attributes `objectClass`, `objectGUID`, `objectSid`, `unicodePwd`, `userPassword`, `distinguishedName`, `memberOf` and `member` are not written this way.
 
-A user is created disabled, because a directory server refuses an enabled account without a password. With `password` the command sets the password in a second operation over TLS and enables the account (`enabled: false` keeps it disabled); the password is sent only over an encrypted connection, is masked in the journal and the report and is never kept for `undo`. Without `password` the report says that the account stays disabled and names `directory.password` and `directory.account` as the next steps.
+A user is created disabled, because a directory server refuses an enabled account without a password. With `password` the command sets the password in a second operation over TLS and enables the account (`enabled: false` keeps it disabled); the password is sent only over an encrypted connection, is masked in the log and the report and is never kept for `undo`. Without `password` the report says that the account stays disabled and names `directory.password` and `directory.account` as the next steps.
 
 The connection is described by `server`, `tls`, `auth`, `bind_user`, `bind_password`, `verify_tls` and `context`, as for `directory.find`; an `undo` of the change reaches the same server and uses the same credentials from the environment.
 
@@ -50,7 +50,7 @@ The connection is described by `server`, `tls`, `auth`, `bind_user`, `bind_passw
 | `name` | `text` | required | Name of the new object; the account name of a user or group unless sAMAccountName is given in attributes. |
 | `container` | `text` | none | Distinguished name of the container; CN=Users for users and groups, CN=Computers for computers and the context for units when omitted. |
 | `attributes` | `map<any>` | none | Further attributes by name: text, int, bool or a list of them; they replace the defaults of the command. |
-| `password` | `text` | none | Initial password of a user or computer; the account is then enabled. Masked in the journal and the report. |
+| `password` | `text` | none | Initial password of a user or computer; the account is then enabled. Masked in the log and the report. |
 | `enabled` | `bool` | none | Whether a user account is enabled; true when a password is given, and an account without a password stays disabled. |
 | `group_scope` | `enum(global\|domain_local\|universal)` | `global` | Scope of a new group. |
 | `security` | `bool` | `true` | A new group is a security group; false creates a distribution group. |
@@ -58,7 +58,7 @@ The connection is described by `server`, `tls`, `auth`, `bind_user`, `bind_passw
 | `tls` | `enum(ldaps\|starttls\|none)` | `ldaps` | Transport security: TLS from the first byte, an upgrade with StartTLS, or none; a password is sent only over TLS. |
 | `auth` | `enum(auto\|simple\|kerberos\|ntlm)` | `auto` | Authentication; auto uses Kerberos without a password and a simple bind with one. |
 | `bind_user` | `text` | none | Name that binds for simple and NTLM authentication, a distinguished name or user@domain; NURT_DIRECTORY_USER when omitted. |
-| `bind_password` | `text` | none | Password of the bind; masked in the journal and the report; NURT_DIRECTORY_PASSWORD when omitted. |
+| `bind_password` | `text` | none | Password of the bind; masked in the log and the report; NURT_DIRECTORY_PASSWORD when omitted. |
 | `verify_tls` | `bool` | `true` | Verify the TLS certificate of the server. |
 | `context` | `text` | none | Naming context (base name of the domain) of the new object; the default naming context of the server when omitted. |
 

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Branches and releases
@@ -37,9 +37,28 @@ A work branch holds one change, as a pull request holds one change
 [commit conventions](commits.md) and are signed. The name of the topic
 follows the [naming rules](naming.md).
 
-A pull request whose base is `main` and that is not the merge of a release
-(an update proposed by Dependabot, for example) is retargeted to the open
-branch `release-X.Y.Z` before review.
+The repository has, at every moment, only these branches:
+
+- `main`;
+- exactly one open branch `release-X.Y.Z` of the next release;
+- the short-lived work branches, each the head of an open pull request into
+  `release-X.Y.Z`. A work branch is deleted when its pull request is merged
+  (the repository setting deletes the head branch on merge) or closed.
+
+A branch that is not the head of such a pull request, a second release
+branch and a branch named `release/<name>` are not kept: their change is
+merged by a pull request into `release-X.Y.Z` or the branch is deleted.
+A pull request whose base is `main` and whose head is not `release-X.Y.Z`
+(an update proposed by Dependabot, for example) is retargeted to
+`release-X.Y.Z`.
+
+The workflow [Branch policy](../../.github/workflows/branch-policy.yml) and
+the script [tools/ci/check-branches.sh](../../tools/ci/check-branches.sh)
+enforce these rules: on every pull request (opened, edited, updated) the
+workflow retargets a pull request into `main` to the open release branch and
+then fails when a rule is broken; a daily run and a manual run check the
+branches of the repository. `Branch policy` is a required check of the
+protected branches.
 
 ## Protected and unprotected branches
 
@@ -62,10 +81,9 @@ of its history, or a merge with unresolved review threads. The creation of a
 protected branch (a new `release-X.Y.Z` from `main`) does not wait for the
 required checks.
 
-Every other branch is unprotected: work branches, trial changes,
-experimental features and parallel fixes that are not bound to the order of
-a later merge. A push, a rewrite of history and a deletion are allowed on
-them without a pull request and without checks.
+A work branch is unprotected: a push, a rewrite of history and a deletion
+are allowed on it without checks, for as long as its pull request into
+`release-X.Y.Z` is open.
 
 ## Order of a release
 
@@ -97,6 +115,10 @@ them without a pull request and without checks.
      artifacts.
 7. The pull requests merged through the release and the work branches they
    came from are closed and deleted.
+8. The branch `release-X.Y.Z` is deleted after the merge into `main`, and
+   the branch of the next release, `release-X.Y.(Z+1)` unless the next
+   version is decided otherwise, is created from `main` in the same step, so
+   that one release branch is open at every moment.
 
 Nothing is merged into `main` without a release, and no release is
 published without the merge into `main`.
@@ -143,16 +165,13 @@ request; `packaging/tests/test_full_check.py` fails otherwise.
 
 ## Fix of a published release
 
-A defect of the current release is fixed by the same order with the next
-PATCH version: a branch `fix/<topic>`, the branch `release-X.Y.(Z+1)`, the
-release commit, the tag, the merge into `main` and the GitHub Release.
-
-A fix that does not wait for the open release (out of order) goes from its
-unprotected branch `fix/<topic>` to `main` by a pull request with the same
-required checks. The pull request contains the release commit of the next
-PATCH version, and its merge is published as that release in the same step,
-so that `main` stays equal to the current release. The open branch
-`release-X.Y.Z` then takes `main` by a merge and continues unchanged.
+A defect of the current release is fixed by a pull request from a branch
+`fix/<topic>` into the open branch `release-X.Y.Z`. A fix that cannot wait
+for the planned content of that release is published by releasing the open
+branch earlier, by the order above; the work that is not ready stays on its
+pull request and continues in the next release branch. No pull request
+merges a fix into `main` directly, and no second release branch is opened
+beside the open one.
 
 A published tag and a published release are not changed. The fix of a
 defect found after publication is described under `### Fixed` of the section

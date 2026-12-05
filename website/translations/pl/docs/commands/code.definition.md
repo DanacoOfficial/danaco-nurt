@@ -22,7 +22,10 @@ Znajduje definicję identyfikatora w wierszu `line` i kolumnie `column` pliku
 `path` albo definicję wskazaną przez `symbol` w `path`. Parametr `symbol` może
 być kwalifikowany przez swój kontener (`Circle.area`); nazwa o kilku
 definicjach w pliku kończy się błędem `E_SYMBOL_AMBIGUOUS` i wymienia
-kandydatów. Bez `column` używany jest pierwszy identyfikator wiersza.
+kandydatów. Bez `column` używany jest pierwszy identyfikator wiersza. Parametr
+`column` mieści się od 1 do jednej pozycji za ostatnim znakiem wiersza (miejsce
+kursora za wierszem); kolumna poza tym zakresem kończy się błędem
+`E_INVALID_VALUE` z podaną szerokością wiersza.
 
 Najpierw odpowiada serwer języka danego pliku. Przy `source: auto` brakujący,
 niedziałający lub wolny serwer albo pusta odpowiedź ustępują analizie
@@ -87,7 +90,7 @@ code.definition "/srv/app/src/index.ts" line: 40 column: 15
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_MISSING_PARAM` | Nie podano ani `line`, ani `symbol`. | Podaj `line` lub `symbol`. |
-| `E_INVALID_VALUE` | Plik ma mniej wierszy niż `line` albo `source` lub `root` jest niepoprawne. | Sprawdź położenie i parametry. |
+| `E_INVALID_VALUE` | Plik ma mniej wierszy niż `line`, `column` leży poza wierszem albo `source` lub `root` jest niepoprawne. | Sprawdź położenie i parametry. |
 | `E_SYMBOL_NOT_FOUND` | `symbol` nie ma definicji w pliku. | Sprawdź nazwę za pomocą `code.symbols` albo podaj `line` i `column`. |
 | `E_SYMBOL_AMBIGUOUS` | `symbol` ma w pliku kilka definicji; próbki je wymieniają. | Zakwalifikuj nazwę jako `Container.name` albo podaj `line` i `column`. |
 | `E_UNSUPPORTED_LANGUAGE` | Potrzebna jest analiza składniowa, a dla pliku nie ma dostępnej gramatyki. | Podaj `language`. |

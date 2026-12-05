@@ -6,7 +6,7 @@
 // Responsibility:   Execution of plans.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_plan, nurt_testkit, rayon, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of plans.
@@ -988,10 +988,7 @@ impl<'e> Execution<'e> {
         let journal = self.env.journal.as_deref().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
-                format!(
-                    "`{}` needs the journal to change the world",
-                    stage.command()
-                ),
+                format!("`{}` needs the trash to change the world", stage.command()),
             )
             .with_stage(ExecStep::Apply)
         })?;

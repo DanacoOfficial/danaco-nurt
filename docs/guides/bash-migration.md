@@ -11,7 +11,7 @@ commands: [remove, move, copy, create, read, find, search, replace, write, run, 
 <!-- Responsibility:   Documents bash-migration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # bash-migration
@@ -217,7 +217,7 @@ A command substitution `$(CMD)` in an argument is a pipeline in parentheses: `gi
 
 ## Lists as one block of steps
 
-A list `A && B && C` or `A ; B` with several changing commands becomes one `steps` block: the steps run in order, the block is one journal entry, and a failure in any step rolls back the earlier ones (a `run` step is listed as not reversible). In a single call, the answer is `E_ONE_EFFECT`; `candidates` has the `steps` block as the first program and `next_steps` has the separate calls.
+A list `A && B && C` or `A ; B` with several changing commands becomes one `steps` block: the steps run in order, the block is one trash entry, and a failure in any step rolls back the earlier ones (a `run` step is listed as not reversible). In a single call, the answer is `E_ONE_EFFECT`; `candidates` has the `steps` block as the first program and `next_steps` has the separate calls.
 
 ```text
 mkdir -p /srv/out && cp -a /srv/in/data.csv /srv/out/

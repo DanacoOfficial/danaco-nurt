@@ -6,7 +6,7 @@
 // Responsibility:   Script blocks of `Where-Object` and `ForEach-Object`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Script blocks of `Where-Object` and `ForEach-Object`.
@@ -221,6 +221,7 @@ fn call(function: &str, arg: Expr, span: Span) -> Expr {
     Expr::Call {
         function: function.to_owned(),
         args: vec![arg],
+        names: Vec::new(),
         span: Some(span),
     }
 }
@@ -816,6 +817,7 @@ impl<'r> Parser<'_, 'r> {
         let now = || Expr::Call {
             function: dates.now.clone(),
             args: Vec::new(),
+            names: Vec::new(),
             span: Some(span),
         };
         let is_now = |value: &Value| match &value.kind {
@@ -876,6 +878,7 @@ impl<'r> Parser<'_, 'r> {
                 v: ms,
                 span: Some(span),
             }],
+            names: Vec::new(),
             span: Some(span),
         })
     }

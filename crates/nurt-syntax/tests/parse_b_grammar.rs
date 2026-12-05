@@ -6,7 +6,7 @@
 // Responsibility:   Grammar of the call notation (variant B): stages, argument lists, the meaning of `name(…)` by position and sub-pipelines as arguments.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Grammar of the call notation (variant B): stages, argument lists, the
@@ -338,9 +338,11 @@ fn group_name_without_parentheses_is_field() {
 }
 
 #[test]
-fn call_inside_expression_keeps_named_arguments_invalid() {
-    assert_eq!(error_code("filter([f(a: 1)])"), ErrorCode::Syntax);
-    assert_eq!(error_code("filter(f(a: 1) + 1)"), ErrorCode::Syntax);
+fn call_inside_expression_takes_named_arguments() {
+    for text in ["filter([f(a: 1)])", "filter(f(a: 1) + 1)"] {
+        parse(text, Variant::B, &ParseOptions::default())
+            .unwrap_or_else(|error| panic!("{text:?}: {error:?}"));
+    }
 }
 
 #[test]
@@ -367,9 +369,9 @@ fn let_statement_binds_pipeline() {
 
 #[test]
 fn statements_are_separated_by_line_breaks() {
-    let tree = statements("history()\n\n\njournal.space()\n");
+    let tree = statements("history()\n\n\ntrash.space()\n");
     assert_eq!(tree.as_array().unwrap().len(), 2);
-    assert_eq!(error_code("history() journal.space()"), ErrorCode::Syntax);
+    assert_eq!(error_code("history() trash.space()"), ErrorCode::Syntax);
 }
 
 #[test]

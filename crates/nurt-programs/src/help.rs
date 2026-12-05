@@ -6,7 +6,7 @@
 // Responsibility:   Help text of a program, read on explicit request.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Help text of a program, read on explicit request.
@@ -388,9 +388,128 @@ pub fn read_help(ctx: &ExecCtx, env: &HostEnv, path: &Path, timeout: Duration) -
     result
 }
 
+/// Time limit of the probe of one program for its version.
+pub const VERSION_TIMEOUT: Duration = Duration::from_secs(2);
+/// Largest output read from a version probe, in bytes.
+const VERSION_MAX_BYTES: u64 = 4 * 1024;
+/// Arguments tried in turn to make a program print its version.
+const VERSION_ARGUMENTS: [&str; 2] = ["--version", "-V"];
+/// Lines of the output searched for a version.
+const VERSION_LINES: usize = 5;
+
+/// Version printed by the program at host path `path`, from a probe with
+/// `--version` (then `-V`) under the limits of [`read_help`]: no shell, empty
+/// input, an empty working directory, [`VERSION_TIMEOUT`] and the same
+/// refusals. `None` when the program is refused, fails, times out or prints no
+/// version.
+#[must_use]
+pub fn probe_version(ctx: &ExecCtx, env: &HostEnv, path: &Path) -> Option<String> {
+    if refusal(env, path, &ctx.config().run.irreversible_patterns).is_some() {
+        return None;
+    }
+    let host = ctx.process()?;
+    let scratch =
+        private_directory(&ctx.host().info().temp, ctx.clock().now().unix_nanos()).ok()?;
+    let program = path.to_string_lossy().into_owned();
+    for argument in VERSION_ARGUMENTS {
+        let mut spec = ProgramSpec::new(
+            program.clone(),
+            vec![argument.to_owned()],
+            scratch.0.clone(),
+        );
+        spec.env = ["LC_ALL", "LANG"]
+            .iter()
+            .map(|name| EnvVar {
+                name: (*name).to_owned(),
+                value: Some("C".to_owned()),
+            })
+            .collect();
+        spec.stdin = ProgramInput::Null;
+        spec.timeout_ms = Some(u64::try_from(VERSION_TIMEOUT.as_millis()).unwrap_or(u64::MAX));
+        spec.output_limit = Some(VERSION_MAX_BYTES);
+        let Ok(outcome) = host.run_program(&spec, ctx.cancel()) else {
+            continue;
+        };
+        if outcome.timed_out || outcome.cancelled {
+            continue;
+        }
+        let found = [&outcome.stdout, &outcome.stderr]
+            .into_iter()
+            .find_map(|bytes| version_in(&decode(bytes)));
+        if found.is_some() {
+            return found;
+        }
+    }
+    None
+}
+
+/// First version number in the first lines of `text`: digits with at least one
+/// `.digits` group, and the suffix of letters, digits and `.+_-` that follows
+/// (`1.2.3`, `0.16.7`, `2.43.0-rc.1`).
+#[must_use]
+pub fn version_in(text: &str) -> Option<String> {
+    text.lines().take(VERSION_LINES).find_map(version_of_line)
+}
+
+fn version_of_line(line: &str) -> Option<String> {
+    let chars: Vec<char> = line.chars().collect();
+    let mut start = 0;
+    while start < chars.len() {
+        let begins = chars[start].is_ascii_digit()
+            && (start == 0 || !(chars[start - 1].is_alphanumeric() || chars[start - 1] == '.'));
+        if begins && let Some(end) = version_end(&chars, start) {
+            let text: String = chars[start..end].iter().collect();
+            return Some(text.trim_end_matches(['.', '-', '+', '_']).to_owned());
+        }
+        start += 1;
+    }
+    None
+}
+
+/// End of the version that starts at `start`, when digits are followed by at
+/// least one `.digits` group.
+fn version_end(chars: &[char], start: usize) -> Option<usize> {
+    let digits = |from: usize| {
+        chars[from..]
+            .iter()
+            .take_while(|ch| ch.is_ascii_digit())
+            .count()
+    };
+    let mut end = start + digits(start);
+    let mut groups = 0;
+    while end + 1 < chars.len() && chars[end] == '.' && digits(end + 1) > 0 {
+        end += 1 + digits(end + 1);
+        groups += 1;
+    }
+    if groups == 0 {
+        return None;
+    }
+    while end < chars.len() && (chars[end].is_ascii_alphanumeric() || "+_-.".contains(chars[end])) {
+        end += 1;
+    }
+    Some(end)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_version_is_cut_from_the_output_of_a_program() {
+        assert_eq!(version_in("ruff 0.16.7\n").as_deref(), Some("0.16.7"));
+        assert_eq!(version_in("Python 3.12.3\n").as_deref(), Some("3.12.3"));
+        assert_eq!(
+            version_in("git version 2.43.0-rc.1 (Apple Git)\n").as_deref(),
+            Some("2.43.0-rc.1")
+        );
+        assert_eq!(
+            version_in("banner\ntool, version 1.2.3.\n").as_deref(),
+            Some("1.2.3")
+        );
+        assert_eq!(version_in("v7\nno number here\n"), None);
+        assert_eq!(version_in("abc1.2 x"), None);
+        assert_eq!(version_in(""), None);
+    }
 
     #[test]
     fn refuses_listed_and_configured_programs() {

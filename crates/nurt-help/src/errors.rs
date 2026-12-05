@@ -6,7 +6,7 @@
 // Responsibility:   Meanings and fixes of the error codes, and the help reference attached to an error.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Meanings and fixes of the error codes, and the help reference attached
@@ -330,7 +330,7 @@ pub const NOTES: &[ErrorNote] = &[
     note(
         ErrorCode::NoSpace,
         "not enough space on the volume",
-        "free space; journal.space shows what the journal holds",
+        "free space; trash.space shows what the trash holds",
     ),
     note(
         ErrorCode::Timeout,
@@ -374,12 +374,12 @@ pub const NOTES: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::JournalNoop,
-        "no such operation in the journal, or nothing to undo or redo",
+        "no such operation in the log, or nothing to undo or redo",
         "check the identifier with history",
     ),
     note(
         ErrorCode::JournalExpired,
-        "an entry of the journal has expired; nothing changed",
+        "an entry of the trash has expired; nothing changed",
         "restore the content from another source",
     ),
     note(
@@ -394,7 +394,7 @@ pub const NOTES: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::JournalCorrupt,
-        "an entry of the journal failed its integrity check",
+        "an entry of the trash failed its integrity check",
         "keep the data and report the entry",
     ),
     note(

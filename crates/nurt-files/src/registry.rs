@@ -6,7 +6,7 @@
 // Responsibility:   `registry:` paths in the file commands.
 // Dependencies:     globset, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `registry:` paths in the file commands.
@@ -177,6 +177,7 @@ pub(crate) fn describe(ctx: &ExecCtx, texts: &[String]) -> Result<Vec<Record>> {
                 Record::from(Entry {
                     path: Path::new(text.as_str()),
                     name: text.rsplit('/').next().unwrap_or_default().to_owned(),
+                    // A missing entry has no type, size or time.
                     exists: Some(false),
                     ..Entry::default()
                 })
@@ -676,7 +677,7 @@ pub(crate) mod testing {
                 return Ok(Some(Record::from(Entry {
                     path: Path::new(path),
                     name: text.rsplit('/').next().unwrap_or_default().to_owned(),
-                    kind: EntryType::Directory,
+                    kind: Some(EntryType::Directory),
                     exists: Some(true),
                     ..Entry::default()
                 })));
@@ -707,7 +708,7 @@ pub(crate) mod testing {
                         record: Record::from(Entry {
                             path: Path::new(format!("registry:/{key}")),
                             name: relative.rsplit('/').next().unwrap_or_default().to_owned(),
-                            kind: EntryType::Directory,
+                            kind: Some(EntryType::Directory),
                             ..Entry::default()
                         }),
                         kind: RegistryNodeKind::Key,

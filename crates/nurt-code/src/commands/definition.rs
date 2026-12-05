@@ -6,7 +6,7 @@
 // Responsibility:   The `code.definition` stage.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.definition` stage.
@@ -500,6 +500,29 @@ pub(crate) mod shared {
         Some(characters[start..end].iter().collect())
     }
 
+    /// Checks that `column` lies in the line `text` of `path`: from 1 to one
+    /// past the last character, the position after the end of the line that
+    /// a cursor can take.
+    ///
+    /// # Errors
+    ///
+    /// `E_INVALID_VALUE` naming the width of the line when `column` is 0 or
+    /// beyond the end.
+    pub(crate) fn check_column(path: &Path, line: u32, column: u32, text: &str) -> Result<()> {
+        let width = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
+        if column >= 1 && column <= width.saturating_add(1) {
+            return Ok(());
+        }
+        Err(Error::new(
+            ErrorCode::InvalidValue,
+            format!(
+                "`column` {column} is outside line {line} of {}: the line has {width} characters, so the column is from 1 to {}",
+                path.display(),
+                width.saturating_add(1)
+            ),
+        ))
+    }
+
     /// Column of the first identifier of a line, 1 when there is none.
     pub(crate) fn first_word_column(line: &str) -> u32 {
         line.chars()
@@ -640,6 +663,9 @@ pub(crate) mod shared {
                             format!("{} has fewer than {line} lines", path.display()),
                         )
                     })?;
+                    if let Some(column) = column {
+                        check_column(&path, line, column, text)?;
+                    }
                     TextPosition {
                         line,
                         column: column.unwrap_or_else(|| first_word_column(text)),

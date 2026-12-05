@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Naming conventions. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Naming conventions
@@ -49,7 +49,7 @@ without the permission of Danaco Holding Group Sp. z o.o.
 | User state directory | Linux `$XDG_STATE_HOME/nurt/`, macOS `~/Library/Application Support/Nurt/`, Windows `%LOCALAPPDATA%\Nurt\` |
 | Service | `nurt service run`; systemd unit `nurt-service.service`; Windows service `NurtService` (display name "Danaco Nurt Service"); launchd label `nurt.service` |
 | Tool name in integrations and in the MCP server | `nurt` |
-| Rust crates | `nurt-<area>` (for example `nurt-journal`, `nurt-git-ops`) |
+| Rust crates | `nurt-<area>` (for example `nurt-trash`, `nurt-git-ops`) |
 
 ## Names in the language
 

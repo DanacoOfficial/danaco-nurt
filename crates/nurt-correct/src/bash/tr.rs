@@ -6,7 +6,7 @@
 // Responsibility:   Interpreter of `tr` as a stage over lines: deleting, squeezing and replacing single characters.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interpreter of `tr` as a stage over lines.
@@ -187,6 +187,7 @@ fn change_case(function: &str) -> Stage {
             Expr::Call {
                 function: function.to_owned(),
                 args: vec![field],
+                names: Vec::new(),
                 span: None,
             },
         )],

@@ -6,7 +6,7 @@
 // Responsibility:   Typed records that flow through pipelines.
 // Dependencies:     indexmap, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Typed records that flow through pipelines.
@@ -1518,7 +1518,7 @@ text_enum! {
 }
 
 text_enum! {
-    /// State of an operation of the journal as shown by `history`.
+    /// State of an operation of the log as shown by `history`.
     OperationState {
         /// Can be undone.
         #[default]
@@ -2067,6 +2067,9 @@ object_struct! {
         tool: String,
         /// Number of errors in the output.
         errors: u64,
+        /// Of the errors, the number of tests that failed; only for `pytest`.
+        /// The rest are errors outside a test, such as an error of collection.
+        failed: Option<u64>,
         /// Number of warnings in the output.
         warnings: u64,
         /// The first distinct errors, at most 10.
@@ -2231,6 +2234,13 @@ object_struct! {
         findings: Option<u64>,
         /// Time taken.
         duration: Option<Duration>,
+        /// Number of files the check examined.
+        files: Option<u64>,
+        /// Number of files in scope that the check could not examine.
+        skipped: Option<u64>,
+        /// What the check did, for example `checked 3 files`, or why it did
+        /// not run, for example `tool unavailable: ruff`.
+        message: Option<String>,
     }
 }
 
@@ -2329,7 +2339,7 @@ object_struct! {
 }
 
 object_struct! {
-    /// Active limit of the journal.
+    /// Active limit of the log.
     JournalLimit {
         /// Limit: `steps`, `age` or `size`.
         name: String,
@@ -2352,7 +2362,9 @@ record_struct! {
     /// File system entry: file, directory, link or another object.
     ///
     /// For an entry that does not exist (`exists: false` in the result of
-    /// `info`), `size` is zero and `modified` is the Unix epoch.
+    /// `info`), only the path and name fields and `exists` are present: a
+    /// missing entry has no type, size or time, and its name is no evidence
+    /// of a stem or an extension.
     Entry (Entry) {
         /// Absolute path in canonical form.
         path: Path,
@@ -2370,14 +2382,16 @@ record_struct! {
         /// Native bytes of the parent directory; present only when it is not
         /// valid Unicode.
         raw_parent: Option<Bytes>,
-        /// Type of the entry.
-        kind as "type": EntryType,
+        /// Type of the entry; absent for an entry that does not exist.
+        kind as "type": Option<EntryType>,
         /// Whether the entry exists; set in the result of `info`.
         exists: Option<bool>,
-        /// Size in bytes; for directories as reported by the system.
-        size: Size,
-        /// Time of the last modification.
-        modified: Instant,
+        /// Size in bytes; for directories as reported by the system; absent
+        /// for an entry that does not exist.
+        size: Option<Size>,
+        /// Time of the last modification; absent for an entry that does not
+        /// exist.
+        modified: Option<Instant>,
         /// Time of creation.
         created: Option<Instant>,
         /// Time of the last access.
@@ -2914,7 +2928,7 @@ record_struct! {
         replacements: Option<u64>,
         /// Rows inserted, updated or deleted by SQL statements.
         rows_changed: Option<u64>,
-        /// Journal operations of the session that changed the file; present
+        /// Logged operations of the session that changed the file; present
         /// only in the result of `session.changes`.
         operations: Option<u64>,
         /// Notes about the change, for example `crlf_preserved`.
@@ -3027,7 +3041,7 @@ record_struct! {
         /// What the list of changes holds; absent when changes are not
         /// detected.
         changes_scope: Option<ChangesScope>,
-        /// Number of changes left out of the list because the journal holds
+        /// Number of changes left out of the list because the log holds
         /// them as operations of other sessions made while the program ran.
         other_sessions: Option<u64>,
         /// How the program was started.
@@ -3156,7 +3170,7 @@ record_struct! {
         output_cursor: Option<String>,
         /// Job this one repeats.
         retry_of: Option<String>,
-        /// Number of the journal operation of the job.
+        /// Number of the log operation of the job.
         op: Option<u64>,
         /// Files changed, after the end.
         changes: Option<Vec<Change>>,
@@ -3604,14 +3618,14 @@ record_struct! {
 }
 
 object_struct! {
-    /// Item of a journal entry: one target of the operation.
+    /// Item of a log entry: one target of the operation.
     OperationItem {
         /// Target of the item.
         path: Path,
         /// Native bytes of the target; present only when it is not valid
         /// Unicode.
         raw_path: Option<Bytes>,
-        /// Action on the target, the name of the journal target action, for
+        /// Action on the target, the name of the log target action, for
         /// example `create`, `modify` or `rename`.
         action: String,
         /// Preserve mode of the previous content, for example `clone` or
@@ -3631,7 +3645,7 @@ object_struct! {
 }
 
 record_struct! {
-    /// Entry of the operation journal.
+    /// Entry of the operation log.
     ///
     /// The record shows no expiry time and nothing from which one could be
     /// derived.
@@ -3729,7 +3743,7 @@ record_struct! {
 }
 
 record_struct! {
-    /// Volume as seen by the journal.
+    /// Volume as seen by the trash.
     Volume (Volume) {
         /// Mount point.
         mount: Path,
@@ -3739,20 +3753,24 @@ record_struct! {
         total: Size,
         /// Free size.
         free: Size,
-        /// Free size if the journal held nothing.
-        free_without_journal: Size,
-        /// Size the journal can release.
+        /// Free size if the log held nothing.
+        free_without_trash: Size,
+        /// Size the log can release.
         reclaimable: Size,
         /// Reserve kept free.
         reserve: Size,
         /// Soft threshold of free space.
         soft: Size,
-        /// Bytes held by the journal.
-        journal_bytes: Size,
-        /// The journal is active on the volume.
-        journal: bool,
-        /// Why the journal is not active.
-        journal_reason: Option<String>,
+        /// Bytes held by the trash, the entries that are being released
+        /// included.
+        trash_bytes: Size,
+        /// The part of `trash_bytes` that belongs to the entries that are
+        /// being released.
+        bytes_expiring: Option<Size>,
+        /// The log is active on the volume.
+        trash: bool,
+        /// Why the log is not active.
+        trash_reason: Option<String>,
     }
 }
 
@@ -3947,7 +3965,7 @@ record_struct! {
         output_file: Option<Path>,
         /// Run this one repeats.
         retry_of: Option<String>,
-        /// Journal operation of the run.
+        /// Log operation of the run.
         op: Option<u64>,
         /// Code coverage.
         coverage: Option<Coverage>,
@@ -4054,7 +4072,7 @@ record_struct! {
         status: EffectStatus,
         /// Command, for example `replace`.
         kind: String,
-        /// Number of the journal operation.
+        /// Number of the log operation.
         op: Option<u64>,
         /// Number of targets.
         targets: Option<u64>,
@@ -4206,14 +4224,25 @@ record_struct! {
 }
 
 record_struct! {
-    /// State and limits of the operation journal.
+    /// State and limits of the operation log.
     JournalState (JournalState) {
-        /// The journal is active.
+        /// The log is active.
         active: bool,
         /// Number of entries.
         entries: u64,
-        /// Bytes held.
+        /// Bytes held; the entries that are being released are not counted.
         bytes: Size,
+        /// Estimated bytes on disk, a block that files share counted once.
+        bytes_physical: Option<Size>,
+        /// Bytes of the entries that are being released.
+        bytes_expiring: Option<Size>,
+        /// Bytes that reclaim for space may release now.
+        bytes_reclaimable: Option<Size>,
+        /// Entries that the step and age limits do not expire yet, because
+        /// their session has not ended.
+        entries_in_active_sessions: Option<u64>,
+        /// Time without an operation after which a session has ended.
+        session_idle: Option<Duration>,
         /// Active limits with their sources.
         limits: Vec<JournalLimit>,
         /// Volume, when one was selected.
@@ -4226,7 +4255,7 @@ record_struct! {
         newest_id: Option<u64>,
         /// Pinned entries.
         pinned: Option<u64>,
-        /// Why the journal is not active.
+        /// Why the log is not active.
         reason: Option<String>,
     }
 }
@@ -4556,7 +4585,7 @@ record_struct! {
         trigger_time: Instant,
         /// Time taken.
         elapsed: Option<Duration>,
-        /// Journal operation of the run.
+        /// Log operation of the run.
         operation: Option<u64>,
         /// Message.
         message: Option<String>,
@@ -4592,7 +4621,7 @@ record_struct! {
         fingerprint: Option<String>,
         /// Share of duplicated lines in the analysed files, in percent.
         duplication_percent: Option<f64>,
-        /// Journal operation of the analysis.
+        /// Log operation of the analysis.
         op: Option<u64>,
         /// Verdict in three states; `passed` is true only for `passed`.
         status: Option<VerdictStatus>,
@@ -4651,7 +4680,7 @@ record_struct! {
         rerun: Option<String>,
         /// Earlier check the diagnostics were compared with.
         baseline: Option<String>,
-        /// Journal operation of the check.
+        /// Log operation of the check.
         op: Option<u64>,
         /// Verdict in three states; `passed` is true only for `passed`.
         status: Option<VerdictStatus>,
@@ -4886,6 +4915,17 @@ macro_rules! typed_records {
                 }
             }
 
+            /// Whether `name` is a field that records of `kind` declare. A
+            /// declared field may be absent from one record (an entry that
+            /// is a directory has no `extension`), and reading it gives
+            /// `null`; a name that no record of the kind declares is a
+            /// mistake.
+            #[must_use]
+            pub fn is_declared_field(kind: RecordKind, name: &str) -> bool {
+                Self::field_types(kind)
+                    .is_some_and(|fields| fields.iter().any(|(field, _)| *field == name))
+            }
+
             /// Kind of the record.
             #[must_use]
             pub const fn kind(&self) -> RecordKind {
@@ -4963,7 +5003,7 @@ typed_records! {
     Finding(Finding) = "finding",
     Effect(Effect) = "effect",
     RegistryValue(RegistryValue) = "registry_value",
-    JournalState(JournalState) = "journal_state",
+    JournalState(JournalState) = "log_state",
     Value(Evaluation) = "value",
     Group(Group) = "group",
     Summary(FieldSummary) = "summary",
@@ -5003,9 +5043,9 @@ mod tests {
         Entry {
             path: Path::from("/home/user/a.txt"),
             name: "a.txt".to_owned(),
-            kind: EntryType::File,
-            size: Size::from_bytes(3),
-            modified: Instant::UNIX_EPOCH,
+            kind: Some(EntryType::File),
+            size: Some(Size::from_bytes(3)),
+            modified: Some(Instant::UNIX_EPOCH),
             ..Entry::default()
         }
     }
@@ -5146,12 +5186,38 @@ mod tests {
         record.set("size", Value::Int(7));
         record.set("exists", Value::Null);
         let read = Entry::try_from(record).unwrap();
-        assert_eq!(read.size, Size::from_bytes(7));
+        assert_eq!(read.size, Some(Size::from_bytes(7)));
         assert_eq!(read.exists, None);
         let mut record = Record::from(entry());
         record.set("size", Value::Int(-1));
         assert!(matches!(field_error(record), RecordError::FieldType { .. }));
         assert_eq!(Record::from(entry()).get("stem"), None);
+    }
+
+    #[test]
+    fn an_entry_that_does_not_exist_has_no_type_size_or_time() {
+        let missing = Entry {
+            path: Path::from("/home/user/gone.txt"),
+            name: "gone.txt".to_owned(),
+            exists: Some(false),
+            ..Entry::default()
+        };
+        let record = Record::from(missing.clone());
+        for field in ["type", "size", "modified", "stem", "extension"] {
+            assert_eq!(record.get(field), None, "{field}");
+        }
+        assert_eq!(record.get("exists"), Some(&Value::Bool(false)));
+        assert_eq!(Entry::try_from(record).unwrap(), missing);
+        let json = serde_json::to_value(&missing).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "path": "/home/user/gone.txt",
+                "name": "gone.txt",
+                "exists": false
+            })
+        );
+        assert_eq!(serde_json::from_value::<Entry>(json).unwrap(), missing);
     }
 
     #[test]

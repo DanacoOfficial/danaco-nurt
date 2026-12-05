@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents read. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # read
@@ -85,19 +85,17 @@ A call takes at most one selector:
 | `key` | `item` records of the values at a key path of a structured document, expanded to `depth` levels |
 | `cell` | one cell of a notebook, by index from 0 or by identifier |
 
-A selector that the call names returns its result whole. The text of a `read`
-with `lines`, `around`, `symbol`, `section`, `cell` or `last` is not shortened
-to the part of `output.first_chars` characters (100000 by default), and
-neither is the text of a `read` with `max_chars` or `save_to`. A read of a
-file without a selector is given whole as well, up to a part and half of it
-(150000 characters): a normal file, a README or a source file, is one
-response. Only a larger text is given in parts of `output.first_chars`
-characters, and `next` returns the rest. `max_chars: 0` given in the call
-means no limit: the whole text, never in parts, whatever its size. A `limit`
-given in the call is the largest number of lines of the text below the header
-line; the lines beyond it are kept for `next`, in parts of
-`output.first_chars` characters. A line of a selected result is cut only by
-`max_line`. For the limits of the text of a response, see `next`.
+The text of a `read` is given whole while it fits in the budget
+`output.budget_chars` (4000 characters by default; `budget_chars` in the call
+overrides it), whether or not a selector (`lines`, `around`, `symbol`,
+`section`, `cell`, `last`) names a part. A longer text is given in parts of the
+budget, and `next` returns the following part (`next all` the rest). A `read`
+with `max_chars` or `save_to` is not cut into parts, and `max_chars: 0` given
+in the call means no limit: the whole text, whatever its size. A `limit` given
+in the call is the largest number of lines of the text below the header line;
+the lines beyond it are kept for `next`, in parts of the budget. A line of a
+selected result is cut only by `max_line`. For the limits of the text of a
+response, see `next`.
 
 The record has `range` for one span of lines and `ranges` for none or
 several. `total_lines` is the number of lines of the file and `lines` the

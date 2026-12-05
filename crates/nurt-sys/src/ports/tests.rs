@@ -6,7 +6,7 @@
 // Responsibility:   Socket table held in memory.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::net::{Ipv6Addr, SocketAddr};
@@ -149,6 +149,38 @@ fn ports_unattributed_sockets_noted_once() {
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0].code, Notable::SourceUnavailable);
     assert_eq!(notes[0].count, Some(3));
+}
+
+#[test]
+fn ports_hidden_owner_is_null_and_the_note_names_the_fix() {
+    let mut hidden = socket(Protocol::Tcp, "0.0.0.0:22", None, PortState::Listen);
+    hidden.pid = None;
+    hidden.process = None;
+    let source = FakeSockets {
+        entries: vec![
+            hidden,
+            socket(Protocol::Tcp, "0.0.0.0:80", None, PortState::Listen),
+        ],
+        unattributed: 1,
+    };
+    let ctx = ctx();
+    let stage = Ports::with_source(Arc::new(source));
+    let records = run(&stage, &BoundArgs::new(COMMAND), &ctx).unwrap();
+    let (own, other): (Vec<_>, Vec<_>) = records
+        .iter()
+        .partition(|record| record.get("pid") != Some(&Value::Null));
+    assert_eq!(own.len(), 1);
+    assert_eq!(other.len(), 1);
+    assert_eq!(other[0].get("process"), Some(&Value::Null));
+    assert_eq!(own[0].get("pid"), Some(&Value::Int(10)));
+    let notes = ctx.take_notes();
+    assert!(
+        notes[0]
+            .detail
+            .as_deref()
+            .is_some_and(|detail| detail.contains("privilege: elevated")),
+        "{notes:?}"
+    );
 }
 
 /// Row of `MIB_TCPROW_OWNER_PID`: state, local address and port, remote

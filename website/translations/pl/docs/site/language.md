@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Documents Language. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Język {#language}
 
@@ -135,7 +135,8 @@ Pozycje liczą znaki. Funkcja, która odwzorowuje jeden tekst na jeden tekst, za
 | `require(value, message)` | wartość albo błąd `E_INVALID_VALUE` z komunikatem, gdy wartość jest `null` lub pusta (`${v:?message}`) |
 | `regex_replace(text, pattern, replacement)` | zamiana każdego dopasowania wyrażenia regularnego; `$1` i `${name}` w zamienniku są grupami dopasowania; wzorzec podany jako tekst nie ma flag |
 | `regex_escape(text)` | tekst ze znakami składni wzorca zapisanymi jako one same, dla wartości wewnątrz wyrażenia regularnego |
-| `to_text(value)` | tekst jednej wartości; lista, mapa i rekord nie są jedną wartością (`E_TYPE`) |
+| `to_text(value)`, `text(value)` | tekst jednej wartości; lista, mapa i rekord nie są jedną wartością (`E_TYPE`) |
+| `text + number`, `number + text`, `text + bool` | `+` łączy tekst z liczbą lub wartością logiczną zapisaną jako tekst: `"n=" + 1` daje `"n=1"` |
 | `format(template, argument…)` | szablon z wypełnionymi miejscami |
 
 Szablon `format` zawiera `{}` dla następnego argumentu, `{n}` dla argumentu `n` liczonego od 0 oraz `{:layout}` lub `{n:layout}` dla układu. `{{` i `}}` są samymi nawiasami. Układ to w tej kolejności: opcjonalny znak wypełnienia i wyrównanie (`<`, `>`, `^`), `0` dopełniające liczbę zerami, szerokość, `.` i precyzja oraz typ. Precyzja jest liczbą cyfr ułamkowych liczby i największą długością tekstu; typy `x`, `X`, `o` i `b` zapisują liczbę całkowitą w systemie szesnastkowym, ósemkowym i dwójkowym. `null` jest zapisywane jako pusty tekst, a lista z więcej niż jedną wartością kończy się błędem `E_TYPE`.
@@ -220,7 +221,7 @@ each (find "/srv/app" glob: "**/*.log") as f {
 
 ## Programy wymieniające bajty {#programs-that-exchange-bytes}
 
-`run`, które następuje po `run` i podaje `input: stdin`, jest następnym programem potoku: bajty standardowego wyjścia pierwszego płyną na standardowe wejście drugiego, gdy oba działają, bez pliku i bez powłoki, a wynik wymienia kod zakończenia każdego programu w `pipe_status`. `run [["a"], ["b"]]` jest tym samym potokiem zapisanym jako lista. `stdout:`, `stderr:`, `mode:` i `tee:` kierują wyjście do plików, które dziennik potrafi przywrócić. Po `run` etap `lines` odczytuje wyjście programu jako rekordy.
+`run`, które następuje po `run` i podaje `input: stdin`, jest następnym programem potoku: bajty standardowego wyjścia pierwszego płyną na standardowe wejście drugiego, gdy oba działają, bez pliku i bez powłoki, a wynik wymienia kod zakończenia każdego programu w `pipe_status`. `run [["a"], ["b"]]` jest tym samym potokiem zapisanym jako lista. `stdout:`, `stderr:`, `mode:` i `tee:` kierują wyjście do plików, które kosz potrafi przywrócić. Po `run` etap `lines` odczytuje wyjście programu jako rekordy.
 
 ```nurt example
 run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
@@ -241,7 +242,7 @@ steps {
 
 ### Zmiana, sprawdzenie, cofnięcie w jednym wywołaniu {#change-check-undo-in-one-call}
 
-`verify`, które kończy blok, sprawdza wszystkie kroki: zmień wiele plików, sprawdź wynik i wycofaj wszystko, gdy sprawdzenie zawiedzie, w jednym wywołaniu i jednym wpisie dziennika. Bez `check` sprawdzeniem jest `project.check` projektu zmienionych plików. Sprawdzenie `incomplete`, w którym brakuje narzędzia albo nie uruchomiono testów, nie jest zaliczeniem i wycofuje zmianę; `allow_incomplete: true` je przyjmuje.
+`verify`, które kończy blok, sprawdza wszystkie kroki: zmień wiele plików, sprawdź wynik i wycofaj wszystko, gdy sprawdzenie zawiedzie, w jednym wywołaniu i jednym wpisie kosza. Bez `check` sprawdzeniem jest `project.check` projektu zmienionych plików. Sprawdzenie `incomplete`, w którym brakuje narzędzia albo nie uruchomiono testów, nie jest zaliczeniem i wycofuje zmianę; `allow_incomplete: true` je przyjmuje.
 
 ```nurt example
 steps {
@@ -251,7 +252,7 @@ steps {
 }
 ```
 
-Gdy sprawdzenie przechodzi, wynikiem jest jeden wiersz z liczbą plików i zmian, skrótem sprawdzenia i `op`, numerem jedynego wpisu dziennika. `undo <op>` odwraca wtedy wszystkie pliki bloku. Gdy sprawdzenie zawodzi, żaden plik nie jest zmieniony, a błąd `E_ROLLED_BACK` niesie przyczynę (diagnostyki sprawdzenia jako `file:line:column  code  message`, nieudane testy) i różnicę wycofanych zmian, więc zmiany nie trzeba odtwarzać. Błąd w kroku wycofuje wykonane już kroki i wskazuje krok. Krok `run` jest czekany do końca programu, choć trwa dłużej niż domyślne `wait`; kod zakończenia różny od zera nie jest błędem kroku, chyba że krok ma `|> assert exit_code: 0`. Pliki zmienione przez program należą do tego samego wpisu, więc `undo <op>` przywraca je razem z pozostałymi. Podgląd planuje każdy krok, nie uruchamia sprawdzenia i niczego nie zapisuje. Skrypt z kilku potoków, który kończy się `verify`, jest tym samym blokiem, bez `steps`.
+Gdy sprawdzenie przechodzi, wynikiem jest jeden wiersz z liczbą plików i zmian, skrótem sprawdzenia i `op`, numerem jedynego wpisu kosza. `undo <op>` odwraca wtedy wszystkie pliki bloku. Gdy sprawdzenie zawodzi, żaden plik nie jest zmieniony, a błąd `E_ROLLED_BACK` niesie przyczynę (diagnostyki sprawdzenia jako `file:line:column  code  message`, nieudane testy) i różnicę wycofanych zmian, więc zmiany nie trzeba odtwarzać. Błąd w kroku wycofuje wykonane już kroki i wskazuje krok. Krok `run` jest czekany do końca programu, choć trwa dłużej niż domyślne `wait`; kod zakończenia różny od zera nie jest błędem kroku, chyba że krok ma `|> assert exit_code: 0`. Pliki zmienione przez program należą do tego samego wpisu, więc `undo <op>` przywraca je razem z pozostałymi. Podgląd planuje każdy krok, nie uruchamia sprawdzenia i niczego nie zapisuje. Skrypt z kilku potoków, który kończy się `verify`, jest tym samym blokiem, bez `steps`.
 
 ```nurt example
 write "/home/user/app/a.txt" text: "alpha" mode: overwrite
@@ -261,7 +262,7 @@ verify (lines "/home/user/app/b.txt" |> assert contains: "beta")
 
 ## Funkcje {#functions}
 
-`define name(parameter: type = default, …) { … }` definiuje funkcję; wywołanie zapisuje się `name(value, parameter: value)`. Ciało widzi swoje parametry (`@dir`) i własne `let`, nic z wywołującego. Wartość ostatniej instrukcji jest wynikiem albo wartością `return`, które natychmiast kończy funkcję: `return @n * 2`. Typ wyniku po parametrach, `define fact(n: int): int { … }`, sprawia, że silnik sprawdza wartość, którą funkcja daje (`E_TYPE`). Funkcja może wywoływać samą siebie, a wywołanie może stać w wyrażeniu konstrukcji, w warunku albo w wartości `return`: `return @n * fact(@n - 1)`; funkcję, która zmienia świat, wywołuje się jako instrukcję. Wywołanie może też stać w argumencie etapu, takim jak `evaluate fact(5) + 1` albo `write "/srv/out.txt" label(3)`: jest wykonywane raz, przed etapem, a jego argumenty nie czytają pól rekordów etapu. Rekurencja kończy się `E_LIMIT` przy `function.max_depth` (64). `define` w ciele funkcji jest domknięciem: jego ciało widzi także parametry i nazwy `let` funkcji otaczającej, z wartościami, które miały, gdy `define` się wykonało. Funkcje nie są wartościami; `call("name", argument, …)` wywołuje funkcję, którą nazywa tekst, więc funkcja może być parametrem innej (`define apply(f: text, x: int): int { return call(@f, @x) }`), a `call` odrzuca funkcję, która zmienia świat. Funkcja zdefiniowana w funkcji jest widoczna dla reszty programu po wykonaniu funkcji otaczającej, z wartościami jej ostatniego uruchomienia.
+`define name(parameter: type = default, …) { … }` definiuje funkcję; wywołanie zapisuje się `name(value, parameter: value)`. Ciało widzi swoje parametry (`@dir`) i własne `let`, nic z wywołującego. Wartość ostatniej instrukcji jest wynikiem albo wartością `return`, które natychmiast kończy funkcję: `return @n * 2`. Typ wyniku po parametrach, `define fact(n: int): int { … }`, sprawia, że silnik sprawdza wartość, którą funkcja daje (`E_TYPE`). Funkcja może wywoływać samą siebie, a wywołanie może stać w wyrażeniu konstrukcji, w warunku albo w wartości `return`: `return @n * fact(@n - 1)`; funkcję, która zmienia świat, wywołuje się jako instrukcję. Argumenty wywołania w wyrażeniu mogą być też nazwane, po pozycyjnych: `when scale(3, n: 2) == 6 { … }`; nieznana nazwa jest błędem `E_UNKNOWN_PARAM`, parametr podany dwa razy `E_PARAM_CONFLICT`, a funkcje wbudowane (`lower`, `ago`, …) przyjmują tylko argumenty pozycyjne. Wywołanie może też stać w argumencie etapu, takim jak `evaluate fact(5) + 1` albo `write "/srv/out.txt" label(3)`: jest wykonywane raz, przed etapem, a jego argumenty nie czytają pól rekordów etapu. Rekurencja kończy się `E_LIMIT` przy `function.max_depth` (64). `define` w ciele funkcji jest domknięciem: jego ciało widzi także parametry i nazwy `let` funkcji otaczającej, z wartościami, które miały, gdy `define` się wykonało. Funkcje nie są wartościami; `call("name", argument, …)` wywołuje funkcję, którą nazywa tekst, więc funkcja może być parametrem innej (`define apply(f: text, x: int): int { return call(@f, @x) }`), a `call` odrzuca funkcję, która zmienia świat. Funkcja zdefiniowana w funkcji jest widoczna dla reszty programu po wykonaniu funkcji otaczającej, z wartościami jej ostatniego uruchomienia.
 
 ```nurt example
 define rotate_logs(dir: path, keep: int = 7) {
@@ -283,7 +284,7 @@ run ["make", "test"] cwd: "/srv/app" || exit 2
 
 ## Błędy, sprzątanie i wyjście {#errors-cleanup-and-exit}
 
-`try { … } on_error as e { … } finally { … }` obejmuje blok. Gdy instrukcja bloku kończy się niepowodzeniem, zmiany bloku są najpierw przywracane; potem wykonuje się procedura obsługi z `e` związanym z rekordem tekstów: `e.code` (`E_NOT_FOUND`), `e.message` i `e.step` (krok przetwarzania, który zgłosił błąd); na końcu wykonuje się `finally`, cokolwiek się stało. `try` ma `on_error`, `finally` albo oba; nazwa po `as` jest opcjonalna. Procedura obsługi nie wykonuje się przy anulowaniu ani przy limicie czasu. Błąd procedury obsługi kończy konstrukcję po wykonaniu `finally`, a konstrukcja jest jednym wpisem dziennika jak każda inna.
+`try { … } on_error as e { … } finally { … }` obejmuje blok. Gdy instrukcja bloku kończy się niepowodzeniem, zmiany bloku są najpierw przywracane; potem wykonuje się procedura obsługi z `e` związanym z rekordem tekstów: `e.code` (`E_NOT_FOUND`), `e.message` i `e.step` (krok przetwarzania, który zgłosił błąd); na końcu wykonuje się `finally`, cokolwiek się stało. `try` ma `on_error`, `finally` albo oba; nazwa po `as` jest opcjonalna. Procedura obsługi nie wykonuje się przy anulowaniu ani przy limicie czasu. Błąd procedury obsługi kończy konstrukcję po wykonaniu `finally`, a konstrukcja jest jednym wpisem kosza jak każda inna.
 
 ```nurt
 try {
@@ -295,7 +296,7 @@ try {
 }
 ```
 
-`on_exit { … }` i `on_signal interrupt { … }` rejestrują sprzątanie na początku programu; tam, gdzie stoją, niczego nie wykonują. Sprzątania wykonują się po ostatniej instrukcji, po błędzie, po `exit` i po anulowaniu, ostatnio zarejestrowane jako pierwsze, każde jako osobny wpis dziennika i w wykonaniu, które nie jest anulowane, więc `remove` pliku blokady wykonuje się także po Ctrl-C. `on_signal` przyjmuje `interrupt`, `terminate` albo `hangup` i wykonuje się tylko wtedy, gdy program zakończył ten sygnał; `on_exit` wykonuje się zawsze. Niepowodzenie programu jest wycofywane, zanim wykonają się sprzątania, a niepowodzenie sprzątania nie zastępuje błędu programu.
+`on_exit { … }` i `on_signal interrupt { … }` rejestrują sprzątanie na początku programu; tam, gdzie stoją, niczego nie wykonują. Sprzątania wykonują się po ostatniej instrukcji, po błędzie, po `exit` i po anulowaniu, ostatnio zarejestrowane jako pierwsze, każde jako osobny wpis kosza i w wykonaniu, które nie jest anulowane, więc `remove` pliku blokady wykonuje się także po Ctrl-C. `on_signal` przyjmuje `interrupt`, `terminate` albo `hangup` i wykonuje się tylko wtedy, gdy program zakończył ten sygnał; `on_exit` wykonuje się zawsze. Niepowodzenie programu jest wycofywane, zanim wykonają się sprzątania, a niepowodzenie sprzątania nie zastępuje błędu programu.
 
 ```nurt
 on_exit {
@@ -334,7 +335,7 @@ Przy `--trace` wynik tego programu kończy się wierszami `+ L1  each 1..2 as n 
 
 ## Uruchamianie tekstu jako programu {#running-text-as-a-program}
 
-`eval "<program>"` uruchamia tekst jako program Nurt i zwraca jego rekordy, tak jak `eval` powłoki i `Invoke-Expression` dla tekstu polecenia; tekst przechodzi przez ten sam parser, binder, planer i wykonawcę co każdy program, więc ma te same kontrole i limity. `eval` uruchamia tylko program, który czyta: tekst zmieniający świat oraz tekst wywołujący `eval` jest odrzucany błędem `E_ARG`, a zmianę wykonuje się osobnym wywołaniem, z własnym wpisem w dzienniku. Tekst nie widzi nazw programu wokół siebie; wartość trafia do niego przez dołączenie jej znakiem `+`.
+`eval "<program>"` uruchamia tekst jako program Nurt i zwraca jego rekordy, tak jak `eval` powłoki i `Invoke-Expression` dla tekstu polecenia; tekst przechodzi przez ten sam parser, binder, planer i wykonawcę co każdy program, więc ma te same kontrole i limity. `eval` uruchamia tylko program, który czyta: tekst zmieniający świat oraz tekst wywołujący `eval` jest odrzucany błędem `E_ARG`, a zmianę wykonuje się osobnym wywołaniem, z własnym wpisem w koszu. Tekst nie widzi nazw programu wokół siebie; wartość trafia do niego przez dołączenie jej znakiem `+`.
 
 ```nurt
 eval "evaluate 6 * 7"
@@ -350,7 +351,7 @@ let name = ask "Name: "
 
 ## Import funkcji {#importing-functions}
 
-`import "/srv/lib/deploy.nurt"` wczytuje funkcje pliku skryptu przed powiązaniem programu; `names: ["rotate"]` wczytuje tylko wskazane funkcje. Plik zawiera wyłącznie instrukcje `define` i `import`, więc jego wczytanie niczego nie uruchamia, a program, który jest wiązany, haszowany i zapisywany w dzienniku, zawiera kod, który się wykonuje. Ścieżka względna jest liczona od katalogu pliku importującego, a dla samego programu od parametru wywołania `base`. Cykl, plik zawierający inną instrukcję, plik, który nie jest zwykłym plikiem, plik innego konta oraz plik, który mogą zapisywać jego grupa lub inni, są odrzucane. Funkcja o dwukrotnie podanej nazwie kończy się `E_ARG`.
+`import "/srv/lib/deploy.nurt"` wczytuje funkcje pliku skryptu przed powiązaniem programu; `names: ["rotate"]` wczytuje tylko wskazane funkcje. Plik zawiera wyłącznie instrukcje `define` i `import`, więc jego wczytanie niczego nie uruchamia, a program, który jest wiązany, haszowany i zapisywany w koszu, zawiera kod, który się wykonuje. Ścieżka względna jest liczona od katalogu pliku importującego, a dla samego programu od parametru wywołania `base`. Cykl, plik zawierający inną instrukcję, plik, który nie jest zwykłym plikiem, plik innego konta oraz plik, który mogą zapisywać jego grupa lub inni, są odrzucane. Funkcja o dwukrotnie podanej nazwie kończy się `E_ARG`.
 
 ```nurt
 import "/srv/lib/deploy.nurt"
@@ -372,11 +373,11 @@ find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove previe
 
 ## Zapisane programy {#saved-programs}
 
-Program, który jest pisany wielokrotnie, jest przechowywany pod nazwą przez `recipe save "name" program: "…"` i uruchamiany przez `recipe run "name"`. Receptura projektu jest przechowywana w pliku `.nurt.recipes.toml` projektu, przeznaczonym dla repozytorium, a receptura konta w `recipes.toml` w katalogu konfiguracji konta; projekt jest przeszukiwany najpierw. Receptura jest całym programem wywołania: jest korygowana, wiązana, planowana, zatwierdzana, zapisywana w dzienniku i ograniczana dokładnie tak jak program, który zawiera, a wynik ma przed sobą jeden wiersz nazywający recepturę. Receptura, która zaczyna się od `params { … }`, przyjmuje wartości z `with: {name: value}`; wartości są wiązane z zadeklarowanymi typami i nigdy nie są dołączane do tekstu programu. Receptura, która uruchamia samą siebie, bezpośrednio lub przez inne receptury, jest odrzucana. Polecenie jest opisane na swojej [stronie](../commands/recipe.md), a pliki w [specyfikacji](../../spec/recipes.md).
+Program, który jest pisany wielokrotnie, jest przechowywany pod nazwą przez `recipe save "name" program: "…"` i uruchamiany przez `recipe run "name"`. Receptura projektu jest przechowywana w pliku `.nurt.recipes.toml` projektu, przeznaczonym dla repozytorium, a receptura konta w `recipes.toml` w katalogu konfiguracji konta; projekt jest przeszukiwany najpierw. Receptura jest całym programem wywołania: jest korygowana, wiązana, planowana, zatwierdzana, zapisywana w koszu i ograniczana dokładnie tak jak program, który zawiera, a wynik ma przed sobą jeden wiersz nazywający recepturę. Receptura, która zaczyna się od `params { … }`, przyjmuje wartości z `with: {name: value}`; wartości są wiązane z zadeklarowanymi typami i nigdy nie są dołączane do tekstu programu. Receptura, która uruchamia samą siebie, bezpośrednio lub przez inne receptury, jest odrzucana. Polecenie jest opisane na swojej [stronie](../commands/recipe.md), a pliki w [specyfikacji](../../spec/recipes.md).
 
 ## Reguły każdej konstrukcji {#rules-of-every-construct}
 
-Konstrukcja jest jednym wpisem dziennika: jedno `undo` odwraca ją w całości. Działa na zasadzie wszystko albo nic: gdy część się nie powiedzie, dotychczas wprowadzone zmiany są wycofywane, a części, których nie można wycofać (uruchomienie programu, restart), są wymieniane przed zmianą i wskazywane w błędzie. `preview` oblicza wybraną gałąź, iteracje i każdy skutek bez zmiany. Typy, nazwy i liczba argumentów są sprawdzane przed jakimkolwiek skutkiem, a konstrukcje są częścią drzewa składni: żaden tekst nie jest obliczany.
+Konstrukcja jest jednym wpisem kosza: jedno `undo` odwraca ją w całości. Działa na zasadzie wszystko albo nic: gdy część się nie powiedzie, dotychczas wprowadzone zmiany są wycofywane, a części, których nie można wycofać (uruchomienie programu, restart), są wymieniane przed zmianą i wskazywane w błędzie. `preview` oblicza wybraną gałąź, iteracje i każdy skutek bez zmiany. Typy, nazwy i liczba argumentów są sprawdzane przed jakimkolwiek skutkiem, a konstrukcje są częścią drzewa składni: żaden tekst nie jest obliczany.
 
 ## Skrót dla wartości logicznych {#boolean-shorthand}
 
@@ -398,13 +399,13 @@ Błąd ma stały kod, taki jak `E_UNKNOWN_PARAM`, komunikat oraz, gdy są znane,
 
 Każda odmowa zawiera `fix`, czyli kompletny program do ponownego wysłania, albo listę `expected` przyjmowanych wartości, aby nie było potrzebne drugie wywołanie, by dowiedzieć się, jak kontynuować. Cel, który istnieje, otrzymuje program z `mode: overwrite`, a `expected` wymienia drugą przyjmowaną wartość (`append`); brakujący katalog nadrzędny otrzymuje `parents: true`; brakująca nazwa otrzymuje najbliższą nazwę z jej katalogu, z zamiennikiem nazwanym w `found` (`B.txt, nearest b.txt`), a brakująca nazwa bez bliskiego wpisu otrzymuje `expected` z wpisami jej katalogu; brakująca wartość wyliczenia otrzymuje wartość najbezpieczniejszą; opcja wywołania zapisana wewnątrz programu (`limit:`, `save_to:`) otrzymuje program bez niej; a pole, które ma tylko inna postać rekordów (`subject` w `git.show`), otrzymuje program z parametrem wybierającym tę postać (`hunks: false`). Ścieżki, które program zapisał względem bazy, pozostają w `fix` względne, a `fix` jednego potoku jest jednym wierszem.
 
-Pozostałe odmowy stosują tę samą regułę: nieaktualny plik otrzymuje program z `if_match`, który plik ma teraz; `replace`, którego `expect` był błędny, otrzymuje program z znalezioną liczbą; operacja, która potrzebuje więcej uprawnień, otrzymuje `privilege: elevated`; katalog, który nie jest repozytorium, otrzymuje `run ["git", "init"] cwd: …` albo repozytorium nad nim lub pod nim; program, którego nie ma w ścieżce, otrzymuje najbliższy program; program z dwoma etapami zmieniającymi otrzymuje swoje pierwsze wywołanie, a `next_steps` zawiera wywołania, które po nim następują; nieznane zadanie otrzymuje `jobs`; operacja, której nie ma w dzienniku, otrzymuje `history`; podpis, którego nie można wykonać, otrzymuje program z `sign: false`; zakres zapisany w odwrotnej kolejności otrzymuje zakres we właściwej kolejności; a katalog podany zamiast pliku otrzymuje `list` tego katalogu. Wartość wyliczenia jest gołym słowem: tekst taki jak `"ours"` na jej miejscu to `E_TYPE`, którego `fix` zapisuje go jako `ours`, także wewnątrz mapy takiej jak `hunks: {"1": ours}`. Gdy żaden program nie jest pewny, odmowa wymienia `expected` i pozostawia wybór wywołującemu.
+Pozostałe odmowy stosują tę samą regułę: nieaktualny plik otrzymuje program z `if_match`, który plik ma teraz; `replace`, którego `expect` był błędny, otrzymuje program z znalezioną liczbą; operacja, która potrzebuje więcej uprawnień, otrzymuje `privilege: elevated`; katalog, który nie jest repozytorium, otrzymuje `run ["git", "init"] cwd: …` albo repozytorium nad nim lub pod nim; program, którego nie ma w ścieżce, otrzymuje najbliższy program; program z dwoma etapami zmieniającymi otrzymuje swoje pierwsze wywołanie, a `next_steps` zawiera wywołania, które po nim następują; nieznane zadanie otrzymuje `jobs`; operacja, której nie ma w koszu, otrzymuje `history`; podpis, którego nie można wykonać, otrzymuje program z `sign: false`; zakres zapisany w odwrotnej kolejności otrzymuje zakres we właściwej kolejności; a katalog podany zamiast pliku otrzymuje `list` tego katalogu. Wartość wyliczenia jest gołym słowem: tekst taki jak `"ours"` na jej miejscu to `E_TYPE`, którego `fix` zapisuje go jako `ours`, także wewnątrz mapy takiej jak `hunks: {"1": ours}`. Gdy żaden program nie jest pewny, odmowa wymienia `expected` i pozostawia wybór wywołującemu.
 
 Program zmieniający, który pozostawia wartości domyślnej parametr decydujący o skutku, zgłasza to w tekście jako `defaulted mode=auto`.
 
 ## Wybór konstrukcji {#choosing-a-construct}
 
-| Zadanie | Zapis | Dziennik i niepowodzenie |
+| Zadanie | Zapis | Kosz i niepowodzenie |
 |---|---|---|
 | jedna zmiana | potok z jednym etapem zmieniającym na końcu | jeden wpis |
 | kilka zmian, które stoją lub upadają razem | `steps { … }` | jeden wpis, wszystko albo nic |
@@ -415,11 +416,11 @@ Program zmieniający, który pozostawia wartości domyślnej parametr decydując
 | zmiana używana kilka razy w pliku | `define name(…) { … }` | część wpisu wywołującego |
 | plik przyjmujący wartości | `params { … }`, następnie `nurt run file.nurt name: value` | sprawdzane przed jakimkolwiek skutkiem |
 
-Pojedynczy potok z więcej niż jednym etapem zmieniającym daje `E_ONE_EFFECT`; korekta jako pierwszego kandydata proponuje te same potoki wewnątrz `steps`. Tryb `script: true` pozostaje dla skryptów, które chcą osobnego wpisu dziennika dla każdego potoku.
+Pojedynczy potok z więcej niż jednym etapem zmieniającym daje `E_ONE_EFFECT`; korekta jako pierwszego kandydata proponuje te same potoki wewnątrz `steps`. Tryb `script: true` pozostaje dla skryptów, które chcą osobnego wpisu kosza dla każdego potoku.
 
 ## Gdzie opisano pozostałe funkcje {#where-the-other-features-are-described}
 
-- `sql` zmienia bazę danych bez `write: true`, akceptuje `BEGIN`, `COMMIT`, `ROLLBACK`, `ATTACH`, `VACUUM` i `VACUUM INTO` oraz zapisuje w dzienniku każdy plik bazy danych, który zmienia: zobacz [polecenie](../commands/sql.md).
+- `sql` zmienia bazę danych bez `write: true`, akceptuje `BEGIN`, `COMMIT`, `ROLLBACK`, `ATTACH`, `VACUUM` i `VACUUM INTO` oraz zapisuje w koszu każdy plik bazy danych, który zmienia: zobacz [polecenie](../commands/sql.md).
 - `create` tworzy potoki nazwane (`type: fifo`) i węzły urządzeń (`type: device`): zobacz [przewodnik dla Linuksa i macOS](../guides/unix.md).
 - Konta, grupy, zamontowania, parametry jądra, zapora sieciowa, sieć, zegar, zasilanie i dyski oraz praca z podwyższonymi uprawnieniami przez `privilege` i `as_user`: zobacz [przewodnik administracji](../guides/administration.md).
 - Nawyki bash i PowerShell oraz ich postać w Nurt: zobacz przewodniki dla [bash](../guides/bash-migration.md) i [PowerShell](../guides/powershell-migration.md).

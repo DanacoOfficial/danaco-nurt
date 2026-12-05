@@ -68,6 +68,16 @@ roboczego oraz odtwarza pozostałe rewizje.
 `action: abort` przywraca drzewo robocze, indeks i `HEAD` do stanu sprzed
 przebazowania i usuwa pliki stanu.
 
+Odtwarzane rewizje, także rewizja z `action: continue`, są podpisywane tak jak
+w `git.commit`: z `sign: true` albo z `sign: auto` (domyślnie), gdy ustawiono
+`commit.gpgSign`; `sign: false` pozostawia je niepodpisane, jak
+`git rebase --no-gpg-sign`. Podpis jest dodawany do każdej zapisywanej
+rewizji, a autor, data autora i komunikat pozostają bez zmian. Podaj `sign`
+ponownie z `action: continue` i `action: skip`: stan przebazowania go nie
+przechowuje. Brak klucza lub programu odrzuca przebazowanie z błędem
+`E_GIT_SIGN` przed jakimkolwiek zapisem; podgląd nie uruchamia żadnego programu
+i zaznacza, że rewizje zostałyby podpisane.
+
 Każda kontrola, która może odmówić przebazowania, jest wykonywana przed pierwszą
 zmianą: operacja w toku, nierozwiązane ścieżki, zmiany dodane do indeksu i
 niedodane oraz nieśledzone pliki stojące na drodze `onto`. Haki nie są
@@ -81,6 +91,7 @@ uruchamiane podczas przebazowania.
 | `repo` | `path` | wymagany | Repozytorium lub ścieżka wewnątrz niego. |
 | `onto` | `text` | brak | Rewizja, na którą następuje przebazowanie; wymagana, gdy action to start. |
 | `action` | `enum(start\|continue\|skip\|abort)` | `start` | Rozpoczyna przebazowanie, kontynuuje je, pomija bieżącą rewizję albo je przerywa. |
+| `sign` | `bool \| enum(auto)` | `auto` | Podpisuje odtwarzane rewizje: auto stosuje się do commit.gpgSign, true podpisuje, false nie podpisuje. Podaj ponownie z continue i skip. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -96,7 +107,8 @@ uruchamiane podczas przebazowania.
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Poprzednie odwołania i dokładna poprzednia zawartość każdego zmienionego pliku są przechowywane w dzienniku. |
+| Warunki odwracalności | Poprzednie odwołania i dokładna poprzednia zawartość każdego zmienionego pliku są przechowywane w koszu. |
+| External use | `user_program`: `gpg`, `gpgsm`, `ssh-keygen`; Uruchamia program formatu podpisu, gdy odtwarzane rewizje są podpisywane, niezależnie od tego, czy podano sign, czy ustawiono commit.gpgSign: gpg dla OpenPGP, gpgsm dla X.509, ssh-keygen, gdy dla SSH ustawiono gpg.ssh.program lub gpg.ssh.defaultKeyCommand. |
 
 ## Przykłady {#examples}
 
@@ -129,7 +141,7 @@ fragmenty, weź stronę odtwarzanej rewizji w całym pliku, a następnie kontynu
 
 ```nurt example
 git.resolve "/home/user/project" action: list
-git.resolve "/home/user/project" action: resolve path: "src/main.rs" take: theirs
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/main.rs" take: theirs
 git.rebase "/home/user/project" action: continue
 ```
 
@@ -154,7 +166,7 @@ git.rebase "/home/user/project" action: abort
 | `E_GIT_IN_PROGRESS` | W toku jest inna operacja albo żadne przebazowanie nie jest zatrzymane dla `continue`, `skip` i `abort` (`no_rebase_in_progress`). | Zakończ lub przerwij operację w toku. |
 | `E_GIT_REVISION` | `onto` nie wskazuje żadnej rewizji. | Podaj istniejącą gałąź, znacznik lub rewizję. |
 | `E_GIT_REF` | `HEAD` nie ma rewizji (`unborn_branch`). | Utwórz pierwszą rewizję. |
-| `E_GIT_SIGN` | Ustawiono `commit.gpgSign`; odtwarzanych rewizji nie można podpisać. | Ustaw `commit.gpgSign` na `false` dla repozytorium. |
+| `E_GIT_SIGN` | Nie można podpisać odtwarzanych rewizji (`no_key`, `agent_unavailable`, `key_locked`, `program_unavailable`, `program_failed`, `unsupported_format`). | Skonfiguruj `user.signingKey` albo uruchom agenta kluczy, albo podaj `sign: false`. |
 | `E_GIT_UNSUPPORTED` | Ustawiono `rebase.updateRefs`, ustawiono `rebase.autoStash` przy niezatwierdzonych zmianach, lista zadań zawiera polecenia interaktywne albo zatrzymane przebazowanie używa silnika `apply`. | Zakończ przebazowanie w Git albo zmień ustawienie. |
 | `E_GIT_LOCKED` | Istnieje `index.lock` lub blokada odwołania. | Zaczekaj na inny proces Git albo usuń plik blokady. |
 | `E_MISSING_PARAM` | `action: start` bez `onto`. | Podaj `onto: "<revision>"`. |

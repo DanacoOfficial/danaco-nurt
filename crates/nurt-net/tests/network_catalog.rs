@@ -6,7 +6,7 @@
 // Responsibility:   `http.download` and the `network.*` commands against the catalog: the parameters of the catalog entries and the static check of each stage.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `http.download` and the `network.*` commands against the catalog: the
@@ -85,7 +85,9 @@ fn check(stage: &dyn StageImpl, args: &BoundArgs) -> Result<StaticInfo> {
 fn catalog_parameters_match_commands() {
     assert_eq!(
         parameter_names("http.download"),
-        ["url", "to", "resume", "hash", "headers", "timeout"]
+        [
+            "url", "to", "resume", "parents", "hash", "headers", "timeout"
+        ]
     );
     assert_eq!(
         parameter_names("network.ping"),

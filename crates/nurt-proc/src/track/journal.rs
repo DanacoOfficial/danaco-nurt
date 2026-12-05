@@ -6,7 +6,7 @@
 // Responsibility:   Recording of detected changes in the operation journal and their change records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recording of detected changes in the operation journal and their change
@@ -40,6 +40,9 @@ pub(super) struct Recorder<'a> {
     pub(super) declared: bool,
     /// Flag of a change record of a file without kept content.
     pub(super) not_kept: &'a dyn Fn(&Path) -> Option<&'static str>,
+    /// Whether a path is one whose lost content the report does not announce
+    /// (a cache, a build product, a path of a `.gitignore` file).
+    pub(super) disposable: &'a dyn Fn(&Path) -> bool,
 }
 
 impl Recorder<'_> {
@@ -49,11 +52,19 @@ impl Recorder<'_> {
             .flatten()
     }
 
+    /// The change to report to the journal. A change of a disposable path
+    /// whose previous content was not kept is left out: the journal would
+    /// mark it irreversible, and nobody wants that content back. Its change
+    /// record stays in the report.
     fn external(&self, path: &Path, kind: ExternalChangeKind) -> Option<ExternalChange> {
+        let declared = self.index(path);
+        if declared.is_none() && kind != ExternalChangeKind::Created && (self.disposable)(path) {
+            return None;
+        }
         Some(ExternalChange {
             path: AbsPath::new(path).ok()?,
             kind,
-            declared: self.index(path),
+            declared,
         })
     }
 
@@ -101,22 +112,29 @@ impl Recorder<'_> {
             .iter()
             .flat_map(|change| self.externals(change))
             .collect();
-        if externals.is_empty() {
+        if detected.is_empty() {
             return Ok(Vec::new());
         }
-        let applied = tx.observe_external(&externals)?;
-        let hashes: HashMap<PathBuf, String> = if applied.len() == externals.len() {
-            externals
-                .iter()
-                .zip(applied)
-                .filter_map(|(external, applied)| {
-                    let hash = applied.after.hash?.to_string();
-                    Some((external.path.as_path().to_path_buf(), hash))
-                })
-                .collect()
+        // The changes of disposable paths are not reported to the journal,
+        // but their change records stay in the report.
+        let applied = if externals.is_empty() {
+            Vec::new()
         } else {
-            HashMap::new()
+            tx.observe_external(&externals)?
         };
+        let hashes: HashMap<PathBuf, String> =
+            if !externals.is_empty() && applied.len() == externals.len() {
+                externals
+                    .iter()
+                    .zip(applied)
+                    .filter_map(|(external, applied)| {
+                        let hash = applied.after.hash?.to_string();
+                        Some((external.path.as_path().to_path_buf(), hash))
+                    })
+                    .collect()
+            } else {
+                HashMap::new()
+            };
         Ok(detected
             .iter()
             .filter(|change| !matches!(change.action, Action::Rename { implied: true, .. }))
@@ -171,7 +189,8 @@ impl Recorder<'_> {
             }
             None => {
                 record.store = Some(STORE_NONE.to_owned());
-                record.irreversible = Some(Irreversible::PreviousContentNotKept);
+                record.irreversible =
+                    (!(self.disposable)(source)).then_some(Irreversible::PreviousContentNotKept);
                 record.flags = (self.not_kept)(source).map(|flag| vec![flag.to_owned()]);
             }
         }

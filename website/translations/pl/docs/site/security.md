@@ -10,7 +10,7 @@ order: 12
 <!-- Responsibility:   Documents Security. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Bezpieczeństwo {#security}
 
@@ -26,8 +26,8 @@ Podejrzenia podatności zgłasza się e-mailem na adres `support@danaco-group.pl
 | Brak powłoki | Programy nie przechodzą przez powłokę; ścieżka jest jedną wartością i nie jest dzielona ani rozwijana |
 | Jeden skutek na program | Program z więcej niż jednym poleceniem zmieniającym lub uruchamiającym jest odrzucany z `E_ONE_EFFECT` |
 | Raport | Każde uruchomienie zgłasza swoje cele, nietypowe skutki i skutki nieodwracalne |
-| Dziennik | Zmiany plików są zapisywane i można je cofnąć w granicach limitów retencji |
-| Sekrety | Parametry oznaczone w katalogu jako `secret` są maskowane w dzienniku, raporcie i wypisywanych drzewach |
+| Kosz | Zmiany plików są zapisywane i można je cofnąć w granicach limitów retencji |
+| Sekrety | Parametry oznaczone w katalogu jako `secret` są maskowane w koszu, raporcie i wypisywanych drzewach |
 | Pliki projektu | Plik projektu nie może nadać sobie zaufania; klucze rozszerzające zaufanie są w `.nurt.toml` ignorowane |
 
 ## Podniesienie uprawnień {#privilege-elevation}
@@ -40,7 +40,7 @@ Wywołanie może zażądać uprawnień administratora parametrem wywołania `pri
 | `sudo`, `doas`, `run0` | `nurt elevated-exec` jest uruchamiany z uprawnieniami administratora i odczytuje jedno żądanie w formacie żądania protokołu ze standardowego wejścia; nie jest budowany żaden tekst powłoki i nie jest pytane o hasło (`-n`, `nopass`, `--no-ask-password`) |
 | `broker` | uprzywilejowana usługa `nurt-elevation`; do czasu wydania zgłaszana jako `not_installed` |
 
-Kolejność i zestaw backendów pochodzą z `privilege.backends`. Kontrola dostępu jest tą z systemu operacyjnego: konto, które może uruchamiać `nurt` przez `sudo`, `doas` lub `run0`, jest równoważne administratorowi, tak jak w przypadku tych programów. Podniesiony proces odmawia działania, jeśli jego tożsamość nie jest administratorem (lub kontem wskazanym przez `as_user`), zapisuje swój wpis dziennika w dzienniku konta, które o to poprosiło, z uprawnieniami tego konta (w Linuksie przez tożsamość systemu plików wątku, w macOS przez deskryptory, które są sprawdzane i przekazywane kontu przez `fchown` przed zapisem czegokolwiek; w Windows jest to to samo konto), i zwraca raport, który zawiera `elevated: true` oraz `backend`.
+Kolejność i zestaw backendów pochodzą z `privilege.backends`. Kontrola dostępu jest tą z systemu operacyjnego: konto, które może uruchamiać `nurt` przez `sudo`, `doas` lub `run0`, jest równoważne administratorowi, tak jak w przypadku tych programów. Podniesiony proces odmawia działania, jeśli jego tożsamość nie jest administratorem (lub kontem wskazanym przez `as_user`), zapisuje swój wpis kosza w koszu konta, które o to poprosiło, z uprawnieniami tego konta (w Linuksie przez tożsamość systemu plików wątku, w macOS przez deskryptory, które są sprawdzane i przekazywane kontu przez `fchown` przed zapisem czegokolwiek; w Windows jest to to samo konto), i zwraca raport, który zawiera `elevated: true` oraz `backend`.
 
 Właściwości istotne dla polityki uprawnień programu hosta zwraca `nurt check`; zobacz [Integracja](integration.md).
 
@@ -52,15 +52,15 @@ Język nie ma polecenia, które ładuje bibliotekę i wywołuje jej funkcję, an
 |---|---|
 | Sprawdzenie przed skutkiem | Katalog typuje każdy parametr, ale nic nie może sprawdzić sygnatury funkcji C względem jej biblioteki: błędny argument jest błędem pamięci silnika, a nie kodem błędu. |
 | Raport | Skutek wywołania obcego jest nieznany silnikowi, więc raport nie mógłby wskazać jego celów. |
-| Dziennik | Funkcja obca zapisuje do pamięci, plików i urządzeń, których dziennik nie widzi, więc nic nie dałoby się cofnąć. |
+| Kosz | Funkcja obca zapisuje do pamięci, plików i urządzeń, których kosz nie widzi, więc nic nie dałoby się cofnąć. |
 | Pliki projektu | Program albo plik projektu wybierałby kod uruchamiany w procesie silnika, a to uprawnienie, którego plik projektu nie może sam sobie nadać. |
-| Brak powłoki | Proces silnika, który trzyma dziennik i sesję, uruchamiałby kod, którego nie może ograniczyć. |
+| Brak powłoki | Proces silnika, który trzyma kosz i sesję, uruchamiałby kod, którego nie może ograniczyć. |
 
 Najbliższe formy zachowujące te właściwości, od najbezpieczniejszej:
 
 | Forma | Izolacja | Zgłaszane jako |
 |---|---|---|
-| Rozszerzenie WebAssembly | Piaskownica; pliki wyłącznie przez wywołania hosta, w granicach `permissions`; zapisy przez dziennik. | Polecenia rozszerzenia z planowanymi zmianami. |
+| Rozszerzenie WebAssembly | Piaskownica; pliki wyłącznie przez wywołania hosta, w granicach `permissions`; zapisy przez kosz. | Polecenia rozszerzenia z planowanymi zmianami. |
 | `run` z programem opakowującym bibliotekę | Osobny proces z limitami (`timeout`, `max_memory`) i wykrywaniem zmienianych plików. | Rekord `exec` i znalezione zmiany. |
 | Biblioteka rozszerzenia natywnego ze stałym punktem wejścia `nurt_ext_run` | Proces silnika; dozwolone tylko z `ext.native = true`. | Polecenia rozszerzenia; polecenia z `writes` są odrzucane. |
 | Rozszerzenie natywne z zadeklarowanym wiązaniem funkcji (`[stage.call]`) | Proces silnika; dozwolone tylko z `ext.native = true` i w kompilacji z funkcją `native`. | Polecenie będące skutkiem zewnętrznym, którego nie można cofnąć: raport wymienia je wśród skutków nieodwracalnych, a reguła stref i limity zatwierdzania go dotyczą. |

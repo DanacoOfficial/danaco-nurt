@@ -1,7 +1,7 @@
 ---
 command: session.mark
-group: journal
-summary: Nazywa bieżący punkt dziennika sesji, tak aby operacje po nim tworzyły zadanie, albo wymienia lub usuwa znaczniki.
+group: session
+summary: Nazywa bieżący punkt logu sesji, tak aby operacje po nim tworzyły zadanie, albo wymienia lub usuwa znaczniki.
 since: 0.1.5
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -18,13 +18,13 @@ session.mark [<name>] [name: value]...
 
 ## Opis {#description}
 
-`session.mark` nadaje nazwę bieżącemu punktowi dziennika sesji. Operacje o numerze
+`session.mark` nadaje nazwę bieżącemu punktowi logu sesji. Operacje o numerze
 większym niż najnowsza operacja w tej chwili tworzą zadanie, które otwiera
 znacznik. `session.changes since: "name"`, `session.summary since: "name"` i
 `undo since: "name"` działają wtedy na operacjach sesji po znaczniku, więc
 zadanie można wymienić, podsumować i cofnąć jako całość bez zapamiętywania numeru.
 
-Znacznik nie zajmuje numeru operacji, nie jest wpisem dziennika i nie liczy się
+Znacznik nie zajmuje numeru operacji, nie jest wpisem kosza i nie liczy się
 jako krok. Jest przechowywany w małym pliku w katalogu stanu konta, po jednym
 pliku na sesję, i przetrwa koniec procesu. Plik znaczników, który nie zmienił się
 przez `session.ttl` (domyślnie 24 godziny), jest usuwany, gdy ustawiany jest
@@ -63,7 +63,7 @@ błędem `E_INVALID_VALUE`.
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
@@ -96,8 +96,8 @@ session.mark "refactor-config" remove: true
 | `E_INVALID_VALUE` | wywołanie nie ma sesji, nazwa jest pusta, za długa, zawiera znaki sterujące lub jest liczbą albo sesja ma 64 znaczniki | ustaw opcję żądania `session` i podaj krótką nazwę, która nie jest liczbą |
 | `E_NOT_FOUND` | `remove` wskazuje znacznik, którego sesja nie ma | wymień znaczniki za pomocą `session.mark` |
 | `E_MISSING_PARAM` | `remove` ustawiono bez nazwy | podaj nazwę znacznika |
-| `E_IO` | pliku znaczników nie można odczytać ani zapisać | sprawdź katalog stanu za pomocą `journal.status` |
+| `E_IO` | pliku znaczników nie można odczytać ani zapisać | sprawdź katalog stanu za pomocą `log.status` |
 
 ## Powiązane {#related}
 
-`session.changes`, `session.summary`, `undo`, `history`, `journal.pin`.
+`session.changes`, `session.summary`, `undo`, `history`, `trash.pin`.

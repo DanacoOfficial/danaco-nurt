@@ -6,7 +6,7 @@
 // Responsibility:   Repeated attempts of `run` after a transient failure.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repeated attempts of `run` after a transient failure.
@@ -278,6 +278,7 @@ mod tests {
         failed.output.diagnostics = Some(ExecDiagnostics {
             tool: "cargo".to_owned(),
             errors: 2,
+            failed: None,
             warnings: 0,
             first: Vec::new(),
         });

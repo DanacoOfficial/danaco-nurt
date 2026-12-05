@@ -6,7 +6,7 @@
 // Responsibility:   Tests of catalog loading, validation, extensions and results on synthetic catalogs.
 // Dependencies:     common, nurt_contracts, tempfile
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of catalog loading, validation, extensions and results on synthetic
@@ -455,7 +455,7 @@ fn summary_result_lists_groups_with_counts() {
     let registry = Registry::load_embedded().unwrap();
     let result = registry.catalog_json(&CatalogQuery::Summary).unwrap();
     assert_eq!(result["format"], CATALOG_RESULT_FORMAT);
-    assert_eq!(result["total"], 228);
+    assert_eq!(result["total"], 229);
     assert_eq!(result["groups"][0]["name"], "core");
     assert_eq!(result["groups"][0]["commands"], 37);
     assert_eq!(result["groups"][0]["origin"], "core");

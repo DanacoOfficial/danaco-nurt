@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of the output of a program in the text of its result.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of the text of the result of `run`: the output of the
@@ -26,12 +26,21 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-const BIN: &str = env!("CARGO_BIN_EXE_nurt");
+/// Path of the binary under test. A nextest archive runs outside the build
+/// directory, so the path nextest sets at run time takes precedence over the
+/// compile-time path, which exists only in the build directory.
+fn bin() -> &'static str {
+    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        std::env::var("NEXTEST_BIN_EXE_nurt")
+            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt").to_owned())
+    })
+}
 
 /// Text of the result of a call of the program `nurt` with its own state
 /// directory.
 fn text(home: &Path, args: &[&str]) -> String {
-    let output = Command::new(BIN)
+    let output = Command::new(bin())
         .args(args)
         .env_clear()
         .env("HOME", home)
@@ -95,23 +104,16 @@ fn the_place_and_the_sizes_of_a_run_belong_to_the_detailed_text() {
 }
 
 #[test]
-fn a_long_output_is_cut_to_its_last_lines_and_says_where_the_rest_is() {
+fn a_long_output_that_fits_in_the_budget_is_written_whole() {
     let home = tempfile::tempdir().unwrap();
     let (_, program) = project(home.path(), 40);
     let shown = text(home.path(), &[&program]);
     let lines: Vec<&str> = shown.lines().collect();
     assert!(lines[0].starts_with("OK run \u{b7} exit_code 0"), "{shown}");
-    assert!(lines[0].ends_with("more: next"), "{shown}");
-    assert!(
-        lines[1].starts_with("  stdout last 5 of 40 lines ("),
-        "{shown}"
-    );
-    assert!(lines[1].contains("(full: "), "{shown}");
-    assert!(
-        !shown.contains("next page"),
-        "a finished run has no page after its end: {shown}"
-    );
-    assert_eq!(lines[2], "    item 36", "{shown}");
-    assert_eq!(lines[6], "    item 40", "{shown}");
-    assert!(shown.contains("digest exit 0 in "), "{shown}");
+    assert!(!lines[0].ends_with("more: next"), "{shown}");
+    assert_eq!(lines[1], "  item 1", "{shown}");
+    assert_eq!(lines[40], "  item 40", "{shown}");
+    for left_out in ["last 5 of", "digest", "next page", "(full: "] {
+        assert!(!shown.contains(left_out), "{left_out}: {shown}");
+    }
 }

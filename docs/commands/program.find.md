@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents program.find. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # program.find
@@ -31,7 +31,7 @@ A name that resolves gives `found: true`, the first matching file in `path` and,
 
 A name that contains a path separator, such as `./tool` or `bin/tool`, is not searched in `PATH`; the file is checked as it is, a relative name relative to the base directory of the request.
 
-`program.find` reads only the directories of `PATH`; it does not build the program index unless `versions` is `true`. With `versions` the version comes from the program index: from the package database, the application entry or a catalog, and `version_source` names which of `package`, `app` or `catalog` gave it. No program is started; a located program without a version in these sources has none.
+`program.find` reads only the directories of `PATH`; it does not build the program index unless `versions` is `true`. With `versions` the version comes from the program index: from the package database, the application entry or a catalog, and `version_source` names which of `package`, `app` or `catalog` gave it. A located program that these sources give no version for is asked once: it is started without a shell, with `--version` (then `-V`), empty input, an empty working directory, `LC_ALL=C`, a limit of 2 seconds and 4 KiB of output, and the first version number of the first 5 lines of its output is the `version`, with `version_source: probe`. The programs that `program.describe` refuses to start (`shutdown`, `reboot`, `dd`, `mkfs*`, the names of `run.irreversible_patterns`, and files outside the search path) are not started, and a program that prints no version has none. Without `versions` no program is started.
 
 ## Parameters
 

@@ -6,7 +6,7 @@
 // Responsibility:   SSH signatures (`SSHSIG`, namespace `git`, digest SHA-512).
 // Dependencies:     nurt_contracts, ssh_key
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! SSH signatures (`SSHSIG`, namespace `git`, digest SHA-512).
@@ -217,6 +217,13 @@ fn finish(
         key: public.fingerprint(HashAlg::Sha256).to_string(),
         source,
     })
+}
+
+/// The SSH fingerprint `SHA256:…` of the key that made the armored signature.
+pub(crate) fn fingerprint_of(armored: &[u8]) -> Option<String> {
+    let sshsig = SshSig::from_pem(armored).ok()?;
+    let public = PublicKey::from(sshsig.public_key().clone());
+    Some(public.fingerprint(HashAlg::Sha256).to_string())
 }
 
 pub(crate) fn verify(

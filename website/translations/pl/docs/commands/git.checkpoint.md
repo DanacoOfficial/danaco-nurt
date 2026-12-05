@@ -64,7 +64,7 @@ stosowane.
 |---|---|---|---|
 | `repo` | `path` | wymagany | Repozytorium lub ścieżka wewnątrz niego. |
 | `action` | `enum(create\|list\|compare\|restore\|delete)` | wymagany | Operacja na punktach kontrolnych. |
-| `label` | `text` | brak | Etykieta nowego punktu kontrolnego. |
+| `label` | `text` | brak | Etykieta nowego punktu kontrolnego; z `compare`, `restore` i `delete` etykieta punktu kontrolnego, którego użyć zamiast `checkpoint_id`. Etykieta, której nie ma żaden punkt, kończy się błędem `E_NOT_FOUND`, etykieta kilku punktów błędem `E_ARG` (`ambiguous_label`) z ich wymienieniem; `label` razem z `checkpoint_id` kończy się błędem `E_INVALID_VALUE`. |
 | `checkpoint_id` | `text \| list<text>` | brak | Punkt kontrolny do porównania lub przywrócenia albo punkty kontrolne do usunięcia. |
 | `against` | `text` | drzewo robocze | Z compare: wersja lub punkt kontrolny, z którym porównujemy. |
 | `stat` | `bool` | `false` | Z compare: tylko zmienione pliki z liczbą dodanych i usuniętych wierszy. |

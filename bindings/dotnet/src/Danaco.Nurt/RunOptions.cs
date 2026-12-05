@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/src/Danaco.Nurt/RunOptions.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;
@@ -59,7 +59,7 @@ public sealed class RunOptions
     /// <summary>Time limit of the whole program (<c>timeout</c>); sent in whole milliseconds.</summary>
     public TimeSpan? Timeout { get; init; }
 
-    /// <summary>Session identifier recorded in the journal (<c>session</c>); overrides <see cref="NurtClientOptions.Session"/>.</summary>
+    /// <summary>Session identifier recorded in the log (<c>session</c>); overrides <see cref="NurtClientOptions.Session"/>.</summary>
     public string? Session { get; init; }
 
     /// <summary>Language of messages and help, <c>en</c> or <c>pl</c> (<c>language</c>); overrides <see cref="NurtClientOptions.Language"/>.</summary>

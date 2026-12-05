@@ -6,7 +6,7 @@
 // Responsibility:   The engine: one configured instance serving requests.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_exec, nurt_fs, nurt_help, nurt_lspclient, nurt_plan, nurt_proc, nurt_report, nurt_sys, nurt_testkit, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The engine: one configured instance serving requests.
@@ -32,7 +32,7 @@
 
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -556,6 +556,9 @@ pub(crate) struct Inner {
     pub(crate) default_session: Option<SessionId>,
     pub(crate) continuations: Arc<ContinuationStore>,
     pub(crate) console: Mutex<Option<String>>,
+    /// Sessions whose report already carried the note `deprecated_shell`; the
+    /// note is given once for each session.
+    pub(crate) shell_noticed: Mutex<BTreeSet<Option<String>>>,
     pub(crate) requests: AtomicU64,
     pub(crate) results: AtomicU64,
     pub(crate) elevation: Setup,
@@ -829,6 +832,7 @@ impl Engine {
             default_session,
             continuations,
             console: Mutex::new(None),
+            shell_noticed: Mutex::new(BTreeSet::new()),
             requests: AtomicU64::new(0),
             results: AtomicU64::new(0),
             inverses,
@@ -1180,7 +1184,7 @@ impl Engine {
         })
     }
 
-    /// Operations recorded in the journal.
+    /// Operations recorded in the log.
     ///
     /// # Errors
     ///
@@ -1574,11 +1578,23 @@ impl Engine {
             timing
         });
         let (mut report, stages) = report_of(reports, kind, compiled, outcome, timing, text)?;
-        report
-            .notable
-            .extend(crate::shell_notice::notices(&compiled.bound));
+        let shell_notes = crate::shell_notice::notices(&compiled.bound);
+        if !shell_notes.is_empty() && self.first_shell_notice(prepared) {
+            report.notable.extend(shell_notes);
+        }
         report.sort_notable();
         Ok((report, stages))
+    }
+
+    /// Whether this is the first note `deprecated_shell` of the session of the
+    /// request; the note is given once for each session, so that a script
+    /// that uses a shell many times does not repeat it in every report.
+    fn first_shell_notice(&self, prepared: &Prepared) -> bool {
+        self.inner
+            .shell_noticed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(self.continuation_session(prepared))
     }
 
     /// Binds the values given for the parameters of the script to its
@@ -1838,10 +1854,12 @@ impl Engine {
             let rows = report.records.as_ref().map_or(0, |page| page.rows.len());
             let mut options = prepared.options.clone();
             options.limit = Some(limit.max(u32::try_from(rows).unwrap_or(u32::MAX)));
+            options.budget_chars = None;
             respond_with(&report, &options)
         } else {
             let mut options = prepared.options.clone();
             options.limit = Some(limit);
+            options.budget_chars = None;
             respond_with(&report, &options)
         };
         let mut pipelines = pipelines.to_vec();
@@ -1891,14 +1909,7 @@ impl Engine {
             _ if self.cuts_lines(&response, prepared) => {
                 self.shorten_lines(response, prepared, program)
             }
-            _ if gives_whole_text(
-                &response.report,
-                prepared.asked_max_chars || prepared.asked_save_to,
-                program,
-            ) =>
-            {
-                response
-            }
+            _ if gives_whole_text(prepared.asked_max_chars || prepared.asked_save_to) => response,
             _ => self.shorten(response, prepared, program),
         }
     }
@@ -1931,7 +1942,7 @@ impl Engine {
         let keep = usize::try_from(prepared.options.limit())
             .unwrap_or(usize::MAX)
             .saturating_add(1);
-        let part = match u64::from(prepared.config.config().output.first_chars) {
+        let part = match text_budget(prepared) {
             0 => u64::MAX,
             chars => chars,
         };
@@ -1956,12 +1967,12 @@ impl Engine {
         prepared: &Prepared,
         program: Option<&ProgramRef>,
     ) -> Response {
-        let first = u64::from(prepared.config.config().output.first_chars);
+        let first = text_budget(prepared);
         let Some(rendered) = response.rendered.as_ref() else {
             return response;
         };
         let total = u64::try_from(rendered.text.chars().count()).unwrap_or(u64::MAX);
-        if first == 0 || total <= whole_limit(first) {
+        if first == 0 || total <= first {
             return response;
         }
         self.cut_text(response, prepared, program, first, |text| {
@@ -2259,6 +2270,14 @@ impl Engine {
         extensions.insert::<dyn Frontend>(Arc::clone(&self.inner.frontend));
         if let Some(registry) = &self.inner.registry_access {
             extensions.insert::<dyn RegistryAccess>(Arc::clone(registry));
+        }
+        if let Some(state) = &self.inner.state
+            && let Some(link) = crate::service_link::link_for(
+                state.root(),
+                Duration::from_millis(u64::from(config.space.heartbeat_max_age_ms)),
+            )
+        {
+            extensions.insert::<dyn nurt_sched::module::ServiceLink>(link);
         }
         if let Some(mark) = &prepared.elevation {
             extensions.insert::<nurt_contracts::stage::ElevatedRun>(Arc::new(
@@ -2948,11 +2967,21 @@ fn add_shared_operation<'c>(
 /// A command that selects targets lists them as changes, or states their
 /// number in its `effect` record. A command whose `effect` record states no
 /// number (`git.fetch`), or states a number above zero without changes
-/// (`suspend`, `stop`, `journal.purge`), acts on something that is not a list
+/// (`suspend`, `stop`, `trash.purge`), acts on something that is not a list
 /// of paths or records it could have missed, and the report does not say that
 /// nothing matched. An operation without an `effect` record keeps the rule of
-/// the report: no changes, no targets.
+/// the report: no changes, no targets. An operation whose result opens with an
+/// `analysis` header (`analyze.check`) only reads the project: it changes
+/// nothing, so it has no targets to miss.
 fn lists_targets(operation: &OperationOutcome) -> bool {
+    if operation
+        .result
+        .header
+        .as_ref()
+        .is_some_and(|header| header.kind == RecordKind::Analysis)
+    {
+        return false;
+    }
     let Some(effect) = &operation.effect else {
         return true;
     };
@@ -2960,6 +2989,24 @@ fn lists_targets(operation: &OperationOutcome) -> bool {
         !effect.changes.is_empty(),
         effect.preview.iter().chain(&operation.result.records),
     )
+}
+
+/// The number of targets that the `effect` records of an operation state
+/// when the operation lists no changes: the entries that `trash.pin` pinned,
+/// the processes that `suspend` stopped. The report counts them as targets.
+fn stated_targets(operation: &OperationOutcome) -> u64 {
+    let preview = operation
+        .effect
+        .iter()
+        .flat_map(|effect| effect.preview.iter());
+    preview
+        .chain(&operation.result.records)
+        .filter(|record| record.kind == RecordKind::Effect)
+        .filter_map(|record| match record.get("targets") {
+            Some(Value::Int(number)) => u64::try_from(*number).ok(),
+            _ => None,
+        })
+        .fold(0, u64::saturating_add)
 }
 
 /// [`lists_targets`] for an effect with or without changes and the records
@@ -2971,7 +3018,7 @@ fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Recor
     let mut stated = false;
     let mut count: Option<u64> = None;
     for record in records {
-        // `journal.limits` without limits reports the state of the journal: it
+        // `trash.limits` without limits reports the state of the journal: it
         // selects nothing, so an empty selection is not its outcome.
         if record.kind == RecordKind::JournalState {
             return false;
@@ -3043,7 +3090,9 @@ fn add_operation<'c>(
     status: ReportStatus,
 ) -> ReportBuilder<'c> {
     if !lists_targets(&operation) {
-        builder = builder.lists_targets(false);
+        builder = builder
+            .lists_targets(false)
+            .stated_targets(stated_targets(&operation));
     }
     let OperationOutcome {
         index,
@@ -3089,7 +3138,10 @@ fn add_operation<'c>(
                     // that the first line states.
                     RecordKind::Effect => match record.get("git") {
                         Some(Value::Record(git)) => builder.git(git.clone()),
-                        _ => builder,
+                        _ => match preview_conflicts(record) {
+                            Some(entry) => builder.notes(vec![entry]),
+                            None => builder,
+                        },
                     },
                     _ => builder,
                 };
@@ -3100,6 +3152,44 @@ fn add_operation<'c>(
         builder = builder.records(page);
     }
     builder
+}
+
+/// The notice of the conflicts that the preview of an `undo` or `redo` found:
+/// entries that a later operation or an edit outside Nurt changed since, which
+/// the undo itself refuses with `E_LOG_CONFLICT`. The preview shows them
+/// as the undo would, with their paths, so that it does not promise a success
+/// that the call cannot keep.
+fn preview_conflicts(record: &Record) -> Option<NotableEntry> {
+    let Some(Value::Map(after)) = record.get("after") else {
+        return None;
+    };
+    let Some(Value::List(conflicts)) = after.get("conflicts") else {
+        return None;
+    };
+    if conflicts.is_empty() {
+        return None;
+    }
+    let paths: Vec<String> = conflicts
+        .iter()
+        .filter_map(|conflict| match conflict {
+            Value::Map(fields) => match fields.get("path") {
+                Some(Value::Path(path) | Value::Text(path)) => Some(path.clone()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .take(5)
+        .collect();
+    let mut entry = NotableEntry::new(Notable::Conflicts);
+    entry.count = u64::try_from(conflicts.len()).ok();
+    entry.detail = Some(format!(
+        "the undo would be refused with E_LOG_CONFLICT: {} item(s) differ from the journal{}{}; \
+         `on_conflict: include_later`, `force` or `restore` decide what to do",
+        conflicts.len(),
+        if paths.is_empty() { "" } else { ": " },
+        paths.join(", ")
+    ));
+    Some(entry)
 }
 
 /// Report of a program that failed before execution, assembled by the report
@@ -3128,66 +3218,21 @@ fn failure(
         .unwrap_or_else(|_| failed_report(&program.kind, error))
 }
 
-/// Parameters of `read` that select a part of a file; a call that names one
-/// asks for exactly that part.
-const READ_SELECTORS: [&str; 6] = ["lines", "last", "around", "symbol", "section", "cell"];
-
-/// Whether the program text names a selector of `read` as a parameter.
-fn names_read_selector(text: &str) -> bool {
-    READ_SELECTORS.iter().any(|name| {
-        text.match_indices(name).any(|(start, _)| {
-            let before = text[..start].chars().next_back();
-            let after = text[start + name.len()..].trim_start();
-            before.is_none_or(|c| !c.is_alphanumeric() && c != '_' && c != '-')
-                && after.starts_with(':')
-        })
-    })
+/// Characters of the text of a response: the `budget_chars` that the call
+/// gave, else `output.budget_chars` of the configuration; `0` is no limit.
+fn text_budget(prepared: &Prepared) -> u64 {
+    prepared
+        .options
+        .budget_chars
+        .unwrap_or_else(|| u64::from(prepared.config.config().output.budget()))
 }
 
-/// Source commands whose text grows without bound with the data they read:
-/// file content, directory trees, match lists, logs and large text diffs.
-/// Only the text of these is given in parts. The text of every other command
-/// is finite and is given whole, so a listing such as `disks`, `processes`,
-/// `jobs`, `ports`, `info` or `help` is never cut to `output.first_chars`.
-const BULK_READ_KINDS: [&str; 12] = [
-    "read",
-    "lines",
-    "find",
-    "list",
-    "search",
-    "logs",
-    "diff",
-    "http.request",
-    "code.references",
-    "code.symbols",
-    "code.outline",
-    "code.call_hierarchy",
-];
-
-/// Whether the text of a response is given whole, whatever
-/// `output.first_chars` says. Only the text of a reading program that no one
-/// asked for in particular is bulk data and is given in parts: the text of
-/// an effect report, of a `run`, `job`, `test`, `analysis` or `git` result
-/// and of an error is what a caller needs whole, and so is a part of a file
-/// that the call selected (`lines`, `last`, `around`, `symbol`, `section`,
-/// `cell`) or a length that the call gave with `max_chars`.
-fn gives_whole_text(report: &Report, asked_max_chars: bool, program: Option<&ProgramRef>) -> bool {
-    let diagnostic = [
-        &report.exec,
-        &report.job,
-        &report.test,
-        &report.analysis,
-        &report.git,
-    ]
-    .iter()
-    .any(|record| record.is_some());
-    let effect = report.op.is_some() || !report.changes.is_empty();
-    let selected = report.kind == "read"
-        && program
-            .and_then(|program| program.text.as_deref())
-            .is_some_and(names_read_selector);
-    let bulk = BULK_READ_KINDS.contains(&report.kind.as_str());
-    asked_max_chars || diagnostic || effect || report.error.is_some() || selected || !bulk
+/// Whether the text of a response is given whole, whatever the budget says.
+/// The budget cuts the text of every response, a `run`, a change and an error
+/// included; only a length that the call gave with `max_chars` is the call's
+/// own decision and leaves the text whole.
+fn gives_whole_text(asked_max_chars: bool) -> bool {
+    asked_max_chars
 }
 
 /// Page size of the first response. A call that gave `limit` gets exactly
@@ -3227,9 +3272,9 @@ fn default_part(request: &ContinuationRequest, prepared: &Prepared) -> u64 {
     let lines = if prepared.asked_limit {
         u64::from(prepared.options.limit())
     } else {
-        let configured = u64::from(prepared.config.config().output.first_chars);
+        let configured = text_budget(prepared);
         let chars = if configured == 0 {
-            u64::from(nurt_contracts::config::OutputConfig::default().first_chars)
+            u64::from(nurt_contracts::config::OutputConfig::default().budget_chars)
         } else {
             configured
         };
@@ -3258,7 +3303,7 @@ fn part_summary(continuation: &Continuation, lines: Option<(usize, usize)>) -> S
         ),
         None => format!("{} of {total} chars", continuation.shown),
     };
-    format!("[{counted}; next part: {call}, the rest: {call} all]")
+    format!("[{counted}; {more}, the rest: {call} all]")
 }
 
 /// Response with the result rendered for the options of the request; the
@@ -3879,7 +3924,7 @@ mod tests {
         };
         // A command with changes lists them.
         assert!(targets_listed(true, [effect(None)].iter()));
-        // `suspend`, `stop`, `journal.purge`: targets stated, no changes.
+        // `suspend`, `stop`, `trash.purge`: targets stated, no changes.
         assert!(!targets_listed(false, [effect(Some(1))].iter()));
         assert!(!targets_listed(
             false,
@@ -3931,71 +3976,9 @@ mod tests {
     }
 
     #[test]
-    fn a_selector_of_read_is_a_parameter_and_not_a_part_of_a_word() {
-        for text in [
-            "read \"/a/f\" lines: [10..20]",
-            "read \"/a/f\" last: 20",
-            "read \"/a/f\" around: /todo/ context: 2",
-            "read \"/a/f\" symbol: \"Server.start\"",
-            "read \"/a/f\" section : \"Intro\"",
-        ] {
-            assert!(names_read_selector(text), "{text}");
-        }
-        for text in [
-            "read \"/a/f\"",
-            "read \"/a/lines.txt\"",
-            "read \"/a/f\" view: outline",
-            "read \"/a/f\" first_lines: 3",
-        ] {
-            assert!(!names_read_selector(text), "{text}");
-        }
-    }
-
-    #[test]
-    fn only_a_reading_program_that_selected_nothing_is_given_in_parts() {
-        let with = |text: &str| Some(ProgramRef::of(&text, Some(text.to_owned())));
-        let read = Report::new(ReportStatus::Ok, "read");
-        let whole = |report: &Report, asked: bool, text: &str| {
-            gives_whole_text(report, asked, with(text).as_ref())
-        };
-        assert!(!whole(&read, false, "read \"/a/f\""));
-        assert!(whole(&read, false, "read \"/a/f\" lines: [1..40]"));
-        let find = Report::new(ReportStatus::Ok, "find");
-        assert!(!whole(&find, false, "find \"/a\" lines: 3"));
-        assert!(whole(&find, true, "find \"/a\""));
-        assert!(gives_whole_text(&find, true, None));
-        let mut effect = Report::new(ReportStatus::Ok, "replace");
-        effect.op = Some(7);
-        assert!(whole(&effect, false, "replace /a/ \"b\""));
-        let mut run = Report::new(ReportStatus::Ok, "run");
-        run.exec = Some(Record::new(RecordKind::Exec));
-        assert!(whole(&run, false, "run [\"make\"]"));
-    }
-
-    #[test]
-    fn a_finite_listing_is_given_whole_and_a_bulk_reader_in_parts() {
-        for kind in [
-            "disks",
-            "processes",
-            "jobs",
-            "ports",
-            "info",
-            "help",
-            "history",
-        ] {
-            let report = Report::new(ReportStatus::Ok, kind);
-            assert!(
-                gives_whole_text(&report, false, None),
-                "{kind} is a finite listing and is given whole"
-            );
-        }
-        for kind in ["read", "lines", "find", "list", "search", "logs", "diff"] {
-            let report = Report::new(ReportStatus::Ok, kind);
-            assert!(
-                !gives_whole_text(&report, false, None),
-                "{kind} reads bulk data and is given in parts"
-            );
-        }
+    fn only_a_length_that_the_call_gave_leaves_the_text_whole() {
+        assert!(gives_whole_text(true));
+        assert!(!gives_whole_text(false));
     }
 
     /// Response of a `read` of a whole file whose text has a header line and
@@ -4022,15 +4005,15 @@ mod tests {
     }
 
     #[test]
-    fn a_read_of_a_normal_file_is_given_whole_by_default() {
+    fn a_text_up_to_the_budget_is_given_whole_and_a_longer_one_in_parts() {
         let temp = tempfile::tempdir().unwrap();
         let engine = engine(&temp.path().join("state"));
         assert_eq!(
-            nurt_contracts::config::OutputConfig::default().first_chars,
-            100_000
+            nurt_contracts::config::OutputConfig::default().budget(),
+            4000
         );
         let request = Request::program("read \"/a/f\"");
-        // 52 lines of 60 characters: 3 kB, six times the old first part.
+        // 52 lines of 60 characters: 3.1 kB, within the budget of 4000.
         let response = read_response(&request.options, 52, 60);
         let whole = text_of(&response).to_owned();
         let given = fitted(&engine, response, &request);
@@ -4040,8 +4023,48 @@ mod tests {
         let response = read_response(&request.options, 1500, 100);
         let given = fitted(&engine, response, &request);
         let continuation = given.report.continuation.as_ref().expect("a continuation");
-        assert!(continuation.shown <= 100_000, "{}", continuation.shown);
-        assert!(text_of(&given).contains("next part: next"));
+        assert!(continuation.shown <= 4000, "{}", continuation.shown);
+        assert!(text_of(&given).contains("; more: next, the rest: next all]"));
+    }
+
+    #[test]
+    fn the_conflicts_of_an_undo_preview_become_a_notice_and_none_leaves_it_out() {
+        let conflict = |path: &str| {
+            let mut fields = nurt_contracts::value::Fields::new();
+            fields.insert("path".to_owned(), Value::Path(path.to_owned()));
+            Value::Map(fields)
+        };
+        let record = |conflicts: Vec<Value>| {
+            let mut after = nurt_contracts::value::Fields::new();
+            after.insert("conflicts".to_owned(), Value::List(conflicts));
+            Record::new(RecordKind::Effect).with("after", Value::Map(after))
+        };
+        let entry = preview_conflicts(&record(vec![conflict("/a/x.py"), conflict("/a/y.py")]))
+            .expect("a notice");
+        assert_eq!(entry.code, Notable::Conflicts);
+        assert_eq!(entry.count, Some(2));
+        let detail = entry.detail.unwrap();
+        assert!(detail.contains("/a/x.py, /a/y.py"), "{detail}");
+        assert!(detail.contains("E_LOG_CONFLICT"), "{detail}");
+        assert!(preview_conflicts(&record(Vec::new())).is_none());
+        assert!(preview_conflicts(&Record::new(RecordKind::Effect)).is_none());
+    }
+
+    #[test]
+    fn a_call_overrides_the_budget_of_the_configuration() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine = engine(&temp.path().join("state"));
+        let mut request = Request::program("read \"/a/f\"");
+        request.options.budget_chars = Some(10_000);
+        let response = read_response(&request.options, 100, 60);
+        let whole = text_of(&response).to_owned();
+        let given = fitted(&engine, response, &request);
+        assert_eq!(text_of(&given), whole);
+        request.options.budget_chars = Some(1000);
+        let response = read_response(&request.options, 100, 60);
+        let given = fitted(&engine, response, &request);
+        let continuation = given.report.continuation.as_ref().expect("a continuation");
+        assert!(continuation.shown <= 1000, "{}", continuation.shown);
     }
 
     #[test]

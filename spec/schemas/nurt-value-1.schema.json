@@ -684,7 +684,7 @@
         {
           "type": "string",
           "const": "operation",
-          "description": "Entry of the operation journal (`history`)."
+          "description": "Entry of the operation log (`history`)."
         },
         {
           "type": "string",
@@ -694,7 +694,7 @@
         {
           "type": "string",
           "const": "volume",
-          "description": "Volume as seen by the journal (`journal.space`)."
+          "description": "Volume as seen by the trash (`trash.space`)."
         },
         {
           "type": "string",
@@ -733,8 +733,8 @@
         },
         {
           "type": "string",
-          "const": "journal_state",
-          "description": "State and limits of the operation journal (`journal.status`,\n`journal.limits`)."
+          "const": "log_state",
+          "description": "State and limits of the operation log (`log.status`,\n`trash.limits`)."
         },
         {
           "type": "string",
@@ -1580,7 +1580,7 @@
           "properties": {
             "kind": {
               "type": "string",
-              "const": "journal_state"
+              "const": "log_state"
             },
             "record": {
               "$ref": "#/$defs/JournalState"
@@ -1591,7 +1591,7 @@
             "record"
           ],
           "additionalProperties": false,
-          "description": "Record of kind `journal_state`."
+          "description": "Record of kind `log_state`."
         },
         {
           "type": "object",
@@ -2177,8 +2177,15 @@
           "description": "Native bytes of the parent directory; present only when it is not\nvalid Unicode."
         },
         "type": {
-          "$ref": "#/$defs/EntryType",
-          "description": "Type of the entry."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntryType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Type of the entry; absent for an entry that does not exist."
         },
         "exists": {
           "type": [
@@ -2188,12 +2195,26 @@
           "description": "Whether the entry exists; set in the result of `info`."
         },
         "size": {
-          "$ref": "#/$defs/Size",
-          "description": "Size in bytes; for directories as reported by the system."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Size in bytes; for directories as reported by the system; absent\nfor an entry that does not exist."
         },
         "modified": {
-          "$ref": "#/$defs/Instant",
-          "description": "Time of the last modification."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Instant"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Time of the last modification; absent for an entry that does not\nexist."
         },
         "created": {
           "anyOf": [
@@ -2562,12 +2583,9 @@
       },
       "required": [
         "path",
-        "name",
-        "type",
-        "size",
-        "modified"
+        "name"
       ],
-      "description": "File system entry: file, directory, link or another object.\n\nFor an entry that does not exist (`exists: false` in the result of\n`info`), `size` is zero and `modified` is the Unix epoch."
+      "description": "File system entry: file, directory, link or another object.\n\nFor an entry that does not exist (`exists: false` in the result of\n`info`), only the path and name fields and `exists` are present: a\nmissing entry has no type, size or time, and its name is no evidence\nof a stem or an extension."
     },
     "Path": {
       "type": "string",
@@ -4446,7 +4464,7 @@
           ],
           "format": "uint64",
           "minimum": 0,
-          "description": "Journal operations of the session that changed the file; present\nonly in the result of `session.changes`."
+          "description": "Logged operations of the session that changed the file; present\nonly in the result of `session.changes`."
         },
         "flags": {
           "type": [
@@ -4682,23 +4700,23 @@
         },
         {
           "type": "string",
-          "const": "journal_inactive",
-          "description": "The journal is disabled or its space service is not running."
+          "const": "trash_inactive",
+          "description": "The trash is disabled or its space service is not running."
         },
         {
           "type": "string",
           "const": "network_volume",
-          "description": "The target lies on a network volume without a journal."
+          "description": "The target lies on a network volume without a trash."
         },
         {
           "type": "string",
           "const": "removable_volume",
-          "description": "The target lies on a removable volume without a journal."
+          "description": "The target lies on a removable volume without a trash."
         },
         {
           "type": "string",
           "const": "purged",
-          "description": "Journal entries were purged."
+          "description": "Trash entries were purged."
         },
         {
           "type": "string",
@@ -4707,8 +4725,8 @@
         },
         {
           "type": "string",
-          "const": "too_large_for_journal",
-          "description": "The operation is larger than the limit for a single journal entry."
+          "const": "too_large_for_trash",
+          "description": "The operation is larger than the limit for a single trash entry."
         },
         {
           "type": "string",
@@ -4727,13 +4745,13 @@
         },
         {
           "type": "string",
-          "const": "journal_entries_expired",
-          "description": "Journal entries of earlier operations expired because of this\noperation, for example when the journal limits were lowered."
+          "const": "trash_entries_expired",
+          "description": "Trash entries of earlier operations expired because of this\noperation, for example when the retention limits were lowered."
         },
         {
           "type": "string",
-          "const": "journal_error",
-          "description": "The journal failed while recording the operation; the change was made\nwithout preserved previous content."
+          "const": "trash_error",
+          "description": "The trash failed while recording the operation; the change was made\nwithout preserved previous content."
         }
       ],
       "description": "Reason why an effect is irreversible, reported in\n[`Report::irreversible`].\n\n# Examples\n\n```\nuse nurt_contracts::report::Irreversible;\n\nassert_eq!(Irreversible::RemoteRefUpdated.as_str(), \"remote_ref_updated\");\nassert_eq!(\n    \"previous_content_not_kept\".parse::<Irreversible>(),\n    Ok(Irreversible::PreviousContentNotKept)\n);\n```"
@@ -4855,7 +4873,7 @@
           ],
           "format": "uint64",
           "minimum": 0,
-          "description": "Number of changes left out of the list because the journal holds\nthem as operations of other sessions made while the program ran."
+          "description": "Number of changes left out of the list because the log holds\nthem as operations of other sessions made while the program ran."
         },
         "launcher": {
           "anyOf": [
@@ -5562,6 +5580,15 @@
           "minimum": 0,
           "description": "Number of errors in the output."
         },
+        "failed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Of the errors, the number of tests that failed; only for `pytest`.\nThe rest are errors outside a test, such as an error of collection."
+        },
         "warnings": {
           "type": "integer",
           "format": "uint64",
@@ -5972,7 +5999,7 @@
           ],
           "format": "uint64",
           "minimum": 0,
-          "description": "Number of the journal operation of the job."
+          "description": "Number of the log operation of the job."
         },
         "changes": {
           "type": [
@@ -8593,7 +8620,7 @@
         "manifest_sha256",
         "pinned"
       ],
-      "description": "Entry of the operation journal.\n\nThe record shows no expiry time and nothing from which one could be\nderived."
+      "description": "Entry of the operation log.\n\nThe record shows no expiry time and nothing from which one could be\nderived."
     },
     "OperationState": {
       "oneOf": [
@@ -8618,7 +8645,7 @@
           "description": "Has been undone."
         }
       ],
-      "description": "State of an operation of the journal as shown by `history`."
+      "description": "State of an operation of the log as shown by `history`."
     },
     "IrreversibleEntry": {
       "type": "object",
@@ -8712,7 +8739,7 @@
         },
         "action": {
           "type": "string",
-          "description": "Action on the target, the name of the journal target action, for\nexample `create`, `modify` or `rename`."
+          "description": "Action on the target, the name of the log target action, for\nexample `create`, `modify` or `rename`."
         },
         "mode": {
           "type": "string",
@@ -8748,7 +8775,7 @@
         "undone",
         "released"
       ],
-      "description": "Item of a journal entry: one target of the operation."
+      "description": "Item of a log entry: one target of the operation."
     },
     "HttpResponse": {
       "type": "object",
@@ -8916,13 +8943,13 @@
           "$ref": "#/$defs/Size",
           "description": "Free size."
         },
-        "free_without_journal": {
+        "free_without_trash": {
           "$ref": "#/$defs/Size",
-          "description": "Free size if the journal held nothing."
+          "description": "Free size if the log held nothing."
         },
         "reclaimable": {
           "$ref": "#/$defs/Size",
-          "description": "Size the journal can release."
+          "description": "Size the log can release."
         },
         "reserve": {
           "$ref": "#/$defs/Size",
@@ -8932,20 +8959,31 @@
           "$ref": "#/$defs/Size",
           "description": "Soft threshold of free space."
         },
-        "journal_bytes": {
+        "trash_bytes": {
           "$ref": "#/$defs/Size",
-          "description": "Bytes held by the journal."
+          "description": "Bytes held by the trash, the entries that are being released\nincluded."
         },
-        "journal": {
+        "bytes_expiring": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The part of `trash_bytes` that belongs to the entries that are\nbeing released."
+        },
+        "trash": {
           "type": "boolean",
-          "description": "The journal is active on the volume."
+          "description": "The log is active on the volume."
         },
-        "journal_reason": {
+        "trash_reason": {
           "type": [
             "string",
             "null"
           ],
-          "description": "Why the journal is not active."
+          "description": "Why the log is not active."
         }
       },
       "required": [
@@ -8953,14 +8991,14 @@
         "filesystem",
         "total",
         "free",
-        "free_without_journal",
+        "free_without_trash",
         "reclaimable",
         "reserve",
         "soft",
-        "journal_bytes",
-        "journal"
+        "trash_bytes",
+        "trash"
       ],
-      "description": "Volume as seen by the journal."
+      "description": "Volume as seen by the trash."
     },
     "ProgramCard": {
       "type": "object",
@@ -9745,7 +9783,7 @@
           ],
           "format": "uint64",
           "minimum": 0,
-          "description": "Journal operation of the run."
+          "description": "Log operation of the run."
         },
         "coverage": {
           "anyOf": [
@@ -10437,7 +10475,7 @@
           ],
           "format": "uint64",
           "minimum": 0,
-          "description": "Number of the journal operation."
+          "description": "Number of the log operation."
         },
         "targets": {
           "type": [
@@ -10707,7 +10745,7 @@
           ],
           "format": "uint64",
           "minimum": 0,
-          "description": "Journal operation of the analysis."
+          "description": "Log operation of the analysis."
         },
         "status": {
           "anyOf": [
@@ -10790,6 +10828,31 @@
             }
           ],
           "description": "Time taken."
+        },
+        "files": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of files the check examined."
+        },
+        "skipped": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of files in scope that the check could not examine."
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the check did, for example `checked 3 files`, or why it did\nnot run, for example `tool unavailable: ruff`."
         }
       },
       "required": [
@@ -11544,7 +11607,7 @@
       "properties": {
         "active": {
           "type": "boolean",
-          "description": "The journal is active."
+          "description": "The log is active."
         },
         "entries": {
           "type": "integer",
@@ -11554,7 +11617,60 @@
         },
         "bytes": {
           "$ref": "#/$defs/Size",
-          "description": "Bytes held."
+          "description": "Bytes held; the entries that are being released are not counted."
+        },
+        "bytes_physical": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Estimated bytes on disk, a block that files share counted once."
+        },
+        "bytes_expiring": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Bytes of the entries that are being released."
+        },
+        "bytes_reclaimable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Bytes that reclaim for space may release now."
+        },
+        "entries_in_active_sessions": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Entries that the step and age limits do not expire yet, because\ntheir session has not ended."
+        },
+        "session_idle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Duration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Time without an operation after which a session has ended."
         },
         "limits": {
           "type": "array",
@@ -11617,7 +11733,7 @@
             "string",
             "null"
           ],
-          "description": "Why the journal is not active."
+          "description": "Why the log is not active."
         }
       },
       "required": [
@@ -11626,7 +11742,7 @@
         "bytes",
         "limits"
       ],
-      "description": "State and limits of the operation journal."
+      "description": "State and limits of the operation log."
     },
     "JournalLimit": {
       "type": "object",
@@ -11676,7 +11792,7 @@
         "value",
         "source"
       ],
-      "description": "Active limit of the journal."
+      "description": "Active limit of the log."
     },
     "Evaluation": {
       "type": "object",
@@ -12635,7 +12751,7 @@
           ],
           "format": "uint64",
           "minimum": 0,
-          "description": "Journal operation of the run."
+          "description": "Log operation of the run."
         },
         "message": {
           "type": [
@@ -13084,7 +13200,7 @@
           ],
           "format": "uint64",
           "minimum": 0,
-          "description": "Journal operation of the check."
+          "description": "Log operation of the check."
         },
         "status": {
           "anyOf": [
@@ -13813,28 +13929,28 @@
         },
         {
           "type": "string",
-          "const": "E_JOURNAL_NOOP",
-          "description": "No such operation in the journal, or nothing to undo or redo."
+          "const": "E_LOG_NOOP",
+          "description": "No such operation in the log, or nothing to undo or redo."
         },
         {
           "type": "string",
-          "const": "E_JOURNAL_EXPIRED",
-          "description": "An entry of the journal has expired; nothing changed."
+          "const": "E_TRASH_EXPIRED",
+          "description": "An entry of the trash has expired; nothing changed."
         },
         {
           "type": "string",
-          "const": "E_JOURNAL_CONFLICT",
+          "const": "E_LOG_CONFLICT",
           "description": "The current state differs from the state after the operation; the\ndifferences and the choices are listed; nothing changed."
         },
         {
           "type": "string",
-          "const": "E_JOURNAL_PARTIAL",
+          "const": "E_LOG_PARTIAL",
           "description": "The entry is partial: some items were released; the call asked for\nthe whole entry; nothing changed."
         },
         {
           "type": "string",
-          "const": "E_JOURNAL_CORRUPT",
-          "description": "An entry of the journal failed its integrity check; its data is kept\nfor repair."
+          "const": "E_TRASH_CORRUPT",
+          "description": "An entry of the trash failed its integrity check; its data is kept\nfor repair."
         },
         {
           "type": "string",
@@ -14078,7 +14194,7 @@
         {
           "type": "string",
           "const": "5",
-          "description": "`5`, apply: the effect, recorded in the journal."
+          "description": "`5`, apply: the effect, recorded in the trash."
         },
         {
           "type": "string",

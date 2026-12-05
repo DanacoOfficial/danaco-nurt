@@ -22,7 +22,7 @@ keywords: [conformance, git, difftest, spec, bindings, compatible, docgen]
   <Fact id="specFiles" />
 </Stats>
 
-The crate `nurt-git-difftest` compares the `git.*` commands with the `git` program. For each scenario the runner prepares a repository and makes two byte-exact copies. It runs the operation with `git` on copy A and with the Nurt command on copy B, then compares the normalized state of both copies. The Nurt operation is then undone through the journal, and copy B must equal the initial state. `git fsck --strict` checks both copies, and a write by the Nurt side outside its journal transaction fails the scenario. Program execution of the Nurt side, such as repository hooks, goes through a process service that starts the programs with the environment of the scenario, and the `git` side runs the same hooks natively.
+The crate `nurt-git-difftest` compares the `git.*` commands with the `git` program. For each scenario the runner prepares a repository and makes two byte-exact copies. It runs the operation with `git` on copy A and with the Nurt command on copy B, then compares the normalized state of both copies. The Nurt operation is then undone through the trash, and copy B must equal the initial state. `git fsck --strict` checks both copies, and a write by the Nurt side outside its trash transaction fails the scenario. Program execution of the Nurt side, such as repository hooks, goes through a process service that starts the programs with the environment of the scenario, and the `git` side runs the same hooks natively.
 
 A scenario is one file `scenarios/<group>/<name>.toml` with the corpus repository, the setup commands, the files to write, a fixed clock, the platforms, and the arguments and the expected exit code of both sides. The repository holds 775 scenarios. The groups are named after the commands: `apply`, `blame`, `branch`, `checkpoint`, `clone`, `commit`, `diff`, `fetch`, `log`, `merge`, `open`, `pull`, `push`, `rebase`, `reset`, `restore`, `review`, `show`, `sign`, `ssh`, `stage`, `stash`, `status`, `switch`, `tag` and `worktree`; the groups `common` and `conflicts` hold the scenarios of the runner. Scenarios cover the transports `http` and `ssh` with a test server, conflicts, and heavy corpus repositories. The run ends with the line `scenarios: <n> total, <n> passed, <n> git side only, <n> skipped, <n> failed, <n> invalid`, and each failure lists the differing keys with the values of both sides.
 
@@ -30,7 +30,7 @@ The run of version 0.1.7 ended with `scenarios: 775 total, 775 passed, 0 git sid
 
 ## The specification
 
-The directory `spec/` holds the documents of the language (the catalog, configuration, errors, the journal, the report, the stages, the syntax tree and others), JSON schemas in `spec/schemas` and reference files in `spec/golden`. They are imported into the site as the [specification](/docs/specification/). The golden files are the reference data of the tests of the syntax, the binder and the report, and the conformance cases check the behaviour that the documents state.
+The directory `spec/` holds the documents of the language (the catalog, configuration, errors, the trash, the report, the stages, the syntax tree and others), JSON schemas in `spec/schemas` and reference files in `spec/golden`. They are imported into the site as the [specification](/docs/specification/). The golden files are the reference data of the tests of the syntax, the binder and the report, and the conformance cases check the behaviour that the documents state.
 
 ## Conformance tests
 
@@ -48,7 +48,7 @@ The cases are grouped by kind:
 | `bind` | `bind/` | explicit defaults, expansion of short forms, phases after the effect, `E_ONE_EFFECT`, `check` without effect |
 | `error` | `errors/` | every error code of the language |
 | `exec` | `exec/` | execution of commands on a file system state |
-| `journal` | `journal/` | journal, undo and redo |
+| `trash` | `journal/` | trash, undo and redo |
 | `correction` | `correction/` | correction of program text |
 | `parity` | `parity/` | results equal to those of established tools |
 | `binding` | `bindings/` | the application interface of the language bindings |

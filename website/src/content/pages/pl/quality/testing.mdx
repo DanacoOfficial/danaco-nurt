@@ -22,7 +22,7 @@ keywords: [testy, nextest, ci, root, aarch64, windows, scenariusze, pakowanie]
   <Fact id="scenarios" />
 </Stats>
 
-Testy to testy jednostkowe wewnątrz modułów, testy integracyjne w `crates/*/tests` oraz wspólne zestawy w `tests/`: dziennik, korekta, wzorce powiązań i składni, korpusy danych i zapytań oraz kontrole statyczne repozytorium. Zestawy dziennika w `tests/d2` obejmują punkty awarii i wstrzykiwanie błędów, tabelę pokrycia względem katalogu poleceń, limity retencji, losowe sekwencje względem modelu odniesienia, opóźnienia i liczby operacji oraz przygotowane woluminy.
+Testy to testy jednostkowe wewnątrz modułów, testy integracyjne w `crates/*/tests` oraz wspólne zestawy w `tests/`: kosz, korekta, wzorce powiązań i składni, korpusy danych i zapytań oraz kontrole statyczne repozytorium. Zestawy kosza w `tests/d2` obejmują punkty awarii i wstrzykiwanie błędów, tabelę pokrycia względem katalogu poleceń, limity retencji, losowe sekwencje względem modelu odniesienia, opóźnienia i liczby operacji oraz przygotowane woluminy.
 
 Polecenia współtwórcy są w `CONTRIBUTING.md`:
 
@@ -34,7 +34,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 
 Zadanie Test w [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/ci.yml) działa na Linuksie, macOS i Windows. Buduje z `--all-targets`, uruchamia `cargo nextest run --workspace --locked --no-fail-fast --no-tests=fail` i używa `cargo test`, gdy nie da się zainstalować nextest. Następnie uruchamia testy dokumentacji. Na Linuksie dodaje testy różnicowe poleceń plikowych (`cargo test -p nurt-files --features differential`), które porównują polecenia z programami systemu. Przepływ działa przy wypchnięciach do `main`, pull requestach, grupach scalania i codziennie; przebieg codzienny ustawia `NURT_PROPTEST_FULL=1`, więc testy własności generują pełną liczbę przypadków (100 000 dla większości własności, kilkaset w zwykłym przebiegu).
 
-Osobne zadanie mierzy pokrycie wierszy przez `cargo llvm-cov nextest`. Wymaga co najmniej 80 procent wierszy dla przestrzeni roboczej i 90 procent dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` i `nurt-ffi`, a raport `lcov.info` przekazuje jako artefakt.
+Osobne zadanie mierzy pokrycie wierszy przez `cargo llvm-cov nextest`. Wymaga co najmniej 80 procent wierszy dla przestrzeni roboczej i 90 procent dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` i `nurt-ffi`, a raport `lcov.info` przekazuje jako artefakt.
 
 Plik `.config/nextest.toml` uruchamia każdy plik testowy o nazwie `perf` osobno, z zarezerwowanymi wszystkimi wątkami maszyny (`threads-required = "num-cpus"`), dzięki czemu limity czasu zegarowego sprawdzane przez te testy są mierzone bez obciążenia od innych testów. Trzy pliki testowe korekty `lexical_regressions`, `lexical_front` i `powershell_translate` działają z limitem dwóch minut narzuconym przez uruchamiacz.
 
@@ -61,7 +61,7 @@ Niektóre testy wymagają uprawnień albo przygotowanych woluminów. Są oznaczo
 | `NURT_TEST_OVERLAY_DIR`, `NURT_TEST_OVERLAY_SMALL_DIR` | montowania overlay, drugie z warstwą górną 64 MiB |
 | `NURT_TEST_TMPFS_DIR` | tmpfs |
 
-Dziennik jest nieaktywny na `tmpfs`, więc testy aktywnego dziennika używają woluminów opartych na plikach.
+Kosz jest nieaktywny na `tmpfs`, więc testy aktywnego kosza używają woluminów opartych na plikach.
 
 ## ARM
 

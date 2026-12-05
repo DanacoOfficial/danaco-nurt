@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the selection of the compatibility interpreter by the `nurt` executable.
 // Dependencies:     nurt_interp_host
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the selection of the compatibility interpreter by the `nurt`
@@ -24,7 +24,16 @@
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-const BIN: &str = env!("CARGO_BIN_EXE_nurt");
+/// Path of the binary under test. A nextest archive runs outside the build
+/// directory, so the path nextest sets at run time takes precedence over the
+/// compile-time path, which exists only in the build directory.
+fn bin() -> &'static str {
+    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        std::env::var("NEXTEST_BIN_EXE_nurt")
+            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt").to_owned())
+    })
+}
 
 /// Runs `program` with the arguments, a clean environment, the extra variables
 /// and a temporary home.
@@ -54,20 +63,24 @@ fn text(bytes: &[u8]) -> String {
 fn copy_as(name: &str) -> (tempfile::TempDir, std::path::PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let target = dir.path().join(name);
-    std::fs::copy(BIN, &target).unwrap();
+    std::fs::copy(bin(), &target).unwrap();
     (dir, target)
 }
 
 #[test]
 fn unknown_override_leaves_the_language_of_nurt() {
-    let output = run(Path::new(BIN), &["version"], &[("NURT_PERSONALITY", "zsh")]);
+    let output = run(
+        Path::new(bin()),
+        &["version"],
+        &[("NURT_PERSONALITY", "zsh")],
+    );
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     assert!(text(&output.stdout).starts_with("nurt "));
 }
 
 #[test]
 fn empty_override_leaves_the_language_of_nurt() {
-    let output = run(Path::new(BIN), &["version"], &[("NURT_PERSONALITY", "")]);
+    let output = run(Path::new(bin()), &["version"], &[("NURT_PERSONALITY", "")]);
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     assert!(text(&output.stdout).starts_with("nurt "));
 }
@@ -75,7 +88,7 @@ fn empty_override_leaves_the_language_of_nurt() {
 #[test]
 fn override_nurt_leaves_the_language_of_nurt() {
     let output = run(
-        Path::new(BIN),
+        Path::new(bin()),
         &["version"],
         &[("NURT_PERSONALITY", "nurt")],
     );
@@ -93,7 +106,7 @@ fn name_that_is_not_an_interpreter_stays_the_language_of_nurt() {
 #[test]
 fn first_argument_that_is_not_an_interpreter_stays_the_language_of_nurt() {
     for argument in ["BASH", "powershell", "dash", "nurt"] {
-        let output = run(Path::new(BIN), &[argument], &[]);
+        let output = run(Path::new(bin()), &[argument], &[]);
         let errors = text(&output.stderr);
         assert!(
             !errors.contains("is not available in this build"),
@@ -106,7 +119,7 @@ fn first_argument_that_is_not_an_interpreter_stays_the_language_of_nurt() {
 #[test]
 fn sh_without_its_feature_is_unavailable() {
     for name in ["sh", "bash"] {
-        let output = run(Path::new(BIN), &[name, "-c", "exit 0"], &[]);
+        let output = run(Path::new(bin()), &[name, "-c", "exit 0"], &[]);
         assert_eq!(output.status.code(), Some(3), "{name}");
         assert!(text(&output.stderr).contains(&format!("nurt: {name} is not available")));
     }
@@ -115,7 +128,7 @@ fn sh_without_its_feature_is_unavailable() {
 #[cfg(not(feature = "cmd"))]
 #[test]
 fn cmd_without_its_feature_is_unavailable() {
-    let output = run(Path::new(BIN), &["cmd", "/c", "exit 0"], &[]);
+    let output = run(Path::new(bin()), &["cmd", "/c", "exit 0"], &[]);
     assert_eq!(output.status.code(), Some(3));
     assert!(text(&output.stderr).contains("nurt: cmd is not available"));
 }
@@ -123,7 +136,7 @@ fn cmd_without_its_feature_is_unavailable() {
 #[cfg(not(feature = "pwsh"))]
 #[test]
 fn pwsh_without_its_feature_is_unavailable() {
-    let output = run(Path::new(BIN), &["pwsh", "-Command", "exit 0"], &[]);
+    let output = run(Path::new(bin()), &["pwsh", "-Command", "exit 0"], &[]);
     assert_eq!(output.status.code(), Some(3));
     assert!(text(&output.stderr).contains("nurt: pwsh is not available"));
 }
@@ -132,7 +145,7 @@ fn pwsh_without_its_feature_is_unavailable() {
 #[test]
 fn node_without_its_feature_is_unavailable() {
     for name in ["node", "npm", "npx"] {
-        let output = run(Path::new(BIN), &[name, "--version"], &[]);
+        let output = run(Path::new(bin()), &[name, "--version"], &[]);
         assert_eq!(output.status.code(), Some(3), "{name}");
         assert!(text(&output.stderr).contains(&format!("nurt: {name} is not available")));
     }
@@ -141,7 +154,7 @@ fn node_without_its_feature_is_unavailable() {
 #[cfg(all(feature = "sh", windows))]
 #[test]
 fn sh_on_windows_names_the_system_it_needs() {
-    let output = run(Path::new(BIN), &["sh", "-c", "exit 7"], &[]);
+    let output = run(Path::new(bin()), &["sh", "-c", "exit 7"], &[]);
     assert_eq!(output.status.code(), Some(1));
     let errors = text(&output.stderr);
     assert!(
@@ -157,7 +170,7 @@ mod sh {
     #[test]
     fn subcommand_ends_with_the_exit_code_of_the_script() {
         for name in ["sh", "bash"] {
-            let output = run(Path::new(BIN), &[name, "-c", "exit 7"], &[]);
+            let output = run(Path::new(bin()), &[name, "-c", "exit 7"], &[]);
             assert_eq!(output.status.code(), Some(7), "{name}");
         }
     }
@@ -165,7 +178,7 @@ mod sh {
     #[test]
     fn override_selects_the_interpreter_for_the_nurt_executable() {
         let output = run(
-            Path::new(BIN),
+            Path::new(bin()),
             &["-c", "exit 5"],
             &[("NURT_PERSONALITY", "sh")],
         );
@@ -200,7 +213,7 @@ mod sh {
     #[test]
     fn programs_started_by_the_interpreter_do_not_inherit_the_override() {
         let output = run(
-            Path::new(BIN),
+            Path::new(bin()),
             &["-c", "echo \"[$NURT_PERSONALITY]\""],
             &[("NURT_PERSONALITY", "sh")],
         );
@@ -214,7 +227,7 @@ mod cmd {
 
     #[test]
     fn subcommand_ends_with_the_exit_code_of_the_batch_line() {
-        let output = run(Path::new(BIN), &["cmd", "/c", "exit 3"], &[]);
+        let output = run(Path::new(bin()), &["cmd", "/c", "exit 3"], &[]);
         assert_eq!(output.status.code(), Some(3));
     }
 
@@ -232,7 +245,7 @@ mod pwsh {
 
     #[test]
     fn subcommand_ends_with_the_exit_code_of_the_command() {
-        let output = run(Path::new(BIN), &["pwsh", "-Command", "exit 6"], &[]);
+        let output = run(Path::new(bin()), &["pwsh", "-Command", "exit 6"], &[]);
         assert_eq!(output.status.code(), Some(6), "{}", text(&output.stderr));
     }
 
@@ -254,7 +267,11 @@ mod node {
 
     #[test]
     fn subcommand_ends_with_the_exit_code_of_the_script() {
-        let output = run(Path::new(BIN), &["node", "-e", "process.exitCode = 4"], &[]);
+        let output = run(
+            Path::new(bin()),
+            &["node", "-e", "process.exitCode = 4"],
+            &[],
+        );
         assert_eq!(output.status.code(), Some(4), "{}", text(&output.stderr));
     }
 
