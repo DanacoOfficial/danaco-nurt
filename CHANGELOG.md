@@ -313,7 +313,7 @@ their own version numbers, described in the specification.
 - `firewall.allow`, `firewall.deny`, `firewall.remove` and `firewall.rules`
   report a refusal of the program for want of rights as `E_PRIVILEGE` with the
   fix `privilege: elevated` also when the program words it in the language of
-  the account (`ufw`: `Skrypt wymaga uprawnień administracyjnych`). A call with
+  the account (`ufw` in Polish: the script needs administrative rights). A call with
   `preview: true` that cannot read the rules no longer fails: it returns the
   plan with the state before marked `unverified`, and starts no program that
   changes the firewall.
@@ -345,7 +345,7 @@ their own version numbers, described in the specification.
   and the first of them was the `fix`.
 - `firewall.*` and the other administration commands run their programs with
   `LC_ALL=C`, so that the refusal of `ufw` in the language of the account
-  (`Skrypt wymaga uprawnień administracyjnych`) is recognised as a missing
+  (in Polish: the script needs administrative rights) is recognised as a missing
   privilege and not reported as a failed stage.
 - The text view of `search` shows the whole line that holds each match, not
   the matched fragment alone.

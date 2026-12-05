@@ -925,7 +925,7 @@ pub(crate) fn sweep_if_due(ctx: &JournalCtx) -> Result<SweepReport> {
 /// The expiry review after a commit: as [`sweep`] when the review interval
 /// has passed since the last review, otherwise nothing. Unlike
 /// [`sweep_if_due`] it does not compare the operation index, which the commit
-/// itself has just changed. A zero interval never reviews. A review that ran
+/// itself changes. A zero interval never reviews. A review that ran
 /// is recorded.
 ///
 /// # Errors
