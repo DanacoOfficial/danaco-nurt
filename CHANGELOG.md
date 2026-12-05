@@ -126,6 +126,10 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `http.download` takes `parents` (`true` by default, as `write`): the missing
+  directories above `to` are created, each one a `create` entry of `changes`.
+  With `parents: false` a missing directory fails with `E_NOT_FOUND` as before.
+
 - `program.find` with `versions: true` asks a program that the index gives no
   version for: it runs `--version` (then `-V`) without a shell, with empty
   input, in an empty directory, with a limit of 2 seconds and under the

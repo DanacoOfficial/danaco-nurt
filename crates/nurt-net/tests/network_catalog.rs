@@ -85,7 +85,9 @@ fn check(stage: &dyn StageImpl, args: &BoundArgs) -> Result<StaticInfo> {
 fn catalog_parameters_match_commands() {
     assert_eq!(
         parameter_names("http.download"),
-        ["url", "to", "resume", "hash", "headers", "timeout"]
+        [
+            "url", "to", "resume", "parents", "hash", "headers", "timeout"
+        ]
     );
     assert_eq!(
         parameter_names("network.ping"),

@@ -524,16 +524,56 @@ fn download_cancel_leaves_part() {
 }
 
 #[test]
-fn download_missing_directory_not_found() {
+fn download_missing_directory_not_found_without_parents() {
     let place = Place::new();
     let missing = place.dir.path().join("absent").join("file.bin");
-    let args = place.args("http://127.0.0.1:9/file", &[]).with(
-        "to",
-        ArgValue::Value(Value::Path(missing.display().to_string())),
-        false,
-    );
+    let args = place
+        .args(
+            "http://127.0.0.1:9/file",
+            &[("parents", Value::Bool(false))],
+        )
+        .with(
+            "to",
+            ArgValue::Value(Value::Path(missing.display().to_string())),
+            false,
+        );
     let error = place.run(&args).unwrap_err();
     assert_eq!(error.code(), ErrorCode::NotFound);
+    assert!(error.data().message.contains("parents: true"));
+    assert!(!place.dir.path().join("absent").exists());
+}
+
+#[test]
+fn download_creates_the_missing_directories_by_default() {
+    let resource = Resource::new(content(0), "\"v1\"");
+    let server = serve(&resource);
+    let place = Place::new();
+    let deep = place.dir.path().join("new").join("sub").join("file.bin");
+    let args = place.args(&server.url("/file"), &[]).with(
+        "to",
+        ArgValue::Value(Value::Path(deep.display().to_string())),
+        false,
+    );
+    let effect = place.run(&args).unwrap();
+    assert_eq!(fs::read(&deep).unwrap(), content(0));
+    let changes = effect.changes.clone().unwrap();
+    assert_eq!(effect.targets, Some(3));
+    assert_eq!(changes.len(), 3);
+    assert!(
+        changes
+            .iter()
+            .all(|change| change.action == ChangeAction::Create)
+    );
+    assert!(
+        changes[0].path.as_str().ends_with("new"),
+        "{:?}",
+        changes[0].path
+    );
+    assert!(
+        changes[1].path.as_str().ends_with("sub"),
+        "{:?}",
+        changes[1].path
+    );
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
