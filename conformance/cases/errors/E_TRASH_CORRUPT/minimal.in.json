@@ -3,7 +3,7 @@
   "status": "failed",
   "kind": "replace",
   "error": {
-    "code": "E_JOURNAL_CONFLICT",
+    "code": "E_TRASH_CORRUPT",
     "message": "conformance case",
     "at": { "stage": "4" }
   }

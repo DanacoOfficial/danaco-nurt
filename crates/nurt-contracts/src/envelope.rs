@@ -291,7 +291,7 @@ pub struct RequestOptions {
     /// Default [`DEFAULT_TIMEOUT`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeout: Option<String>,
-    /// Session identifier recorded in the journal.
+    /// Session identifier recorded in the log.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
     /// Language of messages and help. Default `en`.

@@ -76,7 +76,7 @@ pub enum Stage {
     /// `4`, plan: targets and the planned effect; previews end here.
     #[serde(rename = "4")]
     Plan,
-    /// `5`, apply: the effect, recorded in the journal.
+    /// `5`, apply: the effect, recorded in the trash.
     #[serde(rename = "5")]
     Apply,
     /// `5a`, after: stages on the records of the effect; the effect stays.
@@ -202,7 +202,7 @@ pub enum AbiStatus {
     /// `NURT_E_ABI` (4): the library and the caller use incompatible
     /// interface versions; no language error maps to this status.
     Abi = 4,
-    /// `NURT_E_IO` (5): the configuration, the journal or another file of
+    /// `NURT_E_IO` (5): the configuration, the trash or another file of
     /// the instance could not be opened, read or written.
     Io = 5,
     /// `NURT_E_INTERNAL` (6): an internal error of the library.
@@ -295,8 +295,8 @@ macro_rules! error_codes {
             /// ```
             /// use nurt_contracts::error::ErrorCode;
             ///
-            /// assert_eq!(ErrorCode::JournalPartial.as_str(), "E_JOURNAL_PARTIAL");
-            /// assert_eq!("E_JOURNAL_PARTIAL".parse(), Ok(ErrorCode::JournalPartial));
+            /// assert_eq!(ErrorCode::JournalPartial.as_str(), "E_LOG_PARTIAL");
+            /// assert_eq!("E_LOG_PARTIAL".parse(), Ok(ErrorCode::JournalPartial));
             /// ```
             #[must_use]
             pub const fn as_str(self) -> &'static str {
@@ -321,9 +321,9 @@ macro_rules! error_codes {
             /// | `E_TIMEOUT` | `NURT_E_TIMEOUT` (1) |
             /// | `E_CANCELLED` | `NURT_E_CANCELLED` (2) |
             /// | errors of the program text, of documents and of arguments: lexical, syntax, binding, type and value errors, `E_ARG`, `E_AST_*` | `NURT_E_ARG` (3) |
-            /// | file system and journal storage errors: `E_IO`, `E_PERMISSION`, `E_EXISTS`, `E_NOT_FOUND`, `E_IN_USE`, `E_PRIVILEGE`, `E_NO_SPACE`, `E_JOURNAL_CORRUPT` | `NURT_E_IO` (5) |
+            /// | file system and trash storage errors: `E_IO`, `E_PERMISSION`, `E_EXISTS`, `E_NOT_FOUND`, `E_IN_USE`, `E_PRIVILEGE`, `E_NO_SPACE`, `E_TRASH_CORRUPT` | `NURT_E_IO` (5) |
             /// | `E_INTERNAL`, `E_INTERNAL_CORRECTION` | `NURT_E_INTERNAL` (6) |
-            /// | outcomes of an execution (assertions, stale files, rollbacks, journal, programs, network, repositories) | `NURT_OK` (0): they occur only in calls that return a response document |
+            /// | outcomes of an execution (assertions, stale files, rollbacks, trash, programs, network, repositories) | `NURT_OK` (0): they occur only in calls that return a response document |
             ///
             /// The complete table is in the specification of error codes.
             #[must_use]
@@ -536,19 +536,19 @@ error_codes! {
     /// A rollback could not restore everything; the files are listed with
     /// instructions.
     RollbackFailed = "E_ROLLBACK_FAILED", [Read, Apply, Verify], Ok;
-    /// No such operation in the journal, or nothing to undo or redo.
-    JournalNoop = "E_JOURNAL_NOOP", [Plan], Ok;
-    /// An entry of the journal has expired; nothing changed.
-    JournalExpired = "E_JOURNAL_EXPIRED", [Plan], Ok;
+    /// No such operation in the log, or nothing to undo or redo.
+    JournalNoop = "E_LOG_NOOP", [Plan], Ok;
+    /// An entry of the trash has expired; nothing changed.
+    JournalExpired = "E_TRASH_EXPIRED", [Plan], Ok;
     /// The current state differs from the state after the operation; the
     /// differences and the choices are listed; nothing changed.
-    JournalConflict = "E_JOURNAL_CONFLICT", [Plan], Ok;
+    JournalConflict = "E_LOG_CONFLICT", [Plan], Ok;
     /// The entry is partial: some items were released; the call asked for
     /// the whole entry; nothing changed.
-    JournalPartial = "E_JOURNAL_PARTIAL", [Plan], Ok;
-    /// An entry of the journal failed its integrity check; its data is kept
+    JournalPartial = "E_LOG_PARTIAL", [Plan], Ok;
+    /// An entry of the trash failed its integrity check; its data is kept
     /// for repair.
-    JournalCorrupt = "E_JOURNAL_CORRUPT", [Plan, Apply], Io;
+    JournalCorrupt = "E_TRASH_CORRUPT", [Plan, Apply], Io;
     /// An unknown background job.
     UnknownJob = "E_UNKNOWN_JOB", [Read], Ok;
     /// The action is not allowed in the current state of the job, for

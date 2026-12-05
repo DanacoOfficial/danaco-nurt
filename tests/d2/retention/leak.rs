@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/d2/retention/leak.rs
-// Responsibility:   Results of operations carry no expiry time and nothing from which one can be derived; retention state is reported only by `journal.status`.
+// Responsibility:   Results of operations carry no expiry time and nothing from which one can be derived; retention state is reported only by `log.status`.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Results of operations carry no expiry time and nothing from which one can
-//! be derived; retention state is reported only by `journal.status`.
+//! be derived; retention state is reported only by `log.status`.
 //!
 //! Every channel is checked twice: no key of its JSON form names an expiry
 //! (`expires`, `deadline`, `ttl`, `remaining`, `until` and similar words),

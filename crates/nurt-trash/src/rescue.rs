@@ -693,7 +693,7 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
             "a program or an external write changed the file and the previous content was not kept"
         }
         Irreversible::NoSpaceForCopy => "there was no space for a copy of the previous content",
-        Irreversible::JournalInactive => {
+        Irreversible::TrashInactive => {
             "the journal is disabled or its space service is not running"
         }
         Irreversible::NetworkVolume => "the target lies on a network volume without a journal",
@@ -702,7 +702,7 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
         Irreversible::SpecialFile => {
             "the target is a special file (device, pipe, socket or pseudo file system)"
         }
-        Irreversible::TooLargeForJournal => {
+        Irreversible::TooLargeForTrash => {
             "the operation is larger than the limit for a single journal entry"
         }
         Irreversible::ReleasedForSpace => {
@@ -710,10 +710,10 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
         }
         Irreversible::JobOutputRemoved => "the kept output of a background job was removed",
         Irreversible::ProcessStateChanged => "the state of a running process was changed",
-        Irreversible::JournalEntriesExpired => {
+        Irreversible::TrashEntriesExpired => {
             "journal entries of earlier operations expired because of this operation"
         }
-        Irreversible::JournalError => "the journal failed while recording the operation",
+        Irreversible::TrashError => "the journal failed while recording the operation",
         _ => "the journal could not keep the previous content",
     }
 }
@@ -724,7 +724,7 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
 pub(crate) fn cascades(reason: Irreversible) -> bool {
     matches!(
         reason,
-        Irreversible::JournalError | Irreversible::NoSpaceForCopy
+        Irreversible::TrashError | Irreversible::NoSpaceForCopy
     )
 }
 
@@ -810,11 +810,11 @@ mod tests {
 
     #[test]
     fn every_reason_of_the_irreversible_marker_has_its_own_text() {
-        let generic = reason_text(Irreversible::JournalError);
+        let generic = reason_text(Irreversible::TrashError);
         for reason in Irreversible::ALL {
             let text = reason_text(*reason);
             assert!(!text.is_empty(), "{reason}");
-            if *reason != Irreversible::JournalError {
+            if *reason != Irreversible::TrashError {
                 assert_ne!(text, generic, "{reason}");
             }
             assert!(
@@ -853,7 +853,7 @@ mod tests {
         for reason in Irreversible::ALL {
             let expected = matches!(
                 reason,
-                Irreversible::JournalError | Irreversible::NoSpaceForCopy
+                Irreversible::TrashError | Irreversible::NoSpaceForCopy
             );
             assert_eq!(cascades(*reason), expected, "{reason}");
         }

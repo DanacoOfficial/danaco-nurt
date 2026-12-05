@@ -125,7 +125,7 @@ impl<'c> ReportBuilder<'c> {
     /// States whether the effect of the command has a list of targets. The
     /// report says `nothing_matched` only for a command that selects targets
     /// (paths or records) and selected none; with `false`, the effect of the
-    /// command is not a selection, as that of `suspend` or `journal.purge`
+    /// command is not a selection, as that of `suspend` or `trash.purge`
     /// is not, and the report does not say it. A builder lists targets until
     /// told otherwise.
     #[must_use]

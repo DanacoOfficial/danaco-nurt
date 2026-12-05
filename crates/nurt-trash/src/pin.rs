@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::pin
-// Responsibility:   Pinned entries (`journal.pin`).
+// Responsibility:   Pinned entries (`trash.pin`).
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Pinned entries (`journal.pin`).
+//! Pinned entries (`trash.pin`).
 //!
 //! A pin protects an entry from expiry by steps, age and size until a given
 //! wall time; it never protects it from reclaim when the user needs space.
@@ -151,7 +151,7 @@ fn damaged() -> Error {
     )
 }
 
-/// Storage of pins and the journal services `journal.pin` relies on.
+/// Storage of pins and the journal services `trash.pin` relies on.
 pub(crate) trait PinBackend: EntrySource {
     /// Pins of one volume; an absent pin file yields an empty set.
     fn read_pins(&self, volume: &VolumeId) -> Result<PinSet>;

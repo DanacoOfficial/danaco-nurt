@@ -307,7 +307,7 @@ fn small_content_travels_in_the_result_when_no_place_accepts_it() {
     assert_eq!(fixture.read(&file), b"new");
     assert_eq!(
         handle.targets[0].irreversible,
-        Some(Irreversible::JournalError)
+        Some(Irreversible::TrashError)
     );
     let (site, location, content_hex) = relocated(&handle);
     assert_eq!(site, RescueSite::ResultInline);
@@ -388,11 +388,11 @@ fn when_no_path_accepts_the_content_the_operation_still_runs_and_the_alert_says_
     assert_eq!(handle.targets[0].mode, PreserveMode::None);
     assert_eq!(
         handle.targets[0].irreversible,
-        Some(Irreversible::JournalError)
+        Some(Irreversible::TrashError)
     );
     assert!(handle.notable.is_empty());
     assert_eq!(handle.irreversible.len(), 1);
-    assert_eq!(handle.irreversible[0].reason, Irreversible::JournalError);
+    assert_eq!(handle.irreversible[0].reason, Irreversible::TrashError);
     let message = alert(&handle);
     for part in [
         "without any possibility of undo",
@@ -420,7 +420,7 @@ fn a_decision_of_the_configuration_is_reported_as_such() {
 
     assert_eq!(
         handle.targets[0].irreversible,
-        Some(Irreversible::JournalInactive)
+        Some(Irreversible::TrashInactive)
     );
     let message = alert(&handle);
     assert!(
@@ -525,9 +525,9 @@ fn every_marker_of_a_target_carries_a_complete_alert() {
     let file = fixture.fs.path("vol-a/a.txt");
     fixture.write(&file, b"old");
     for reason in [
-        Irreversible::JournalInactive,
+        Irreversible::TrashInactive,
         Irreversible::NetworkVolume,
-        Irreversible::TooLargeForJournal,
+        Irreversible::TooLargeForTrash,
     ] {
         *fixture.admission.decision.lock().unwrap() =
             nurt_contracts::journal::AdmissionDecision::Skip { reason };
@@ -729,7 +729,7 @@ fn a_truncation_runs_when_no_place_keeps_the_content_and_the_alert_says_why() {
     assert_eq!(fixture.read(&file), vec![1_u8; 10]);
     assert_eq!(
         handle.targets[0].irreversible,
-        Some(Irreversible::JournalError)
+        Some(Irreversible::TrashError)
     );
     let message = alert(&handle);
     assert!(

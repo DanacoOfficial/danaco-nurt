@@ -1920,7 +1920,7 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
             }
             let _ = writeln!(
                 err,
-                "nurt: `nurt journal salvage <volume>` lists the entries that need repair"
+                "nurt: `nurt trash salvage <volume>` lists the entries that need repair"
             );
         }
         let vocabulary = Vocabulary::from_engine(&context.engine);

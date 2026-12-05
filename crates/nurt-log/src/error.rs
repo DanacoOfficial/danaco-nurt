@@ -86,7 +86,7 @@ impl From<FormatError> for ReadError {
 
 impl From<ReadError> for Error {
     /// File system errors keep their code; malformed content is
-    /// `E_JOURNAL_CORRUPT`.
+    /// `E_TRASH_CORRUPT`.
     fn from(error: ReadError) -> Self {
         match error {
             ReadError::Fs(error) => error.into(),

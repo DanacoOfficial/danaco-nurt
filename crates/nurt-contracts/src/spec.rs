@@ -1062,7 +1062,7 @@ pub struct ParamSpec {
     #[serde(default, skip_serializing_if = "is_false")]
     pub waits: bool,
     /// The value is confidential (credentials in an address or a header); it
-    /// is masked in the journal, the report and the printed bound tree.
+    /// is masked in the log, the report and the printed bound tree.
     #[serde(default, skip_serializing_if = "is_false")]
     pub secret: bool,
     /// A default of this parameter decides the effect of a changing command,

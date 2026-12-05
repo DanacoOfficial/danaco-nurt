@@ -177,8 +177,8 @@ const CONSTRUCTS: Block = Block {
         },
         Line {
             priority: 1,
-            en: "Each construct is one journal entry, typed before any effect; preview: true shows the branch and every iteration.",
-            pl: "Każda konstrukcja to jeden wpis dziennika, sprawdzany pod względem typów przed skutkiem; preview: true pokazuje gałąź i każdy przebieg.",
+            en: "Each construct is one log entry, typed before any effect; preview: true shows the branch and every iteration.",
+            pl: "Każda konstrukcja to jeden wpis logu, sprawdzany pod względem typów przed skutkiem; preview: true pokazuje gałąź i każdy przebieg.",
         },
     ],
 };
@@ -350,7 +350,7 @@ const LABELS_EN: Labels = Labels {
     intro: &[
         "A program is a pipeline: a source, then stages joined by |>.",
         r#"  find "/home/user/app" glob: "**/*.log" |> remove"#,
-        "Changes to files are recorded in the journal: history lists the operations and undo reverts one.",
+        "Changes to files are recorded in the log and the trash: history lists the operations and undo reverts one.",
         "Add preview: true to see the targets and the effect before anything changes.",
     ],
     closing: &[
@@ -380,7 +380,7 @@ const LABELS_PL: Labels = Labels {
     intro: &[
         "Program jest potokiem: źródło, a po nim etapy połączone znakiem |>.",
         r#"  find "/home/user/app" glob: "**/*.log" |> remove"#,
-        "Zmiany plików są zapisywane w dzienniku: history wypisuje operacje, a undo cofa jedną z nich.",
+        "Zmiany plików są zapisywane w logu i koszu: history wypisuje operacje, a undo cofa jedną z nich.",
         "Parametr preview: true pokazuje cele i skutek, zanim cokolwiek się zmieni.",
     ],
     closing: &[

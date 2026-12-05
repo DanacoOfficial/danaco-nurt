@@ -29,12 +29,12 @@ format = "nurt-coverage/1"
 # recording. The operation is then performed and the target is marked
 # irreversible.
 generic_irreversible = [
-  "journal_inactive",
+  "trash_inactive",
   "network_volume",
   "removable_volume",
   "no_space_for_copy",
-  "too_large_for_journal",
-  "journal_error",
+  "too_large_for_trash",
+  "trash_error",
 ]
 
 # Group core.
@@ -376,7 +376,7 @@ changes = "Files, links and directory trees, recursively, removed permanently."
 preserve = ["none"]
 coverage = "none"
 irreversible = ["previous_content_not_kept"]
-exception = "The command exists to free disk space at once: the content of its targets is deliberately not kept anywhere, so every target is marked previous_content_not_kept with the complete description, and `undo` of the entry fails with E_JOURNAL_NOOP and the problem not_kept_on_request. The journal records only the operation: the command, the targets, the counters and the session."
+exception = "The command exists to free disk space at once: the content of its targets is deliberately not kept anywhere, so every target is marked previous_content_not_kept with the complete description, and `undo` of the entry fails with E_LOG_NOOP and the problem not_kept_on_request. The journal records only the operation: the command, the targets, the counters and the session."
 note = "Each directory tree is one target removed directly, without a rename into the journal and without hashes; a target that cannot be removed is left out of the entry."
 
 [[row]]
@@ -1960,8 +1960,8 @@ coverage = "no_effect"
 # data, and do not count as steps.
 
 [[row]]
-command = "journal.purge"
-group = "journal"
+command = "trash.purge"
+group = "trash"
 changes = "Journal entries up to an operation or of whole volumes, released immediately."
 preserve = ["none"]
 coverage = "none"
@@ -1969,9 +1969,9 @@ irreversible = ["purged"]
 exception = "Released entries can no longer be undone; a tombstone remains for history."
 
 [[row]]
-command = "journal.purge"
+command = "trash.purge"
 action = "id"
-group = "journal"
+group = "trash"
 changes = "Selected journal entries, released immediately without older ones."
 preserve = ["none"]
 coverage = "none"
@@ -1979,81 +1979,81 @@ irreversible = ["purged"]
 exception = "Released entries can no longer be undone; a tombstone remains for history."
 
 [[row]]
-command = "journal.space"
-group = "journal"
+command = "trash.space"
+group = "trash"
 changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
 [[row]]
-command = "journal.status"
-group = "journal"
+command = "log.status"
+group = "log"
 changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
 [[row]]
-command = "journal.pin"
-group = "journal"
+command = "trash.pin"
+group = "trash"
 changes = "Pin marker of journal entries."
 preserve = ["meta"]
 coverage = "full"
 note = "The previous pin state is recorded outside the entry manifest; pinning does not protect entries from reclaim for space."
 
 [[row]]
-command = "journal.pin"
+command = "trash.pin"
 action = "release"
-group = "journal"
+group = "trash"
 changes = "Pin marker of journal entries; entries over the limits expire at once."
 preserve = ["meta", "none"]
 coverage = "partial"
-irreversible = ["journal_entries_expired"]
+irreversible = ["trash_entries_expired"]
 exception = "Entries that expire after a release are not restored by pinning them again."
 
 [[row]]
-command = "journal.limits"
-group = "journal"
+command = "trash.limits"
+group = "trash"
 changes = "Nothing; the effective limits are reported or previewed."
 preserve = []
 coverage = "no_effect"
 
 [[row]]
-command = "journal.limits"
+command = "trash.limits"
 action = "session"
-group = "journal"
+group = "trash"
 changes = "Retention limits of the session; entries over a lowered limit expire."
 preserve = ["value", "none"]
 coverage = "partial"
-irreversible = ["journal_entries_expired"]
+irreversible = ["trash_entries_expired"]
 exception = "A changed limit is reversed by setting it again; entries expired by lowered limits are not restored when the limits are raised."
 
 [[row]]
-command = "journal.limits"
+command = "trash.limits"
 action = "user"
-group = "journal"
+group = "trash"
 changes = "Retention limits in the user configuration file; entries over a lowered limit expire."
 preserve = ["created", "exchange", "replace_backup", "hardlink", "clone", "copy", "none"]
 coverage = "partial"
-irreversible = ["journal_entries_expired"]
+irreversible = ["trash_entries_expired"]
 exception = "The configuration file is preserved as for an overwrite; entries expired by lowered limits are not restored when the limits are raised."
 
 [[row]]
 command = "session.changes"
-group = "journal"
+group = "session"
 changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
 [[row]]
 command = "session.summary"
-group = "journal"
+group = "session"
 changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
 [[row]]
 command = "session.mark"
-group = "journal"
+group = "session"
 changes = "Mark file of the session in the state directory, outside the entry manifest."
 preserve = ["value"]
 coverage = "full"

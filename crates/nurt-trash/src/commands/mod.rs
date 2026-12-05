@@ -20,11 +20,11 @@
 //! | `history` | read | `history`, `details` | `operation` |
 //! | `undo` | effect | `undo` | `effect` |
 //! | `redo` | effect | `redo` | `effect` |
-//! | `journal.pin` | effect | `pin` | `effect` |
-//! | `journal.limits` | effect | `limits`, `status` | `journal_state`, `effect` |
-//! | `journal.status` | read | `status` | `journal_state` |
-//! | `journal.purge` | effect | `purge` | `effect` |
-//! | `journal.space` | read | `space` | `volume` |
+//! | `trash.pin` | effect | `pin` | `effect` |
+//! | `trash.limits` | effect | `limits`, `status` | `log_state`, `effect` |
+//! | `log.status` | read | `status` | `log_state` |
+//! | `trash.purge` | effect | `purge` | `effect` |
+//! | `trash.space` | read | `space` | `volume` |
 //! | `session.changes` | read | `session_changes` | `change` |
 //! | `session.mark` | effect | `mark_session`, `session_marks` | `effect` |
 //!
@@ -66,8 +66,8 @@ mod view;
 
 /// Adds the stages of the journal commands to `registrar`.
 ///
-/// The stages are `history`, `undo`, `redo`, `journal.pin`,
-/// `journal.limits`, `journal.status`, `journal.purge`, `journal.space`,
+/// The stages are `history`, `undo`, `redo`, `trash.pin`,
+/// `trash.limits`, `log.status`, `trash.purge`, `trash.space`,
 /// `session.changes` and `session.mark`.
 /// Each of them reads the journal store of the execution context
 /// ([`ExecCtx::journal`]).
@@ -460,11 +460,11 @@ mod tests {
         "history",
         "undo",
         "redo",
-        "journal.pin",
-        "journal.limits",
-        "journal.status",
-        "journal.purge",
-        "journal.space",
+        "trash.pin",
+        "trash.limits",
+        "log.status",
+        "trash.purge",
+        "trash.space",
         "session.changes",
         "session.mark",
     ];
@@ -475,11 +475,11 @@ mod tests {
             "history" => history::parse(args).map(|parsed| format!("{parsed:?}")),
             "undo" => undo::parse(args).map(|parsed| format!("{parsed:?}")),
             "redo" => redo::parse(args).map(|parsed| format!("{parsed:?}")),
-            "journal.pin" => pin::parse(args).map(|parsed| format!("{parsed:?}")),
-            "journal.limits" => limits::parse(args).map(|parsed| format!("{parsed:?}")),
-            "journal.status" => status::parse(args).map(|parsed| format!("{parsed:?}")),
-            "journal.purge" => purge::parse(args).map(|parsed| format!("{parsed:?}")),
-            "journal.space" => space::parse(args).map(|parsed| format!("{parsed:?}")),
+            "trash.pin" => pin::parse(args).map(|parsed| format!("{parsed:?}")),
+            "trash.limits" => limits::parse(args).map(|parsed| format!("{parsed:?}")),
+            "log.status" => status::parse(args).map(|parsed| format!("{parsed:?}")),
+            "trash.purge" => purge::parse(args).map(|parsed| format!("{parsed:?}")),
+            "trash.space" => space::parse(args).map(|parsed| format!("{parsed:?}")),
             "session.changes" => changes::parse(args).map(|parsed| format!("{parsed:?}")),
             "session.mark" => mark::parse(args).map(|parsed| format!("{parsed:?}")),
             other => panic!("no parser for {other}"),
@@ -494,7 +494,7 @@ mod tests {
             ("undo", "paths") => vec![("id", Value::Int(1))],
             ("undo", "all_sessions") => vec![("to", Value::Int(1))],
             ("session.mark", "remove") => vec![("name", Value::Text("task".to_owned()))],
-            ("journal.pin", other) if other != "id" => {
+            ("trash.pin", other) if other != "id" => {
                 vec![("id", Value::List(vec![Value::Int(1)]))]
             }
             _ => Vec::new(),
@@ -586,7 +586,7 @@ mod tests {
 
     #[test]
     fn a_stage_without_an_argument_entry_fails() {
-        let args = BoundArgs::new("journal.status");
+        let args = BoundArgs::new("log.status");
         let error = status::parse(&args).unwrap_err();
         assert_eq!(error.code, ErrorCode::StageFailed);
     }
@@ -603,14 +603,14 @@ mod tests {
     #[test]
     fn resolves_relative_paths_against_the_base_option() {
         let env = testing::Env::new();
-        let ctx = env.ctx_with("journal.status", |options| {
+        let ctx = env.ctx_with("log.status", |options| {
             options.base = Some(nurt_testkit::paths::abs("/home/user"));
         });
         assert_eq!(
             super::resolve(&ctx, "docs").unwrap(),
             testing::path("/home/user/docs")
         );
-        let ctx = env.ctx("journal.status");
+        let ctx = env.ctx("log.status");
         let error = super::resolve(&ctx, "docs").unwrap_err();
         assert_eq!(error.code, ErrorCode::InvalidValue);
     }
@@ -618,7 +618,7 @@ mod tests {
     #[test]
     fn absolute_paths_ignore_the_base_option_and_multibyte_names_are_kept() {
         let env = testing::Env::new();
-        let ctx = env.ctx_with("journal.status", |options| {
+        let ctx = env.ctx_with("log.status", |options| {
             options.base = Some(nurt_testkit::paths::abs("/home/użytkownik"));
         });
         assert_eq!(
@@ -634,7 +634,7 @@ mod tests {
             super::resolve_opt(&ctx, Some("/srv/data")).unwrap(),
             Some(testing::path("/srv/data"))
         );
-        let relative_base = env.ctx_with("journal.status", |options| {
+        let relative_base = env.ctx_with("log.status", |options| {
             options.base = Some("relative".to_owned());
         });
         let error = super::resolve(&relative_base, "docs").unwrap_err();
@@ -644,18 +644,18 @@ mod tests {
     #[test]
     fn the_session_of_the_request_is_taken_from_its_options() {
         let env = testing::Env::new();
-        let with = env.ctx("journal.status");
+        let with = env.ctx("log.status");
         assert_eq!(
             super::session(&with).map(|session| session.0),
             Some("s1".to_owned())
         );
-        let without = env.ctx_with("journal.status", |options| options.session = None);
+        let without = env.ctx_with("log.status", |options| options.session = None);
         assert_eq!(super::session(&without), None);
     }
 
     #[test]
     fn a_context_without_a_journal_store_fails() {
-        let ctx = testing::bare_ctx("journal.status");
+        let ctx = testing::bare_ctx("log.status");
         let error = super::store(&ctx).err().unwrap();
         assert_eq!(error.code, ErrorCode::StageFailed);
         assert!(error.message.contains("journal store"));

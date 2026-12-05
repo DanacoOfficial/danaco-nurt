@@ -33,7 +33,7 @@
 //! # Changes and the journal
 //!
 //! Operations that change files go through `nurt-fs` ([`plan`]). With
-//! `NURT_NODE_JOURNAL=on` and a journal store installed by the host with
+//! `NURT_NODE_UNDO=on` and a journal store installed by the host with
 //! [`install_journal_store`], each call becomes one journal entry that
 //! `nurt undo` reverts. The default is off: the same code runs on `nurt-fs`
 //! without a journal. A journal that is missing or in trouble never refuses
@@ -65,7 +65,7 @@ mod watch;
 pub use errmap::{FsFailure, OpResult};
 pub use plan::{
     JOURNAL_COMMAND, JOURNAL_VARIABLE, JournalState, Step, finish_all_open_writes,
-    install_journal_store, journal_state, override_journal_request,
+    install_journal_store, log_state, override_journal_request,
 };
 
 use std::cell::Cell;

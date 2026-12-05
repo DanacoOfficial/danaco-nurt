@@ -232,7 +232,7 @@ pub enum ExpiryReason {
     Size,
     /// Reclaimed because the user needed space.
     Space,
-    /// Released by `journal.purge`.
+    /// Released by `trash.purge`.
     Purge,
 }
 
@@ -563,7 +563,7 @@ pub enum JournalNotable {
     },
     /// The operation exceeds the size budget (shown by preview before the
     /// change).
-    JournalOversize {
+    TrashOversize {
         /// Logical size of the operation in bytes.
         size: u64,
         /// Effective limit in bytes.
@@ -571,7 +571,7 @@ pub enum JournalNotable {
     },
     /// A project configuration file tried to change journal settings without
     /// being trusted; ignored.
-    JournalConfigIgnored {
+    TrashConfigIgnored {
         /// Project file.
         file: String,
     },
@@ -1085,7 +1085,7 @@ pub trait MutationTx: Send + Sync {
     /// Rollback is idempotent and is completed by recovery after a crash.
     /// Targets that cannot be restored are listed in
     /// [`RollbackReport::failed`]; an error is returned only when the entry
-    /// itself cannot be read (`E_JOURNAL_CORRUPT`).
+    /// itself cannot be read (`E_TRASH_CORRUPT`).
     fn rollback(self: Box<Self>, reason: RollbackReason) -> Result<RollbackReport>;
 }
 
@@ -1325,7 +1325,7 @@ pub struct BeginRequest {
     pub bulk: bool,
     /// The entry counts towards the step limit. True for every user
     /// operation, including operations with only external effects; false only
-    /// for journal maintenance that changes a user file (`journal.limits` with
+    /// for journal maintenance that changes a user file (`trash.limits` with
     /// user scope writing the configuration file).
     pub counts_as_step: bool,
     /// Time budget for preserving targets declared with
@@ -1386,15 +1386,15 @@ pub enum UndoSelector {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum OnConflict {
-    /// Change nothing and fail with `E_JOURNAL_CONFLICT` (or
-    /// `E_JOURNAL_PARTIAL` for partial entries) listing the differences.
+    /// Change nothing and fail with `E_LOG_CONFLICT` (or
+    /// `E_LOG_PARTIAL` for partial entries) listing the differences.
     #[default]
     Report,
     /// Undo anyway; the current content is preserved in the undo entry. In a
     /// text file that changed after the operation only the changes of the
     /// operation are undone and the later changes stay; a later change of the
     /// same lines, a binary file or content that was not kept fails with
-    /// `E_JOURNAL_CONFLICT` listing them.
+    /// `E_LOG_CONFLICT` listing them.
     Force,
     /// Like [`OnConflict::Force`], but restores the whole file from the state
     /// before the operation and so removes the later changes of the file.
@@ -1404,7 +1404,7 @@ pub enum OnConflict {
     /// For partial entries, undo the remaining items and report the released
     /// ones.
     Partial,
-    /// Change nothing; for partial entries fail with `E_JOURNAL_PARTIAL`.
+    /// Change nothing; for partial entries fail with `E_LOG_PARTIAL`.
     Abort,
 }
 
@@ -1465,7 +1465,7 @@ pub enum ConflictKind {
 }
 
 /// One difference found by the undo check; carried in the details of
-/// `E_JOURNAL_CONFLICT`.
+/// `E_LOG_CONFLICT`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Conflict {
     /// Entry whose item conflicts.
@@ -1751,7 +1751,7 @@ pub struct OperationDetails {
     pub items: Vec<ItemDetail>,
 }
 
-/// Parameters of `journal.pin`.
+/// Parameters of `trash.pin`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct PinRequest {
     /// Entries.
@@ -1762,7 +1762,7 @@ pub struct PinRequest {
     pub until: Option<Duration>,
 }
 
-/// Result of `journal.pin`.
+/// Result of `trash.pin`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PinOutcome {
     /// Entries pinned or released.
@@ -1770,12 +1770,12 @@ pub struct PinOutcome {
     /// Entries that were not available.
     pub not_available: Vec<OpId>,
     /// Entries that expired at once because a release brought them over the
-    /// limits; the report marks them `journal_entries_expired`.
+    /// limits; the report marks them `trash_entries_expired`.
     #[serde(default)]
     pub expired: Vec<OpId>,
 }
 
-/// Selection of `journal.purge`.
+/// Selection of `trash.purge`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PurgeSelector {
@@ -1825,7 +1825,7 @@ impl JournalScope {
     }
 }
 
-/// Parameters of `journal.purge`.
+/// Parameters of `trash.purge`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PurgeRequest {
     /// Volume; `None` means all volumes.
@@ -1854,7 +1854,7 @@ impl PurgeRequest {
     }
 }
 
-/// Result of `journal.purge`.
+/// Result of `trash.purge`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PurgeOutcome {
     /// Entries released.
@@ -1863,7 +1863,7 @@ pub struct PurgeOutcome {
     pub bytes: u64,
 }
 
-/// One entry that `journal.purge` would release.
+/// One entry that `trash.purge` would release.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PurgeCandidate {
     /// Operation number.
@@ -1887,7 +1887,7 @@ pub struct PurgeCandidate {
     pub pinned: bool,
 }
 
-/// What `journal.purge` would release, in ascending order of operation
+/// What `trash.purge` would release, in ascending order of operation
 /// number, without releasing anything.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PurgePlan {
@@ -1919,7 +1919,7 @@ pub enum InactiveReason {
 }
 
 impl InactiveReason {
-    /// Stable name used in `journal.status` and `journal.space`.
+    /// Stable name used in `log.status` and `trash.space`.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::ServiceDown => "service_down",
@@ -1941,7 +1941,7 @@ impl InactiveReason {
     /// use nurt_contracts::report::Irreversible;
     ///
     /// assert_eq!(InactiveReason::BelowReserve.irreversible(), Irreversible::NoSpaceForCopy);
-    /// assert_eq!(InactiveReason::Disabled.irreversible(), Irreversible::JournalInactive);
+    /// assert_eq!(InactiveReason::Disabled.irreversible(), Irreversible::TrashInactive);
     /// ```
     #[must_use]
     pub const fn irreversible(self) -> Irreversible {
@@ -1953,7 +1953,7 @@ impl InactiveReason {
             | Self::MemoryVolume
             | Self::NoAnchor
             | Self::Disabled
-            | Self::NotDurable => Irreversible::JournalInactive,
+            | Self::NotDurable => Irreversible::TrashInactive,
         }
     }
 }
@@ -1998,7 +1998,7 @@ pub struct OldestEntry {
     pub time: WallTime,
 }
 
-/// Parameters of `journal.status`.
+/// Parameters of `log.status`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct StatusRequest {
     /// Volume; `None` means all volumes.
@@ -2034,7 +2034,7 @@ impl StatusRequest {
     }
 }
 
-/// Journal state of one volume (`journal_state` record of `journal.status`).
+/// Journal state of one volume (`log_state` record of `log.status`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct JournalState {
     /// Volume mount point.
@@ -2064,7 +2064,7 @@ pub struct JournalState {
     pub notes: Vec<JournalNotable>,
 }
 
-/// Space report of one volume (`volume` record of `journal.space`).
+/// Space report of one volume (`volume` record of `trash.space`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct VolumeSpace {
     /// Mount point.
@@ -2076,7 +2076,7 @@ pub struct VolumeSpace {
     /// Free bytes as seen by other programs.
     pub free: u64,
     /// Free bytes if the journal were empty.
-    pub free_without_journal: u64,
+    pub free_without_trash: u64,
     /// Bytes the journal could release now.
     pub reclaimable: u64,
     /// Reserve.
@@ -2084,7 +2084,7 @@ pub struct VolumeSpace {
     /// Soft threshold.
     pub soft: u64,
     /// Logical bytes held by the journal.
-    pub journal_bytes: u64,
+    pub trash_bytes: u64,
     /// Why the journal is off; `None` when it is on.
     pub inactive: Option<InactiveReason>,
 }
@@ -2099,7 +2099,7 @@ pub enum LimitsScope {
     User,
 }
 
-/// Parameters of `journal.limits`; without any value the call only reports.
+/// Parameters of `trash.limits`; without any value the call only reports.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct LimitsRequest {
     /// New step limit.
@@ -2125,7 +2125,7 @@ pub struct VolumeRetention {
     pub limits: EffectiveRetention,
 }
 
-/// Result of `journal.limits`.
+/// Result of `trash.limits`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct LimitsOutcome {
     /// Effective limits per volume after the change (or current, when only
@@ -2219,7 +2219,7 @@ pub trait JournalStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_JOURNAL_NOOP` when the entry does not exist or is not
+    /// Fails with `E_LOG_NOOP` when the entry does not exist or is not
     /// committed, and with `E_ROLLBACK_FAILED` listing the items not restored.
     fn rollback_committed(&self, op: OpId, reason: RollbackReason) -> Result<UndoOutcome>;
 
@@ -2249,8 +2249,8 @@ pub trait JournalStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_JOURNAL_NOOP` for an unknown entry and with
-    /// `E_JOURNAL_CORRUPT` for an entry that failed its integrity check.
+    /// Fails with `E_LOG_NOOP` for an unknown entry and with
+    /// `E_TRASH_CORRUPT` for an entry that failed its integrity check.
     fn details(&self, op: OpId) -> Result<OperationDetails>;
 
     /// Undoes entries.
@@ -2262,11 +2262,11 @@ pub trait JournalStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_JOURNAL_NOOP` (nothing to undo, already undone),
-    /// `E_JOURNAL_EXPIRED` (an entry in the selection expired; details list
-    /// the entries), `E_JOURNAL_CONFLICT` (details list [`Conflict`] values),
-    /// `E_JOURNAL_PARTIAL` (details list available and unavailable items),
-    /// `E_JOURNAL_CORRUPT` and `E_ROLLBACK_FAILED`.
+    /// Fails with `E_LOG_NOOP` (nothing to undo, already undone),
+    /// `E_TRASH_EXPIRED` (an entry in the selection expired; details list
+    /// the entries), `E_LOG_CONFLICT` (details list [`Conflict`] values),
+    /// `E_LOG_PARTIAL` (details list available and unavailable items),
+    /// `E_TRASH_CORRUPT` and `E_ROLLBACK_FAILED`.
     fn undo(&self, request: &UndoRequest) -> Result<UndoOutcome>;
 
     /// Redoes an undo entry, with the same check and errors as
@@ -2401,8 +2401,8 @@ pub trait JournalStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_JOURNAL_NOOP` when nothing is selected and with
-    /// `E_JOURNAL_CORRUPT` for a corrupt entry of the selection.
+    /// Fails with `E_LOG_NOOP` when nothing is selected and with
+    /// `E_TRASH_CORRUPT` for a corrupt entry of the selection.
     fn undo_preview(&self, request: &UndoRequest) -> Result<UndoPreview> {
         let _ = request;
         Err(unsupported("undo previews"))
@@ -2539,8 +2539,8 @@ pub enum AdmissionDecision {
     /// Change without preservation.
     Skip {
         /// Reason reported to the user as the irreversible marker of the
-        /// target: `journal_inactive`, `no_space_for_copy`,
-        /// `too_large_for_journal`, `network_volume` or `removable_volume`.
+        /// target: `trash_inactive`, `no_space_for_copy`,
+        /// `too_large_for_trash`, `network_volume` or `removable_volume`.
         reason: Irreversible,
     },
 }

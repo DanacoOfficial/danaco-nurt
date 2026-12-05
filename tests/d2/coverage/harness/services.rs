@@ -15,7 +15,7 @@
 //! volumes wrapped by the mutation audit, with the journal directories of the
 //! account (`JournalDirectories`), the retention limits of the configuration
 //! levels (`ConfiguredLimits`) and admission control of the space service
-//! (`SpaceAdmission`), which also reports `journal.space`. The space service
+//! (`SpaceAdmission`), which also reports `trash.space`. The space service
 //! of a fixture runs in the process of the test: a wake reclaims at once.
 
 use std::collections::HashMap;

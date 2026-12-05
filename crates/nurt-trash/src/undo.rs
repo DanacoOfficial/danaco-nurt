@@ -196,8 +196,8 @@ pub(crate) fn rollback_committed(
 
 /// Undoes the entries selected by the request.
 ///
-/// Fails with `E_JOURNAL_NOOP`, `E_JOURNAL_EXPIRED`, `E_JOURNAL_CORRUPT`,
-/// `E_JOURNAL_PARTIAL` or `E_JOURNAL_CONFLICT` before anything is written,
+/// Fails with `E_LOG_NOOP`, `E_TRASH_EXPIRED`, `E_TRASH_CORRUPT`,
+/// `E_LOG_PARTIAL` or `E_LOG_CONFLICT` before anything is written,
 /// and with the error of the restoring transaction (`E_STALE`,
 /// `E_ROLLBACK_FAILED`, a file system error) after it was rolled back.
 pub(crate) fn undo_with<S>(store: &S, request: &UndoRequest) -> Result<UndoOutcome>
@@ -276,8 +276,8 @@ pub(crate) fn preview(ctx: &JournalCtx, request: &UndoRequest) -> Result<UndoPre
 ///
 /// Differences and expired entries are reported, not raised: a call of `undo`
 /// with `on_conflict: report` would fail with them. Fails with
-/// `E_JOURNAL_NOOP` when the selection holds nothing at all, and with
-/// `E_JOURNAL_CORRUPT` for a corrupt entry of it.
+/// `E_LOG_NOOP` when the selection holds nothing at all, and with
+/// `E_TRASH_CORRUPT` for a corrupt entry of it.
 pub(crate) fn preview_with<S>(store: &S, request: &UndoRequest) -> Result<UndoPreview>
 where
     S: UndoBackend + ?Sized,
@@ -365,7 +365,7 @@ where
 /// reported in `forced`, and the current state is preserved in the new
 /// entry. The source entry becomes undone with the cause of the reason.
 ///
-/// Fails with `E_JOURNAL_NOOP` when the entry does not exist, is not
+/// Fails with `E_LOG_NOOP` when the entry does not exist, is not
 /// committed or has nothing to restore, and with `E_ROLLBACK_FAILED` listing
 /// the items when the restore fails.
 pub(crate) fn rollback_committed_with<S>(

@@ -137,14 +137,14 @@ pub(crate) fn history_changes_nothing(_case: &Case) {
     });
 }
 
-/// `journal.space` changes nothing.
+/// `trash.space` changes nothing.
 pub(crate) fn journal_space_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
         fixture.journal.space(None).expect("space is reported");
     });
 }
 
-/// `journal.status` changes nothing.
+/// `log.status` changes nothing.
 pub(crate) fn journal_status_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
         fixture.journal.status(None).expect("status is reported");
@@ -166,7 +166,7 @@ fn session_scope() -> LimitsScope {
     LimitsScope::Session(SessionId(SESSION.to_owned()))
 }
 
-/// `journal.limits` without values and with `preview` changes nothing.
+/// `trash.limits` without values and with `preview` changes nothing.
 pub(crate) fn journal_limits_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
         let shown = fixture
@@ -521,7 +521,7 @@ fn three_entries(fixture: &Fixture) -> Vec<OpId> {
         .collect()
 }
 
-/// `journal.purge up_to:` releases entries up to a number; they cannot be
+/// `trash.purge up_to:` releases entries up to a number; they cannot be
 /// undone.
 pub(crate) fn journal_purge_up_to_is_marked_irreversible(_case: &Case) {
     let fixture = Fixture::standard();
@@ -537,7 +537,7 @@ pub(crate) fn journal_purge_up_to_is_marked_irreversible(_case: &Case) {
     );
 }
 
-/// `journal.purge` of all entries releases every entry.
+/// `trash.purge` of all entries releases every entry.
 pub(crate) fn journal_purge_all_is_marked_irreversible(_case: &Case) {
     let fixture = Fixture::standard();
     let ops = three_entries(&fixture);
@@ -547,7 +547,7 @@ pub(crate) fn journal_purge_all_is_marked_irreversible(_case: &Case) {
     assert_eq!(fixture.status().entries_available, 0);
 }
 
-/// `journal.purge id:` releases the named entries without older ones.
+/// `trash.purge id:` releases the named entries without older ones.
 pub(crate) fn journal_purge_id_is_marked_irreversible(_case: &Case) {
     let fixture = Fixture::standard();
     let ops = three_entries(&fixture);
@@ -571,7 +571,7 @@ fn pin(fixture: &Fixture, ids: Vec<OpId>, release: bool) {
     assert_eq!(outcome.changed, ids);
 }
 
-/// `journal.pin` sets the pin marker without a new entry; release clears it.
+/// `trash.pin` sets the pin marker without a new entry; release clears it.
 pub(crate) fn journal_pin_is_undone_and_redone(_case: &Case) {
     let fixture = Fixture::standard();
     let ops = three_entries(&fixture);
@@ -658,7 +658,7 @@ pub(crate) fn journal_limits_user_is_undone_or_marked_irreversible(_case: &Case)
     let written = fixture
         .history()
         .into_iter()
-        .find(|record| record.kind == "journal.limits")
+        .find(|record| record.kind == "trash.limits")
         .expect("the limit write is recorded");
     let undone = fixture
         .journal

@@ -1089,7 +1089,7 @@ mod jobs_states {
         assert_eq!(applied[0].after.size, Some(4));
         let handle = tx.commit().unwrap();
         assert_eq!(handle.op, None);
-        assert_eq!(handle.irreversible[0].reason, Irreversible::JournalInactive);
+        assert_eq!(handle.irreversible[0].reason, Irreversible::TrashInactive);
     }
 }
 

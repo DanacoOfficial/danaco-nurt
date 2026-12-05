@@ -55,10 +55,7 @@ fn preserve_reports_journal_inactive() {
     assert_eq!(tx.op(), Some(OpId(1)));
     assert_eq!(preserved.len(), 1);
     assert_eq!(preserved[0].mode, PreserveMode::None);
-    assert_eq!(
-        preserved[0].irreversible,
-        Some(Irreversible::JournalInactive)
-    );
+    assert_eq!(preserved[0].irreversible, Some(Irreversible::TrashInactive));
     assert_eq!(preserved[0].before.size, Some(3));
 }
 
@@ -89,7 +86,7 @@ fn preserve_apply_commit_changes_the_file() {
     assert_eq!(handle.targets.len(), 1);
     assert_eq!(handle.targets[0].mode, PreserveMode::None);
     assert_eq!(handle.irreversible.len(), 1);
-    assert_eq!(handle.irreversible[0].reason, Irreversible::JournalInactive);
+    assert_eq!(handle.irreversible[0].reason, Irreversible::TrashInactive);
     assert_eq!(journal.committed(), [OpId(1)]);
     assert!(
         fs.mutations()

@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::purge
-// Responsibility:   Stage of the `journal.purge` command: releases journal entries and the space they hold at once.
+// Responsibility:   Stage of the `trash.purge` command: releases journal entries and the space they hold at once.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `journal.purge` command: releases journal entries and the
+//! Stage of the `trash.purge` command: releases journal entries and the
 //! space they hold at once.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
@@ -26,12 +26,12 @@ use nurt_contracts::value::{Fields, Instant, Record, Size, Value};
 
 use super::{Params, records};
 
-const NAME: &str = "journal.purge";
+const NAME: &str = "trash.purge";
 
 /// Value of `volume` that selects every volume.
 const ALL_VOLUMES: &str = "all";
 
-/// Arguments of `journal.purge`.
+/// Arguments of `trash.purge`.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct PurgeArgs {
     /// Path on the volume; `None` selects every volume.
@@ -41,7 +41,7 @@ pub(super) struct PurgeArgs {
     scope: JournalScope,
 }
 
-/// Reads the arguments of `journal.purge`.
+/// Reads the arguments of `trash.purge`.
 pub(super) fn parse(args: &BoundArgs) -> Result<PurgeArgs> {
     let params = Params::new(args);
     let volume = match params.value("volume")? {
@@ -315,7 +315,7 @@ fn purged(described: &Described) -> Option<IrreversibleEntry> {
     Some(entry)
 }
 
-/// The `journal.purge` command.
+/// The `trash.purge` command.
 pub(super) struct Purge;
 
 impl StageImpl for Purge {

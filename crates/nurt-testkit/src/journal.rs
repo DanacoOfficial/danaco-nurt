@@ -17,7 +17,7 @@
 //! underlying [`FsWrite`] with a scope of purpose
 //! [`ScopePurpose::Operation`], nothing is preserved, and every target is
 //! reported with [`PreserveMode::None`] and the irreversible reason
-//! [`Irreversible::JournalInactive`]. [`RecordingJournal`] behaves the same,
+//! [`Irreversible::TrashInactive`]. [`RecordingJournal`] behaves the same,
 //! keeps the list of calls in order and a register of transactions
 //! ([`TxRecord`]).
 //!
@@ -35,7 +35,7 @@
 //! | mode of an absent target | [`PreserveMode::None`] | [`PreserveMode::Created`] |
 //! | rollback | lists changed targets as failed | restores them in reverse order |
 //! | failed call | rolls back, returns the error | restores; `E_ROLLBACK_FAILED` when incomplete |
-//! | [`JournalStore::rollback_committed`] | `E_JOURNAL_NOOP` | restores the committed operation |
+//! | [`JournalStore::rollback_committed`] | `E_LOG_NOOP` | restores the committed operation |
 //!
 //! [`TestAdmission`] implements [`Admission`] with fixed answers.
 //!
@@ -1224,7 +1224,7 @@ impl NoopTx<'_> {
         if self.journal.keep || self.request.kind.is_erase() {
             Irreversible::PreviousContentNotKept
         } else {
-            Irreversible::JournalInactive
+            Irreversible::TrashInactive
         }
     }
 

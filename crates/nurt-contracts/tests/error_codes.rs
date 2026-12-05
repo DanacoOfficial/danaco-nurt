@@ -266,7 +266,7 @@ fn scanner_finds_codes() {
         mentioned_codes("see `E_STALE`, not NURT_E_IO or E_* or E_"),
         ["E_STALE"]
     );
-    assert_eq!(mentioned_codes("E_JOURNAL_PARTIAL."), ["E_JOURNAL_PARTIAL"]);
+    assert_eq!(mentioned_codes("E_LOG_PARTIAL."), ["E_LOG_PARTIAL"]);
 }
 
 #[test]

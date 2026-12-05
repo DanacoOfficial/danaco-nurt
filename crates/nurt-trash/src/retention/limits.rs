@@ -11,7 +11,7 @@
 
 //! Run-time limit changes and retention status.
 //!
-//! `journal.limits` with `scope: session` keeps the limits of a session in a
+//! `trash.limits` with `scope: session` keeps the limits of a session in a
 //! file of the state directory (`journal-limits/<hash>.json`), never in the
 //! memory of a process; the file is removed after `session.ttl` without
 //! calls of the session or when the session ends. The limits of all live
@@ -21,7 +21,7 @@
 //! a step.
 //!
 //! Lowering a limit expires entries at once; raising it never restores
-//! expired entries. `journal.status` is the only report of retention state.
+//! expired entries. `log.status` is the only report of retention state.
 
 use std::collections::BTreeSet;
 
@@ -169,7 +169,7 @@ pub(crate) fn end_session_store(store: &dyn RetentionStore, session: &SessionId)
     store.remove_file(Area::State, &session_file(session))
 }
 
-/// Shows or changes limits (`journal.limits`).
+/// Shows or changes limits (`trash.limits`).
 ///
 /// Without values the effective limits of the selected volumes are
 /// reported and nothing changes. With values the limits are validated,
@@ -427,7 +427,7 @@ fn bytes_of(entries: &[EntryFacts], ops: &[OpId]) -> u64 {
         .sum()
 }
 
-/// Retention state of the selected volumes (`journal.status`).
+/// Retention state of the selected volumes (`log.status`).
 ///
 /// A volume that contains the requested path but has no journal yet reports
 /// an empty journal.
@@ -460,7 +460,7 @@ pub(crate) fn status_store(
         .collect();
     let resolver = snapshot.resolver();
     // The scope is decided for the whole entry, on every volume it spans, as
-    // `journal.purge` does: the counts of an account never include the entries
+    // `trash.purge` does: the counts of an account never include the entries
     // that another account made on the shared volume.
     let groups = grouped(snapshot.entries.iter().filter(|part| !part.rolled_back));
     let account = snapshot.account.as_deref();
@@ -540,7 +540,7 @@ pub(crate) fn status_store(
     Ok(states)
 }
 
-/// Retention state of the journal store per volume (`journal.status`).
+/// Retention state of the journal store per volume (`log.status`).
 ///
 /// A volume that contains `volume` but has no journal yet reports an empty
 /// journal.
@@ -565,11 +565,11 @@ pub(crate) fn end_session(ctx: &JournalCtx, session: &SessionId) -> Result<()> {
     end_session_store(&CtxStore(ctx), session)
 }
 
-/// Shows or changes the limits of the journal store (`journal.limits`).
+/// Shows or changes the limits of the journal store (`trash.limits`).
 ///
 /// `scope: user` writes the user configuration file set by
 /// [`JournalBuilder::user_config`](crate::JournalBuilder::user_config)
-/// through a transaction of kind `journal.limits` that does not count as a
+/// through a transaction of kind `trash.limits` that does not count as a
 /// step and can be undone.
 ///
 /// # Errors
@@ -1032,7 +1032,7 @@ mod tests {
         assert_eq!(
             state.notes,
             [
-                JournalNotable::JournalConfigIgnored {
+                JournalNotable::TrashConfigIgnored {
                     file: "project.toml".to_owned()
                 },
                 JournalNotable::RaisedToFloor {

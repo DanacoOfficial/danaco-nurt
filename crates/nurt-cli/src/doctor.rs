@@ -167,15 +167,15 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
     ));
     checks.push(match engine.journal_problem() {
         Some(problem) => {
-            let mut detail = format!("the journal did not start: {problem}");
+            let mut detail = format!("the trash did not start: {problem}");
             let causes = crate::repl::recovery_causes(problem);
             if !causes.is_empty() {
                 detail.push_str("; causes: ");
                 detail.push_str(&causes.join("; "));
             }
-            check("journal", Verdict::Unavailable, detail)
+            check("trash", Verdict::Unavailable, detail)
         }
-        None => component("journal", engine.space(None).map(|_| ())),
+        None => component("trash", engine.space(None).map(|_| ())),
     });
     if let Some(note) = engine.volume_note() {
         checks.push(check("volumes", Verdict::Unavailable, note));
@@ -311,15 +311,15 @@ mod tests {
     #[test]
     fn component_check_reports_the_error_code_of_a_missing_part() {
         let missing = component(
-            "journal",
+            "trash",
             Err(nurt_contracts::error::Error::new(
                 nurt_contracts::error::ErrorCode::Unsupported,
-                "no journal",
+                "no trash",
             )),
         );
         assert_eq!(missing.verdict, Verdict::Unavailable);
         assert_eq!(missing.detail, "E_UNSUPPORTED");
-        let present = component("journal", Ok(()));
+        let present = component("trash", Ok(()));
         assert_eq!(
             (present.verdict, present.detail.as_str()),
             (Verdict::Ok, "available")

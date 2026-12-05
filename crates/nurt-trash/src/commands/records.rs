@@ -879,7 +879,7 @@ mod tests {
     #[test]
     fn effect_outcomes_carry_changes_and_markers_only_when_there_are_some() {
         let bare = outcome(
-            effect("journal.pin", EffectStatus::Ok),
+            effect("trash.pin", EffectStatus::Ok),
             Vec::new(),
             Vec::new(),
         );
@@ -887,7 +887,7 @@ mod tests {
         assert!(bare.irreversible.is_empty());
         let marker = marker(Irreversible::Purged, &[OpId(1)]).unwrap();
         let full = outcome(
-            effect("journal.purge", EffectStatus::Ok),
+            effect("trash.purge", EffectStatus::Ok),
             vec![Change::new(
                 nurt_testkit::paths::abs("/d/a.txt"),
                 ChangeAction::Delete,

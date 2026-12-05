@@ -2273,7 +2273,7 @@
           ]
         },
         "session": {
-          "description": "Session identifier recorded in the journal.",
+          "description": "Session identifier recorded in the log.",
           "type": [
             "string",
             "null"

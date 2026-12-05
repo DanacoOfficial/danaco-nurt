@@ -105,9 +105,9 @@ struct Known {
 /// serialized, and the [`EntryCatalog`] coordinates with other processes.
 /// The journal must establish [`Admission::eligibility`] of a volume before
 /// it asks [`Admission::admit`] for targets on it; targets on a volume not
-/// seen before are changed without preservation (`journal_inactive`).
+/// seen before are changed without preservation (`trash_inactive`).
 ///
-/// As the [`SpaceReporter`] of the journal it produces the `journal.space`
+/// As the [`SpaceReporter`] of the journal it produces the `trash.space`
 /// records: free space, free space without the journal, reclaimable bytes,
 /// reserve, soft threshold, journal bytes and the reason the journal is off.
 pub struct SpaceAdmission {
@@ -152,7 +152,7 @@ fn hard(state: VolumeState) -> bool {
     matches!(state, VolumeState::Hard | VolumeState::Emergency)
 }
 
-/// `journal.space` record of a volume.
+/// `trash.space` record of a volume.
 fn space_record(
     info: &VolumeInfo,
     reading: &Measurement,
@@ -160,7 +160,7 @@ fn space_record(
     entries: &[EntrySummary],
     eligibility: Eligibility,
 ) -> VolumeSpace {
-    let journal_bytes = entries
+    let trash_bytes = entries
         .iter()
         .fold(0_u64, |sum, entry| sum.saturating_add(entry.bytes));
     let reclaimable = entries
@@ -177,11 +177,11 @@ fn space_record(
         filesystem: info.fs_type.clone(),
         total: reading.total,
         free: reading.free,
-        free_without_journal: reading.free.saturating_add(journal_bytes),
+        free_without_trash: reading.free.saturating_add(trash_bytes),
         reclaimable,
         reserve: thresholds.reserve,
         soft: thresholds.soft,
-        journal_bytes,
+        trash_bytes,
         inactive,
     }
 }
@@ -348,15 +348,15 @@ impl SpaceAdmission {
     /// Steps 1–3 of the decision: eligibility, liveness, size limits.
     fn precheck(&self, request: &AdmissionRequest) -> Option<Irreversible> {
         let Some(known) = self.known(&request.volume) else {
-            return Some(Irreversible::JournalInactive);
+            return Some(Irreversible::TrashInactive);
         };
         if let Eligibility::Inactive(reason) = known.class {
             return Some(reason.irreversible());
         }
         if self.link.liveness() == ServiceLiveness::Down {
-            return Some(Irreversible::JournalInactive);
+            return Some(Irreversible::TrashInactive);
         }
-        too_large(request).then_some(Irreversible::TooLargeForJournal)
+        too_large(request).then_some(Irreversible::TooLargeForTrash)
     }
 
     /// Synchronous reclaim within the budget, then the final decision.
@@ -481,10 +481,10 @@ impl Admission for SpaceAdmission {
             return skip(reason);
         }
         let Some(known) = self.known(&request.volume) else {
-            return skip(Irreversible::JournalInactive);
+            return skip(Irreversible::TrashInactive);
         };
         let Ok(reading) = self.measure(&request.volume) else {
-            return skip(Irreversible::JournalInactive);
+            return skip(Irreversible::TrashInactive);
         };
         let thresholds = self.thresholds(&reading);
         let state = thresholds::state(reading.free, &thresholds);
@@ -727,7 +727,7 @@ mod tests {
         limited.op_size = 101;
         assert_eq!(
             setup.admission.admit(&limited),
-            skipped(Irreversible::TooLargeForJournal)
+            skipped(Irreversible::TooLargeForTrash)
         );
     }
 
@@ -740,7 +740,7 @@ mod tests {
         large.bytes_held = 300;
         assert_eq!(
             setup.admission.admit(&large),
-            skipped(Irreversible::TooLargeForJournal)
+            skipped(Irreversible::TooLargeForTrash)
         );
         assert!(setup.catalog.tombs().is_empty());
     }
@@ -779,7 +779,7 @@ mod tests {
         let setup = Setup::unregistered(0);
         assert_eq!(
             setup.admission.admit(&request(1)),
-            skipped(Irreversible::JournalInactive)
+            skipped(Irreversible::TrashInactive)
         );
     }
 
@@ -792,11 +792,11 @@ mod tests {
                 Irreversible::RemovableVolume,
             ),
             (InactiveReason::BelowReserve, Irreversible::NoSpaceForCopy),
-            (InactiveReason::MemoryVolume, Irreversible::JournalInactive),
-            (InactiveReason::NoAnchor, Irreversible::JournalInactive),
-            (InactiveReason::Disabled, Irreversible::JournalInactive),
-            (InactiveReason::NotDurable, Irreversible::JournalInactive),
-            (InactiveReason::ServiceDown, Irreversible::JournalInactive),
+            (InactiveReason::MemoryVolume, Irreversible::TrashInactive),
+            (InactiveReason::NoAnchor, Irreversible::TrashInactive),
+            (InactiveReason::Disabled, Irreversible::TrashInactive),
+            (InactiveReason::NotDurable, Irreversible::TrashInactive),
+            (InactiveReason::ServiceDown, Irreversible::TrashInactive),
         ];
         for (class, expected) in cases {
             let setup = Setup::unregistered(0);
@@ -843,7 +843,7 @@ mod tests {
         );
         assert_eq!(
             setup.admission.admit(&request(1)),
-            skipped(Irreversible::JournalInactive)
+            skipped(Irreversible::TrashInactive)
         );
     }
 
@@ -875,7 +875,7 @@ mod tests {
         setup.volume.fail_space(true);
         assert_eq!(
             setup.admission.admit(&request(1)),
-            skipped(Irreversible::JournalInactive)
+            skipped(Irreversible::TrashInactive)
         );
         let status = setup.admission.volume_status(&volume_id());
         assert_eq!(status.state, VolumeState::Hard);
@@ -1074,9 +1074,9 @@ mod tests {
         assert_eq!(record.filesystem, "ext4");
         assert_eq!(record.total, CAPACITY);
         assert_eq!(record.free, 5_000);
-        assert_eq!(record.journal_bytes, 950);
+        assert_eq!(record.trash_bytes, 950);
         assert_eq!(record.reclaimable, 500);
-        assert_eq!(record.free_without_journal, 5_950);
+        assert_eq!(record.free_without_trash, 5_950);
         assert_eq!(record.reserve, RESERVE);
         assert_eq!(record.soft, SOFT);
         assert_eq!(record.inactive, None);
@@ -1104,7 +1104,7 @@ mod tests {
                 Eligibility::Inactive(reason),
             );
             assert_eq!(record.inactive, Some(reason));
-            assert_eq!(record.journal_bytes, 950);
+            assert_eq!(record.trash_bytes, 950);
         }
     }
 
@@ -1115,7 +1115,7 @@ mod tests {
         let one = setup.admission.space(Some(&path("vol/a"))).expect("space");
         assert_eq!(one.len(), 1);
         assert_eq!(one[0].free, 8_300);
-        assert_eq!(one[0].journal_bytes, 700);
+        assert_eq!(one[0].trash_bytes, 700);
         assert_eq!(one[0].inactive, None);
         let all = setup.admission.space(None).expect("space");
         assert_eq!(all, one);

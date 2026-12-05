@@ -337,7 +337,7 @@ fn catalog_lists_the_groups_and_help_topics_report_the_missing_components() {
 fn doctor_lists_the_checks_of_the_installation() {
     let outcome = call(&["doctor"]);
     assert_eq!(outcome.code, 0);
-    for name in ["version", "state directory", "journal"] {
+    for name in ["version", "state directory", "trash"] {
         assert!(outcome.out.contains(name), "{name}");
     }
     for name in nurt_cli::args::SUBCOMMANDS {
@@ -943,7 +943,7 @@ fn doctor_lists_the_features_of_the_build() {
         ("lsp", cfg!(feature = "lsp")),
         ("migrate", cfg!(feature = "migrate")),
         ("service", cfg!(feature = "service")),
-        ("journal", cfg!(feature = "journal")),
+        ("trash", cfg!(feature = "trash")),
     ] {
         assert_eq!(row.contains(feature), linked, "{feature}: {row}");
     }

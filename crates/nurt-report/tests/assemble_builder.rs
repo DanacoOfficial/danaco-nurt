@@ -386,7 +386,7 @@ fn operation_record_gives_number_and_journal_reasons() {
         id: 33,
         irreversible: vec![IrreversibleEntry {
             count: Some(3),
-            ..IrreversibleEntry::new(Irreversible::JournalEntriesExpired)
+            ..IrreversibleEntry::new(Irreversible::TrashEntriesExpired)
         }],
         ..Operation::default()
     };
@@ -403,7 +403,7 @@ fn operation_record_gives_number_and_journal_reasons() {
         reasons,
         vec![
             Irreversible::ExternalEffect,
-            Irreversible::JournalEntriesExpired
+            Irreversible::TrashEntriesExpired
         ]
     );
 }
@@ -489,7 +489,7 @@ fn reports_carry_nothing_about_undo() {
             .changes((0..250).map(|index| {
                 TargetChange::file(Change {
                     size_before: Some(Size::from_bytes(10)),
-                    irreversible: Some(Irreversible::JournalInactive),
+                    irreversible: Some(Irreversible::TrashInactive),
                     ..Change::new(
                         format!("/srv/app/build/{index}.o").as_str(),
                         ChangeAction::Delete,

@@ -211,7 +211,7 @@ pub const fn category_name(category: Category) -> &'static str {
         Category::Change => "change",
         Category::Run => "run",
         Category::System => "system",
-        Category::Journal => "journal",
+        Category::Log => "log",
         Category::Help => "help",
     }
 }
@@ -479,7 +479,7 @@ summary = "Push."
     #[test]
     fn category_names_are_the_names_of_the_catalog() {
         assert_eq!(category_name(Category::Source), "source");
-        assert_eq!(category_name(Category::Journal), "journal");
+        assert_eq!(category_name(Category::Log), "log");
         assert_eq!(category_name(Category::Help), "help");
     }
 

@@ -256,7 +256,7 @@ async fn call_error_and_invalid_arguments_set_is_error() {
     assert_eq!(response["result"]["isError"], true);
     assert_eq!(
         text(&response),
-        "call failed: NURT_E_IO: journal is not writable"
+        "call failed: NURT_E_IO: trash is not writable"
     );
 
     let (response, _) = client
@@ -316,7 +316,7 @@ async fn check_tool_reports_call_and_argument_errors_as_text() {
     assert_eq!(failed["result"]["isError"], true);
     assert_eq!(
         text(&failed),
-        "call failed: NURT_E_IO: journal is not writable"
+        "call failed: NURT_E_IO: trash is not writable"
     );
     let (invalid, _) = client.tool(2, "nurt_check", json!({})).await;
     assert_eq!(invalid["result"]["isError"], true);

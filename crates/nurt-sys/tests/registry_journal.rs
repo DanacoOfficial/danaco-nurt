@@ -537,7 +537,7 @@ fn registry_snapshot_too_large_marks_irreversible() {
     assert_eq!(preimage.irreversible.len(), 1);
     assert_eq!(
         preimage.irreversible[0].reason,
-        Irreversible::TooLargeForJournal
+        Irreversible::TooLargeForTrash
     );
     assert_eq!(
         preimage.irreversible[0].path.as_deref(),

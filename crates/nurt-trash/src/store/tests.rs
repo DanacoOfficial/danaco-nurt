@@ -1050,7 +1050,7 @@ fn user_scope_writes_the_configuration_file_in_an_undoable_entry() {
     assert!(written.contains("max_ops = 2"), "{written}");
 
     let row = env.index_row(OpId(4));
-    assert_eq!(row.kind, OpKind::command("journal.limits"));
+    assert_eq!(row.kind, OpKind::command("trash.limits"));
     assert!(!row.counts_as_step);
     let undone = journal
         .undo(&UndoRequest {

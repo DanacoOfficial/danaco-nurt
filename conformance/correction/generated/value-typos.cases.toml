@@ -621,10 +621,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The value ssesion of scope is within the distance threshold of session only.'
 method = "correct"
-program = 'journal.limits scope: ssesion'
+program = 'trash.limits scope: ssesion'
 
 [case.expect]
-program = 'journal.limits scope: session'
+program = 'trash.limits scope: session'
 corrections = [{ rule = 'V01', class = 'F', from = 'ssesion', to = 'session' }]
 
 [[case]]

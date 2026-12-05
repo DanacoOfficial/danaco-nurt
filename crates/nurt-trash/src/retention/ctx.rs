@@ -49,7 +49,7 @@ mod orphans;
 /// File in the entry directory that records why the entry expires.
 pub(crate) const EXPIRY_FILE: &str = "EXPIRY";
 
-/// Audit records of retention (`journal.purge`) in the state directory.
+/// Audit records of retention (`trash.purge`) in the state directory.
 pub(crate) const AUDIT_FILE: &str = "journal-audit.jsonl";
 
 /// Permission bits of directories created for retention files and for the
@@ -57,7 +57,7 @@ pub(crate) const AUDIT_FILE: &str = "journal-audit.jsonl";
 const DIR_MODE: u32 = 0o700;
 
 /// Kind of the entry that records a change of the user configuration file.
-const LIMITS_KIND: &str = "journal.limits";
+const LIMITS_KIND: &str = "trash.limits";
 
 /// Catalog and correction revision recorded for the program of a journal
 /// maintenance entry, which is not bound from a catalog.
@@ -284,7 +284,7 @@ impl CtxStore<'_> {
 /// Decides which entries were rolled back before their commit.
 ///
 /// Such an entry is not an operation of the journal: `history` does not list
-/// it, `journal.status` does not count it, its removal writes no tombstone and
+/// it, `log.status` does not count it, its removal writes no tombstone and
 /// expiry does not report it. The decision is the same for every caller. An
 /// entry in the state `undone` was rolled back before the commit exactly when
 /// the account index has no row for it, because the row is written at commit;
@@ -730,7 +730,7 @@ impl RetentionStore for CtxStore<'_> {
     }
 
     /// Writes the user configuration file in a transaction of kind
-    /// `journal.limits` that does not count as a step; missing parent
+    /// `trash.limits` that does not count as a step; missing parent
     /// directories are created by the same transaction, so undo of the entry
     /// restores the previous state completely.
     fn write_user_config(&self, content: &str) -> Result<OpId> {
@@ -742,7 +742,7 @@ impl RetentionStore for CtxStore<'_> {
             .collect();
         ops.push(FileOp::write(path.clone(), content.as_bytes().to_vec()));
         // A failed recovery is recorded in the context; the transaction then
-        // keeps no previous content and reports `journal_error`.
+        // keeps no previous content and reports `trash_error`.
         let _ = recovery::ensure_recovered(self.0);
         let mut transaction = tx::begin(
             self.0,
@@ -1596,7 +1596,7 @@ mod tests {
             .map(|line| serde_json::from_slice(line).unwrap())
             .collect();
         assert_eq!(records.len(), 3);
-        assert_eq!(records[0]["event"], "journal.purge");
+        assert_eq!(records[0]["event"], "trash.purge");
         assert_eq!(records[0]["released"], json!([1, 2]));
     }
 

@@ -54,7 +54,7 @@
 //! The reclaim of an entry removes its lock file. A lock file that belongs to
 //! no entry (no `ops/<N>`, `ops/<N>.tmp`, `reap/<N>` and no `pending/<N>`),
 //! older than ten minutes and held by no process is removed by the expiry pass
-//! and by `journal.purge`.
+//! and by `trash.purge`.
 
 use nurt_contracts::fs::{AbsPath, Fs, FsErrorKind, FsResult};
 use nurt_contracts::journal::{OpId, TargetIndex};

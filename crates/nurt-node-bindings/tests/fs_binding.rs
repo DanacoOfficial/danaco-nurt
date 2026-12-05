@@ -530,7 +530,7 @@ impl Drop for JournalOn {
 #[test]
 fn the_default_is_a_journal_that_is_off() {
     let _space = Workspace::new();
-    assert_eq!(plan::journal_state(), JournalState::Off);
+    assert_eq!(plan::log_state(), JournalState::Off);
     assert!(!plan::parse_journal_request("off"));
     assert!(plan::parse_journal_request("on"));
 }
@@ -539,7 +539,7 @@ fn the_default_is_a_journal_that_is_off() {
 fn with_the_journal_on_a_write_is_one_committed_entry() {
     let space = Workspace::new();
     let guard = JournalOn::start();
-    assert_eq!(plan::journal_state(), JournalState::Active);
+    assert_eq!(plan::log_state(), JournalState::Active);
     let path = space.path("journaled.txt");
     ops::write_path(&path, b"recorded".to_vec(), write_flags(), 0o644).expect("write");
     assert_eq!(std::fs::read(&path).expect("read"), b"recorded");

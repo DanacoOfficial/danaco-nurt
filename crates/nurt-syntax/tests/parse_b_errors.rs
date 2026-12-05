@@ -178,10 +178,10 @@ fn extra_closing_parenthesis_is_reported() {
 
 #[test]
 fn two_statements_on_one_line_offer_line_break() {
-    let data = error("history() journal.space()");
+    let data = error("history() trash.space()");
     assert_eq!(data.code, ErrorCode::Syntax);
     assert_eq!(data.at, Some(At::new(1, 11, 7).with_stage(Stage::Parse)));
-    assert_eq!(data.fix, ["history()\njournal.space()"]);
+    assert_eq!(data.fix, ["history()\ntrash.space()"]);
     assert_message_style(&data.message);
 }
 

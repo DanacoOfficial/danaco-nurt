@@ -124,7 +124,7 @@ impl MemoryJournal {
     ///
     /// # Errors
     ///
-    /// Fails with `E_JOURNAL_NOOP` when no operation is left to undo.
+    /// Fails with `E_LOG_NOOP` when no operation is left to undo.
     pub fn undo_last(&self) -> Result<OpId> {
         let mut state = self.lock();
         let entry = state

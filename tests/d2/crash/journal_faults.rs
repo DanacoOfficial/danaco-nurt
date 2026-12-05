@@ -42,7 +42,7 @@ const SHORT_READ: usize = 2;
 const MAX_REPORTED: usize = 20;
 /// Irreversible reasons acceptable when the journal has no space.
 const NO_SPACE_REASONS: [Irreversible; 2] =
-    [Irreversible::NoSpaceForCopy, Irreversible::JournalError];
+    [Irreversible::NoSpaceForCopy, Irreversible::TrashError];
 /// Cases receiving every error kind at every call: every preservation mode
 /// of file content and the bulk operation.
 const FAULT_CASES: [Case; 7] = [

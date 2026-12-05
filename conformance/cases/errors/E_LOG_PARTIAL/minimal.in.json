@@ -3,7 +3,7 @@
   "status": "failed",
   "kind": "replace",
   "error": {
-    "code": "E_JOURNAL_PARTIAL",
+    "code": "E_LOG_PARTIAL",
     "message": "conformance case",
     "at": { "stage": "4" }
   }

@@ -367,9 +367,9 @@ fn let_statement_binds_pipeline() {
 
 #[test]
 fn statements_are_separated_by_line_breaks() {
-    let tree = statements("history()\n\n\njournal.space()\n");
+    let tree = statements("history()\n\n\ntrash.space()\n");
     assert_eq!(tree.as_array().unwrap().len(), 2);
-    assert_eq!(error_code("history() journal.space()"), ErrorCode::Syntax);
+    assert_eq!(error_code("history() trash.space()"), ErrorCode::Syntax);
 }
 
 #[test]

@@ -709,11 +709,11 @@ record_kinds! {
     Branch = "branch",
     /// Scheduled task (`schedule.list`).
     Schedule = "schedule",
-    /// Entry of the operation journal (`history`).
+    /// Entry of the operation log (`history`).
     Operation = "operation",
     /// Response that an HTTP request received (`http.request`).
     Response = "response",
-    /// Volume as seen by the journal (`journal.space`).
+    /// Volume as seen by the trash (`trash.space`).
     Volume = "volume",
     /// Description of an installed program (`program.search`).
     ProgramCard = "program_card",
@@ -730,9 +730,9 @@ record_kinds! {
     Effect = "effect",
     /// Value in the Windows registry (`read "registry:/…"`).
     RegistryValue = "registry_value",
-    /// State and limits of the operation journal (`journal.status`,
-    /// `journal.limits`).
-    JournalState = "journal_state",
+    /// State and limits of the operation log (`log.status`,
+    /// `trash.limits`).
+    JournalState = "log_state",
     /// Result of an expression (`evaluate`).
     Value = "value",
     /// Group of records (`group`).

@@ -28,7 +28,7 @@
       "type": "string"
     },
     "op": {
-      "description": "Number of the journal entry of the operation, from 1; absent for\nreading programs, previews and changing programs without targets.",
+      "description": "Number of the log entry of the operation, from 1; absent for\nreading programs, previews and changing programs without targets.",
       "type": [
         "integer",
         "null"
@@ -818,7 +818,7 @@
           "minimum": 0
         },
         "operations": {
-          "description": "Journal operations of the session that changed the file; present\nonly in the result of `session.changes`.",
+          "description": "Logged operations of the session that changed the file; present\nonly in the result of `session.changes`.",
           "type": [
             "integer",
             "null"
@@ -1105,22 +1105,22 @@
           "const": "no_space_for_copy"
         },
         {
-          "description": "The journal is disabled or its space service is not running.",
+          "description": "The log is disabled or its space service is not running.",
           "type": "string",
-          "const": "journal_inactive"
+          "const": "trash_inactive"
         },
         {
-          "description": "The target lies on a network volume without a journal.",
+          "description": "The target lies on a network volume without a log.",
           "type": "string",
           "const": "network_volume"
         },
         {
-          "description": "The target lies on a removable volume without a journal.",
+          "description": "The target lies on a removable volume without a log.",
           "type": "string",
           "const": "removable_volume"
         },
         {
-          "description": "Journal entries were purged.",
+          "description": "Log entries were purged.",
           "type": "string",
           "const": "purged"
         },
@@ -1130,9 +1130,9 @@
           "const": "special_file"
         },
         {
-          "description": "The operation is larger than the limit for a single journal entry.",
+          "description": "The operation is larger than the limit for a single log entry.",
           "type": "string",
-          "const": "too_large_for_journal"
+          "const": "too_large_for_trash"
         },
         {
           "description": "Preserved content of part of a bulk operation was released to free disk space.",
@@ -1150,14 +1150,14 @@
           "const": "process_state_changed"
         },
         {
-          "description": "Journal entries of earlier operations expired because of this\noperation, for example when the journal limits were lowered.",
+          "description": "Log entries of earlier operations expired because of this\noperation, for example when the retention limits were lowered.",
           "type": "string",
-          "const": "journal_entries_expired"
+          "const": "trash_entries_expired"
         },
         {
-          "description": "The journal failed while recording the operation; the change was made\nwithout preserved previous content.",
+          "description": "The log failed while recording the operation; the change was made\nwithout preserved previous content.",
           "type": "string",
-          "const": "journal_error"
+          "const": "trash_error"
         }
       ]
     },
@@ -1724,7 +1724,7 @@
           "const": "schedule"
         },
         {
-          "description": "Entry of the operation journal (`history`).",
+          "description": "Entry of the operation log (`history`).",
           "type": "string",
           "const": "operation"
         },
@@ -1734,7 +1734,7 @@
           "const": "response"
         },
         {
-          "description": "Volume as seen by the journal (`journal.space`).",
+          "description": "Volume as seen by the trash (`trash.space`).",
           "type": "string",
           "const": "volume"
         },
@@ -1774,9 +1774,9 @@
           "const": "registry_value"
         },
         {
-          "description": "State and limits of the operation journal (`journal.status`,\n`journal.limits`).",
+          "description": "State and limits of the operation log (`log.status`,\n`trash.limits`).",
           "type": "string",
-          "const": "journal_state"
+          "const": "log_state"
         },
         {
           "description": "Result of an expression (`evaluate`).",
@@ -2800,14 +2800,14 @@
           "const": "project_config_ignored"
         },
         {
-          "description": "Journal settings in an untrusted project configuration file were ignored.",
+          "description": "Retention settings in an untrusted project configuration file were ignored.",
           "type": "string",
-          "const": "journal_config_ignored"
+          "const": "trash_config_ignored"
         },
         {
-          "description": "The operation is larger than the journal size limit.",
+          "description": "The operation is larger than the log size limit.",
           "type": "string",
-          "const": "journal_oversize"
+          "const": "trash_oversize"
         },
         {
           "description": "A data source of the operating system was unavailable; results are incomplete.",
@@ -3560,29 +3560,29 @@
           "const": "E_ROLLBACK_FAILED"
         },
         {
-          "description": "No such operation in the journal, or nothing to undo or redo.",
+          "description": "No such operation in the log, or nothing to undo or redo.",
           "type": "string",
-          "const": "E_JOURNAL_NOOP"
+          "const": "E_LOG_NOOP"
         },
         {
-          "description": "An entry of the journal has expired; nothing changed.",
+          "description": "An entry of the trash has expired; nothing changed.",
           "type": "string",
-          "const": "E_JOURNAL_EXPIRED"
+          "const": "E_TRASH_EXPIRED"
         },
         {
           "description": "The current state differs from the state after the operation; the\ndifferences and the choices are listed; nothing changed.",
           "type": "string",
-          "const": "E_JOURNAL_CONFLICT"
+          "const": "E_LOG_CONFLICT"
         },
         {
           "description": "The entry is partial: some items were released; the call asked for\nthe whole entry; nothing changed.",
           "type": "string",
-          "const": "E_JOURNAL_PARTIAL"
+          "const": "E_LOG_PARTIAL"
         },
         {
-          "description": "An entry of the journal failed its integrity check; its data is kept\nfor repair.",
+          "description": "An entry of the trash failed its integrity check; its data is kept\nfor repair.",
           "type": "string",
-          "const": "E_JOURNAL_CORRUPT"
+          "const": "E_TRASH_CORRUPT"
         },
         {
           "description": "An unknown background job.",
@@ -3824,7 +3824,7 @@
           "const": "4"
         },
         {
-          "description": "`5`, apply: the effect, recorded in the journal.",
+          "description": "`5`, apply: the effect, recorded in the trash.",
           "type": "string",
           "const": "5"
         },
@@ -4115,7 +4115,7 @@
           "minimum": 0
         },
         "op": {
-          "description": "Number of the journal entry of the part, when the part has an entry\nof its own (`atomic: false`).",
+          "description": "Number of the log entry of the part, when the part has an entry\nof its own (`atomic: false`).",
           "type": [
             "integer",
             "null"
