@@ -482,13 +482,16 @@ pub enum Expr {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         span: Option<Span>,
     },
-    /// Function call, `ago(1h)`.
+    /// Function call, `ago(1h)` or `scale(@n, factor: 2)`.
     Call {
         /// Function name.
         #[serde(rename = "fn")]
         function: String,
         /// Arguments in order.
         args: Vec<Expr>,
+        /// Names of the last `names.len()` arguments, which are named; omitted when every argument is positional.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        names: Vec<String>,
         /// Source range.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         span: Option<Span>,

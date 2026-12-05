@@ -241,6 +241,7 @@ impl<'s> ExprParser<'s> {
         let value = Expr::Call {
             function: "at".to_owned(),
             args: vec![take_value(&mut list), index.value],
+            names: Vec::new(),
             span: Some(span),
         };
         rebuild(p, list, value, span, range, height)
@@ -288,6 +289,7 @@ impl<'s> ExprParser<'s> {
             value: Expr::Call {
                 function: "exists".to_owned(),
                 args: vec![operand.value],
+                names: Vec::new(),
                 span: Some(span),
             },
             span,
@@ -312,10 +314,19 @@ impl<'s> ExprParser<'s> {
         p.bump(LexContext::Value)?;
         p.enter()?;
         let mut args = Vec::new();
+        let mut names = Vec::new();
         let mut height = 0;
         if !p.at(&TokenKind::RParen) {
             loop {
+                let name = self.parse_call_argument_name(p)?;
                 let arg = self.parse_level(p, OR)?;
+                match name {
+                    Some(name) => names.push(name),
+                    None if !names.is_empty() => {
+                        return Err(error::positional_after_named(p, arg.span, &arg.range));
+                    }
+                    None => {}
+                }
                 height = height.max(arg.height);
                 args.push(arg.value);
                 if !p.at(&TokenKind::Comma) {
@@ -329,7 +340,21 @@ impl<'s> ExprParser<'s> {
         }
         let close = p.expect(&TokenKind::RParen, LexContext::Operator, "`,` or `)`")?;
         p.leave();
-        call_node(p, &name, &close, args, height)
+        call_node(p, &name, &close, args, names, height)
+    }
+
+    /// Reads the `name:` that starts a named argument of a call; `None` when
+    /// the argument is positional. The current token is left at the value.
+    fn parse_call_argument_name(&self, p: &mut Parser<'_>) -> Result<Option<String>, SyntaxError> {
+        if p.kind() != &TokenKind::Ident || p.current().glued != Glued::Colon {
+            return Ok(None);
+        }
+        let name = p.bump(LexContext::Value)?;
+        let colon = p.bump(LexContext::Value)?;
+        if matches!(p.kind(), TokenKind::Comma | TokenKind::RParen) {
+            return Err(error::missing_value(p, &name, &colon));
+        }
+        Ok(Some(p.slice(&name).to_owned()))
     }
 
     fn parse_list(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
@@ -620,6 +645,7 @@ fn operands_call(
     let value = Expr::Call {
         function: function.to_owned(),
         args: vec![take_value(&mut left), take_value(&mut right)],
+        names: Vec::new(),
         span: Some(span),
     };
     rebuild(p, left, value, span, range, height)
@@ -682,12 +708,14 @@ fn call_node(
     name: &Token,
     close: &Token,
     args: Vec<Expr>,
+    names: Vec<String>,
     height: usize,
 ) -> Result<Boxed, SyntaxError> {
     let span = join(name.span, close.span);
     let value = Expr::Call {
         function: p.slice(name).to_owned(),
         args,
+        names,
         span: Some(span),
     };
     node(

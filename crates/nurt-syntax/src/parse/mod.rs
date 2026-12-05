@@ -793,6 +793,7 @@ impl<'a> Parser<'a> {
             Compound::Function(function) => Expr::Call {
                 function: function.to_owned(),
                 args: vec![current, operand.value],
+                names: Vec::new(),
                 span: Some(span),
             },
         };

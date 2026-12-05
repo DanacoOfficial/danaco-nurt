@@ -535,27 +535,39 @@ impl Binder<'_> {
             }),
             Expr::Call {
                 function,
+                names,
+                span,
+                ..
+            } if !names.is_empty() && !self.functions.iter().any(|known| &known.name == function) => {
+                Err(builtin_named_arguments(function, names, *span))
+            }
+            Expr::Call {
+                function,
                 args,
                 span,
+                ..
             } if function == "exists" && self.allow_sub => self.exists_call(args, *span),
             Expr::Call {
                 function,
                 args,
                 span,
+                ..
             } if function == nurt_contracts::bound::CALL_BY_NAME => {
                 self.call_by_name(args, *span)
             }
             Expr::Call {
                 function,
                 args,
+                names,
                 span,
             } if self.functions.iter().any(|known| &known.name == function) => {
-                self.function_call(function, args, *span)
+                self.function_call(function, (args, names), *span)
             }
             Expr::Call {
                 function,
                 args,
                 span,
+                ..
             } => {
                 let function = self.function_name(function, *span);
                 let mut bound = Vec::with_capacity(args.len());
@@ -763,6 +775,7 @@ fn inserted_text_problem(expr: &Expr, ty: &ParamType, place: Place<'_>) -> Optio
         function,
         args,
         span,
+        ..
     } = expr
     else {
         return None;
@@ -1092,6 +1105,21 @@ fn bare_number_fix(
     } else {
         format!("{number}{unit} {symbol} {name}")
     })
+}
+
+/// Error for a named argument in a call of a built-in function: the built-in
+/// functions take their arguments by position.
+fn builtin_named_arguments(function: &str, names: &[String], span: Option<Span>) -> BindError {
+    let name = names.first().map_or("", String::as_str);
+    BindError::new(
+        ErrorCode::UnknownParam,
+        format!(
+            "the built-in function `{function}` takes positional arguments only and has no parameter `{name}`; \
+             write the arguments without names, or call a function defined with `define`, which has named parameters"
+        ),
+    )
+    .at(span)
+    .found(name)
 }
 
 /// Returns the source range of an expression.

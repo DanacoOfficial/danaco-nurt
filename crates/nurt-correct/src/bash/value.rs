@@ -527,6 +527,7 @@ fn call(function: &str, args: Vec<Expr>) -> Expr {
     Expr::Call {
         function: function.to_owned(),
         args,
+        names: Vec::new(),
         span: None,
     }
 }
@@ -609,6 +610,7 @@ fn join_pieces(pieces: Vec<Piece>, span: Span) -> Expr {
     Expr::Call {
         function: "format".to_owned(),
         args,
+        names: Vec::new(),
         span: Some(span),
     }
 }

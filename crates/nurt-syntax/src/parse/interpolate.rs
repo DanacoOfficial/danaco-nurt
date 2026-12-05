@@ -78,6 +78,7 @@ pub(super) fn interpolate(p: &Parser<'_>, token: &Token, value: Expr) -> Result<
     Ok(Expr::Call {
         function: "format".to_owned(),
         args,
+        names: Vec::new(),
         span,
     })
 }
