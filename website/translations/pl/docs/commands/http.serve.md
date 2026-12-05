@@ -165,6 +165,7 @@ Wynikiem jest jeden rekord `map`:
 | `static_files` | Żądania obsłużone plikiem z `root`. |
 | `handled` | Żądania obsłużone potokiem `handler`. |
 | `failures` | Uruchomienia potoku zakończone błędem. |
+| `last_error` | Żądanie lub zdarzenie, kod i komunikat ostatniego potoku, który zawiódł, albo `null`; klient dostaje tylko `500`, więc przyczynę czyta się tutaj. |
 | `rejected` | Połączenia i żądania odrzucone przez `max_connections` i `rate_limit`. |
 | `websocket_connections`, `websocket_messages` | Otwarte połączenia WebSocket i odebrane wiadomości. |
 
