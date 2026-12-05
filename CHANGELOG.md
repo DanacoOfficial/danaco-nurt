@@ -114,6 +114,24 @@ their own version numbers, described in the specification.
 - The smoke test of the container images pulls an image that is not present
   before it runs it; the message of the pull reached the check of the version
   output, so the publication of the images of 0.1.7 failed.
+- On Windows a program on a pseudoconsole no longer takes over the redirected
+  standard handles of the process that starts it: the startup information
+  gives it invalid handles, so its output reaches the screen of the
+  pseudoconsole instead of the output of the parent.
+- On macOS the suspend key (Ctrl-Z) stops the process group of the program
+  when the terminal reports no foreground group: `tcgetpgrp` fails on the
+  master side of a pseudoterminal there, so nothing was stopped.
+- `rename` counts the groups of a pattern correctly when a character class
+  starts with `]` or `[^]`; the first `]` is a member of the class.
+- The `mypy` check of the Python binding accepts the lookup of a pending
+  request by a string, and the Go binding carries the file `NOTICE` that its
+  workflow compares with the one of the repository.
+- The tests of waiting for jobs and of the progress lines no longer depend on
+  the speed of the runner: the wait before the move to the background is 2 s,
+  the clock of the wait for any finished job starts before the jobs, and the
+  elapsed time of a progress line is normalised in the assertions.
+- Dependencies: `wasmtime` 51.0.1, which fixes RUSTSEC-2026-0640 and the
+  advisory of the stale exit frame pointer in `resource.drop`.
 
 ## [0.1.7] - 2026-12-04
 
