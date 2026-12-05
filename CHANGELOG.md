@@ -59,6 +59,14 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `code.definition` and the other commands that take `line` and `column`
+  refuse a `column` outside the line (from 1 to one past the last character)
+  with `E_INVALID_VALUE` that names the width of the line, instead of passing
+  the position to the language server. `code.symbols` with `source: auto`
+  answers by syntax analysis when the language server finds no symbol (with a
+  `semantic_fallback` note), keeps the symbols of the server when a root
+  reaches its files through a link, fails with `E_NOT_FOUND` for a path that
+  does not exist and with `E_INVALID_VALUE` for a pattern given as a path.
 - The schedule commands find the background service the way `host` does (the
   heartbeat file and the answer on `service.sock`): the command line registers
   the link of the service with the engine, so `schedule.create` of a running

@@ -746,6 +746,47 @@ fn definition_replaces_an_empty_server_answer_by_syntax_analysis() {
 }
 
 #[test]
+fn a_column_beyond_the_end_of_the_line_is_a_range_error() {
+    let project = Project::new();
+    let script = Script {
+        definition: Ok(Vec::new()),
+        ..Script::unavailable()
+    }
+    .shared();
+    let stage = CodeDefinition::new(Some(script.clone()));
+    // Line 5 of `main.py` is `    return scale(5)`, 19 characters.
+    for column in [0, 21, 500] {
+        let error = failure(run(
+            &stage,
+            &definition_args(
+                &project,
+                "main.py",
+                &[("line", Value::Int(5)), ("column", Value::Int(column))],
+            ),
+            &plain_context(),
+        ));
+        assert_eq!(error.code(), ErrorCode::InvalidValue, "column {column}");
+        if column > 0 {
+            assert!(error.message.contains("19 characters"), "{}", error.message);
+        }
+    }
+    assert!(script.asked_at.lock().unwrap().is_empty());
+    // The position after the last character is valid, as a cursor takes it.
+    let ctx = plain_context();
+    run(
+        &stage,
+        &definition_args(
+            &project,
+            "main.py",
+            &[("line", Value::Int(5)), ("column", Value::Int(20))],
+        ),
+        &ctx,
+    )
+    .unwrap();
+    assert_eq!(script.asked_at.lock().unwrap().len(), 1);
+}
+
+#[test]
 fn definition_keeps_an_empty_server_answer_under_source_lsp() {
     let project = Project::new();
     let script = Script {
