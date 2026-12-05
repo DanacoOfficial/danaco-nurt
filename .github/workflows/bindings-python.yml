@@ -21,6 +21,7 @@ on:
       - "crates/nurt-ffi/include/nurt.h"
       - "spec/schemas/**"
       - "conformance/bindings/**"
+      - ".github/workflows/bindings-python.yml"
   release:
     types: [published]
 
