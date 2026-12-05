@@ -285,7 +285,11 @@ calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Comman
 …]` and `run ["cmd", "/C", …]`: the run works as before, and the report carries
 the note `deprecated_shell` (severity `warning`) whose `detail` is `deprecated:
 shell; use: <program>` with the program of Nurt that the correction gives for
-the line, or `deprecated: shell` alone when the line has no translation. A pipe
+the line, or `deprecated: shell` alone when the line has no translation; when
+the program of Nurt does not fit in one line of 120 characters, `detail` points
+to `help skill: "bash-migration"`. The note is given once for a session, in the
+first report with a run of a shell, in one line, even when the program has
+several such runs. A pipe
 is `|>`, `2>&1` is `merge_stderr: true`, a list joined with `&&` is `steps`.
 With a shell, `command` is one text, the line of the shell,
 and the program is started as `sh -c "line"` (`bash -c`, `pwsh -NoProfile

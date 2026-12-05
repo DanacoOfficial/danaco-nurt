@@ -32,7 +32,7 @@
 
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -556,6 +556,9 @@ pub(crate) struct Inner {
     pub(crate) default_session: Option<SessionId>,
     pub(crate) continuations: Arc<ContinuationStore>,
     pub(crate) console: Mutex<Option<String>>,
+    /// Sessions whose report already carried the note `deprecated_shell`; the
+    /// note is given once for each session.
+    pub(crate) shell_noticed: Mutex<BTreeSet<Option<String>>>,
     pub(crate) requests: AtomicU64,
     pub(crate) results: AtomicU64,
     pub(crate) elevation: Setup,
@@ -829,6 +832,7 @@ impl Engine {
             default_session,
             continuations,
             console: Mutex::new(None),
+            shell_noticed: Mutex::new(BTreeSet::new()),
             requests: AtomicU64::new(0),
             results: AtomicU64::new(0),
             inverses,
@@ -1574,11 +1578,23 @@ impl Engine {
             timing
         });
         let (mut report, stages) = report_of(reports, kind, compiled, outcome, timing, text)?;
-        report
-            .notable
-            .extend(crate::shell_notice::notices(&compiled.bound));
+        let shell_notes = crate::shell_notice::notices(&compiled.bound);
+        if !shell_notes.is_empty() && self.first_shell_notice(prepared) {
+            report.notable.extend(shell_notes);
+        }
         report.sort_notable();
         Ok((report, stages))
+    }
+
+    /// Whether this is the first note `deprecated_shell` of the session of the
+    /// request; the note is given once for each session, so that a script
+    /// that uses a shell many times does not repeat it in every report.
+    fn first_shell_notice(&self, prepared: &Prepared) -> bool {
+        self.inner
+            .shell_noticed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(self.continuation_session(prepared))
     }
 
     /// Binds the values given for the parameters of the script to its

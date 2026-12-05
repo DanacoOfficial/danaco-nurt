@@ -46,6 +46,12 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The note `deprecated_shell` is given once for a session, in the first report
+  with a run of a shell, and is one line of at most 120 characters: the program
+  of Nurt that replaces the line when it fits, a pointer to
+  `help skill: "bash-migration"` when it does not. A program with several runs
+  of a shell has one note, no longer one note for each run.
+
 - The text of a response has one budget: `output.budget_chars`, 4000
   characters by default (the call parameter `budget_chars` overrides it, `0` is
   no limit). A text up to the budget is given whole: the output of a `run` is
