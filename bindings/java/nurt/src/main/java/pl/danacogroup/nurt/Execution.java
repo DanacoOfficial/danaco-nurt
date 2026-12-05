@@ -110,7 +110,7 @@ public final class Execution implements AutoCloseable {
 
     /**
      * Asks the server to cancel the execution. The response then reports the
-     * cancelled execution; changes already committed stay in the journal.
+     * cancelled execution; changes already committed stay in the trash.
      */
     public void cancel() {
         call.cancel();

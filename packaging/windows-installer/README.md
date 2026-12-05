@@ -83,7 +83,7 @@ Both `--name value` and `--name=value` are accepted. Switch names are not case s
 | `--no-config` | Do not write `nurt.toml`. |
 | `--version <X.Y.Z>` | Version that the caller expects. The setup carries exactly one version; another value ends with exit code 2. |
 | `--no-animation` | Open the wizard without the splash. |
-| `--repair` | Install the same version again over an installation, with the choices recorded in the journal. |
+| `--repair` | Install the same version again over an installation, with the choices recorded in the log. |
 | `--undo` | Reverse the journal of the setup. `uninstall.exe` does this without the switch. |
 | `--remove-config` | Remove `nurt.toml` of the user too when undoing. |
 | `--log <file>` | Log file; by default `nurt-setup.log` in the temporary folder. |

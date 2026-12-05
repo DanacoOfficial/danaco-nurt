@@ -119,7 +119,7 @@ pub(crate) struct StartRequest {
     pub(crate) protocol: u32,
     /// Command that started the run.
     pub(crate) command_name: String,
-    /// Bound program recorded in the journal entry.
+    /// Bound program recorded in the log entry.
     pub(crate) program: BoundDocument,
     /// The run, with its environment and standard input.
     pub(crate) request: StoredRequest,

@@ -253,7 +253,7 @@ impl State {
                 count: Some(ignored),
                 detail: Some(
                     "changes below names of `run.track_ignore` that existed before the run, \
-                     such as `.git`, are not recorded in the journal and `undo` does not \
+                     such as `.git`, are not recorded in the log and `undo` does not \
                      revert them"
                         .to_owned(),
                 ),

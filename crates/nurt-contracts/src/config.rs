@@ -1298,7 +1298,7 @@ pub struct Config {
     pub state: StateConfig,
     /// Diagnostic logs.
     pub log: LogConfig,
-    /// Session recorded in the journal.
+    /// Session recorded in the log.
     pub session: SessionConfig,
     /// Privilege elevation.
     pub privilege: PrivilegeConfig,

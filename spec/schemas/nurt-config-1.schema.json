@@ -2191,7 +2191,7 @@
       }
     },
     "session": {
-      "description": "Session recorded in the journal.",
+      "description": "Session recorded in the log.",
       "$ref": "#/$defs/SessionConfig",
       "default": {
         "id": null,
