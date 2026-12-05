@@ -2962,8 +2962,18 @@ fn add_shared_operation<'c>(
 /// (`suspend`, `stop`, `journal.purge`), acts on something that is not a list
 /// of paths or records it could have missed, and the report does not say that
 /// nothing matched. An operation without an `effect` record keeps the rule of
-/// the report: no changes, no targets.
+/// the report: no changes, no targets. An operation whose result opens with an
+/// `analysis` header (`analyze.check`) only reads the project: it changes
+/// nothing, so it has no targets to miss.
 fn lists_targets(operation: &OperationOutcome) -> bool {
+    if operation
+        .result
+        .header
+        .as_ref()
+        .is_some_and(|header| header.kind == RecordKind::Analysis)
+    {
+        return false;
+    }
     let Some(effect) = &operation.effect else {
         return true;
     };

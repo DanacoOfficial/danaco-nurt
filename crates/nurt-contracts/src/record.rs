@@ -2231,6 +2231,13 @@ object_struct! {
         findings: Option<u64>,
         /// Time taken.
         duration: Option<Duration>,
+        /// Number of files the check examined.
+        files: Option<u64>,
+        /// Number of files in scope that the check could not examine.
+        skipped: Option<u64>,
+        /// What the check did, for example `checked 3 files`, or why it did
+        /// not run, for example `tool unavailable: ruff`.
+        message: Option<String>,
     }
 }
 

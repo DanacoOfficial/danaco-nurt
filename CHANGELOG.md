@@ -126,6 +126,17 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `analyze.check` finds the project from the paths it is given: without `base`
+  it uses the nearest ancestor of the first path that holds `pyproject.toml`,
+  `Cargo.toml`, `package.json` or `.git`, no longer the working directory of
+  the process, so `ruff`, `complexity` and `duplication` examine the files of
+  the call. A path that does not exist fails with `E_NOT_FOUND`, a path that is
+  in no project or outside the project directory with `E_INVALID_VALUE`. Every
+  entry of `checks` has `files`, `skipped` and `message` (`checked 3 files` or
+  `tool unavailable: <reason>`); a built-in check that examined no file has the
+  status `skipped`, so the verdict is `incomplete`; the note `nothing_matched`
+  is no longer given.
+
 - `check_references: true` of `remove`, `rename` and `replace` looks for the
   importers of a module in the whole project: without `base` it searches below
   the nearest directory with a marker of a project (`.git`, `pyproject.toml`,

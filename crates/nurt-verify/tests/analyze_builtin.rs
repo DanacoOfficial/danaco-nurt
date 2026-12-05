@@ -90,6 +90,65 @@ fn complexity_max_raises_the_accepted_complexity() {
     assert_eq!(header.get("passed").and_then(Value::as_bool), Some(true));
 }
 
+/// The `message` of the check with the given name in the header.
+fn check_message(header: &Record, name: &str) -> Option<String> {
+    let Some(Value::List(items)) = header.get("checks") else {
+        return None;
+    };
+    items.iter().find_map(|item| {
+        let Value::Map(map) = item else {
+            return None;
+        };
+        let named = matches!(
+            map.get("check"),
+            Some(Value::Text(text) | Value::Enum(text)) if text == name
+        );
+        match map.get("message") {
+            Some(Value::Text(message)) if named => Some(message.clone()),
+            _ => None,
+        }
+    })
+}
+
+#[test]
+fn a_check_says_how_many_files_it_examined() {
+    let workspace = Workspace::new();
+    workspace
+        .file("src/a.rs", &branching())
+        .file("src/b.rs", &block());
+    let (header, _) = check(&workspace, None, &[("checks", texts(&["complexity"]))]).unwrap();
+    assert_eq!(
+        check_message(&header, "complexity").as_deref(),
+        Some("checked 2 files")
+    );
+}
+
+#[test]
+fn a_check_with_no_file_in_scope_did_not_run() {
+    let workspace = Workspace::new();
+    workspace.file("README.md", "text\n");
+    let (header, _) = check(&workspace, None, &[("checks", texts(&["complexity"]))]).unwrap();
+    assert_eq!(field(&header, "status"), Some("incomplete"));
+    assert_eq!(header.get("passed").and_then(Value::as_bool), Some(false));
+    assert!(
+        check_message(&header, "complexity")
+            .unwrap()
+            .contains("no file")
+    );
+}
+
+#[test]
+fn a_path_outside_the_project_is_a_readable_error() {
+    let workspace = Workspace::new();
+    workspace.file("src/a.rs", &branching());
+    let elsewhere = tempfile::tempdir().unwrap();
+    let outside = elsewhere.path().join("x.rs").to_string_lossy().into_owned();
+    let values = [("path", texts(&[outside.as_str()]))];
+    let error = check(&workspace, None, &values).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::InvalidValue);
+    assert!(error.data().message.contains("outside the project"));
+}
+
 #[test]
 fn duplicated_blocks_in_two_files_are_reported() {
     let workspace = Workspace::new();

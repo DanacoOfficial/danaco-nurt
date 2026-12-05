@@ -1771,6 +1771,9 @@ One check of an analysis.
 | `status` | enum(ok\|failed\|skipped\|missing) | yes | Outcome. |
 | `findings` | int | no | Number of findings. |
 | `duration` | duration | no | Time taken. |
+| `files` | int | no | Number of files the check examined. |
+| `skipped` | int | no | Number of files in scope that the check could not examine. |
+| `message` | text | no | What the check did, for example `checked 3 files`, or why it did not run, for example `tool unavailable: ruff`. |
 
 ### CheckStepSummary
 
