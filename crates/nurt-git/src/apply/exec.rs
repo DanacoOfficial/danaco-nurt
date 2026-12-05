@@ -425,7 +425,7 @@ impl Run<'_, '_, '_> {
         self.index_of.get(position).copied().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
-                "the journal returned fewer targets than declared",
+                "the trash returned fewer targets than declared",
             )
         })
     }

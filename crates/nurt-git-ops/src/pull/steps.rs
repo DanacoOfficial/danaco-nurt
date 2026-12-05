@@ -167,6 +167,8 @@ pub struct RebaseRequest {
     pub autostash: bool,
     /// Prefix of the reflog messages, for example `pull --rebase`.
     pub reflog_action: String,
+    /// Whether the replayed commits are signed (`sign` of the call).
+    pub sign: nurt_git_transport::sign::SignMode,
 }
 
 /// Result of the local integration.

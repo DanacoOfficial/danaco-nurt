@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::space
-// Responsibility:   Stage of the `journal.space` command.
+// Responsibility:   Stage of the `trash.space` command.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `journal.space` command: free space, reclaimable journal
+//! Stage of the `trash.space` command: free space, reclaimable journal
 //! space and the thresholds of each volume, as reported by the space service
 //! through the journal store.
 
@@ -24,16 +24,16 @@ use nurt_contracts::value::{Path, Record, Size};
 
 use super::Params;
 
-const NAME: &str = "journal.space";
+const NAME: &str = "trash.space";
 
-/// Arguments of `journal.space`.
+/// Arguments of `trash.space`.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct SpaceArgs {
     /// Path on the volume; `None` selects every volume of the space service.
     volume: Option<String>,
 }
 
-/// Reads the arguments of `journal.space`.
+/// Reads the arguments of `trash.space`.
 pub(super) fn parse(args: &BoundArgs) -> Result<SpaceArgs> {
     Ok(SpaceArgs {
         volume: Params::new(args).path("volume")?,
@@ -46,17 +46,18 @@ fn volume_record(space: &VolumeSpace) -> Volume {
         filesystem: space.filesystem.clone(),
         total: Size::from_bytes(space.total),
         free: Size::from_bytes(space.free),
-        free_without_journal: Size::from_bytes(space.free_without_journal),
+        free_without_trash: Size::from_bytes(space.free_without_trash),
         reclaimable: Size::from_bytes(space.reclaimable),
         reserve: Size::from_bytes(space.reserve),
         soft: Size::from_bytes(space.soft),
-        journal_bytes: Size::from_bytes(space.journal_bytes),
-        journal: space.inactive.is_none(),
-        journal_reason: space.inactive.map(|reason| reason.as_str().to_owned()),
+        trash_bytes: Size::from_bytes(space.trash_bytes),
+        bytes_expiring: Some(Size::from_bytes(space.bytes_expiring)),
+        trash: space.inactive.is_none(),
+        trash_reason: space.inactive.map(|reason| reason.as_str().to_owned()),
     }
 }
 
-/// The `journal.space` command.
+/// The `trash.space` command.
 pub(super) struct Space;
 
 impl StageImpl for Space {
@@ -112,10 +113,10 @@ mod tests {
             listed[0].get("mount"),
             Some(&Value::Path(nurt_testkit::paths::abs("/home")))
         );
-        assert_eq!(listed[0].get("journal"), Some(&Value::Bool(true)));
-        assert_eq!(listed[1].get("journal"), Some(&Value::Bool(false)));
+        assert_eq!(listed[0].get("trash"), Some(&Value::Bool(true)));
+        assert_eq!(listed[1].get("trash"), Some(&Value::Bool(false)));
         assert_eq!(
-            listed[1].get("journal_reason"),
+            listed[1].get("trash_reason"),
             Some(&Value::Text(InactiveReason::NoAnchor.as_str().to_owned()))
         );
 

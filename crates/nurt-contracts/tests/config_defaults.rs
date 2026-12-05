@@ -60,9 +60,12 @@ fn language_and_scope_defaults() {
     assert!(config.scope.base.is_none());
     assert!(config.scope.trusted_projects.is_empty());
     assert_eq!(config.output.language, Language::En);
-    assert_eq!(config.output.head, 20);
-    assert_eq!(config.output.tail, 40);
-    assert_eq!(config.output.max_bytes, 4096);
+    assert_eq!(config.output.head, 0);
+    assert_eq!(config.output.tail, 0);
+    assert_eq!(config.output.max_bytes, 1_048_576);
+    assert_eq!(config.output.budget_chars, 4000);
+    assert_eq!(config.output.first_chars, None);
+    assert_eq!(config.output.budget(), 4000);
 }
 
 #[test]

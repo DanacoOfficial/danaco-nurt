@@ -74,7 +74,7 @@ parity_rows = ["DL-09", "DL-10", "DL-25", "UN-01", "UN-04"]
 fs_before = [{ path = "a.txt", content = "a\n" }, { path = "b.txt", content = "b\n" }]
 native_call = 'Delete { paths: ["a.txt", "b.txt"] } then apply then restore { paths: ["a.txt"] } then restore with conflict then restore { force: true }'
 nurt_program = 'remove "{root}/a.txt" "{root}/b.txt"; undo 1 paths: ["{root}/a.txt"]; undo 1 on_conflict: force'
-expect = { fs_after = [{ path = "a.txt", content = "a\n" }, { path = "b.txt", content = "b\n" }], fields = [{ field = "error.code", value = "E_JOURNAL_CONFLICT" }] }
+expect = { fs_after = [{ path = "a.txt", content = "a\n" }, { path = "b.txt", content = "b\n" }], fields = [{ field = "error.code", value = "E_LOG_CONFLICT" }] }
 
 [[scenario]]
 name = "restore rejects an operation without deletions"
@@ -83,7 +83,7 @@ parity_rows = ["DL-25"]
 fs_before = [{ path = "a.txt", content = "tre\u015B\u0107\n" }]
 native_call = 'Delete { paths: ["a.txt"] } then apply then restore op-1 then restore of the restoring operation'
 nurt_program = 'remove "{root}/a.txt"; undo 1; undo 2'
-expect = { fs_after = [{ path = "a.txt", content = "tre\u015B\u0107\n" }], fields = [{ field = "error.code", value = "E_JOURNAL_NOOP" }] }
+expect = { fs_after = [{ path = "a.txt", content = "tre\u015B\u0107\n" }], fields = [{ field = "error.code", value = "E_LOG_NOOP" }] }
 
 [[scenario]]
 name = "symlink is deleted without touching its target"

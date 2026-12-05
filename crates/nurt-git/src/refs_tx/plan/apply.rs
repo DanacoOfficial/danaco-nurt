@@ -176,7 +176,7 @@ impl Plan {
         if preserved.len() != specs.len() {
             return Err(Error::new(
                 ErrorCode::Internal,
-                "the journal returned fewer preserved targets than declared",
+                "the trash returned fewer preserved targets than declared",
             ));
         }
         self.declared = Some(preserved.into_iter().map(|item| vec![item.index]).collect());

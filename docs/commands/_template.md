@@ -44,7 +44,7 @@ parameters first; descriptions may be extended here>
 ## Effect
 
 <generated from the catalog: category, effect, reversibility, external
-programs; followed by written notes on journal behaviour and reversibility
+programs; followed by written notes on trash behaviour and reversibility
 conditions>
 
 ## Examples

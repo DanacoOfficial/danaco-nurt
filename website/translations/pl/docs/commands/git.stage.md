@@ -47,7 +47,7 @@ równy `git apply --cached` z łatką zredukowaną do wyboru. Nowy plik można d
 do indeksu częściowo; pliki bez końcowego znaku nowego wiersza i z końcami
 wierszy CRLF zachowują swoje bajty.
 
-Indeks jest zapisywany pod `index.lock` przez dziennik; nowe obiekty blob są
+Indeks jest zapisywany pod `index.lock` przez kosz; nowe obiekty blob są
 dodawane do bazy obiektów. Wpisy indeksu zapisane przez polecenie nie niosą
 stanu pliku, tak jak wpisy zapisane przez `git apply --cached`.
 

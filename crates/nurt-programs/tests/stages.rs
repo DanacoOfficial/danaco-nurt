@@ -1106,6 +1106,59 @@ fn find_versions_only_for_located_programs() {
 
 #[cfg(unix)]
 #[test]
+fn find_versions_asks_a_program_without_a_card_for_its_version() {
+    let mut fixture = Fixture::new();
+    fixture.executable("/usr/bin/plain");
+    fixture.executable("/usr/bin/shutdown");
+    fixture.process = Arc::new(TestProcess {
+        stdout: b"plain 1.2.3 (build 7)\n".to_vec(),
+        ..TestProcess::default()
+    });
+    let setup = fixture.setup(Vec::new());
+    let records = run(
+        &setup,
+        &fixture.ctx(),
+        args(
+            FIND,
+            &[
+                ("name", texts(&["plain", "shutdown", "missing"])),
+                ("versions", Value::Bool(true)),
+            ],
+        ),
+    )
+    .unwrap();
+    assert_eq!(field(&records[0], "version").as_deref(), Some("1.2.3"));
+    assert_eq!(
+        field(&records[0], "version_source").as_deref(),
+        Some("probe")
+    );
+    // A program with effects outside the computer is never started, and a
+    // program that is not found has nothing to ask.
+    assert!(records[1].get("version").is_none());
+    assert!(records[2].get("version").is_none());
+    let calls = fixture.process.calls.lock().unwrap();
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    assert_eq!(calls[0][1], "--version");
+}
+
+#[cfg(unix)]
+#[test]
+fn find_without_versions_starts_no_program() {
+    let fixture = Fixture::new();
+    fixture.executable("/usr/bin/plain");
+    let setup = fixture.setup(Vec::new());
+    let records = run(
+        &setup,
+        &fixture.ctx(),
+        args(FIND, &[("name", texts(&["plain"]))]),
+    )
+    .unwrap();
+    assert!(records[0].get("version").is_none());
+    assert!(fixture.process.calls.lock().unwrap().is_empty());
+}
+
+#[cfg(unix)]
+#[test]
 fn describe_help_is_refused_for_programs_with_effects_outside_the_computer() {
     let fixture = Fixture::new();
     fixture.executable("/usr/bin/shutdown");

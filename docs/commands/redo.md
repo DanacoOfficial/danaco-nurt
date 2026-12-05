@@ -37,7 +37,7 @@ restored are applied again.
 Before anything is written, every item is compared with the state recorded by
 the undo, with the same check as `undo`. A later operation on the same files
 makes the comparison fail, so a redo never overwrites newer work: the call
-fails with `E_JOURNAL_CONFLICT` and nothing changes. `redo` has no
+fails with `E_LOG_CONFLICT` and nothing changes. `redo` has no
 `on_conflict` parameter; to apply the changes anyway, undo the undo operation
 with `undo N on_conflict: force`.
 
@@ -61,7 +61,7 @@ like any other operation.
 
 | Property | Value |
 |---|---|
-| Category | `journal` |
+| Category | `log` |
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
@@ -90,17 +90,17 @@ undo 43
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_JOURNAL_NOOP` | there is no undo to redo, the operation is not an undo, or it is already redone | list operations with `history` |
-| `E_JOURNAL_EXPIRED` | the undo operation expired; nothing changed | none; the changes can no longer be applied from the journal |
-| `E_JOURNAL_CONFLICT` | the files changed after the undo; nothing changed | inspect the differences in `conflicts` |
-| `E_JOURNAL_PARTIAL` | items of the undo operation were released for space; nothing changed | `undo N on_conflict: partial` with the undo operation |
-| `E_JOURNAL_CORRUPT` | the undo operation failed its integrity check | `nurt journal salvage` |
-| `E_UNSUPPORTED` | an item cannot be restored by the journal (a rename across volumes or over an existing entry); nothing changed | apply the change again with the original command |
+| `E_LOG_NOOP` | there is no undo to redo, the operation is not an undo, or it is already redone | list operations with `history` |
+| `E_TRASH_EXPIRED` | the undo operation expired; nothing changed | none; the changes can no longer be applied from the trash |
+| `E_LOG_CONFLICT` | the files changed after the undo; nothing changed | inspect the differences in `conflicts` |
+| `E_LOG_PARTIAL` | items of the undo operation were released for space; nothing changed | `undo N on_conflict: partial` with the undo operation |
+| `E_TRASH_CORRUPT` | the undo operation failed its integrity check | `nurt trash salvage` |
+| `E_UNSUPPORTED` | an item cannot be restored from the trash (a rename across volumes or over an existing entry); nothing changed | apply the change again with the original command |
 | `E_STALE` | an item changed while the redo ran; the redo was rolled back | repeat the redo |
 
 ## Related
 
-`undo`, `history`, `help skill: "journal"`.
+`undo`, `history`, `help skill: "trash"`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

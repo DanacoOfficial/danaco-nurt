@@ -167,22 +167,17 @@ tekstu rozstrzyga silnik i opcje wywołania, a nie transport:
 
 | Ustawienie | Skutek |
 |---|---|
-| `output.first_chars` w konfiguracji (domyślnie `100000`; `0` niczego nie tnie) | Tekst do jednej części i połowy następnej (150000 znaków) jest podawany w całości. Dłuższy tekst jest cięty na końcu części, kończy się wierszem `[N of M chars; next part: next, the rest: next all]`, a raport zawiera `continuation`. |
+| `output.budget_chars` w konfiguracji (domyślnie `4000`; `0` niczego nie tnie) i `budget_chars` wywołania | Tekst do budżetu jest podawany w całości. Dłuższy tekst jest cięty na końcu budżetu, kończy się wierszem `[N of M chars; more: next, the rest: next all]`, a raport zawiera `continuation`. |
 | `max_chars` wywołania | Tekst nigdy nie jest cięty na części; pojedyncze pole tekstowe dłuższe od tej wartości jest skracane i oznaczane `truncated: true`. |
 | `save_to` wywołania | Pełny wynik jest zapisywany do pliku, a tekst nigdy nie jest cięty na części. |
 | `limit` wywołania | Dokładnie tyle rekordów, zmian lub, dla `read`, wierszy w pierwszej odpowiedzi. Bez `limit` strona ma 50 pozycji, a wynik do 75 rekordów lub zmian jest podawany w całości. |
 
 Klient odczytuje dalszą część programem `next` w żądaniu `run`, i to tylko wtedy,
 gdy raport zawiera `continuation` z `remaining` różnym od `0`; odpowiedź bez
-`continuation` jest kompletna. Część `next` ma rozmiar pierwszej odpowiedzi, a
-część wierszy, które pominęło `run`, to `limit` wywołania albo, w jego braku,
-`output.first_chars` podzielone przez 100 (domyślnie 1000 wierszy). `next all`
+`continuation` jest kompletna. Część `next` ma rozmiar pierwszej odpowiedzi, czyli budżet (domyślnie 4000 znaków), a
+część wierszy, które pominęło `run` w swoim rekordzie, to `limit` wywołania albo,
+w jego braku, budżet podzielony przez 100 (domyślnie 40 wierszy). `next all`
 podaje wszystko, co zostało.
-
-Silnik starszy niż 0.1.5 ma domyślnie `output.first_chars = 500` i podaje każdy
-dłuższy tekst w częściach po około 500 znaków. Sekcja `[output]` z
-`first_chars = 100000` w pliku konfiguracji konta nadaje takiemu silnikowi
-bieżącą wartość domyślną.
 
 ## Błędy {#errors}
 

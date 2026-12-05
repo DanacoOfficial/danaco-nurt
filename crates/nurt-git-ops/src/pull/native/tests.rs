@@ -99,6 +99,7 @@ fn rebase_request(pair: &Pair, kind: RebaseKind) -> RebaseRequest {
         kind,
         autostash: false,
         reflog_action: "pull --rebase".to_owned(),
+        sign: nurt_git_transport::sign::SignMode::Auto,
     }
 }
 

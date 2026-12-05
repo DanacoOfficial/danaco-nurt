@@ -34,7 +34,7 @@ use nurt_contracts::journal::{
     MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome,
     PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
     RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark, SessionReason,
-    SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
+    StatusRequest, SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
 };
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 
@@ -94,7 +94,7 @@ pub trait RetentionLimits: Send + Sync {
 
     /// Configuration layers the limits are resolved from, weakest first.
     ///
-    /// Expiry passes and `journal.limits` resolve the limits again from these
+    /// Expiry passes and `trash.limits` resolve the limits again from these
     /// layers. The default implementation has no layers, so the built-in
     /// limits apply.
     fn layers(&self) -> Vec<nurt_contracts::config::ConfigLayer> {
@@ -109,7 +109,7 @@ pub trait RetentionLimits: Send + Sync {
         false
     }
 
-    /// User configuration file written by `journal.limits` with
+    /// User configuration file written by `trash.limits` with
     /// `scope: user`; `None` when the journal has none.
     ///
     /// The default implementation has no file; [`JournalBuilder::user_config`]
@@ -222,7 +222,7 @@ pub trait EntryCatalog: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_JOURNAL_NOOP` for an unknown entry and with `E_IO` when
+    /// Fails with `E_LOG_NOOP` for an unknown entry and with `E_IO` when
     /// the entry cannot be read.
     fn held_items(&self, volume: &VolumeId, op: OpId) -> Result<Vec<HeldItem>>;
 
@@ -231,7 +231,7 @@ pub trait EntryCatalog: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_JOURNAL_NOOP` when the entry is gone and with `E_IO`
+    /// Fails with `E_LOG_NOOP` when the entry is gone and with `E_IO`
     /// when its state cannot be written.
     fn begin_reclaim(
         &self,
@@ -258,7 +258,7 @@ pub trait EntryCatalog: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_JOURNAL_NOOP` for an unknown entry and with `E_IO` when
+    /// Fails with `E_LOG_NOOP` for an unknown entry and with `E_IO` when
     /// the marker or the marks cannot be written.
     fn mark_released(&self, volume: &VolumeId, op: OpId, items: &[u32]) -> Result<()>;
 
@@ -312,7 +312,7 @@ pub(crate) struct JournalCtx {
     pub(crate) space: Option<Arc<dyn SpaceReporter>>,
     /// Result of the recovery that runs once per process before the first
     /// transaction. A failed recovery degrades preservation of every target
-    /// to `none` with the reason `journal_error`; it never fails an operation.
+    /// to `none` with the reason `trash_error`; it never fails an operation.
     pub(crate) startup: OnceLock<std::result::Result<RecoveryReport, Error>>,
     /// Cascade of preservation paths that keeps previous content the journal
     /// of the volume of a target could not keep.
@@ -377,7 +377,7 @@ impl From<FsError> for Fault {
 /// scopes.
 #[expect(
     clippy::disallowed_methods,
-    reason = "the journal store is the component entitled to create scopes"
+    reason = "the operation store is the component entitled to create scopes"
 )]
 pub(crate) fn scope(op: OpId, purpose: ScopePurpose) -> TxScope {
     TxScope::new_for_journal(op, purpose)
@@ -492,11 +492,11 @@ impl JournalBuilder {
         self
     }
 
-    /// Sets the user configuration file that `journal.limits` with
+    /// Sets the user configuration file that `trash.limits` with
     /// `scope: user` writes.
     ///
     /// The file is written through a mutation transaction of kind
-    /// `journal.limits` that does not count as a step, so the change can be
+    /// `trash.limits` that does not count as a step, so the change can be
     /// undone; missing parent directories are created in the same
     /// transaction. The path is not checked here.
     ///
@@ -563,7 +563,7 @@ impl JournalBuilder {
             return Err(Error::new(
                 ErrorCode::Io,
                 format!(
-                    "the journal state path {state_dir} is not a directory; remove it or choose another state directory"
+                    "the trash state path {state_dir} is not a directory; remove it or choose another state directory"
                 ),
             ));
         }
@@ -584,7 +584,7 @@ impl JournalBuilder {
 ///
 /// Crash recovery runs once per process before the first transaction, undo
 /// or redo; when it fails, every target of the process is changed without
-/// preservation and carries the irreversible reason `journal_error`. That
+/// preservation and carries the irreversible reason `trash_error`. That
 /// recovery does not expire entries: the expiry pass reads every entry, so
 /// overdue entries expire in [`JournalStore::recover`], called by the space
 /// service at start, and in [`JournalStore::sweep`].
@@ -593,7 +593,7 @@ pub struct Journal {
 }
 
 impl Journal {
-    /// Removes the session limits set by `journal.limits` with
+    /// Removes the session limits set by `trash.limits` with
     /// `scope: session` for `session`.
     ///
     /// The host calls it when the session ends; without the call the limits
@@ -625,12 +625,12 @@ impl Journal {
     }
 
     /// Runs crash recovery once per process; the result is kept for every
-    /// later transaction, which degrades to `journal_error` after a failed
+    /// later transaction, which degrades to `trash_error` after a failed
     /// recovery. No expiry pass runs here, so the time before the first
     /// transaction depends only on the entries left by an interruption.
     fn ensure_recovered(&self) {
         // A failed recovery is recorded in the context and reported by every
-        // transaction as `journal_error`; the operation itself proceeds.
+        // transaction as `trash_error`; the operation itself proceeds.
         let _ = recovery::ensure_recovered(&self.ctx);
     }
 }
@@ -738,8 +738,8 @@ impl JournalStore for Journal {
         Ok(PurgePlan { candidates })
     }
 
-    fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
-        retention::limits::status(&self.ctx, volume)
+    fn status_for(&self, request: &StatusRequest) -> Result<Vec<JournalState>> {
+        retention::limits::status(&self.ctx, request)
     }
 
     fn limits(&self, request: &LimitsRequest) -> Result<LimitsOutcome> {
@@ -758,7 +758,7 @@ impl JournalStore for Journal {
             Some(reporter) => reporter.space(volume),
             None => Err(Error::new(
                 ErrorCode::ServiceNotRunning,
-                "the space service is not connected to the journal; start the space service",
+                "the space service is not connected to the trash; start the space service",
             )),
         }
     }

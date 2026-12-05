@@ -1050,67 +1050,67 @@ expect = { report = { status = "ok", records = { type = "schedule_run", matched 
 # journal
 
 [[case]]
-id = "exec/journal/journal.status/state"
+id = "exec/journal/log.status/state"
 kind = "exec"
 class = "optional:journal"
-summary = "journal.status reports the entries and the active limits."
+summary = "log.status reports the entries and the active limits."
 fs_before = { entries = [] }
-program = "journal.status"
-expect = { report = { status = "ok", kind = "journal.status", records = { type = "journal_state", matched = 1 } } }
+program = "log.status"
+expect = { report = { status = "ok", kind = "log.status", records = { type = "log_state", matched = 1 } } }
 
 [[case]]
-id = "exec/journal/journal.space/volumes"
+id = "exec/journal/trash.space/volumes"
 kind = "exec"
 class = "optional:journal"
-summary = "journal.space reports free and reclaimable space."
+summary = "trash.space reports free and reclaimable space."
 fs_before = { entries = [] }
-program = 'journal.space volume: "${base}"'
+program = 'trash.space volume: "${base}"'
 expect = { report = { status = "ok", records = { type = "volume" } } }
 
 [[case]]
-id = "exec/journal/journal.pin/entry"
+id = "exec/journal/trash.pin/entry"
 kind = "exec"
 class = "optional:journal"
-summary = "journal.pin protects an entry; history shows it pinned."
+summary = "trash.pin protects an entry; history shows it pinned."
 fs_before = { entries = [] }
 
 [[case.step]]
 program = 'write "a.txt" "a" mode: create'
 
 [[case.step]]
-program = "journal.pin ${step1/report/op}"
-expect = { report = { status = "ok", kind = "journal.pin" } }
+program = "trash.pin ${step1/report/op}"
+expect = { report = { status = "ok", kind = "trash.pin" } }
 
 [[case.step]]
 program = "history ${step1/report/op}"
 expect = { report = { records = { rows = [{ kind = "operation", fields = { pinned = { t = "bool", v = true } } }] } } }
 
 [[case]]
-id = "exec/journal/journal.limits/read"
+id = "exec/journal/trash.limits/read"
 kind = "exec"
 class = "optional:journal"
-summary = "journal.limits without parameters only reads the limits."
+summary = "trash.limits without parameters only reads the limits."
 fs_before = { entries = [] }
-program = "journal.limits"
-expect = { report = { status = "ok", records = { type = "journal_state" } } }
+program = "trash.limits"
+expect = { report = { status = "ok", records = { type = "log_state" } } }
 
 [[case]]
-id = "exec/journal/journal.purge/irreversible"
+id = "exec/journal/trash.purge/irreversible"
 kind = "exec"
 class = "optional:journal"
-summary = "journal.purge releases entries and reports the purge as irreversible."
+summary = "trash.purge releases entries and reports the purge as irreversible."
 fs_before = { entries = [] }
 
 [[case.step]]
 program = 'write "a.txt" "a" mode: create'
 
 [[case.step]]
-program = "journal.purge up_to: ${step1/report/op}"
-expect = { report = { status = "ok", kind = "journal.purge", irreversible = [{ reason = "purged" }] } }
+program = "trash.purge up_to: ${step1/report/op}"
+expect = { report = { status = "ok", kind = "trash.purge", irreversible = [{ reason = "purged" }] } }
 
 [[case.step]]
 program = "undo ${step1/report/op}"
-expect = { report = { status = "failed", error = { code = "E_JOURNAL_EXPIRED" } } }
+expect = { report = { status = "failed", error = { code = "E_TRASH_EXPIRED" } } }
 
 # program
 

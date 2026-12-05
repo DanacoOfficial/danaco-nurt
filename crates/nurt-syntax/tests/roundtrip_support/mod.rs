@@ -39,6 +39,27 @@ use proptest::sample::select;
 /// Reserved words of the language.
 pub(crate) const KEYWORDS: [&str; 8] = ["let", "true", "false", "null", "and", "or", "not", "in"];
 
+/// Words that start a construct at the beginning of a statement; the name of
+/// an argument is never one of them.
+pub(crate) const CONSTRUCT_STARTERS: [&str; 16] = [
+    "when",
+    "each",
+    "repeat",
+    "while",
+    "break",
+    "continue",
+    "steps",
+    "define",
+    "params",
+    "try",
+    "on_exit",
+    "on_signal",
+    "return",
+    "exit",
+    "import",
+    "with",
+];
+
 /// Largest integer of a tree, `2^53 - 1`.
 pub(crate) const MAX_SAFE_INTEGER: i64 = (1 << 53) - 1;
 
@@ -128,6 +149,47 @@ pub(crate) fn identifier() -> BoxedStrategy<String> {
         .boxed()
 }
 
+/// Name of an argument of a call: an identifier that is not the word of a
+/// construct.
+fn argument_name() -> BoxedStrategy<String> {
+    identifier()
+        .prop_filter("the word of a construct", |name| {
+            !CONSTRUCT_STARTERS.contains(&name.as_str())
+        })
+        .boxed()
+}
+
+/// A call with named arguments, read as the field of its value. A call with
+/// names that stands alone as the value of a stage argument of variant B reads
+/// as a sub-pipeline, so the generator keeps it inside a field access.
+fn named_call(inner: BoxedStrategy<Expr>) -> BoxedStrategy<Expr> {
+    (
+        identifier(),
+        vec(inner, 1..3),
+        vec(argument_name(), 1..3),
+        identifier(),
+    )
+        .prop_map(|(function, args, names, field)| {
+            let mut unique: Vec<String> = Vec::with_capacity(names.len());
+            for name in names {
+                if unique.len() < args.len() && !unique.contains(&name) {
+                    unique.push(name);
+                }
+            }
+            Expr::Field {
+                name: field,
+                of: Some(Box::new(Expr::Call {
+                    function,
+                    args,
+                    names: unique,
+                    span: None,
+                })),
+                span: None,
+            }
+        })
+        .boxed()
+}
+
 /// Identifier or reserved word, as accepted for parameter names and map keys.
 fn word() -> BoxedStrategy<String> {
     prop_oneof![
@@ -137,10 +199,24 @@ fn word() -> BoxedStrategy<String> {
     .boxed()
 }
 
+/// Identifier that names a stage: neither a reserved word nor a word that
+/// starts a construct.
+fn stage_identifier() -> BoxedStrategy<String> {
+    identifier()
+        .prop_map(|name| {
+            if CONSTRUCT_STARTERS.contains(&name.as_str()) {
+                format!("{name}x")
+            } else {
+                name
+            }
+        })
+        .boxed()
+}
+
 fn command() -> BoxedStrategy<String> {
     prop_oneof![
-        3 => identifier(),
-        1 => (identifier(), identifier()).prop_map(|(space, name)| format!("{space}.{name}")),
+        3 => stage_identifier(),
+        1 => (stage_identifier(), identifier()).prop_map(|(space, name)| format!("{space}.{name}")),
     ]
     .boxed()
 }
@@ -265,8 +341,10 @@ pub(crate) fn expression(shape: Shape) -> BoxedStrategy<Expr> {
                 (identifier(), vec(inner.clone(), 0..3)).prop_map(|(function, args)| Expr::Call {
                     function,
                     args,
+                    names: Vec::new(),
                     span: None
                 }),
+                named_call(inner.clone()),
                 (any::<bool>(), inner.clone()).prop_map(|(negation, x)| Expr::Un {
                     op: if negation || matches!(x, Expr::Range { .. }) {
                         UnOp::Not

@@ -556,21 +556,21 @@ Obsługiwane strony kodowe obejmują 437, 850, 852, 1250, 1252 i 65001.
 | głębokość ramek `call` | 10000 | `Out of memory` i `ERRORLEVEL` 1 |
 | głębokość `setlocal` | 32 | błąd jak w `cmd.exe` |
 
-## 10. Dziennik i cofanie {#10-journal-and-undo}
+## 10. Kosz i cofanie {#10-journal-and-undo}
 
 Każde polecenie zmieniające pliki lub katalogi przechodzi przez warstwę plików
-Nurt (`nurt-fs`) i dziennik (`nurt-trash`), więc zmianę można cofnąć poleceniem
+Nurt (`nurt-fs`) i kosz (`nurt-trash`), więc zmianę można cofnąć poleceniem
 `nurt undo` po zakończeniu procesu. Są to polecenia `del`, `erase`, `copy`, `move`,
 `ren`, `rename`, `md`, `mkdir`, `rd`, `rmdir` i `mklink` oraz przekierowania `>` i
 `>>`, które tworzą, obcinają lub rozszerzają plik.
 
-1. Jeden wiersz poleceń zmieniający pliki jest jedną operacją dziennika.
-2. Dziennik nigdy nie odmawia operacji z braku miejsca: gdy nie może zachować
-   poprzedniej zawartości, operacja jest wykonywana, a dziennik oznacza cel jako
+1. Jeden wiersz poleceń zmieniający pliki jest jedną operacją kosza.
+2. Kosz nigdy nie odmawia operacji z braku miejsca: gdy nie może zachować
+   poprzedniej zawartości, operacja jest wykonywana, a kosz oznacza cel jako
    niecofalny (zasada pierwszeństwa miejsca w [journal.md](journal.md)).
-3. Zmienna `NURT_CMD_JOURNAL` o wartości `off` wyłącza dziennik dla procesu i dla
+3. Zmienna `NURT_CMD_JOURNAL` o wartości `off` wyłącza kosz dla procesu i dla
    procesów, które uruchamia jako instancje interpretera; każda inna wartość albo
-   brak zmiennej pozostawia dziennik włączony.
+   brak zmiennej pozostawia kosz włączony.
 4. Program uruchomiony przez interpreter zmienia pliki własnymi środkami; te
    zmiany nie są zapisywane.
 
@@ -578,7 +578,7 @@ Nurt (`nurt-fs`) i dziennik (`nurt-trash`), więc zmianę można cofnąć polece
 
 | Zmienna | Wartości | Domyślnie | Skutek |
 |---|---|---|---|
-| `NURT_CMD_JOURNAL` | `off` albo `on` | `on` | wyłącza lub włącza dziennik zmian plików dla procesu |
+| `NURT_CMD_JOURNAL` | `off` albo `on` | `on` | wyłącza lub włącza kosz zmian plików dla procesu |
 | `NURT_CMD_TRACE` | `1` | nieustawiona | zapisuje każde polecenie na standardowe wyjście błędów przed jego wykonaniem, w postaci `+<głębokość> <tekst>`, gdzie `<głębokość>` to liczba aktywnych ramek (1 dla najbardziej zewnętrznego pliku), a `<tekst>` to polecenie po fazach 1, 3 i 4 |
 | `NURT_PERSONALITY` | `cmd`, `nurt` | nieustawiona | nadpisuje wybór interpretera po nazwie pliku wykonywalnego |
 

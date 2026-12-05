@@ -92,7 +92,7 @@ partial download when the server supports it (`resume: true`). With `hash`,
 the downloaded file is verified against the given digest, for example
 `sha256:` followed by the digest. A file with a different digest is not kept,
 and the command fails with `E_HASH_MISMATCH`. The file write goes through the
-operation journal, so `undo` removes the downloaded file or restores the file
+operation log, so `undo` removes the downloaded file or restores the file
 that it replaced.
 
 ## HTTP server and WebSocket

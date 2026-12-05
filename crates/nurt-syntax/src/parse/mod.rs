@@ -793,6 +793,7 @@ impl<'a> Parser<'a> {
             Compound::Function(function) => Expr::Call {
                 function: function.to_owned(),
                 args: vec![current, operand.value],
+                names: Vec::new(),
                 span: Some(span),
             },
         };
@@ -907,7 +908,9 @@ impl<'a> Parser<'a> {
         let mut fields = Vec::new();
         while self.at(&TokenKind::Dot) && !self.current.space_before {
             self.bump(LexContext::Value)?;
-            if self.current.kind != TokenKind::Ident || self.current.space_before {
+            // A field is a name or the index of an item of a list (`@c.0.etag`).
+            let index = self.current.kind == TokenKind::Int;
+            if (self.current.kind != TokenKind::Ident && !index) || self.current.space_before {
                 return Err(self.unexpected(&["field name after `.`"]));
             }
             last = self.bump(LexContext::Operator)?;

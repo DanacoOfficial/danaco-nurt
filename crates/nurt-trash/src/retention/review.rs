@@ -31,8 +31,8 @@
 //! Any other case, including a missing or unreadable record, makes the review
 //! due. Entries that other accounts add, and the age of the entries, can
 //! exceed a limit during the interval; the next review expires them. The space
-//! service runs the review in its own period and `journal.purge` and
-//! `journal.limits` never consult the stamp.
+//! service runs the review in its own period and `trash.purge` and
+//! `trash.limits` never consult the stamp.
 
 use std::time::Duration;
 
@@ -122,6 +122,26 @@ pub(crate) fn is_fresh(store: &dyn RetentionStore, interval: Duration) -> bool {
         return false;
     };
     ReviewStamp::observe(store).is_ok_and(|now| recorded.covers(&now, interval))
+}
+
+/// Whether a review ended less than `interval` ago in the same boot, whatever
+/// changed since; `false` for a zero interval and a missing or unreadable
+/// record. A commit consults only the time, because every commit changes the
+/// operation index that [`is_fresh`] compares.
+pub(crate) fn is_recent(store: &dyn RetentionStore, interval: Duration) -> bool {
+    if interval.is_zero() {
+        return false;
+    }
+    let Ok(Some(content)) = store.read_file(Area::State, REVIEW_FILE) else {
+        return false;
+    };
+    let Ok(recorded) = serde_json::from_slice::<ReviewStamp>(&content) else {
+        return false;
+    };
+    let now = store.clock();
+    let elapsed_ns = now.wall.unix_nanos() - recorded.at.wall.unix_nanos();
+    recorded.at.boot == now.boot
+        && (0..i128::try_from(interval.as_nanos()).unwrap_or(i128::MAX)).contains(&elapsed_ns)
 }
 
 /// Records that a review ended now.

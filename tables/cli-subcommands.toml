@@ -130,8 +130,8 @@ description = "Manage the background service."
 arguments = ["install | uninstall | status | run"]
 
 [[subcommand]]
-name = "journal"
-description = "Maintain the journal."
+name = "trash"
+description = "Maintain the trash."
 arguments = ["salvage <volume>"]
 
 [[subcommand]]

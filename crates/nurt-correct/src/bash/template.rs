@@ -666,6 +666,7 @@ fn fill_node<C: Convert>(
             single(Expr::Call {
                 function: function.clone(),
                 args: filled,
+                names: Vec::new(),
                 span: None,
             })
         }

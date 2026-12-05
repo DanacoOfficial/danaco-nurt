@@ -1,13 +1,13 @@
 ---
 title: Silnik
-description: "Przetwarzanie programu w silniku Danaco Nurt: analiza składniowa, walidacja, planowanie, wykonanie, dziennik zmian, raport i uprawnienia."
+description: "Przetwarzanie programu w silniku Danaco Nurt: analiza składniowa, walidacja, planowanie, wykonanie, kosz zmian, raport i uprawnienia."
 section: architecture
 order: 2
 eyebrow: Architektura
-lead: "Każdy program przechodzi przez te same kroki. Kroki od 0 do 4 nie wprowadzają zmian, a każda modyfikacja danych użytkownika jest wykonywana w transakcji dziennika."
+lead: "Każdy program przechodzi przez te same kroki. Kroki od 0 do 4 nie wprowadzają zmian, a każda modyfikacja danych użytkownika jest wykonywana w transakcji kosza."
 updated: 2026-11-28
 related: [architecture/overview, architecture/crates, product/journal-and-undo]
-keywords: [silnik, etapy, moduł wykonawczy, dziennik, raport, uprawnienia, nadzorca, usługi]
+keywords: [silnik, etapy, moduł wykonawczy, kosz, raport, uprawnienia, nadzorca, usługi]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -18,11 +18,11 @@ keywords: [silnik, etapy, moduł wykonawczy, dziennik, raport, uprawnienia, nadz
 
 Nurt wykonuje i zapisuje drzewo składni, nigdy tekst programu. Moduł `nurt-syntax` zawiera analizator leksykalny, parsery trzech wariantów zapisu, drukarkę kanoniczną używaną przez `nurt fmt` oraz kodeki JSON i CBOR drzewa. Moduł `nurt-correct` najpierw naprawia postać programu, nigdy jego zamiar, a każda korekta jest zgłaszana wywołującemu.
 
-Parsowanie daje **drzewo powierzchniowe** `nurt-ast/1`. Powiązanie go z katalogiem poleceń (`nurt-bind`) daje **drzewo powiązane** `nurt-bound/1`, w którym każdy etap ma kanoniczną nazwę polecenia, argumenty z wartościami domyślnymi i fazę. Dziennik i raport zmian zapisują drzewo powiązane. Oba drzewa mają wersję 1.1, dokumenty w wersji 1.0 są odczytywane bez zmian, a oba opisuje [specyfikacja drzewa składni](/pl/docs/specification/syntax-tree/).
+Parsowanie daje **drzewo powierzchniowe** `nurt-ast/1`. Powiązanie go z katalogiem poleceń (`nurt-bind`) daje **drzewo powiązane** `nurt-bound/1`, w którym każdy etap ma kanoniczną nazwę polecenia, argumenty z wartościami domyślnymi i fazę. Kosz i raport zmian zapisują drzewo powiązane. Oba drzewa mają wersję 1.1, dokumenty w wersji 1.0 są odczytywane bez zmian, a oba opisuje [specyfikacja drzewa składni](/pl/docs/specification/syntax-tree/).
 
 Potok zawiera najwyżej jedno polecenie modyfikujące (faza `mutate`) albo uruchamia program (faza `run`). Etapy fazy `after` stoją wyłącznie za nim, a `verify`, jeśli występuje, jest ostatnim etapem. Każde inne polecenie wykonywane po modyfikacji jest odrzucane z błędem `E_ONE_EFFECT`.
 
-Wersja 1.1 drzew wprowadza konstrukcje sterujące `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` i `params` ([gramatyka](/pl/docs/specification/grammar/)). Program z taką konstrukcją to jedna operacja i jeden wpis dziennika, w całości albo wcale. Transakcja dziennika ma w tym celu opcję `allow_incremental`, która pozwala zachować kolejne cele po pierwszej zmianie.
+Wersja 1.1 drzew wprowadza konstrukcje sterujące `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` i `params` ([gramatyka](/pl/docs/specification/grammar/)). Program z taką konstrukcją to jedna operacja i jeden wpis kosza, w całości albo wcale. Transakcja kosza ma w tym celu opcję `allow_incremental`, która pozwala zachować kolejne cele po pierwszej zmianie.
 
 ## Kroki wykonania
 
@@ -35,7 +35,7 @@ Specyfikacja [interfejsu etapu](/pl/docs/specification/stages/) ustala kroki. Pl
 | `2` | read | źródła i przekształcenia tworzą rekordy | tylko odczyt |
 | `3` | check | sprawdzenia przed modyfikacją (`assert`) | brak |
 | `4` | plan | polecenie modyfikujące wylicza swoje cele; tu kończy się `preview` | tylko odczyt |
-| `5` | apply | polecenie modyfikujące wprowadza zmiany w transakcji dziennika | zmiana |
+| `5` | apply | polecenie modyfikujące wprowadza zmiany w transakcji kosza | zmiana |
 | `5a` | after | polecenia wykonywane po modyfikacji odczytują rekordy opisujące zmiany | brak |
 | `6` | verify | uruchamia się potok `verify`; niepowodzenie wycofuje zmiany | wycofanie |
 | `7` | report | budowany jest raport zmian | brak |
@@ -44,17 +44,17 @@ Faza etapu wybiera interfejs, który wywołuje moduł wykonawczy: `ReadStage::ex
 
 Etapy wymieniają rekordy w `RecordStream`, leniwym iteratorze wyników. Etap pobiera rekordy z wejścia w miarę potrzeby, więc potok trzyma całe wejście w pamięci tylko tam, gdzie etap musi, jak `sort`, `last` i `group`; taki etap zbiera dane w granicach limitu, a przekroczenie `limits.max_records` kończy się błędem `E_LIMIT`. Błąd kończy program ([specyfikacja rekordów](/pl/docs/specification/records/)).
 
-## Zmiany, dziennik i raport
+## Zmiany, kosz i raport
 
-W kroku 4 polecenie modyfikujące zapisuje znacznik encji (entity tag) każdego odczytanego celu i zwraca plan. Podgląd (`preview`) zgłasza ten plan i się zatrzymuje, a krok apply używa tego samego planu, więc podgląd pokazuje dokładnie te cele, które wykonanie zmienia. W kroku 5 moduł wykonawczy otwiera transakcję dziennika. Wszystkie cele są deklarowane, a ich poprzedni stan jest zachowywany przed pierwszą zmianą; dziennik porównuje znaczniki encji (`E_STALE` przy niezgodności). Etap nigdy nie zatwierdza: zatwierdza moduł wykonawczy po powodzeniu, a po niepowodzeniu lub anulowaniu cofa zmiany. Polecenia wykonywane po modyfikacji odczytują rekordy opisujące zmiany w kroku 5a i nigdy nie wprowadzają zmian; zmiany wycofuje tylko `verify`.
+W kroku 4 polecenie modyfikujące zapisuje znacznik encji (entity tag) każdego odczytanego celu i zwraca plan. Podgląd (`preview`) zgłasza ten plan i się zatrzymuje, a krok apply używa tego samego planu, więc podgląd pokazuje dokładnie te cele, które wykonanie zmienia. W kroku 5 moduł wykonawczy otwiera transakcję kosza. Wszystkie cele są deklarowane, a ich poprzedni stan jest zachowywany przed pierwszą zmianą; kosz porównuje znaczniki encji (`E_STALE` przy niezgodności). Etap nigdy nie zatwierdza: zatwierdza moduł wykonawczy po powodzeniu, a po niepowodzeniu lub anulowaniu cofa zmiany. Polecenia wykonywane po modyfikacji odczytują rekordy opisujące zmiany w kroku 5a i nigdy nie wprowadzają zmian; zmiany wycofuje tylko `verify`.
 
-Moduł `nurt-trash` implementuje [specyfikację dziennika](/pl/docs/specification/journal/): zachowywanie poprzedniej zawartości, odtwarzanie po awarii, cofanie i ponawianie oraz retencję według liczby, wieku i rozmiaru. Poprzednia zawartość każdego celu istnieje w co najmniej jednym miejscu w każdej chwili awarii. Moduł `nurt-space` rozstrzyga dla każdego celu, czy poprzednia zawartość jest zachowywana. Wolne miejsce użytkownika ma pierwszeństwo przed dziennikiem, więc cel, którego dziennik nie może zachować, jest zmieniany bez zachowania i oznaczany jako nieodwracalny.
+Moduł `nurt-trash` implementuje [specyfikację kosza](/pl/docs/specification/journal/): zachowywanie poprzedniej zawartości, odtwarzanie po awarii, cofanie i ponawianie oraz retencję według liczby, wieku i rozmiaru. Poprzednia zawartość każdego celu istnieje w co najmniej jednym miejscu w każdej chwili awarii. Moduł `nurt-space` rozstrzyga dla każdego celu, czy poprzednia zawartość jest zachowywana. Wolne miejsce użytkownika ma pierwszeństwo przed koszem, więc cel, którego kosz nie może zachować, jest zmieniany bez zachowania i oznaczany jako nieodwracalny.
 
 Moduł `nurt-report` buduje raport `nurt-report/1` i renderuje go jako tekst, JSON, Markdown oraz w postaci zwartej. Raport opisuje zmiany i ma status: `ok`, `planned`, `running`, `partial`, `rolled_back` albo `failed`. Pola opisuje [specyfikacja raportu](/pl/docs/specification/report/).
 
 ## Uprawnienia, programy zewnętrzne i przerywanie
 
-Wywołanie żąda praw administratora parametrem `privilege` (`account`, domyślnie, `elevated` albo `auto`) oraz innego konta parametrem `as_user`. Silnik próbuje mechanizmów z `privilege.backends`: `self`, gdy proces już jest administratorem, oraz `sudo`, `doas` lub `run0`, które uruchamiają `nurt elevated-exec` i przekazują mu jedno żądanie na standardowe wejście, bez budowania tekstu dla powłoki. Wpis z podniesionymi uprawnieniami trafia do dziennika konta, które o niego poprosiło, a `undo N` przywraca go tym samym mechanizmem ([bezpieczeństwo](/pl/docs/guide/security/)).
+Wywołanie żąda praw administratora parametrem `privilege` (`account`, domyślnie, `elevated` albo `auto`) oraz innego konta parametrem `as_user`. Silnik próbuje mechanizmów z `privilege.backends`: `self`, gdy proces już jest administratorem, oraz `sudo`, `doas` lub `run0`, które uruchamiają `nurt elevated-exec` i przekazują mu jedno żądanie na standardowe wejście, bez budowania tekstu dla powłoki. Wpis z podniesionymi uprawnieniami trafia do kosza konta, które o niego poprosiło, a `undo N` przywraca go tym samym mechanizmem ([bezpieczeństwo](/pl/docs/guide/security/)).
 
 Moduł `nurt-proc` uruchamia programy bez powłoki, we własnej grupie procesów lub obiekcie zadania, z limitami czasu, bezczynności, procesora i pamięci. Inne grupy poleceń docierają do niego przez cechę usługi `ProcessHost`, która uruchamia także GnuPG dla podpisów OpenPGP.
 

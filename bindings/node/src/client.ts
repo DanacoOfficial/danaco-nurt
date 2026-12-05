@@ -199,12 +199,12 @@ export class Nurt extends EventEmitter {
     return objectResult(await this.#query("schema", { name: which }), "schema");
   }
 
-  /** Returns operations of the journal. */
+  /** Returns operations of the operation log. */
   async history(query?: string): Promise<JsonObject> {
     return objectResult(await this.#query("history", compact({ query })), "history");
   }
 
-  /** Returns the space state of the journal volumes. */
+  /** Returns the space state of the trash volumes. */
   async space(volume?: string): Promise<JsonObject> {
     return objectResult(await this.#query("space", compact({ volume })), "space");
   }

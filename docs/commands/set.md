@@ -113,7 +113,7 @@ the formats.
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 
-The operation journal preserves every target file before the first write.
+The operation log preserves every target file before the first write.
 Each file is written with the entity tag read during planning as its
 expected state; a file changed in the meantime fails with `E_STALE` and no
 file is written. `undo` restores every changed file byte for byte and

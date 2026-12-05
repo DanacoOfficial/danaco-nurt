@@ -70,10 +70,14 @@ pub(crate) struct WriteOutcome {
 ///
 /// Fails with `E_PATH_RELATIVE` for a relative file without a base.
 pub(crate) fn planned_changes(request: &SqlRequest) -> Result<Vec<Change>> {
-    let mut change = Change::new(request.display.clone(), ChangeAction::Modify);
-    change.size_before = fs::metadata(&request.path)
-        .ok()
-        .map(|metadata| Size::from_bytes(metadata.len()));
+    let existing = fs::metadata(&request.path).ok();
+    let action = if existing.is_some() {
+        ChangeAction::Modify
+    } else {
+        ChangeAction::Create
+    };
+    let mut change = Change::new(request.display.clone(), action);
+    change.size_before = existing.map(|metadata| Size::from_bytes(metadata.len()));
     let mut changes = vec![change];
     for (index, text) in split::statement_texts(&request.query)
         .into_iter()
@@ -152,10 +156,24 @@ pub(crate) fn write(
     session::check_file(request)?;
     let mut journal = Journaled::new(tx, request);
     journal.declare(DatabaseFiles::locate(request)?)?;
+    let created = journal.creates_database();
     let mut rows = Vec::new();
-    let summary = execute(request, ctx, &mut journal, &mut rows)?;
+    let summary = match execute(request, ctx, &mut journal, &mut rows) {
+        Ok(summary) => summary,
+        Err(failure) => {
+            // SQLite creates the file when it opens it, so a statement that
+            // fails must not leave the new empty database behind.
+            journal.remove_created();
+            return Err(failure);
+        }
+    };
     let (size_before, size_after, others) = journal.finish(summary.wrote)?;
-    let mut change = Change::new(request.display.clone(), ChangeAction::Modify);
+    let action = if created {
+        ChangeAction::Create
+    } else {
+        ChangeAction::Modify
+    };
+    let mut change = Change::new(request.display.clone(), action);
     change.size_before = size_before.map(Size::from_bytes);
     change.size_after = size_after.map(Size::from_bytes);
     change.rows_changed = Some(summary.changes);
@@ -197,6 +215,22 @@ impl<'a> Journaled<'a> {
         }
     }
 
+    /// Whether the database file of the call did not exist when it was
+    /// declared.
+    fn creates_database(&self) -> bool {
+        self.sets
+            .first()
+            .and_then(|set| set.before.first())
+            .is_some_and(|state| !state.exists())
+    }
+
+    /// Removes the files that the call created, after a failure.
+    fn remove_created(&self) {
+        for set in &self.sets {
+            set.files.remove_created(&set.before);
+        }
+    }
+
     /// Preserves the files of a database that the journal does not know yet.
     fn declare(&mut self, files: DatabaseFiles) -> Result<()> {
         if self.sets.iter().any(|set| set.files.same_database(&files)) {
@@ -230,9 +264,16 @@ impl<'a> Journaled<'a> {
             let changed = !own.is_empty();
             changes.extend(own);
             if position == 0 {
+                // A file that does not exist has no size, not the size zero.
                 sizes = (
-                    set.before.first().map(FileState::len),
-                    after.first().map(FileState::len),
+                    set.before
+                        .first()
+                        .filter(|state| state.exists())
+                        .map(FileState::len),
+                    after
+                        .first()
+                        .filter(|state| state.exists())
+                        .map(FileState::len),
                 );
             } else if let (true, Some(old), Some(new)) =
                 (changed, set.before.first(), after.first())

@@ -278,6 +278,7 @@ mod tests {
         failed.output.diagnostics = Some(ExecDiagnostics {
             tool: "cargo".to_owned(),
             errors: 2,
+            failed: None,
             warnings: 0,
             first: Vec::new(),
         });

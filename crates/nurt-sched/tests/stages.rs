@@ -394,6 +394,20 @@ fn tc_26_create_without_service_reports_inactive() {
 }
 
 #[test]
+fn a_paused_schedule_gives_paused_as_its_reason() {
+    let env = Env::new();
+    let record = env.create(&[
+        label("p"),
+        ("every", duration(10)),
+        ("enabled", Value::Bool(false)),
+    ]);
+    assert!(matches!(record.get("active"), Some(Value::Bool(false))));
+    assert_eq!(text(&record, "reason"), "paused");
+    let listed = env.list(&[]);
+    assert_eq!(text(&listed[0], "reason"), "paused");
+}
+
+#[test]
 fn create_service_not_running_reported() {
     let env = Env::new();
     let link = TestLink::stopped();
@@ -665,7 +679,87 @@ fn run_without_service_runs_the_pipeline_here() {
     assert_eq!(output.len(), 1);
     assert_eq!(text(&output[0], "stdout"), "hello\n");
     assert_eq!(runner.calls.lock().unwrap().len(), 1);
-    assert!(!env.store().state_path().exists());
+    let state = env.store().read_state().unwrap();
+    let runs = &state.history["s1"];
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].run, 1);
+    assert_eq!(runs[0].trigger, RunTrigger::Manual);
+    assert_eq!(runs[0].state, RunState::Ok);
+}
+
+#[test]
+fn a_manual_run_without_service_is_numbered_after_the_kept_runs() {
+    let env = Env::new();
+    env.create(&every_ten("t"));
+    let mut state = StateFile::default();
+    state.history.insert(
+        "s1".to_owned(),
+        vec![
+            run_record("s1", 1, "14:40:00"),
+            run_record("s1", 2, "15:00:00"),
+        ],
+    );
+    env.store().write_state(&state).unwrap();
+    let ctx = ExecCtx::builder(env.clock.clone(), TestHost::new("UTC"))
+        .state_dir(env.dir.path().to_path_buf())
+        .pipelines(TestRunner::printing("", 0))
+        .build();
+    let mut tx = TestTx::default();
+    apply(
+        &Run,
+        &args("schedule.run", &[("id", Value::Text("s1".to_owned()))]),
+        &mut tx,
+        &ctx,
+    )
+    .unwrap();
+    let runs = env
+        .store()
+        .read_state()
+        .unwrap()
+        .history
+        .remove("s1")
+        .unwrap();
+    let numbers: Vec<u64> = runs.iter().map(|run| run.run).collect();
+    assert_eq!(numbers, [1, 2, 3]);
+    assert_eq!(runs[2].trigger, RunTrigger::Manual);
+}
+
+#[test]
+fn run_takes_the_label_of_a_schedule_and_refuses_an_ambiguous_one() {
+    let env = Env::new();
+    env.create(&every_ten("nightly"));
+    env.create(&every_ten("twin"));
+    env.create(&every_ten("twin"));
+    let runner = TestRunner::printing("hello\n", 0);
+    let ctx = ExecCtx::builder(env.clock.clone(), TestHost::new("UTC"))
+        .state_dir(env.dir.path().to_path_buf())
+        .pipelines(runner.clone())
+        .build();
+    let run = |name: &str| {
+        let mut tx = TestTx::default();
+        apply(
+            &Run,
+            &args("schedule.run", &[("id", Value::Text(name.to_owned()))]),
+            &mut tx,
+            &ctx,
+        )
+    };
+    let output = run("nightly").unwrap();
+    assert_eq!(text(&output[0], "stdout"), "hello\n");
+    assert_eq!(runner.calls.lock().unwrap().len(), 1);
+    assert_eq!(
+        env.store().read_state().unwrap().history["s1"].len(),
+        1,
+        "the run is recorded under the identifier"
+    );
+    let ambiguous = run("twin").unwrap_err();
+    assert_eq!(ambiguous.code(), ErrorCode::ParamConflict);
+    assert!(ambiguous.message.contains("s2"), "{}", ambiguous.message);
+    assert_eq!(
+        run("no such label").unwrap_err().code(),
+        ErrorCode::InvalidValue
+    );
+    assert_eq!(run("absent").unwrap_err().code(), ErrorCode::NotFound);
 }
 
 #[test]

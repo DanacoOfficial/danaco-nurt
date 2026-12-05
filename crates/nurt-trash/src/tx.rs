@@ -44,7 +44,7 @@
 //!
 //! A failure of the journal itself never fails the operation: the affected
 //! targets are changed without preservation and carry the irreversible
-//! reason `journal_error`. The same holds for the lack of room for the
+//! reason `trash_error`. The same holds for the lack of room for the
 //! journal (`no_space_for_copy`) at every step that keeps previous content:
 //! the copy, the move into the entry and the move of a replaced destination.
 
@@ -52,7 +52,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::{Read as _, Seek, SeekFrom};
 
 use nurt_contracts::config::{AgeLimit, ByteLimit, Oversize, StepLimit};
-use nurt_contracts::env::ClockStamp;
+use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, ContentHash, Durability, ExtendedMeta, FileKind, FileLock, Follow, FsError,
@@ -318,6 +318,12 @@ pub(crate) struct Tx<'a> {
     exempt: Vec<ExemptWrite>,
     uuid: uuid::Uuid,
     stamp: ClockStamp,
+    /// The real wall time of the commit, which the entry shows as its time.
+    /// `stamp` holds the effective wall time of the retention clock, which
+    /// never runs backwards and so can stay ahead of the real time for good
+    /// after the clock of the host was set forward; it ages the entry and
+    /// does not date it.
+    real_time: WallTime,
     ast: serde_json::Value,
     ast_hash: ContentHash,
     external_since: Option<std::time::Duration>,
@@ -389,7 +395,7 @@ fn misuse(problem: &str) -> Error {
 /// operation stops before anything is removed, so no data is lost.
 fn journal_kept_nothing(index: TargetIndex, error: FsError) -> Error {
     target_error(index, error)
-        .with_problem("the journal could not keep the previous content; nothing was removed")
+        .with_problem("the trash could not keep the previous content; nothing was removed")
 }
 
 fn rolled_back() -> Error {
@@ -606,7 +612,7 @@ impl<'a> Tx<'a> {
     fn new(ctx: &'a JournalCtx, request: BeginRequest, link: Link) -> Self {
         let ast = serde_json::to_value(&request.program).unwrap_or(serde_json::Value::Null);
         let unavailable = match ctx.startup.get() {
-            Some(Err(_)) => Some(Irreversible::JournalError),
+            Some(Err(_)) => Some(Irreversible::TrashError),
             _ => None,
         };
         Self {
@@ -626,6 +632,7 @@ impl<'a> Tx<'a> {
             exempt: Vec::new(),
             uuid: uuid::Uuid::new_v4(),
             stamp: ctx.clock.stamp(),
+            real_time: ctx.clock.now(),
             external_since: None,
             budgeted: Vec::new(),
             volumes: HashMap::new(),
@@ -692,14 +699,14 @@ impl<'a> Tx<'a> {
         let lock = match self.ctx.lock_account() {
             Ok(lock) => lock,
             Err(_) => {
-                self.unavailable = Some(Irreversible::JournalError);
+                self.unavailable = Some(Irreversible::TrashError);
                 return Ok(None);
             }
         };
         match self.allocate_unused() {
             Ok(op) => self.op = Some(op),
             Err(Fault::Halt) => return Err(Fault::Halt),
-            Err(Fault::Fs(_)) => self.unavailable = Some(Irreversible::JournalError),
+            Err(Fault::Fs(_)) => self.unavailable = Some(Irreversible::TrashError),
         }
         drop(lock);
         Ok(self.op)
@@ -773,7 +780,7 @@ impl<'a> Tx<'a> {
     ) -> std::result::Result<usize, Located> {
         if let Some(position) = self.parts.iter().position(|p| p.volume.id == volume.id) {
             return if self.parts[position].broken {
-                Err(Located::Skip(Irreversible::JournalError))
+                Err(Located::Skip(Irreversible::TrashError))
             } else {
                 Ok(position)
             };
@@ -789,7 +796,7 @@ impl<'a> Tx<'a> {
             return skip(self, reason.irreversible());
         }
         if self.ctx.admission.liveness() == ServiceLiveness::Down {
-            return skip(self, Irreversible::JournalInactive);
+            return skip(self, Irreversible::TrashInactive);
         }
         let location = match near {
             Some(path) => self.ctx.journals.locate_near(volume, path),
@@ -800,7 +807,7 @@ impl<'a> Tx<'a> {
             JournalLocation::Inactive(reason) => return skip(self, reason.irreversible()),
         };
         let Some(mut op) = self.op else {
-            let reason = self.unavailable.unwrap_or(Irreversible::JournalError);
+            let reason = self.unavailable.unwrap_or(Irreversible::TrashError);
             return skip(self, reason);
         };
         // The number was checked against the journals known to the account.
@@ -819,7 +826,7 @@ impl<'a> Tx<'a> {
             if self.parts.is_empty() && self.named_in(&JournalLayout::new(dir.clone()), op) {
                 match self.renumber() {
                     Ok(Some(renumbered)) => op = renumbered,
-                    Ok(None) | Err(Fault::Fs(_)) => return skip(self, Irreversible::JournalError),
+                    Ok(None) | Err(Fault::Fs(_)) => return skip(self, Irreversible::TrashError),
                     Err(Fault::Halt) => return Err(Located::Halt),
                 }
             }
@@ -838,12 +845,12 @@ impl<'a> Tx<'a> {
                     match self.renumber() {
                         Ok(Some(renumbered)) => op = renumbered,
                         Ok(None) | Err(Fault::Fs(_)) => {
-                            return skip(self, Irreversible::JournalError);
+                            return skip(self, Irreversible::TrashError);
                         }
                         Err(Fault::Halt) => return Err(Located::Halt),
                     }
                 }
-                Err(Fault::Fs(_)) => return skip(self, Irreversible::JournalError),
+                Err(Fault::Fs(_)) => return skip(self, Irreversible::TrashError),
             }
         }
     }
@@ -928,7 +935,7 @@ impl<'a> Tx<'a> {
             },
             op: self.op.unwrap_or(OpId(0)),
             uuid: self.uuid,
-            time: self.stamp.wall,
+            time: self.real_time,
             time_basis: self.stamp.clone(),
             kind: self.request.kind.clone(),
             session: self.request.session.clone(),
@@ -1063,7 +1070,7 @@ impl<'a> Tx<'a> {
                     self.disown(position);
                     self.adopt(position);
                 } else {
-                    self.lose(position, Irreversible::JournalError);
+                    self.lose(position, Irreversible::TrashError);
                 }
             }
             if let Some(dest) = self.targets[position]
@@ -1072,7 +1079,7 @@ impl<'a> Tx<'a> {
                 .filter(|d| d.part == Some(part))
             {
                 dest.record.before.store = PreserveMode::None;
-                dest.record.irreversible = Some(Irreversible::JournalError);
+                dest.record.irreversible = Some(Irreversible::TrashError);
             }
         }
     }
@@ -1414,7 +1421,7 @@ impl Tx<'_> {
                 return Ok(());
             }
             Err(_) => {
-                self.lose(position, Irreversible::JournalError);
+                self.lose(position, Irreversible::TrashError);
                 return Ok(());
             }
         };
@@ -1625,7 +1632,7 @@ impl Tx<'_> {
             _ => self.admit_size(volume, extra, op_size, &limits),
         };
         if let Some(reason) = skipped {
-            if reason == Irreversible::TooLargeForJournal {
+            if reason == Irreversible::TooLargeForTrash {
                 self.note_oversize(op_size, &limits);
             }
             for &position in positions {
@@ -1654,12 +1661,12 @@ impl Tx<'_> {
             expiry::admit_size(self.ctx, &volume.mount, op_size, op_size, limits)
         };
         matches!(admission, Ok(BudgetAdmission::TooLarge { .. }))
-            .then_some(Irreversible::TooLargeForJournal)
+            .then_some(Irreversible::TooLargeForTrash)
     }
 
     fn note_oversize(&mut self, op_size: u64, limits: &EffectiveRetention) {
         let notable =
-            expiry::oversize_note(op_size, limits).unwrap_or(JournalNotable::JournalOversize {
+            expiry::oversize_note(op_size, limits).unwrap_or(JournalNotable::TrashOversize {
                 size: op_size,
                 limit: limits.max_size_bytes.unwrap_or(0),
             });
@@ -1704,7 +1711,7 @@ impl Tx<'_> {
         let dest_part = match (&dest_volume, cross) {
             (Some(dest), true) => self.part_for(dest, Some(to)),
             (_, false) => part,
-            (None, true) => Err(Located::Skip(Irreversible::JournalError)),
+            (None, true) => Err(Located::Skip(Irreversible::TrashError)),
         };
         let Some(dest) = self.targets[position].dest.as_mut() else {
             return Ok(());
@@ -1787,7 +1794,7 @@ impl Tx<'_> {
                     let reason = if error.kind == FsErrorKind::NoSpace {
                         Irreversible::NoSpaceForCopy
                     } else {
-                        Irreversible::JournalError
+                        Irreversible::TrashError
                     };
                     self.lose(position, reason);
                     self.targets[position].record.before.meta = None;
@@ -1979,7 +1986,7 @@ impl Tx<'_> {
                 for position in range.clone() {
                     let target = &self.targets[position];
                     if target.mode().is_preserved() && target.part.is_some() {
-                        self.lose(position, Irreversible::JournalError);
+                        self.lose(position, Irreversible::TrashError);
                     }
                 }
             }
@@ -2009,7 +2016,7 @@ impl Tx<'_> {
         let volume = ctx
             .fs
             .volume(ctx.state.root())
-            .map_err(|_| Located::Skip(Irreversible::JournalError));
+            .map_err(|_| Located::Skip(Irreversible::TrashError));
         let part = match volume {
             Ok(volume) => self.part_for(&volume, None),
             Err(skip) => Err(skip),
@@ -2569,7 +2576,7 @@ impl Tx<'_> {
                 let reason = if error.kind == FsErrorKind::NoSpace {
                     Irreversible::NoSpaceForCopy
                 } else {
-                    Irreversible::JournalError
+                    Irreversible::TrashError
                 };
                 self.lose(position, reason);
             }
@@ -2681,7 +2688,7 @@ impl Tx<'_> {
                                 self.targets[position].record.in_place = true;
                                 break;
                             }
-                            self.targets[position].degrade(Irreversible::JournalError);
+                            self.targets[position].degrade(Irreversible::TrashError);
                             self.targets[position].staged = None;
                             return Ok(());
                         }
@@ -2702,7 +2709,7 @@ impl Tx<'_> {
                                 self.unsynced.dir(blobs);
                             } else if fs.sync_dir(&scope, &blobs).is_err() {
                                 self.targets[position].record.irreversible =
-                                    Some(Irreversible::JournalError);
+                                    Some(Irreversible::TrashError);
                             }
                         }
                         return Ok(());
@@ -2710,7 +2717,7 @@ impl Tx<'_> {
                     Err(Switch::Before(_)) => {}
                     Err(Switch::Exchanged(_)) => {
                         if fs.exchange(&scope, staged, path).is_err() {
-                            self.targets[position].degrade(Irreversible::JournalError);
+                            self.targets[position].degrade(Irreversible::TrashError);
                             self.targets[position].staged = None;
                             return Ok(());
                         }
@@ -2833,8 +2840,7 @@ impl Tx<'_> {
                     self.account_moved(position);
                     // The directory of the target is flushed by the caller.
                     if blob::sync_parents(fs, &self.journal_scope(), &[&blob_path]).is_err() {
-                        self.targets[position].record.irreversible =
-                            Some(Irreversible::JournalError);
+                        self.targets[position].record.irreversible = Some(Irreversible::TrashError);
                     }
                     return Ok(());
                 }
@@ -3044,14 +3050,14 @@ impl Tx<'_> {
                 dest.moved = true;
                 dest.record.bytes_held = dest.record.before.size.unwrap_or(0);
                 if !durable {
-                    dest.record.irreversible = Some(Irreversible::JournalError);
+                    dest.record.irreversible = Some(Irreversible::TrashError);
                 }
             } else {
                 dest.record.before.store = PreserveMode::None;
                 dest.record.before.blob = None;
                 dest.record
                     .irreversible
-                    .get_or_insert(Irreversible::JournalError);
+                    .get_or_insert(Irreversible::TrashError);
             }
             if !dest.cross {
                 let mut replaced = dest.record.before.clone();
@@ -3226,7 +3232,7 @@ impl Tx<'_> {
                 }
                 Err(Fault::Fs(_)) => {
                     self.parts[part].broken = true;
-                    self.targets[position].degrade(Irreversible::JournalError);
+                    self.targets[position].degrade(Irreversible::TrashError);
                     return false;
                 }
             }
@@ -3265,10 +3271,7 @@ impl Tx<'_> {
         if dest.rescued.is_some() || !dest.attempts.is_empty() || !dest.record.before.exists {
             return;
         }
-        let reason = dest
-            .record
-            .irreversible
-            .unwrap_or(Irreversible::JournalError);
+        let reason = dest.record.irreversible.unwrap_or(Irreversible::TrashError);
         if !rescue::cascades(reason) {
             return;
         }
@@ -3873,14 +3876,14 @@ impl Tx<'_> {
 
     /// Gives up the journal of a part whose commit failed after its changes
     /// were applied: the marker is removed so that recovery does not revert
-    /// the operation, and its targets report `journal_error`.
+    /// the operation, and its targets report `trash_error`.
     fn abandon(&mut self, part: usize) {
         self.parts[part].digest = None;
         self.close_part(part, None);
         for position in 0..self.targets.len() {
             let target = &self.targets[position];
             if target.part == Some(part) && target.record.irreversible.is_none() {
-                self.targets[position].degrade(Irreversible::JournalError);
+                self.targets[position].degrade(Irreversible::TrashError);
             }
         }
     }
@@ -3973,16 +3976,19 @@ impl Tx<'_> {
                     .map(Target::index)
             });
             let Some(index) = declared else {
-                self.irreversible.push(IrreversibleEntry {
-                    path: Some(change.path.to_string()),
-                    raw_path: change.path.raw_bytes(),
-                    detail: Some(rescue::alert_lost(
-                        &change.path.to_string(),
-                        Irreversible::PreviousContentNotKept,
-                        &[],
-                    )),
-                    ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
-                });
+                // A created entry had no previous content to lose.
+                if change.kind != nurt_contracts::journal::ExternalChangeKind::Created {
+                    self.irreversible.push(IrreversibleEntry {
+                        path: Some(change.path.to_string()),
+                        raw_path: change.path.raw_bytes(),
+                        detail: Some(rescue::alert_lost(
+                            &change.path.to_string(),
+                            Irreversible::PreviousContentNotKept,
+                            &[],
+                        )),
+                        ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
+                    });
+                }
                 continue;
             };
             let position = self.position(index)?;
@@ -4092,6 +4098,13 @@ impl MutationTx for Tx<'_> {
         let result = self.do_commit();
         if self.phase != Phase::Halted {
             self.phase = Phase::Done;
+        }
+        if result.is_ok() && !self.ctx.settings.review_interval.is_zero() {
+            // The limits are also applied after a commit, once the review
+            // interval has passed, so that a long-running process does not
+            // keep entries over the limits until its next start. A failure
+            // of the review does not fail the change that was committed.
+            let _ = crate::retention::expiry::sweep_after_commit(self.ctx);
         }
         result
     }
@@ -4918,7 +4931,7 @@ mod tests {
                 },
                 ExternalChange {
                     path: scanned,
-                    kind: ExternalChangeKind::Created,
+                    kind: ExternalChangeKind::Modified,
                     declared: None,
                 },
             ])
@@ -4932,6 +4945,21 @@ mod tests {
         );
         assert_eq!(env.read(&env.blob(0, 1, 0, BlobRole::Previous)), b"old db");
         assert!(!env.fixture.exists(&env.blob(0, 1, 1, BlobRole::Previous)));
+    }
+
+    #[test]
+    fn an_undeclared_created_entry_is_not_irreversible() {
+        let env = Env::new();
+        let made = env.file("vol-a/made", b"made by a program");
+        let mut tx = begin(&env.ctx, request("run"));
+        tx.observe_external(&[ExternalChange {
+            path: made,
+            kind: ExternalChangeKind::Created,
+            declared: None,
+        }])
+        .unwrap();
+        let handle = tx.commit().unwrap();
+        assert!(handle.irreversible.is_empty());
     }
 
     #[test]
@@ -5314,7 +5342,7 @@ mod tests {
         let handle = env.overwrite(&path, b"new");
         assert_eq!(
             handle.targets[0].irreversible,
-            Some(Irreversible::JournalError)
+            Some(Irreversible::TrashError)
         );
         assert_eq!(env.read(&path), b"new");
         let tmp = env.layout(0).entry_tmp(OpId(1)).unwrap();
@@ -5825,17 +5853,17 @@ mod tests {
     #[test]
     fn inactive_volumes_map_to_irreversible_reasons() {
         let table = [
-            (InactiveReason::ServiceDown, Irreversible::JournalInactive),
+            (InactiveReason::ServiceDown, Irreversible::TrashInactive),
             (InactiveReason::NetworkVolume, Irreversible::NetworkVolume),
             (
                 InactiveReason::RemovableVolume,
                 Irreversible::RemovableVolume,
             ),
-            (InactiveReason::MemoryVolume, Irreversible::JournalInactive),
+            (InactiveReason::MemoryVolume, Irreversible::TrashInactive),
             (InactiveReason::BelowReserve, Irreversible::NoSpaceForCopy),
-            (InactiveReason::NoAnchor, Irreversible::JournalInactive),
-            (InactiveReason::Disabled, Irreversible::JournalInactive),
-            (InactiveReason::NotDurable, Irreversible::JournalInactive),
+            (InactiveReason::NoAnchor, Irreversible::TrashInactive),
+            (InactiveReason::Disabled, Irreversible::TrashInactive),
+            (InactiveReason::NotDurable, Irreversible::TrashInactive),
         ];
         for (reason, expected) in table {
             assert_eq!(reason.irreversible(), expected, "{reason:?}");
@@ -5851,9 +5879,9 @@ mod tests {
         let a = env.file("vol-a/a.txt", b"a");
         assert_eq!(
             env.overwrite(&a, b"A").targets[0].irreversible,
-            Some(Irreversible::JournalInactive)
+            Some(Irreversible::TrashInactive)
         );
-        for reason in [Irreversible::JournalInactive, Irreversible::NetworkVolume] {
+        for reason in [Irreversible::TrashInactive, Irreversible::NetworkVolume] {
             let env = Env::new();
             *env.fixture.admission.decision.lock().unwrap() = AdmissionDecision::Skip { reason };
             let a = env.file("vol-a/a.txt", b"a");
@@ -5861,7 +5889,7 @@ mod tests {
             assert_eq!(handle.targets[0].irreversible, Some(reason));
             let alert = handle.irreversible[0].detail.as_deref().unwrap();
             assert!(alert.contains("without any possibility of undo"), "{alert}");
-            assert!(alert.contains("not a failure of the journal"), "{alert}");
+            assert!(alert.contains("not a failure of the trash"), "{alert}");
         }
     }
 
@@ -5895,17 +5923,17 @@ mod tests {
         env.fixture.limits.0.lock().unwrap().max_op_size.value =
             ByteLimit::Bytes(SizeSetting::from_bytes(1));
         *env.fixture.admission.decision.lock().unwrap() = AdmissionDecision::Skip {
-            reason: Irreversible::TooLargeForJournal,
+            reason: Irreversible::TooLargeForTrash,
         };
         let a = env.file("vol-a/a.txt", b"abc");
         let handle = env.overwrite(&a, b"A");
         assert_eq!(
             handle.targets[0].irreversible,
-            Some(Irreversible::TooLargeForJournal)
+            Some(Irreversible::TooLargeForTrash)
         );
         assert_eq!(
             handle.notable,
-            vec![JournalNotable::JournalOversize { size: 3, limit: 1 }]
+            vec![JournalNotable::TrashOversize { size: 3, limit: 1 }]
         );
         let request = &env.fixture.admission.requests.lock().unwrap()[0];
         assert_eq!(request.op_size_limit, Some(1));
@@ -5922,7 +5950,7 @@ mod tests {
         let handle = env.overwrite(&a, b"A");
         assert_eq!(
             handle.targets[0].irreversible,
-            Some(Irreversible::JournalError)
+            Some(Irreversible::TrashError)
         );
         assert_eq!(env.read(&a), b"A");
         env.fixture.fs.clear_faults();
@@ -5935,7 +5963,7 @@ mod tests {
         assert_eq!(handle.op, None);
         assert_eq!(
             handle.targets[0].irreversible,
-            Some(Irreversible::JournalError)
+            Some(Irreversible::TrashError)
         );
         assert_eq!(env.read(&a), b"A");
 
@@ -5948,7 +5976,7 @@ mod tests {
         let handle = env.overwrite(&a, b"A");
         assert_eq!(
             handle.targets[0].irreversible,
-            Some(Irreversible::JournalError)
+            Some(Irreversible::TrashError)
         );
 
         let env = Env::new();
@@ -5957,7 +5985,7 @@ mod tests {
         let a = env.file("vol-a/a.txt", b"a");
         assert_eq!(
             env.overwrite(&a, b"A").targets[0].irreversible,
-            Some(Irreversible::JournalError)
+            Some(Irreversible::TrashError)
         );
     }
 
@@ -6495,7 +6523,7 @@ mod tests {
         let handle = env.overwrite(&a, b"new");
         assert_eq!(
             handle.targets[0].irreversible,
-            Some(Irreversible::JournalError)
+            Some(Irreversible::TrashError)
         );
         assert_eq!(env.read(&a), b"new");
     }
@@ -6585,10 +6613,7 @@ mod tests {
         let a = env.file("vol-a/a.txt", b"a");
         let mut tx = begin(&env.ctx, request("remove"));
         let preserved = tx.preserve(&[spec(&a, TargetAction::Delete)]).unwrap();
-        assert_eq!(
-            preserved[0].irreversible,
-            Some(Irreversible::JournalInactive)
-        );
+        assert_eq!(preserved[0].irreversible, Some(Irreversible::TrashInactive));
         tx.apply(TargetIndex(0), Mutation::Remove).unwrap();
         tx.commit().unwrap();
         assert!(!env.fixture.exists(&a));
@@ -6618,10 +6643,7 @@ mod tests {
         let to = env.file("vol-a/to.txt", b"to");
         let mut tx = begin(&env.ctx, request("move"));
         let preserved = tx.preserve(&[rename_over(&from, &to)]).unwrap();
-        assert_eq!(
-            preserved[0].irreversible,
-            Some(Irreversible::JournalInactive)
-        );
+        assert_eq!(preserved[0].irreversible, Some(Irreversible::TrashInactive));
         tx.apply(TargetIndex(0), Mutation::Rename).unwrap();
         let handle = tx.commit().unwrap();
         assert_eq!(env.read(&to), b"from");

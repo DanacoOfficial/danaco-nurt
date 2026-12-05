@@ -150,8 +150,8 @@ nurt ext trust KEY | FILE | --list
 
 Installing a package from an address, a Git repository or a registry runs
 programs and reads the network, so it is not part of the operations that the
-journal can undo: the installed directory is removed with `ext remove`. The
-download itself is the command `http.download` and appears in the journal.
+trash can undo: the installed directory is removed with `ext remove`. The
+download itself is the command `http.download` and appears in the trash.
 
 ### Trust
 
@@ -342,7 +342,7 @@ Members other than `kind` and `fields` are rejected.
 |---|---|---|
 | `read-file` | below `permissions.read` or `permissions.write` | Whole file content, at most `limits.max_file_bytes_text` bytes. |
 | `list-dir` | below `permissions.read` or `permissions.write` | Entry names in byte order. |
-| `write-file` | below `permissions.write`, commands with `writes = true` | The write is recorded, not performed. The preview shows it as a change; the apply step writes it through the journal, so the change can be undone. The recorded writes of one call hold at most `limits.max_file_bytes_text` bytes together; a further write is refused with `E_LIMIT`. |
+| `write-file` | below `permissions.write`, commands with `writes = true` | The write is recorded, not performed. The preview shows it as a change; the apply step writes it through the trash, so the change can be undone. The recorded writes of one call hold at most `limits.max_file_bytes_text` bytes together; a further write is refused with `E_LIMIT`. |
 | `log` | always | Adds a `log` event with the command as source. |
 
 A refused call returns `failure` with the code `E_PERMISSION`, `E_PATH_RELATIVE`,

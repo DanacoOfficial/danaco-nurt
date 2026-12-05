@@ -102,6 +102,14 @@ pub(super) fn marker(target: &str) -> IrreversibleEntry {
     }
 }
 
+/// Marker of the detaching of a job from its session, which cannot be undone.
+pub(super) fn disown_marker(target: &str) -> IrreversibleEntry {
+    IrreversibleEntry {
+        detail: Some(format!("{target} detached from its session")),
+        ..IrreversibleEntry::new(Irreversible::ProcessStateChanged)
+    }
+}
+
 /// `renice` on job records.
 pub(crate) struct JobRenice {
     components: Components,
@@ -230,7 +238,8 @@ impl EffectStage for Disown {
             change.before = file.record.session.clone();
             change.after = None;
             plan.changes.push(change);
-            plan.irreversible.push(marker(&format!("job {}", job.id)));
+            plan.irreversible
+                .push(disown_marker(&format!("job {}", job.id)));
             ids.push(job.id);
         }
         plan.bulk = ids.len() > 1;
@@ -253,7 +262,7 @@ impl EffectStage for Disown {
                 let applied = error.data().effect_applied || !records.is_empty();
                 error.with_effect_applied(applied)
             })?;
-            let entry = marker(&format!("job {id}"));
+            let entry = disown_marker(&format!("job {id}"));
             tx.mark_irreversible(entry.clone());
             irreversible.push(entry.clone());
             records.push(Record::from(effect(DISOWN, job, entry)));

@@ -548,7 +548,11 @@ pub fn request_from_args(args: &BoundArgs) -> Result<CommitRequest> {
         author: args::text(args, "author")?,
         allow_empty: args.bool("allow_empty")?.unwrap_or(false),
         hooks: args.bool("hooks")?.unwrap_or(true),
-        sign: args.bool("sign")?,
+        sign: match nurt_git_transport::sign::SignMode::of_args(args)? {
+            nurt_git_transport::sign::SignMode::Auto => None,
+            nurt_git_transport::sign::SignMode::True => Some(true),
+            nurt_git_transport::sign::SignMode::False => Some(false),
+        },
         exclude: args::texts(args, "exclude")?,
         expect_state: args::text(args, "expect_state")?,
     })

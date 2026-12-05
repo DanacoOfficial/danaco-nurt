@@ -130,7 +130,7 @@ pub const GROUPS: &[(&str, &str)] = &[
     ),
     (
         "core",
-        "Polecenia podstawowe dla plików, tekstu, rekordów, programów, dziennika i pomocy.",
+        "Polecenia podstawowe dla plików, tekstu, rekordów, programów, logu, kosza i pomocy.",
     ),
     (
         "defender",
@@ -154,8 +154,13 @@ pub const GROUPS: &[(&str, &str)] = &[
         "Internet Information Services: witryny, pule aplikacji, powiązania, aplikacje, katalogi wirtualne i ich stan.",
     ),
     (
-        "journal",
-        "Zarządzanie dziennikiem, jego miejscem, limitami, stanem i przypiętymi wpisami oraz zmiany, znaczniki i podsumowanie sesji.",
+        "log",
+        "Liczba wpisów logu operacji, jego najstarszy wpis i zakres.",
+    ),
+    ("session", "Zmiany, znaczniki i podsumowanie sesji."),
+    (
+        "trash",
+        "Zarządzanie koszem: jego miejscem, limitami, przypiętymi wpisami i zwalnianiem wpisów.",
     ),
     (
         "network",

@@ -144,7 +144,7 @@ type Options struct {
 	// Timeout is the time limit of the whole program, with millisecond
 	// resolution; 0 keeps the default.
 	Timeout time.Duration `json:"-"`
-	// Session is the session identifier recorded in the journal; empty
+	// Session is the session identifier recorded in the log; empty
 	// uses the session of the client.
 	Session string `json:"session,omitempty"`
 	// Language is the language of messages and help ("en" or "pl"); empty

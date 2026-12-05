@@ -92,7 +92,7 @@ Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcomm
 - `type` is one of `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`,
   `ci`, `style`, `chore`, `revert`.
 - `scope` is the name of the affected crate without the `nurt-` prefix (for
-  example `contracts`, `journal`, `git-ops`) or one of the repository areas
+  example `contracts`, `trash`, `git-ops`) or one of the repository areas
   `workspace`, `deps`, `ci`, `spec`, `catalog`, `tables`, `docs`, `tools`,
   `release`, `repo`, `website`.
 - `summary` is written in the imperative mood, starts with a lowercase letter,
@@ -193,6 +193,18 @@ coverage is 80% for the workspace and 90% for the crates `nurt-contracts`,
 ```sh
 cargo llvm-cov nextest --workspace --locked --fail-under-lines 80
 ```
+
+Continuous integration builds the tests of each system once into a nextest
+archive and runs them in three parts on three runners
+(`cargo nextest run --archive-file <archive> --partition count:<part>/3`); the
+job `Test (<system>)` reports the build and the three parts together. On Linux
+the archive is built with coverage instrumentation, the parts write the
+coverage profiles, and the job `Coverage` merges them into one report, in which
+the critical crates are counted over the tests of the whole workspace. A pull
+request runs the job `Test changed crates`: the tests of the packages that it
+changes and of every package that depends on them
+(`bash tools/ci/changed-packages.sh origin/<base>` prints the selection); the
+full run follows after the merge into the release branch.
 
 ## Pull requests
 

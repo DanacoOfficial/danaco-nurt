@@ -40,7 +40,7 @@ waited in `actual`, both in milliseconds. When the program does not set
 wait longer than the default limit of `run` is not cut short; an explicit
 `timeout` of the program always applies.
 
-The command changes nothing. It opens no journal operation and has no entry
+The command changes nothing. It opens no log operation and has no entry
 in the operation history. The time waited is reported as a progress event with
 the waited milliseconds as `done` and the requested milliseconds as `total`.
 A check of the program (`nurt_check`) reports `waits: true` and the requested

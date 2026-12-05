@@ -959,7 +959,7 @@ impl<'p> Runner<'p> {
         }])?;
         let first = preserved
             .first()
-            .ok_or_else(|| Error::new(ErrorCode::Internal, "the journal declared no target"))?;
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "the trash declared no target"))?;
         let index = first.index;
         let before = first.before.clone();
         let mut saver = |body: &mut ResponseBody| -> Result<u64> {

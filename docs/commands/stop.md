@@ -28,7 +28,7 @@ job|process|service |> stop [name: value]...
 Stops every input job: the signal `signal` goes to the whole process group
 or job object of the program, and after `grace` the remaining processes are
 killed. The command returns after the job has ended and its final record,
-its detected changes and its journal entry are written.
+its detected changes and its trash entry are written.
 
 Only running and suspended jobs can be stopped. Job and process records are
 handled by this implementation (the signal goes to the process of a `process`

@@ -85,6 +85,11 @@ pub enum LexContext {
     /// whitespace follows it (`find "/a" /re/`); otherwise, and always in
     /// variant B, `/` is division (`a / b`, `a/b`).
     Operator,
+    /// The parser expects the key of a map: a word may have upper case
+    /// letters (`{RUSTUP_TOOLCHAIN: "stable"}`), as the name of a variable of
+    /// the environment has; `/` starts a regular expression as in
+    /// [`LexContext::Value`].
+    Key,
 }
 
 /// Options of the lexer.

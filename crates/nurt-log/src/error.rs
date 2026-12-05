@@ -38,7 +38,7 @@ pub enum FormatError {
 impl std::fmt::Display for FormatError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Decoding(detail) => write!(f, "malformed journal file: {detail}"),
+            Self::Decoding(detail) => write!(f, "malformed log file: {detail}"),
             Self::Encoding(detail) => write!(f, "journal file cannot be encoded: {detail}"),
             Self::Version(version) => write!(f, "unsupported manifest version {version}"),
             Self::State(text) => write!(f, "unknown entry state `{}`", text.trim_end()),
@@ -86,7 +86,7 @@ impl From<FormatError> for ReadError {
 
 impl From<ReadError> for Error {
     /// File system errors keep their code; malformed content is
-    /// `E_JOURNAL_CORRUPT`.
+    /// `E_TRASH_CORRUPT`.
     fn from(error: ReadError) -> Self {
         match error {
             ReadError::Fs(error) => error.into(),
@@ -106,7 +106,7 @@ mod tests {
     fn every_format_error_names_its_cause() {
         assert_eq!(
             FormatError::Decoding("bad".to_owned()).to_string(),
-            "malformed journal file: bad"
+            "malformed log file: bad"
         );
         assert_eq!(
             FormatError::Encoding("bad".to_owned()).to_string(),

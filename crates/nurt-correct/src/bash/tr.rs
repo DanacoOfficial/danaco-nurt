@@ -187,6 +187,7 @@ fn change_case(function: &str) -> Stage {
             Expr::Call {
                 function: function.to_owned(),
                 args: vec![field],
+                names: Vec::new(),
                 span: None,
             },
         )],

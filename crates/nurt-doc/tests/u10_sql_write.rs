@@ -404,6 +404,83 @@ fn creates_database_in_empty_file_and_undo_empties_it() {
     assert!(!database_files(&empty)[3].exists());
 }
 
+#[test]
+fn a_change_creates_a_missing_database() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("new.db");
+    let mut tx = RecordingTx::new();
+    let call = args(
+        &db,
+        "create table t(id integer primary key, v text); insert into t(v) values ('a')",
+        Vec::new(),
+        true,
+    );
+    let written = write(&call, &ctx(), &mut tx).unwrap();
+    assert!(db.exists());
+    assert_eq!(count(&db, "select count(*) from t"), 1);
+    assert_eq!(written.changes.len(), 1);
+    assert_eq!(written.changes[0].action, ChangeAction::Create);
+    assert_eq!(written.changes[0].size_before, None);
+    assert!(tx.observed.iter().any(|observed| {
+        observed.declared == Some(TargetIndex(0)) && observed.kind == ExternalChangeKind::Created
+    }));
+}
+
+#[test]
+fn the_plan_of_a_change_names_the_missing_database_as_created() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("new.db");
+    let call = args(&db, "create table t(id integer)", Vec::new(), true);
+    let stage = SqlStage;
+    let plan = stage
+        .as_effect()
+        .unwrap()
+        .plan(&call, StageInput::none(), &ctx())
+        .unwrap();
+    assert_eq!(plan.changes[0].action, ChangeAction::Create);
+    assert!(!db.exists());
+}
+
+#[test]
+fn undo_removes_the_database_that_a_change_created() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("new.db");
+    let mut tx = RecordingTx::new();
+    let call = args(&db, "create table t(id integer)", Vec::new(), true);
+    write(&call, &ctx(), &mut tx).unwrap();
+    assert!(db.exists());
+    tx.undo();
+    assert!(!db.exists());
+}
+
+#[test]
+fn a_failed_statement_leaves_no_new_database() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("new.db");
+    let call = args(
+        &db,
+        "create table t(id integer); insert into nosuch values (1)",
+        Vec::new(),
+        true,
+    );
+    let error = failure(write(&call, &ctx(), &mut RecordingTx::new()));
+    assert_eq!(error.code(), ErrorCode::Sql);
+    for file in database_files(&db) {
+        assert!(!file.exists(), "{}", file.display());
+    }
+}
+
+#[test]
+fn a_missing_directory_is_not_found_and_nothing_is_created() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("missing").join("new.db");
+    let call = args(&db, "create table t(id integer)", Vec::new(), true);
+    let error = failure(write(&call, &ctx(), &mut RecordingTx::new()));
+    assert_eq!(error.code(), ErrorCode::NotFound);
+    assert_eq!(error.problem.as_deref(), Some("parent_missing"));
+    assert!(!dir.path().join("missing").exists());
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

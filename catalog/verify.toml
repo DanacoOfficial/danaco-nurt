@@ -336,7 +336,7 @@ implementation = "user_program"
 input = ["none"]
 output = ["effect"]
 summary = "Format source files with the formatter configured for each language."
-reversibility_note = "The previous content of every file passed to the formatter is kept in the journal."
+reversibility_note = "The previous content of every file passed to the formatter is kept in the trash."
 
 [[command.param]]
 name = "path"

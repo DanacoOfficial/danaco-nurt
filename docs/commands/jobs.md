@@ -95,7 +95,7 @@ jobs are never removed.
 `remove` on `job` records deletes finished jobs: the entry of each job in
 the job table and its kept output in the state directory. Job entries and
 their output are internal state of the console, not user files, so the
-removal adds no journal entry, cannot be undone and is not marked
+removal adds no trash entry, cannot be undone and is not marked
 irreversible. Jobs in the states `exited`, `failed`, `stopped`, `timed_out`,
 `stalled`, `limit` and `lost` can be removed; for a `lost` job only the
 entry and the output are deleted, and a program that still runs is not

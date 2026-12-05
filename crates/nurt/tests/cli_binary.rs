@@ -22,13 +22,23 @@ use std::process::{Command, Output, Stdio};
 use nurt::Nurt;
 use nurt_contracts::product::{TAGLINE, help_summary};
 
-const BIN: &str = env!("CARGO_BIN_EXE_nurt");
+/// Path of the binary under test. A nextest archive runs outside the build
+/// directory, so the path nextest sets at run time takes precedence over the
+/// compile-time path, which exists only in the build directory.
+fn bin() -> &'static str {
+    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        std::env::var("NEXTEST_BIN_EXE_nurt")
+            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt").to_owned())
+    })
+}
+
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const USAGE_EXIT_CODE: i32 = 2;
 
 fn nurt(args: &[&str]) -> (Output, String, String) {
     let home = tempfile::tempdir().unwrap();
-    let output = Command::new(BIN)
+    let output = Command::new(bin())
         .args(args)
         .env_clear()
         .env("HOME", home.path())
@@ -76,7 +86,7 @@ fn unknown_option_is_a_usage_error() {
 
 #[test]
 fn process_client_talks_to_the_built_server() {
-    let client = Nurt::builder().executable(BIN).spawn().unwrap();
+    let client = Nurt::builder().executable(bin()).spawn().unwrap();
     let info = client.info().unwrap();
     assert!(info.is_object(), "{info}");
     client.close().unwrap();

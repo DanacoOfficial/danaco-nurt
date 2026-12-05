@@ -29,7 +29,7 @@ Commands that act on the state reported here belong to other groups:
 | Task | Command | Group |
 |---|---|---|
 | Stop a process, job or service | `stop` | core |
-| Read the operation journal of Danaco Nurt | `journal.*` | journal |
+| Read the operation log and the trash of Danaco Nurt | `log.*`, `trash.*` | log, trash |
 | Read and change files, including `registry:` paths | `read`, `write`, `list` | core |
 | Manage services | `services`, `start`, `restart` | administration |
 

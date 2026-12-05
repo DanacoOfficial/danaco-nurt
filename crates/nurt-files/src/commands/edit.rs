@@ -615,12 +615,17 @@ fn whitespace_value(name: &str, value: &Value) -> Result<Whitespace> {
     Whitespace::from_name(text).ok_or_else(|| unknown_value(name, text, &WHITESPACE_VALUES))
 }
 
-/// Reads `on_missing`; `skip` without a value.
+/// Reads `on_missing`; `error` without a value: a change that matches nothing
+/// is a mistake of the call unless the caller says that it is not, and the
+/// default count of a change is exactly one match.
 ///
 /// # Errors
 ///
 /// Fails as [`params::on_missing_param`].
 pub(crate) fn on_missing_param(args: &BoundArgs) -> Result<OnMissing> {
+    if args.value(params::ON_MISSING).is_none() {
+        return Ok(OnMissing::Error);
+    }
     Ok(match params::on_missing_param(args)? {
         params::OnMissing::Skip => OnMissing::Skip,
         params::OnMissing::Error => OnMissing::Error,
@@ -1206,7 +1211,11 @@ mod tests {
         assert_eq!(plan.notable[0].code, Notable::Unchanged);
         let missing = args(
             &path,
-            vec![map(&[(REPLACE, text("other")), (WITH, text("x"))])],
+            vec![map(&[
+                (REPLACE, text("other")),
+                (WITH, text("x")),
+                (params::ON_MISSING, Value::Enum("skip".to_owned())),
+            ])],
         );
         let plan = Edit.plan(&missing, StageInput::none(), &ctx).unwrap();
         assert_eq!(plan.notable[0].code, Notable::NothingMatched);
@@ -1270,12 +1279,26 @@ mod tests {
     }
 
     #[test]
-    fn the_default_single_match_keeps_on_missing_skip_and_error() {
+    fn the_default_requires_exactly_one_match_and_skip_is_opt_in() {
         let (test, path) = with_file("/data/a.txt", b"a\nb\n");
         let ctx = test.ctx();
-        let skipped = args(
+        // A change that matches nothing fails unless the caller skips it.
+        let by_default = args(
             &path,
             vec![map(&[(REPLACE, text("zzz")), (WITH, text("x"))])],
+        );
+        let error = Edit
+            .plan(&by_default, StageInput::none(), &ctx)
+            .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::NoMatch);
+
+        let skipped = args(
+            &path,
+            vec![map(&[
+                (REPLACE, text("zzz")),
+                (WITH, text("x")),
+                (params::ON_MISSING, Value::Enum("skip".to_owned())),
+            ])],
         );
         let plan = Edit.plan(&skipped, StageInput::none(), &ctx).unwrap();
         assert!(plan.changes.is_empty());
@@ -1412,7 +1435,7 @@ mod tests {
     fn scalar_parameters_have_catalog_defaults() {
         let empty = BoundArgs::new(COMMAND);
         assert_eq!(whitespace_param(&empty).unwrap(), Whitespace::Normalize);
-        assert_eq!(on_missing_param(&empty).unwrap(), OnMissing::Skip);
+        assert_eq!(on_missing_param(&empty).unwrap(), OnMissing::Error);
         assert_eq!(position_param(&empty).unwrap(), Position::After);
         assert_eq!(occurrence_param(&empty).unwrap(), None);
         assert_eq!(range_param(&empty, EXPECT).unwrap(), None);

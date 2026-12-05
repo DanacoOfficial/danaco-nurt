@@ -16,7 +16,7 @@ commands: [read, write, list, find, info, create, remove, copy, move, hash, set,
 
 # nodejs-to-nurt
 
-This sheet states, for what a Node.js script does, the form of Nurt that does the same. The paths are those of a Linux host. A Nurt program is a pipeline of typed records, so a form returns records that the next stage reads, and a change to the files goes through the journal and can be undone with `undo`.
+This sheet states, for what a Node.js script does, the form of Nurt that does the same. The paths are those of a Linux host. A Nurt program is a pipeline of typed records, so a form returns records that the next stage reads, and a change to the files goes through the trash and can be undone with `undo`.
 
 ## Files and directories
 

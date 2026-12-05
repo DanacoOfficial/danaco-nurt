@@ -23,7 +23,7 @@ Kod wyjścia `nurt` odpowiada statusowi raportu programu i statusowi interfejsu 
 | 70 | wewnętrzny | Błąd wewnętrzny (`E_INTERNAL` lub `E_INTERNAL_CORRECTION`). | `NURT_E_INTERNAL` |
 | 130 | anulowano | Program został anulowany (`E_CANCELLED`). | `NURT_E_CANCELLED` |
 
-Raport ze statusem `partial`, `rolled_back` lub `failed` przyjmuje kod swojego błędu; bez błędu kodem jest 1. Raport ze statusem `ok`, `planned` lub `running`, który zawiera błąd, na przykład `E_ASSERT` sprawdzenia, które nie powiodło się w etapie 5a po zastosowaniu efektu, również przyjmuje kod tego błędu (1 dla `E_ASSERT`), aby skrypt nie kontynuował działania po nim. Problem dziennika, który nie przerywa operacji, nie jest błędem raportu (jest wymieniony jako `journal_error` w `irreversible`) i pozostawia kod 0. Silnik, którego nie można otworzyć, na przykład z powodu nieprawidłowej konfiguracji, przyjmuje kod swojego błędu.
+Raport ze statusem `partial`, `rolled_back` lub `failed` przyjmuje kod swojego błędu; bez błędu kodem jest 1. Raport ze statusem `ok`, `planned` lub `running`, który zawiera błąd, na przykład `E_ASSERT` sprawdzenia, które nie powiodło się w etapie 5a po zastosowaniu efektu, również przyjmuje kod tego błędu (1 dla `E_ASSERT`), aby skrypt nie kontynuował działania po nim. Problem kosza, który nie przerywa operacji, nie jest błędem raportu (jest wymieniony jako `trash_error` w `irreversible`) i pozostawia kod 0. Silnik, którego nie można otworzyć, na przykład z powodu nieprawidłowej konfiguracji, przyjmuje kod swojego błędu.
 
 Komunikaty wiersza poleceń są zapisywane na standardowe wyjście błędów w postaci `nurt: <message>`. Błąd języka jest zapisywany jako `<code>: <message>`, a po nim następują gotowe zamienniki programu.
 

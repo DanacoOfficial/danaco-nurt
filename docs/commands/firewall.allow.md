@@ -92,7 +92,7 @@ firewall.allow 443 direction: outbound backend: nftables table: "nurt" privilege
 |---|---|---|
 | `E_INVALID_VALUE` | `port`, `source` or `zone` is not valid. | Write a port from 1 to 65535, an address in CIDR form or a plain name. |
 | `E_UNSUPPORTED` | The backend cannot express the field, for example `zone` on ufw or `direction: outbound` on firewalld. | Leave the field out or choose another `backend`. |
-| `E_PRIVILEGE` | The program of the system refused the change for want of rights. | Repeat the call with `privilege: elevated`. |
+| `E_PRIVILEGE` | The program of the system refused the change for want of rights. | Repeat the call with `privilege: elevated`. A call with `preview: true` that cannot read the rules still returns the plan, with the state before marked `unverified`. |
 | `E_EXTERNAL_MISSING` | No program of the system that can do this was found. | Install the program or name the `backend`. |
 
 ## Related

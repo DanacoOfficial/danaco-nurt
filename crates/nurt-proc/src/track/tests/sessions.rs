@@ -30,7 +30,8 @@ use nurt_contracts::journal::{
     BeginRequest, HistoryQuery, ItemDetail, JournalState, JournalStore, LimitsOutcome,
     LimitsRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome, PinRequest,
     PreserveMode, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
-    RollbackReason, SweepReport, TargetAction, TargetPath, UndoOutcome, UndoRequest, VolumeSpace,
+    RollbackReason, StatusRequest, SweepReport, TargetAction, TargetPath, UndoOutcome, UndoRequest,
+    VolumeSpace,
 };
 
 use super::support::{Harness, RecordingTx};
@@ -146,7 +147,7 @@ impl JournalStore for FakeJournal {
         Err(unused("purge_plan"))
     }
 
-    fn status(&self, _volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
+    fn status_for(&self, _request: &StatusRequest) -> Result<Vec<JournalState>> {
         Err(unused("status"))
     }
 

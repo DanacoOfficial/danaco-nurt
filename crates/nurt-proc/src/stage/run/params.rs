@@ -30,7 +30,7 @@ use nurt_contracts::value::{Fields, Record, Value};
 
 use crate::iface::{
     Answer, DedupeMode, DescriptorAccess, ExtraDescriptor, IoPriority, OutputView, Priority,
-    ProcessLimits, ResourceLimits, ShowMode, StdinSource, TrackMode, TrackSpec,
+    ProcessLimits, ResourceLimits, ShowMode, StdinSource, TrackMode, TrackSpec, UNLIMITED_LINES,
 };
 use crate::jobs::START_CONFIRMATION;
 use crate::spawn::{InheritEnv, Platform, metacharacter_arguments};
@@ -1070,16 +1070,15 @@ fn output_view(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<Outpu
         }
         Some(other) => return Err(type_error("context", "int", &other)),
     };
-    let compact = show == ShowMode::Auto
-        && given(args, ctx, "head")?.is_none()
-        && given(args, ctx, "tail")?.is_none()
-        && optional_regex(args, ctx, "filter")?.is_none();
+    let (head, tail) = line_limits(args, ctx, config)?;
     Ok(OutputView {
         show,
-        compact,
+        // The text of a response is limited by the budget of the response
+        // (`output.budget_chars`), not by a last-lines summary.
+        compact: false,
         max_bytes: lines(args, ctx, "max_bytes", config.output.max_bytes)?,
-        head: Some(lines(args, ctx, "head", config.output.head)?),
-        tail: Some(lines(args, ctx, "tail", config.output.tail)?),
+        head: Some(head),
+        tail: Some(tail),
         filter: optional_regex(args, ctx, "filter")?,
         context,
         dedupe: dedupe_mode(args, ctx)?,
@@ -1088,6 +1087,24 @@ fn output_view(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<Outpu
         progress: optional_regex(args, ctx, "progress")?,
         encoding: text(args, ctx, "output_encoding")?.filter(|encoding| encoding != "auto"),
     })
+}
+
+/// First and last lines of a stream that a run keeps in its record. A call
+/// that gives neither `head` nor `tail`, with the keys `output.head` and
+/// `output.tail` left at `0`, keeps every line: the budget of the response
+/// is the only limit. A call that gives one of them keeps exactly that many
+/// of those lines, and of the other the number that its key gives.
+fn line_limits(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<(u32, u32)> {
+    let head = given(args, ctx, "head")?.is_some();
+    let tail = given(args, ctx, "tail")?.is_some();
+    let unlimited = config.output.head == 0 && config.output.tail == 0 && !head && !tail;
+    if unlimited {
+        return Ok((UNLIMITED_LINES, UNLIMITED_LINES));
+    }
+    Ok((
+        lines(args, ctx, "head", config.output.head)?,
+        lines(args, ctx, "tail", config.output.tail)?,
+    ))
 }
 
 /// Parameter `dedupe`: `off`, `identical` (default) or `numbers`; the

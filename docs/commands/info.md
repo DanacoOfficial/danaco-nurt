@@ -27,8 +27,10 @@ info <path>... [name: value]...
 
 `info` produces one `entry` record per path, in the order given. A path that
 does not exist, or whose parent is not a directory, gives an entry with
-`exists: false`, `size` zero and the Unix epoch as `modified`; it is not an
-error.
+`exists: false` and only the path and name fields: it has no `type`, `size`,
+`modified`, `stem` or `extension`, because a missing entry has no type or time
+and its name is no evidence of an extension. It is not an error. The text view
+shows only `path` and `exists` of such an entry.
 
 An existing entry carries the path and name fields, `type`, `size`, the
 times, `mode` in octal, `readonly`, `hidden`, `links`, `etag`, the account

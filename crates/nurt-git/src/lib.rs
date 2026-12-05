@@ -12,7 +12,7 @@
 //! Git repository operations for Danaco Nurt.
 //!
 //! The crate implements status, differences, history, blame, staging, commits,
-//! branches, tags, checkpoints, work trees, fetch, clone and the remaining
+//! branches, tags, checkpoints, work trees, fetch, clone, init and the remaining
 //! repository operations in Rust, without running an external program.
 
 #![deny(missing_docs)]
@@ -28,6 +28,7 @@ pub mod diff;
 pub mod fetch;
 pub mod hooks;
 pub mod hunk_select;
+pub mod init;
 pub mod log;
 pub mod message;
 pub mod query;

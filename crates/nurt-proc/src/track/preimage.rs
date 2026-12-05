@@ -57,7 +57,7 @@ pub(super) struct Kept {
     pub(super) index: u32,
     /// How the journal kept the content.
     pub(super) mode: PreserveMode,
-    /// Bytes held by the journal.
+    /// Bytes held by the log.
     pub(super) bytes: u64,
     /// Content hash before the run, `sha256:…`.
     pub(super) hash_before: Option<String>,

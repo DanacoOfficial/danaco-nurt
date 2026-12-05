@@ -56,7 +56,7 @@ const UNDO_WINDOW_FIELDS: &[&str] = &[
     "time_left",
     "after_ops",
     "after_seconds",
-    "journal_state",
+    "log_state",
     "entry_state",
     "available",
     "undone",
@@ -263,7 +263,7 @@ fn every_error_code_is_listed_in_the_published_schema() {
         missing.is_empty() && unknown.is_empty(),
         "error codes missing from the report schema: {missing:?}; listed but not defined: {unknown:?}"
     );
-    assert!(listed.contains("E_JOURNAL_PARTIAL"));
+    assert!(listed.contains("E_LOG_PARTIAL"));
 }
 
 #[test]

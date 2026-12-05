@@ -87,7 +87,7 @@ The token covers `HEAD`, `packed-refs` and the local branches; when it differs
 nothing changes and the command fails with `E_STALE`.
 
 Every reference file is written under a Git-compatible `<file>.lock`
-protocol through the journal; an existing lock fails with `E_GIT_LOCKED`.
+protocol through the trash; an existing lock fails with `E_GIT_LOCKED`.
 
 ## Parameters
 
@@ -124,7 +124,7 @@ protocol through the journal; an existing lock fails with `E_GIT_LOCKED`.
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
-| Reversibility conditions | Branch changes are reversible from the journal, which keeps the previous value of each reference. |
+| Reversibility conditions | Branch changes are reversible from the trash, which keeps the previous value of each reference. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|

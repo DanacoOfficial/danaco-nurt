@@ -105,7 +105,11 @@ fn example_finds_sources_at_any_depth() {
     )
     .expect("the example runs");
     assert_eq!(relatives(&entries), ["src/main.rs", "src/parser/lexer.rs"]);
-    assert!(entries.iter().all(|entry| entry.kind == EntryType::File));
+    assert!(
+        entries
+            .iter()
+            .all(|entry| entry.kind == Some(EntryType::File))
+    );
 }
 
 #[test]

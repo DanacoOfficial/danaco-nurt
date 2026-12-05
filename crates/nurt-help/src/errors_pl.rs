@@ -317,7 +317,7 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
     note(
         ErrorCode::NoSpace,
         "za mało miejsca na woluminie",
-        "zwolnij miejsce; journal.space pokazuje, ile zajmuje dziennik",
+        "zwolnij miejsce; trash.space pokazuje, ile zajmuje kosz",
     ),
     note(
         ErrorCode::Timeout,
@@ -361,12 +361,12 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::JournalNoop,
-        "w dzienniku nie ma takiej operacji albo nie ma czego cofnąć lub ponowić",
+        "w logu nie ma takiej operacji albo nie ma czego cofnąć lub ponowić",
         "sprawdź identyfikator poleceniem history",
     ),
     note(
         ErrorCode::JournalExpired,
-        "wpis dziennika wygasł; nic się nie zmieniło",
+        "wpis kosza wygasł; nic się nie zmieniło",
         "odtwórz treść z innego źródła",
     ),
     note(
@@ -381,7 +381,7 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::JournalCorrupt,
-        "wpis dziennika nie przeszedł kontroli integralności",
+        "wpis kosza nie przeszedł kontroli integralności",
         "zachowaj dane i zgłoś ten wpis",
     ),
     note(

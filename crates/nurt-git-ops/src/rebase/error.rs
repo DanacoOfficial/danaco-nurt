@@ -75,17 +75,6 @@ pub(super) fn unsupported(problem: &str, message: impl Into<String>) -> Error {
         .with_problem(problem)
 }
 
-/// Commit signing requested by `commit.gpgSign`.
-pub(super) fn signing(repo: &str) -> Error {
-    Error::new(
-        ErrorCode::GitSign,
-        "commit.gpgSign is set, but replayed commits cannot be signed; set commit.gpgSign to false for this repository",
-    )
-    .with_problem("signing_unavailable")
-    .with_stage(Stage::Plan)
-    .with_next_step(format!("git.status {}", quote(repo)))
-}
-
 /// `HEAD` has no commit.
 pub(super) fn unborn(repo: &str) -> Error {
     Error::new(
@@ -219,7 +208,6 @@ mod tests {
     fn plan_errors_carry_their_codes() {
         assert_eq!(missing_onto("/r").code(), ErrorCode::MissingParam);
         assert_eq!(no_rebase("/r", "skip").code(), ErrorCode::GitInProgress);
-        assert_eq!(signing("/r").code(), ErrorCode::GitSign);
         assert_eq!(unborn("/r").code(), ErrorCode::GitRef);
         assert_eq!(
             revision("/r", "x", "missing").code(),

@@ -13,7 +13,7 @@
 //!
 //! A session groups the calls of one caller: an interactive shell, a
 //! protocol connection, a tool-calling integration or a scheduled task
-//! (`schedule:nightly`). The identifier is recorded in the journal, scopes
+//! (`schedule:nightly`). The identifier is recorded in the log, scopes
 //! the correction candidates of the caller and carries settings made for the
 //! session, which expire after `session.ttl` without calls.
 

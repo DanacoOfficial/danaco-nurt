@@ -13,7 +13,7 @@
 
 ## Arguments and request
 
-A tool call is turned into a request by placing `program`, `ast`, `cursor` and `accept` at the top level and every other argument in `options`:
+A tool call is turned into a request by placing `program`, `ast`, `cursor`, `accept` and `params` at the top level and every other argument in `options`. `params` is an object with the values of the parameters of a program that starts with `params { … }`, by name: typed JSON, or text that the declared type reads, as the command line passes it. The values are checked against the declaration before any effect, and a missing value without a default or a value of the wrong type is a language error:
 
 <!-- schema: arguments -->
 ```json
@@ -77,7 +77,7 @@ Reading a page never runs a changing program again. A host that collects all pag
 
 ## Size of a response
 
-A host gets the text of a response whole, in one call. The engine cuts a text only when it is bulk data (file content, listings, matches), is longer than `output.first_chars` characters and half of that (150000 by default), and the call gave neither `max_chars` nor `save_to`; a cut text ends with `[N of M chars; next part: next, the rest: next all]` and the report carries `continuation`. The host sends the program `next` only when `continuation` is present and `remaining` is not `0`; a response without it is complete, and a host that calls `next` after it gets `E_CONTINUATION_EXPIRED`. A call without `limit` gets up to 75 records or changes whole, instead of a page of 50 and a second call for the rest; a call with `limit` gets exactly that many. The servers `nurt serve` and `nurt mcp` pass the rendered text on without dividing it, so a host that receives parts of about 500 characters runs an engine older than 0.1.5 (the default of `output.first_chars` was 500 there) and sets `output.first_chars = 100000` in `[output]` of the configuration file, or upgrades the engine.
+A host gets the text of a response whole, in one call, while it fits in the budget `output.budget_chars` (4000 characters by default; the call parameter `budget_chars` overrides it). The engine cuts every longer text, the output of a `run` and the report of a change included, unless the call gave `max_chars` or `save_to`; a cut text ends with `[N of M chars; more: next, the rest: next all]` and the report carries `continuation`. The host sends the program `next` only when `continuation` is present and `remaining` is not `0`; a response without it is complete, and a host that calls `next` after it gets `E_CONTINUATION_EXPIRED`. A call without `limit` gets up to 75 records or changes whole, instead of a page of 50 and a second call for the rest; a call with `limit` gets exactly that many. The servers `nurt serve` and `nurt mcp` pass the rendered text on without dividing it, so a host that wants larger parts sets `output.budget_chars` in `[output]` of the configuration file or gives `budget_chars` in the call.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

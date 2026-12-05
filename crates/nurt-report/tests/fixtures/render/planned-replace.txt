@@ -1,10 +1,10 @@
-DECISION replace · 7 repl · 3 files · lines +7 −7 · warn: journal_oversize, trust_config_ignored · next: preview: false · next: cursor c_44b0
+DECISION replace · 7 repl · 3 files · lines +7 −7 · warn: trash_oversize, trust_config_ignored · next: preview: false · next: cursor c_44b0
   /srv/app/src/a.go  3 repl
 diff (1 hunk)
   /srv/app/src/a.go:12
     - func oldName(x int) {
     + func newName(x int) {
 notable
-  ! journal_oversize  operation of 25gib exceeds the journal limit of 20gib
+  ! trash_oversize  operation of 25gib exceeds the journal limit of 20gib
   ! trust_config_ignored  /srv/app/.nurt.toml  scope.trusted_projects
   ! project_config_ignored  /srv/app/.nurt.toml  2  service.mode, output.color

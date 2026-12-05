@@ -478,6 +478,21 @@ impl DedupeMode {
     }
 }
 
+/// Number of first or last lines that stands for "every line": the record of
+/// a run keeps the whole output, and only the budget of the response limits
+/// its text.
+pub(crate) const UNLIMITED_LINES: u32 = u32::MAX;
+
+/// The number of lines that a key `output.head` or `output.tail` stands for:
+/// `0` in the configuration is no limit of lines.
+pub(crate) const fn line_limit(configured: u32) -> u32 {
+    if configured == 0 {
+        UNLIMITED_LINES
+    } else {
+        configured
+    }
+}
+
 /// What part of the captured output a response contains.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct OutputView {

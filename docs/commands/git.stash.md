@@ -80,7 +80,7 @@ also accept a commit. Configured filter drivers are not run.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The exact previous content of changed files and the dropped stash references are kept in the journal. |
+| Reversibility conditions | The exact previous content of changed files and the dropped stash references are kept in the trash. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|

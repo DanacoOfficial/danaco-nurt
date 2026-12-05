@@ -22,7 +22,7 @@ keywords: [testy, nextest, ci, root, aarch64, windows, scenariusze, pakowanie]
   <Fact id="scenarios" />
 </Stats>
 
-Testy to testy jednostkowe wewnątrz modułów, testy integracyjne w `crates/*/tests` oraz wspólne zestawy w `tests/`: dziennik, korekta, wzorce powiązań i składni, korpusy danych i zapytań oraz kontrole statyczne repozytorium. Zestawy dziennika w `tests/d2` obejmują punkty awarii i wstrzykiwanie błędów, tabelę pokrycia względem katalogu poleceń, limity retencji, losowe sekwencje względem modelu odniesienia, opóźnienia i liczby operacji oraz przygotowane woluminy.
+Testy to testy jednostkowe wewnątrz modułów, testy integracyjne w `crates/*/tests` oraz wspólne zestawy w `tests/`: kosz, korekta, wzorce powiązań i składni, korpusy danych i zapytań oraz kontrole statyczne repozytorium. Zestawy kosza w `tests/d2` obejmują punkty awarii i wstrzykiwanie błędów, tabelę pokrycia względem katalogu poleceń, limity retencji, losowe sekwencje względem modelu odniesienia, opóźnienia i liczby operacji oraz przygotowane woluminy.
 
 Polecenia współtwórcy są w `CONTRIBUTING.md`:
 
@@ -61,7 +61,7 @@ Niektóre testy wymagają uprawnień albo przygotowanych woluminów. Są oznaczo
 | `NURT_TEST_OVERLAY_DIR`, `NURT_TEST_OVERLAY_SMALL_DIR` | montowania overlay, drugie z warstwą górną 64 MiB |
 | `NURT_TEST_TMPFS_DIR` | tmpfs |
 
-Dziennik jest nieaktywny na `tmpfs`, więc testy aktywnego dziennika używają woluminów opartych na plikach.
+Kosz jest nieaktywny na `tmpfs`, więc testy aktywnego kosza używają woluminów opartych na plikach.
 
 ## ARM
 

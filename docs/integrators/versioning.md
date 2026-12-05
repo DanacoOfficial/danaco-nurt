@@ -34,7 +34,7 @@ The first request of a session is `initialize`; the result lists the protocol, t
 ```json
 {
   "protocol": "nurt-rpc/1",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "abi": 65536,
   "language": null,
   "ast": "1.1",

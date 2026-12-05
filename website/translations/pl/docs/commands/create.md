@@ -53,7 +53,7 @@ komunikat wskazuje potoki nazwane systemu, czyli obiekty przestrzeni nazw
 wymaga `privilege: elevated`; bez tego system odmawia z błędem `E_PRIVILEGE`.
 Dokładny `mode` jest ustawiany przez `/proc/self/fd` w systemie Linux; bez
 `/proc` polecenie kończy się niepowodzeniem i usuwa nowy węzeł. Oba rodzaje są
-zapisywane w dzienniku jako utworzone pliki, a `undo` je usuwa. `info` i `list`
+zapisywane w koszu jako utworzone pliki, a `undo` je usuwa. `info` i `list`
 zgłaszają taki wpis z typem `fifo` lub `device`; węzeł urządzenia zgłasza także
 `major` i `minor`. Parametrów `kind`, `major`, `minor` i `mode` nie można
 łączyć z innymi typami, a `temporary` nie można łączyć z `fifo` ani `device`.

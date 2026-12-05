@@ -76,6 +76,7 @@ polish-text crates/nurt-correct/src/distance.rs
 polish-text crates/nurt-doc/src/sql/convert.rs
 polish-text crates/nurt-doc/tests/*
 polish-text crates/nurt-help/*
+polish-text crates/nurt-sys/src/admin/tool.rs
 polish-text crates/nurt-syntax/tests/*
 polish-text tests/d5/corpus/*
 polish-text tests/d5/data/*

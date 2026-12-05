@@ -126,7 +126,19 @@ pub(super) struct Bench {
 }
 
 impl Bench {
+    /// A bench whose keys `output.head` and `output.tail` are 20 and 40, the
+    /// finite limits of lines that a caller can choose; the default of the
+    /// keys is no limit (see [`Bench::unlimited`]).
     pub(super) fn new() -> Self {
+        let mut config = Config::default();
+        config.output.head = 20;
+        config.output.tail = 40;
+        Self::with_config(config)
+    }
+
+    /// A bench with the default configuration: no limit of lines, so that the
+    /// budget of the response is the only limit of the text.
+    pub(super) fn unlimited() -> Self {
         Self::with_config(Config::default())
     }
 

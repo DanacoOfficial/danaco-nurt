@@ -360,12 +360,14 @@ fn parses_crlf_patch_headers() {
 
 #[test]
 fn applies_hunk_anchored_at_end_of_file() {
-    let hunks = unified_diff("a\nb\nc\nd\n", "a\nb\nc\nD\n", 3, false);
+    // Context before the change and none after it ties the hunk to the end.
+    let patch = Patch::parse("--- a\n+++ a\n@@ -2,4 +2,4 @@\n a\n b\n c\n-d\n+D\n").unwrap();
+    let hunks = &patch.files[0].hunks;
     assert_eq!(
-        apply_hunks("z\na\nb\nc\nd\n", &hunks, 0).unwrap().text,
+        apply_hunks("z\na\nb\nc\nd\n", hunks, 0).unwrap().text,
         "z\na\nb\nc\nD\n"
     );
-    assert!(apply_hunks("a\nb\nc\nd\ne\n", &hunks, 0).is_err());
+    assert!(apply_hunks("z\na\nb\nc\nd\ne\n", hunks, 0).is_err());
 }
 
 #[test]

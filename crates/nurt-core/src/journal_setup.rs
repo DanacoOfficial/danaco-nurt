@@ -154,7 +154,7 @@ impl LateWorker {
         self.admission
             .get()
             .and_then(Weak::upgrade)
-            .ok_or_else(|| Error::new(ErrorCode::ServiceNotRunning, "the journal is closed"))
+            .ok_or_else(|| Error::new(ErrorCode::ServiceNotRunning, "the trash is closed"))
     }
 }
 
@@ -190,7 +190,7 @@ impl LateCatalog {
         self.journal
             .get()
             .and_then(Weak::upgrade)
-            .ok_or_else(|| Error::new(ErrorCode::ServiceNotRunning, "the journal is closed"))
+            .ok_or_else(|| Error::new(ErrorCode::ServiceNotRunning, "the trash is closed"))
     }
 }
 
@@ -471,7 +471,7 @@ fn start_within(
         starting.store(false, Ordering::SeqCst);
         return Some(Error::new(
             ErrorCode::Io,
-            format!("the journal cannot start its thread: {error}"),
+            format!("the trash cannot start its thread: {error}"),
         ));
     }
     receiver.recv_timeout(wait).unwrap_or_else(|_| {

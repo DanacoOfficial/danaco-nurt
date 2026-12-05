@@ -166,7 +166,8 @@ pub fn contract_errno(error: &ContractError) -> i32 {
 /// first change never refuses an operation: the operation is repeated
 /// without the journal.
 pub fn is_journal_failure(error: &ContractError) -> bool {
-    error.code().as_str().starts_with("E_JOURNAL")
+    let code = error.code().as_str();
+    code.starts_with("E_LOG_") || code.starts_with("E_TRASH_")
 }
 
 /// Description of a failed system call.

@@ -29,7 +29,7 @@ world. The step number appears in error positions as text.
 | `2` | read | sources and transforms produce records; file records carry `etag` | reads only |
 | `3` | check | checks before the effect (`assert`) | none; failure changes nothing |
 | `4` | plan | the effect stage computes its targets and the planned effect; `preview` ends here | reads only |
-| `5` | apply | the effect stage changes the world through a journal transaction | change |
+| `5` | apply | the effect stage changes the world through a trash transaction | change |
 | `5a` | after | stages after the effect read the records of the effect | none |
 | `6` | verify | the `verify` pipeline runs; failure rolls the effect back | rollback |
 | `7` | report | the effect report is built | none |
@@ -129,11 +129,11 @@ content, not the content itself.
 
 ### Apply (step 5)
 
-The executor admits the operation and opens a journal
+The executor admits the operation and opens a trash
 transaction. The stage receives the plan and the transaction; every change of
 user data goes through the transaction: all targets are declared and their
 previous state is preserved before the first change, then the changes are
-applied and the journal checks entity tags (`E_STALE` on mismatch). Effects
+applied and the trash checks entity tags (`E_STALE` on mismatch). Effects
 outside the file system are marked irreversible on the transaction. The stage
 never commits; the executor commits on success and rolls back on failure or
 cancellation. The stage returns the records of the effect (`effect`, `exec`,
@@ -162,14 +162,14 @@ of the next through a bounded channel, so a slow reader stops the writer and
 the memory of the console does not depend on the size of the stream; no file
 holds the stream. The files of `stdout`, `stderr` and `tee` are targets of the
 change detection of the run: their previous content is preserved before the
-first program starts and the entry of the journal restores it. The record of
+first program starts and the entry of the trash restores it. The record of
 the effect is one `exec` that lists every program in `stages` and their
 statuses in `pipe_status`.
 
 A `verify` that ends a `steps` block or a script is the step 6 of the whole
 block. The executor commits the one entry of the block, runs the check on its
 effect and, when the check fails, rolls the committed entry back from the
-journal exactly as it does for the `verify` of one pipeline; the error is
+trash exactly as it does for the `verify` of one pipeline; the error is
 `E_ROLLED_BACK` with the cause of the check and the difference of the changes
 that were rolled back. Without a `check` the check is `project.check` of the
 project of every changed file; before the first change the executor plans the
@@ -183,7 +183,7 @@ A stage reaches the world only through its execution context:
 | Facility | Purpose |
 |---|---|
 | file system | read-only access to files; writes go through the transaction only |
-| journal store | the journal commands (`history`, `undo`, `redo`, `journal.*`) |
+| trash store | the trash commands (`history`, `undo`, `redo`, `trash.*`) |
 | clock | wall time, monotonic time, waiting |
 | host | host facts and the environment of the engine process |
 | configuration, request options | effective settings and options of the call |
@@ -290,7 +290,7 @@ sinks buffer and deliver events in order.
 The clock provides wall time (nanoseconds since the Unix epoch, UTC), a
 monotonic time that includes suspend and never decreases, the readings of all
 clocks at one moment (wall time, boot identifier, monotonic time with and
-without suspend, used by the journal to measure the age of entries) and
+without suspend, used by the trash to measure the age of entries) and
 cancellable waiting.
 
 The host provides stable facts (operating system, version, architecture, host

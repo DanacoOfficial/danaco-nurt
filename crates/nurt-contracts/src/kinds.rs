@@ -21,10 +21,10 @@ use serde::{Deserialize, Serialize};
 pub enum EffectKind {
     /// Reads state only; no effect outside the process.
     Read,
-    /// Changes local files or content; recorded in the journal and reversible.
+    /// Changes local files or content; recorded in the log and reversible.
     Local,
     /// Has an effect outside the local file system (network, services, remote
-    /// systems); not reversible by the journal.
+    /// systems); not reversible by the log.
     External,
     /// Runs a user program whose effects are detected and classified after it
     /// finishes.
@@ -47,8 +47,8 @@ pub enum Category {
     Run,
     /// Inspects or administers the operating system.
     System,
-    /// Inspects or manages the operation journal.
-    Journal,
+    /// Inspects or manages the operation log and the trash.
+    Log,
     /// Provides help and descriptions.
     Help,
 }
@@ -59,7 +59,7 @@ pub enum Category {
 pub enum Reversibility {
     /// The command only reads; there is nothing to reverse.
     Read,
-    /// The command is always reversible from the journal.
+    /// The command is always reversible from the log.
     Reversible,
     /// The command is reversible when the previous content was preserved;
     /// otherwise the report marks it as irreversible.

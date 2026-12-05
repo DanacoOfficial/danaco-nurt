@@ -51,7 +51,7 @@ use nurt_contracts::error::Result;
 use nurt_contracts::stage::{StageImpl, StageRegistrar};
 
 mod aggregate;
-mod check;
+pub(crate) mod check;
 mod common;
 mod filter;
 mod order;

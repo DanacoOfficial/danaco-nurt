@@ -43,7 +43,10 @@ state `none`. `pid` and `process` identify the process that holds the socket.
 | Windows | `GetExtendedTcpTable`, `GetExtendedUdpTable` | process identifier of the table row |
 
 On Linux the holding process of a socket of another account is known only to
-a privileged account; such sockets keep an empty `pid`. On macOS the sockets
+a privileged account; such sockets have `pid` and `process` set to `null`, and
+every record has both fields, so `filter pid != null` and `select pid process`
+work on all rows. The sockets of the processes of the account itself have
+both. A privileged account (`privilege: elevated`) reads the owners of all sockets. On macOS the sockets
 of processes of other accounts are listed only for a privileged account. In
 both cases the report carries one `source_unavailable` note with the number
 of affected sockets or processes. TCP states map to `listen`, `established`,

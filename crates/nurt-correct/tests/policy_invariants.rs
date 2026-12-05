@@ -307,6 +307,37 @@ fn never_replaces_or_adds_a_changing_stage() {
     );
 }
 
+#[test]
+fn a_run_that_reads_the_previous_run_is_one_changing_stage() {
+    let tables = load_embedded().unwrap();
+    let command = |words: &[&str]| json!({ "t": "list", "items": words.iter().map(|word| text(word)).collect::<Vec<_>>() });
+    let before = surface(json!([pipeline(&[
+        written("run", &[("", command(&["gzip", "-dc", "/srv/a.tar.gz"]))]),
+        written(
+            "run",
+            &[
+                ("", command(&["tar", "-t"])),
+                ("input", json!({ "t": "ident", "v": "stdin" })),
+            ]
+        ),
+    ])]));
+    let after = bound(json!([pipeline(&[resolved(
+        "run",
+        "process",
+        "run",
+        &[("command", command(&["gzip", "-dc", "/srv/a.tar.gz"]), false)]
+    )])]));
+    assert!(check(&before, &after, &[], None, &tables).is_ok());
+    let unlinked = surface(json!([pipeline(&[
+        written("run", &[("", command(&["gzip", "-dc", "/srv/a.tar.gz"]))]),
+        written("run", &[("", command(&["tar", "-t"]))]),
+    ])]));
+    assert_eq!(
+        violated(check(&unlinked, &after, &[], None, &tables)),
+        Invariant::EffectKind
+    );
+}
+
 fn write_program(written_mode: Option<&str>, bound_mode: &str) -> (AstDocument, BoundDocument) {
     let mut args = vec![("", text("/srv/a.txt")), ("", text("x"))];
     if let Some(mode) = written_mode {

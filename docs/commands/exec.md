@@ -32,7 +32,7 @@ an entry point of a container.
 
 `exec` does not start the program at once. It resolves the program and checks
 its limits like `run` does, and it keeps the request. The replacement happens
-when the program that contains `exec` has ended, its journal entry was written
+when the program that contains `exec` has ended, its trash entry was written
 and its report was printed, and only when the program succeeded; after a
 failure the console says on the error stream that the replacement was skipped
 and exits with the code of the failure. `exec` also ends the program, as
@@ -54,12 +54,12 @@ limits, as a program of `run` does, and Ctrl-C reaches only the program while
 the console waits. `umask`, `max_open_files`, `max_file_size` and `max_stack`
 fail with `E_OS_ONLY`, because Windows has no equivalent.
 
-**Journal and report.** The entry of the program that holds `exec` is complete
+**Trash and report.** The entry of the program that holds `exec` is complete
 before the replacement and records the replacement as an irreversible effect
 (`process replaced by <program>`); `undo` of the entry does not undo it. The
 report is printed before the program starts, and the program writes to the
 streams of the console afterwards. The changes the program makes are not
-detected and not journaled, because the console is no longer there to detect
+detected and not recorded, because the console is no longer there to detect
 them: use `run` when the changes must be recorded.
 
 Only a process that runs one program can be replaced: a program given as

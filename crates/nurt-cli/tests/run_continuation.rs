@@ -29,14 +29,30 @@ use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
-const BIN: &str = env!("CARGO_BIN_EXE_nurt");
+/// Path of the binary under test. A nextest archive runs outside the build
+/// directory, so the path nextest sets at run time takes precedence over the
+/// compile-time path, which exists only in the build directory.
+fn bin() -> &'static str {
+    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        std::env::var("NEXTEST_BIN_EXE_nurt")
+            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt").to_owned())
+    })
+}
 
 /// Output of one call of the program `nurt` with its own state directory.
 /// The text of a response is given whole (`output.first_chars = 0`), so that
-/// the tests see the lines and records that the stages leave out.
+/// the tests see the lines and records that the stages leave out. A run keeps
+/// its first 20 and last 40 lines and 64 KiB (the finite limits that a
+/// caller can choose; the default is no limit of lines), so that the output
+/// that a `run` leaves out is continued from its file.
 fn call(home: &Path, args: &[&str]) -> std::process::Output {
     let config = home.join("whole-text.toml");
-    std::fs::write(&config, "[output]\nfirst_chars = 0\n").unwrap();
+    std::fs::write(
+        &config,
+        "[output]\nfirst_chars = 0\nhead = 20\ntail = 40\nmax_bytes = 65536\n",
+    )
+    .unwrap();
     command(home, args)
         .env("NURT_CONFIG", &config)
         .output()
@@ -48,7 +64,11 @@ fn call(home: &Path, args: &[&str]) -> std::process::Output {
 /// test is long enough to be continued.
 fn call_in_parts(home: &Path, args: &[&str]) -> std::process::Output {
     let config = home.join("text-in-parts.toml");
-    std::fs::write(&config, "[output]\nfirst_chars = 500\n").unwrap();
+    std::fs::write(
+        &config,
+        "[output]\nfirst_chars = 500\nhead = 20\ntail = 40\nmax_bytes = 65536\n",
+    )
+    .unwrap();
     command(home, args)
         .env("NURT_CONFIG", &config)
         .output()
@@ -56,7 +76,7 @@ fn call_in_parts(home: &Path, args: &[&str]) -> std::process::Output {
 }
 
 fn command(home: &Path, args: &[&str]) -> Command {
-    let mut command = Command::new(BIN);
+    let mut command = Command::new(bin());
     command
         .args(args)
         .env_clear()
@@ -106,7 +126,7 @@ fn a_long_text_is_given_in_parts_that_next_joins_to_the_whole_text() {
     let summary = summary.expect("a summary line");
     assert!(
         summary.contains(&format!("of {} chars", whole.chars().count()))
-            && summary.ends_with("next part: next, the rest: next all]"),
+            && summary.ends_with("more: next, the rest: next all]"),
         "{summary}"
     );
     let mut parts = vec![head.to_owned()];
@@ -376,7 +396,7 @@ fn a_count_and_an_identifier_are_positional() {
 fn full_returns_the_cut_lines_whole() {
     let long = tempfile::tempdir().unwrap();
     let short = tempfile::tempdir().unwrap();
-    let script = "head -c 1000 /dev/zero | tr '\\\\0' x; echo; seq 1 3000; exit 1";
+    let script = "head -c 5000 /dev/zero | tr '\\\\0' x; echo; seq 1 3000; exit 1";
     for home in [&long, &short] {
         let response = run_sh(home.path(), script);
         let c = continuation(&response).unwrap();
@@ -387,7 +407,7 @@ fn full_returns_the_cut_lines_whole() {
     let lines = line_texts(&by_word);
     assert_eq!(lines, line_texts(&by_flag));
     assert_eq!(lines.len(), 1);
-    assert_eq!(lines[0], "x".repeat(1000));
+    assert_eq!(lines[0], "x".repeat(5000));
     let after = nurt_page(short.path(), "next");
     assert_eq!(line_texts(&after)[0], "20");
 }
@@ -597,7 +617,7 @@ fn an_identifier_followed_by_a_word_equals_the_long_form() {
 fn an_identifier_followed_by_full_returns_the_cut_lines_of_that_continuation() {
     let long = tempfile::tempdir().unwrap();
     let short = tempfile::tempdir().unwrap();
-    let script = "head -c 1000 /dev/zero | tr '\\\\0' x; echo; seq 1 3000; exit 1";
+    let script = "head -c 5000 /dev/zero | tr '\\\\0' x; echo; seq 1 3000; exit 1";
     for home in [&long, &short] {
         run_sh(home.path(), script);
         run_sh(home.path(), "seq 5001 8000; exit 1");
@@ -605,13 +625,13 @@ fn an_identifier_followed_by_full_returns_the_cut_lines_of_that_continuation() {
     let by_flag = nurt(long.path(), "next id: \"c1\" full_lines: true");
     let by_word = nurt(short.path(), "next c1 full");
     assert_eq!(line_texts(&by_word), line_texts(&by_flag));
-    assert_eq!(line_texts(&by_word), ["x".repeat(1000)]);
+    assert_eq!(line_texts(&by_word), ["x".repeat(5000)]);
 }
 
 #[test]
 fn the_notices_of_a_shortened_response_name_the_continuation() {
     let home = tempfile::tempdir().unwrap();
-    let script = "head -c 1000 /dev/zero | tr '\\\\0' x; echo; seq 1 3000; exit 1";
+    let script = "head -c 5000 /dev/zero | tr '\\\\0' x; echo; seq 1 3000; exit 1";
     let response = run_sh(home.path(), script);
     let notable = report(&response)["notable"].as_array().unwrap();
     let truncated = notable
@@ -797,7 +817,7 @@ fn a_new_repl_still_sees_the_operations_made_before_it() {
     );
     assert_eq!(report(&made)["status"], "ok", "{made}");
     assert!(file.exists());
-    let mut child = Command::new(BIN)
+    let mut child = Command::new(bin())
         .arg("repl")
         .env_clear()
         .env("HOME", home.path())

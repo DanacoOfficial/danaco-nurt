@@ -19,7 +19,7 @@ import pl.danacogroup.nurt.internal.Json;
 
 /**
  * Event of the server: progress and output of an execution, background jobs,
- * journal changes, free space, schedules and log messages.
+ * trash changes, free space, schedules and log messages.
  */
 public final class NurtEvent {
     private final Map<String, Object> value;

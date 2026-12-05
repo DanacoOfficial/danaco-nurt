@@ -49,6 +49,7 @@ fn racy_limit(copy_max: u64) -> u64 {
 }
 
 mod diff;
+mod disposable;
 mod journal;
 mod preimage;
 mod prepared;

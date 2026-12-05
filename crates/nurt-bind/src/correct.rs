@@ -257,6 +257,7 @@ pub(crate) fn surface_expr(value: &BoundExpr) -> Option<Expr> {
         BoundExpr::Call { function, args } => Expr::Call {
             function: function.clone(),
             args: args.iter().map(surface_expr).collect::<Option<Vec<_>>>()?,
+            names: Vec::new(),
             span: None,
         },
         _ => return None,

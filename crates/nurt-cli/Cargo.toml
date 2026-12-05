@@ -25,7 +25,7 @@ publish.workspace = true
 workspace = true
 
 [features]
-default = ["mcp", "lsp", "migrate", "service", "journal", "sh", "cmd", "pwsh", "node"]
+default = ["mcp", "lsp", "migrate", "service", "trash", "sh", "cmd", "pwsh", "node"]
 # Components of other command groups. Each feature links the crate that
 # implements one subcommand; without it the subcommand is not available.
 mcp = ["dep:nurt-mcp"]
@@ -33,7 +33,7 @@ mcp-http = ["mcp", "nurt-mcp/http"]
 lsp = ["dep:nurt-langserver", "dep:nurt-bind", "dep:nurt-catalog", "dep:nurt-help"]
 migrate = ["dep:nurt-migrate", "dep:nurt-bind", "dep:nurt-catalog"]
 service = ["dep:nurt-service"]
-journal = ["dep:nurt-trash", "dep:nurt-fs"]
+trash = ["dep:nurt-trash", "dep:nurt-fs"]
 # Compatibility interpreters. `sh` serves the names sh and bash, `node` the
 # names node, npm and npx.
 sh = ["dep:nurt-shcompat"]

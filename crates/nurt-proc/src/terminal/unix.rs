@@ -36,9 +36,22 @@ use super::attachment::Attachment;
 use super::modes::ModeTracker;
 use crate::iface::OutputSink;
 
-/// Time between two looks at the size of the terminal and the state of the
-/// program when no data arrives.
-const TICK_MILLISECONDS: c_int = 50;
+mod wake;
+
+pub(crate) use wake::wake_all;
+
+/// Longest sleep of a pump that shows its program on the terminal of the
+/// user. A change of state of the program, of the job or of the keyboard
+/// wakes the pump at once through a descriptor of `poll`; the timer is for the
+/// size of the window, which the pump reads from the terminal of the user
+/// instead of waiting for `SIGWINCH` (a host may handle that signal itself, and
+/// the terminal of the tests never raises it), and for a wake-up that was lost.
+const FOREGROUND_TICK_MILLISECONDS: c_int = 250;
+/// Longest sleep of a pump whose program has no terminal. Nothing needs a look
+/// here but a lost wake-up, so the timer is only a safety net.
+const BACKGROUND_TICK_MILLISECONDS: c_int = 1000;
+/// Longest wait for a descriptor that is full while data is written to it.
+const WRITE_WAIT_MILLISECONDS: c_int = 250;
 /// Size of the buffer of one read.
 const BUFFER: usize = 16 * 1024;
 /// End-of-file character of a terminal that does not report its own.
@@ -411,7 +424,7 @@ fn write_all_fd(fd: RawFd, mut data: &[u8]) -> io::Result<()> {
         match error.kind() {
             io::ErrorKind::Interrupted => {}
             io::ErrorKind::WouldBlock => {
-                wait_for(fd, libc::POLLOUT, TICK_MILLISECONDS)?;
+                wait_for(fd, libc::POLLOUT, WRITE_WAIT_MILLISECONDS)?;
             }
             _ => return Err(error),
         }
@@ -493,6 +506,10 @@ impl Pump {
         let mut sent_size: Option<TerminalSize> = None;
         let mut user_open = true;
         let mut buffer = vec![0u8; BUFFER];
+        // Subscribed before the first look at the program, so that a change
+        // after that look leaves a wake-up in the pipe. Without it the pump
+        // relies on its timer.
+        let mut wakeups = wake::Subscription::new().ok();
         loop {
             let foreground = self.attachment.is_foreground();
             if foreground && !shown {
@@ -530,11 +547,29 @@ impl Pump {
                     },
                     revents: 0,
                 },
+                libc::pollfd {
+                    // A negative descriptor is skipped by `poll`.
+                    fd: wakeups.as_ref().map_or(-1, wake::Subscription::fd),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
             ];
-            // SAFETY: `entries` is an array of two valid `pollfd`.
-            let ready = unsafe { libc::poll(entries.as_mut_ptr(), 2, TICK_MILLISECONDS) };
+            let tick = if foreground {
+                FOREGROUND_TICK_MILLISECONDS
+            } else {
+                BACKGROUND_TICK_MILLISECONDS
+            };
+            // SAFETY: `entries` is an array of three valid `pollfd`.
+            let ready = unsafe { libc::poll(entries.as_mut_ptr(), 3, tick) };
             if ready < 0 && last_error().kind() != io::ErrorKind::Interrupted {
                 break;
+            }
+            if entries[2].revents != 0
+                && let Some(wakeups) = wakeups.as_mut()
+            {
+                // Cleared before the state is read below, so that a change
+                // that happens after the read leaves a new wake-up.
+                wakeups.clear();
             }
             let master_events = entries[0].revents;
             let user_events = entries[1].revents;

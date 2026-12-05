@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::limits
-// Responsibility:   Stage of the `journal.limits` command: reports the effective expiry limits, or sets them and reports the entries that expire.
+// Responsibility:   Stage of the `trash.limits` command: reports the effective expiry limits, or sets them and reports the entries that expire.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `journal.limits` command: reports the effective expiry
+//! Stage of the `trash.limits` command: reports the effective expiry
 //! limits, or sets them and reports the entries that expire.
 
 use nurt_contracts::config::{AgeLimit, SettingParseError, SizeLimit, SizeSetting, StepLimit};
@@ -25,7 +25,7 @@ use nurt_contracts::value::{Fields, Record, RecordKind, Size, Value};
 
 use super::{Params, records, status};
 
-const NAME: &str = "journal.limits";
+const NAME: &str = "trash.limits";
 
 /// Scope of new limits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +38,7 @@ pub(super) enum Scope {
 
 const SCOPES: [(&str, Scope); 2] = [("session", Scope::Session), ("user", Scope::User)];
 
-/// Arguments of `journal.limits`.
+/// Arguments of `trash.limits`.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct LimitsArgs {
     steps: Option<StepLimit>,
@@ -56,7 +56,7 @@ impl LimitsArgs {
     }
 }
 
-/// Reads the arguments of `journal.limits`.
+/// Reads the arguments of `trash.limits`.
 pub(super) fn parse(args: &BoundArgs) -> Result<LimitsArgs> {
     let params = Params::new(args);
     Ok(LimitsArgs {
@@ -205,7 +205,7 @@ fn limits_row(request: &LimitsRequest, result: &LimitsOutcome) -> Record {
         .with("applied", Value::Bool(result.applied))
 }
 
-/// The `journal.limits` command.
+/// The `trash.limits` command.
 pub(super) struct Limits;
 
 impl StageImpl for Limits {
@@ -225,7 +225,7 @@ impl StageImpl for Limits {
 }
 
 impl EffectStage for Limits {
-    /// Without limits the plan shows the `journal_state` records; with limits
+    /// Without limits the plan shows the `log_state` records; with limits
     /// it reports the entries that would expire, without setting anything.
     fn plan<'a>(
         &'a self,
@@ -240,7 +240,7 @@ impl EffectStage for Limits {
             let request = request(&parsed, ctx, true)?;
             let result = store.limits(&request)?;
             plan.irreversible.extend(records::marker(
-                Irreversible::JournalEntriesExpired,
+                Irreversible::TrashEntriesExpired,
                 &result.expiring,
             ));
             plan.preview.push(Record::from(effect(&result)));
@@ -252,9 +252,9 @@ impl EffectStage for Limits {
         Ok(plan)
     }
 
-    /// Without limits the output is one `journal_state` record per volume;
+    /// Without limits the output is one `log_state` record per volume;
     /// with limits it is the `effect` record, and entries that expired carry
-    /// `journal_entries_expired`.
+    /// `trash_entries_expired`.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -275,7 +275,7 @@ impl EffectStage for Limits {
         let request = request(&parsed, ctx, ctx.options().preview())?;
         let result = store.limits(&request)?;
         let irreversible = if result.applied {
-            records::marker(Irreversible::JournalEntriesExpired, &result.expiring)
+            records::marker(Irreversible::TrashEntriesExpired, &result.expiring)
                 .into_iter()
                 .collect()
         } else {
@@ -346,7 +346,7 @@ mod tests {
         );
         assert_eq!(
             done.irreversible[0].reason,
-            Irreversible::JournalEntriesExpired
+            Irreversible::TrashEntriesExpired
         );
         assert_eq!(env.available(), 2);
     }

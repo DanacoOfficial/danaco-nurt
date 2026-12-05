@@ -47,7 +47,7 @@ export const sectionPagesEn: SectionPagesContent = {
       lead: '228 commands in 11 groups. Each command has a documentation page describing its parameters, with examples.',
       action: 'All capabilities',
       cells: [
-        { icon: 'folder-tree', title: 'Files and directories', code: 'list find info read lines write copy move remove rename create attributes', note: 'Every change, including the deletion of a file, is recorded in the journal and can be rolled back.' },
+        { icon: 'folder-tree', title: 'Files and directories', code: 'list find info read lines write copy move remove rename create attributes', note: 'Every change, including the deletion of a file, is recorded in the log and can be rolled back.' },
         { icon: 'file-pen', title: 'Text', code: 'search replace insert edit diff patch hash convert', note: 'Search and replace of text, regular expressions and syntax patterns; edit applies a set of changes to a file atomically.' },
         { icon: 'table', title: 'Records', code: 'filter select sort first last skip count group summarize distinct', note: 'Filtering, sorting, grouping and aggregation of the results of any command, such as find or processes.' },
         { icon: 'braces', title: 'Structured data', code: 'set query sql', note: 'Reading and editing JSON, YAML, TOML, XML, INI and CSV files by key path while preserving formatting, jq filters, and SQL queries on SQLite databases.' },
@@ -122,7 +122,7 @@ export const sectionPagesEn: SectionPagesContent = {
         { index: '1', name: 'check', text: 'Nurt parses the program and verifies it against the command definitions. An error returns a code, the location in the program and a proposed fix.', effect: 'no change' },
         { index: '2', name: 'run', text: 'Nurt executes the program. The same program runs on Linux, Windows and macOS.', effect: 'change', change: true },
         { index: '3', name: 'report', text: 'Execution returns a nurt-report/1 report in text, JSON, Markdown or compact format; a large result is paged, and next returns the following page.', effect: 'no change' },
-        { index: '4', name: 'undo', text: 'File changes are recorded in the journal: history identifies a faulty operation of the model, and undo rolls it back.', effect: 'rollback' },
+        { index: '4', name: 'undo', text: 'File changes are recorded in the log: history identifies a faulty operation of the model, and undo rolls it back.', effect: 'rollback' },
       ],
     },
     routes: {
@@ -238,7 +238,7 @@ export const sectionPagesEn: SectionPagesContent = {
           ['Language analysis', 'lexical and syntax analysis of three notation variants, canonical formatting, notation correction, help and migration of shell scripts', '`nurt-syntax` `nurt-correct` `nurt-help` `nurt-migrate`'],
           ['Definitions, validation and planning', 'the registry of command definitions, program validation and execution planning', '`nurt-catalog` `nurt-bind` `nurt-plan`'],
           ['Execution', 'streaming execution of command pipelines', '`nurt-exec`'],
-          ['Journal and file system', 'the change journal, journal space management and file system support for each platform', '`nurt-trash` `nurt-space` `nurt-fs`'],
+          ['Trash and file system', 'the trash of changes, the management of its space and file system support for each platform', '`nurt-trash` `nurt-space` `nurt-fs`'],
           ['Report', 'the change report model and its output formats', '`nurt-report`'],
           ['Engine and service', 'the Engine component and the background service', '`nurt-core` `nurt-service`'],
           ['Command line program', 'the `nurt` executable and its Rust interface', '`nurt-cli` `nurt`'],
