@@ -635,19 +635,26 @@ fn a_path_that_names_nothing_is_not_found_and_a_pattern_is_refused() {
 #[cfg(unix)]
 #[test]
 fn a_root_reached_through_a_link_keeps_the_symbols_of_the_server() {
-    let workspace = project();
-    let real = std::fs::canonicalize(workspace.path("src")).unwrap();
-    let links = tempfile::tempdir().unwrap();
-    let link = links.path().join("linked");
-    std::os::unix::fs::symlink(&real, &link).unwrap();
+    // The link and its target are on the disk, where the stage resolves
+    // links, so the context has no virtual file system.
+    let disk = tempfile::tempdir().unwrap();
+    let real = std::fs::canonicalize(disk.path()).unwrap().join("src");
+    std::fs::create_dir(&real).unwrap();
     let lib = real.join("lib.rs");
+    std::fs::write(&lib, LIB_RS).unwrap();
+    let link = disk.path().join("linked");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let test = nurt_testkit::ctx::TestContext::new();
+    let ctx = ExecCtx::builder(test.clock().clone(), test.host().clone())
+        .services(test.services().clone())
+        .build();
     let stage = CodeSymbols::new(Some(ScriptedSemantic::new(Script {
         workspace: Ok(vec![server_symbol("parse", RecordKind::Function, &lib, 1)]),
         ..Script::default()
     }) as Arc<dyn SemanticProvider>));
     let found = symbols_with(
         &stage,
-        &workspace.ctx(),
+        &ctx,
         &[
             ("name", text("parse")),
             ("match", word("exact")),
