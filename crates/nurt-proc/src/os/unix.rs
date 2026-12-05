@@ -67,6 +67,9 @@ const ADDRESS_SPACE_FACTOR: u64 = 4;
 
 /// Bytes in one kibibyte.
 const KIBIBYTE: u64 = 1024;
+/// Time between two looks at a main process whose wait reported a stop or a
+/// continue instead of its end.
+const STOP_REPORT_POLL: Duration = Duration::from_millis(50);
 
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 type Resource = libc::__rlimit_resource_t;
@@ -705,6 +708,12 @@ impl Tree {
     }
 
     /// Blocks until the main process ends, without collecting it.
+    ///
+    /// A report of a stop or a continue is passed over: `waitid` of macOS
+    /// returns one although only `WEXITED` is requested, and the program then
+    /// passed for ended while it was stopped, so its terminal was closed and
+    /// the hangup ended it. With `WNOWAIT` the report stays until the process
+    /// changes again, so the next look comes after [`STOP_REPORT_POLL`].
     pub(crate) fn wait_exit(&self) -> Result<()> {
         loop {
             let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
@@ -719,6 +728,13 @@ impl Tree {
                 )
             };
             if status == 0 {
+                // SAFETY: `waitid` succeeded and filled the structure, which
+                // was zeroed first.
+                let info = unsafe { info.assume_init() };
+                if matches!(info.si_code, libc::CLD_STOPPED | libc::CLD_CONTINUED) {
+                    std::thread::sleep(STOP_REPORT_POLL);
+                    continue;
+                }
                 return Ok(());
             }
             let error = io::Error::last_os_error();

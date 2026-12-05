@@ -58,6 +58,11 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- On macOS a program on the terminal of the user stops with Ctrl-Z and
+  continues with `fg` or `bg`. The wait for the end of the program took the
+  report of the stop for its end, because `waitid` of macOS returns a stop
+  also when only ends are requested; the terminal of the program was closed
+  and the hangup ended the stopped program.
 - `jobs` with a list of identifiers returns one record for every job of the
   list, also for a job that ended before the call; such a job was left out of
   the result and the header did not count it as finished.
