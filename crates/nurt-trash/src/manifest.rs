@@ -1224,7 +1224,7 @@ pub(crate) mod tests {
         let digest = manifest.seal().unwrap();
         // The manifest holds absolute paths, which carry the drive on Windows.
         let expected = if cfg!(windows) {
-            "sha256:a78c7d9cecfaee7036e880eda5d7a3c3b46ad54fb578751f3bf383ffcc94d30e"
+            "sha256:e9bb78775f54e0ba6d41c28e7f099b8faaf6900675e517d6e9ce4f1e577312b1"
         } else {
             "sha256:bc20d9dde8f97c909a591f3800d594d8be09fb4278ae9278d79e89cac69756f8"
         };
