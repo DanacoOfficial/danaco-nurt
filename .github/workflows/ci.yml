@@ -125,7 +125,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    # A build without a cache takes about 35 minutes on Windows, the tests
+    # about 40 and saving the cache about 20; 90 minutes ended the job while
+    # it saved the cache after all tests had passed.
+    timeout-minutes: 150
     steps:
       - name: Defer the build to the merge queue
         if: env.FULL_BUILD != 'true'
