@@ -1046,11 +1046,14 @@ pub(crate) mod args {
                 "`checkpoint_id` and `label` exclude each other; pass one of them",
             ));
         }
-        let found: Vec<String> = super::list(repo)?
+        let mut found: Vec<String> = super::list(repo)?
             .into_iter()
             .filter(|checkpoint| checkpoint.label.as_deref() == Some(label.as_str()))
             .map(|checkpoint| checkpoint.id)
             .collect();
+        // The oldest first, so that the message and the order do not depend on
+        // the order of the list.
+        found.sort_by(|left, right| (left.len(), left).cmp(&(right.len(), right)));
         match found.len() {
             0 => Err(super::problem(
                 ErrorCode::NotFound,
