@@ -362,7 +362,7 @@ impl<'s> ExprParser<'s> {
     }
 
     fn parse_map(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
-        let open = p.bump(LexContext::Value)?;
+        let open = p.bump(LexContext::Key)?;
         p.enter()?;
         let mut entries = Vec::new();
         let mut keys = HashSet::new();
@@ -381,7 +381,7 @@ impl<'s> ExprParser<'s> {
                 span: Some(join(key_token.span, value.span)),
             });
             if p.at(&TokenKind::Comma) {
-                p.bump(LexContext::Value)?;
+                p.bump(LexContext::Key)?;
             } else if !p.at(&TokenKind::RBrace) {
                 return Err(error::missing_separator(p, "`}`"));
             }
@@ -657,7 +657,8 @@ fn spread_node(p: &Parser<'_>, operator: &Token, mut operand: Boxed) -> Result<B
 fn field_access(p: &mut Parser<'_>, mut record: Boxed) -> Result<Boxed, SyntaxError> {
     p.bump(LexContext::Value)?;
     let quoted = p.kind() == &TokenKind::Text && !p.current().space_before;
-    if (p.kind() != &TokenKind::Ident && !quoted) || p.current().space_before {
+    let index = p.kind() == &TokenKind::Int;
+    if (p.kind() != &TokenKind::Ident && !quoted && !index) || p.current().space_before {
         return Err(p.unexpected(&["field name after `.`", "quoted field name after `.`"]));
     }
     let field = if quoted { Some(text_key(p)?) } else { None };

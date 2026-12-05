@@ -93,7 +93,7 @@ mod path;
 mod pattern;
 mod units;
 
-pub use access::{field_names, get_field, get_path, single_value};
+pub use access::{field_names, get_field, get_path, single_item, single_value};
 pub use arith::{add, div, mul, neg, sub};
 pub use builtins::FUNCTIONS;
 pub use check::{Operand, function_error, operation_error};

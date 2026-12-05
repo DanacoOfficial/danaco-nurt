@@ -222,6 +222,11 @@ impl ExprBinding {
                         self.evaluate(&arg.value, None, clock)?,
                     ))
                 }
+                // `@name.field` of a named result that holds one record is the
+                // field of that record, not a list of one value.
+                BoundExpr::Ref(reference) if !reference.fields.is_empty() => ArgValue::Value(
+                    nurt_types::single_item(self.evaluate(&arg.value, None, clock)?),
+                ),
                 expr => ArgValue::Value(self.evaluate(expr, None, clock)?),
             };
             args.insert(arg.name.clone(), value, arg.default);
