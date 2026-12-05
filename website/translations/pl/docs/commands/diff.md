@@ -73,6 +73,10 @@ Pola rekordu `hunk`:
 Dodany lub usunięty pusty plik oraz plik ze zmienioną nazwą dają jeden rekord
 bez wierszy.
 
+Widok tekstowy i widok Markdown zapisują fragmenty jako różnicę w formacie
+unified (`--- a/path`, `+++ b/path`, `@@ -old +new @@` i wiersze), tak jak
+`git.diff`; rekordy dają szczegółowość `detailed`, `fields` i widok JSON.
+
 ## Skutek {#effect}
 
 | Właściwość | Wartość |

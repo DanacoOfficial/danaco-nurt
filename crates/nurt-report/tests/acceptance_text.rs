@@ -545,3 +545,149 @@ fn a_default_working_directory_equal_to_the_base_is_not_repeated() {
     assert!(!text(&report, Verbosity::Normal).contains("defaulted"));
     assert!(text(&report, Verbosity::Detailed).contains("defaulted cwd="));
 }
+
+fn hunk(path: &str, old: (i64, i64), new: (i64, i64), lines: &[&str]) -> Record {
+    Record::new(RecordKind::Hunk)
+        .with("path", Value::Path(path.to_owned()))
+        .with("old_start", Value::Int(old.0))
+        .with("old_len", Value::Int(old.1))
+        .with("new_start", Value::Int(new.0))
+        .with("new_len", Value::Int(new.1))
+        .with(
+            "lines",
+            Value::List(lines.iter().map(|line| text_of(line)).collect()),
+        )
+        .with("id", text_of(&format!("{path}#1")))
+        .with("fingerprint", text_of("a1b2c3"))
+}
+
+fn diff_report(rows: Vec<Record>) -> Report {
+    let mut report = Report::new(ReportStatus::Ok, "git.diff");
+    report.records = Some(page(RecordKind::Hunk, rows));
+    report
+}
+
+fn diff_rows() -> Vec<Record> {
+    vec![
+        hunk(
+            "/home/user/project/src/a.rs",
+            (3, 4),
+            (3, 5),
+            &[" keep", "-old", "+new", "+more", " tail"],
+        )
+        .with("header", text_of("fn run()")),
+        hunk(
+            "/home/user/project/src/a.rs",
+            (40, 1),
+            (41, 1),
+            &["-x", "+y"],
+        ),
+        hunk("/home/user/project/src/b.rs", (0, 0), (1, 1), &["+born"])
+            .with("status", Value::Enum("added".to_owned())),
+        hunk("/home/user/project/src/c.rs", (1, 1), (0, 0), &["-gone"])
+            .with("status", Value::Enum("deleted".to_owned())),
+    ]
+}
+
+const UNIFIED: [&str; 17] = [
+    "--- a/src/a.rs",
+    "+++ b/src/a.rs",
+    "@@ -3,4 +3,5 @@ fn run()",
+    " keep",
+    "-old",
+    "+new",
+    "+more",
+    " tail",
+    "@@ -40 +41 @@",
+    "-x",
+    "+y",
+    "--- /dev/null",
+    "+++ b/src/b.rs",
+    "@@ -0,0 +1 @@",
+    "+born",
+    "--- a/src/c.rs",
+    "+++ /dev/null",
+];
+
+#[test]
+fn a_difference_is_written_as_a_unified_difference_in_the_text() {
+    let shown = text(&diff_report(diff_rows()), Verbosity::Normal);
+    let lines: Vec<&str> = shown.lines().skip(1).collect();
+    assert_eq!(&lines[..UNIFIED.len()], UNIFIED, "{shown}");
+    assert_eq!(
+        &lines[UNIFIED.len()..],
+        ["@@ -1 +0,0 @@", "-gone"],
+        "{shown}"
+    );
+    assert!(!shown.contains("fingerprint"), "{shown}");
+    assert!(!shown.contains("a1b2c3"), "{shown}");
+}
+
+#[test]
+fn a_difference_is_written_as_a_unified_difference_in_markdown() {
+    let report = diff_report(diff_rows());
+    let shown = render(
+        &report,
+        &RenderOptions {
+            format: OutputFormat::Markdown,
+            ..options(Verbosity::Normal)
+        },
+    );
+    let lines: Vec<&str> = shown.lines().collect();
+    let open = lines
+        .iter()
+        .position(|line| *line == "```diff")
+        .unwrap_or_else(|| panic!("{shown}"));
+    assert_eq!(
+        &lines[open + 1..open + 1 + UNIFIED.len()],
+        UNIFIED,
+        "{shown}"
+    );
+    assert_eq!(lines.last(), Some(&"```"), "{shown}");
+    assert!(!shown.contains("| path"), "{shown}");
+}
+
+#[test]
+fn a_binary_file_and_a_change_of_mode_have_their_own_lines() {
+    let rows = vec![
+        Record::new(RecordKind::Hunk)
+            .with(
+                "path",
+                Value::Path("/home/user/project/logo.png".to_owned()),
+            )
+            .with("binary", Value::Bool(true)),
+        hunk("/home/user/project/run.sh", (1, 1), (1, 1), &["-a", "+b"])
+            .with("old_mode", text_of("100644"))
+            .with("new_mode", text_of("100755")),
+    ];
+    let shown = text(&diff_report(rows), Verbosity::Normal);
+    assert_eq!(
+        shown.lines().skip(1).collect::<Vec<_>>(),
+        [
+            "Binary files a/logo.png and b/logo.png differ",
+            "old mode 100644",
+            "new mode 100755",
+            "--- a/run.sh",
+            "+++ b/run.sh",
+            "@@ -1 +1 @@",
+            "-a",
+            "+b",
+        ],
+        "{shown}"
+    );
+}
+
+#[test]
+fn the_detailed_text_and_named_fields_keep_the_table_of_hunks() {
+    let report = diff_report(diff_rows());
+    let detailed = text(&report, Verbosity::Detailed);
+    assert!(detailed.contains("fingerprint"), "{detailed}");
+    let named = render(
+        &report,
+        &RenderOptions {
+            fields: Some(vec!["path".to_owned(), "old_start".to_owned()]),
+            ..options(Verbosity::Normal)
+        },
+    );
+    assert!(!named.contains("--- a/"), "{named}");
+}

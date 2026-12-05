@@ -179,6 +179,12 @@ their own version numbers, described in the specification.
   sum of both). The place of a failed test is the frame that raised the
   exception (`src/calc.py:2`), not the line of the call in the test file with
   the line number of another file.
+- `git.diff` and `diff` in the text and Markdown views write the hunks as a
+  unified difference that `git apply` and `patch` read (`--- a/path`,
+  `+++ b/path`, `@@ -old +new @@ section`, the lines; `/dev/null` for an added or
+  a deleted file; `Binary files a/path and b/path differ`), in a block marked
+  `diff` in Markdown, without the identifier and the fingerprint of a hunk. The
+  verbosity `detailed`, `fields` and the JSON view keep the records.
 - `git.checkpoint` takes `label` with `action: compare`, `restore` and `delete`
   as the name of the checkpoint, instead of `checkpoint_id`: the label is
   resolved to the identifier. A label that no checkpoint has fails with

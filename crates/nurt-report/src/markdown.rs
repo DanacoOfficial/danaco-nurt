@@ -21,7 +21,7 @@ use crate::facts::{
     SEPARATOR, bulk_directories, bulk_extensions, bulk_sample, change_cells, correction_line,
     error_facts, error_head, field_str, field_texts, hunk_location, irreversible_lines,
     irreversible_parts, json_array, notable_parts, record_text, relative_to, targets_parts,
-    timing_parts, value_text,
+    timing_parts, unified_lines, value_text,
 };
 use crate::headline;
 use crate::lines::single_line;
@@ -383,6 +383,16 @@ fn records_block(blocks: &mut Vec<String>, report: &Report, options: &RenderOpti
         let body = tree::draw(&page.rows).join("\n");
         let fence = fence_for(&body);
         blocks.push(format!("{fence}\n{body}\n{fence}"));
+        return;
+    }
+    if options.fields.is_none()
+        && !report.projected
+        && options.verbosity != Verbosity::Detailed
+        && let Some(lines) = unified_lines(&page.rows, options.base.as_deref())
+    {
+        let body = lines.join("\n");
+        let fence = fence_for(&body);
+        blocks.push(format!("{fence}diff\n{body}\n{fence}"));
         return;
     }
     blocks.push(rows_table(page));

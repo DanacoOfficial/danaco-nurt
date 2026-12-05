@@ -23,7 +23,8 @@ use crate::facts::{
     SEPARATOR, brief_correction_line, bulk_directories, bulk_extensions, bulk_sample, change_cells,
     change_marker, correction_line, error_facts_for, error_head, field_str, field_texts, field_u64,
     hunk_location, irreversible_lines, irreversible_parts, is_cosmetic, json_array, lies_under,
-    notable_parts, record_text, relative_to, targets_parts, timing_parts, value_text,
+    notable_parts, record_text, relative_to, targets_parts, timing_parts, unified_lines,
+    value_text,
 };
 use crate::fold::{FoldedDirectory, marker_totals};
 use crate::headline;
@@ -1266,6 +1267,16 @@ fn records_page(out: &mut Lines, report: &Report, page: &RecordsPage, options: &
     }
     if page.record_type == nurt_contracts::value::RecordKind::Entry && tree::is_tree(&page.rows) {
         for line in tree::draw(&page.rows) {
+            out.plain(line);
+        }
+        return;
+    }
+    if options.fields.is_none()
+        && !report.projected
+        && options.verbosity != Verbosity::Detailed
+        && let Some(lines) = unified_lines(&page.rows, options.base.as_deref())
+    {
+        for line in lines {
             out.plain(line);
         }
         return;
