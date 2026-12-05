@@ -1,7 +1,7 @@
 ---
 command: sql
 group: documents
-summary: Run SQL statements on an SQLite database file; a statement that changes anything makes the call a change.
+summary: Run SQL statements on an SQLite database file; a statement that changes anything makes the call a change, and a change creates the database file when it does not exist.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -42,7 +42,7 @@ call read-only: a statement that changes the database then fails with
 without `write: false` as `fix`. Every statement of a read is prepared and
 checked before the first row is produced.
 
-A change records the database file and its `-wal`, `-shm` and `-trash`
+A change records the database file and its `-wal`, `-shm` and `-journal`
 files before the first statement runs. The statements run in one
 `BEGIN IMMEDIATE` transaction. The transaction is committed when every
 statement succeeds and rolled back when one fails; nothing is changed then.
@@ -137,14 +137,14 @@ rows, or a cancelled execution, interrupts the running statement.
 | Effect | `local` |
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `builtin` |
-| Reversibility conditions | A call that changes the database copies the database file and its journal files first, and undo restores them; the files of ATTACH and VACUUM INTO are preserved or removed the same way. Without space for the copy, and for the effects of load_extension, the change is irreversible. |
+| Reversibility conditions | A call that changes the database copies the database file and its journal files first, and undo restores them; the files of ATTACH and VACUUM INTO, and the database file that the call creates, are preserved or removed the same way. Without space for the copy, and for the effects of load_extension, the change is irreversible. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|
 | `write` | `local` | `reversible_if_preserved` | Applies when write is true, and without write when a statement changes anything. |
 
 With a change the operation log preserves the database file and the
-files `-wal`, `-shm` and `-trash` next to it before the first statement
+files `-wal`, `-shm` and `-journal` next to it before the first statement
 runs. `undo` restores the database and these files to their previous bytes
 and removes journal files created by the change. Without space for the copy
 the change is made and reported as irreversible with `no_space_for_copy`.
@@ -221,7 +221,7 @@ OK sql · matched 5000 · shown 50 · more: next
 | `E_MISSING_PARAM` | `path` or `query` is not given | pass both |
 | `E_TYPE` | `path`, `query`, `params` or `write` has another type | pass `params` as a list or a map |
 | `E_DOC_PARSE` | the file is not an SQLite database, is encrypted or damaged; `details.format` is `sqlite`, `details.sqlite_code` holds the SQLite code when SQLite reported it | pass an SQLite database file |
-| `E_NOT_FOUND` | the database file does not exist | check the path; an empty file is an empty database |
+| `E_NOT_FOUND` | a read of a database file that does not exist, or the directory of the file that a change would create does not exist (`parent_missing`) | check the path, create the directory; an empty file is an empty database |
 | `E_PATH_RELATIVE` | the file of `ATTACH` or `VACUUM INTO` is relative and the call has no `base` | give an absolute file or set `base` |
 | `E_IN_USE` | another connection holds a lock longer than `sql.busy_timeout` | retry later or raise `sql.busy_timeout` |
 | `E_IO` | the file cannot be read or written for another reason | see the message |

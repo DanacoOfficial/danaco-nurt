@@ -29,6 +29,11 @@ their own version numbers, described in the specification.
   that already holds a repository is refused with `already_repository`, where
   `git init` would reinitialize it; a bare repository needs a path that does
   not exist.
+- `sql` creates the database file when a change names a file that does not
+  exist and its directory does; the report lists the file as `create`, a
+  preview shows it, undo removes it, and a statement that fails leaves no new
+  file behind. A read of a missing file stays `E_NOT_FOUND`; a missing
+  directory is `E_NOT_FOUND` with the problem `parent_missing`.
 - `git.merge`, `git.rebase` and `git.pull` take `sign` (`auto`, `true`,
   `false`), as `git.commit` does, and sign the commits they create through the
   one path of `git.commit`: `auto` follows `commit.gpgSign`. A merge commit

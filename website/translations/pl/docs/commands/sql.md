@@ -1,7 +1,7 @@
 ---
 command: sql
 group: documents
-summary: Wykonuje instrukcje SQL na pliku bazy danych SQLite; instrukcja, która cokolwiek zmienia, czyni z wywołania zmianę.
+summary: Wykonuje instrukcje SQL na pliku bazy danych SQLite; instrukcja, która cokolwiek zmienia, czyni z wywołania zmianę, a zmiana tworzy plik bazy danych, gdy nie istnieje.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -133,7 +133,7 @@ instrukcję.
 | Skutek | `local` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Wywołanie, które zmienia bazę danych, najpierw kopiuje plik bazy danych i jego pliki kosza, a cofnięcie je przywraca; pliki ATTACH i VACUUM INTO są zachowywane lub usuwane w ten sam sposób. Bez miejsca na kopię oraz dla skutków load_extension zmiana jest nieodwracalna. |
+| Warunki odwracalności | Wywołanie, które zmienia bazę danych, najpierw kopiuje plik bazy danych i jego pliki dziennika, a cofnięcie je przywraca; pliki ATTACH i VACUUM INTO oraz plik bazy danych utworzony przez wywołanie są zachowywane lub usuwane w ten sam sposób. Bez miejsca na kopię oraz dla skutków load_extension zmiana jest nieodwracalna. |
 
 | Akcja | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|
@@ -142,7 +142,7 @@ instrukcję.
 Przy zmianie log operacji zachowuje plik bazy danych i znajdujące się obok
 pliki `-wal`, `-shm` i `-journal` przed wykonaniem pierwszej instrukcji.
 `undo` przywraca bazę danych i te pliki do ich poprzednich bajtów oraz usuwa
-pliki kosza utworzone przez zmianę. Bez miejsca na kopię zmiana jest
+pliki dziennika utworzone przez zmianę. Bez miejsca na kopię zmiana jest
 wykonywana i zgłaszana jako nieodwracalna z `no_space_for_copy`. Rekord zmiany
 pliku bazy danych zgłasza liczbę wstawionych, zaktualizowanych lub usuniętych
 wierszy, łącznie z wyzwalaczami, w `rows_changed`.
@@ -218,7 +218,7 @@ OK sql · matched 5000 · shown 50 · more: next
 | `E_MISSING_PARAM` | nie podano `path` lub `query` | przekaż oba |
 | `E_TYPE` | `path`, `query`, `params` lub `write` ma inny typ | przekaż `params` jako listę lub mapę |
 | `E_DOC_PARSE` | plik nie jest bazą danych SQLite, jest zaszyfrowany lub uszkodzony; `details.format` ma wartość `sqlite`, a `details.sqlite_code` zawiera kod SQLite, gdy SQLite go zgłosił | przekaż plik bazy danych SQLite |
-| `E_NOT_FOUND` | plik bazy danych nie istnieje | sprawdź ścieżkę; pusty plik jest pustą bazą danych |
+| `E_NOT_FOUND` | odczyt pliku bazy danych, który nie istnieje, albo katalog pliku, który utworzyłaby zmiana, nie istnieje (`parent_missing`) | sprawdź ścieżkę, utwórz katalog; pusty plik jest pustą bazą danych |
 | `E_PATH_RELATIVE` | plik `ATTACH` lub `VACUUM INTO` jest względny, a wywołanie nie ma `base` | podaj plik bezwzględny lub ustaw `base` |
 | `E_IN_USE` | inne połączenie utrzymuje blokadę dłużej niż `sql.busy_timeout` | ponów później lub zwiększ `sql.busy_timeout` |
 | `E_IO` | pliku nie można odczytać ani zapisać z innego powodu | zobacz komunikat |
