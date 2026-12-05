@@ -140,8 +140,22 @@ fn word() -> BoxedStrategy<String> {
 /// Words that start a construct at the beginning of a statement, as listed
 /// by the parser (`parse/flow.rs`); a stage name never is one of them.
 const CONSTRUCT_STARTERS: [&str; 16] = [
-    "when", "each", "repeat", "while", "break", "continue", "steps", "define", "params", "try",
-    "on_exit", "on_signal", "return", "exit", "import", "with",
+    "when",
+    "each",
+    "repeat",
+    "while",
+    "break",
+    "continue",
+    "steps",
+    "define",
+    "params",
+    "try",
+    "on_exit",
+    "on_signal",
+    "return",
+    "exit",
+    "import",
+    "with",
 ];
 
 /// Identifier that names a stage: neither a reserved word nor a word that
