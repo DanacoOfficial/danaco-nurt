@@ -290,9 +290,50 @@ impl Binder<'_> {
         };
         let mut bound = Vec::with_capacity(items.len());
         for item in items {
-            bound.push(self.element(item, inner, place)?);
+            match self.element(item, inner, place) {
+                Ok(value) => bound.push(value),
+                Err(error) => {
+                    return Err(self
+                        .unquoted_list(item, items, inner, place)
+                        .unwrap_or(error)
+                        .into());
+                }
+            }
         }
         Ok(BoundExpr::List { items: bound })
+    }
+
+    /// Type error of a value of an enumeration written as a text in a list
+    /// that has more such texts. The fix writes all of them as bare words at
+    /// once, so that the program it gives binds.
+    fn unquoted_list(
+        &self,
+        failed: &Expr,
+        items: &[Expr],
+        inner: &ParamType,
+        place: Place<'_>,
+    ) -> Option<BindError> {
+        let ParamType::Enum(values) = inner else {
+            return None;
+        };
+        let written: Vec<(Span, String)> = items
+            .iter()
+            .filter_map(|item| match item {
+                Expr::Text {
+                    v,
+                    span: Some(span),
+                } if values.contains(v) => Some((*span, v.clone())),
+                _ => None,
+            })
+            .collect();
+        let failed_is_text = written
+            .iter()
+            .any(|(span, _)| Some(*span) == expr_span(failed));
+        if written.len() < 2 || !failed_is_text {
+            return None;
+        }
+        let program = self.program_unquoting_all(&written)?;
+        Some(type_error(failed, inner, place).fix(program))
     }
 
     fn map(&mut self, expr: &Expr, inner: &ParamType, place: Place<'_>) -> CastResult {

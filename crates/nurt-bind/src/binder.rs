@@ -496,6 +496,20 @@ impl<'a> Binder<'a> {
         })
     }
 
+    /// Returns the program with every text of `written` (its span and value)
+    /// replaced by the bare word of its value, printed in variant A; `None`
+    /// when one of the texts is not found.
+    pub(crate) fn program_unquoting_all(&self, written: &[(Span, String)]) -> Option<String> {
+        self.program_edited(|stage| {
+            written.iter().all(|(span, value)| {
+                stage
+                    .args
+                    .iter_mut()
+                    .any(|arg| unquote(&mut arg.value, *span, value))
+            })
+        })
+    }
+
     /// Returns the program with the integer written at `span` in the stage
     /// being bound, at the top of an argument or inside a list or a map,
     /// replaced by `replacement`, printed in variant A; `None` inside a

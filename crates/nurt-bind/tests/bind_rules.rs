@@ -482,6 +482,26 @@ fn bare_word_without_a_span_has_no_quoted_program() {
 }
 
 #[test]
+fn texts_of_an_enumeration_list_come_with_one_program_that_writes_them_all_as_words() {
+    let error = failed(&parsed(
+        "project.check \"/srv/app\" steps: [\"build\", \"test\"]",
+    ));
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(
+        error.error().fix,
+        ["project.check \"/srv/app\" steps: [build, test]"]
+    );
+
+    let one = failed(&parsed(
+        "project.check \"/srv/app\" steps: [build, \"test\"]",
+    ));
+    assert_eq!(
+        one.error().fix,
+        ["project.check \"/srv/app\" steps: [build, test]"]
+    );
+}
+
+#[test]
 fn too_many_positional_arguments_are_rejected() {
     let error = failed(&single(
         stage("find", vec![pos(text("/srv"))]),
