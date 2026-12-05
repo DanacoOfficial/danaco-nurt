@@ -118,7 +118,10 @@ pub const MORE_MARK: &str = "…";
 
 /// Named parameters of a command that a short signature always shows,
 /// because a call that leaves them out is not what the command is for.
-const KEY_PARAMS: &[(&str, &[&str])] = &[("run", &["background", "show", "tail", "watch"])];
+const KEY_PARAMS: &[(&str, &[&str])] = &[
+    ("run", &["background", "show", "tail", "watch"]),
+    ("git.commit", &["message", "paths", "all", "staged"]),
+];
 
 /// Named parameters of a command in the order a short signature shows them,
 /// with the number of those it always shows.

@@ -198,7 +198,19 @@ fn command_lines(catalog: &Catalog) -> Vec<(String, String)> {
             for line in text.lines().take_while(|line| *line != "Examples:") {
                 let signature = line.split(" \u{2014} ").next().unwrap();
                 let name = signature.split(' ').next().unwrap();
-                if file.command(name).is_some() {
+                // A line of the note of the group can be an example call.
+                let words: Vec<&str> = signature.split(' ').collect();
+                let first_named = words.iter().position(|word| word.contains(':'));
+                // A signature has its positional words before its named ones.
+                let example = words.len() == 1
+                    || signature.contains(" |> ")
+                    || words.iter().any(|word| word.starts_with('"'))
+                    || first_named.is_some_and(|at| {
+                        words[at..]
+                            .iter()
+                            .any(|word| !word.contains(':') && *word != MORE_MARK)
+                    });
+                if file.command(name).is_some() && !example {
                     lines.push((name.to_owned(), signature.to_owned()));
                 }
             }
