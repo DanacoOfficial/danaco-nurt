@@ -1309,7 +1309,7 @@ fn text_of_a_record_with_few_fields_and_of_several_records_stays_a_table() {
 }
 
 #[test]
-fn text_of_a_search_shows_the_position_and_the_matched_text() {
+fn text_of_a_search_shows_the_position_and_the_whole_line() {
     let row = Record::new(RecordKind::Match)
         .with("path", Value::Path("/srv/app/a.go".to_owned()))
         .with("no", Value::Int(12))
@@ -1320,10 +1320,10 @@ fn text_of_a_search_shows_the_position_and_the_matched_text() {
         .with("line", Value::Text("func oldName() {".to_owned()))
         .with("etag", Value::Text("sha256:cc".to_owned()));
     let report = read_report("search", RecordKind::Match, vec![row]);
-    assert_eq!(
-        table_columns(&text_of(&report)),
-        ["path", "no", "column", "text"]
-    );
+    let shown = text_of(&report);
+    assert_eq!(table_columns(&shown), ["path", "no", "column", "line"]);
+    // The line that holds the match is shown, not the fragment alone.
+    assert!(shown.contains("func oldName() {"), "{shown}");
 }
 
 #[test]

@@ -546,7 +546,7 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
         RecordKind::Operation => Some(&[
             "id", "time", "kind", "state", "files", "bytes", "summary", "items",
         ]),
-        RecordKind::Match => Some(&["path", "no", "column", "text", "count"]),
+        RecordKind::Match => Some(&["path", "no", "column", "line", "count"]),
         RecordKind::Response => {
             Some(&["url", "status", "bytes", "content_type", "elapsed", "body"])
         }
@@ -579,6 +579,7 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
 fn required_column(kind: RecordKind) -> Option<&'static str> {
     match kind {
         RecordKind::Content | RecordKind::Line => Some("text"),
+        RecordKind::Match => Some("line"),
         RecordKind::Item => Some("value"),
         _ => None,
     }
