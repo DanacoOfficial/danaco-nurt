@@ -325,6 +325,10 @@ directly below the first line. A table has these columns at `quiet` and
 `jobs` `id, state, exit_code, elapsed, label`; `processes` `pid, name, user,
 memory`; `disks` `mount, total, free, type`; findings `path, line, severity,
 rule, message`; conflicts `path, kind, markers, hunks` (the hunks as `1: 2-6`);
+symbols `name, kind, path, line, end_line, container, signature, text`;
+references `name, path, line, column, role, container, text`; notebook cells
+`path, index, cell_type, source, outputs_summary` (the entity tag `etag` of the
+records of `code.*` is left to the JSON form, to `fields` and to `detailed`);
 `info` without `name`, `stem`, `extension`, `parent`, `created` and
 `accessed`. The cells of a row of `parse` and `split` are columns of the
 table.

@@ -46,6 +46,13 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The tables of `code.*` in the text and compact views no longer carry the
+  entity tag `etag` of the file in every row: symbols show `name, kind, path,
+  line, end_line, container, signature, text`, references `name, path, line,
+  column, role, container, text` and notebook cells `path, index, cell_type,
+  source, outputs_summary`. The `etag` stays in the JSON form, with `fields`
+  and with the verbosity `detailed`.
+
 - The note `deprecated_shell` is given once for a session, in the first report
   with a run of a shell, and is one line of at most 120 characters: the program
   of Nurt that replaces the line when it fits, a pointer to

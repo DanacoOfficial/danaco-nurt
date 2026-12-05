@@ -554,6 +554,29 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
         RecordKind::Line => Some(&["path", "no", "text"]),
         RecordKind::Item => Some(&["path", "key", "value", "value_type", "line"]),
         RecordKind::GitConflict => Some(&["path", "kind", "markers", "hunks"]),
+        // The records of `code.*` name the entity tag of the file in every
+        // row, a long text that says nothing of the symbol; it stays in the
+        // JSON form, with `fields` and with the verbosity `detailed`.
+        RecordKind::Symbol => Some(&[
+            "name",
+            "kind",
+            "path",
+            "line",
+            "end_line",
+            "container",
+            "signature",
+            "text",
+        ]),
+        RecordKind::Reference => Some(&[
+            "name",
+            "path",
+            "line",
+            "column",
+            "role",
+            "container",
+            "text",
+        ]),
+        RecordKind::Cell => Some(&["path", "index", "cell_type", "source", "outputs_summary"]),
         RecordKind::Finding => Some(&["path", "line", "severity", "rule", "message"]),
         RecordKind::Job => Some(&["id", "state", "exit_code", "elapsed", "label"]),
         RecordKind::Process => Some(&["pid", "name", "user", "cpu", "memory"]),

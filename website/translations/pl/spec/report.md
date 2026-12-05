@@ -324,7 +324,11 @@ bezpośrednio pod pierwszym wierszem. Tabela ma te kolumny przy `quiet` i `norma
 a pozostałe pola przy `detailed` albo gdy wywołanie nazywa `fields`: `jobs` `id,
 state, exit_code, elapsed, label`; `processes` `pid, name, user, memory`; `disks`
 `mount, total, free, type`; ustalenia `path, line, severity, rule, message`;
-konflikty `path, kind, markers, hunks` (fragmenty jako `1: 2-6`); `info` bez `name`,
+konflikty `path, kind, markers, hunks` (fragmenty jako `1: 2-6`); symbole `name,
+kind, path, line, end_line, container, signature, text`; odwołania `name, path,
+line, column, role, container, text`; komórki notatnika `path, index, cell_type,
+source, outputs_summary` (znacznik wersji pliku `etag` rekordów `code.*` zostaje
+w postaci JSON, przy `fields` i przy `detailed`); `info` bez `name`,
 `stem`, `extension`, `parent`, `created` i `accessed`. Komórki wiersza `parse` i
 `split` są kolumnami tabeli.
 
