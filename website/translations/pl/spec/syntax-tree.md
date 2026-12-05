@@ -122,7 +122,7 @@ Składniki korzenia: `nurt` (wymagany), `program` (wymagany), `meta`.
 | `ref` | `name`, `fields?` | `@recent`, `@recent.path` |
 | `spread` | `x` | `...@recent.path` (tylko elementy listy) |
 | `field` | `name`, `of?` | `file.size` |
-| `call` | `fn`, `args` | `ago(1h)` |
+| `call` | `fn`, `args`, `names?` | `ago(1h)`, `scale(@n, factor: 2)` |
 | `un` | `op` (`not`, `neg`), `x` | `not hidden`, `-1` |
 | `bin` | `op`, `l`, `r` | `size > 1mb` |
 | `range` | `lo?`, `hi?` | `10..12`, `40..`, `..9` |
@@ -242,6 +242,17 @@ Reguły konstrukcji wersji 1.1:
    wtedy widoczne w jego ciele nazwy funkcji otaczającej. `call(name, …)` jest
    wyrażeniem `call` funkcji wbudowanej `call`, której pierwszym argumentem jest
    tekst z nazwą funkcji programu.
+5b. Opcjonalny składnik `names` węzła `call` zawiera nazwy ostatnich
+   `names.len()` elementów `args`, czyli argumentów nazwanych wywołania
+   `f(x, n: 2)`: `{"t": "call", "fn": "f", "args": [x, 2], "names": ["n"]}`.
+   Elementy `args` przed nimi są pozycyjne, więc argument pozycyjny nigdy nie
+   stoi po nazwanym. Nazwa jest identyfikatorem (nie słowem zarezerwowanym) i
+   występuje raz; nazw nigdy nie jest więcej niż argumentów. Wywołanie bez
+   argumentów nazwanych nie ma składnika `names`, więc drzewo, jego tekst
+   kanoniczny i `ast_hash` są takie jak w drzewie zapisanym, zanim składnik
+   istniał, a dokument bez składnika pozostaje poprawny. Składnik nie zmienia
+   wersji formatu; czytelnik, który go nie zna, odrzuca dokument, który go
+   zawiera (`E_AST_SCHEMA`).
 
 Reguły drzewa powierzchniowego:
 

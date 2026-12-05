@@ -22,6 +22,24 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The call of a function inside an expression (`filter`, `assert`, `select`,
+  the condition of `when`, the value of `return`) takes named arguments after
+  the positional ones, as the call written as a statement does:
+  `when scale(3, n: 2) == 6 { … }`, `f(x: 3, n: 2)`. Before, such a call was
+  `E_SYNTAX` (`expected "," or ")", found ":"`). The surface tree has the
+  optional member `names` in the node `call`: the names of the last arguments.
+  A call without named arguments has no `names` member, so the tree, its
+  canonical text and its `ast_hash` stay as they were, and a document written
+  before the member existed stays valid; the version of the format stays 1.2.
+  The binder gives each named argument to the parameter of that name and fills
+  a skipped parameter with its default; an unknown name is `E_UNKNOWN_PARAM`, a
+  parameter given twice `E_PARAM_CONFLICT`, a positional argument after a named
+  one `E_SYNTAX` (`positional_after_named`). The built-in functions of
+  expressions have no named parameters: a named argument in their call is
+  `E_UNKNOWN_PARAM`. In variant B a call with named arguments that is the whole
+  value of a stage argument reads as a sub-pipeline, and the printer refuses to
+  print it there.
+
 - The tool `nurt` (MCP, and every format of `nurt-tooldef`) takes the argument
   `params`: an object with the values of the parameters of a program that
   starts with `params { … }`, by name, as `nurt run file.nurt` takes them from

@@ -36,6 +36,8 @@ The value of the last statement of the body is the result, or the value of `retu
 
 A call is an operand of an expression: in a condition (`when fact(5) == 120 { … }`), in the value of `return` (`return @n * fact(@n - 1)`) and in an argument of a stage (`evaluate fact(5) + 1`, `write "/srv/out.txt" label(3)`). A call in an argument runs once, before the stage, and its arguments do not read the fields of the records of the stage.
 
+The arguments of a call in an expression may be named, as in a call written as a statement: `when scale(3, n: 2) == 6 { … }`, `return f(@x, m: 5)`. The named arguments come last. Each goes to the parameter of its name, in any order, and a skipped parameter takes its default. A name that no parameter has is `E_UNKNOWN_PARAM`, a parameter given twice (by position and by name, or by name twice) is `E_PARAM_CONFLICT`, a parameter without an argument and without a default is `E_MISSING_PARAM`, and a positional argument after a named one is `E_SYNTAX`. The built-in functions of expressions (`lower`, `ago`, `contains`, `len`, …) take their arguments by position; a named argument in their call is `E_UNKNOWN_PARAM`. In syntax variant B, a call with named arguments that is the whole value of a stage argument reads as a sub-pipeline, so write it inside an operation or in variant A.
+
 ## Recursion and limits
 
 A function may call itself. The depth ends with `E_LIMIT` at the configuration key `function.max_depth` (64), and the error names the function.
