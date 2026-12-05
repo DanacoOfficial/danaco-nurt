@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `+` joins a text with a number or a truth value, in either order, as text
+  (`"n=" + 1` is `"n=1"`), and the function `text(value)` is the name of
+  `to_text(value)`. The error of `+` on other operands lists the types that it
+  accepts.
+
 - The journal has two parts: the command log `nurt.log` (sequence, index of
   the operations and lock of the account) and the trash `nurt.trash` (the
   entries with the previous content, one per volume). After `sudo nurt setup`
@@ -87,6 +92,42 @@ their own version numbers, described in the specification.
   changes and of the packages that depend on them (`Test changed crates`).
 
 ### Fixed
+
+- `disown` reports `job jN detached from its session` as the irreversible
+  effect, not `priority of job jN`.
+- A program that is not found is offered only the names that are close to it:
+  one edit away for a name of up to 4 characters, one in 4 characters for a
+  longer one, with the same first letter, and the `fix` is set only for a
+  single best name one edit away. `nurt` was given `chrt`, `curl` and `cut`,
+  and the first of them was the `fix`.
+- `firewall.*` and the other administration commands run their programs with
+  `LC_ALL=C`, so that the refusal of `ufw` in the language of the account
+  (`Skrypt wymaga uprawnień administracyjnych`) is recognised as a missing
+  privilege and not reported as a failed stage.
+- The text view of `search` shows the whole line that holds each match, not
+  the matched fragment alone.
+
+- `if_match: @c.etag` works: `@name.field` of a named result that holds one
+  record is the field, not a list of one value, so an etag, a path or a count
+  read from a result is an argument as it is; `if_match` also takes the record
+  itself (`if_match: @c`), `"{@c.etag}"` formats, and `@c.0.etag` reads an item
+  of a list by its index, as the language reference says.
+- A field that the kind of a record declares and one record lacks, such as the
+  `extension` of a directory or of a file with no dot in its name, reads as
+  `null` in `filter`, `sort`, `group`, `summarize by:` and `distinct`, and
+  `E_UNKNOWN_FIELD` lists the declared fields. Before, a directory in the
+  result made `filter extension == "py"` fail.
+- The key of a map may be written with capitals: `env: {RUSTUP_TOOLCHAIN:
+  "stable"}` no longer fails with `E_LEXICAL` and the advice to use lower
+  case. A name with capitals elsewhere is still an error, and its message now
+  shows the two ways out.
+- `git.commit` signs through the program that `gpg.program` names, as git
+  calls it (`gpg --status-fd=2 -bsau <key>`), and leaves the directory of GnuPG
+  to `GNUPGHOME` and to the program. Before, Nurt gave `--homedir` of the
+  account running Nurt and ended with `E_GIT_SIGN no_key` for a key that git
+  signs with.
+- The preview of an `undo` or `redo` names the conflicts that the undo itself
+  would refuse with `E_JOURNAL_CONFLICT` (`notable conflicts`, with the paths).
 
 - The workflow `python-binding` installs the Rust toolchain with `rustup`, as
   `CI` does. The action `actions-rust-lang/setup-rust-toolchain` refers to
