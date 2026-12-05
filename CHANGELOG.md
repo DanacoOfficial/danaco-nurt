@@ -172,6 +172,13 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The verdict of a `pytest` run counts the failed tests apart from the errors
+  outside a test, such as an error of collection: `pytest: 2 failed, 1 error,
+  0 warnings`, where it counted every failed test as an error. The record
+  `diagnostics` has the field `failed` for it (the field `errors` is still the
+  sum of both). The place of a failed test is the frame that raised the
+  exception (`src/calc.py:2`), not the line of the call in the test file with
+  the line number of another file.
 - `git.checkpoint` takes `label` with `action: compare`, `restore` and `delete`
   as the name of the checkpoint, instead of `checkpoint_id`: the label is
   resolved to the identifier. A label that no checkpoint has fails with

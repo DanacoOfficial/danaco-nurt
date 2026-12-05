@@ -1685,6 +1685,7 @@ Błędy i ostrzeżenia znalezione w wyjściu znanego narzędzia.
 |---|---|---|---|
 | `tool` | text | tak | Narzędzie, którego format rozpoznano: `cargo`, `pytest`, `tsc`, `gcc` (gcc lub clang) albo `go`. |
 | `errors` | int | tak | Liczba błędów w wyjściu. |
+| `failed` | int | nie | Z błędów: liczba testów zakończonych niepowodzeniem; tylko dla `pytest`. Pozostałe to błędy poza testem, na przykład błąd zbierania testów. |
 | `warnings` | int | tak | Liczba ostrzeżeń w wyjściu. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | tak | Pierwsze różne błędy, co najwyżej 10. |
 

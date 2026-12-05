@@ -208,14 +208,17 @@ Known formats. After a failure of output longer than 20 lines, `show: auto`
 recognises the output of `cargo` and `rustc` (`error[E0308]` with
 `--> file:line:col`) and of `pytest` (`FAILED file::test - message` with the
 traceback line). The field `diagnostics` then has `tool`, `errors` and
-`warnings` (the numbers of all of them) and `first`, the first 10 distinct
+`warnings` (the numbers of all of them), for `pytest` also `failed` (of the
+errors, the tests that failed) and `first`, the first 10 distinct
 errors, each with the one-line fields `file`, `line`, `col`, `code`, `message`
 and `severity` (and `count` when the same error was reported in several
 places). A shorter output has no `diagnostics`. A line `error: message` without a code and a location counts as
 an error of `cargo` only when the output shows another mark of it.
 
 Verdict in the text. A record with `diagnostics` is written as the verdict
-first: a line with the counters (`cargo: 40 errors, 40 warnings`), then one
+first: a line with the counters (`cargo: 40 errors, 40 warnings`; for `pytest` the failed tests are
+counted apart from the errors outside a test: `pytest: 2 failed, 1 error, 0
+warnings`), then one
 line for each of the first at most 10 errors in the form
 `file:line:col  code  message`, with `(×N)` when the error was reported in
 several places, and a line `… N more errors` for the errors that are not

@@ -1687,6 +1687,7 @@ Errors and warnings found in the output of a known tool.
 |---|---|---|---|
 | `tool` | text | yes | Tool whose format was recognised: `cargo`, `pytest`, `tsc`, `gcc` (gcc or clang) or `go`. |
 | `errors` | int | yes | Number of errors in the output. |
+| `failed` | int | no | Of the errors, the number of tests that failed; only for `pytest`. The rest are errors outside a test, such as an error of collection. |
 | `warnings` | int | yes | Number of warnings in the output. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | yes | The first distinct errors, at most 10. |
 

@@ -2067,6 +2067,9 @@ object_struct! {
         tool: String,
         /// Number of errors in the output.
         errors: u64,
+        /// Of the errors, the number of tests that failed; only for `pytest`.
+        /// The rest are errors outside a test, such as an error of collection.
+        failed: Option<u64>,
         /// Number of warnings in the output.
         warnings: u64,
         /// The first distinct errors, at most 10.

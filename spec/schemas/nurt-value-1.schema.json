@@ -5580,6 +5580,15 @@
           "minimum": 0,
           "description": "Number of errors in the output."
         },
+        "failed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Of the errors, the number of tests that failed; only for `pytest`.\nThe rest are errors outside a test, such as an error of collection."
+        },
         "warnings": {
           "type": "integer",
           "format": "uint64",
@@ -10832,7 +10841,7 @@
             "string",
             "null"
           ],
-          "description": "What the check did, for example `checked 3 files`, or why it did not run, for example `tool unavailable: ruff`."
+          "description": "What the check did, for example `checked 3 files`, or why it did\nnot run, for example `tool unavailable: ruff`."
         }
       },
       "required": [
