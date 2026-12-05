@@ -199,6 +199,15 @@ impl SubpipelineRunner {
                     .any(|descriptor| descriptor.source))
     }
 
+    /// Whether an implementation of the stage starts a pipeline (a source,
+    /// such as `find` or `run`); such a head starts the pipeline even when the
+    /// pipeline is given input.
+    fn has_source_form(&self, stage: &BoundStage) -> bool {
+        self.registry
+            .implementations(&stage.name)
+            .any(|descriptor| descriptor.source)
+    }
+
     fn named(&self, reference: &BoundRef) -> Result<Value> {
         named_value(&self.binding, reference)
     }
@@ -227,10 +236,14 @@ impl PipelineRunner for SubpipelineRunner {
         let max = ctx.limits().max_records;
         let (first, mut data) = match &pipeline.head {
             BoundHead::Ref(reference) => (None, ResultData::from_value(self.named(reference)?)),
-            // A head stage reads the input it is given; it starts the pipeline
-            // only when there is none, as in the check pipeline of `verify`.
+            // A head stage in source form, such as `find` or `run` in the
+            // check of `verify`, starts the pipeline. A head stage without a
+            // source form, such as `filter` in the handler of `http.serve`
+            // or `assert` in the check of `verify`, reads the input it is
+            // given; the phase of the head alone does not tell them apart.
             BoundHead::Stage(stage)
-                if matches!(input.data, StageData::None) && self.starts_pipeline(stage) =>
+                if self.starts_pipeline(stage)
+                    && (matches!(input.data, StageData::None) || self.has_source_form(stage)) =>
             {
                 (Some(stage), self.stage(stage, 0, StageInput::none(), ctx)?)
             }
