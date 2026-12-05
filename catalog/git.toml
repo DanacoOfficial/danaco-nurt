@@ -571,7 +571,7 @@ summary = "Operation on checkpoints."
 [[command.param]]
 name = "label"
 type = "text"
-summary = "Label of a new checkpoint, or of the checkpoint to compare, restore or delete."
+summary = "Label of a new checkpoint; with `compare`, `restore` and `delete` the label of the checkpoint to use instead of `checkpoint_id`. A label that no checkpoint has fails with `E_NOT_FOUND`, a label of several checkpoints with `E_ARG` (`ambiguous_label`) naming them; `label` and `checkpoint_id` together fail with `E_INVALID_VALUE`."
 
 [[command.param]]
 name = "checkpoint_id"
@@ -1337,7 +1337,7 @@ summary = "List the conflicts with their hunks, or resolve one file."
 [[command.param]]
 name = "path"
 type = "path | list<path>"
-summary = "Conflicted file or files; required to resolve, limits the list to these files. Hunks and content need one file."
+summary = "Conflicted file or files, as absolute paths; required to resolve, limits the list to these files. `hunks`, `hunk` and `content` need a single file; with several files `take` applies to each, and the files are resolved in one operation."
 
 [[command.param]]
 name = "take"

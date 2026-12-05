@@ -21,7 +21,7 @@ use crate::catalog::{self, Command};
 use crate::table::{self, Coverage, CoverageTable, FORMAT};
 
 /// Commands of the catalog.
-const COMMANDS: usize = 228;
+const COMMANDS: usize = 229;
 /// Commands with at least one row that changes data.
 const CHANGING_COMMANDS: usize = 138;
 /// Commands whose rows only read.

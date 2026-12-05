@@ -1,7 +1,7 @@
 ---
 command: session.mark
 group: session
-summary: Name the current point of the trash of the session, so that the operations after it form a task, or list or remove the marks.
+summary: Name the current point of the log of the session, so that the operations after it form a task, or list or remove the marks.
 since: 0.1.5
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

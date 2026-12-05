@@ -88,7 +88,7 @@ minimum applies. `unlimited` is the value of a limit that is off.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `volume` | `path` | none | Only the trash of the volume that contains this path. |
+| `volume` | `path` | none | Only the log of the volume that contains this path. |
 | `scope` | `enum(session\|account\|all_accounts)` | `account` | Whose entries the counts include: this session, this account, or every account of the volume (needs privilege: elevated). The limits are those of the volume whichever scope is given. |
 
 ## Input and output

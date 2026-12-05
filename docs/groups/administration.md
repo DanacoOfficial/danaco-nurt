@@ -297,7 +297,7 @@ those states:
 | Command | Undo |
 |---|---|
 | `accounts.create` | `accounts.remove` with `keep_home: true` |
-| `accounts.remove` | `accounts.create` with the recorded values; the home directory returns with the trash |
+| `accounts.remove` | `accounts.create` with the recorded values; the home directory comes back from the trash |
 | `accounts.modify` | `accounts.modify` with the recorded values |
 | `accounts.password` | irreversible |
 | `groups.create`, `groups.remove` | pairwise; a removed group returns with its members |

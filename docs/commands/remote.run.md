@@ -68,7 +68,7 @@ A password is read from `password` or from `NURT_REMOTE_PASSWORD` and is masked 
 | Effect | `external` |
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The remote engine records its own changes: undo them on that host with remote.run and undo. With dry the remote engine only previews the program and changes nothing. |
+| Reversibility conditions | The remote engine keeps its own changes in its own trash: undo them on that host with remote.run and undo. With dry the remote engine only previews the program and changes nothing. |
 | External use | `system_program`: `ssh`; Through ssh the program runs `nurt serve` on the remote host; WinRM over HTTPS needs no program. |
 
 ## Examples

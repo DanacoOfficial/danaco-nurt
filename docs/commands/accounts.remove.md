@@ -52,7 +52,7 @@ Rights: the command accepts `privilege`; write `privilege: elevated` when the ac
 | Effect | `external` |
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `system_program` |
-| Reversibility conditions | Undo creates the account again with its identifier, shell, groups and comment; the home directory returns with the trash. |
+| Reversibility conditions | Undo creates the account again with its identifier, shell, groups and comment; the home directory comes back from the trash. |
 | External use | `system_program`: `userdel`, `sysadminctl`, `net`; Accounts are removed with userdel on Linux, sysadminctl on macOS and net user on Windows. |
 
 ## Examples
