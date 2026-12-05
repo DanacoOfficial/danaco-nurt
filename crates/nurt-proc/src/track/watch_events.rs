@@ -65,6 +65,11 @@ struct EventLog {
     lost: bool,
     /// Name of the barrier file; events of this path are not changes.
     barrier: OsString,
+    /// Barrier directory, as created and as resolved by the system: events
+    /// below it are not changes. FSEvents of macOS reports the creation of
+    /// the directory itself, under its resolved path (`/private/var/...` for
+    /// `/var/...`).
+    barrier_dirs: Vec<PathBuf>,
     /// Whether an event of the barrier file arrived.
     barrier_seen: bool,
 }
@@ -79,7 +84,7 @@ impl EventLog {
                 for path in event.paths {
                     if path.file_name() == Some(self.barrier.as_os_str()) {
                         self.barrier_seen = true;
-                    } else {
+                    } else if !self.barrier_dirs.iter().any(|dir| path.starts_with(dir)) {
                         self.touched.insert(path);
                     }
                 }
@@ -236,8 +241,15 @@ impl EventWatch {
     /// tells [`EventWatch::finish`] that delivery is complete.
     pub(super) fn start(roots: &[AbsPath]) -> Option<Self> {
         let barrier = BarrierDir::create()?;
+        let mut barrier_dirs = vec![barrier.path.clone()];
+        barrier_dirs.extend(
+            fs::canonicalize(&barrier.path)
+                .ok()
+                .filter(|resolved| *resolved != barrier.path),
+        );
         let log = Arc::new(Mutex::new(EventLog {
             barrier: barrier.file.clone(),
+            barrier_dirs,
             ..EventLog::default()
         }));
         let sink = Arc::clone(&log);
@@ -324,6 +336,32 @@ mod tests {
 
     fn root(dir: &tempfile::TempDir) -> AbsPath {
         AbsPath::new(dir.path().to_owned()).expect("an absolute path")
+    }
+
+    #[test]
+    fn an_event_of_the_barrier_directory_is_not_a_change() {
+        let barrier = PathBuf::from("/tmp/nurt-track-barriers/nurt-track-barrier-1-0-0");
+        let resolved = PathBuf::from("/private/tmp/nurt-track-barriers/nurt-track-barrier-1-0-0");
+        let mut log = EventLog {
+            barrier: OsString::from("nurt-track-barrier-1-0-0.mark"),
+            barrier_dirs: vec![barrier.clone(), resolved.clone()],
+            ..EventLog::default()
+        };
+        let created = |path: PathBuf| {
+            Ok(
+                notify::Event::new(EventKind::Create(notify::event::CreateKind::Any))
+                    .add_path(path),
+            )
+        };
+        log.record(created(resolved.clone()));
+        log.record(created(barrier.join("other")));
+        log.record(created(PathBuf::from("/data/changed.txt")));
+        log.record(created(resolved.join("nurt-track-barrier-1-0-0.mark")));
+        assert!(log.barrier_seen);
+        assert_eq!(
+            log.touched.into_iter().collect::<Vec<_>>(),
+            vec![PathBuf::from("/data/changed.txt")]
+        );
     }
 
     #[test]

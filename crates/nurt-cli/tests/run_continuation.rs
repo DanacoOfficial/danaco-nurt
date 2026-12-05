@@ -29,7 +29,16 @@ use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
-const BIN: &str = env!("CARGO_BIN_EXE_nurt");
+/// Path of the binary under test. A nextest archive runs outside the build
+/// directory, so the path nextest sets at run time takes precedence over the
+/// compile-time path, which exists only in the build directory.
+fn bin() -> &'static str {
+    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        std::env::var("NEXTEST_BIN_EXE_nurt")
+            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt").to_owned())
+    })
+}
 
 /// Output of one call of the program `nurt` with its own state directory.
 /// The text of a response is given whole (`output.first_chars = 0`), so that
@@ -67,7 +76,7 @@ fn call_in_parts(home: &Path, args: &[&str]) -> std::process::Output {
 }
 
 fn command(home: &Path, args: &[&str]) -> Command {
-    let mut command = Command::new(BIN);
+    let mut command = Command::new(bin());
     command
         .args(args)
         .env_clear()
@@ -808,7 +817,7 @@ fn a_new_repl_still_sees_the_operations_made_before_it() {
     );
     assert_eq!(report(&made)["status"], "ok", "{made}");
     assert!(file.exists());
-    let mut child = Command::new(BIN)
+    let mut child = Command::new(bin())
         .arg("repl")
         .env_clear()
         .env("HOME", home.path())
