@@ -160,6 +160,20 @@ pub(super) fn file_error(error: &io::Error, request: &SqlRequest) -> Error {
     Error::new(code, message).with_detail("path", json!(display))
 }
 
+/// The directory of a database file that a change would create does not
+/// exist.
+pub(super) fn parent_missing(request: &SqlRequest) -> Error {
+    let display = &request.display;
+    Error::new(
+        ErrorCode::NotFound,
+        format!(
+            "the directory of database file {display} does not exist; create it first, the file itself is created by a change"
+        ),
+    )
+    .with_problem("parent_missing")
+    .with_detail("path", json!(display))
+}
+
 /// A statement changes the database while `write` is false.
 pub(super) fn read_only(request: &SqlRequest, site: Site) -> Error {
     let error = Error::new(

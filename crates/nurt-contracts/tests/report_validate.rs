@@ -120,17 +120,17 @@ fn reports_enumerations_contain_the_documented_values() {
         "package_changed",
         "previous_content_not_kept",
         "no_space_for_copy",
-        "journal_inactive",
+        "trash_inactive",
         "network_volume",
         "removable_volume",
         "purged",
         "special_file",
-        "too_large_for_journal",
+        "too_large_for_trash",
         "released_for_space",
         "job_output_removed",
         "process_state_changed",
-        "journal_entries_expired",
-        "journal_error",
+        "trash_entries_expired",
+        "trash_error",
     ] {
         assert!(reasons.contains(reason), "{reason}");
     }
@@ -539,7 +539,7 @@ fn rolled_back_partial_running_and_planned_reports_with_their_members_are_valid(
 
     let mut report = Report::new(ReportStatus::Partial, "undo");
     report.op = Some(25);
-    report.error = Some(sample_error("E_JOURNAL_PARTIAL"));
+    report.error = Some(sample_error("E_LOG_PARTIAL"));
     assert!(report.validate().is_ok());
 
     let mut report = Report::new(ReportStatus::Running, "run");

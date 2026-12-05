@@ -810,7 +810,9 @@ impl BoundArgs {
         }
     }
 
-    /// Text value.
+    /// Text value. A word of an enumeration (`kind: programs`, or the default
+    /// that the catalog gives) is text as well: a parameter that lists its
+    /// values reads the same whether the call writes the word bare or quoted.
     ///
     /// # Errors
     ///
@@ -818,7 +820,7 @@ impl BoundArgs {
     pub fn text(&self, name: &str) -> Result<Option<&str>> {
         match self.value(name) {
             None => Ok(None),
-            Some(Value::Text(text)) => Ok(Some(text.as_str())),
+            Some(Value::Text(text) | Value::Enum(text)) => Ok(Some(text.as_str())),
             Some(_) => Err(self.type_error(name, "text")),
         }
     }

@@ -108,6 +108,9 @@ pub(super) struct Shared {
     pub(super) counters: Counters,
     /// The running handler: the time it must end by and its token.
     pub(super) watch: Mutex<Option<(Instant, CancelToken)>>,
+    /// Code and message of the error of the last pipeline that failed, for
+    /// the report of the command: the client only sees `500`.
+    pub(super) last_error: Mutex<Option<String>>,
     next_id: AtomicU64,
     limiter: Mutex<RateLimiter>,
     streams: Mutex<HashMap<u64, TcpStream>>,
@@ -126,6 +129,7 @@ impl Shared {
             active: AtomicUsize::new(0),
             counters: Counters::default(),
             watch: Mutex::new(None),
+            last_error: Mutex::new(None),
             next_id: AtomicU64::new(0),
             limiter: Mutex::new(limiter),
             streams: Mutex::new(HashMap::new()),

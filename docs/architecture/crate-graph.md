@@ -42,7 +42,7 @@ foundation   nurt-types  nurt-catalog
                  |
 base         nurt-fs  nurt-syntax  nurt-testkit  nurt-interp-host
                  |
-library      journal space report plan correct text doc code proc shcompat git-transport syslog
+library      trash space report plan correct text doc code proc shcompat git-transport syslog
              pdf-extract crashfs jaq-json
                  |
 component    bind help langserver migrate exec ext archive notebook files
@@ -69,7 +69,7 @@ shared crates:
 | `nurt-catalog` | the command registry used by binding, help and the language server |
 | `nurt-fs` | the file system layer of every platform |
 | `nurt-log` | the command log and the errors of the journal files |
-| `nurt-trash` | the journal of changes |
+| `nurt-trash` | the trash of changes |
 | `nurt-testkit` | test support; may also be a development dependency of any crate of the base layer or above |
 | `nurt-interp-host` | the selection of the compatibility interpreter and the invocation record that every interpreter crate receives |
 
@@ -77,7 +77,7 @@ Commands of one area never call another area directly. When a command needs
 a service of another area (for example structured documents in a test
 command), the service is a trait in `nurt-contracts`, implemented in its own
 area and passed in by the host layer. Changes to files go through the
-transaction interface of the journal in `nurt-contracts`, never around it.
+transaction interface of the trash in `nurt-contracts`, never around it.
 
 The integrating layers (`host`, `interface`, `tool`) compose crates of all
 areas and are exempt from the area rule.

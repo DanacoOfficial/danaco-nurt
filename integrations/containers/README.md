@@ -32,7 +32,7 @@ The `nurt` image has `nurt` as entry point. The `nurt-ci` image has no entry poi
 
 ## State directory
 
-`NURT_STATE_DIR` is `/var/lib/nurt` in every image. The directory belongs to the image user and is on the container file system layer (`overlay`); the journal operates on it without a volume. Mount a volume at `/var/lib/nurt` to keep the state across containers. The working directory is `/workspace`.
+`NURT_STATE_DIR` is `/var/lib/nurt` in every image. The directory belongs to the image user and is on the container file system layer (`overlay`); the trash operates on it without a volume. Mount a volume at `/var/lib/nurt` to keep the state across containers. The working directory is `/workspace`.
 
 ## Build context
 

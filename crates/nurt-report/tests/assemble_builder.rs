@@ -223,6 +223,34 @@ fn a_command_without_a_list_of_targets_does_not_report_nothing_matched() {
 }
 
 #[test]
+fn stated_targets_count_as_targets_when_no_change_is_listed() {
+    let ctx = ctx();
+    let report = ReportBuilder::changing(&ctx, "trash.pin", ReportStatus::Ok)
+        .effect(EffectKind::Local)
+        .lists_targets(false)
+        .stated_targets(2)
+        .stated_targets(1)
+        .build()
+        .unwrap();
+    assert_eq!(
+        report.targets.as_ref().map(|targets| targets.count),
+        Some(3)
+    );
+    assert!(report.notable.is_empty());
+
+    // Listed changes count by themselves; the stated number is not added.
+    let listed = ReportBuilder::changing(&ctx, "remove", ReportStatus::Ok)
+        .change(modified("/work/a.txt", 10, 12, 1))
+        .stated_targets(5)
+        .build()
+        .unwrap();
+    assert_eq!(
+        listed.targets.as_ref().map(|targets| targets.count),
+        Some(1)
+    );
+}
+
+#[test]
 fn a_program_that_ran_a_process_reports_no_nothing_matched() {
     let ctx = ctx();
     let report = ReportBuilder::changing(&ctx, "run", ReportStatus::Ok)
@@ -386,7 +414,7 @@ fn operation_record_gives_number_and_journal_reasons() {
         id: 33,
         irreversible: vec![IrreversibleEntry {
             count: Some(3),
-            ..IrreversibleEntry::new(Irreversible::JournalEntriesExpired)
+            ..IrreversibleEntry::new(Irreversible::TrashEntriesExpired)
         }],
         ..Operation::default()
     };
@@ -403,7 +431,7 @@ fn operation_record_gives_number_and_journal_reasons() {
         reasons,
         vec![
             Irreversible::ExternalEffect,
-            Irreversible::JournalEntriesExpired
+            Irreversible::TrashEntriesExpired
         ]
     );
 }
@@ -489,7 +517,7 @@ fn reports_carry_nothing_about_undo() {
             .changes((0..250).map(|index| {
                 TargetChange::file(Change {
                     size_before: Some(Size::from_bytes(10)),
-                    irreversible: Some(Irreversible::JournalInactive),
+                    irreversible: Some(Irreversible::TrashInactive),
                     ..Change::new(
                         format!("/srv/app/build/{index}.o").as_str(),
                         ChangeAction::Delete,

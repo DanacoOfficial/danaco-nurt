@@ -340,7 +340,7 @@ mod tests {
                 hash: Some(hash),
                 ..BeforeState::default()
             },
-            irreversible: Some(Irreversible::JournalInactive),
+            irreversible: Some(Irreversible::TrashInactive),
             notable: Vec::new(),
         };
         let applied = Applied {
@@ -355,7 +355,7 @@ mod tests {
         let change = applied_change(&target, &preserved, &applied);
         assert_eq!(change.hash_before, Some(hash.to_string()));
         assert_eq!(change.hash_after, Some(hash.to_string()));
-        assert_eq!(change.irreversible, Some(Irreversible::JournalInactive));
+        assert_eq!(change.irreversible, Some(Irreversible::TrashInactive));
         assert_eq!(change.size_before, Some(Size::from_bytes(4)));
         assert_eq!(change.size_after, Some(Size::from_bytes(2)));
     }

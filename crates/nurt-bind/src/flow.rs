@@ -1098,15 +1098,18 @@ impl Binder<'_> {
 
     /// Binds the call of a defined function written in an expression of a
     /// construct, as in `return @n * fact(@n - 1)`. The arguments follow the
-    /// parameters in order; a parameter without an argument takes its default
-    /// when the function is called. A function takes precedence over a
-    /// built-in function of the same name.
+    /// parameters in order, and the last of them may be named, as in
+    /// `fact(n: 5)`; a named argument takes the place of its parameter. A
+    /// parameter without an argument takes its default when the function is
+    /// called. A function takes precedence over a built-in function of the
+    /// same name. `call` holds the arguments and the names of the last ones.
     pub(crate) fn function_call(
         &mut self,
         name: &str,
-        args: &[Expr],
+        call: (&[Expr], &[String]),
         span: Option<Span>,
     ) -> Result<BoundExpr, BindError> {
+        let (args, names) = call;
         let Some(function) = self
             .functions
             .iter()
@@ -1124,7 +1127,8 @@ impl Binder<'_> {
             )
             .at(span));
         }
-        if args.len() > function.params.len() {
+        let by_position = args.len().saturating_sub(names.len());
+        if by_position > function.params.len() {
             return Err(BindError::new(
                 ErrorCode::Arity,
                 format!(
@@ -1135,22 +1139,31 @@ impl Binder<'_> {
             )
             .at(span));
         }
+        let slots = argument_slots(&function, args, names, span)?;
         if let Some(missing) = function
             .params
             .iter()
-            .skip(args.len())
-            .find(|param| param.default.is_none())
+            .zip(&slots)
+            .find(|(param, slot)| slot.is_none() && param.default.is_none())
+            .map(|(param, _)| param)
         {
-            return Err(BindError::new(
-                ErrorCode::MissingParam,
-                format!("`{name}` needs `{}: {}`", missing.name, missing.ty),
-            )
-            .at(span)
-            .expected(std::slice::from_ref(&missing.ty)));
+            return Err(missing_argument(name, missing, span));
         }
-        let mut bound = Vec::with_capacity(args.len());
-        for arg in args {
-            bound.push(self.expression(arg)?);
+        // The call gives the arguments in the order of the parameters. A
+        // parameter before the last given argument that has no argument takes
+        // its default here; the parameters after it take theirs when the
+        // function is called.
+        let end = slots
+            .iter()
+            .rposition(Option::is_some)
+            .map_or(0, |last| last + 1);
+        let mut bound = Vec::with_capacity(end);
+        for (param, slot) in function.params.iter().zip(&slots).take(end) {
+            bound.push(match (slot, &param.default) {
+                (Some(arg), _) => self.expression(arg)?,
+                (None, Some(default)) => default.clone(),
+                (None, None) => return Err(missing_argument(name, param, span)),
+            });
         }
         Ok(BoundExpr::Call {
             function: name.to_owned(),
@@ -1401,6 +1414,54 @@ fn missing_value(param: &BoundParam, span: Option<Span>) -> BindError {
     .found(param.name.clone())
     .expected(std::slice::from_ref(&param.ty))
     .help("syntax")
+}
+
+/// Error for a parameter of a function that has neither an argument nor a
+/// default.
+fn missing_argument(function: &str, param: &BoundParam, span: Option<Span>) -> BindError {
+    BindError::new(
+        ErrorCode::MissingParam,
+        format!("`{function}` needs `{}: {}`", param.name, param.ty),
+    )
+    .at(span)
+    .expected(std::slice::from_ref(&param.ty))
+}
+
+/// Assigns the arguments of a call written in an expression to the
+/// parameters of `function`: the first arguments by position, the last
+/// `names.len()` by name. Returns one entry per parameter, `None` for a
+/// parameter without an argument.
+fn argument_slots<'e>(
+    function: &Function,
+    args: &'e [Expr],
+    names: &[String],
+    span: Option<Span>,
+) -> Result<Vec<Option<&'e Expr>>, BindError> {
+    let params = &function.params;
+    let first_named = args.len().saturating_sub(names.len());
+    let mut slots: Vec<Option<&Expr>> = vec![None; params.len()];
+    for (slot, arg) in slots.iter_mut().zip(&args[..first_named]) {
+        *slot = Some(arg);
+    }
+    for (name, arg) in names.iter().zip(&args[first_named..]) {
+        let at = crate::cast::expr_span(arg).or(span);
+        let index = params
+            .iter()
+            .position(|param| &param.name == name)
+            .ok_or_else(|| unknown_parameter(function, name, at))?;
+        if slots[index].is_some() {
+            return Err(BindError::new(
+                ErrorCode::ParamConflict,
+                format!(
+                    "the parameter `{name}` of `{}` is given twice",
+                    function.name
+                ),
+            )
+            .at(at));
+        }
+        slots[index] = Some(arg);
+    }
+    Ok(slots)
 }
 
 fn unknown_parameter(function: &Function, name: &str, span: Option<Span>) -> BindError {

@@ -49,7 +49,9 @@ const GROUPS: &[&str] = &[
     "package",
     "network",
     "schedule",
-    "journal",
+    "trash",
+    "log",
+    "session",
     "program",
     "verify",
 ];
@@ -335,7 +337,7 @@ fn coverage_table_is_well_formed() {
 fn needs_rows(command: &CatalogCommand) -> bool {
     match command.category {
         Category::Change | Category::Run => true,
-        Category::Journal => command.reversibility != Reversibility::Read,
+        Category::Log => command.reversibility != Reversibility::Read,
         _ => false,
     }
 }

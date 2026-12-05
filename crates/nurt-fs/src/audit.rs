@@ -134,7 +134,7 @@ fn classify_user_write(purpose: ScopePurpose, state: Option<EntryState>) -> Opti
 #[allow(clippy::panic, reason = "the audit fails the offending test by design")]
 fn reject(method: &str, targets: &str, scope: &TxScope, state: Option<EntryState>) -> ! {
     panic!(
-        "mutation outside a journal transaction: {method} on {targets} \
+        "mutation outside a trash transaction: {method} on {targets} \
          (operation {}, purpose {:?}, entry state {state:?})",
         scope.op().0,
         scope.purpose()
@@ -629,7 +629,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "mutation outside a journal transaction: create_dir")]
+    #[should_panic(expected = "mutation outside a trash transaction: create_dir")]
     fn mutation_of_committed_operation_panics() {
         let fs = audited(&[(1, EntryState::Committed)]);
         let _ = fs.create_dir(

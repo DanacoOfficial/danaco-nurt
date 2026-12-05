@@ -48,7 +48,7 @@ ona stosowana na poziomie pliku `NURT_CONFIG`, po tym pliku.
 | 4 | `project` | `.nurt.toml` projektu |
 | 5 | `config_file` | plik wskazany przez `NURT_CONFIG`; konfiguracja aplikacji osadzającej |
 | 6 | `environment` | zmienne `NURT_*`, odczytywane przy uruchomieniu procesu |
-| 7 | `runtime` | parametry wywołania, opcje żądania, `journal.limits` |
+| 7 | `runtime` | parametry wywołania, opcje żądania, `trash.limits` |
 
 Wyższy poziom nadpisuje niższy, klucz po kluczu:
 
@@ -59,7 +59,7 @@ Wyższy poziom nadpisuje niższy, klucz po kluczu:
 - warstwy tego samego poziomu są stosowane w kolejności ich odczytu.
 
 Poziom, który ustawił każdy klucz, jest zapisywany. Raportuje go na przykład
-`journal.status` dla obowiązujących limitów dziennika.
+`log.status` dla obowiązujących limitów kosza.
 
 Klucz, którego format nie definiuje, jest ignorowany i zgłaszany
 wywołującemu; wartość niezgodna z typem swojego klucza jest błędem, który
@@ -90,7 +90,7 @@ Klucze, które nie są stosowane, są zgłaszane za pomocą tych kodów `notable
 | `scope.trust*` | project, runtime | `trust_config_ignored` |
 | `service.*` | project | `trust_config_ignored` |
 | `privilege.*` | project | `trust_config_ignored` |
-| `journal.*` | projekt, który nie jest zaufany | `journal_config_ignored` |
+| `journal.*` | projekt, który nie jest zaufany | `trash_config_ignored` |
 | każdy inny klucz spoza powyższej listy | project | `project_config_ignored` |
 
 Reguła jest dostępna dla implementacji jako czysta funkcja
@@ -99,8 +99,8 @@ Reguła jest dostępna dla implementacji jako czysta funkcja
 ## 4. Progi ochronne {#4-protection-floors}
 
 `journal.floor.max_ops` i `journal.floor.max_age` są najniższymi limitami
-kroków i wieku dziennika. Niższa wartość efektywna, z dowolnego poziomu, jest
-podnoszona do progu, a zmiana jest odnotowywana w `journal.status`; `unlimited`
+kroków i wieku kosza. Niższa wartość efektywna, z dowolnego poziomu, jest
+podnoszona do progu, a zmiana jest odnotowywana w `log.status`; `unlimited`
 jest powyżej każdego progu. Wartości pochodzące z pliku projektu są podnoszone
 do co najmniej 10 kroków i 5 minut, nawet gdy żaden próg nie jest ustawiony.
 Progi ustawia zwykle administrator (plik systemowy) albo aplikacja osadzająca
@@ -118,7 +118,7 @@ systemowym.
 | procent | liczba z co najwyżej dwoma miejscami po przecinku, po której następuje `%` | `"15%"`, `"12.5%"` |
 | limit kroków | liczba całkowita od `1` do `100000` albo `"unlimited"`; `0` nie jest akceptowane | `30`, `"unlimited"` |
 | limit wieku | czas trwania od `10s` do `365d` albo `"unlimited"` | `"30m"` |
-| budżet rozmiaru | rozmiar co najmniej `1mib`, procent pojemności woluminu (`1%` do `90%`), procent wolnego miejsca łącznie z danymi dziennika (`1%free` do `100%free`) albo `"unlimited"` | `"20gib"`, `"10%"`, `"50%free"` |
+| budżet rozmiaru | rozmiar co najmniej `1mib`, procent pojemności woluminu (`1%` do `90%`), procent wolnego miejsca łącznie z danymi kosza (`1%free` do `100%free`) albo `"unlimited"` | `"20gib"`, `"10%"`, `"50%free"` |
 | limit bajtów | rozmiar albo `"unlimited"` | `"unlimited"` |
 | rozmiar lub procent | rozmiar albo procent pojemności woluminu | `"5gib"`, `"15%"` |
 
@@ -215,7 +215,7 @@ Z `scope.zones = true` (wartość domyślna) zatwierdzenie nie zależy wyłączn
 Strefa wolna zawiera to, co program zmienia bez zatwierdzenia poniżej progów: katalog projektu (`base` wywołania, katalog pliku `.nurt.toml`, który go dotyczy, oraz `scope.base` i wpisy `scope.project_roots` ustawione przez użytkownika, plik systemowy, plik `NURT_CONFIG` lub środowisko), wpisy `scope.free_dirs` i katalog tymczasowy hosta. `scope.base` lub `scope.project_roots` ustawione przez sam plik projektu się nie liczą: repozytorium nie może rozszerzyć strefy wolnej. Wszystko inne wymaga zatwierdzenia, niezależnie od rozmiaru, gdy program
 
 - zapisuje, usuwa lub przenosi ścieżkę poza strefą wolną: zawsze katalog systemowy (`/etc`, `/usr`, `C:/Windows` i pozostałe katalogi, które wskazuje `system_path`) oraz katalog domowy poza projektem; każdą inną ścieżkę, na przykład inny wolumin, gdy wywołanie deklaruje projekt lub `scope.free_dirs`;
-- uruchamia polecenie, którego `effect` w katalogu to `external` albo którego `reversibility` to `irreversible`, dla wybranego działania polecenia: na przykład `git.push`, `package.install`, `mount`, `journal.purge` oraz `http.request` z `method: post`. Polecenie, które podaje, do czego sięga jego skutek (`EffectPlan.reach`), jest oceniane według tych ścieżek i swoich zmian zamiast według klasy: `git.fetch` i `git.pull` sięgają tylko repozytorium, więc nie wymagają zatwierdzenia w strefie wolnej, a pull, który zmienia drzewo poza nią, wymaga; `jobs` z `action: stop` zadania własnej sesji niczego nie dotyka i zatwierdzenia nie wymaga;
+- uruchamia polecenie, którego `effect` w katalogu to `external` albo którego `reversibility` to `irreversible`, dla wybranego działania polecenia: na przykład `git.push`, `package.install`, `mount`, `trash.purge` oraz `http.request` z `method: post`. Polecenie, które podaje, do czego sięga jego skutek (`EffectPlan.reach`), jest oceniane według tych ścieżek i swoich zmian zamiast według klasy: `git.fetch` i `git.pull` sięgają tylko repozytorium, więc nie wymagają zatwierdzenia w strefie wolnej, a pull, który zmienia drzewo poza nią, wymaga; `jobs` z `action: stop` zadania własnej sesji niczego nie dotyka i zatwierdzenia nie wymaga;
 - działa z podwyższonymi uprawnieniami: `privilege: elevated` lub `as_user` w wywołaniu albo na etapie oraz podwyższone uruchomienie `privilege: auto`.
 
 Wywołanie, które nie deklaruje projektu, `scope.free_dirs` ani `base`, nie ma granicy, z którą można porównać inne ścieżki: katalogi systemowe, katalog domowy, polecenia zewnętrzne i nieodwracalne oraz podwyższone uprawnienia wymagają zatwierdzenia, a ścieżka gdzie indziej jest wolna. Polecenia uruchamiające program użytkownika (`run`, `test.run`) nie są oceniane według swoich plików, ponieważ ich skutki są znane dopiero po fakcie. Ścieżki są porównywane leksykalnie w postaci kanonicznej; dowiązanie prowadzące poza strefę wolną nie jest śledzone. Polecenie `erase` leży poza tą regułą: prosi o własne potwierdzenie (`E_CONFIRM`).
@@ -226,7 +226,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 
 | Klucz | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
-| `journal.enabled` | wartość logiczna | `true` | zapisywanie zmian w dzienniku |
+| `journal.enabled` | wartość logiczna | `true` | zapisywanie zmian w koszu |
 | `journal.max_ops` | limit kroków | `30` | liczba ostatnich operacji zmieniających, które można cofnąć |
 | `journal.max_age` | limit wieku | `30m` | jak długo poprzednia zawartość jest przechowywana |
 | `journal.max_size` | budżet rozmiaru | `unlimited` | budżet rozmiaru na wolumin; rezerwa miejsca zawsze obowiązuje |
@@ -238,24 +238,24 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 | `journal.age_clock` | `wall`, `active` | `wall` | wpisy starzeją się według czasu zegarowego albo tylko wtedy, gdy komputer pracuje |
 | `journal.floor.max_ops` | limit kroków | brak | najniższy limit kroków (sekcja 4) |
 | `journal.floor.max_age` | limit wieku | brak | najniższy limit wieku (sekcja 4) |
-| `journal.pin_max_age` | czas trwania | `24h` | domyślny czas trwania `journal.pin` |
+| `journal.pin_max_age` | czas trwania | `24h` | domyślny czas trwania `trash.pin` |
 | `journal.session_idle` | czas trwania | `4h` | czas bez operacji, po którym sesja jest uznawana za zakończoną; wpisy sesji, która się nie zakończyła, są wyłączone spod `journal.max_ops` i `journal.max_age` |
 | `journal.overwrite` | `exchange`, `clone_or_copy` | `exchange` | zachowywanie nadpisywanych plików |
 | `journal.count_undo_as_op` | wartość logiczna | `true` | cofnięcie liczy się jako krok |
 | `journal.history_keep` | liczba całkowita | `1000` | wygasłe wpisy, których metryki są zachowywane dla `history` |
 | `journal.dir_name` | tekst | `.nurt` | katalog z `nurt.log` i `nurt.trash` na woluminie bez katalogów systemowych `nurt setup` |
-| `journal.volumes.network` | wartość logiczna | `false` | prowadzenie dziennika na woluminach sieciowych |
-| `journal.volumes.removable` | wartość logiczna | `false` | prowadzenie dziennika na woluminach wymiennych |
+| `journal.volumes.network` | wartość logiczna | `false` | prowadzenie kosza na woluminach sieciowych |
+| `journal.volumes.removable` | wartość logiczna | `false` | prowadzenie kosza na woluminach wymiennych |
 | `journal.volume` | tabela według punktu montowania | pusta | ustawienia jednego woluminu: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; nieobecne klucze są dziedziczone |
 
 ### 7.5 `[space]` {#75-space}
 
 | Klucz | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
-| `space.reserve` | rozmiar lub procent | `15%` | wolne miejsce, którego dziennik nigdy nie zajmuje |
+| `space.reserve` | rozmiar lub procent | `15%` | wolne miejsce, którego kosz nigdy nie zajmuje |
 | `space.reserve_min` | rozmiar | `5gib` | dolne ograniczenie rezerwy procentowej |
 | `space.reserve_max` | rozmiar | `50gib` | górne ograniczenie rezerwy procentowej |
-| `space.soft` | rozmiar lub procent | brak: rezerwa plus większa z wartości 5 % i 2 GiB, nie więcej niż rezerwa plus 20 GiB | próg, przy którym usługa zaczyna zwalniać dane dziennika |
+| `space.soft` | rozmiar lub procent | brak: rezerwa plus większa z wartości 5 % i 2 GiB, nie więcej niż rezerwa plus 20 GiB | próg, przy którym usługa zaczyna zwalniać dane kosza |
 | `space.margin` | rozmiar lub procent | brak: mniejsza z wartości 1 % i 1 GiB | margines powyżej rezerwy |
 | `space.warn_below` | rozmiar lub procent | `1gib` | wolne miejsce na woluminie zapisu uznawane za małe: gdy zapis zostawia na woluminie mniej (po uwzględnieniu limitu konta, gdy `space.quota_aware`), raport ma notę `low_space` o ważności `warning`; zapis jest wykonywany; `0` wyłącza notę |
 | `space.poll_ms` | liczba całkowita | `250` | okres pomiaru wolnego miejsca, w milisekundach |
@@ -296,10 +296,11 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 |---|---|---|---|
 | `output.language` | `en`, `pl` | `en` | język komunikatów i pomocy |
 | `output.color` | `auto`, `always`, `never` | `auto` | kolory dla ludzi |
-| `output.head` | liczba całkowita | `20` | pierwsze wiersze wyjścia programu pokazywane w odpowiedzi |
-| `output.tail` | liczba całkowita | `40` | ostatnie wiersze wyjścia programu pokazywane w odpowiedzi |
-| `output.max_bytes` | liczba całkowita | `4096` | bajty tekstu jednego strumienia wyjścia programu pokazywane w odpowiedzi; `0` oznacza brak limitu |
-| `output.first_chars` | liczba całkowita | `100000` | znaki części tekstu odpowiedzi; tekst dłuższy niż część i jej połowa jest obcinany na tej części, kończy się wierszem podsumowania i jest kontynuowany przez `next`; `0` oznacza brak limitu |
+| `output.head` | liczba całkowita | `0` | pierwsze wiersze wyjścia programu zachowane w rekordzie `run`; `0` oznacza brak limitu wierszy |
+| `output.tail` | liczba całkowita | `0` | ostatnie wiersze wyjścia programu zachowane w rekordzie `run`; `0` oznacza brak limitu wierszy |
+| `output.max_bytes` | liczba całkowita | `1048576` | bajty tekstu jednego strumienia wyjścia programu zachowane w rekordzie `run` (całe wyjście zostaje w pliku); `0` oznacza brak limitu |
+| `output.budget_chars` | liczba całkowita | `4000` | znaki tekstu odpowiedzi; tekst do budżetu jest podawany w całości, dłuższy jest cięty na końcu wiersza, kończy się `more: next` i jest kontynuowany przez `next` (kolejny budżet) lub `next all` (reszta); parametr wywołania `budget_chars` go nadpisuje; `0` oznacza brak limitu |
+| `output.first_chars` | liczba całkowita | brak | wcześniejsza nazwa `output.budget_chars`; gdy ustawiony, zastępuje budżet |
 | `output.spool_ttl` | czas trwania | `1h` | czas życia plików z pełnym wyjściem programu |
 | `output.results_dir` | ścieżka | brak: `results` w katalogu stanu | katalog pełnych wyników zapisanych do plików |
 
@@ -326,7 +327,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 | `continuation.max_size` | rozmiar | `256mib` | największa ilość miejsca wszystkich zachowywanych wyników; najstarszy jest usuwany jako pierwszy |
 
 Zachowywane wyniki znajdują się w obszarze `results` katalogu stanu, poza
-dziennikiem, i są usuwane na końcu sesji konsoli lub przez te limity.
+koszem, i są usuwane na końcu sesji konsoli lub przez te limity.
 
 ### 7.9 `[text]`, `[limits]`, `[fs]` {#79-text-limits-fs}
 
@@ -409,8 +410,8 @@ klucze obejmują tylko to, czego Git nie definiuje.
 | `service.mode` | `user`, `system` | `user` | tryb instalacji usługi działającej w tle; `user` działa dla konta (w systemie Linux z włączonym lingering), `system` jest zalecany dla serwerów |
 | `state.dir` | ścieżka | brak: katalog stanu systemu operacyjnego | katalog stanu |
 | `log.level` | `error`, `warn`, `info`, `debug`, `trace` | `warn` | poziom logów diagnostycznych |
-| `session.id` | tekst | brak | identyfikator sesji zapisywany w dzienniku |
-| `session.ttl` | czas trwania | `24h` | czas bez wywołań, po którym wygasają ustawienia sesji (na przykład limity ustawione przez `journal.limits` dla sesji) |
+| `session.id` | tekst | brak | identyfikator sesji zapisywany w koszu |
+| `session.ttl` | czas trwania | `24h` | czas bez wywołań, po którym wygasają ustawienia sesji (na przykład limity ustawione przez `trash.limits` dla sesji) |
 | `session.prompt` | tekst | brak: znak zachęty produktu z katalogiem bazowym | format lewego znaku zachęty sesji interaktywnej; symbole zastępcze w nawiasach klamrowych: `{dir}`, `{dirname}`, `{git}`, `{code}`, `{time}`, `{user}`, `{host}`, `{jobs}`, `{sigil}`, `{shell}`, `{nl}` oraz kolory; polecenie `prompt "<format>"` w sesji lub w pliku `init.nurt` zastępuje ten klucz |
 
 ### 7.15 `[privilege]` {#715-privilege}

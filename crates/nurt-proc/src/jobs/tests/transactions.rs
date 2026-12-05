@@ -77,7 +77,7 @@ fn a_run_without_a_journal_keeps_no_previous_content() {
             .iter()
             .all(|entry| entry.mode == PreserveMode::None
                 && entry.bytes_held == 0
-                && entry.irreversible == Some(Irreversible::JournalInactive))
+                && entry.irreversible == Some(Irreversible::TrashInactive))
     );
     let staged = tx.stage(TargetIndex(0)).err().map(|error| error.code);
     assert_eq!(staged, Some(ErrorCode::StageFailed));
@@ -135,11 +135,9 @@ fn observed_changes_carry_their_state_after_the_run() {
     assert_eq!(
         reasons,
         [
-            Irreversible::JournalInactive,
-            Irreversible::JournalInactive,
-            Irreversible::JournalInactive,
-            Irreversible::JournalInactive,
-            Irreversible::JournalInactive,
+            Irreversible::TrashInactive,
+            Irreversible::TrashInactive,
+            Irreversible::TrashInactive,
             Irreversible::ProcessStopped,
         ]
     );
@@ -198,7 +196,7 @@ fn the_journal_entry_keeps_the_program_given_by_the_executor() {
 }
 
 #[test]
-fn without_a_journal_store_a_run_marks_its_changes_irreversible() {
+fn without_a_journal_store_a_run_marks_its_lost_content_irreversible() {
     let dir = tempfile::tempdir().unwrap();
     let (ctx, _) = context(dir.path());
     let request = request(dir.path(), 0, 0, 0);
@@ -207,12 +205,21 @@ fn without_a_journal_store_a_run_marks_its_changes_irreversible() {
     assert_eq!(tx.op(), None);
     let created = dir.path().join("report.txt");
     fs::write(&created, b"report").unwrap();
-    tx.observe_external(&[change(&created, ExternalChangeKind::Created, None)])
-        .unwrap();
+    let changed = dir.path().join("data.txt");
+    fs::write(&changed, b"data").unwrap();
+    tx.observe_external(&[
+        change(&created, ExternalChangeKind::Created, None),
+        change(&changed, ExternalChangeKind::Modified, None),
+    ])
+    .unwrap();
     let handle = tx.commit().unwrap();
     assert_eq!(handle.kind, OpKind::command("run"));
-    assert_eq!(handle.irreversible.len(), 1);
-    assert_eq!(handle.irreversible[0].reason, Irreversible::JournalInactive);
+    assert_eq!(handle.irreversible.len(), 1, "a created file lost nothing");
+    assert_eq!(handle.irreversible[0].reason, Irreversible::TrashInactive);
+    assert_eq!(
+        handle.irreversible[0].path.as_deref(),
+        Some(&*changed.to_string_lossy())
+    );
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -306,8 +306,8 @@ mod tests {
 
     #[test]
     fn call_error_names_the_status() {
-        let error = CallError::new(AbiStatus::Io, "journal is not writable");
-        assert_eq!(error.to_string(), "NURT_E_IO: journal is not writable");
+        let error = CallError::new(AbiStatus::Io, "trash is not writable");
+        assert_eq!(error.to_string(), "NURT_E_IO: trash is not writable");
     }
 }
 

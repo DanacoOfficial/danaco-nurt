@@ -613,6 +613,23 @@ pub(crate) fn trailing_comma_in_call(p: &Parser<'_>, comma: &Token) -> SyntaxErr
     .with_fix(edit(p.text(), &comma.range, ""))
 }
 
+/// Error for a positional argument after a named one in a call; `range`
+/// covers the argument.
+pub(crate) fn positional_after_named(
+    p: &Parser<'_>,
+    span: Span,
+    range: &Range<usize>,
+) -> SyntaxError {
+    at_node(
+        p,
+        span,
+        range,
+        "positional_after_named",
+        "a positional argument cannot follow a named argument; write the named arguments last"
+            .to_owned(),
+    )
+}
+
 /// Error for a missing `,` between the items of a list or a map.
 pub(crate) fn missing_separator(p: &Parser<'_>, closing: &str) -> SyntaxError {
     unexpected(p, p.current(), &["`,`", closing])

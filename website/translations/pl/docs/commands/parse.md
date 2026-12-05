@@ -68,13 +68,13 @@ zachowuje nagłówek strumienia.
 
 ## Przykłady {#examples}
 
-Podział wierszy dziennika na poziom i komunikat:
+Podział wierszy kosza na poziom i komunikat:
 
 ```nurt example
 lines "/home/user/app.log" |> parse /(?<level>[A-Z]+) (?<message>.*)/
 ```
 
-Zliczenie wierszy dziennika dla każdego poziomu; `level` jest nazwaną grupą wzorca:
+Zliczenie wierszy kosza dla każdego poziomu; `level` jest nazwaną grupą wzorca:
 
 ```nurt example
 read "/home/user/app.log" |> parse /^(?<level>[A-Z]+) (?<message>.*)$/ |> group level

@@ -80,6 +80,10 @@ Fields of the `hunk` record:
 An added or deleted empty file and a renamed file give one record without
 lines.
 
+The text view and the Markdown view write the hunks as a unified difference
+(`--- a/path`, `+++ b/path`, `@@ -old +new @@` and the lines), as `git.diff`
+does; the verbosity `detailed`, `fields` and the JSON view give the records.
+
 ## Effect
 
 | Property | Value |

@@ -11,7 +11,7 @@
 
 //! Operation journal of Danaco Nurt.
 //!
-//! Every changing operation is recorded in the journal before it takes effect,
+//! Every changing operation is recorded in the log before it takes effect,
 //! so that it can be undone individually. The crate implements the journal
 //! interface defined in `nurt_contracts`: entry manifests, the recording
 //! protocol, preservation of previous content, crash recovery, integrity

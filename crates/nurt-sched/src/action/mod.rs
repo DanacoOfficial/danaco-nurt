@@ -65,7 +65,7 @@ pub struct Outcome {
     pub exit_code: Option<i64>,
     /// Short description of the outcome.
     pub message: Option<String>,
-    /// Journal operation of the run.
+    /// Log operation of the run.
     pub operation: Option<u64>,
     /// Job of the program of the action.
     pub job: Option<String>,

@@ -631,7 +631,7 @@ pub struct ConstructPlan {
     pub index: u32,
     /// What the construct does, with its planned statements.
     pub shape: ConstructShape,
-    /// The bound statement, recorded in the journal as the program of the
+    /// The bound statement, recorded in the log as the program of the
     /// construct.
     pub program: BoundStatement,
     /// Strongest effect of the statements inside.

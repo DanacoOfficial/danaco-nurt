@@ -262,7 +262,7 @@ pub struct RunRecord {
     /// Why the run was skipped or refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<SkipReason>,
-    /// Journal operation of the run.
+    /// Log operation of the run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation: Option<u64>,
     /// Job of the program of the action.

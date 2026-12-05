@@ -13,12 +13,14 @@ name: Branch policy
 
 # The repository has main, one open release branch release-X.Y.Z and the
 # short-lived heads of the pull requests into that branch
-# (docs/conventions/branches-and-releases.md). The event pull_request_target
-# runs this file from the base branch and never checks out the code of the
-# pull request, so the token with write access to pull requests is not exposed
-# to that code.
+# (docs/conventions/branches-and-releases.md). The event pull_request runs
+# this file from the pull request: pull_request_target always runs the file
+# of the default branch, which receives a change only with a release, so a
+# new rule would wait for the next release and a required check would never
+# appear. A pull request from a fork gets a read-only token; its base is not
+# changed, and the check of the base fails it instead.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, edited, synchronize, ready_for_review]
   schedule:
     - cron: "17 5 * * *"
@@ -55,7 +57,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Retarget a pull request into main to the open release branch
-        if: github.event_name == 'pull_request_target'
+        if: github.event_name == 'pull_request'
         run: |
           release=$(gh api --paginate "repos/$GH_REPO/branches?per_page=100" --jq '.[].name' \
             | grep -E '^release-[0-9]+\.[0-9]+\.[0-9]+$' || true)
@@ -67,7 +69,7 @@ jobs:
           fi
       - name: Check branches and the base of the pull request
         run: |
-          if [ "$EVENT" = pull_request_target ]; then
+          if [ "$EVENT" = pull_request ]; then
             bash tools/ci/check-branches.sh "$PR_BASE" "$PR_HEAD"
           else
             bash tools/ci/check-branches.sh

@@ -62,7 +62,7 @@ returned with `NURT_OK` inside the JSON result (`error` with an `E_*` code).
 | `NURT_E_CANCELLED` | 2 | `nurt_exec_wait`: ended by `nurt_exec_cancel` |
 | `NURT_E_ARG` | 3 | null pointer, invalid UTF-8 or invalid JSON argument |
 | `NURT_E_ABI` | 4 | incompatible interface version |
-| `NURT_E_IO` | 5 | configuration, journal, state directory or extension cannot be read |
+| `NURT_E_IO` | 5 | configuration, trash, state directory or extension cannot be read |
 | `NURT_E_INTERNAL` | 6 | internal failure, including a panic caught at the boundary |
 
 The possible codes of every function are listed at the top of `nurt.h`.
@@ -85,7 +85,7 @@ Details of the last failure of the calling thread are returned by
 `nurt_engine_open(config_json, &engine)` accepts `NULL` or a JSON object in
 the format `nurt-config/1` (see `spec/configuration.md`). It is applied at the
 level of the `NURT_CONFIG` file, so an embedding application can set trusted
-projects and protection floors of the journal; run-time settings cannot
+projects and protection floors of the trash; run-time settings cannot
 override trust.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

@@ -298,7 +298,7 @@ fn tmpfs_volume_has_inactive_journal() {
     assert_eq!(handle.targets[0].mode, PreserveMode::None);
     assert_eq!(
         handle.targets[0].irreversible,
-        Some(Irreversible::JournalInactive)
+        Some(Irreversible::TrashInactive)
     );
 }
 

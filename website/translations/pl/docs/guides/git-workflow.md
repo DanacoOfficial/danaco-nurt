@@ -44,7 +44,7 @@ git.commit "/srv/app" message: "fix: parser" paths: ["/srv/app/a.go"]
 
 ## Punkty kontrolne i cofnięcie {#checkpoints-and-undo}
 
-`git.checkpoint` przechowuje migawkę drzewa roboczego i indeksu poza gałęziami, a `action: restore` do niej wraca. Operacje zmieniające stan lokalny, takie jak commit, switch, merge, rebase, reset i stash, są rejestrowane w dzienniku; `undo` cofa rewizję lub scalenie, przesuwając gałąź z powrotem do jej poprzedniej wersji.
+`git.checkpoint` przechowuje migawkę drzewa roboczego i indeksu poza gałęziami, a `action: restore` do niej wraca. Operacje zmieniające stan lokalny, takie jak commit, switch, merge, rebase, reset i stash, są rejestrowane w koszu; `undo` cofa rewizję lub scalenie, przesuwając gałąź z powrotem do jej poprzedniej wersji.
 
 ```nurt
 git.checkpoint "/srv/app" action: create label: "before-refactoring"

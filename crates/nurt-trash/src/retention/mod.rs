@@ -16,8 +16,8 @@
 //! configuration levels for every volume ([`resolve`]), the age of an entry
 //! is measured by the selected clock ([`age`]), and expiry passes remove
 //! entries in a deterministic order ([`expiry`]), leaving a tombstone for
-//! `history` ([`tomb`]). [`limits`] serves `journal.limits` and
-//! `journal.status`, the only place where retention state is reported.
+//! `history` ([`tomb`]). [`limits`] serves `trash.limits` and
+//! `log.status`, the only place where retention state is reported.
 
 pub(crate) mod age;
 pub(crate) mod ctx;

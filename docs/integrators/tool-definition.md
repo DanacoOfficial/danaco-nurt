@@ -54,6 +54,7 @@ The tool name is `nurt` in every format. The arguments are the inputs and the ca
 | `ast` | object | syntax tree `nurt-ast/1`, equivalent to `program` |
 | `cursor` | text | cursor of a further page of an earlier result |
 | `accept` | text | identifier of a candidate of an earlier `E_AMBIGUOUS` error |
+| `params` | object | values of the parameters of a program that starts with `params { … }`, by name; not an input, it goes with `program` |
 | `preview`, `base`, `limit`, `fields`, `format`, `verbosity`, `diff`, `diff_context`, `max_chars`, `budget_chars`, `save_to`, `timeout`, `session`, `language`, `script` | as in `nurt-request/1` | call options |
 
 Exactly one of `program`, `ast`, `cursor` and `accept` is given. The envelope fields `nurt` (format version) and `variant` (notation variant, detected by the console) are not arguments.

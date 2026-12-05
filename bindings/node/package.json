@@ -1,6 +1,6 @@
 {
   "name": "nurt",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Command shell and language where every change can be undone",
   "keywords": [
     "nurt",

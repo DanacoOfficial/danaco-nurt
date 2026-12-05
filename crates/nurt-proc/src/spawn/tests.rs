@@ -251,6 +251,50 @@ mod resolution {
         );
     }
 
+    fn candidates_and_fix(names: &[&str], wanted: &str) -> (Vec<String>, Option<String>) {
+        let bin = tempfile::tempdir().unwrap();
+        let cwd = tempfile::tempdir().unwrap();
+        for name in names {
+            touch(&bin.path().join(name), true);
+        }
+        let env = env_with_path(Platform::Unix, bin.path(), &[]);
+        let error = resolve(&command(&[wanted]), cwd.path(), &env).unwrap_err();
+        let candidates = error
+            .data()
+            .candidates
+            .iter()
+            .map(|candidate| candidate.program.clone())
+            .collect();
+        (candidates, error.data().fix.first().cloned())
+    }
+
+    #[test]
+    fn a_short_name_is_not_offered_unrelated_programs() {
+        // `nurt` is two edits from `cut`, `curl`, `chrt`, `dart` and `dust`,
+        // and none of them is what the caller meant.
+        let (candidates, fix) =
+            candidates_and_fix(&["cut", "curl", "chrt", "dart", "dust"], "nurt");
+        assert!(candidates.is_empty(), "{candidates:?}");
+        assert_eq!(fix, None);
+    }
+
+    #[test]
+    fn the_fix_is_one_edit_away_and_the_only_best_name() {
+        let (_, fix) = candidates_and_fix(&["cargo"], "cargoo");
+        assert_eq!(fix.as_deref(), Some(r#"run ["cargo"]"#));
+        // Two names at the same distance: offered, none is the fix.
+        let (candidates, fix) = candidates_and_fix(&["gitk", "gita"], "gito");
+        assert_eq!(candidates.len(), 2, "{candidates:?}");
+        assert_eq!(fix, None);
+        // A name that starts with another character is not offered, and a
+        // longer name may be two edits away and is then offered, not fixed.
+        let (candidates, _) = candidates_and_fix(&["python"], "ython");
+        assert!(candidates.is_empty(), "{candidates:?}");
+        let (candidates, fix) = candidates_and_fix(&["terraform"], "terrafrom");
+        assert_eq!(candidates.len(), 1, "{candidates:?}");
+        assert_eq!(fix, None, "a transposition is two edits");
+    }
+
     #[test]
     fn compares_candidate_names_without_case_and_extension_on_windows() {
         let bin = tempfile::tempdir().unwrap();

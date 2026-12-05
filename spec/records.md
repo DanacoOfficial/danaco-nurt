@@ -47,7 +47,7 @@ A record has a kind and fields in a fixed order. A field marked as required is a
 
 A path is text in canonical form, so a path with bytes that are not valid Unicode (a Unix name with the byte `0xFF`) is written with each such byte replaced by U+FFFD, the form for display. The text does not lead back to the entry, so every path field of a record that can hold such a path has a companion field `raw_<field>` of type `bytes` (`raw_path` for `path`, `raw_parent` for `parent`, `raw_from` for `from`). The companion holds the native bytes of the whole path, in the form the system takes: on Unix the bytes of the path, absolute, with `/` separators. It is present only when the path is not valid Unicode; for any other path the record has the display field alone. Only systems whose paths are byte strings (Unix) have the companion fields; a Windows path is always shown in its display form. `raw_name` is older and also covers a name that is valid Unicode but not in NFC.
 
-A command that takes the records of a previous stage reads the path of a record from `raw_path` when the record has it and its `path` is still the display form of it, and from `path` otherwise, so that `find ... |> remove`, `move`, `copy`, `replace` and the other commands act on the entry that was listed. A path written in a program is text and cannot name such an entry; the entry is reached through the records of `list`, `find`, `info` or `search`. The journal keeps the native bytes of the targets of an operation, so `undo` and `redo` restore the entry under its original name. Reports show the display form in the formats `text`, `markdown` and `compact` and give the raw form in the format `json`.
+A command that takes the records of a previous stage reads the path of a record from `raw_path` when the record has it and its `path` is still the display form of it, and from `path` otherwise, so that `find ... |> remove`, `move`, `copy`, `replace` and the other commands act on the entry that was listed. A path written in a program is text and cannot name such an entry; the entry is reached through the records of `list`, `find`, `info` or `search`. The trash keeps the native bytes of the targets of an operation, so `undo` and `redo` restore the entry under its original name. Reports show the display form in the formats `text`, `markdown` and `compact` and give the raw form in the format `json`.
 
 The records of the file system commands (`entry`, `content`, `line`, `match`, `hunk`, `change` and the items of an `operation`) and the records `git_status` (`raw_path`, `raw_renamed_from`) and `git_conflict` (`raw_path`), which hold paths relative to the repository root, follow this rule; records of other families, for example `symbol`, `item` or `cell`, show the display form only. The fields of the report that name a path follow the same rule: `raw_path`, `raw_from`, `raw_to` and `raw_link_target` of [`change`](#change), `raw_path` of [`hunk`](#hunk), of `notable` and of `irreversible` entries, `raw_directory` of the directories of a bulk summary, and `raw_sample_head` and `raw_sample_tail` of its sample (one item for each target of the sample, `null` for a target that is valid Unicode).
 
@@ -81,9 +81,9 @@ The records of the file system commands (`entry`, `content`, `line`, `match`, `h
 | [`git_status`](#git_status) | Status of a path in a repository. |
 | [`branch`](#branch) | Branch of a repository. |
 | [`schedule`](#schedule) | Scheduled task. |
-| [`operation`](#operation) | Entry of the operation journal. |
+| [`operation`](#operation) | Entry of the operation log. |
 | [`response`](#response) | Response that an HTTP request received. |
-| [`volume`](#volume) | Volume as seen by the journal. |
+| [`volume`](#volume) | Volume as seen by the trash. |
 | [`program_card`](#program_card) | Description of a program. |
 | [`archive_entry`](#archive_entry) | Member of an archive. |
 | [`test_run`](#test_run) | Test run. |
@@ -92,7 +92,7 @@ The records of the file system commands (`entry`, `content`, `line`, `match`, `h
 | [`effect`](#effect) | Effect of a changing or running stage, as a record for the stages after the effect. |
 | [`git_effect`](#git_effect) | Effect of an operation on a repository. |
 | [`registry_value`](#registry_value) | Value in the Windows registry. |
-| [`journal_state`](#journal_state) | State and limits of the operation journal. |
+| [`log_state`](#log_state) | State and limits of the operation log. |
 | [`value`](#value) | Result of an expression. |
 | [`group`](#group) | Group of records with the same key. |
 | [`summary`](#summary) | Statistics of a field. |
@@ -127,7 +127,7 @@ The records of the file system commands (`entry`, `content`, `line`, `match`, `h
 
 File system entry: file, directory, link or another object.
 
-For an entry that does not exist (`exists: false` in the result of `info`), `size` is zero and `modified` is the Unix epoch.
+For an entry that does not exist (`exists: false` in the result of `info`), only the path and name fields and `exists` are present: a missing entry has no type, size or time, and its name is no evidence of a stem or an extension.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -138,10 +138,10 @@ For an entry that does not exist (`exists: false` in the result of `info`), `siz
 | `extension` | text | no | Last extension, without the leading period. |
 | `parent` | path | no | Parent directory. |
 | `raw_parent` | bytes | no | Native bytes of `parent`; present only when it is not valid Unicode. |
-| `type` | enum(file\|directory\|link\|fifo\|device\|other) | yes | Type of the entry. |
+| `type` | enum(file\|directory\|link\|fifo\|device\|other) | no | Type of the entry; absent for an entry that does not exist. |
 | `exists` | bool | no | Whether the entry exists; set in the result of `info`. |
-| `size` | size | yes | Size in bytes; for directories as reported by the system. |
-| `modified` | instant | yes | Time of the last modification. |
+| `size` | size | no | Size in bytes; for directories as reported by the system; absent for an entry that does not exist. |
+| `modified` | instant | no | Time of the last modification; absent for an entry that does not exist. |
 | `created` | instant | no | Time of creation. |
 | `accessed` | instant | no | Time of the last access. |
 | `mode` | text | no | Permission bits in octal, for example `0644`. |
@@ -450,7 +450,7 @@ Change of one file within an effect.
 | `removed` | int | no | Lines removed. |
 | `replacements` | int | no | Replacements made. |
 | `rows_changed` | int | no | Rows inserted, updated or deleted by SQL statements. |
-| `operations` | int | no | Journal operations of the session that changed the file; present only in the result of `session.changes`. |
+| `operations` | int | no | Trash operations of the session that changed the file; present only in the result of `session.changes`. |
 | `flags` | list<text> | no | Notes about the change, for example `crlf_preserved`. |
 | `similarity` | int | no | Similarity of a rename in percent. |
 | `encoding_before` | text | no | Encoding before. |
@@ -559,7 +559,7 @@ Background job.
 | `stderr_file` | path | no | File with standard error. |
 | `output_cursor` | text | no | Cursor for reading further output. |
 | `retry_of` | text | no | Job this one repeats. |
-| `op` | int | no | Number of the journal operation of the job. |
+| `op` | int | no | Number of the log operation of the job. |
 | `changes` | list<record [`change`](#change)> | no | Files changed, after the end. |
 | `session` | text | no | Session that started the job. |
 | `suspended_total` | duration | no | Total time suspended. |
@@ -648,7 +648,7 @@ Description of the device.
 | `timezone` | text | yes | Local time zone. |
 | `path_style` | text | yes | Path style: `posix` or `windows`. |
 | `nurt_version` | text | yes | Version of this implementation. |
-| `features` | list<text> | yes | Features available, for example `reflink` and `journal`. |
+| `features` | list<text> | yes | Features available, for example `reflink` and `trash`. |
 | `kernel` | text | no | Kernel version. |
 | `memory_free` | size | no | Free memory. |
 | `uid` | text | no | Account identifier. |
@@ -836,7 +836,7 @@ Scheduled task.
 
 ### operation
 
-Entry of the operation journal.
+Entry of the operation log.
 
 The record shows no expiry time and nothing from which one could be derived.
 
@@ -868,7 +868,7 @@ The record shows no expiry time and nothing from which one could be derived.
 |---|---|---|---|
 | `path` | path | yes | Target of the item. |
 | `raw_path` | bytes | no | Native bytes of `path`; present only when the path is not valid Unicode. |
-| `action` | text | yes | Action on the target, the name of the journal target action, for example `create`, `modify` or `rename`. |
+| `action` | text | yes | Action on the target, the name of the trash target action, for example `create`, `modify` or `rename`. |
 | `mode` | text | yes | Preserve mode of the previous content, for example `clone` or `none`. |
 | `before_hash` | text | no | Hash of the content before the operation; absent when there was none. |
 | `after_hash` | text | no | Hash of the content after the operation; absent when there is none. |
@@ -903,7 +903,7 @@ Response that an HTTP request received.
 
 ### volume
 
-Volume as seen by the journal.
+Volume as seen by the trash.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -911,13 +911,14 @@ Volume as seen by the journal.
 | `filesystem` | text | yes | File system. |
 | `total` | size | yes | Total size. |
 | `free` | size | yes | Free size. |
-| `free_without_journal` | size | yes | Free size if the journal held nothing. |
-| `reclaimable` | size | yes | Size the journal can release. |
+| `free_without_trash` | size | yes | Free size if the trash held nothing. |
+| `reclaimable` | size | yes | Size the trash can release. |
 | `reserve` | size | yes | Reserve kept free. |
 | `soft` | size | yes | Soft threshold of free space. |
-| `journal_bytes` | size | yes | Bytes held by the journal. |
-| `journal` | bool | yes | The journal is active on the volume. |
-| `journal_reason` | text | no | Why the journal is not active. |
+| `trash_bytes` | size | yes | Bytes held by the trash, the entries that are being released included. |
+| `bytes_expiring` | size | no | The part of `trash_bytes` that belongs to the entries that are being released. |
+| `trash` | bool | yes | The trash is active on the volume. |
+| `trash_reason` | text | no | Why the trash is not active. |
 
 ### program_card
 
@@ -1022,7 +1023,7 @@ Test run.
 | `exit_code` | int | no | Exit code of the framework. |
 | `output_file` | path | no | File with the complete output. |
 | `retry_of` | text | no | Run this one repeats. |
-| `op` | int | no | Journal operation of the run. |
+| `op` | int | no | Trash operation of the run. |
 | `coverage` | object [`Coverage`](#coverage) | no | Code coverage. |
 | `baseline` | text | no | Earlier run the results were compared with. |
 | `regressions` | list<text> | no | Tests that passed in the baseline and fail now. |
@@ -1087,7 +1088,7 @@ The complete effect is described by the effect report; this record carries the p
 |---|---|---|---|
 | `status` | enum(ok\|planned\|running\|failed\|rolled_back) | yes | Status. |
 | `kind` | text | yes | Command, for example `replace`. |
-| `op` | int | no | Number of the journal operation. |
+| `op` | int | no | Number of the log operation. |
 | `targets` | int | no | Number of targets. |
 | `summary` | map<int> | no | Counters of the summary, for example `files_modified`. |
 | `changes` | list<record [`change`](#change)> | no | Changed files. |
@@ -1168,22 +1169,27 @@ Value in the Windows registry.
 | `size` | size | yes | Size in bytes. |
 | `view` | enum(64\|32) | no | Registry view. |
 
-### journal_state
+### log_state
 
-State and limits of the operation journal.
+State and limits of the operation log.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `active` | bool | yes | The journal is active. |
+| `active` | bool | yes | The trash is active. |
 | `entries` | int | yes | Number of entries. |
-| `bytes` | size | yes | Bytes held. |
+| `bytes` | size | yes | Bytes held; the entries that are being released are not counted. |
+| `bytes_physical` | size | no | Estimated bytes on disk, a block that files share counted once. |
+| `bytes_expiring` | size | no | Bytes of the entries that are being released. |
+| `bytes_reclaimable` | size | no | Bytes that reclaim for space may release now. |
+| `entries_in_active_sessions` | int | no | Entries that the step and age limits do not expire yet, because their session has not ended. |
+| `session_idle` | duration | no | Time without an operation after which a session has ended. |
 | `limits` | list<object [`JournalLimit`](#journallimit)> | yes | Active limits with their sources. |
 | `volume` | path | no | Volume, when one was selected. |
 | `oldest` | instant | no | Time of the oldest entry. |
 | `oldest_id` | int | no | Number of the oldest entry. |
 | `newest_id` | int | no | Number of the newest entry. |
 | `pinned` | int | no | Pinned entries. |
-| `reason` | text | no | Why the journal is not active. |
+| `reason` | text | no | Why the trash is not active. |
 
 ### value
 
@@ -1416,7 +1422,7 @@ One run of a scheduled task.
 | `exit_state` | enum(ok\|failed\|timed_out\|skipped_overlap\|missed\|cancelled) | yes | Outcome. |
 | `trigger_time` | instant | yes | Planned time. |
 | `elapsed` | duration | no | Time taken. |
-| `operation` | int | no | Journal operation of the run. |
+| `operation` | int | no | Trash operation of the run. |
 | `message` | text | no | Message. |
 
 ### analysis
@@ -1438,7 +1444,7 @@ Verdict of an analysis.
 | `duration` | duration | yes | Time taken. |
 | `fingerprint` | text | no | Fingerprint of the state of the code. |
 | `duplication_percent` | number | no | Share of duplicated lines in the analysed files, in percent. |
-| `op` | int | no | Journal operation of the analysis. |
+| `op` | int | no | Trash operation of the analysis. |
 | `status` | enum(passed\|failed\|incomplete) | no | Verdict in three states; `passed` is true only for `passed`. |
 | `not_run` | list<text> | no | Checks that did not run, each as `check: reason`. |
 | `hint` | text | no | What to do so that the checks that did not run can run. |
@@ -1584,7 +1590,7 @@ Verdict of a project check.
 | `more` | int | no | Diagnostics of that step that are not listed in `first`. |
 | `rerun` | text | no | Program that runs only the failed step again. |
 | `baseline` | text | no | Earlier check the diagnostics were compared with. |
-| `op` | int | no | Journal operation of the check. |
+| `op` | int | no | Trash operation of the check. |
 | `status` | enum(passed\|failed\|incomplete) | no | Verdict in three states; `passed` is true only for `passed`. |
 | `not_run` | list<text> | no | Steps that did not run, each as `step: reason`. |
 | `hint` | text | no | What to do so that the steps that did not run can run. |
@@ -1687,6 +1693,7 @@ Errors and warnings found in the output of a known tool.
 |---|---|---|---|
 | `tool` | text | yes | Tool whose format was recognised: `cargo`, `pytest`, `tsc`, `gcc` (gcc or clang) or `go`. |
 | `errors` | int | yes | Number of errors in the output. |
+| `failed` | int | no | Of the errors, the number of tests that failed; only for `pytest`. The rest are errors outside a test, such as an error of collection. |
 | `warnings` | int | yes | Number of warnings in the output. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | yes | The first distinct errors, at most 10. |
 
@@ -1771,6 +1778,9 @@ One check of an analysis.
 | `status` | enum(ok\|failed\|skipped\|missing) | yes | Outcome. |
 | `findings` | int | no | Number of findings. |
 | `duration` | duration | no | Time taken. |
+| `files` | int | no | Number of files the check examined. |
+| `skipped` | int | no | Number of files in scope that the check could not examine. |
+| `message` | text | no | What the check did, for example `checked 3 files`, or why it did not run, for example `tool unavailable: ruff`. |
 
 ### CheckStepSummary
 
@@ -1845,7 +1855,7 @@ Status of a submodule.
 
 ### JournalLimit
 
-Active limit of the journal.
+Active limit of the trash.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|

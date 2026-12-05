@@ -900,6 +900,7 @@ impl Editor<'_> {
                 function,
                 args,
                 span,
+                ..
             } => {
                 if let Some(Change::Function(name)) =
                     self.take(*span, |change| matches!(change, Change::Function(_)))

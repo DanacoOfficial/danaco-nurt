@@ -135,7 +135,8 @@ Positions count characters. A function that maps one text to one text keeps the 
 | `require(value, message)` | the value, or `E_INVALID_VALUE` with the message when the value is `null` or empty (`${v:?message}`) |
 | `regex_replace(text, pattern, replacement)` | every match of the regular expression replaced; `$1` and `${name}` in the replacement are groups of the match; a pattern given as a text has no flags |
 | `regex_escape(text)` | the text with the characters of the pattern syntax written as themselves, for a value inside a regular expression |
-| `to_text(value)` | the text of one value; a list, a map and a record are not one value (`E_TYPE`) |
+| `to_text(value)`, `text(value)` | the text of one value; a list, a map and a record are not one value (`E_TYPE`) |
+| `text + number`, `number + text`, `text + bool` | `+` joins text with a number or a truth value written as text: `"n=" + 1` is `"n=1"` |
 | `format(template, argument…)` | the template with its placeholders filled |
 
 A template of `format` holds `{}` for the next argument, `{n}` for argument `n` counted from 0, and `{:layout}` or `{n:layout}` for a layout. `{{` and `}}` are the braces themselves. A layout is, in this order, an optional fill character and an alignment (`<`, `>`, `^`), `0` to pad a number with zeros, a width, `.` and a precision, and a type. The precision is the number of fraction digits of a number and the longest length of a text; the types `x`, `X`, `o` and `b` write an integer in base 16, 8 and 2. `null` is written as empty text, and a list of more than one value is `E_TYPE`.
@@ -220,7 +221,7 @@ each (find "/srv/app" glob: "**/*.log") as f {
 
 ## Programs that exchange bytes
 
-A `run` that follows a `run` and gives `input: stdin` is the next program of a pipe: the bytes of the standard output of the first flow into the standard input of the second while both run, without a file and without a shell, and the result lists the exit code of every program in `pipe_status`. `run [["a"], ["b"]]` is the same pipe as a list. `stdout:`, `stderr:`, `mode:` and `tee:` send the output to files, which the journal can restore. After `run` the stage `lines` reads the output of the program as records.
+A `run` that follows a `run` and gives `input: stdin` is the next program of a pipe: the bytes of the standard output of the first flow into the standard input of the second while both run, without a file and without a shell, and the result lists the exit code of every program in `pipe_status`. `run [["a"], ["b"]]` is the same pipe as a list. `stdout:`, `stderr:`, `mode:` and `tee:` send the output to files, which the trash can restore. After `run` the stage `lines` reads the output of the program as records.
 
 ```nurt example
 run ["gzip", "-dc", "/srv/backup/app.tar.gz"] cwd: "/srv" |> run ["tar", "-t"] input: stdin |> select pipe_status
@@ -241,7 +242,7 @@ steps {
 
 ### Change, check, undo in one call
 
-A `verify` that ends the block checks all the steps: change many files, check the result and roll everything back when the check fails, in one call and one journal entry. Without `check` the check is `project.check` of the project of the changed files. An `incomplete` check, in which a tool is missing or no tests ran, is not a pass and rolls the change back; `allow_incomplete: true` accepts it.
+A `verify` that ends the block checks all the steps: change many files, check the result and roll everything back when the check fails, in one call and one trash entry. Without `check` the check is `project.check` of the project of the changed files. An `incomplete` check, in which a tool is missing or no tests ran, is not a pass and rolls the change back; `allow_incomplete: true` accepts it.
 
 ```nurt example
 steps {
@@ -251,7 +252,7 @@ steps {
 }
 ```
 
-When the check passes, the result is one line with the number of files and changes, the digest of the check and `op`, the number of the one journal entry. `undo <op>` then reverts all the files of the block. When the check fails, no file is changed, and the error `E_ROLLED_BACK` carries the cause (the diagnostics of the check as `file:line:column  code  message`, the failed tests) and the difference of the changes that were rolled back, so the change need not be rebuilt. An error in a step rolls back the steps already done and names the step. A `run` step is waited for until the program ends, however long it takes; an exit code other than zero is not an error of the step unless the step has `|> assert exit_code: 0`. The files the program changes belong to the same entry, so `undo <op>` restores them with the others. A preview plans every step, runs no check and writes nothing. A script of several pipelines that ends with `verify` is the same block, without `steps`.
+When the check passes, the result is one line with the number of files and changes, the digest of the check and `op`, the number of the one trash entry. `undo <op>` then reverts all the files of the block. When the check fails, no file is changed, and the error `E_ROLLED_BACK` carries the cause (the diagnostics of the check as `file:line:column  code  message`, the failed tests) and the difference of the changes that were rolled back, so the change need not be rebuilt. An error in a step rolls back the steps already done and names the step. A `run` step is waited for until the program ends, however long it takes; an exit code other than zero is not an error of the step unless the step has `|> assert exit_code: 0`. The files the program changes belong to the same entry, so `undo <op>` restores them with the others. A preview plans every step, runs no check and writes nothing. A script of several pipelines that ends with `verify` is the same block, without `steps`.
 
 ```nurt example
 write "/home/user/app/a.txt" text: "alpha" mode: overwrite
@@ -261,7 +262,7 @@ verify (lines "/home/user/app/b.txt" |> assert contains: "beta")
 
 ## Functions
 
-`define name(parameter: type = default, …) { … }` defines a function; a call is written `name(value, parameter: value)`. The body sees its parameters (`@dir`) and its own `let`, nothing of the caller. The value of the last statement is the result, or the value of `return`, which ends the function at once: `return @n * 2`. A result type after the parameters, `define fact(n: int): int { … }`, makes the engine check the value that the function gives (`E_TYPE`). A function may call itself, and a call may stand in an expression of a construct, in a condition or in the value of `return`: `return @n * fact(@n - 1)`; a function that changes the world is called as a statement. A call may also stand in an argument of a stage, such as `evaluate fact(5) + 1` or `write "/srv/out.txt" label(3)`: it runs once, before the stage, and its arguments do not read the fields of the records of the stage. Recursion ends with `E_LIMIT` at `function.max_depth` (64). A `define` in the body of a function is a closure: its body also sees the parameters and the `let` names of the enclosing function, with the values they had when the `define` ran. Functions are not values; `call("name", argument, …)` calls the function that a text names, so a function can be the parameter of another one (`define apply(f: text, x: int): int { return call(@f, @x) }`), and `call` refuses a function that changes the world. A function defined in a function is visible to the rest of the program after the enclosing function has run, with the values of its last run.
+`define name(parameter: type = default, …) { … }` defines a function; a call is written `name(value, parameter: value)`. The body sees its parameters (`@dir`) and its own `let`, nothing of the caller. The value of the last statement is the result, or the value of `return`, which ends the function at once: `return @n * 2`. A result type after the parameters, `define fact(n: int): int { … }`, makes the engine check the value that the function gives (`E_TYPE`). A function may call itself, and a call may stand in an expression of a construct, in a condition or in the value of `return`: `return @n * fact(@n - 1)`; a function that changes the world is called as a statement. The arguments of a call in an expression may be named too, after the positional ones: `when scale(3, n: 2) == 6 { … }`; an unknown name is `E_UNKNOWN_PARAM`, a parameter given twice `E_PARAM_CONFLICT`, and the built-in functions (`lower`, `ago`, …) take positional arguments only. A call may also stand in an argument of a stage, such as `evaluate fact(5) + 1` or `write "/srv/out.txt" label(3)`: it runs once, before the stage, and its arguments do not read the fields of the records of the stage. Recursion ends with `E_LIMIT` at `function.max_depth` (64). A `define` in the body of a function is a closure: its body also sees the parameters and the `let` names of the enclosing function, with the values they had when the `define` ran. Functions are not values; `call("name", argument, …)` calls the function that a text names, so a function can be the parameter of another one (`define apply(f: text, x: int): int { return call(@f, @x) }`), and `call` refuses a function that changes the world. A function defined in a function is visible to the rest of the program after the enclosing function has run, with the values of its last run.
 
 ```nurt example
 define rotate_logs(dir: path, keep: int = 7) {
@@ -283,7 +284,7 @@ run ["make", "test"] cwd: "/srv/app" || exit 2
 
 ## Errors, cleanup and exit
 
-`try { … } on_error as e { … } finally { … }` guards a block. When a statement of the block fails, the changes of the block are restored first; then the handler runs, with `e` bound to a record of texts: `e.code` (`E_NOT_FOUND`), `e.message` and `e.step` (the step of the processing that raised it); at last `finally` runs, whatever happened. A `try` has `on_error`, `finally` or both; the name after `as` is optional. The handler is not run for cancellation or for the time limit. An error of the handler ends the construct after `finally` ran, and the construct is one journal entry as any other.
+`try { … } on_error as e { … } finally { … }` guards a block. When a statement of the block fails, the changes of the block are restored first; then the handler runs, with `e` bound to a record of texts: `e.code` (`E_NOT_FOUND`), `e.message` and `e.step` (the step of the processing that raised it); at last `finally` runs, whatever happened. A `try` has `on_error`, `finally` or both; the name after `as` is optional. The handler is not run for cancellation or for the time limit. An error of the handler ends the construct after `finally` ran, and the construct is one trash entry as any other.
 
 ```nurt
 try {
@@ -295,7 +296,7 @@ try {
 }
 ```
 
-`on_exit { … }` and `on_signal interrupt { … }` register a cleanup at the top of a program; they run nothing where they stand. The cleanups run after the last statement, after an error, after `exit` and after a cancellation, the last registered first, each as a journal entry of its own and in an execution that is not cancelled, so that `remove` of a lock file still runs after Ctrl-C. `on_signal` takes `interrupt`, `terminate` or `hangup` and runs only when the program was ended by that signal; `on_exit` runs always. A failure of the program is rolled back before the cleanups run, and a failure of a cleanup does not replace the error of the program.
+`on_exit { … }` and `on_signal interrupt { … }` register a cleanup at the top of a program; they run nothing where they stand. The cleanups run after the last statement, after an error, after `exit` and after a cancellation, the last registered first, each as a trash entry of its own and in an execution that is not cancelled, so that `remove` of a lock file still runs after Ctrl-C. `on_signal` takes `interrupt`, `terminate` or `hangup` and runs only when the program was ended by that signal; `on_exit` runs always. A failure of the program is rolled back before the cleanups run, and a failure of a cleanup does not replace the error of the program.
 
 ```nurt
 on_exit {
@@ -334,7 +335,7 @@ With `--trace` the result of this program ends with the lines `+ L1  each 1..2 a
 
 ## Running text as a program
 
-`eval "<program>"` runs a text as a Nurt program and returns its records, as `eval` of a shell and `Invoke-Expression` do for the text of a command; the text goes through the same parser, binder, planner and executor as any program, so it has the same checks and limits. `eval` runs only a program that reads: a text that changes the world, and a text that calls `eval`, is refused with `E_ARG`, and a change is made by a call of its own, with its own journal entry. The text does not see the names of the program around it; a value reaches it by being joined into it with `+`.
+`eval "<program>"` runs a text as a Nurt program and returns its records, as `eval` of a shell and `Invoke-Expression` do for the text of a command; the text goes through the same parser, binder, planner and executor as any program, so it has the same checks and limits. `eval` runs only a program that reads: a text that changes the world, and a text that calls `eval`, is refused with `E_ARG`, and a change is made by a call of its own, with its own trash entry. The text does not see the names of the program around it; a value reaches it by being joined into it with `+`.
 
 ```nurt
 eval "evaluate 6 * 7"
@@ -350,7 +351,7 @@ let name = ask "Name: "
 
 ## Importing functions
 
-`import "/srv/lib/deploy.nurt"` loads the functions of a script file before the program is bound; `names: ["rotate"]` loads only the functions named. The file holds only `define` and `import` statements, so loading it runs nothing, and the program that is bound, hashed and journaled holds the code that runs. A relative path is relative to the directory of the importing file, or to the call parameter `base` for the program itself. A cycle, a file that holds another statement, a file that is not a regular file, a file of another account and a file that its group or others can write are refused. A function that is named twice is `E_ARG`.
+`import "/srv/lib/deploy.nurt"` loads the functions of a script file before the program is bound; `names: ["rotate"]` loads only the functions named. The file holds only `define` and `import` statements, so loading it runs nothing, and the program that is bound, hashed and recorded holds the code that runs. A relative path is relative to the directory of the importing file, or to the call parameter `base` for the program itself. A cycle, a file that holds another statement, a file that is not a regular file, a file of another account and a file that its group or others can write are refused. A function that is named twice is `E_ARG`.
 
 ```nurt
 import "/srv/lib/deploy.nurt"
@@ -372,11 +373,11 @@ find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove previe
 
 ## Saved programs
 
-A program that is written again and again is kept under a name with `recipe save "name" program: "…"` and run with `recipe run "name"`. A recipe of a project is kept in the file `.nurt.recipes.toml` of the project, which is meant for a repository, and a recipe of the account in `recipes.toml` in the configuration directory of the account; the project is searched first. The recipe is the whole program of the call: it is corrected, bound, planned, approved, journaled and limited exactly as the program that it holds, and the result has one line before it that names the recipe. A recipe that starts with `params { … }` takes its values from `with: {name: value}`; the values are bound to the declared types and are never joined to the text of the program. A recipe that runs itself, directly or through other recipes, is refused. The command is described on its [page](../commands/recipe.md) and the files in the [specification](../../spec/recipes.md).
+A program that is written again and again is kept under a name with `recipe save "name" program: "…"` and run with `recipe run "name"`. A recipe of a project is kept in the file `.nurt.recipes.toml` of the project, which is meant for a repository, and a recipe of the account in `recipes.toml` in the configuration directory of the account; the project is searched first. The recipe is the whole program of the call: it is corrected, bound, planned, approved, recorded and limited exactly as the program that it holds, and the result has one line before it that names the recipe. A recipe that starts with `params { … }` takes its values from `with: {name: value}`; the values are bound to the declared types and are never joined to the text of the program. A recipe that runs itself, directly or through other recipes, is refused. The command is described on its [page](../commands/recipe.md) and the files in the [specification](../../spec/recipes.md).
 
 ## Rules of every construct
 
-A construct is one journal entry: one `undo` reverses all of it. It is all or nothing: when a part fails, the changes already made are rolled back, and the parts that cannot be rolled back (a program run, a restart) are listed before the change and named in the error. `preview` computes the chosen branch, the iterations and every effect without a change. Types, names and arity are checked before any effect, and constructs are part of the syntax tree: no text is evaluated.
+A construct is one trash entry: one `undo` reverses all of it. It is all or nothing: when a part fails, the changes already made are rolled back, and the parts that cannot be rolled back (a program run, a restart) are listed before the change and named in the error. `preview` computes the chosen branch, the iterations and every effect without a change. Types, names and arity are checked before any effect, and constructs are part of the syntax tree: no text is evaluated.
 
 ## Boolean shorthand
 
@@ -398,13 +399,13 @@ An error has a stable code such as `E_UNKNOWN_PARAM`, a message and, where known
 
 Every refusal carries a `fix`, a complete program to send again, or an `expected` list of the accepted values, so that no second call is needed to learn how to continue. A target that exists gets the program with `mode: overwrite`, and `expected` lists the other accepted value (`append`); a missing parent directory gets `parents: true`; a missing name gets the nearest name of its directory, with the replacement named in `found` (`B.txt, nearest b.txt`), and a missing name that has no near entry gets `expected` with the entries of its directory; a missing enumeration gets the safest value; an option of the call written inside a program (`limit:`, `save_to:`) gets the program without it; and a field that only another shape of the records has (`subject` of `git.show`) gets the program with the parameter that selects that shape (`hunks: false`). Paths that the program wrote relative to the base stay relative in the `fix`, and the `fix` of one pipeline is one line.
 
-The other refusals follow the same rule: a stale file gets the program with the `if_match` that the file has now; a `replace` whose `expect` was wrong gets the program with the number found; an operation that needs more rights gets `privilege: elevated`; a directory that is not a repository gets `run ["git", "init"] cwd: …` or the repository above or below it; a program that is not in the path gets the nearest program; a program with two changing stages gets its first call, and `next_steps` has the calls that follow; an unknown job gets `jobs`; an operation that is not in the journal gets `history`; a signature that cannot be made gets the program with `sign: false`; a range written backwards gets the range in the right order; and a directory given for a file gets `list` of it. An enumeration value is a bare word: a text such as `"ours"` in its place is `E_TYPE` whose `fix` writes it as `ours`, also inside a map such as `hunks: {"1": ours}`. Where no program is certain, the refusal lists `expected` and leaves the choice to the caller.
+The other refusals follow the same rule: a stale file gets the program with the `if_match` that the file has now; a `replace` whose `expect` was wrong gets the program with the number found; an operation that needs more rights gets `privilege: elevated`; a directory that is not a repository gets `run ["git", "init"] cwd: …` or the repository above or below it; a program that is not in the path gets the nearest program; a program with two changing stages gets its first call, and `next_steps` has the calls that follow; an unknown job gets `jobs`; an operation that is not in the trash gets `history`; a signature that cannot be made gets the program with `sign: false`; a range written backwards gets the range in the right order; and a directory given for a file gets `list` of it. An enumeration value is a bare word: a text such as `"ours"` in its place is `E_TYPE` whose `fix` writes it as `ours`, also inside a map such as `hunks: {"1": ours}`. Where no program is certain, the refusal lists `expected` and leaves the choice to the caller.
 
 A changing program that leaves to its default a parameter that decides the effect reports it in the text as `defaulted mode=auto`.
 
 ## Choosing a construct
 
-| The task | Write | Journal and failure |
+| The task | Write | Trash and failure |
 |---|---|---|
 | one change | a pipeline with one changing stage at its end | one entry |
 | several changes that stand or fall together | `steps { … }` | one entry, all or nothing |
@@ -415,11 +416,11 @@ A changing program that leaves to its default a parameter that decides the effec
 | a change used several times in a file | `define name(…) { … }` | part of the entry of the caller |
 | a file that takes values | `params { … }`, then `nurt run file.nurt name: value` | checked before any effect |
 
-A single pipeline that has more than one changing stage is `E_ONE_EFFECT`; the correction proposes the same pipelines inside `steps` as the first candidate. The mode `script: true` stays for scripts that want a separate journal entry for every pipeline.
+A single pipeline that has more than one changing stage is `E_ONE_EFFECT`; the correction proposes the same pipelines inside `steps` as the first candidate. The mode `script: true` stays for scripts that want a separate trash entry for every pipeline.
 
 ## Where the other features are described
 
-- `sql` changes a database without `write: true`, accepts `BEGIN`, `COMMIT`, `ROLLBACK`, `ATTACH`, `VACUUM` and `VACUUM INTO`, and journals every database file it changes: see the [command](../commands/sql.md).
+- `sql` changes a database without `write: true`, accepts `BEGIN`, `COMMIT`, `ROLLBACK`, `ATTACH`, `VACUUM` and `VACUUM INTO`, and records every database file it changes: see the [command](../commands/sql.md).
 - `create` makes named pipes (`type: fifo`) and device nodes (`type: device`): see the [guide for Linux and macOS](../guides/unix.md).
 - Accounts, groups, mounts, kernel parameters, firewall, network, clock, power and disks, and elevated work with `privilege` and `as_user`: see the [administration guide](../guides/administration.md).
 - The habits of bash and PowerShell and their form in Nurt: see the guides for [bash](../guides/bash-migration.md) and [PowerShell](../guides/powershell-migration.md).

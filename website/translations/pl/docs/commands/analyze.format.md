@@ -32,9 +32,9 @@ formatowania.
 Wynik wymienia pliki, każdy z jego ścieżką bezwzględną, tak jak inne polecenia
 zmieniające pliki, i pokazuje do `sample_lines` zmienionych wierszy na plik jako
 wiersze `-old` i `+new`. Poprzednia zawartość każdego pliku jest przechowywana w
-dzienniku, więc `undo` przywraca pliki do stanu sprzed formatowania. Próbki są
+koszu, więc `undo` przywraca pliki do stanu sprzed formatowania. Próbki są
 tworzone przez formatowanie kopii pliku w katalogu tymczasowym; kopia nie jest
-obserwowana, a dziennik nie ma dla niej operacji.
+obserwowana, a kosz nie ma dla niej operacji.
 
 Pliki zmienione poza ustalonym zbiorem są wykrywane tak jak dla `run`.
 
@@ -68,7 +68,7 @@ Brak wejścia. Wyjście: raport skutków z jedną zmianą na każdy sformatowany
 | Skutek | `process` |
 | Odwracalność | `reversible` |
 | Implementacja | `user_program` |
-| Warunki odwracalności | Poprzednia zawartość każdego pliku przekazanego do formatera jest przechowywana w dzienniku. |
+| Warunki odwracalności | Poprzednia zawartość każdego pliku przekazanego do formatera jest przechowywana w koszu. |
 
 ## Przykłady {#examples}
 

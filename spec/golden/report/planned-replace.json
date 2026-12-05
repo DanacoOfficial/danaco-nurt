@@ -26,7 +26,7 @@
   ],
   "notable": [
     {
-      "code": "journal_oversize",
+      "code": "trash_oversize",
       "severity": "warning",
       "detail": "operation of 25gib exceeds the journal limit of 20gib"
     },

@@ -83,16 +83,16 @@ The lockfile is `package-lock.json` version 3 (`npm-shrinkwrap.json` is read
 when present); the placed tree is also recorded in
 `node_modules/.package-lock.json`.
 
-## Journal and undo
+## Trash and undo
 
 `install`, `ci`, `uninstall`, `update` and `prune` of a project run as one
 program `run` of Nurt with the project folder watched, so the changes of
 `node_modules`, `package.json` and `package-lock.json`, the lifecycle scripts
-included, are one operation of the journal, and `nurt undo` restores the
+included, are one operation of the log, and `nurt undo` restores the
 files the command changed, such as `package.json` and `package-lock.json`. The
 output of npm appears when the command ends. `--global`, `--dry-run` and the
-commands that only read run without the journal. The
-variable `NURT_NPM_JOURNAL=off` turns the journal off; the journal is inactive
+commands that only read run without the trash. The
+variable `NURT_NPM_JOURNAL=off` turns the trash off; the trash is inactive
 on memory-backed volumes such as `tmpfs`, where the changes are reported as
 irreversible.
 

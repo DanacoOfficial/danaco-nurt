@@ -661,7 +661,12 @@ impl<'e> Execution<'e> {
             Check::Pipeline(pipeline) => {
                 let input = super::verify_input(&ResultData::default(), report);
                 let output = runner.run(pipeline, input.into_input(), &ctx)?;
-                ResultData::collect(output.into(), max)?;
+                let data = ResultData::collect(output.into(), max)?;
+                if !crate::stages::check::judges_itself(pipeline)
+                    && let Some(error) = crate::stages::check::failed_run(&data.records)
+                {
+                    return Err(error);
+                }
                 Ok("check pipeline passed".to_owned())
             }
             Check::Project => {

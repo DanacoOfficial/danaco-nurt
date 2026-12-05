@@ -158,9 +158,9 @@ logs level: error limit: 50
 error
 ```
 
-## Odczyt dziennika jednej jednostki {#read-the-log-of-one-unit}
+## Odczyt kosza jednej jednostki {#read-the-log-of-one-unit}
 
-Odczytaj dziennik jednej jednostki usługi od godziny wstecz.
+Odczytaj kosz jednej jednostki usługi od godziny wstecz.
 
 ```nurt example
 logs unit: "nginx" since: ago(1h)
@@ -294,9 +294,9 @@ timeout
 journalctl -p warning --since '-1 day' | grep -i timeout
 ```
 
-## Odczyt okna dziennika jednostki {#read-a-window-of-the-log-of-a-unit}
+## Odczyt okna kosza jednostki {#read-a-window-of-the-log-of-a-unit}
 
-Odczytaj dziennik jednostki między dwoma punktami w czasie.
+Odczytaj kosz jednostki między dwoma punktami w czasie.
 
 ```nurt example
 logs unit: "sshd" since: ago(2h) until: ago(1h)

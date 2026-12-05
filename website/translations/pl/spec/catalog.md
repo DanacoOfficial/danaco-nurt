@@ -66,7 +66,7 @@ summary = "Document to change."
 |---|---|---|---|
 | `name` | tekst | tak | pełna nazwa polecenia: identyfikator albo dwa identyfikatory połączone kropką (`git.status`); unikalna w całym katalogu |
 | `group` | identyfikator | nie | zwykle pomijany; gdy obecny, równy grupie pliku |
-| `category` | wyliczenie | tak | `source`, `transform`, `check`, `change`, `run`, `system`, `journal`, `help` |
+| `category` | wyliczenie | tak | `source`, `transform`, `check`, `change`, `run`, `system`, `log`, `help` |
 | `reversibility` | wyliczenie | tak | `read`, `reversible`, `reversible_if_preserved`, `irreversible` |
 | `effect` | wyliczenie | tak | skutek domyślny: `read`, `local`, `external`, `process` |
 | `implementation` | wyliczenie | tak | `builtin`, `user_program`, `language_server`, `package_manager`, `system_program` |
@@ -101,7 +101,7 @@ summary = "Document to change."
 | `summary` | tekst | tak | krótki opis |
 | `exclusive_group` | identyfikator | nie | parametry o tej samej nazwie grupy wzajemnie się wykluczają (sekcja 6) |
 | `waits` | bool | nie | wartość tego parametru większa od domyślnej albo wartość `forever` oznacza etap `waits: true` w drzewie powiązanym (`run wait:` powyżej `3s`, `jobs wait:` powyżej `0s`) |
-| `secret` | bool | nie | wartość jest poufna (poświadczenia w adresie lub nagłówku); jest maskowana w dzienniku, w raporcie i w drukowanym drzewie powiązanym |
+| `secret` | bool | nie | wartość jest poufna (poświadczenia w adresie lub nagłówku); jest maskowana w koszu, w raporcie i w drukowanym drzewie powiązanym |
 | `shape` | tabela `{ value, output }` | nie | z tą wartością parametru polecenie zwraca rekordy rodzajów z `output`, czyli podzbioru wyjścia polecenia (`git.show hunks` z `false` zwraca same rewizje); błąd dotyczący pola, które ma tylko ta postać, niesie jako `fix` program z parametrem ustawionym na `value` |
 | `report_default` | bool | nie | wartość domyślna tego parametru decyduje o skutku polecenia zmieniającego (`write mode`, `run cwd`, `copy on_conflict`); gdy wywołanie nie podaje parametru, raport tekstowy o szczegółowości `normal` nazywa go w wierszu `defaulted mode=create` |
 
@@ -137,7 +137,7 @@ polecenia i nigdy nie są wymieniane w plikach katalogu.
 | `budget_chars` | `int = 0` (bez limitu) | limit tekstu całej odpowiedzi: dłuższy tekst jest obcinany po ostatnim mieszczącym się wierszu i kończy się notatką wskazującą plik z pełnym wynikiem i kontynuację; `format: json` nie jest obcinany |
 | `save_to` | `path` | zapisanie pełnego wyniku do pliku (UTF-8) zamiast jego zwrócenia |
 | `timeout` | `duration = 120s` | limit czasu całego programu (`run timeout:` ogranicza jeden program) |
-| `session` | `text` | identyfikator sesji zapisywany w dzienniku |
+| `session` | `text` | identyfikator sesji zapisywany w koszu |
 | `language` | `enum(en\|pl) = en` | język pomocy i podpowiedzi; kody, pola i słowa kluczowe są zawsze angielskie |
 | `script` | `bool = false` | tryb skryptu: kilka potoków, każdy jako osobna operacja |
 | `privilege` | `enum(account\|elevated\|auto) = account` | uprawnienia operacji: konto uruchamiające Nurt; administrator (`root` w systemach Linux i macOS, `LocalSystem` w systemie Windows); albo `auto`, które działa z uprawnieniami konta i powtarza cały etap raz z `elevated`, gdy cel kończy się błędem `E_PERMISSION` lub `E_PRIVILEGE` przed zachowaniem jakiejkolwiek zmiany. Wartość domyślna pochodzi z klucza konfiguracji `privilege.default`. Obowiązuje dla każdego polecenia zmieniającego, dla `run` i dla poleceń odczytujących. Żadne polecenie nie jest oznaczone jako „nigdy z podwyższonymi uprawnieniami” |
@@ -457,7 +457,7 @@ parametry: `id` (pozycja 1, tekst: `c3`, liczba albo słowa `all` i `full`),
 `next`, `next c3`, `next 200`, `next c3 200`, `next all` i `next full`; każda
 forma krótka ma ten sam wynik co jej forma długa, a `next |> filter …`
 kontynuuje część jako potok. Polecenie niczego nie zmienia, nie zapisuje wpisu
-dziennika i nie kosztuje skutku w `E_ONE_EFFECT`.
+kosza i nie kosztuje skutku w `E_ONE_EFFECT`.
 
 ### 9.3 Grupa `administration` {#93-the-group-administration}
 

@@ -34,7 +34,7 @@ use super::{Plan, StateChange, args};
 /// File that lists the mounts made at boot on Linux.
 pub(crate) const FSTAB: &str = "/etc/fstab";
 
-/// State of a mount point as recorded in the journal.
+/// State of a mount point as recorded in the log.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub(crate) struct MountState {
     /// Device or volume.

@@ -77,6 +77,7 @@ pub const FUNCTIONS: &[&str] = &[
     "to_int",
     "to_number",
     "to_text",
+    "text",
     "format",
     "substring",
     "strip_prefix",

@@ -105,9 +105,10 @@ fn listed(checks: &[AnalysisCheck]) -> Vec<String> {
     checks
         .iter()
         .filter_map(|check| {
-            let reason = match check.status {
-                CheckStatus::Missing => "no tool to run it",
-                CheckStatus::Skipped => "skipped",
+            let reason = match (&check.status, &check.message) {
+                (CheckStatus::Missing, _) => "no tool to run it".to_owned(),
+                (CheckStatus::Skipped, Some(message)) => format!("skipped, {message}"),
+                (CheckStatus::Skipped, None) => "skipped".to_owned(),
                 _ => return None,
             };
             Some(match &check.tool {

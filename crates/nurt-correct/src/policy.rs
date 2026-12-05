@@ -564,9 +564,20 @@ impl SurfaceFacts {
         let renames = command_renames(input.corrections);
         let mut facts = Self::default();
         for pipeline in surface_pipelines(&document.program.statements) {
-            let names = surface_stages(pipeline)
-                .map(|stage| rename(&renames, &stage.name))
-                .collect();
+            let mut names: Vec<String> = Vec::new();
+            for stage in surface_stages(pipeline) {
+                let name = rename(&renames, &stage.name);
+                // The binder moves a `run` that reads the output of the
+                // previous `run` into the pipe of that `run`, so both are
+                // one changing stage.
+                if name == "run"
+                    && names.last().is_some_and(|last| last == "run")
+                    && is_pipe_link(stage)
+                {
+                    continue;
+                }
+                names.push(name);
+            }
             facts.pipelines.push(names);
             facts.walk_pipeline(pipeline);
         }
@@ -711,6 +722,15 @@ fn rename(renames: &HashMap<String, String>, name: &str) -> String {
         .get(&fold(name))
         .cloned()
         .unwrap_or_else(|| name.to_owned())
+}
+
+/// Whether `stage` gives `input: stdin`, so that after a `run` it is the next
+/// program of a pipe.
+fn is_pipe_link(stage: &Stage) -> bool {
+    stage.args.iter().any(|arg| {
+        arg.name.as_deref() == Some("input")
+            && matches!(&arg.value, Expr::Ident { v, .. } | Expr::Text { v, .. } if v == "stdin")
+    })
 }
 
 /// Statement index of a value and whether it belongs to the head stage of

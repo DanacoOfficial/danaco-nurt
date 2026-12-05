@@ -314,7 +314,7 @@ impl Request {
         self.option("timeout", duration_text(timeout))
     }
 
-    /// Session identifier recorded in the journal.
+    /// Session identifier recorded in the log.
     #[must_use]
     pub fn session(self, session: impl Into<String>) -> Self {
         self.option("session", session.into())

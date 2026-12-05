@@ -38,7 +38,7 @@ dostarczanej z programem; ten sam katalog zawsze daje ten sam plan.
 
 Kroki są wykonywane w kolejności `format`, `build`, `lint`, `test`, niezależnie
 od kolejności w `steps`. `format` przepisuje pliki, które zmieniłyby dostępne
-formatery; poprzednia zawartość jest zachowywana w dzienniku. `changed_only`
+formatery; poprzednia zawartość jest zachowywana w koszu. `changed_only`
 zawęża `format` i `lint` do plików zmienionych w repozytorium.
 
 `commands` zastępuje krok poleceniem wywołania, według nazwy kroku. Polecenie
@@ -207,7 +207,7 @@ project.check
 Sprawdzenie tylko budowania i testów, z uruchomieniem testów nawet wtedy, gdy budowanie zawodzi.
 
 ```nurt example
-project.check steps: ["build", "test"] stop_on: never
+project.check steps: [build, test] stop_on: never
 ```
 
 Sprawdzenie katalogu bez rozpoznanego projektu poleceniami jego pliku makefile.

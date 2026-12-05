@@ -68,6 +68,11 @@ conflict markers, the index holds the conflict stages, and `MERGE_HEAD`,
 conflict markers name the merged commit by its full identifier, as Git does
 for a pull.
 
+The merge commit of a pull that merges, and the commits of a pull that
+rebases, are signed as `git.merge` and `git.rebase` sign them: with
+`sign: true`, or with `sign: auto` (the default) when `commit.gpgSign` is set;
+`sign: false` leaves them unsigned.
+
 Programs named by the configuration (credential helpers, `core.sshCommand`,
 content filters) do not run unless the corresponding setting of the console
 allows them; skipped programs are reported as notable entries.
@@ -81,6 +86,7 @@ allows them; skipped programs are reported as notable entries.
 | `branch` | `text` | the upstream of the current branch | Remote branch to integrate. |
 | `mode` | `enum(merge\|rebase\|fast_forward_only)` | the setting of the repository configuration | How the changes are integrated. |
 | `accept_host_key` | `text` | none | SHA-256 fingerprint (SHA256:<base64>) of the SSH host key to accept when the host is not known. |
+| `sign` | `bool \| enum(auto)` | `auto` | Sign the merge commit or the replayed commits: auto follows commit.gpgSign, true signs, false does not. |
 
 ## Input and output
 
@@ -96,7 +102,7 @@ allows them; skipped programs are reported as notable entries.
 | Effect | `external` |
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | Local changes to the working tree are kept in the journal; the network transfer cannot be reversed. |
+| Reversibility conditions | Local changes to the working tree are kept in the trash; the network transfer cannot be reversed. |
 
 ## Examples
 

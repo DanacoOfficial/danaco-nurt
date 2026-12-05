@@ -38,7 +38,7 @@ symbolic links are resolved. `type` still applies, so a path on a volume of
 another kind gives an empty list.
 
 `type` selects volumes by kind. The kind of a volume follows the rules of the
-journal space:
+trash space:
 
 | `type` | Volumes |
 |---|---|
@@ -126,7 +126,7 @@ disks
 
 ## Related
 
-`journal.space`, `host`, `list`.
+`trash.space`, `host`, `list`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

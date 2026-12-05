@@ -28,7 +28,7 @@ A project may contain `.nurt.toml`.
 
 ## Recipes
 
-Programs saved with the command `recipe` are kept in two files: `recipes.toml` in the directory of the user file of the configuration, for the account, and `.nurt.recipes.toml` in the project, which is meant to be committed with it. A name is looked up in the project first and then in the account. The files are written by `recipe save` and `recipe remove`, which the journal can undo, and can be read and edited by a person; the format `nurt-recipes/1` is in the [specification](../../spec/recipes.md). A recipe of a project comes with a repository and runs under the checks of any program: `recipe show` prints it before `recipe run` runs it.
+Programs saved with the command `recipe` are kept in two files: `recipes.toml` in the directory of the user file of the configuration, for the account, and `.nurt.recipes.toml` in the project, which is meant to be committed with it. A name is looked up in the project first and then in the account. The files are written by `recipe save` and `recipe remove`, which the trash can undo, and can be read and edited by a person; the format `nurt-recipes/1` is in the [specification](../../spec/recipes.md). A recipe of a project comes with a repository and runs under the checks of any program: `recipe show` prints it before `recipe run` runs it.
 
 ## Precedence
 
@@ -44,7 +44,7 @@ Later levels override earlier ones:
 
 ## Project files
 
-`.nurt.toml` may set `scope.base`, `scope.project_roots`, `report.*` and `run.*`, and `journal.*` for trusted projects only. The keys `scope.trusted_projects`, `scope.trust*` and `service.*` in a project file are ignored and reported as `trust_config_ignored`.
+`.nurt.toml` may set `scope.base`, `scope.project_roots`, `report.*` and `run.*`, and `trash.*` for trusted projects only. The keys `scope.trusted_projects`, `scope.trust*` and `service.*` in a project file are ignored and reported as `trust_config_ignored`.
 
 ## Keys used in the documentation
 
@@ -53,14 +53,14 @@ Later levels override earlier ones:
 | `syntax.variant` | `NURT_SYNTAX` | `a` | variant of the text syntax |
 | `syntax.tolerant` | `NURT_SYNTAX_TOLERANT` | `true` | accept the syntax of the other variants |
 | `correction.enabled` | `NURT_CORRECTION` | `true` | corrections of the form |
-| `journal.enabled` | `NURT_JOURNAL` | `true` | journal of changes |
+| `journal.enabled` | `NURT_JOURNAL` | `true` | trash of changes |
 | `journal.max_ops` | `NURT_JOURNAL_MAX_OPS` | `30` | operations kept |
 | `journal.max_age` | `NURT_JOURNAL_MAX_AGE` | `"30m"` | age of the operations kept |
 | `journal.session_idle` | none | `"4h"` | time without an operation after which a session has ended; the limits above do not apply to a session that has not ended |
 | `run.timeout` | `NURT_RUN_TIMEOUT` | `"0s"` | time limit of `run`; `0s` is no limit |
 | `output.language` | `NURT_LANGUAGE` | `"en"` | language of `help`, `describe`, the messages of errors and the notes of a result (`en` or `pl`); codes and programs are never translated |
 | `output.color` | `NURT_COLOR` | `"auto"` | colors for a person |
-| `session.id` | `NURT_SESSION` | none | session identifier in the journal |
+| `session.id` | `NURT_SESSION` | none | session identifier in the trash |
 | `session.prompt` | none | none | format of the left prompt of the interactive session, for example `"{dir}{git: (\|)} {sigil} "` |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

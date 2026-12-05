@@ -5858,25 +5858,25 @@ id = 'correction/generated/conventions/journal-limits/upper'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name journal.limits in upper case.'
+summary = 'The command name trash.limits in upper case.'
 method = "correct"
 program = 'JOURNAL.LIMITS'
 
 [case.expect]
-program = 'journal.limits'
-corrections = [{ rule = 'L03', class = 'C', from = 'JOURNAL.LIMITS', to = 'journal.limits' }]
+program = 'trash.limits'
+corrections = [{ rule = 'L03', class = 'C', from = 'JOURNAL.LIMITS', to = 'trash.limits' }]
 
 [[case]]
 id = 'correction/generated/conventions/journal-limits/param-scope-capital'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The parameter scope of journal.limits with a capital letter.'
+summary = 'The parameter scope of trash.limits with a capital letter.'
 method = "correct"
-program = 'journal.limits Scope: session'
+program = 'trash.limits Scope: session'
 
 [case.expect]
-program = 'journal.limits scope: session'
+program = 'trash.limits scope: session'
 corrections = [{ rule = 'L03', class = 'C', from = 'Scope', to = 'scope' }]
 
 [[case]]
@@ -5884,25 +5884,25 @@ id = 'correction/generated/conventions/journal-pin/upper'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name journal.pin in upper case.'
+summary = 'The command name trash.pin in upper case.'
 method = "correct"
 program = 'JOURNAL.PIN 3'
 
 [case.expect]
-program = 'journal.pin 3'
-corrections = [{ rule = 'L03', class = 'C', from = 'JOURNAL.PIN', to = 'journal.pin' }]
+program = 'trash.pin 3'
+corrections = [{ rule = 'L03', class = 'C', from = 'JOURNAL.PIN', to = 'trash.pin' }]
 
 [[case]]
 id = 'correction/generated/conventions/journal-pin/param-release-capital'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The parameter release of journal.pin with a capital letter.'
+summary = 'The parameter release of trash.pin with a capital letter.'
 method = "correct"
-program = 'journal.pin 3 Release: false'
+program = 'trash.pin 3 Release: false'
 
 [case.expect]
-program = 'journal.pin 3 release: false'
+program = 'trash.pin 3 release: false'
 corrections = [{ rule = 'L03', class = 'C', from = 'Release', to = 'release' }]
 
 [[case]]
@@ -5910,39 +5910,39 @@ id = 'correction/generated/conventions/journal-purge/upper'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name journal.purge in upper case.'
+summary = 'The command name trash.purge in upper case.'
 method = "correct"
 program = 'JOURNAL.PURGE up_to: 3'
 
 [case.expect]
-program = 'journal.purge up_to: 3'
-corrections = [{ rule = 'L03', class = 'C', from = 'JOURNAL.PURGE', to = 'journal.purge' }]
+program = 'trash.purge up_to: 3'
+corrections = [{ rule = 'L03', class = 'C', from = 'JOURNAL.PURGE', to = 'trash.purge' }]
 
 [[case]]
 id = 'correction/generated/conventions/journal-space/upper'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name journal.space in upper case.'
+summary = 'The command name trash.space in upper case.'
 method = "correct"
 program = 'JOURNAL.SPACE'
 
 [case.expect]
-program = 'journal.space'
-corrections = [{ rule = 'L03', class = 'C', from = 'JOURNAL.SPACE', to = 'journal.space' }]
+program = 'trash.space'
+corrections = [{ rule = 'L03', class = 'C', from = 'JOURNAL.SPACE', to = 'trash.space' }]
 
 [[case]]
 id = 'correction/generated/conventions/journal-status/upper'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name journal.status in upper case.'
+summary = 'The command name log.status in upper case.'
 method = "correct"
 program = 'JOURNAL.STATUS'
 
 [case.expect]
-program = 'journal.status'
-corrections = [{ rule = 'L03', class = 'C', from = 'JOURNAL.STATUS', to = 'journal.status' }]
+program = 'log.status'
+corrections = [{ rule = 'L03', class = 'C', from = 'JOURNAL.STATUS', to = 'log.status' }]
 
 [[case]]
 id = 'correction/generated/conventions/last/upper'

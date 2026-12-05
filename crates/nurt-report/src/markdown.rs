@@ -19,8 +19,9 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 use crate::facts::lies_under;
 use crate::facts::{
     SEPARATOR, bulk_directories, bulk_extensions, bulk_sample, change_cells, correction_line,
-    error_facts, error_head, field_str, field_texts, hunk_location, irreversible_parts, json_array,
-    notable_parts, record_text, relative_to, targets_parts, timing_parts, value_text,
+    error_facts, error_head, field_str, field_texts, hunk_location, irreversible_lines,
+    irreversible_parts, json_array, notable_parts, record_text, relative_to, targets_parts,
+    timing_parts, unified_lines, value_text,
 };
 use crate::headline;
 use crate::lines::single_line;
@@ -28,7 +29,7 @@ use crate::options::RenderOptions;
 use crate::shape::Shaped;
 use crate::tree;
 use crate::units::plural;
-use crate::verdict::{self, DIAGNOSTICS_FIELD, DIGEST_FIELD, Diagnostics, MAX_ENTRIES, TAIL_LINES};
+use crate::verdict::{self, DIAGNOSTICS_FIELD, DIGEST_FIELD, Diagnostics, MAX_ENTRIES};
 
 const FENCE: &str = "```";
 
@@ -95,15 +96,19 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         ));
     }
     if !report.irreversible.is_empty() {
-        blocks.push(format!(
-            "**irreversible**\n{}",
-            list(
-                report
-                    .irreversible
-                    .iter()
-                    .map(|entry| irreversible_parts(entry).join(" "))
-            )
-        ));
+        let items: Vec<String> = if options.verbosity == Verbosity::Detailed {
+            report
+                .irreversible
+                .iter()
+                .map(|entry| irreversible_parts(entry).join(" "))
+                .collect()
+        } else {
+            irreversible_lines(&report.irreversible)
+                .iter()
+                .map(|line| line.parts(str::to_owned).join(" "))
+                .collect()
+        };
+        blocks.push(format!("**irreversible**\n{}", list(items.into_iter())));
     }
     if let Some(path) = &report.result_file {
         blocks.push(format!("result file {}", code(path)));
@@ -262,10 +267,10 @@ fn succeeded(record: &Record) -> bool {
 }
 
 /// Writes the verdict of a run record: the counters and the first errors of
-/// a known tool as a list, then the output of each stream, cut to its last 5
-/// lines when there is a verdict and `trim` is set. With a `digest` of a run
-/// that succeeded the output is the digest and the file with the full
-/// output. A record without `diagnostics` and `digest` is written whole.
+/// a known tool as a list, then the output of each stream, whole: the budget
+/// of the response is the only cut of the text. With a `digest` of a run that
+/// succeeded the output is the digest and the file with the full output. A
+/// record without `diagnostics` and `digest` is written whole.
 fn run_result(blocks: &mut Vec<String>, record: &Record, trim: bool) {
     let diagnostics = Diagnostics::of(record);
     if let Some(found) = &diagnostics {
@@ -292,18 +297,9 @@ fn run_result(blocks: &mut Vec<String>, record: &Record, trim: bool) {
         let Some(text) = field_str(record, stream).filter(|text| !text.is_empty()) else {
             continue;
         };
-        let whole = text.trim_end_matches('\n');
-        let lines: Vec<&str> = whole.lines().collect();
-        let (caption, body) = if trim && diagnostics.is_some() && lines.len() > TAIL_LINES {
-            (
-                format!("{stream} (last {TAIL_LINES} lines)"),
-                lines[lines.len() - TAIL_LINES..].join("\n"),
-            )
-        } else {
-            (stream.to_owned(), whole.to_owned())
-        };
-        let fence = fence_for(&body);
-        blocks.push(format!("**{caption}**\n{fence}\n{body}\n{fence}"));
+        let body = text.trim_end_matches('\n');
+        let fence = fence_for(body);
+        blocks.push(format!("**{stream}**\n{fence}\n{body}\n{fence}"));
     }
 }
 
@@ -387,6 +383,16 @@ fn records_block(blocks: &mut Vec<String>, report: &Report, options: &RenderOpti
         let body = tree::draw(&page.rows).join("\n");
         let fence = fence_for(&body);
         blocks.push(format!("{fence}\n{body}\n{fence}"));
+        return;
+    }
+    if options.fields.is_none()
+        && !report.projected
+        && options.verbosity != Verbosity::Detailed
+        && let Some(lines) = unified_lines(&page.rows, options.base.as_deref())
+    {
+        let body = lines.join("\n");
+        let fence = fence_for(&body);
+        blocks.push(format!("{fence}diff\n{body}\n{fence}"));
         return;
     }
     blocks.push(rows_table(page));

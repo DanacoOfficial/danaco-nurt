@@ -217,7 +217,7 @@ name = "id"
 type = "text"
 position = 1
 required = true
-summary = "Schedule to run."
+summary = "Identifier or label of the schedule to run."
 
 [[command]]
 name = "schedule.history"
@@ -227,7 +227,7 @@ effect = "read"
 implementation = "builtin"
 input = ["none"]
 output = ["schedule_run"]
-summary = "List past runs of schedules with their result and journal operation."
+summary = "List past runs of schedules with their result and log operation."
 
 [[command.param]]
 name = "id"

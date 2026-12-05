@@ -104,7 +104,7 @@ fn text(report: &Report, verbosity: Verbosity) -> String {
 }
 
 #[test]
-fn a_run_with_diagnostics_shows_the_verdict_and_the_last_five_lines() {
+fn a_run_with_diagnostics_shows_the_verdict_and_the_whole_output() {
     let shown = text(&failed_build(), Verbosity::Normal);
     let lines: Vec<&str> = shown.lines().collect();
     assert_eq!(
@@ -124,20 +124,19 @@ fn a_run_with_diagnostics_shows_the_verdict_and_the_last_five_lines() {
         "  src/mod10.rs:10:5  E0308  mismatched types 10"
     );
     assert_eq!(lines[at + 11], "  \u{2026} 30 more errors");
-    assert_eq!(lines[at + 12], format!("  stderr tail 5 (full: {SPOOL})"));
-    assert_eq!(lines[at + 13], "    warning: line 196 of the output");
-    assert_eq!(lines[at + 17], "    warning: line 200 of the output");
-    assert!(!shown.contains("line 195 of"), "{shown}");
-    // The text of a failed build of 200 lines stays short.
-    assert!(shown.chars().count() < 1_100, "{}", shown.chars().count());
-    assert!(lines.len() <= 22, "{}", lines.len());
+    // Below the verdict the output is whole: the budget of the response is
+    // the only cut of the text.
+    assert_eq!(lines[at + 12], "  warning: line 1 of the output");
+    assert_eq!(lines[at + 211], "  warning: line 200 of the output");
+    assert!(!shown.contains("tail 5"), "{shown}");
 }
 
 #[test]
-fn a_run_without_diagnostics_is_written_as_before() {
+fn a_run_without_diagnostics_is_written_whole() {
     let shown = text(&report_of(run_record(101, 200)), Verbosity::Normal);
-    assert!(shown.contains("stderr head 10 / tail 10"), "{shown}");
-    assert!(shown.contains("line 11 of") || shown.contains("line 191 of"));
+    assert!(!shown.contains("head 10 / tail 10"), "{shown}");
+    assert!(shown.contains("line 1 of") && shown.contains("line 100 of"));
+    assert!(shown.contains("line 200 of"), "{shown}");
     assert!(!shown.contains("cargo:"), "{shown}");
     assert!(!shown.contains("tail 5"), "{shown}");
 }
@@ -150,39 +149,35 @@ fn the_detailed_text_cuts_nothing() {
 }
 
 #[test]
-fn a_successful_run_with_a_digest_shows_the_tail_and_the_digest_when_lines_are_left_out() {
+fn a_successful_run_with_a_digest_names_the_digest_only_when_lines_are_left_out() {
     let digest = "exit 0 in 3.2 s; 120 lines, 3000 bytes of output; cargo: 0 errors, 3 warnings";
-    let exec = run_record(0, 120).with("digest", Value::Text(digest.to_owned()));
-    let shown = text(&report_of(exec.clone()), Verbosity::Normal);
+    // The record holds 20 lines of the 120 that the run wrote.
+    let mut held = run_record(0, 20).with("digest", Value::Text(digest.to_owned()));
+    held.set("stderr_lines", Value::Int(120));
+    let shown = text(&report_of(held.clone()), Verbosity::Normal);
     assert!(
-        shown.contains(&format!("stderr tail 5 (full: {SPOOL})")),
+        shown.contains(&format!("stderr last 20 of 120 lines (full: {SPOOL})")),
         "{shown}"
     );
-    assert!(
-        shown.contains("    warning: line 116 of the output"),
-        "{shown}"
-    );
-    assert!(
-        shown.contains("    warning: line 120 of the output"),
-        "{shown}"
-    );
-    assert!(!shown.contains("line 115 of"), "{shown}");
     assert!(shown.contains(&format!("digest {digest}")), "{shown}");
     // The digest replaces the line with the sizes of the streams.
     assert!(!shown.contains("stderr 120 lines"), "{shown}");
-    // A run that wrote only a few lines shows them, and a digest that adds
-    // nothing to the first line and the output is not written.
-    let few = run_record(0, 3).with("digest", Value::Text(digest.to_owned()));
-    let shown = text(&report_of(few), Verbosity::Normal);
+    // A run whose output is whole shows it, and a digest that adds nothing to
+    // the first line and the output is not written.
+    let whole = run_record(0, 120).with("digest", Value::Text(digest.to_owned()));
+    let shown = text(&report_of(whole), Verbosity::Normal);
     assert!(shown.contains("  warning: line 1 of the output"), "{shown}");
-    assert!(shown.contains("  warning: line 3 of the output"), "{shown}");
+    assert!(
+        shown.contains("  warning: line 120 of the output"),
+        "{shown}"
+    );
     assert!(!shown.contains("digest"), "{shown}");
     // A run without the digest keeps its output.
     let plain = text(&report_of(run_record(0, 3)), Verbosity::Normal);
     assert!(plain.contains("line 3 of the output"), "{plain}");
     // A failed run is not a digest.
     let failed = text(
-        &report_of(exec.with("exit_code", Value::Int(1))),
+        &report_of(held.with("exit_code", Value::Int(1))),
         Verbosity::Normal,
     );
     assert!(!failed.contains("digest"), "{failed}");
@@ -201,8 +196,9 @@ fn markdown_and_compact_write_the_same_verdict() {
         "{markdown}"
     );
     assert!(markdown.contains("- \u{2026} 30 more errors"), "{markdown}");
-    assert!(markdown.contains("**stderr (last 5 lines)**"), "{markdown}");
-    assert!(!markdown.contains("line 195 of"), "{markdown}");
+    assert!(markdown.contains("**stderr**"), "{markdown}");
+    assert!(markdown.contains("line 195 of"), "{markdown}");
+    assert!(!markdown.contains("last 5 lines"), "{markdown}");
 
     let compact = render(&report, &with(Verbosity::Normal, OutputFormat::Compact));
     assert!(
@@ -213,7 +209,7 @@ fn markdown_and_compact_write_the_same_verdict() {
         compact.contains("diagnostic at=src/mod1.rs:1:5 code=E0308 message=\"mismatched types 1\""),
         "{compact}"
     );
-    assert!(!compact.contains("line 195 of"), "{compact}");
+    assert!(compact.contains("line 195 of"), "{compact}");
     assert_eq!(compact.matches("diagnostic ").count(), 10, "{compact}");
 }
 
@@ -249,8 +245,8 @@ fn the_result_of_a_job_with_a_verdict_is_written_like_a_run() {
         shown.contains("  src/mod1.rs:1:5  E0308  mismatched types 1"),
         "{shown}"
     );
-    assert!(shown.contains("stderr tail 5"), "{shown}");
-    assert!(!shown.contains("line 195 of"), "{shown}");
+    assert!(!shown.contains("tail 5"), "{shown}");
+    assert!(shown.contains("line 195 of"), "{shown}");
     assert!(!shown.contains("diagnostics"), "{shown}");
 }
 

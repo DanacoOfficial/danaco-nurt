@@ -99,6 +99,27 @@ pub(crate) fn resolve(
     Ok(scope)
 }
 
+/// Checks that every absolute path lies inside the project directory.
+///
+/// # Errors
+///
+/// Fails with `E_INVALID_VALUE`, naming the path and the directory, for the
+/// first absolute path outside `dir`.
+pub(crate) fn ensure_inside(dir: &Path, paths: &[String]) -> Result<()> {
+    match paths
+        .iter()
+        .find(|path| matches!(target(dir, path), Target::Elsewhere))
+    {
+        Some(path) => Err(Error::new(
+            ErrorCode::InvalidValue,
+            format!("{path} is outside the project directory {}", dir.display()),
+        )
+        .with_problem("every path of the command must lie inside the project directory")
+        .with_fix("give the paths of one project, or the call parameter base with the directory that holds them")),
+        None => Ok(()),
+    }
+}
+
 fn restrict_to_changed(ctx: &ExecCtx, dir: &Path, scope: &mut Scope) -> Result<()> {
     let git = ctx.services().git_query().ok_or_else(|| {
         Error::new(
@@ -210,6 +231,30 @@ fn walk_directory(root: &Path, current: &Path, found: &mut Vec<String>) {
         } else if let Some(file) = relative(root, &path.to_string_lossy()) {
             found.push(file);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_inside_the_directory_or_relative_is_accepted() {
+        let dir = Path::new("/srv/app");
+        let paths = ["/srv/app/a.py".to_owned(), "src/b.py".to_owned()];
+        assert!(ensure_inside(dir, &paths).is_ok());
+        assert!(ensure_inside(dir, &[]).is_ok());
+    }
+
+    #[test]
+    fn an_absolute_path_outside_the_directory_is_an_error_that_names_both() {
+        let dir = Path::new("/srv/app");
+        let paths = ["/srv/app/a.py".to_owned(), "/srv/other/b.py".to_owned()];
+        let error = ensure_inside(dir, &paths).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        let message = &error.data().message;
+        assert!(message.contains("/srv/other/b.py"), "{message}");
+        assert!(message.contains("/srv/app"), "{message}");
     }
 }
 

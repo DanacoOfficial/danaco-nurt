@@ -64,7 +64,7 @@ create "/srv/app/events.fifo" type: fifo mode: "0660"
 create "/dev/app0" type: device kind: char major: 1 minor: 3 privilege: elevated
 ```
 
-Both are journaled as created files, so `undo` removes them. `info` and `list` report `type: fifo` and `type: device`; a device node also has `major` and `minor`. The parameters `kind`, `major`, `minor` and `mode` conflict with other types (`E_PARAM_CONFLICT`), a device without `kind`, `major` or `minor` is `E_MISSING_PARAM`, and a number outside 0..4294967295 or a mode that is not octal is `E_INVALID_VALUE`.
+Both are recorded as created files, so `undo` removes them. `info` and `list` report `type: fifo` and `type: device`; a device node also has `major` and `minor`. The parameters `kind`, `major`, `minor` and `mode` conflict with other types (`E_PARAM_CONFLICT`), a device without `kind`, `major` or `minor` is `E_MISSING_PARAM`, and a number outside 0..4294967295 or a mode that is not octal is `E_INVALID_VALUE`.
 
 ## Conditions and several changes
 

@@ -401,7 +401,7 @@ impl Fixture {
             .unwrap_or_else(|| panic!("entry {op:?} is listed by history"))
     }
 
-    /// Status of volume `index`, as `journal.status` reports it.
+    /// Status of volume `index`, as `log.status` reports it.
     pub(crate) fn status_of(&self, index: usize) -> JournalState {
         let mut states = self
             .journal
@@ -411,7 +411,7 @@ impl Fixture {
         states.remove(0)
     }
 
-    /// Status of the working volume, as `journal.status` reports it.
+    /// Status of the working volume, as `log.status` reports it.
     pub(crate) fn status(&self) -> JournalState {
         self.status_of(0)
     }

@@ -59,6 +59,9 @@ pub(crate) struct Diagnostics {
     pub(crate) tool: String,
     /// Number of errors in the output.
     pub(crate) errors: u64,
+    /// Of the errors, the tests that failed; only `pytest` tells them from the
+    /// errors outside a test.
+    pub(crate) failed: Option<u64>,
     /// Number of warnings in the output.
     pub(crate) warnings: u64,
     /// The first distinct errors.
@@ -107,6 +110,7 @@ impl Diagnostics {
         Some(Self {
             tool,
             errors: number_field(fields, "errors").unwrap_or(0),
+            failed: number_field(fields, "failed"),
             warnings: number_field(fields, "warnings").unwrap_or(0),
             first,
         })
@@ -130,19 +134,34 @@ impl Diagnostics {
         Some(Self {
             tool,
             errors: json.get("errors").and_then(Json::as_u64).unwrap_or(0),
+            failed: json.get("failed").and_then(Json::as_u64),
             warnings: json.get("warnings").and_then(Json::as_u64).unwrap_or(0),
             first,
         })
     }
 
-    /// The counters: `cargo: 40 errors, 40 warnings`.
+    /// The counters: `cargo: 40 errors, 40 warnings`. A tool that tells the
+    /// failed tests from the other errors, `pytest`, gives each its own count:
+    /// `pytest: 2 failed, 1 error, 0 warnings`.
     pub(crate) fn counters(&self) -> String {
-        format!(
-            "{}: {}, {}",
-            self.tool,
-            plural(self.errors, "error", "errors"),
-            plural(self.warnings, "warning", "warnings")
-        )
+        let warnings = plural(self.warnings, "warning", "warnings");
+        match self.failed.filter(|failed| *failed > 0) {
+            Some(failed) => {
+                let mut parts = vec![format!("{} failed", format_count(failed))];
+                let others = self.errors.saturating_sub(failed);
+                if others > 0 {
+                    parts.push(plural(others, "error", "errors"));
+                }
+                parts.push(warnings);
+                format!("{}: {}", self.tool, parts.join(", "))
+            }
+            None => format!(
+                "{}: {}, {}",
+                self.tool,
+                plural(self.errors, "error", "errors"),
+                warnings
+            ),
+        }
     }
 
     /// Number of errors that the first `listed` entries do not account for.
@@ -159,7 +178,13 @@ impl Diagnostics {
             format!(
                 "\u{2026} {} more {}",
                 format_count(remaining),
-                if remaining == 1 { "error" } else { "errors" }
+                if self.failed == Some(self.errors) {
+                    "failed"
+                } else if remaining == 1 {
+                    "error"
+                } else {
+                    "errors"
+                }
             )
         })
     }
@@ -198,16 +223,10 @@ pub(crate) fn digest_counters(digest: &str) -> Option<&str> {
         part.split_once(": ").is_some_and(|(tool, rest)| {
             !tool.is_empty()
                 && !tool.contains(' ')
-                && rest.contains(" error")
+                && (rest.contains(" error") || rest.contains(" failed"))
                 && rest.contains(" warning")
         })
     })
-}
-
-/// The last `count` lines of a text.
-pub(crate) fn last_lines(text: &str, count: usize) -> Vec<&str> {
-    let lines: Vec<&str> = text.lines().collect();
-    lines[lines.len().saturating_sub(count)..].to_vec()
 }
 
 fn fields_of(value: &Value) -> Option<&Fields> {
@@ -347,6 +366,7 @@ mod tests {
         let found = Diagnostics {
             tool: "pytest".to_owned(),
             errors: 1,
+            failed: None,
             warnings: 0,
             first: vec![Entry {
                 place: String::new(),
@@ -357,6 +377,31 @@ mod tests {
         };
         assert_eq!(found.first[0].line(), "test_a failed (\u{d7}2)");
         assert_eq!(found.more_line(1), None);
+    }
+
+    #[test]
+    fn pytest_counts_the_failed_tests_apart_from_the_errors() {
+        let mut found = Diagnostics {
+            tool: "pytest".to_owned(),
+            errors: 3,
+            failed: Some(2),
+            warnings: 0,
+            first: Vec::new(),
+        };
+        assert_eq!(found.counters(), "pytest: 2 failed, 1 error, 0 warnings");
+        found.errors = 2;
+        assert_eq!(found.counters(), "pytest: 2 failed, 0 warnings");
+        assert_eq!(
+            found.more_line(0).as_deref(),
+            Some("\u{2026} 2 more failed")
+        );
+        found.failed = None;
+        assert_eq!(found.counters(), "pytest: 2 errors, 0 warnings");
+        let json = serde_json::json!({"tool": "pytest", "errors": 2, "failed": 1, "warnings": 1});
+        assert_eq!(
+            Diagnostics::of_json(&json).unwrap().counters(),
+            "pytest: 1 failed, 1 error, 1 warning"
+        );
     }
 
     #[test]
@@ -379,13 +424,6 @@ mod tests {
             digest_counters("exit 0 in 4 ms; 1 lines, 3 bytes of output"),
             None
         );
-    }
-
-    #[test]
-    fn takes_the_last_lines() {
-        assert_eq!(last_lines("a\nb\nc", 2), ["b", "c"]);
-        assert_eq!(last_lines("a", 5), ["a"]);
-        assert!(last_lines("", 5).is_empty());
     }
 }
 

@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/d2/retention/leak.rs
-// Responsibility:   Results of operations carry no expiry time and nothing from which one can be derived; retention state is reported only by `journal.status`.
+// Responsibility:   Results of operations carry no expiry time and nothing from which one can be derived; retention state is reported only by `log.status`.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Results of operations carry no expiry time and nothing from which one can
-//! be derived; retention state is reported only by `journal.status`.
+//! be derived; retention state is reported only by `log.status`.
 //!
 //! Every channel is checked twice: no key of its JSON form names an expiry
 //! (`expires`, `deadline`, `ttl`, `remaining`, `until` and similar words),
@@ -351,6 +351,8 @@ fn operation_results_carry_no_expiry_time() {
         .purge(&nurt_contracts::journal::PurgeRequest {
             volume: None,
             selector: nurt_contracts::journal::PurgeSelector::Ids(vec![second]),
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         })
         .expect("entry is purged");
     assert_no_expiry("purge outcome", &json(&purged), &deadlines);
@@ -371,6 +373,8 @@ fn channel_carries_no_expiry(channel: Channel) {
         .purge(&nurt_contracts::journal::PurgeRequest {
             volume: None,
             selector: nurt_contracts::journal::PurgeSelector::Ids(vec![purged]),
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         })
         .expect("entry is purged");
     let deadlines = deadlines(&fixture);

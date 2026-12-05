@@ -775,6 +775,20 @@ pub(crate) fn quoted_repo(repo: &gix::Repository) -> String {
     serde_json::Value::String(text).to_string()
 }
 
+/// The absolute path of `path`, a path relative to the root of the working
+/// tree, as a quoted program literal: the form that a command of the
+/// language accepts, since the language takes no relative path without
+/// `base`. Used in the hints (`next_step`, `fix`) that name a file.
+pub(crate) fn quoted_path(repo: &gix::Repository, path: &BStr) -> String {
+    let root = repo.workdir().unwrap_or_else(|| repo.git_dir());
+    let full = root.join(path.to_str_lossy().as_ref());
+    let text = AbsPath::new(&full).map_or_else(
+        |_| full.to_string_lossy().into_owned(),
+        |path| path.to_language_string(),
+    );
+    serde_json::Value::String(text).to_string()
+}
+
 /// `E_GIT_REVISION` for a revision that cannot be resolved.
 pub(crate) fn revision_error(
     repo: &gix::Repository,

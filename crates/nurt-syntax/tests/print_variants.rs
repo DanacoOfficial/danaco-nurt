@@ -424,6 +424,7 @@ fn nested_positions(named: bool) -> AstDocument {
                 items: vec![Expr::Call {
                     function: "f".to_owned(),
                     args: vec![inner()],
+                    names: Vec::new(),
                     span: None,
                 }],
                 span: None,

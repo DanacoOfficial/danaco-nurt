@@ -419,7 +419,7 @@ fn inactive_reasons_have_names_and_irreversible_markers() {
         (
             InactiveReason::ServiceDown,
             "service_down",
-            Irreversible::JournalInactive,
+            Irreversible::TrashInactive,
         ),
         (
             InactiveReason::NetworkVolume,
@@ -434,7 +434,7 @@ fn inactive_reasons_have_names_and_irreversible_markers() {
         (
             InactiveReason::MemoryVolume,
             "memory_volume",
-            Irreversible::JournalInactive,
+            Irreversible::TrashInactive,
         ),
         (
             InactiveReason::BelowReserve,
@@ -444,17 +444,17 @@ fn inactive_reasons_have_names_and_irreversible_markers() {
         (
             InactiveReason::NoAnchor,
             "no_anchor",
-            Irreversible::JournalInactive,
+            Irreversible::TrashInactive,
         ),
         (
             InactiveReason::Disabled,
             "disabled",
-            Irreversible::JournalInactive,
+            Irreversible::TrashInactive,
         ),
         (
             InactiveReason::NotDurable,
             "not_durable",
-            Irreversible::JournalInactive,
+            Irreversible::TrashInactive,
         ),
     ];
     for (reason, name, irreversible) in cases {
@@ -544,8 +544,8 @@ fn conflicts_and_notable_effects_carry_a_kind_member() {
         json!({"kind": "later_entry", "op": 9})
     );
     assert_eq!(
-        serde_json::to_value(JournalNotable::JournalOversize { size: 10, limit: 5 }).unwrap(),
-        json!({"kind": "journal_oversize", "size": 10, "limit": 5})
+        serde_json::to_value(JournalNotable::TrashOversize { size: 10, limit: 5 }).unwrap(),
+        json!({"kind": "trash_oversize", "size": 10, "limit": 5})
     );
     assert_eq!(
         serde_json::to_value(JournalNotable::HardlinkSetPreserved {

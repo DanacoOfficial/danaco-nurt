@@ -35,7 +35,7 @@ use crate::errors::{invalid_argument, type_error};
 /// them.
 pub(super) fn call(name: &str, args: &Args) -> Option<Result<Value>> {
     match name {
-        "to_text" => Some(to_text(args)),
+        "to_text" | "text" => Some(to_text(args)),
         "format" => Some(format_text(args)),
         _ => None,
     }
@@ -53,7 +53,8 @@ fn to_text(args: &Args) -> Result<Value> {
 /// The text of a value that is one value; a list, a map and a record are
 /// several.
 fn scalar_text(function: &str, value: &Value) -> Result<String> {
-    match value {
+    let single = crate::access::single_item(value.clone());
+    match &single {
         Value::List(_) | Value::Map(_) | Value::Record(_) => {
             Err(type_error(&context(function), &["a single value"], value))
         }

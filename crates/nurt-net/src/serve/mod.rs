@@ -133,6 +133,11 @@ impl Engine<'_> {
         }));
     }
 
+    /// Keeps the error of a failed pipeline for the report of the command.
+    fn remember(&self, error: &str) {
+        *locked(&self.shared.last_error) = Some(error.to_owned());
+    }
+
     /// Runs a pipeline of the call on `record` within the time limit of the
     /// handlers and returns the records it produced.
     fn run_pipeline(&self, name: &str, record: Record) -> Result<Vec<Record>> {
@@ -167,6 +172,7 @@ impl Engine<'_> {
             }
             Err(error) => {
                 Counters::bump(&self.shared.counters.failures);
+                self.remember(&format!("{target}: {} {}", error.code(), error.message));
                 self.log(
                     LogLevel::Warn,
                     format!("the handler failed for {target}: {}", error.message),
@@ -185,6 +191,7 @@ impl Engine<'_> {
             Ok(records) => ws_outputs(&records, self.shared.spec.max_message),
             Err(error) => {
                 Counters::bump(&self.shared.counters.failures);
+                self.remember(&format!("websocket: {} {}", error.code(), error.message));
                 self.log(
                     LogLevel::Warn,
                     format!("the WebSocket handler failed: {}", error.message),
@@ -301,6 +308,12 @@ fn result_record(shared: &Shared, local: SocketAddr, elapsed: Duration, stopped:
             counter(&counters.websocket_connections),
         )
         .with("websocket_messages", counter(&counters.websocket_messages))
+        .with(
+            "last_error",
+            locked(&shared.last_error)
+                .clone()
+                .map_or(Value::Null, Value::Text),
+        )
 }
 
 /// Serves until a stop condition holds and returns the report.

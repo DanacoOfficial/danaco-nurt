@@ -217,10 +217,10 @@ fn args_map(name: &str, constant: Value) -> nurt_contracts::stage::BoundArgs {
 
 #[test]
 fn select_rejects_unknown_fields_and_missing_fields() {
-    let unknown = args("select", &[("fields", fields(&["owner"]))]);
+    let unknown = args("select", &[("fields", fields(&["nope"]))]);
     let error = error_of(&Select, &unknown, files());
     assert_eq!(error.code(), ErrorCode::UnknownField);
-    assert_eq!(error.found.as_deref(), Some("owner"));
+    assert_eq!(error.found.as_deref(), Some("nope"));
     let none = args("select", &[]);
     assert_eq!(
         code(&error_of(&Select, &none, files())),
@@ -337,7 +337,7 @@ fn sort_rejects_unknown_order_and_fields_and_respects_the_limit() {
         code(&error_of(&Sort, &order, files())),
         ErrorCode::UnknownValue
     );
-    let unknown = args("sort", &[("by", fields(&["owner"]))]);
+    let unknown = args("sort", &[("by", fields(&["nope"]))]);
     assert_eq!(
         code(&error_of(&Sort, &unknown, files())),
         ErrorCode::UnknownField
@@ -753,7 +753,7 @@ fn group_keeps_items_and_groups_by_expressions() {
     assert_eq!(groups[1].get("count"), Some(&Value::Int(2)));
     assert!(records_of(&Group, &group_by("extension", false), Vec::new()).is_empty());
     assert_eq!(
-        code(&error_of(&Group, &group_by("owner", false), files())),
+        code(&error_of(&Group, &group_by("nope", false), files())),
         ErrorCode::UnknownField
     );
     let limited = context(Setup {
@@ -939,7 +939,7 @@ fn distinct_is_deterministic_and_bounded() {
         code(&run(&Distinct, &args, files(), &limited).unwrap_err()),
         ErrorCode::Limit
     );
-    let unknown = args_by("owner");
+    let unknown = args_by("nope");
     assert_eq!(
         code(&error_of(&Distinct, &unknown, files())),
         ErrorCode::UnknownField
@@ -1119,6 +1119,87 @@ fn verify_returns_the_error_of_the_check() {
     let args = args("verify", &[("check", check_pipeline())]);
     let error = run(&Verify, &args, vec![harness::effect("/a")], &ctx).unwrap_err();
     assert_eq!(error.code(), ErrorCode::Assert);
+}
+
+/// The result of a program that ran in a check.
+fn exec_record(exit_code: Option<i64>) -> Record {
+    let mut record = Record::new(RecordKind::Exec)
+        .with(
+            "command",
+            Value::List(vec![
+                Value::Text("python3".to_owned()),
+                Value::Text("-m".to_owned()),
+                Value::Text("pytest".to_owned()),
+            ]),
+        )
+        .with("stdout", Value::Text("1 failed\n".to_owned()));
+    if let Some(code) = exit_code {
+        record.set("exit_code", Value::Int(code));
+    }
+    record
+}
+
+/// A check pipeline with an `assert` stage, which judges its own result.
+fn judged_check_pipeline() -> ArgValue {
+    let ArgValue::Pipeline(mut pipeline) = check_pipeline() else {
+        unreachable!("a pipeline");
+    };
+    pipeline.stages.push(BoundStage {
+        name: "assert".to_owned(),
+        effect: EffectKind::Read,
+        phase: Phase::Transform,
+        waits: false,
+        args: Vec::new(),
+        span: None,
+    });
+    ArgValue::Pipeline(pipeline)
+}
+
+fn verify_with_a_run(record: Record, check: ArgValue) -> Result<(), Error> {
+    let runner = ScriptedRunner::new(Ok(vec![record]));
+    let ctx = context(Setup {
+        step: Some(Stage::Verify),
+        runner: Some(runner),
+        ..Setup::default()
+    });
+    let args = args("verify", &[("check", check)]);
+    run(&Verify, &args, vec![harness::effect("/a")], &ctx).map(drop)
+}
+
+#[test]
+fn verify_fails_when_the_program_of_the_check_exits_non_zero() {
+    let error = verify_with_a_run(exec_record(Some(1)), check_pipeline()).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Assert);
+    assert!(
+        error.message.contains("python3 -m pytest") && error.message.contains("exit code 1"),
+        "{error}"
+    );
+    assert!(error.details.contains_key("exec"), "{error:?}");
+}
+
+#[test]
+fn verify_fails_when_the_program_of_the_check_ends_by_a_signal_or_the_time_limit() {
+    let signalled = exec_record(None).with("signal", Value::Text("SIGKILL".to_owned()));
+    assert!(verify_with_a_run(signalled, check_pipeline()).is_err());
+    let timed_out = exec_record(Some(0)).with("timed_out", Value::Bool(true));
+    let error = verify_with_a_run(timed_out, check_pipeline()).unwrap_err();
+    assert!(error.message.contains("timed out"), "{error}");
+}
+
+#[test]
+fn verify_passes_when_the_program_of_the_check_exits_zero() {
+    verify_with_a_run(exec_record(Some(0)), check_pipeline()).unwrap();
+}
+
+#[test]
+fn verify_leaves_the_judgement_to_an_assert_of_the_check() {
+    // `run [...] |> assert exit_code: 1` expects the program to fail.
+    verify_with_a_run(exec_record(Some(1)), judged_check_pipeline()).unwrap();
+}
+
+#[test]
+fn verify_does_not_judge_records_that_are_not_runs() {
+    verify_with_a_run(line("/a", 1, "ok"), check_pipeline()).unwrap();
 }
 
 fn durations(millis: &[i64]) -> Vec<Record> {

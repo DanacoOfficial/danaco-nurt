@@ -167,7 +167,7 @@ pub fn clone(
     let index = preserved.first().map(|item| item.index).ok_or_else(|| {
         Error::new(
             ErrorCode::Internal,
-            "the journal did not declare the new directory",
+            "the trash did not declare the new directory",
         )
     })?;
     tx.apply(index, Mutation::CreateDir { mode: DIR_MODE })?;

@@ -92,6 +92,7 @@ fn diagnostics(tool: &str, errors: u64, warnings: u64) -> ExecDiagnostics {
     ExecDiagnostics {
         tool: tool.to_owned(),
         errors,
+        failed: None,
         warnings,
         first: vec![ExecDiagnostic {
             message: "mismatched types".to_owned(),

@@ -65,7 +65,7 @@ changed. The file takes the content of the chosen side; when that side
 deleted the path, the file is removed and its entries leave the index.
 `both` has no meaning for such a file, and hunks cannot be chosen.
 
-The file and the index change through one journal operation, so one `undo`
+The file and the index change through one log operation, so one `undo`
 restores the markers, the file and the conflict stages. The command does not
 create commits, does not move a branch and does not continue the operation.
 
@@ -87,7 +87,7 @@ edited by hand.
 |---|---|---|---|
 | `repo` | `path` | required | Repository or path inside it. |
 | `action` | `enum(list\|resolve)` | required | List the conflicts with their hunks, or resolve one file. |
-| `path` | `path` | none | Conflicted file; required to resolve, limits the list to one file. |
+| `path` | `path \| list<path>` | none | Conflicted file or files, as absolute paths; required to resolve, limits the list to these files. `hunks`, `hunk` and `content` need a single file; with several files `take` applies to each, and the files are resolved in one operation. |
 | `take` | `enum(ours\|theirs\|both\|base)` | none | Side to keep in every hunk of the file, or in the whole file when it has no markers. |
 | `hunks` | `map<enum(ours\|theirs\|both\|base)>` | none | Side to keep per hunk, by hunk number, such as {"1": "ours", "2": "theirs"}; overrides take. |
 | `hunk` | `int` | none | With content: number of the hunk to replace. |
@@ -107,7 +107,7 @@ edited by hand.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The previous content of the file and of the index is kept in the journal. |
+| Reversibility conditions | The previous content of the file and of the index is kept in the trash. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|
@@ -130,7 +130,7 @@ Keep the current side in the first hunk and the other side in the second
 one. Nothing is left, so the report names the call that concludes the merge.
 
 ```nurt example
-git.resolve "/home/user/project" action: resolve path: "src/lib.rs" hunks: {"1": ours, "2": theirs}
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/lib.rs" hunks: {"1": ours, "2": theirs}
 ```
 
 ```text expected
@@ -140,20 +140,20 @@ effect.git state: completed conflicts_left: 0 in_progress: merge next_step: "git
 Take the other side everywhere in a file.
 
 ```nurt example
-git.resolve "/home/user/project" action: resolve path: "src/lib.rs" take: theirs
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/lib.rs" take: theirs
 ```
 
 Replace the second hunk by a text of your own and keep the first hunk's
 current side.
 
 ```nurt example
-git.resolve "/home/user/project" action: resolve path: "src/lib.rs" take: ours hunk: 2 content: "retry(4)"
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/lib.rs" take: ours hunk: 2 content: "retry(4)"
 ```
 
 Settle a binary file with the version of the merged branch, in a rebase.
 
 ```nurt example
-git.resolve "/home/user/project" action: resolve path: "assets/logo.png" take: theirs
+git.resolve "/home/user/project" action: resolve path: "/home/user/project/assets/logo.png" take: theirs
 git.rebase "/home/user/project" action: continue
 ```
 
@@ -171,7 +171,7 @@ undo
 | `E_MISSING_PARAM` | `path` is missing, or nothing is chosen (`nothing_selected`), or `hunk` and `content` are not given together (`hunk_and_content`). | Give `take`, `hunks`, or `hunk` with `content`. |
 | `E_INVALID_VALUE` | A hunk number the file does not have (`unknown_hunk`), `base` of a hunk without a base (`base_unavailable`), hunks chosen for a file without markers (`no_hunks`), a hunk chosen twice (`duplicate_hunk`) or an unknown side (`unknown_side`). | List the hunks, or choose `ours`, `theirs` or `both`. |
 | `E_GIT_UNSUPPORTED` | A submodule, a directory or malformed markers (`unsupported_conflict`, `malformed_markers`), `both` for a file without markers (`both_unsupported`), or a bare repository (`bare`). | Resolve the file by hand and stage it with `git.stage`, or choose a side with `take`. |
-| `E_ARG` | `path` is not a file inside the working tree (`invalid_path`). | Give a path relative to the root of the working tree. |
+| `E_ARG` | `path` is not a file inside the working tree (`invalid_path`). | Give the absolute path of a conflicted file inside the working tree. |
 | `E_GIT_LOCKED` | `index.lock` exists. | Wait for the other Git process or remove the lock file. |
 | `E_STALE` | The file or the index changed after the call was planned. | Repeat the call. |
 

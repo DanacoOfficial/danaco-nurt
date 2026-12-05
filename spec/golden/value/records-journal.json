@@ -70,12 +70,12 @@
       "filesystem": "btrfs",
       "total": 1000204886016,
       "free": 400000000000,
-      "free_without_journal": 412000000000,
+      "free_without_trash": 412000000000,
       "reclaimable": 12000000000,
       "reserve": 20000000000,
       "soft": 50000000000,
-      "journal_bytes": 12000000000,
-      "journal": true
+      "trash_bytes": 12000000000,
+      "trash": true
     }
   },
   {
@@ -85,17 +85,17 @@
       "filesystem": "cifs",
       "total": 2000000000000,
       "free": 1000000000000,
-      "free_without_journal": 1000000000000,
+      "free_without_trash": 1000000000000,
       "reclaimable": 0,
       "reserve": 0,
       "soft": 0,
-      "journal_bytes": 0,
-      "journal": false,
-      "journal_reason": "network_volume"
+      "trash_bytes": 0,
+      "trash": false,
+      "trash_reason": "network_volume"
     }
   },
   {
-    "kind": "journal_state",
+    "kind": "log_state",
     "record": {
       "active": true,
       "entries": 23,
@@ -113,13 +113,13 @@
     }
   },
   {
-    "kind": "journal_state",
+    "kind": "log_state",
     "record": {
       "active": false,
       "entries": 0,
       "bytes": 0,
       "limits": [],
-      "reason": "journal_inactive"
+      "reason": "trash_inactive"
     }
   }
 ]

@@ -107,7 +107,7 @@ pub(crate) fn write(
 ///
 /// # Errors
 ///
-/// Returns `E_IO` when the file cannot be read and `E_JOURNAL_CORRUPT` when
+/// Returns `E_IO` when the file cannot be read and `E_TRASH_CORRUPT` when
 /// it is not a valid tombstone.
 pub(crate) fn read(
     store: &dyn RetentionStore,

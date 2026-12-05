@@ -693,28 +693,26 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
             "a program or an external write changed the file and the previous content was not kept"
         }
         Irreversible::NoSpaceForCopy => "there was no space for a copy of the previous content",
-        Irreversible::JournalInactive => {
-            "the journal is disabled or its space service is not running"
-        }
+        Irreversible::TrashInactive => "the trash is disabled or its space service is not running",
         Irreversible::NetworkVolume => "the target lies on a network volume without a journal",
         Irreversible::RemovableVolume => "the target lies on a removable volume without a journal",
         Irreversible::Purged => "journal entries were purged",
         Irreversible::SpecialFile => {
             "the target is a special file (device, pipe, socket or pseudo file system)"
         }
-        Irreversible::TooLargeForJournal => {
-            "the operation is larger than the limit for a single journal entry"
+        Irreversible::TooLargeForTrash => {
+            "the operation is larger than the limit for a single trash entry"
         }
         Irreversible::ReleasedForSpace => {
             "preserved content of part of a bulk operation was released to free disk space"
         }
         Irreversible::JobOutputRemoved => "the kept output of a background job was removed",
         Irreversible::ProcessStateChanged => "the state of a running process was changed",
-        Irreversible::JournalEntriesExpired => {
+        Irreversible::TrashEntriesExpired => {
             "journal entries of earlier operations expired because of this operation"
         }
-        Irreversible::JournalError => "the journal failed while recording the operation",
-        _ => "the journal could not keep the previous content",
+        Irreversible::TrashError => "the trash failed while recording the operation",
+        _ => "the trash could not keep the previous content",
     }
 }
 
@@ -724,7 +722,7 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
 pub(crate) fn cascades(reason: Irreversible) -> bool {
     matches!(
         reason,
-        Irreversible::JournalError | Irreversible::NoSpaceForCopy
+        Irreversible::TrashError | Irreversible::NoSpaceForCopy
     )
 }
 
@@ -738,17 +736,17 @@ pub(crate) fn alert_lost(path: &str, reason: Irreversible, attempts: &[Attempt])
     if attempts.is_empty() {
         if cascades(reason) {
             message.push_str(
-                " No other path of preservation was tried: the target had already changed when the journal failed, or its previous state is not content that a copy at another place can keep.",
+                " No other path of preservation was tried: the target had already changed when the trash failed, or its previous state is not content that a copy at another place can keep.",
             );
         } else {
             message.push_str(
-                " This is a decision of the configuration, of the class of the volume or of the size limits, or the effect of a program, and not a failure of the journal that another place could overcome, so no other path of preservation was tried.",
+                " This is a decision of the configuration, of the class of the volume or of the size limits, or the effect of a program, and not a failure of the trash that another place could overcome, so no other path of preservation was tried.",
             );
         }
         return message;
     }
     message.push_str(
-        " Paths of preservation tried, none of which could hold the content: the journal of the volume",
+        " Paths of preservation tried, none of which could hold the content: the trash of the volume",
     );
     for attempt in attempts {
         message.push_str(&format!(
@@ -765,7 +763,7 @@ pub(crate) fn alert_lost(path: &str, reason: Irreversible, attempts: &[Attempt])
 /// keeping its content (`erase`). Never shortened.
 pub(crate) fn alert_erased(path: &str) -> String {
     format!(
-        "The operation erased {path} on request: its content was deliberately not kept, no copy exists in the journal or anywhere else, and `undo` cannot bring it back."
+        "The operation erased {path} on request: its content was deliberately not kept, no copy exists in the trash or anywhere else, and `undo` cannot bring it back."
     )
 }
 
@@ -783,7 +781,7 @@ pub(crate) fn alert_kept(path: &str, reason: Irreversible, kept: &Kept) -> Strin
         _ => format!("in the file {}", kept.location().unwrap_or_default()),
     };
     format!(
-        "The operation changed {path} and `undo` cannot bring it back, because {}. The previous content ({} bytes) was kept {place}, outside any journal entry; restore it by writing it back to the target.",
+        "The operation changed {path} and `undo` cannot bring it back, because {}. The previous content ({} bytes) was kept {place}, outside any trash entry; restore it by writing it back to the target.",
         reason_text(reason),
         kept.size
     )
@@ -810,11 +808,11 @@ mod tests {
 
     #[test]
     fn every_reason_of_the_irreversible_marker_has_its_own_text() {
-        let generic = reason_text(Irreversible::JournalError);
+        let generic = reason_text(Irreversible::TrashError);
         for reason in Irreversible::ALL {
             let text = reason_text(*reason);
             assert!(!text.is_empty(), "{reason}");
-            if *reason != Irreversible::JournalError {
+            if *reason != Irreversible::TrashError {
                 assert_ne!(text, generic, "{reason}");
             }
             assert!(
@@ -853,7 +851,7 @@ mod tests {
         for reason in Irreversible::ALL {
             let expected = matches!(
                 reason,
-                Irreversible::JournalError | Irreversible::NoSpaceForCopy
+                Irreversible::TrashError | Irreversible::NoSpaceForCopy
             );
             assert_eq!(cascades(*reason), expected, "{reason}");
         }

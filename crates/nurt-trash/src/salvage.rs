@@ -22,7 +22,7 @@
 //! Writing that directory changes user data, so it goes through a mutation
 //! transaction supplied by the caller, which commits it. Neither function
 //! changes user data in place or removes data of the journal; a repaired
-//! entry is released with `journal.purge`.
+//! entry is released with `trash.purge`.
 //!
 //! [`verify_chain`] checks the hash chain of the account index. The chain is
 //! evidence for repair, not a validity condition of single entries: a broken
@@ -196,7 +196,7 @@ pub fn list(fs: &dyn Fs, journal_dir: &AbsPath) -> Result<Vec<DamagedEntry>> {
 /// # Errors
 ///
 /// Fails with the file system error (`E_IO`, `E_PERMISSION`) when the index
-/// or a manifest cannot be read, and with `E_JOURNAL_CORRUPT` when a complete
+/// or a manifest cannot be read, and with `E_TRASH_CORRUPT` when a complete
 /// line of the index is malformed.
 pub fn verify_chain(fs: &dyn Fs, state_dir: &AbsPath) -> Result<ChainReport> {
     let index = StateLayout::new(state_dir.clone()).index()?;

@@ -598,6 +598,7 @@ fn rebases_through_the_rebase_engine_in_the_same_transaction() {
             kind: RebaseKind::Plain,
             autostash: false,
             reflog_action: "pull".into(),
+            sign: nurt_git_transport::sign::SignMode::Auto,
         }]
     );
     assert!(scenario.git_path("FETCH_HEAD").exists());

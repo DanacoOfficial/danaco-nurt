@@ -24,9 +24,12 @@ on:
 permissions:
   contents: read
 
+# A newer run of the same branch cancels the older one, so a manual or pushed
+# run does not wait behind a run of a commit that is already replaced. A run
+# of the merge queue is never cancelled.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name != 'merge_group' }}
 
 env:
   # A pull request runs only the checks that finish in seconds; the jobs that
@@ -58,8 +61,9 @@ defaults:
   run:
     shell: bash
 
-# The build cache of every job is keyed by the job, the operating system, the
-# compiler version (RUSTC_VERSION, set by the toolchain step) and Cargo.lock.
+# Swatinem/rust-cache keeps the compiled dependencies of every job, keyed by
+# the job, the operating system, the compiler version and Cargo.lock; the
+# packages of the workspace are left out of the cache.
 
 jobs:
   fmt:
@@ -101,117 +105,39 @@ jobs:
         if: env.FULL_BUILD == 'true'
         run: |
           rustup toolchain install && rustup show active-toolchain
-          echo "RUSTC_VERSION=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_ENV"
-      - name: Cache dependencies and build output
+      - name: Cache dependencies
         if: env.FULL_BUILD == 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: clippy-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: |
-            clippy-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-
+          key: clippy
       - name: Clippy
         if: env.FULL_BUILD == 'true'
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-  test:
-    name: Test (${{ matrix.os }})
+  # The tests of a system are compiled once into a nextest archive (Test
+  # build), run in three parts on three runners (Test (<system>, <part>/3)),
+  # and reported under the name that the branch rules require (Test
+  # (<system>)). On Linux the archive is built with coverage instrumentation:
+  # the parts write the coverage profiles and the job Coverage merges them, so
+  # the workspace is built and tested once for both results.
+  test-build:
+    name: Test build (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    # A build without a cache takes about 35 minutes on Windows, the tests
-    # about 40 and saving the cache about 20; 90 minutes ended the job while
-    # it saved the cache after all tests had passed.
-    timeout-minutes: 150
-    steps:
-      - name: Defer the build to the merge queue
-        if: env.FULL_BUILD != 'true'
-        run: echo "The full build of this job runs in the merge queue, on main and on schedule."
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        if: env.FULL_BUILD == 'true'
-        with:
-          persist-credentials: false
-      - name: Install toolchain
-        if: env.FULL_BUILD == 'true'
-        run: |
-          rustup toolchain install && rustup show active-toolchain
-          echo "RUSTC_VERSION=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_ENV"
-      - name: Cache dependencies and build output
-        if: env.FULL_BUILD == 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: test-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: |
-            test-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-
-      - name: Install the C compiler
-        if: env.FULL_BUILD == 'true' && (runner.os == 'Linux')
-        run: sudo apt-get install --yes --no-install-recommends clang
-      - name: Check the C compiler
-        if: env.FULL_BUILD == 'true' && (runner.os != 'Windows')
-        run: clang --version
-      - name: Install cargo-nextest
-        if: env.FULL_BUILD == 'true'
-        uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
-        continue-on-error: true
-        with:
-          tool: cargo-nextest
-      - name: Install mandoc
-        if: env.FULL_BUILD == 'true' && (runner.os == 'Linux')
-        run: sudo apt-get install -y --no-install-recommends mandoc
-      - name: Build
-        if: env.FULL_BUILD == 'true'
-        run: cargo build --workspace --all-targets --locked
-      - name: Run tests
-        if: env.FULL_BUILD == 'true'
-        env:
-          # The scheduled (nightly) run generates the full number of cases of
-          # the property tests; other runs use the small default.
-          NURT_PROPTEST_FULL: ${{ github.event_name == 'schedule' && '1' || '0' }}
-          # On Linux the lint of the manual pages must run: mandoc is installed
-          # above, so a missing mandoc fails the test instead of skipping it.
-          NURT_REQUIRE_MANDOC: ${{ runner.os == 'Linux' && '1' || '0' }}
-        run: |
-          if cargo nextest --version >/dev/null 2>&1; then
-            cargo nextest run --workspace --locked --no-fail-fast --no-tests=fail
-          else
-            cargo test --workspace --locked --no-fail-fast
-          fi
-      - name: Run documentation tests
-        if: env.FULL_BUILD == 'true'
-        run: cargo test --workspace --doc --locked
-      - name: Run the differential tests of the file commands
-        # The tests compare the commands with the programs of the system and
-        # skip a program that is not installed; the cargo feature is off in
-        # the other steps.
-        if: env.FULL_BUILD == 'true' && (runner.os == 'Linux')
-        run: cargo test -p nurt-files --features differential --locked --no-fail-fast --test 'differential_*'
-
-  coverage:
-    name: Coverage
-    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - name: Defer the build to the merge queue
         if: env.FULL_BUILD != 'true'
         run: echo "The full build of this job runs in the merge queue, on main and on schedule."
-      # The instrumented build of the workspace and the runs of its tests fill
-      # the free space of the runner (about 17 GB); the tool sets that the job
-      # does not use are removed first.
+      # The instrumented build of the workspace fills the free space of the
+      # runner (about 17 GB); the tool sets that the job does not use are
+      # removed first.
       - name: Free the disk of the runner
-        if: env.FULL_BUILD == 'true'
+        if: env.FULL_BUILD == 'true' && runner.os == 'Linux'
         run: |
-          df -h /
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
             /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/share/swift
           df -h /
@@ -222,44 +148,215 @@ jobs:
       - name: Install toolchain
         if: env.FULL_BUILD == 'true'
         run: |
-          rustup toolchain install
-          rustup component add llvm-tools-preview
-          echo "RUSTC_VERSION=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_ENV"
-      - name: Cache dependencies and build output
+          rustup toolchain install && rustup show active-toolchain
+          if [[ "${RUNNER_OS}" == "Linux" ]]; then rustup component add llvm-tools-preview; fi
+      # rust-lld links the test executables of Windows several times faster
+      # than link.exe.
+      - name: Link with rust-lld on Windows
+        if: env.FULL_BUILD == 'true' && runner.os == 'Windows'
+        run: echo "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=rust-lld" >> "$GITHUB_ENV"
+      # rust-cache keeps the compiled dependencies and leaves out the packages
+      # of the workspace, so the saved cache is a fraction of target/.
+      - name: Cache dependencies
         if: env.FULL_BUILD == 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: coverage-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: |
-            coverage-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-
+          key: test-build
       - name: Install the C compiler
-        if: env.FULL_BUILD == 'true'
+        if: env.FULL_BUILD == 'true' && runner.os == 'Linux'
         run: sudo apt-get install --yes --no-install-recommends clang
-      - name: Check the C compiler
-        if: env.FULL_BUILD == 'true'
-        run: clang --version
-      - name: Install cargo-llvm-cov and cargo-nextest
+      - name: Install cargo-nextest and cargo-llvm-cov
         if: env.FULL_BUILD == 'true'
         uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
         with:
-          tool: cargo-llvm-cov,cargo-nextest
+          tool: cargo-nextest,cargo-llvm-cov
+      - name: Build the test archive
+        if: env.FULL_BUILD == 'true'
+        run: |
+          if [[ "${RUNNER_OS}" == "Linux" ]]; then
+            eval "$(cargo llvm-cov show-env --sh)"
+          fi
+          cargo nextest archive --workspace --locked --archive-file nextest-archive.tar.zst
+          ls -l nextest-archive.tar.zst
+      - name: Upload the test archive
+        if: env.FULL_BUILD == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nextest-archive-${{ matrix.os }}
+          path: nextest-archive.tar.zst
+          compression-level: 0
+          retention-days: 1
+      # On Linux the documentation tests run in the job Documentation, which
+      # builds without coverage instrumentation.
+      - name: Run documentation tests
+        if: env.FULL_BUILD == 'true' && runner.os != 'Linux'
+        run: cargo test --workspace --doc --locked
+
+  test-run:
+    name: Test (${{ matrix.os }}, ${{ matrix.part }}/3)
+    needs: test-build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        part: [1, 2, 3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Defer the run to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "The full run of this job runs in the merge queue, on main and on schedule."
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Install the C compiler and mandoc
+        if: env.FULL_BUILD == 'true' && runner.os == 'Linux'
+        run: sudo apt-get install --yes --no-install-recommends clang mandoc
+      - name: Check the C compiler
+        if: env.FULL_BUILD == 'true' && runner.os != 'Windows'
+        run: clang --version
+      - name: Install cargo-nextest
+        if: env.FULL_BUILD == 'true'
+        uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
+        with:
+          tool: cargo-nextest
+      - name: Download the test archive
+        if: env.FULL_BUILD == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: nextest-archive-${{ matrix.os }}
+      - name: Run tests
+        if: env.FULL_BUILD == 'true'
+        env:
+          # The scheduled (nightly) run generates the full number of cases of
+          # the property tests; other runs use the small default.
+          NURT_PROPTEST_FULL: ${{ github.event_name == 'schedule' && '1' || '0' }}
+          # On Linux the lint of the manual pages must run: mandoc is installed
+          # above, so a missing mandoc fails the test instead of skipping it.
+          NURT_REQUIRE_MANDOC: ${{ runner.os == 'Linux' && '1' || '0' }}
+        run: |
+          if [[ "${RUNNER_OS}" == "Linux" ]]; then
+            # Every test process merges its counters into a pool of 16 files
+            # per executable instead of writing a file of its own.
+            mkdir -p coverage-profiles
+            export LLVM_PROFILE_FILE="${PWD}/coverage-profiles/nurt-%16m.profraw"
+          fi
+          # Tests create their temporary directories in CARGO_TARGET_TMPDIR,
+          # whose compile-time path lies in the target directory of the build
+          # job; the archive does not carry it, so it is created here.
+          mkdir -p target/tmp
+          cargo nextest run --archive-file nextest-archive.tar.zst --workspace-remap . \
+            --partition "count:${{ matrix.part }}/3" --no-fail-fast --no-tests=warn
+      - name: Upload the coverage profiles
+        if: env.FULL_BUILD == 'true' && runner.os == 'Linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-profiles-${{ matrix.part }}
+          path: coverage-profiles/
+          retention-days: 1
+
+  test:
+    name: Test (${{ matrix.os }})
+    needs: [test-build, test-run]
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    steps:
+      - name: Result of the build and the parts of the tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OS: ${{ matrix.os }}
+        run: |
+          jobs="$(gh api --paginate \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" \
+            --jq ".jobs[] | select(.name == \"Test build (${OS})\" or (.name | startswith(\"Test (${OS}, \"))) | \"\(.name)\t\(.conclusion)\"")"
+          echo "${jobs}"
+          test "$(grep -c . <<<"${jobs}")" -eq 4
+          ! grep -v $'\tsuccess$' <<<"${jobs}"
+
+  coverage:
+    name: Coverage
+    needs: test-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Defer the report to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "The full report of this job runs in the merge queue, on main and on schedule."
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
+        run: |
+          rustup toolchain install
+          rustup component add llvm-tools-preview
+      - name: Install cargo-llvm-cov
+        if: env.FULL_BUILD == 'true'
+        uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
+        with:
+          tool: cargo-llvm-cov
+      - name: Download the test archive
+        if: env.FULL_BUILD == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: nextest-archive-ubuntu-latest
+      - name: Download the coverage profiles
+        if: env.FULL_BUILD == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: coverage-profiles-*
+          path: coverage-profiles
+      # The instrumented executables of the archive become the build
+      # directory of cargo-llvm-cov, and the profiles of the three parts are
+      # placed beside them.
+      - name: Coverage of the workspace
+        if: env.FULL_BUILD == 'true'
+        run: |
+          mkdir -p extract
+          tar --zstd -xf nextest-archive.tar.zst -C extract
+          # The pools of the parts have the same file names; the name of the
+          # part is prefixed.
+          for profile in coverage-profiles/*/*.profraw; do
+            part="$(basename "$(dirname "${profile}")")"
+            mv "${profile}" "extract/target/${part}-$(basename "${profile}")"
+          done
+          export CARGO_TARGET_DIR="${PWD}/extract/target"
+          eval "$(cargo llvm-cov show-env --sh)"
+          cargo llvm-cov report --lcov --output-path lcov.info \
+            --fail-under-lines "${COVERAGE_MIN_WORKSPACE}"
+          cargo llvm-cov report --json --summary-only --output-path coverage.json
+      # The lines of the critical crates, counted over the tests of the whole
+      # workspace.
       - name: Coverage of the critical crates
         if: env.FULL_BUILD == 'true'
         run: |
-          read -r -a crates <<< "${COVERAGE_CRITICAL_CRATES}"
-          cargo llvm-cov nextest --locked --no-tests=warn "${crates[@]}" \
-            --fail-under-lines "${COVERAGE_MIN_CRITICAL}"
-      - name: Coverage of the workspace
-        if: env.FULL_BUILD == 'true'
-        run: >-
-          cargo llvm-cov nextest --workspace --locked --no-tests=fail
-          --lcov --output-path lcov.info
-          --fail-under-lines "${COVERAGE_MIN_WORKSPACE}"
+          read -r -a words <<< "${COVERAGE_CRITICAL_CRATES}"
+          crates=()
+          for word in "${words[@]}"; do [[ "${word}" == "-p" ]] || crates+=("${word}"); done
+          jq -r --arg crates "${crates[*]}" --argjson minimum "${COVERAGE_MIN_CRITICAL}" '
+            ($crates | split(" ")) as $names
+            | [.data[0].files[]
+               | ([.filename | capture("/crates/(?<crate>[^/]+)/src/")] | first // {} | .crate) as $crate
+               | select($crate != null and ($names | index($crate)))
+               | {crate: $crate, count: .summary.lines.count, covered: .summary.lines.covered}]
+            | (group_by(.crate)[] | "\(.[0].crate): \((map(.covered) | add) * 100 / (map(.count) | add) | floor)%"),
+              ((map(.covered) | add) * 100 / (map(.count) | add)) as $total
+            | if $total < $minimum
+              then error("the critical crates cover \($total | floor)% of their lines, below \($minimum)%")
+              else "critical crates: \($total | floor)%" end
+          ' coverage.json
       - name: Upload coverage report
         if: always() && env.FULL_BUILD == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -268,6 +365,71 @@ jobs:
           path: lcov.info
           if-no-files-found: ignore
           retention-days: 14
+
+  differential:
+    name: Differential tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Defer the build to the merge queue
+        if: env.FULL_BUILD != 'true'
+        run: echo "The full build of this job runs in the merge queue, on main and on schedule."
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.FULL_BUILD == 'true'
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        if: env.FULL_BUILD == 'true'
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Cache dependencies
+        if: env.FULL_BUILD == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The tests compare the file commands with the programs of the system and
+      # skip a program that is not installed; the cargo feature is off in the
+      # other jobs.
+      - name: Run the differential tests of the file commands
+        if: env.FULL_BUILD == 'true'
+        run: cargo test -p nurt-files --features differential --locked --no-fail-fast --test 'differential_*'
+
+  # A pull request runs the tests of the packages it changes and of every
+  # package that depends on them; the full run follows after the merge.
+  test-changed:
+    name: Test changed crates
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install toolchain
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Packages of the change
+        id: packages
+        run: |
+          packages="$(bash tools/ci/changed-packages.sh "origin/${GITHUB_BASE_REF}")"
+          echo "Packages: ${packages:-none}"
+          echo "args=${packages}" >> "$GITHUB_OUTPUT"
+      - name: Cache dependencies
+        if: steps.packages.outputs.args != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install the C compiler and mandoc
+        if: steps.packages.outputs.args != ''
+        run: sudo apt-get install --yes --no-install-recommends clang mandoc
+      - name: Install cargo-nextest
+        if: steps.packages.outputs.args != ''
+        uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
+        with:
+          tool: cargo-nextest
+      - name: Run the tests of the changed packages
+        if: steps.packages.outputs.args != ''
+        env:
+          NURT_REQUIRE_MANDOC: "1"
+          PACKAGES: ${{ steps.packages.outputs.args }}
+        run: |
+          read -r -a args <<< "${PACKAGES}"
+          cargo nextest run --locked --no-fail-fast --no-tests=warn "${args[@]}"
 
   docs:
     name: Documentation
@@ -287,22 +449,21 @@ jobs:
         if: env.FULL_BUILD == 'true'
         run: |
           rustup toolchain install && rustup show active-toolchain
-          echo "RUSTC_VERSION=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_ENV"
-      - name: Cache dependencies and build output
+      - name: Cache dependencies
         if: env.FULL_BUILD == 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: docs-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: |
-            docs-${{ runner.os }}-rustc-${{ env.RUSTC_VERSION }}-
+          key: docs
       - name: Build documentation
         if: env.FULL_BUILD == 'true'
         run: cargo doc --workspace --no-deps --locked
+      # The test build of Linux is instrumented for coverage; the
+      # documentation tests of Linux run here, without instrumentation.
+      - name: Run documentation tests
+        if: env.FULL_BUILD == 'true'
+        env:
+          RUSTDOCFLAGS: ""
+        run: cargo test --workspace --doc --locked
 
   deny:
     name: Dependency policy
@@ -356,19 +517,11 @@ jobs:
         run: |
           rustup toolchain install
           rustup target add "${{ matrix.target }}"
-          echo "RUSTC_VERSION=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_ENV"
-      - name: Cache dependencies and build output
+      - name: Cache dependencies
         if: env.FULL_BUILD == 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: cross-${{ matrix.target }}-rustc-${{ env.RUSTC_VERSION }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: |
-            cross-${{ matrix.target }}-rustc-${{ env.RUSTC_VERSION }}-
+          key: cross-${{ matrix.target }}
       - name: Check the contract crate
         if: env.FULL_BUILD == 'true'
         run: cargo check -p nurt-contracts --all-targets --locked --target "${{ matrix.target }}"

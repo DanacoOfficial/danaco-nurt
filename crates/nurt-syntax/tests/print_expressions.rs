@@ -243,6 +243,7 @@ fn field_access_parenthesizes_operands_other_than_names_and_calls() {
             v: 86_400_000,
             span: None,
         }],
+        names: Vec::new(),
         span: None,
     };
     assert_expr(field(ident("file"), "size"), "file.size");

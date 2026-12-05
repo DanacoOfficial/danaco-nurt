@@ -15,10 +15,12 @@
 use nurt_contracts::error::{Error, USAGE_DETAIL};
 use nurt_contracts::record::{Change, ChangeAction, Hunk};
 use nurt_contracts::report::{
-    Bulk, Correction, IrreversibleEntry, Notable, NotableEntry, Summary, Targets, Timing,
+    Bulk, Correction, Irreversible, IrreversibleEntry, Notable, NotableEntry, Summary, Targets,
+    Timing,
 };
-use nurt_contracts::value::{Record, Value};
+use nurt_contracts::value::{Record, RecordKind, Value};
 
+use crate::lines::{single_line, visible_controls};
 use crate::units::{format_count, format_duration, format_size, plural};
 use crate::verdict::{self, Diagnostics};
 
@@ -311,6 +313,75 @@ pub(crate) fn hunk_location(hunk: &Hunk) -> String {
     format!("{}:{}", hunk.path, hunk.new_start)
 }
 
+/// Writes the rows of a page of hunks (`git.diff`, `diff`) as a unified
+/// difference that `git apply` and `patch` read: the lines `--- a/path` and
+/// `+++ b/path` once for each file, then `@@ -old +new @@` and the lines of each
+/// hunk. An added file has `/dev/null` before and a deleted one after; a binary
+/// file has the line `Binary files a/path and b/path differ`. `None` when the
+/// page is empty, a row is not a hunk or a row lacks the position of its lines.
+pub(crate) fn unified_lines(rows: &[Record], base: Option<&str>) -> Option<Vec<String>> {
+    if rows.is_empty() || rows.iter().any(|row| row.kind != RecordKind::Hunk) {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut file: Option<(&str, bool)> = None;
+    for row in rows {
+        let path = field_str(row, "path")?;
+        let staged = matches!(row.get("staged"), Some(Value::Bool(true)));
+        let binary = matches!(row.get("binary"), Some(Value::Bool(true)));
+        if file != Some((path, staged)) {
+            file = Some((path, staged));
+            file_header(&mut out, row, path, binary, base);
+        }
+        if binary {
+            continue;
+        }
+        let old = range(field_u64(row, "old_start")?, field_u64(row, "old_len")?);
+        let new = range(field_u64(row, "new_start")?, field_u64(row, "new_len")?);
+        let heading = field_str(row, "header")
+            .filter(|heading| !heading.is_empty())
+            .map(|heading| format!(" {}", single_line(heading)))
+            .unwrap_or_default();
+        out.push(format!("@@ -{old} +{new} @@{heading}"));
+        if let Some(Value::List(lines)) = row.get("lines") {
+            out.extend(lines.iter().map(|line| visible_controls(&value_text(line))));
+        }
+    }
+    Some(out)
+}
+
+/// The range of a hunk header: the start, and the number of lines unless it is
+/// one.
+fn range(start: u64, length: u64) -> String {
+    if length == 1 {
+        start.to_string()
+    } else {
+        format!("{start},{length}")
+    }
+}
+
+/// Writes the lines that open the difference of a file.
+fn file_header(out: &mut Vec<String>, row: &Record, path: &str, binary: bool, base: Option<&str>) {
+    let shown = |path: &str| single_line(relative_to(path, base).trim_start_matches('/'));
+    let new = shown(path);
+    let old = field_str(row, "old_path").map_or_else(|| new.clone(), shown);
+    let (from, to) = match field_str(row, "status") {
+        Some("added") => ("/dev/null".to_owned(), format!("b/{new}")),
+        Some("deleted") => (format!("a/{old}"), "/dev/null".to_owned()),
+        _ => (format!("a/{old}"), format!("b/{new}")),
+    };
+    if let (Some(before), Some(after)) = (field_str(row, "old_mode"), field_str(row, "new_mode")) {
+        out.push(format!("old mode {before}"));
+        out.push(format!("new mode {after}"));
+    }
+    if binary {
+        out.push(format!("Binary files {from} and {to} differ"));
+    } else {
+        out.push(format!("--- {from}"));
+        out.push(format!("+++ {to}"));
+    }
+}
+
 /// Writes the parts of a line of a bulk summary and whether the list is cut.
 pub(crate) fn bulk_directories(bulk: &Bulk, total: u64) -> Option<(usize, String)> {
     if bulk.by_directory.is_empty() {
@@ -440,6 +511,138 @@ pub(crate) fn irreversible_parts(entry: &IrreversibleEntry) -> Vec<String> {
     }
     parts.extend(entry.detail.as_ref().map(|detail| format!("({detail})")));
     parts
+}
+
+/// Longest description of an effect that names no target, in characters,
+/// that the brief text and the compact format keep.
+const SHORT_DETAIL_CHARS: usize = 80;
+
+/// One line of the irreversible effects in a report that is not detailed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum IrreversibleLine {
+    /// All effects of one reason that name targets: their number and one
+    /// sample entry, which is the first target or, when only an aggregate
+    /// entry names targets, the entry with their common directory.
+    Targets {
+        /// Reason of the effects.
+        reason: Irreversible,
+        /// Number of targets.
+        targets: u64,
+        /// Sample entry.
+        sample: IrreversibleEntry,
+        /// The sample is one target; otherwise it names a common directory.
+        single: bool,
+    },
+    /// An effect that names no target.
+    Plain(IrreversibleEntry),
+}
+
+/// Reduces the irreversible effects of an operation to one line per reason,
+/// with the number of targets, so that an operation that left many files
+/// without kept content is one short line. The full descriptions stay in the
+/// JSON report and in the detailed text, which list every entry.
+pub(crate) fn irreversible_lines(entries: &[IrreversibleEntry]) -> Vec<IrreversibleLine> {
+    let mut reasons: Vec<Irreversible> = Vec::new();
+    for entry in entries {
+        if !reasons.contains(&entry.reason) {
+            reasons.push(entry.reason);
+        }
+    }
+    let mut lines = Vec::new();
+    for reason in reasons {
+        let group: Vec<&IrreversibleEntry> = entries
+            .iter()
+            .filter(|entry| entry.reason == reason)
+            .collect();
+        if !group.iter().any(|entry| entry.path.is_some()) {
+            lines.extend(group.into_iter().map(|entry| {
+                let mut shown = entry.clone();
+                shown.detail = shown
+                    .detail
+                    .filter(|detail| detail.chars().count() <= SHORT_DETAIL_CHARS);
+                IrreversibleLine::Plain(shown)
+            }));
+            continue;
+        }
+        let mut singles: Vec<&IrreversibleEntry> = Vec::new();
+        for entry in group.iter().filter(|entry| entry.count.is_none()) {
+            if entry.path.is_some() && !singles.iter().any(|known| known.path == entry.path) {
+                singles.push(entry);
+            }
+        }
+        let aggregated: u64 = group
+            .iter()
+            .filter_map(|entry| entry.count)
+            .fold(0, u64::saturating_add);
+        let listed = u64::try_from(singles.len()).unwrap_or(u64::MAX);
+        let (sample, single) = match singles.first() {
+            Some(first) => ((*first).clone(), true),
+            None => match group.iter().find(|entry| entry.path.is_some()) {
+                Some(first) => ((*first).clone(), false),
+                None => continue,
+            },
+        };
+        lines.push(IrreversibleLine::Targets {
+            reason,
+            targets: listed.max(aggregated),
+            sample: IrreversibleEntry {
+                detail: None,
+                count: None,
+                ..sample
+            },
+            single,
+        });
+    }
+    lines
+}
+
+impl IrreversibleLine {
+    /// Writes the parts of the line; `show` writes a path the way the text
+    /// shows it.
+    pub(crate) fn parts(&self, show: impl Fn(&str) -> String) -> Vec<String> {
+        match self {
+            Self::Plain(entry) => irreversible_parts(entry),
+            Self::Targets {
+                reason,
+                targets,
+                sample,
+                single,
+            } => {
+                let path = sample.path.as_deref().map(&show);
+                let noun = if sample.path.as_deref().is_some_and(crate::rules::is_fs_path) {
+                    plural(*targets, "file", "files")
+                } else {
+                    plural(*targets, "target", "targets")
+                };
+                let mut parts = vec![reason.to_string(), noun];
+                parts.extend(path.map(|path| match (*single, *targets > 1) {
+                    (true, false) => path,
+                    (true, true) => format!("(first: {path})"),
+                    (false, _) => format!("(under: {path})"),
+                }));
+                parts
+            }
+        }
+    }
+
+    /// The line as an entry of the report, for the compact format.
+    pub(crate) fn entry(&self) -> IrreversibleEntry {
+        match self {
+            Self::Plain(entry) => entry.clone(),
+            Self::Targets {
+                reason,
+                targets,
+                sample,
+                ..
+            } => IrreversibleEntry {
+                count: Some(*targets),
+                ..IrreversibleEntry {
+                    reason: *reason,
+                    ..sample.clone()
+                }
+            },
+        }
+    }
 }
 
 /// Writes a correction: `C1 L01  1:1  remvoe -> remove`.

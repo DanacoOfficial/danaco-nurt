@@ -3,19 +3,19 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::history
-// Responsibility:   Journal entries as seen by `history`, `undo`, `redo` and `journal.pin`.
+// Responsibility:   Journal entries as seen by `history`, `undo`, `redo` and `trash.pin`.
 // Dependencies:     nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
 // Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal entries as seen by `history`, `undo`, `redo` and `journal.pin`.
+//! Journal entries as seen by `history`, `undo`, `redo` and `trash.pin`.
 //!
 //! [`JournalEntry`] joins the immutable manifest of an entry with its mutable
 //! state (`STATE`, the item state file `ITEMS`) or, for an expired entry, with
 //! its tombstone. Records built here carry no expiry time and nothing from
 //! which one can be derived; retention state is reported only by
-//! `journal.status`.
+//! `log.status`.
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap};
@@ -672,8 +672,8 @@ where
 
 /// Details of one entry with its items.
 ///
-/// Fails with `E_JOURNAL_NOOP` for an unknown entry or an entry in a
-/// transient state, and with `E_JOURNAL_CORRUPT` for an entry that failed
+/// Fails with `E_LOG_NOOP` for an unknown entry or an entry in a
+/// transient state, and with `E_TRASH_CORRUPT` for an entry that failed
 /// its integrity check.
 pub(crate) fn details_with<S>(store: &S, op: OpId) -> Result<OperationDetails>
 where
@@ -1272,7 +1272,7 @@ mod tests {
         use nurt_contracts::report::Irreversible;
 
         let mut manifest = crate::manifest::tests::sample();
-        manifest.targets[0].irreversible = Some(Irreversible::JournalError);
+        manifest.targets[0].irreversible = Some(Irreversible::TrashError);
         let entry = JournalEntry::from_parts(&[(
             manifest,
             StateRecord::new(EntryState::Committed),
@@ -1280,7 +1280,7 @@ mod tests {
         )])
         .unwrap();
         assert_eq!(entry.irreversible.len(), 1);
-        assert_eq!(entry.irreversible[0].reason, Irreversible::JournalError);
+        assert_eq!(entry.irreversible[0].reason, Irreversible::TrashError);
         assert_eq!(
             entry.irreversible[0].path.as_deref(),
             Some(nurt_testkit::paths::abs("/srv/app/src/a.go").as_str())

@@ -482,6 +482,26 @@ fn bare_word_without_a_span_has_no_quoted_program() {
 }
 
 #[test]
+fn texts_of_an_enumeration_list_come_with_one_program_that_writes_them_all_as_words() {
+    let error = failed(&parsed(
+        "project.check \"/srv/app\" steps: [\"build\", \"test\"]",
+    ));
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(
+        error.error().fix,
+        ["project.check \"/srv/app\" steps: [build, test]"]
+    );
+
+    let one = failed(&parsed(
+        "project.check \"/srv/app\" steps: [build, \"test\"]",
+    ));
+    assert_eq!(
+        one.error().fix,
+        ["project.check \"/srv/app\" steps: [build, test]"]
+    );
+}
+
+#[test]
 fn too_many_positional_arguments_are_rejected() {
     let error = failed(&single(
         stage("find", vec![pos(text("/srv"))]),
@@ -941,7 +961,7 @@ fn arithmetic_with_a_field_is_checked_against_a_literal() {
         "find \"/tmp\" |> filter name - 1 == \"a\"",
         "find \"/tmp\" |> filter exists + 1 > 1",
         "jobs |> filter elapsed + 5 > 1s",
-        "jobs |> filter pid + \"1\" > 1",
+        "jobs |> filter pid - \"1\" > 1",
         "find \"/tmp\" |> filter size + name > 1mb",
     ] {
         assert_rejected(program, ErrorCode::Type);

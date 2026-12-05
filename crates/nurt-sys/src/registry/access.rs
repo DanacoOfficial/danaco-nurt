@@ -112,7 +112,7 @@ fn target(address: &Address) -> RegistryTarget {
 fn node(root: &KeyPath, item: RegistryItem) -> RegistryNode {
     match item {
         RegistryItem::Key(entry) => RegistryNode {
-            kind: if entry.kind == EntryType::Link {
+            kind: if entry.kind == Some(EntryType::Link) {
                 RegistryNodeKind::Link
             } else {
                 RegistryNodeKind::Key

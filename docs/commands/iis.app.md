@@ -33,7 +33,7 @@ With `kind: vdir` the command adds the virtual directory at `path` to the applic
 
 A path starts with `/` and has no empty part and no backslash; a trailing `/` is dropped. An application or a directory that exists ends the `add` with `E_EXISTS`, and a pool that does not exist ends it with `E_NOT_FOUND`. The directories on disk are not touched.
 
-The change is a change of the target `iis:application:<site><path>` or `iis:vdir:<site><application><path>`. The file goes through the journal and `undo` restores it. Without `config` the command needs Windows.
+The change is a change of the target `iis:application:<site><path>` or `iis:vdir:<site><application><path>`. The file goes through the trash and `undo` restores it. Without `config` the command needs Windows.
 
 ## Parameters
 
@@ -62,7 +62,7 @@ The change is a change of the target `iis:application:<site><path>` or `iis:vdir
 | Effect | `local` |
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `builtin` |
-| Reversibility conditions | `undo` restores the configuration file from the journal. The directories on disk stay. |
+| Reversibility conditions | `undo` restores the configuration file from the trash. The directories on disk stay. |
 
 ## Examples
 

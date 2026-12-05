@@ -4,11 +4,11 @@ description: "Wydajność Danaco Nurt: wyniki pomiarów, limity wykonania i limi
 section: quality
 order: 4
 eyebrow: Jakość
-lead: "Wydajność wyszukiwania i zamiany, koszt dziennika zmian, limity wykonania, testy skali i benchmark zadań."
+lead: "Wydajność wyszukiwania i zamiany, koszt kosza zmian, limity wykonania, testy skali i benchmark zadań."
 updated: 2026-12-04
 toc: true
 related: [quality/overview, quality/testing, product/journal-and-undo, product/ai-agents]
-keywords: [wydajność, benchmark, dziennik, wyszukiwanie, zamiana, spool_max, skala, nurt-bench]
+keywords: [wydajność, benchmark, kosz, wyszukiwanie, zamiana, spool_max, skala, nurt-bench]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -19,9 +19,9 @@ keywords: [wydajność, benchmark, dziennik, wyszukiwanie, zamiana, spool_max, s
 
 Wyszukiwanie i zamiana z wyrażeniem regularnym zajmują czas liniowy względem liczby dopasowań w jednym wierszu. Granice wiersza dopasowania są wyprowadzane z dopasowania zamiast szukane od nowa od początku wiersza.
 
-## Koszt dziennika
+## Koszt kosza
 
-Operacje na wielu małych plikach, na przykład `replace` na tysiącach plików i jego `undo`, zapisują tańsze wpisy dziennika:
+Operacje na wielu małych plikach, na przykład `replace` na tysiącach plików i jego `undo`, zapisują tańsze wpisy kosza:
 
 - taka operacja jest kilkukrotnie szybsza, a jej wpis jest proporcjonalny do zmienionej zawartości;
 - w wywołaniu `preserve` z co najmniej 64 celami poprzednia zawartość plików do 4096 bajtów jest przechowywana w manifeście, a nowe pliki i katalogi są zapisywane na dysk jednym wywołaniem przed zatwierdzeniem, a nie jednym zapisem na plik;
@@ -46,10 +46,10 @@ Testy niosą limity czasu i kosztu, które produkt musi dotrzymać.
 
 | Test | Limit | Zdefiniowany w |
 |---|---|---|
-| mały zapis z dziennikiem | mediana najwyżej 1 ms na woluminach w pamięci, 201 próbek; dziesięciokrotność w kompilacjach bez optymalizacji | `tests/d2/perf/main.rs` |
+| mały zapis z koszem | mediana najwyżej 1 ms na woluminach w pamięci, 201 próbek; dziesięciokrotność w kompilacjach bez optymalizacji | `tests/d2/perf/main.rs` |
 | cofnięcie operacji zbiorczej na 1000 plikach | najwyżej trzy czasy trwania operacji | `tests/d2/perf/main.rs` |
 | usunięcie drzewa | liczone jako jedna zmiana nazwy, przez liczenie operacji systemu plików, co nie zależy od maszyny | `tests/d2/perf/main.rs` |
-| odtworzenie dziennika o milionie wpisów | budżet 5 sekund w kompilacji wydaniowej | `tests/d2/crash/journal_scale.rs` |
+| odtworzenie kosza o milionie wpisów | budżet 5 sekund w kompilacji wydaniowej | `tests/d2/crash/journal_scale.rs` |
 | odtworzenie wśród miliona pustych katalogów wpisów | poniżej 5 sekund | `crates/nurt-trash/tests/perf.rs` |
 | wyszukiwanie względem `rg` na korpusie 1 GiB; przejście 10^6 wpisów względem `fd` | najwyżej 1,3 czasu drugiego programu | `crates/nurt-files/tests/perf_search.rs`, `perf_walk.rs` |
 | polecenia przeszukujące programy systemu, syntetyczny system z 2000 plikami wykonywalnymi | od 5 ms do 1 s zależnie od przypadku, kompilacje wydaniowe; 25 razy więcej w kompilacjach debug | `crates/nurt-programs/tests/perf.rs` |
@@ -71,4 +71,4 @@ Test `remove_tree_1e6_is_undone_and_redone` usuwa drzewo miliona plików, a nast
 
 Przepływ `bench-oracles.yml` waliduje zadania, uruchamia testy jednostkowe weryfikatorów na Linuksie, Windows i macOS oraz uruchamia rozwiązania wzorcowe w bashu na Linuksie i w PowerShell na Windows. Zweryfikowano 648 zadań i zaliczono 122 testy weryfikatorów, 3 pominięto (wersja 0.1.7, Linux, 4 grudnia 2026).
 
-Dokumentacja [dziennika](/pl/docs/guide/journal/) opisuje wpisy, których koszt mierzy ta strona, a strona [testowanie](/pl/quality/testing/) podaje, jak uruchamia się testy skali.
+Dokumentacja [kosza](/pl/docs/guide/journal/) opisuje wpisy, których koszt mierzy ta strona, a strona [testowanie](/pl/quality/testing/) podaje, jak uruchamia się testy skali.

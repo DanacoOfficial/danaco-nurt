@@ -49,7 +49,7 @@ mod orphans;
 /// File in the entry directory that records why the entry expires.
 pub(crate) const EXPIRY_FILE: &str = "EXPIRY";
 
-/// Audit records of retention (`journal.purge`) in the state directory.
+/// Audit records of retention (`trash.purge`) in the state directory.
 pub(crate) const AUDIT_FILE: &str = "journal-audit.jsonl";
 
 /// Permission bits of directories created for retention files and for the
@@ -57,7 +57,7 @@ pub(crate) const AUDIT_FILE: &str = "journal-audit.jsonl";
 const DIR_MODE: u32 = 0o700;
 
 /// Kind of the entry that records a change of the user configuration file.
-const LIMITS_KIND: &str = "journal.limits";
+const LIMITS_KIND: &str = "trash.limits";
 
 /// Catalog and correction revision recorded for the program of a journal
 /// maintenance entry, which is not bound from a catalog.
@@ -284,7 +284,7 @@ impl CtxStore<'_> {
 /// Decides which entries were rolled back before their commit.
 ///
 /// Such an entry is not an operation of the journal: `history` does not list
-/// it, `journal.status` does not count it, its removal writes no tombstone and
+/// it, `log.status` does not count it, its removal writes no tombstone and
 /// expiry does not report it. The decision is the same for every caller. An
 /// entry in the state `undone` was rolled back before the commit exactly when
 /// the account index has no row for it, because the row is written at commit;
@@ -730,7 +730,7 @@ impl RetentionStore for CtxStore<'_> {
     }
 
     /// Writes the user configuration file in a transaction of kind
-    /// `journal.limits` that does not count as a step; missing parent
+    /// `trash.limits` that does not count as a step; missing parent
     /// directories are created by the same transaction, so undo of the entry
     /// restores the previous state completely.
     fn write_user_config(&self, content: &str) -> Result<OpId> {
@@ -742,7 +742,7 @@ impl RetentionStore for CtxStore<'_> {
             .collect();
         ops.push(FileOp::write(path.clone(), content.as_bytes().to_vec()));
         // A failed recovery is recorded in the context; the transaction then
-        // keeps no previous content and reports `journal_error`.
+        // keeps no previous content and reports `trash_error`.
         let _ = recovery::ensure_recovered(self.0);
         let mut transaction = tx::begin(
             self.0,
@@ -766,7 +766,7 @@ impl RetentionStore for CtxStore<'_> {
         transaction.commit()?.op.ok_or_else(|| {
             Error::new(
                 ErrorCode::Internal,
-                format!("the change of {path} created no journal entry"),
+                format!("the change of {path} created no trash entry"),
             )
         })
     }
@@ -775,7 +775,7 @@ impl RetentionStore for CtxStore<'_> {
 fn user_config_unavailable() -> Error {
     Error::new(
         ErrorCode::Unsupported,
-        "the journal has no user configuration file; configure its path or use scope: session",
+        "the trash has no user configuration file; configure its path or use scope: session",
     )
 }
 
@@ -790,6 +790,7 @@ mod tests {
     use nurt_contracts::fs::{ContentHash, Fs as _, VolumeInfo};
     use nurt_contracts::journal::{
         ExpiredEntry, LimitsRequest, LimitsScope, OpKind, PurgeRequest, PurgeSelector, SessionId,
+        StatusRequest,
     };
     use nurt_fs::clock::VirtualClock;
     use nurt_fs::failpoint::{
@@ -1351,6 +1352,8 @@ mod tests {
         let request = PurgeRequest {
             volume: Some(mount(HOME)),
             selector: PurgeSelector::All,
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         };
         purge(&env.ctx(), &request).unwrap();
         assert!(orphans.iter().all(|path| !env.exists(path)));
@@ -1364,7 +1367,9 @@ mod tests {
         env.corrupt_state(HOME, 1);
         let ctx = env.ctx();
         assert!(sweep(&ctx).unwrap().expired.is_empty());
-        let state = status(&ctx, Some(&mount(HOME))).unwrap().remove(0);
+        let state = status(&ctx, &StatusRequest::account(Some(mount(HOME))))
+            .unwrap()
+            .remove(0);
         assert_eq!((state.entries_total, state.entries_available), (31, 30));
         assert_eq!(state.oldest.map(|oldest| oldest.op), Some(OpId(2)));
     }
@@ -1419,7 +1424,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Unsupported);
         assert_eq!(
             error.message,
-            "the journal has no user configuration file; configure its path or use scope: session"
+            "the trash has no user configuration file; configure its path or use scope: session"
         );
         assert_eq!(env.live(HOME).len(), 12);
         let error = limits(&ctx, &steps(10, LimitsScope::User, true)).unwrap_err();
@@ -1437,7 +1442,7 @@ mod tests {
         }
         env.commit(4, &[(DATA, MIB)]);
         let ctx = env.ctx();
-        let states = status(&ctx, None).unwrap();
+        let states = status(&ctx, &StatusRequest::account(None)).unwrap();
         let volumes: Vec<AbsPath> = states.iter().map(|state| state.volume.clone()).collect();
         assert_eq!(volumes, [mount(HOME), mount(DATA)]);
         let home = &states[0];
@@ -1455,10 +1460,14 @@ mod tests {
         assert_eq!(home.limits.max_ops.source, ConfigLevel::Builtin);
         assert_eq!((home.inactive, home.over_limit), (None, 0));
 
-        let data = status(&ctx, Some(&mount("/mnt/data/project"))).unwrap();
+        let data = status(
+            &ctx,
+            &StatusRequest::account(Some(mount("/mnt/data/project"))),
+        )
+        .unwrap();
         assert_eq!(data.len(), 1);
         assert_eq!(data[0].volume, mount(DATA));
-        let unused = status(&ctx, Some(&mount("/srv"))).unwrap();
+        let unused = status(&ctx, &StatusRequest::account(Some(mount("/srv")))).unwrap();
         assert_eq!(unused.len(), 1);
         assert_eq!(unused[0].volume, mount("/"));
         assert_eq!(
@@ -1468,7 +1477,7 @@ mod tests {
 
         *env.admission.liveness.lock().unwrap() = ServiceLiveness::Down;
         assert!(
-            status(&ctx, None)
+            status(&ctx, &StatusRequest::account(None))
                 .unwrap()
                 .iter()
                 .all(|state| state.inactive == Some(InactiveReason::ServiceDown))
@@ -1480,14 +1489,19 @@ mod tests {
         let env = Env::new(json!({ "max_size": "10%free" }));
         env.commit(1, &[(DATA, GIB)]);
         let ctx = env.ctx();
-        let state = status(&ctx, Some(&mount(DATA))).unwrap().remove(0);
+        let state = status(&ctx, &StatusRequest::account(Some(mount(DATA))))
+            .unwrap()
+            .remove(0);
         let free = env.fs.space(&env.volume(DATA).id).unwrap().available;
         assert_eq!(state.limits.max_size_bytes, Some((free + GIB) / 10));
     }
 
     fn home_limits(env: &Env) -> nurt_contracts::journal::EffectiveRetention {
         let ctx = env.ctx();
-        status(&ctx, Some(&mount(HOME))).unwrap().remove(0).limits
+        status(&ctx, &StatusRequest::account(Some(mount(HOME))))
+            .unwrap()
+            .remove(0)
+            .limits
     }
 
     #[test]
@@ -1554,6 +1568,8 @@ mod tests {
         let request = |volume: Option<&str>, selector| PurgeRequest {
             volume: volume.map(mount),
             selector,
+            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            session: None,
         };
         let first = purge(&ctx, &request(Some(HOME), PurgeSelector::UpTo(OpId(2)))).unwrap();
         assert_eq!((ops(&first.released), first.bytes), (vec![1, 2], 2 * MIB));
@@ -1580,7 +1596,7 @@ mod tests {
             .map(|line| serde_json::from_slice(line).unwrap())
             .collect();
         assert_eq!(records.len(), 3);
-        assert_eq!(records[0]["event"], "journal.purge");
+        assert_eq!(records[0]["event"], "trash.purge");
         assert_eq!(records[0]["released"], json!([1, 2]));
     }
 
@@ -1595,6 +1611,8 @@ mod tests {
             &PurgeRequest {
                 volume: Some(mount(DATA)),
                 selector: PurgeSelector::All,
+                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                session: None,
             },
         )
         .unwrap();
@@ -1619,7 +1637,10 @@ mod tests {
         assert!(env.exists(reaped.dir()));
 
         let ctx = env.ctx();
-        assert_eq!(status(&ctx, Some(&mount(HOME))).unwrap()[0].over_limit, 1);
+        assert_eq!(
+            status(&ctx, &StatusRequest::account(Some(mount(HOME)))).unwrap()[0].over_limit,
+            1
+        );
         let first = complete_reap(&ctx, OpId(1)).unwrap();
         assert_eq!(first, expired(1, ExpiryReason::Ops));
         assert!(!env.exists(reaped.dir()));

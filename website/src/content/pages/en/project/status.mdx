@@ -16,7 +16,7 @@ keywords: [current state, version 0.1.7, systems, architectures, interfaces, com
 
 ## Version 0.1.7
 
-Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.7, dated 4 December 2026; release 0.1.4 was not made. The language front end, the engine, the command catalog, the undo journal, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
+Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.7, dated 4 December 2026; release 0.1.4 was not made. The language front end, the engine, the command catalog, the undo log, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
 
 The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
 
@@ -80,7 +80,7 @@ On Linux the executable links liblzma statically and runs on a system without `l
 | Protocol | `nurt-rpc/1` | 1 |
 | C interface | `libnurt`, `nurt.h`, `libnurt.so.1` | `NURT_ABI_MAJOR` 1, `NURT_ABI_MINOR` 0 |
 
-The command line program offers the subcommands `exec`, `script`, `test`, `repl`, `check`, `fmt`, `ast`, `schema`, `catalog`, `help`, `history`, `undo`, `redo`, `serve`, `mcp`, `lsp`, `migrate`, `service`, `journal`, `ext`, `doctor` and `version`, and the interpreters `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx`. `nurt mcp` starts the Model Context Protocol server over standard input and output or over HTTP, and `nurt lsp` starts the language server. The bindings for Python, Go, Node, Java and .NET read the answers of the engine in the shape it returns.
+The command line program offers the subcommands `exec`, `script`, `test`, `repl`, `check`, `fmt`, `ast`, `schema`, `catalog`, `help`, `history`, `undo`, `redo`, `serve`, `mcp`, `lsp`, `migrate`, `service`, `trash`, `ext`, `doctor` and `version`, and the interpreters `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` and `npx`. `nurt mcp` starts the Model Context Protocol server over standard input and output or over HTTP, and `nurt lsp` starts the language server. The bindings for Python, Go, Node, Java and .NET read the answers of the engine in the shape it returns.
 
 ## The command catalog
 

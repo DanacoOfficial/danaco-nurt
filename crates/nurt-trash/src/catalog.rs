@@ -77,7 +77,7 @@ fn journal_of(ctx: &JournalCtx, volume: &VolumeId) -> Result<VolumeJournal> {
     }
     Err(Error::new(
         ErrorCode::NotFound,
-        "the volume has no active journal; list the journal volumes with journal.status",
+        "the volume has no active trash; list the trash volumes with log.status",
     ))
 }
 
@@ -301,7 +301,7 @@ pub(crate) fn entries(ctx: &JournalCtx, volume: &VolumeId) -> Result<Vec<EntrySu
 ///
 /// # Errors
 ///
-/// Fails with `E_JOURNAL_NOOP` for an unknown entry, `E_JOURNAL_CORRUPT`
+/// Fails with `E_LOG_NOOP` for an unknown entry, `E_TRASH_CORRUPT`
 /// when the manifest or the item state file is damaged and `E_IO` when the
 /// entry cannot be read.
 pub(crate) fn held_items(ctx: &JournalCtx, volume: &VolumeId, op: OpId) -> Result<Vec<HeldItem>> {
@@ -372,7 +372,7 @@ fn tombstone(manifest: &Manifest, reason: ExpiryReason) -> Tombstone {
 ///
 /// # Errors
 ///
-/// Fails with `E_JOURNAL_NOOP` when the entry is gone, `E_JOURNAL_CORRUPT`
+/// Fails with `E_LOG_NOOP` when the entry is gone, `E_TRASH_CORRUPT`
 /// when its manifest is damaged and `E_IO` when the reason or the tombstone
 /// cannot be written.
 pub(crate) fn begin_reclaim(
@@ -419,7 +419,7 @@ pub(crate) fn begin_reclaim(
 ///
 /// # Errors
 ///
-/// Fails with `E_JOURNAL_NOOP` when the entry was never being reclaimed,
+/// Fails with `E_LOG_NOOP` when the entry was never being reclaimed,
 /// `E_CONFIG` for an invalid configuration and `E_IO` when the remainder
 /// cannot be removed or the tombstones cannot be pruned.
 pub(crate) fn complete_reclaim(
@@ -442,7 +442,7 @@ pub(crate) fn complete_reclaim(
 ///
 /// # Errors
 ///
-/// Fails with `E_JOURNAL_NOOP` for an unknown entry, `E_JOURNAL_CORRUPT`
+/// Fails with `E_LOG_NOOP` for an unknown entry, `E_TRASH_CORRUPT`
 /// when the item state file is damaged and `E_IO` when the marker, the
 /// marks or the state cannot be written.
 pub(crate) fn mark_released(

@@ -19,6 +19,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
+use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::WriteHandle;
 use nurt_contracts::journal::{
@@ -212,7 +213,26 @@ pub(crate) fn ctx_with_native(process: &Arc<FakeProcess>, native: Arc<dyn Native
     context(System::Linux, process, native)
 }
 
+/// Execution context of a host of `system` over `process` for a call with
+/// `preview: true`.
+pub(crate) fn preview_ctx(system: System, process: &Arc<FakeProcess>) -> ExecCtx {
+    let options = RequestOptions {
+        preview: Some(true),
+        ..RequestOptions::default()
+    };
+    context_with(system, process, Arc::new(NoNative), options)
+}
+
 fn context(system: System, process: &Arc<FakeProcess>, native: Arc<dyn NativeAdmin>) -> ExecCtx {
+    context_with(system, process, native, RequestOptions::default())
+}
+
+fn context_with(
+    system: System,
+    process: &Arc<FakeProcess>,
+    native: Arc<dyn NativeAdmin>,
+    options: RequestOptions,
+) -> ExecCtx {
     let os = match system {
         System::Linux => Os::Linux,
         System::Macos => Os::Macos,
@@ -245,6 +265,7 @@ fn context(system: System, process: &Arc<FakeProcess>, native: Arc<dyn NativeAdm
     ExecCtx::builder(Arc::new(TestClock), Arc::new(host))
         .services(Arc::new(Services::new().with_process_host(process)))
         .extensions(extensions)
+        .options(Arc::new(options))
         .build()
 }
 

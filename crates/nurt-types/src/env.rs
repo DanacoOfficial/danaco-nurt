@@ -294,6 +294,10 @@ impl EvalEnv for ClockEnv<'_> {
     fn facts(&self) -> Option<&dyn RunFacts> {
         self.facts
     }
+
+    fn is_known_field(&self, kind: RecordKind, name: &str) -> bool {
+        nurt_contracts::record::TypedRecord::is_declared_field(kind, name)
+    }
 }
 
 /// Environment with a fixed time, a seeded random source and explicit named

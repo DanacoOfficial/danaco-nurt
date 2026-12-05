@@ -264,9 +264,23 @@ fn run_result(
 /// Tool result with the rendered text and the report as structured content.
 fn tool_result(response: Response) -> Result<CallToolResult, ErrorData> {
     let failed = response.report.error.is_some();
-    let report = serde_json::to_value(&response.report).map_err(|error| {
+    let mut report = serde_json::to_value(&response.report).map_err(|error| {
         ErrorData::internal_error(format!("report cannot be serialized: {error}"), None)
     })?;
+    // A script of several pipelines keeps the records of each pipeline in
+    // `reports`; the report alone has no records. The structured content of
+    // such a response is the report with `reports`, in the format `json` as
+    // in every other format; a program of one pipeline keeps the report.
+    if !response.reports.is_empty() {
+        let reports = serde_json::to_value(&response.reports).map_err(|error| {
+            ErrorData::internal_error(format!("reports cannot be serialized: {error}"), None)
+        })?;
+        report = json!({
+            "nurt": response.nurt,
+            "report": report,
+            "reports": reports,
+        });
+    }
     let text = match response.rendered {
         Some(rendered) => rendered.text,
         None => report.to_string(),
@@ -491,14 +505,14 @@ mod tests {
         let result = as_json(
             run_result(Ok(Err(CallError::new(
                 AbiStatus::Io,
-                "journal is not writable",
+                "trash is not writable",
             ))))
             .unwrap(),
         );
         assert_eq!(result["isError"], true);
         assert_eq!(
             result["content"][0]["text"],
-            "call failed: NURT_E_IO: journal is not writable"
+            "call failed: NURT_E_IO: trash is not writable"
         );
         assert!(result["structuredContent"].is_null());
     }
@@ -561,6 +575,32 @@ mod tests {
             serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
         assert_eq!(text, result["structuredContent"]);
         assert_eq!(result["isError"], true);
+    }
+
+    #[test]
+    fn json_of_a_script_carries_the_report_of_every_pipeline() {
+        let mut response = Response::new(Report::new(ReportStatus::Ok, "read"));
+        response.reports = vec![
+            Report::new(ReportStatus::Ok, "read"),
+            Report::new(ReportStatus::Ok, "list"),
+        ];
+        let result = as_json(tool_result(response).unwrap());
+        let structured = &result["structuredContent"];
+        assert_eq!(structured["report"]["kind"], "read");
+        let reports = structured["reports"].as_array().unwrap();
+        assert_eq!(reports.len(), 2);
+        assert_eq!(reports[1]["kind"], "list");
+        let text: serde_json::Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(&text, structured, "the text is the same document");
+    }
+
+    #[test]
+    fn json_of_a_single_program_keeps_the_shape_of_the_report() {
+        let result =
+            as_json(tool_result(Response::new(Report::new(ReportStatus::Ok, "find"))).unwrap());
+        assert_eq!(result["structuredContent"]["kind"], "find");
+        assert!(result["structuredContent"].get("reports").is_none());
     }
 
     #[test]

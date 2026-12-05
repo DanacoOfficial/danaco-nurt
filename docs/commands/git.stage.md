@@ -55,7 +55,7 @@ unselected added line is dropped and an unselected removed line stays; for
 be staged partially; files without a final line feed and with CRLF line
 endings keep their bytes.
 
-The index is written under `index.lock` through the journal; new blobs are
+The index is written under `index.lock` through the trash; new blobs are
 added to the object database. Index entries written by the command carry no
 file status, as entries written by `git apply --cached`.
 

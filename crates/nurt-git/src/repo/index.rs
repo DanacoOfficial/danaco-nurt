@@ -463,7 +463,7 @@ pub fn index_to_tree(repo: &GitRepo, state: &gix::index::State) -> Result<gix::O
             error::quote_path(repo.root()),
             unmerged
                 .iter()
-                .map(|path| error::quote(&path.to_str_lossy()))
+                .map(|path| error::quote_path(&repo.root().join(path.to_str_lossy().as_ref())))
                 .collect::<Vec<_>>()
                 .join(", ")
         ));

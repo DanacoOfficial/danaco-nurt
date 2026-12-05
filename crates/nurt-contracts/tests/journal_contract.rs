@@ -399,7 +399,7 @@ fn inactive_volumes_map_to_irreversible_reasons() {
     );
     assert_eq!(
         InactiveReason::ServiceDown.irreversible(),
-        Irreversible::JournalInactive
+        Irreversible::TrashInactive
     );
 }
 

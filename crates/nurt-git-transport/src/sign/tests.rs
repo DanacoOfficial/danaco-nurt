@@ -314,7 +314,33 @@ fn resolves_signing_config_from_git_configuration_and_host() {
     assert_eq!(config.ssh_auth_sock, Some(PathBuf::from("/run/agent.sock")));
     assert_eq!(config.home, Some(PathBuf::from("/home/user")));
     assert_eq!(config.created, CREATED);
-    assert_eq!(config.ignored_settings, ["gpg.program", "gpg.ssh.program"]);
+    assert_eq!(config.ignored_settings, ["gpg.program"]);
+    assert_eq!(config.ssh_program.as_deref(), Some("ssh-keygen"));
+}
+
+#[test]
+fn resolves_the_programs_of_the_ssh_and_x509_formats() {
+    let ctx = context(TestHost::linux(), None);
+    let git = git_config(
+        "[gpg]\n\tformat = x509\n[gpg \"x509\"]\n\tprogram = /usr/bin/gpgsm2\n[gpg \"ssh\"]\n\tprogram = ssh-keygen\n\tdefaultKeyCommand = ssh-add -L\n",
+    );
+    let config = SigningConfig::resolve(&git, &ctx, None).expect("resolve");
+    assert_eq!(config.format, SignatureFormat::X509);
+    assert_eq!(config.x509_program.as_deref(), Some("/usr/bin/gpgsm2"));
+    assert_eq!(config.ssh_program.as_deref(), Some("ssh-keygen"));
+    assert_eq!(
+        config.ssh_default_key_command.as_deref(),
+        Some("ssh-add -L")
+    );
+    assert_eq!(
+        config.ignored_settings,
+        ["gpg.ssh.program", "gpg.ssh.defaultKeyCommand"]
+    );
+    let ssh = git_config(
+        "[gpg]\n\tformat = ssh\n[gpg \"x509\"]\n\tprogram = gpgsm\n[gpg \"ssh\"]\n\tprogram = ssh-keygen\n",
+    );
+    let config = SigningConfig::resolve(&ssh, &ctx, None).expect("resolve");
+    assert_eq!(config.ignored_settings, ["gpg.x509.program"]);
 }
 
 #[test]
@@ -348,6 +374,7 @@ fn reports_ignored_signing_programs_as_notable() {
     let git = git_config("[gpg]\n\tprogram = gpg2\n[gpg \"ssh\"]\n\tprogram = ssh-keygen\n");
     let config = SigningConfig::resolve(&git, &ctx, None).expect("resolve");
     assert_eq!(config.gpg_program.as_deref(), Some("gpg2"));
+    assert_eq!(config.ssh_program.as_deref(), Some("ssh-keygen"));
     let note = config.ignored_programs_note().expect("note");
     assert_eq!(
         note.code,
@@ -355,6 +382,9 @@ fn reports_ignored_signing_programs_as_notable() {
     );
     assert_eq!(note.count, Some(1));
     assert!(note.detail.expect("detail").contains("gpg.ssh.program"));
+    let plain_openpgp = git_config("[gpg]\n\tprogram = gpg2\n");
+    let config = SigningConfig::resolve(&plain_openpgp, &ctx, None).expect("resolve");
+    assert!(config.ignored_programs_note().is_none());
     let specific =
         git_config("[gpg]\n\tprogram = gpg2\n[gpg \"openpgp\"]\n\tprogram = /usr/bin/gpg\n");
     let config = SigningConfig::resolve(&specific, &ctx, None).expect("resolve");
@@ -398,7 +428,8 @@ fn resolves_default_signing_config() {
         config.openpgp_sources,
         [OpenPgpSource::Agent, OpenPgpSource::KeyFile]
     );
-    assert_eq!(config.gnupg_home, Some(PathBuf::from("/home/user/.gnupg")));
+    // The directory of GnuPG is the choice of the program unless `GNUPGHOME` names it.
+    assert_eq!(config.gnupg_home, None);
     assert_eq!(config.signing_key, None);
     assert_eq!(config.key_file, None);
     assert_eq!(config.ssh_auth_sock, None);
@@ -409,11 +440,7 @@ fn resolves_default_signing_config() {
         config.ssh_auth_sock,
         Some(PathBuf::from(r"\\.\pipe\openssh-ssh-agent"))
     );
-    assert!(
-        config
-            .gnupg_home
-            .is_some_and(|home| home.ends_with("gnupg"))
-    );
+    assert!(config.gnupg_home.is_none());
 }
 
 #[test]
@@ -443,7 +470,8 @@ fn resolves_verify_config_from_git_configuration() {
         Some(PathBuf::from("/etc/ssh/revoked"))
     );
     assert_eq!(config.public_key_files, [PathBuf::from("/keys/public.asc")]);
-    assert_eq!(config.gnupg_home, Some(PathBuf::from("/home/user/.gnupg")));
+    // The directory of GnuPG is the choice of the program unless `GNUPGHOME` names it.
+    assert_eq!(config.gnupg_home, None);
     assert_eq!(config.signed_at, None);
     assert_eq!(config.utc_offset, 0);
 }

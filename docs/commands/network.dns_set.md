@@ -30,7 +30,7 @@ network.dns_set <servers> [name: value]...
 | System | Mechanism |
 |---|---|
 | Linux with systemd-resolved | the calls `SetLinkDNS`, `SetLinkDomains` and `RevertLink` of `org.freedesktop.resolve1` on the system bus; `resolvectl dns`, `resolvectl domain` and `resolvectl revert` when the bus does not answer (note `native_fallback`); `interface` defaults to the interface of the default route |
-| Linux otherwise | the file `/etc/resolv.conf`, rewritten through the journal so that `undo` restores the file; the other lines of the file are kept; a link is refused with `E_UNSUPPORTED` |
+| Linux otherwise | the file `/etc/resolv.conf`, rewritten through the trash so that `undo` restores the file; the other lines of the file are kept; a link is refused with `E_UNSUPPORTED` |
 | macOS | `networksetup -setdnsservers` and `-setsearchdomains`; `interface` is the name of the network service |
 | Windows | `Set-DnsClientServerAddress` for the interface alias, `Set-DnsClientGlobalSetting` for the search domains |
 
@@ -58,7 +58,7 @@ When the servers and domains already hold, nothing is changed. `undo` sets the p
 | Effect | `external` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | `undo` sets the previous servers and domains; changes of /etc/resolv.conf are restored by the journal. |
+| Reversibility conditions | `undo` sets the previous servers and domains; changes of /etc/resolv.conf are restored from the trash. |
 | External use | `system_program`: `ip`, `route`, `netstat`, `resolvectl`, `networksetup`, `netsh`, `reg`, `ipconfig`; On Linux routes go through rtnetlink and DNS through systemd-resolved on the system bus, with ip and resolvectl as the fallback; elsewhere routes and DNS are read and changed through route, netstat and networksetup, and on Windows through netsh, with the search list of DNS in the registry (reg) and the resolver cache flushed by ipconfig. |
 
 ## Examples

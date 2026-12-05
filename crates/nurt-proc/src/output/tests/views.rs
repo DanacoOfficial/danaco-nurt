@@ -435,8 +435,8 @@ fn removes_terminal_sequences_and_shortens_long_lines() {
         Some(
             format!(
                 "{}\u{2026} [+{} characters]",
-                "a".repeat(400),
-                64 * 1024 - 400
+                "a".repeat(4000),
+                64 * 1024 - 4000
             )
             .as_str()
         )

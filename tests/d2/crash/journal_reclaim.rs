@@ -3,19 +3,19 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/d2/crash/journal_reclaim.rs
-// Responsibility:   Crash corpus of reclaim and `journal.purge`.
+// Responsibility:   Crash corpus of reclaim and `trash.purge`.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
 // Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Crash corpus of reclaim and `journal.purge`.
+//! Crash corpus of reclaim and `trash.purge`.
 //!
 //! Each case commits two operations while the initial state is built: a bulk
 //! operation (entry 1) and an overwrite of `data/c` (entry 2). The call
 //! releases journal data with the failpoint registry attached: a whole entry
 //! or the largest item of an entry with the steps of the space service
-//! through `EntryCatalog`, or entries through `journal.purge`. Reclaim never
+//! through `EntryCatalog`, or entries through `trash.purge`. Reclaim never
 //! changes the tree. After a crash at any point and a recovery in a new
 //! journal instance, no entry is left in the reclaim area or expiring, every
 //! entry has the blocks of the items it counts, no block is orphaned, and
@@ -62,9 +62,9 @@ pub enum ReclaimCase {
     Whole,
     /// Largest item of entry 1 released for space.
     Partial,
-    /// `journal.purge ids: [1]`.
+    /// `trash.purge ids: [1]`.
     PurgeOne,
-    /// `journal.purge all: true`.
+    /// `trash.purge all: true`.
     PurgeAll,
 }
 
@@ -152,6 +152,8 @@ impl ReclaimCase {
                 .purge(&PurgeRequest {
                     volume: None,
                     selector,
+                    scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                    session: None,
                 })
                 .map(|_| ())
         };

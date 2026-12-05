@@ -68,7 +68,7 @@ conversion, `ident` and `working-tree-encoding` are applied.
 |---|---|---|---|
 | `repo` | `path` | required | Repository or path inside it. |
 | `action` | `enum(create\|list\|compare\|restore\|delete)` | required | Operation on checkpoints. |
-| `label` | `text` | none | Label of a new checkpoint. |
+| `label` | `text` | none | Label of a new checkpoint; with `compare`, `restore` and `delete` the label of the checkpoint to use instead of `checkpoint_id`. A label that no checkpoint has fails with `E_NOT_FOUND`, a label of several checkpoints with `E_ARG` (`ambiguous_label`) naming them; `label` and `checkpoint_id` together fail with `E_INVALID_VALUE`. |
 | `checkpoint_id` | `text \| list<text>` | none | Checkpoint to compare or restore, or checkpoints to delete. |
 | `against` | `text` | the working tree | With compare: revision or checkpoint to compare with. |
 | `stat` | `bool` | `false` | With compare: only changed files with added and removed lines. |

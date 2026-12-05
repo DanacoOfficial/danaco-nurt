@@ -1,13 +1,13 @@
 ---
 title: Nurt dla agentów AI
-description: "Integracja narzędzia nurt z agentami AI przez Model Context Protocol, serwer JSON-RPC lub bibliotekę C, wraz z raportem zmian i dziennikiem."
+description: "Integracja narzędzia nurt z agentami AI przez Model Context Protocol, serwer JSON-RPC lub bibliotekę C, wraz z raportem zmian i koszem."
 section: product
 order: 7
 eyebrow: Produkt
 lead: "Jedno narzędzie nurt, trzy metody integracji i ustrukturyzowany raport z każdego wywołania, przetwarzany automatycznie przez platformę agentową."
 updated: 2026-12-04
 related: [product/effect-reports, product/journal-and-undo, architecture/protocols, product/integrations, ai/overview]
-keywords: [agenci, MCP, JSON-RPC, definicja narzędzia, polityka, dziennik]
+keywords: [agenci, MCP, JSON-RPC, definicja narzędzia, polityka, kosz]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -41,7 +41,7 @@ Dostępne formaty to `anthropic`, `openai`, `openai-strict`, `openai-responses`,
 
 Wywołanie zawiera dokładnie jedno z pól `program`, `ast`, `cursor` lub `accept` oraz opcje wywołania, takie jak `preview`, `base`, `limit`, `fields` i `session`. Raport z wypełnionym polem `error` aplikacja przekazuje modelowi jako błąd narzędzia, dzięki czemu model może odczytać pole `fix` i poprawić wywołanie.
 
-Poprawka dotycząca obiektu zmiany wymaga decyzji wywołującego: program `remvoe "/home/user/app/build"` zwraca błąd `E_AMBIGUOUS` z uszeregowanymi propozycjami, a wywołanie `{"accept": "c1"}` wykonuje wybraną propozycję dokładnie w podanej postaci. Program, w którym kilka potoków wprowadza zmiany, kończy się błędem `E_ONE_EFFECT`, a pierwsza propozycja umieszcza te potoki w bloku `steps { … }`, tworzącym jeden wpis dziennika wykonywany atomowo ([wywołania narzędzia](/pl/docs/integrators/tool-calls/), [język](/pl/docs/guide/language/)).
+Poprawka dotycząca obiektu zmiany wymaga decyzji wywołującego: program `remvoe "/home/user/app/build"` zwraca błąd `E_AMBIGUOUS` z uszeregowanymi propozycjami, a wywołanie `{"accept": "c1"}` wykonuje wybraną propozycję dokładnie w podanej postaci. Program, w którym kilka potoków wprowadza zmiany, kończy się błędem `E_ONE_EFFECT`, a pierwsza propozycja umieszcza te potoki w bloku `steps { … }`, tworzącym jeden wpis kosza wykonywany atomowo ([wywołania narzędzia](/pl/docs/integrators/tool-calls/), [język](/pl/docs/guide/language/)).
 
 Wynik przekraczający wartość `limit` zawiera pole `report.next_cursor`; odczyt kolejnej strony nigdy nie powoduje ponownego wykonania programu modyfikującego. Odpowiedź skrócona przez program zawiera pole `continuation` i kończy się wskazówką `more: next`; wywołanie `next` zwraca kolejną część bez ponownego wykonania programu. Zachowane części wyniku wygasają domyślnie po godzinie, a odwołanie do wygasłej części kończy się błędem `E_CONTINUATION_EXPIRED` ([obsługa dużych wyników](/pl/docs/guides/large-results/)).
 
@@ -91,9 +91,9 @@ Aplikacja wykonująca programy na innym komputerze stosuje politykę lokalnie za
 
 Żądania, odpowiedzi, raporty i drzewa składni zawierają pole `nurt: "MAJOR.MINOR"`; wersja podrzędna wprowadza wyłącznie pola opcjonalne, a program odczytujący pomija nieznane pola opcjonalne. Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają odrębne numery wersji, a zmiany między wersjami 0.x są opisane w rejestrze zmian. Drzewo składni `nurt-ast/1` ma od wersji 0.1.1 wersję 1.1, a dokumenty w wersji 1.0 są odczytywane bez zmian. Aplikacja sprawdza wersję główną protokołu `nurt-rpc/1` i odczytuje listę funkcji z odpowiedzi na `initialize`. Zaleca się przypięcie wersji głównej i weryfikację integracji zestawem testów `nurt-conformance` ([wersjonowanie](/pl/docs/integrators/versioning/)).
 
-## Raport zmian i dziennik
+## Raport zmian i kosz
 
-Od wersji 0.1.5 pierwszy wiersz każdego wyniku tekstowego zawiera werdykt `OK`, `ERROR` lub `DECISION`, a po nim nazwę polecenia, podsumowanie zmian, kody ostrzeżeń i następny krok; w formacie JSON werdykt jest zapisany w polu `verdict`. Wynikiem każdego wykonania jest raport `nurt-report/1`, zawierający stan (`ok`, `planned`, `partial`, `failed`), obiekty, zmiany, zmiany nieodwracalne oraz błąd ze stałym kodem i propozycją poprawki ([raporty zmian](/pl/product/effect-reports/)). Każda zmiana plików jest rejestrowana w dzienniku wraz z poprzednią zawartością, a numer `op` w raporcie wskazuje wpis, który wycofuje polecenie `undo`. Efekty poza systemem plików, takie jak `git.push`, są oznaczane w raporcie jako nieodwracalne ([dziennik i wycofywanie zmian](/pl/product/journal-and-undo/)).
+Od wersji 0.1.5 pierwszy wiersz każdego wyniku tekstowego zawiera werdykt `OK`, `ERROR` lub `DECISION`, a po nim nazwę polecenia, podsumowanie zmian, kody ostrzeżeń i następny krok; w formacie JSON werdykt jest zapisany w polu `verdict`. Wynikiem każdego wykonania jest raport `nurt-report/1`, zawierający stan (`ok`, `planned`, `partial`, `failed`), obiekty, zmiany, zmiany nieodwracalne oraz błąd ze stałym kodem i propozycją poprawki ([raporty zmian](/pl/product/effect-reports/)). Każda zmiana plików jest rejestrowana w koszu wraz z poprzednią zawartością, a numer `op` w raporcie wskazuje wpis, który wycofuje polecenie `undo`. Efekty poza systemem plików, takie jak `git.push`, są oznaczane w raporcie jako nieodwracalne ([kosz i wycofywanie zmian](/pl/product/journal-and-undo/)).
 
 ## Praca wielu agentów w jednym projekcie
 

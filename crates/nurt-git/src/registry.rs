@@ -23,6 +23,7 @@ use crate::clone::GitCloneCommand;
 use crate::commit::GitCommit;
 use crate::diff::GitDiff;
 use crate::fetch::GitFetchCommand;
+use crate::init::GitInitCommand;
 use crate::log::GitLog;
 use crate::resolve::GitResolveCommand;
 use crate::review::GitReview;
@@ -36,7 +37,7 @@ use crate::worktree::WorktreeCommand;
 ///
 /// The crate implements `git.status`, `git.diff`, `git.log`, `git.show`,
 /// `git.blame`, `git.branch`, `git.tag`, `git.stage`, `git.commit`,
-/// `git.review`, `git.resolve`, `git.checkpoint`, `git.worktree`, `git.fetch` and `git.clone`. The
+/// `git.review`, `git.resolve`, `git.checkpoint`, `git.worktree`, `git.fetch`, `git.clone` and `git.init`. The
 /// implementations are added in this order, one per command.
 ///
 /// # Errors
@@ -63,7 +64,7 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     Ok(())
 }
 
-fn stages() -> [Arc<dyn StageImpl>; 15] {
+fn stages() -> [Arc<dyn StageImpl>; 16] {
     [
         Arc::new(GitStatus),
         Arc::new(GitDiff),
@@ -80,6 +81,7 @@ fn stages() -> [Arc<dyn StageImpl>; 15] {
         Arc::new(WorktreeCommand),
         Arc::new(GitFetchCommand),
         Arc::new(GitCloneCommand),
+        Arc::new(GitInitCommand),
     ]
 }
 
@@ -142,7 +144,7 @@ mod tests {
             .collect();
         let unique: BTreeSet<&String> = names.iter().collect();
         assert_eq!(unique.len(), names.len(), "duplicate command in {names:?}");
-        assert_eq!(names.len(), 15);
+        assert_eq!(names.len(), 16);
     }
 
     #[test]

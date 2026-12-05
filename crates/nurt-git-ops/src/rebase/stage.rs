@@ -22,6 +22,7 @@ use nurt_contracts::stage::{
 };
 use nurt_git::apply::{ApplyContext, ApplyPlan, EntryAction};
 use nurt_git::repo::GitRepo;
+use nurt_git_transport::sign::{CommitSigning, SignMode};
 
 use super::command::{
     RebaseAction, RebaseOnto, RebasePlan, RebaseRequest, RebaseSummary, apply_rebase, plan_rebase,
@@ -164,6 +165,13 @@ fn request_of(
     {
         request.onto = Some(RebaseOnto::resolve(repo, label, &onto)?);
     }
+    request.signing = CommitSigning::for_call(
+        SignMode::of_args(args)?,
+        repo.config_snapshot().plumbing(),
+        ctx,
+        repo.workdir(),
+        &format!("{} <{}>", request.committer.name, request.committer.email),
+    )?;
     Ok(request)
 }
 

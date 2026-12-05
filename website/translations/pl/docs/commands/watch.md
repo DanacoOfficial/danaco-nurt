@@ -80,7 +80,7 @@ razem z katalogami poniżej, chyba że `recursive: false`.
 | Implementacja | `builtin` |
 | Oczekiwanie | zawsze blokuje wywołanie |
 
-Polecenie tylko odczytuje. Nie otwiera operacji dziennika, a jego sprawdzenie
+Polecenie tylko odczytuje. Nie otwiera operacji kosza, a jego sprawdzenie
 statyczne zgłasza obserwowane ścieżki i to, że polecenie czeka.
 
 ## Przykłady {#examples}

@@ -1081,7 +1081,7 @@ mod jobs_states {
         let applied = tx
             .observe_external(&[nurt_contracts::journal::ExternalChange {
                 path: nurt_contracts::fs::AbsPath::new(dir.path().join("result.txt")).unwrap(),
-                kind: nurt_contracts::journal::ExternalChangeKind::Created,
+                kind: nurt_contracts::journal::ExternalChangeKind::Modified,
                 declared: None,
             }])
             .unwrap();
@@ -1089,7 +1089,7 @@ mod jobs_states {
         assert_eq!(applied[0].after.size, Some(4));
         let handle = tx.commit().unwrap();
         assert_eq!(handle.op, None);
-        assert_eq!(handle.irreversible[0].reason, Irreversible::JournalInactive);
+        assert_eq!(handle.irreversible[0].reason, Irreversible::TrashInactive);
     }
 }
 

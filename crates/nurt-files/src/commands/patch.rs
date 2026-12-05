@@ -1328,7 +1328,7 @@ mod tests {
         let shifted = diff_text(&[
             "--- g.txt",
             "+++ g.txt",
-            "@@ -1,3 +1,3 @@",
+            "@@ -3,3 +3,3 @@",
             " a",
             "-b",
             "+B",

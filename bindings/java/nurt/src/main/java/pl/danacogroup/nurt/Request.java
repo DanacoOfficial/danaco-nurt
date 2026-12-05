@@ -366,7 +366,7 @@ public final class Request {
     }
 
     /**
-     * Session identifier recorded in the journal.
+     * Session identifier recorded in the log.
      *
      * @param session the identifier
      * @return this request

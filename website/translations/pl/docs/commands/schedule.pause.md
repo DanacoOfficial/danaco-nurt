@@ -18,7 +18,7 @@ schedule.pause <id>... [name: value]...
 
 ## Opis {#description}
 
-`schedule.pause` oznacza wybrane aktywne harmonogramy jako wstrzymane w jednej operacji dziennika i zwraca jeden rekord `effect` dla każdego wybranego harmonogramu. Wstrzymany harmonogram zachowuje swoją definicję i historię i nie wykonuje uruchomień; terminy uruchomienia, które upłynęły w czasie wstrzymania, nie są nadrabiane. Trwające uruchomienie nie jest zatrzymywane.
+`schedule.pause` oznacza wybrane aktywne harmonogramy jako wstrzymane w jednej operacji kosza i zwraca jeden rekord `effect` dla każdego wybranego harmonogramu. Wstrzymany harmonogram zachowuje swoją definicję i historię i nie wykonuje uruchomień; terminy uruchomienia, które upłynęły w czasie wstrzymania, nie są nadrabiane. Trwające uruchomienie nie jest zatrzymywane.
 
 Zmieniają się tylko harmonogramy w stanie `active`. Harmonogramy wstrzymane, zakończone i wygasłe są zgłaszane z `action: unchanged` i swoim stanem w `before`, a dla nich nie jest zapisywany żaden plik.
 

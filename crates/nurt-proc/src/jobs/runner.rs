@@ -53,7 +53,7 @@ pub(crate) const POLL_INTERVAL: Duration = Duration::from_millis(50);
 pub(crate) struct Launch {
     /// Command that started the run, for example `run` or `test.run`.
     pub(crate) command_name: String,
-    /// Bound program recorded in the journal entry.
+    /// Bound program recorded in the log entry.
     pub(crate) program: BoundDocument,
     /// The run.
     pub(crate) request: RunRequest,
@@ -609,7 +609,7 @@ impl JobRun {
             Ok(handle) => handle.op.map(|op| op.0),
             Err(error) => {
                 self.log(&format!(
-                    "changes of job `{}` were not journaled: {}",
+                    "changes of job `{}` were not recorded in the trash: {}",
                     self.id, error.message
                 ));
                 None

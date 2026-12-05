@@ -12,7 +12,7 @@
 //! Approval by the zones of risk through the engine.
 //!
 //! The commands `find` and `remove` are test stages on a virtual file system
-//! that holds three files under `/data`; `git.push` and `journal.purge` are
+//! that holds three files under `/data`; `git.push` and `trash.purge` are
 //! stages that change nothing, so that the class that the catalog gives them
 //! (an external and an irreversible effect) is what the rule judges. The
 //! configuration of the tests sets no project: the project is the `base` of
@@ -44,7 +44,7 @@ use support::{FILES, Find, Programs, Remove, find_stage, program, remove_stage};
 
 const REMOVE_ALL: &str = "find /data |> remove";
 const PUSH: &str = "git.push";
-const PURGE: &str = "journal.purge";
+const PURGE: &str = "trash.purge";
 
 /// A stage that changes nothing and reports its name.
 struct Quiet(&'static str);

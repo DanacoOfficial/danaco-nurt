@@ -1,6 +1,6 @@
 ---
 command: session.summary
-group: journal
+group: session
 summary: Podsumowuje zmiany sesji jako markdown dla człowieka: pliki według katalogów, dodane i usunięte wiersze, zmienione symbole oraz przyczyny, które podaje sesja.
 since: 0.1.5
 ---
@@ -20,7 +20,7 @@ session.summary [name: value]...
 
 `session.summary` składa, według stałych reguł, krótki tekst markdown o tym, co
 zmieniła sesja. Tekst jest gotowy do wklejenia do raportu. Powstaje z danych
-`session.changes` i z niczego innego: część, dla której dziennik nie ma danych,
+`session.changes` i z niczego innego: część, dla której kosz nie ma danych,
 jest pomijana, a żadna przyczyna nie jest nigdy zgadywana.
 
 Tekst ma te części:
@@ -29,7 +29,7 @@ Tekst ma te części:
 |---|---|
 | przegląd | liczba plików, ile z nich utworzono, zmieniono, usunięto i przeniesiono, dodane i usunięte wiersze oraz liczba operacji |
 | katalogi | jeden nagłówek dla każdego katalogu, w kolejności ścieżek, z plikami pod nim; nagłówek jest względny wobec `base`, gdy wywołanie go podaje (`.` to sam `base`), a w przeciwnym razie bezwzględny, a postać strukturalna zawsze nazywa katalog bezwzględny |
-| wiersz pliku | nazwa pliku, co się z nim stało, dodane i usunięte wiersze, liczba operacji oraz uwaga, gdy zawartość jest binarna, plik jest katalogiem albo plik zmieniono poza dziennikiem po sesji |
+| wiersz pliku | nazwa pliku, co się z nim stało, dodane i usunięte wiersze, liczba operacji oraz uwaga, gdy zawartość jest binarna, plik jest katalogiem albo plik zmieniono poza koszem po sesji |
 | symbole | dla pliku w języku, który ma wbudowaną gramatykę (zob. `code.languages`), symbole, które dodano, usunięto lub zmieniono między zawartością sprzed pierwszej operacji a zawartością teraz; symbol jest taki sam, gdy jego definicja jest tym samym tekstem |
 | zadanie | nazwa najnowszego znacznika (`session.mark`) ustawionego przed pierwszą operacją, która dotknęła pliku |
 | label, description | `label` i `description` operacji, które dotknęły pliku (`run`) |
@@ -38,7 +38,7 @@ Tekst ma te części:
 `why` zmiany jest tylko tym, co mówią te dane: nazwa zadania, etykieta lub opis
 podane przez program oraz komunikat rewizji. Plik, którego żadne z nich nie dotyczy,
 nie ma takiego wiersza. Komunikaty rewizji są wymieniane osobno, ponieważ rewizja
-nie nazywa w dzienniku plików, które zawiera.
+nie nazywa w koszu plików, które zawiera.
 
 `format: json` daje te same dane jako strukturę: jeden rekord `group` dla każdego
 katalogu, którego `key` jest katalogiem, `count` liczbą plików, a `items` plikami z
@@ -51,8 +51,8 @@ jest nieobecne. Rewizje są w `items` rekordu nagłówka, którego `key` to `com
 `session.changes`: `since` przyjmuje numer operacji lub nazwę znacznika, plik, który
 zmieniły wygasłe operacje, nie występuje, co tekst stwierdza, a wywołanie bez sesji i
 bez `agent` kończy się błędem `E_INVALID_VALUE`. Plik większy niż 4 MiB, zawartość
-binarna i zawartość, której dziennik nie zachował, nie mają liczników wierszy ani
-symboli. Wynik zależy wyłącznie od dziennika i plików, więc dwa wywołania bez zmiany
+binarna i zawartość, której kosz nie zachował, nie mają liczników wierszy ani
+symboli. Wynik zależy wyłącznie od kosza i plików, więc dwa wywołania bez zmiany
 między nimi dają ten sam tekst.
 
 ## Parametry {#parameters}
@@ -75,7 +75,7 @@ między nimi dają ten sam tekst.
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
@@ -106,7 +106,7 @@ session.summary path: "/home/user/app/src" format: json
 |---|---|---|
 | `E_INVALID_VALUE` | wywołanie nie ma sesji ani `agent`, wzorzec jest nieprawidłowy albo `since` lub `format` ma nieprawidłową wartość | ustaw opcję żądania `session` albo podaj `agent` |
 | `E_NOT_FOUND` | sesja nie ma znacznika o tej nazwie | wymień znaczniki za pomocą `session.mark` |
-| `E_IO` | pliku albo zawartości przechowywanej przez dziennik nie można odczytać | sprawdź plik i `journal.status` |
+| `E_IO` | pliku albo zawartości przechowywanej przez kosz nie można odczytać | sprawdź plik i `log.status` |
 
 ## Powiązane {#related}
 

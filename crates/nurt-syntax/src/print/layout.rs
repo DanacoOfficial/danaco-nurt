@@ -484,6 +484,15 @@ impl Printer {
                     self.check_sub(p, *span);
                     self.pipeline_flat(p, ctx.deeper(), out);
                 }
+                Expr::Call { names, span, .. } if !names.is_empty() => {
+                    self.unprintable(
+                        "call",
+                        "is a call with named arguments that variant B reads as a sub-pipeline; \
+                         use it inside an operation or print variant A",
+                        *span,
+                    );
+                    self.expr(&arg.value, PREC_ANY, ctx, out);
+                }
                 value => self.expr(value, PREC_ANY, ctx, out),
             }
         }

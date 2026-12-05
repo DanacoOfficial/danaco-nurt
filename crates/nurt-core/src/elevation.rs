@@ -326,7 +326,7 @@ pub struct ElevatedEnvelope {
 pub fn verify_owner(owner: &ElevatedOwner, backend_uid: Option<u32>) -> Result<(), String> {
     if !cfg!(unix) {
         return Err(
-            "the journal of the account cannot be written by an elevated process on this system"
+            "the trash of the account cannot be written by an elevated process on this system"
                 .to_owned(),
         );
     }

@@ -1,6 +1,6 @@
 ---
 command: session.summary
-group: journal
+group: session
 summary: Summarize the changes of a session as markdown for a person: files by directory, lines added and removed, changed symbols, and the reasons the session states.
 since: 0.1.5
 ---
@@ -28,7 +28,7 @@ session.summary [name: value]...
 `session.summary` composes, by fixed rules, a short markdown text
 about what a session changed. The text is ready to be pasted into a report. It
 is built from the data of `session.changes` and from nothing else: a part for
-which the journal has no data is left out, and no reason is ever guessed.
+which the trash has no data is left out, and no reason is ever guessed.
 
 The text has these parts:
 
@@ -36,7 +36,7 @@ The text has these parts:
 |---|---|
 | overview | the number of files, how many were created, modified, deleted and moved, the lines added and removed, and the number of operations |
 | directories | one heading for each directory, in path order, with the files below it; the heading is relative to `base` when the call gives it (`.` is `base` itself) and absolute otherwise, and the structured form always names the absolute directory |
-| file line | the file name, what happened to it, the lines added and removed, the number of operations, and a note when the content is binary, the file is a directory or the file was changed outside the journal after the session |
+| file line | the file name, what happened to it, the lines added and removed, the number of operations, and a note when the content is binary, the file is a directory or the file was changed outside the trash after the session |
 | symbols | for a file in a language that has a built-in grammar (see `code.languages`), the symbols that were added, removed or changed between the content before the first operation and the content now; a symbol is the same when its definition is the same text |
 | task | the name of the newest mark (`session.mark`) set before the first operation that touched the file |
 | label, description | the `label` and the `description` of the operations that touched the file (`run`) |
@@ -45,7 +45,7 @@ The text has these parts:
 The `why` of a change is only what these data say: the name of a task, the label
 or description a program gave, and the message of a commit. A file that none of
 them concerns has no such line. Commit messages are listed apart because a
-commit does not name the files it contains in the journal.
+commit does not name the files it contains in the trash.
 
 `format: json` gives the same data as structure: one `group` record for each
 directory whose `key` is the directory, whose `count` is the number of files and
@@ -59,8 +59,8 @@ The commits are in the `items` of the header record, whose `key` is `commits`.
 `session.changes`: `since` takes an operation number or the name of a mark, a
 file that expired operations changed is missing, which the text states, and a
 call without a session and without `agent` fails with `E_INVALID_VALUE`. A file
-of more than 4 MiB, binary content and content that the journal did not keep
-have no line counts and no symbols. The result depends only on the journal and
+of more than 4 MiB, binary content and content that the trash did not keep
+have no line counts and no symbols. The result depends only on the trash and
 the files, so two calls without a change in between give the same text.
 
 ## Parameters
@@ -83,7 +83,7 @@ the files, so two calls without a change in between give the same text.
 
 | Property | Value |
 |---|---|
-| Category | `journal` |
+| Category | `log` |
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
@@ -114,7 +114,7 @@ session.summary path: "/home/user/app/src" format: json
 |---|---|---|
 | `E_INVALID_VALUE` | the call has no session and no `agent`, a pattern is not valid, or `since` or `format` has an invalid value | set the request option `session` or give `agent` |
 | `E_NOT_FOUND` | the session has no mark of that name | list the marks with `session.mark` |
-| `E_IO` | a file or the content kept by the journal cannot be read | check the file and `journal.status` |
+| `E_IO` | a file or the content kept by the trash cannot be read | check the file and `log.status` |
 
 ## Related
 

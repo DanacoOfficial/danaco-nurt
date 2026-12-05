@@ -237,13 +237,24 @@ fn surface_expr() -> BoxedStrategy<Expr> {
                         span
                     }
                 ),
-                (identifier(), prop::collection::vec(inner.clone(), 0..3), span()).prop_map(
-                    |(function, args, span)| Expr::Call {
-                        function,
-                        args,
-                        span
-                    }
-                ),
+                (
+                    identifier(),
+                    prop::collection::vec(inner.clone(), 0..3),
+                    prop::collection::vec(identifier(), 0..3),
+                    span()
+                )
+                    .prop_map(|(function, args, mut names, span)| {
+                        // The names of the last arguments are distinct.
+                        names.sort();
+                        names.dedup();
+                        names.truncate(args.len());
+                        Expr::Call {
+                            function,
+                            args,
+                            names,
+                            span
+                        }
+                    }),
                 (un_op(), inner.clone(), span()).prop_map(|(op, x, span)| Expr::Un {
                     op,
                     x: Box::new(x),

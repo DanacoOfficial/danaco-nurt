@@ -347,7 +347,7 @@ fn rejects_a_condition_that_is_not_boolean() {
 fn rejects_an_unknown_field_in_a_sort_key() {
     let (outcome, _) = run(
         3,
-        vec![transform("sort", vec![arg("by", names(&["owner"]))])],
+        vec![transform("sort", vec![arg("by", names(&["nope"]))])],
     );
     assert_eq!(error_of(&outcome).code(), ErrorCode::UnknownField);
 }

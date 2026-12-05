@@ -32,7 +32,7 @@ pub(crate) fn unsupported_format(format: SignatureFormat) -> Error {
     sign_error(
         UNSUPPORTED_FORMAT,
         format!(
-            "signature format `{format}` is not supported; set `gpg.format` to `openpgp` or `ssh`"
+            "signature format `{format}` is not supported; set `gpg.format` to `openpgp` or `ssh`, or use a signer that runs `gpg.x509.program`"
         ),
     )
     .with_detail("format", Value::String(format.as_str().to_owned()))

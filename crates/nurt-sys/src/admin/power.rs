@@ -38,7 +38,7 @@ pub(crate) const NOW: &str = "power:now";
 const SCHEDULED_FILE: &str = "/run/systemd/shutdown/scheduled";
 const NANOS_PER_SECOND: i128 = 1_000_000_000;
 
-/// State of the power schedule as recorded in the journal.
+/// State of the power schedule as recorded in the log.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub(crate) struct PowerState {
     /// `restart` or `shutdown`.

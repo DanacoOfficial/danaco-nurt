@@ -325,6 +325,7 @@ pub fn tracking_ref(refspecs: &[String], source: &str) -> Option<String> {
 ///     branch: Some("main".into()),
 ///     mode: Some(PullMode::Rebase),
 ///     accept_host_key: None,
+///     sign: nurt_git_transport::sign::SignMode::Auto,
 /// };
 /// assert_eq!(reflog_action(&params, "origin"), "pull --rebase origin main");
 /// ```
@@ -387,6 +388,7 @@ pub(crate) mod tests {
             branch: branch.map(str::to_owned),
             mode,
             accept_host_key: None,
+            sign: nurt_git_transport::sign::SignMode::Auto,
         }
     }
 

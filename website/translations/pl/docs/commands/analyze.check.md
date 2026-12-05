@@ -45,6 +45,21 @@ programy, których szukano. Taki projekt nigdy nie dostaje wyniku
 Złożoność i duplikacja są obliczane na podstawie danych usługi kodu. Bez tej
 usługi obie kontrole mają stan `missing`.
 
+Katalog projektu to parametr wywołania `base`. Bez `base` jest to najbliższy
+przodek pierwszej ścieżki, który zawiera `pyproject.toml`, `Cargo.toml`,
+`package.json` albo `.git`; bieżący katalog procesu służy tylko wtedy, gdy nie
+podano żadnej ścieżki. Nieistniejąca ścieżka kończy się błędem `E_NOT_FOUND`;
+ścieżka spoza jakiegokolwiek projektu albo bezwzględna ścieżka spoza katalogu
+projektu kończy się błędem `E_INVALID_VALUE`, który wymienia ścieżkę i katalog.
+
+Każdy wpis `checks` w nagłówku mówi w polu `message`, co zrobiła kontrola:
+`checked 3 files` (z dopiskiem `, skipped 1`, gdy nie dało się zbadać części
+plików zakresu; pola `files` i `skipped` zawierają liczby) albo `tool
+unavailable: <powód>`, gdy narzędzie nie jest zainstalowane lub skonfigurowane.
+Wbudowana kontrola, która nie zbadała żadnego pliku, ma stan `skipped` i
+komunikat `no files in scope`, więc werdykt to `incomplete`, a nie `passed`.
+Polecenie tylko czyta projekt i nigdy nie zgłasza `nothing_matched`.
+
 Werdykt ma trzy stany w polu `status` nagłówka `analysis`:
 
 | `status` | `passed` | Znaczenie |

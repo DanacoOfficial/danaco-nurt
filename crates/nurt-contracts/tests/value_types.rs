@@ -350,9 +350,9 @@ fn entry() -> Entry {
     Entry {
         path: Path::from("/home/user/notes.txt"),
         name: "notes.txt".to_owned(),
-        kind: EntryType::File,
-        size: Size::from_bytes(1200),
-        modified: Instant::from_str("2026-11-21T09:12:00Z").unwrap(),
+        kind: Some(EntryType::File),
+        size: Some(Size::from_bytes(1200)),
+        modified: Some(Instant::from_str("2026-11-21T09:12:00Z").unwrap()),
         line_ending: Some(LineEnding::Crlf),
         acl: Some(vec!["user::rw-".to_owned()]),
         ..Entry::default()
