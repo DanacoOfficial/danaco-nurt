@@ -75,7 +75,7 @@ undo 43
 | `E_TRASH_EXPIRED` | operacja cofnięcia wygasła; nic się nie zmieniło | brak; zmian nie można już zastosować z kosza |
 | `E_LOG_CONFLICT` | pliki zmieniły się po cofnięciu; nic się nie zmieniło | sprawdź różnice w `conflicts` |
 | `E_LOG_PARTIAL` | elementy operacji cofnięcia zostały zwolnione w celu odzyskania miejsca; nic się nie zmieniło | `undo N on_conflict: partial` z operacją cofnięcia |
-| `E_TRASH_CORRUPT` | operacja cofnięcia nie przeszła kontroli integralności | `nurt journal salvage` |
+| `E_TRASH_CORRUPT` | operacja cofnięcia nie przeszła kontroli integralności | `nurt trash salvage` |
 | `E_UNSUPPORTED` | kosz nie może przywrócić elementu (zmiana nazwy między woluminami lub nad istniejącym wpisem); nic się nie zmieniło | zastosuj zmianę ponownie oryginalnym poleceniem |
 | `E_STALE` | element zmienił się w trakcie ponowienia; ponowienie zostało wycofane | powtórz ponowienie |
 

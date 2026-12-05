@@ -238,7 +238,7 @@ export const sectionPagesPl: SectionPagesContent = {
           ['Analiza języka', 'analiza leksykalna i składniowa trzech wariantów zapisu, formatowanie kanoniczne, korekta zapisu, pomoc i migracja skryptów powłoki', '`nurt-syntax` `nurt-correct` `nurt-help` `nurt-migrate`'],
           ['Definicje, walidacja i planowanie', 'rejestr definicji poleceń, walidacja programu i planowanie wykonania', '`nurt-catalog` `nurt-bind` `nurt-plan`'],
           ['Wykonanie', 'strumieniowe wykonywanie potoków poleceń', '`nurt-exec`'],
-          ['Dziennik i system plików', 'dziennik zmian, zarządzanie miejscem dziennika i obsługa systemu plików dla każdej platformy', '`nurt-trash` `nurt-space` `nurt-fs`'],
+          ['Kosz i system plików', 'kosz zmian, zarządzanie jego miejscem i obsługa systemu plików dla każdej platformy', '`nurt-trash` `nurt-space` `nurt-fs`'],
           ['Raport', 'model raportu zmian i jego formaty wyjściowe', '`nurt-report`'],
           ['Silnik i usługa', 'komponent Engine i usługa działająca w tle', '`nurt-core` `nurt-service`'],
           ['Program wiersza poleceń', 'plik wykonywalny `nurt` i jego interfejs w języku Rust', '`nurt-cli` `nurt`'],

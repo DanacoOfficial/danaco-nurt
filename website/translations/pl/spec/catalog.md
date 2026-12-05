@@ -66,7 +66,7 @@ summary = "Document to change."
 |---|---|---|---|
 | `name` | tekst | tak | pełna nazwa polecenia: identyfikator albo dwa identyfikatory połączone kropką (`git.status`); unikalna w całym katalogu |
 | `group` | identyfikator | nie | zwykle pomijany; gdy obecny, równy grupie pliku |
-| `category` | wyliczenie | tak | `source`, `transform`, `check`, `change`, `run`, `system`, `journal`, `help` |
+| `category` | wyliczenie | tak | `source`, `transform`, `check`, `change`, `run`, `system`, `log`, `help` |
 | `reversibility` | wyliczenie | tak | `read`, `reversible`, `reversible_if_preserved`, `irreversible` |
 | `effect` | wyliczenie | tak | skutek domyślny: `read`, `local`, `external`, `process` |
 | `implementation` | wyliczenie | tak | `builtin`, `user_program`, `language_server`, `package_manager`, `system_program` |

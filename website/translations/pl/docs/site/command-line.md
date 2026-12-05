@@ -35,7 +35,7 @@ nurt mcp [--stdio | --http <address>]
 nurt lsp
 nurt migrate <file.sh | file.ps1>
 nurt service install|uninstall|status|run
-nurt journal salvage <volume>
+nurt trash salvage <volume>
 nurt ext install|update|remove|list|trust
 nurt sh|bash|cmd|pwsh|node|npm|npx [arguments]
 nurt doctor
@@ -85,7 +85,7 @@ License: Apache-2.0
 | `lsp` | serwer języka dla plików `.nurt` |
 | `migrate` | tłumaczy skrypt powłoki na plik `.nurt` |
 | `service` | zarządza usługą kosza działającą w tle |
-| `journal salvage` | naprawia wpisy oznaczone jako `corrupt` |
+| `trash salvage` | naprawia wpisy oznaczone jako `corrupt` |
 | `ext` | zarządza rozszerzeniami |
 | `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm`, `npx` | uruchamiają interpreter zgodności o tej nazwie z argumentami, które po niej następują; kod wyjścia jest kodem wyjścia interpretera |
 | `doctor` | raportuje właściwości systemu plików, uprawnienia, usługę, wersje i serwery języka |

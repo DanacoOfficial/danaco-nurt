@@ -2156,7 +2156,7 @@ pub struct RecoveryReport {
     /// Wall time spent, milliseconds.
     pub elapsed_ms: u64,
     /// Entries left unchanged because their item list cannot be read; they
-    /// are repaired by `journal salvage`.
+    /// are repaired by `trash salvage`.
     #[serde(default)]
     pub needs_salvage: Vec<OpId>,
     /// Entries left unchanged because another live process holds their lock.

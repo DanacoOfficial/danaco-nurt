@@ -74,7 +74,7 @@ Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `journal` oraz interpretery zg
 | `lsp` | `nurt-langserver` | `lsp` |
 | `migrate` | `nurt-migrate` | `migrate` |
 | `service` | `nurt-service` | `service` |
-| `journal` | `nurt-trash` | `journal salvage` |
+| `trash` | `nurt-trash` | `trash salvage` |
 | `sh` | `nurt-shcompat` | `sh`, `bash` |
 | `cmd` | `nurt-cmd` | `cmd` |
 | `pwsh` | `nurt-ps` | `pwsh` |
@@ -555,7 +555,7 @@ Utrzymuje kosz.
 Składnia:
 
 ```
-nurt journal salvage <volume>
+nurt trash salvage <volume>
 ```
 
 `salvage` naprawia wpisy oznaczone jako uszkodzone na woluminie. Bez komponentu w kompilacji polecenie kończy działanie z kodem wyjścia 3.
@@ -563,7 +563,7 @@ nurt journal salvage <volume>
 Przykład:
 
 ```
-nurt journal salvage /
+nurt trash salvage /
 ```
 
 ## `ext` {#ext}

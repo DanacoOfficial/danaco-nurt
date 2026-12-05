@@ -238,7 +238,7 @@ export const sectionPagesEn: SectionPagesContent = {
           ['Language analysis', 'lexical and syntax analysis of three notation variants, canonical formatting, notation correction, help and migration of shell scripts', '`nurt-syntax` `nurt-correct` `nurt-help` `nurt-migrate`'],
           ['Definitions, validation and planning', 'the registry of command definitions, program validation and execution planning', '`nurt-catalog` `nurt-bind` `nurt-plan`'],
           ['Execution', 'streaming execution of command pipelines', '`nurt-exec`'],
-          ['Journal and file system', 'the change journal, journal space management and file system support for each platform', '`nurt-trash` `nurt-space` `nurt-fs`'],
+          ['Trash and file system', 'the trash of changes, the management of its space and file system support for each platform', '`nurt-trash` `nurt-space` `nurt-fs`'],
           ['Report', 'the change report model and its output formats', '`nurt-report`'],
           ['Engine and service', 'the Engine component and the background service', '`nurt-core` `nurt-service`'],
           ['Command line program', 'the `nurt` executable and its Rust interface', '`nurt-cli` `nurt`'],

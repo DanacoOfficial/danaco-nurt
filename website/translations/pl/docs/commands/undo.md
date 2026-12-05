@@ -186,7 +186,7 @@ undo session: true preview: true
 | `E_TRASH_EXPIRED` | operacja wyboru wygasła; nic się nie zmieniło; `expired` je wylicza | wybierz późniejsze operacje |
 | `E_LOG_CONFLICT` | elementy zmieniły się po operacji; nic się nie zmieniło; `conflicts` wylicza każdą różnicę. Przy `on_conflict: force` `overlaps` wymienia pliki, w których późniejsze zmiany dotykają zmian operacji (wiersze bieżącego pliku w `lines`) albo których nie da się scalić (`reason`: `overlap`, `not_text`, `content_not_kept`, `several_operations`) | użyj jednego z programów w `fix` albo `on_conflict: force`, `restore` lub `include_later` |
 | `E_LOG_PARTIAL` | elementy operacji zostały zwolnione dla miejsca; nic się nie zmieniło | `on_conflict: partial` |
-| `E_TRASH_CORRUPT` | operacja nie przeszła kontroli integralności; jej dane są zachowane do ratowania | `nurt journal salvage` |
+| `E_TRASH_CORRUPT` | operacja nie przeszła kontroli integralności; jej dane są zachowane do ratowania | `nurt trash salvage` |
 | `E_UNSUPPORTED` | kosz nie może przywrócić elementu (zmiana nazwy między woluminami lub nad istniejącym wpisem); nic się nie zmieniło | przywróć element z danych wymienionych przez `history N details: true` albo cofnij pozostałe elementy za pomocą `paths` |
 | `E_STALE` | element zmienił się podczas cofania; cofnięcie zostało wycofane | powtórz cofnięcie |
 | `E_ROLLBACK_FAILED` | cofnięcie, które zawiodło, nie mogło przywrócić każdego elementu; `failed` je wylicza | przywróć wymienione ścieżki |

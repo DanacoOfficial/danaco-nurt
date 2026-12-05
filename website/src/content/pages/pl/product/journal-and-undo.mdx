@@ -88,7 +88,7 @@ Operacja obejmująca wiele obiektów tworzy jeden wpis i jest wycofywana w cało
 
 Przy braku wolnego miejsca kosz zwalnia część wpisu. Wpis przechodzi wówczas w stan `partial`, a polecenie `undo ... on_conflict: partial` przywraca zachowane elementy.
 
-W dowolnym momencie awarii poprzednia zawartość każdego obiektu istnieje w co najmniej jednym miejscu. Odtwarzanie jest wykonywane przed pierwszą transakcją procesu oraz po ponownym uruchomieniu komputera: wpis przygotowany, lecz niezatwierdzony, jest wycofywany, a przerwane wycofanie jest kończone. Wpis, który nie przejdzie kontroli integralności, otrzymuje stan `corrupt` i jest naprawiany poleceniem `nurt journal salvage`. Moduł testowy `nurt-crashfs` symuluje utratę zasilania i błędy zapisu, a po odtworzeniu sprawdza, czy każda operacja została zakończona lub w pełni wycofana.
+W dowolnym momencie awarii poprzednia zawartość każdego obiektu istnieje w co najmniej jednym miejscu. Odtwarzanie jest wykonywane przed pierwszą transakcją procesu oraz po ponownym uruchomieniu komputera: wpis przygotowany, lecz niezatwierdzony, jest wycofywany, a przerwane wycofanie jest kończone. Wpis, który nie przejdzie kontroli integralności, otrzymuje stan `corrupt` i jest naprawiany poleceniem `nurt trash salvage`. Moduł testowy `nurt-crashfs` symuluje utratę zasilania i błędy zapisu, a po odtworzeniu sprawdza, czy każda operacja została zakończona lub w pełni wycofana.
 
 ## Konta, sesje i okres przechowywania
 

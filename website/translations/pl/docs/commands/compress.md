@@ -64,7 +64,7 @@ Wpisy szczególne: `nothing_matched` dla pustego wejścia.
 
 ## Przykłady {#examples}
 
-Skompresowanie pliku kosza za pomocą gzip z jego zachowaniem.
+Skompresowanie pliku dziennika za pomocą gzip z jego zachowaniem.
 
 ```nurt example
 compress "/srv/app/app.log"

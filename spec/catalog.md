@@ -66,7 +66,7 @@ summary = "Document to change."
 |---|---|---|---|
 | `name` | text | yes | full command name: an identifier or two identifiers joined by a dot (`git.status`); unique in the whole catalog |
 | `group` | identifier | no | normally omitted; when present, equal to the file group |
-| `category` | enum | yes | `source`, `transform`, `check`, `change`, `run`, `system`, `trash`, `help` |
+| `category` | enum | yes | `source`, `transform`, `check`, `change`, `run`, `system`, `log`, `help` |
 | `reversibility` | enum | yes | `read`, `reversible`, `reversible_if_preserved`, `irreversible` |
 | `effect` | enum | yes | default effect: `read`, `local`, `external`, `process` |
 | `implementation` | enum | yes | `builtin`, `user_program`, `language_server`, `package_manager`, `system_program` |

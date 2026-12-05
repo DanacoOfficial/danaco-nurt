@@ -100,7 +100,7 @@ Dodaj do indeksu drugi fragment oraz wiersze od 3 do 5 pierwszego fragmentu.
 git.stage "/home/user/repo" action: add hunks: ["src/main.rs#2", "src/main.rs#1@3-5"]
 ```
 
-Dodaj do indeksu katalog bez plików kosza.
+Dodaj do indeksu katalog bez plików dziennika.
 
 ```nurt example
 git.stage "/home/user/repo" action: add paths: ["/home/user/repo/src"] exclude: ["*.log"]

@@ -118,7 +118,7 @@ Skopiowanie drzewa katalogów do nowego katalogu:
 copy "/srv/app/src" into: "/backup/2026-11-22"
 ```
 
-Skopiowanie znalezionych plików kosza z zachowaniem kopii, które już istnieją:
+Skopiowanie znalezionych plików dziennika z zachowaniem kopii, które już istnieją:
 
 ```nurt example
 find "/srv/app/logs" glob: "*.log" |> copy into: "/archive/logs" on_conflict: skip

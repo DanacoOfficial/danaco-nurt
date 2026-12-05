@@ -24,7 +24,7 @@ Katalog poleceń jest jedynym źródłem sygnatur poleceń. Korzystają z niego 
   <Fact id="optionalGroups" />
 </Stats>
 
-Definicja każdego polecenia określa jego nazwę, kategorię (`source`, `transform`, `check`, `change`, `run`, `system`, `journal` lub `help`), odwracalność (`read`, `reversible`, `reversible_if_preserved` lub `irreversible`), rodzaje rekordów wejściowych i wyjściowych oraz parametry wraz z typem, pozycją, wartością domyślną i opisem. Polecenie może być dostępne wyłącznie w jednym systemie operacyjnym; w pozostałych systemach weryfikacja zwraca kod `E_OS_ONLY`.
+Definicja każdego polecenia określa jego nazwę, kategorię (`source`, `transform`, `check`, `change`, `run`, `system`, `log` lub `help`), odwracalność (`read`, `reversible`, `reversible_if_preserved` lub `irreversible`), rodzaje rekordów wejściowych i wyjściowych oraz parametry wraz z typem, pozycją, wartością domyślną i opisem. Polecenie może być dostępne wyłącznie w jednym systemie operacyjnym; w pozostałych systemach weryfikacja zwraca kod `E_OS_ONLY`.
 
 ```toml
 [[command]]
