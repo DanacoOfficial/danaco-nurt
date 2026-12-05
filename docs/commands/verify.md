@@ -40,6 +40,14 @@ back from the journal and the program ends with `E_ROLLED_BACK`, which carries
 the error of the check; when the rollback cannot restore every file, the error
 is `E_ROLLBACK_FAILED` with the files concerned.
 
+A program that the check runs and that does not succeed fails the check by
+itself: an exit code other than 0, an end by a signal, the time limit, a stall
+or a job that did not finish. `... |> verify (run ["pytest"])` is the same as
+`... |> verify (run ["pytest"] |> assert exit_code: 0)`, and the error is the
+`E_ASSERT` of the first such program, with its command, its exit code and the
+end of its output. A check that has an `assert` of its own is judged by that
+`assert`: `run [...] |> assert exit_code: 1` expects the program to fail.
+
 The error of the check is passed on in `cause` whole, not shortened. A check
 that runs a program and asserts its exit code (`run … |> assert exit_code: 0`)
 thus gives the cause of the failure without a second call: the `cause` is the
