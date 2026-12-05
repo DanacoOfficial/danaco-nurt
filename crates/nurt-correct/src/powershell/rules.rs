@@ -3971,6 +3971,7 @@ fn set_value(value: &SetValue, span: Span) -> Expr {
         SetValue::Call(function) => Expr::Call {
             function: function.clone(),
             args: Vec::new(),
+            names: Vec::new(),
             span: Some(span),
         },
     }

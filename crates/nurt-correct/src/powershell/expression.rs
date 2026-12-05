@@ -529,6 +529,7 @@ fn call(function: &str, args: Vec<Expr>) -> Expr {
     Expr::Call {
         function: function.to_owned(),
         args,
+        names: Vec::new(),
         span: None,
     }
 }

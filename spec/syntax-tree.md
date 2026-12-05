@@ -119,7 +119,7 @@ Root members: `nurt` (required), `program` (required), `meta`.
 | `ref` | `name`, `fields?` | `@recent`, `@recent.path` |
 | `spread` | `x` | `...@recent.path` (list elements only) |
 | `field` | `name`, `of?` | `file.size` |
-| `call` | `fn`, `args` | `ago(1h)` |
+| `call` | `fn`, `args`, `names?` | `ago(1h)`, `scale(@n, factor: 2)` |
 | `un` | `op` (`not`, `neg`), `x` | `not hidden`, `-1` |
 | `bin` | `op`, `l`, `r` | `size > 1mb` |
 | `range` | `lo?`, `hi?` | `10..12`, `40..`, `..9` |
@@ -240,6 +240,17 @@ Rules of the version 1.1 constructs:
    `call(name, …)` is a `call` expression of the built-in function `call`
    whose first argument is the text with the name of a function of the
    program.
+5b. The optional member `names` of `call` holds the names of the last
+   `names.len()` entries of `args`, which are the named arguments of the call
+   `f(x, n: 2)`: `{"t": "call", "fn": "f", "args": [x, 2], "names": ["n"]}`. The
+   entries of `args` before them are positional, so a positional argument never
+   follows a named one. A name is an identifier (not a reserved word) and
+   occurs once; there are never more names than arguments. A call without named
+   arguments has no `names` member, so the tree, its canonical text and its
+   `ast_hash` are those of a tree written before the member existed, and a
+   document without the member stays valid. The member does not change the
+   version of the format; a reader that does not know it refuses a document
+   that holds it (`E_AST_SCHEMA`).
 
 Rules of the surface tree:
 
