@@ -6,7 +6,7 @@
 // Responsibility:   Chains, `try`, cleanups, `return`, `exit`, `import`, `with` and numeric loops run end to end over a real directory.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Chains, `try`, cleanups, `return`, `exit`, `import`, `with` and numeric

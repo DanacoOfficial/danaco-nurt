@@ -6,7 +6,7 @@
 // Responsibility:   Run-time limit changes and retention status.
 // Dependencies:     nurt_contracts, nurt_testkit, serde, serde_json, sha2, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run-time limit changes and retention status.

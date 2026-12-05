@@ -6,7 +6,7 @@
 // Responsibility:   Journal store on the in-memory file system, driven through the journal interface and the entry catalog.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal store on the in-memory file system, driven through the journal

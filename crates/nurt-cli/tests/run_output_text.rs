@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of the output of a program in the text of its result.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of the text of the result of `run`: the output of the

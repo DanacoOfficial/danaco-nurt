@@ -10,7 +10,7 @@ title: Kosz, cofanie i bezpieczeństwo
 <!-- Responsibility:   Documents Journal, undo and safety. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Kosz, cofanie i bezpieczeństwo {#journal-undo-and-safety}
 

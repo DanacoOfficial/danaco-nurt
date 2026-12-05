@@ -6,7 +6,7 @@
 // Responsibility:   Lookup of the program file in the search path of the child environment.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lookup of the program file in the search path of the child environment.

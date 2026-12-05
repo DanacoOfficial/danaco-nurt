@@ -6,7 +6,7 @@
 // Responsibility:   Remote, refspecs and integration strategy of a pull, resolved from the parameters and the repository configuration as `git pull` 2.53 does.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Remote, refspecs and integration strategy of a pull, resolved from the

@@ -6,7 +6,7 @@
 # Responsibility:   Script journal_cases.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Journal cases: undo of every row of the coverage table, and the semantics of undo and redo.

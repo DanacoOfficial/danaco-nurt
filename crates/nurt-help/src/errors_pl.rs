@@ -6,7 +6,7 @@
 // Responsibility:   Polish meanings and fixes of the error codes.
 // Dependencies:     nurt_contracts, errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Polish meanings and fixes of the error codes, in the order of the codes,

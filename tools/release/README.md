@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Release scripts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Release scripts
@@ -26,7 +26,7 @@ The order of a release, the branches and the rule that `main` equals the current
 ## full-check.sh
 
 ```sh
-tools/release/full-check.sh --out /tmp/full-check-0.1.7
+tools/release/full-check.sh --out /tmp/full-check-0.1.8
 tools/release/full-check.sh --only fmt,commits --base origin/main
 tools/release/full-check.sh --list
 ```
@@ -86,9 +86,9 @@ Exit code: 0 without a `FAIL`, 1 with at least one `FAIL`, 2 for a usage error. 
 ## build-release.sh
 
 ```sh
-tools/release/build-release.sh 0.1.7 /tmp/release-0.1.7
-tools/release/build-release.sh 0.1.7 /tmp/release-0.1.7 --sign /path/to/gnupg-home KEYID
-tools/release/build-release.sh 0.1.7 /tmp/release-0.1.7 --codesign /path/to/codesign.p12 /path/to/password-file
+tools/release/build-release.sh 0.1.8 /tmp/release-0.1.8
+tools/release/build-release.sh 0.1.8 /tmp/release-0.1.8 --sign /path/to/gnupg-home KEYID
+tools/release/build-release.sh 0.1.8 /tmp/release-0.1.8 --codesign /path/to/codesign.p12 /path/to/password-file
 ```
 
 Steps: build of `nurt-cli` and `nurt-ffi` for the targets of the table below; `nurt-docgen man`, `completions` and `site`; `packaging/release/pack.py` for each target; for each Windows target the setup wizard (below); `checksums.txt`; with `--sign` a detached armored signature `checksums.txt.asc` and `gpg --verify`; then, for the target of the host only, `nurt version` and `nurt doctor` from the unpacked archive of the program and `examples/c/hello.c` built (flags from `pkg-config`) and run against the unpacked archive of the library. On an x86_64 Linux host with a glibc target the static musl library `libnurt.a` of `x86_64-unknown-linux-musl` is checked as well (`pkg-config --static`, `-static`, C compiler `$CC_x86_64_unknown_linux_musl` or `packaging/release/zig-cc-musl.sh`).
@@ -174,7 +174,7 @@ To trust the signature on Windows, install the authority as administrator: `copy
 ## clean-linux-check.sh
 
 ```sh
-tools/release/clean-linux-check.sh /tmp/release-0.1.7/nurt-0.1.7-x86_64-unknown-linux-gnu.tar.gz
+tools/release/clean-linux-check.sh /tmp/release-0.1.8/nurt-0.1.8-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 The archive is mounted read-only into a container of `debian:stable-slim` (glibc archive) or `alpine:latest` (musl archive; checked as well when it lies next to the glibc archive). The container has no network. It unpacks the archive, runs `nurt version` and `nurt doctor`, overwrites a file, runs `undo` and compares the file with its original content. `NURT_CONTAINER_ENGINE` selects `docker` or `podman`; without it the first engine that answers `info` is used (rootless `podman` without subordinate user identifiers cannot unpack the images). The images must be present or pullable by the engine.

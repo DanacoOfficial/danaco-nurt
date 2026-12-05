@@ -6,7 +6,7 @@
 // Responsibility:   The built-in checks of `analyze.check` and the selection of files by the repository, with doubles for the services.
 // Dependencies:     analyze_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The built-in checks of `analyze.check` (complexity and duplication) and the
