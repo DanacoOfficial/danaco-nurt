@@ -23,6 +23,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::Record;
 use nurt_git::apply::{ApplyContext, ApplyPlan, EntryAction};
 use nurt_git::repo::GitRepo;
+use nurt_git_transport::sign::{CommitSigning, SignMode};
 
 use super::command::{
     FastForward, MergeAction, MergePlan, MergeRequest, MergeResult, apply_merge, plan_merge,
@@ -168,7 +169,19 @@ fn request_of(
     }
     request.message = args::text(args, "message")?;
     request.no_commit = args::flag(args, "no_commit")?;
+    request.signing = CommitSigning::for_call(
+        SignMode::of_args(args)?,
+        repo.config_snapshot().plumbing(),
+        ctx,
+        repo.workdir(),
+        &identity_text(&request.committer),
+    )?;
     Ok(request)
+}
+
+/// The committer as `Name <email>`.
+fn identity_text(committer: &gix::actor::Signature) -> String {
+    format!("{} <{}>", committer.name, committer.email)
 }
 
 fn invalid(name: &str, value: &str, expected: &str) -> Error {

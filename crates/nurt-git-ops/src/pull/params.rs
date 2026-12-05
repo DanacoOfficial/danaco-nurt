@@ -18,6 +18,7 @@ use std::str::FromStr;
 use nurt_contracts::error::{Error, ErrorCode, Result, Stage};
 use nurt_contracts::stage::BoundArgs;
 use nurt_contracts::value::Value;
+use nurt_git_transport::sign::SignMode;
 
 /// How the fetched branch is integrated into the current branch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -113,6 +114,9 @@ pub struct PullParams {
     /// SHA-256 fingerprint (`SHA256:<base64>`) of an SSH host key to accept
     /// when the host is not known.
     pub accept_host_key: Option<String>,
+    /// Whether the merge commit or the replayed commits are signed: `auto`
+    /// follows `commit.gpgSign`.
+    pub sign: SignMode,
 }
 
 impl PullParams {
@@ -156,6 +160,7 @@ impl PullParams {
             branch,
             mode,
             accept_host_key: given_text(args, "accept_host_key")?,
+            sign: SignMode::of_args(args)?,
         })
     }
 }

@@ -41,12 +41,13 @@ i czasu. Autorem znacznika jest tożsamość osoby zatwierdzającej repozytorium
 `user.name` i `user.email`, a w końcu zegar wykonania.
 
 Przy `sign: true` znacznik opisany jest podpisywany kluczem wskazanym przez
-`user.signingKey` w formacie `gpg.format` (`openpgp` lub `ssh`); bez `sign`
+`user.signingKey` w formacie `gpg.format` (`openpgp`, `ssh` lub `x509`); bez `sign`
 decyduje ustawienie `tag.gpgSign`, a `sign: false` tworzy znacznik niepodpisany,
 gdy `tag.gpgSign` ma wartość `true`. Podpis OpenPGP jest tworzony przez program
 wskazany przez `gpg.openpgp.program` lub `gpg.program` (domyślnie `gpg`),
 uruchamiany przez usługę programów tak jak w `git.commit`; podpis SSH jest
-tworzony w procesie, a `gpg.ssh.program` i podobne klucze nie są uruchamiane.
+tworzony w procesie albo przez `gpg.ssh.program`, gdy jest ustawiony, a podpis
+X.509 przez `gpg.x509.program`, jak opisuje `git.commit`.
 Znacznik podpisany wymaga komunikatu; znacznik bez komunikatu pozostaje lekki
 i niepodpisany.
 

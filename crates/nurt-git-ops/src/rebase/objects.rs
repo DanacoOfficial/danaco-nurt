@@ -18,6 +18,7 @@ use gix::ObjectId;
 use gix::prelude::ObjectIdExt;
 use gix_object::tree::EntryMode;
 use nurt_contracts::error::Result;
+use nurt_git_transport::sign::CommitSigning;
 
 use super::error;
 
@@ -168,12 +169,14 @@ pub(super) fn read_blob(repo: &gix::Repository, id: ObjectId) -> Result<Vec<u8>>
 ///
 /// The headers are written in the order and form used by Git; the author
 /// is copied byte for byte, so the author date and its offset from UTC
-/// stay unchanged.
+/// stay unchanged. With `signing` the commit carries the signature of the
+/// call; the key that signed is returned with the name.
 pub(super) fn write_commit(
     repo: &gix::Repository,
     commit: &NewCommit<'_>,
     committer: &gix::actor::Signature,
-) -> Result<ObjectId> {
+    signing: Option<&CommitSigning>,
+) -> Result<(ObjectId, Option<String>)> {
     let mut data: Vec<u8> = Vec::with_capacity(commit.message.len() + 256);
     data.extend_from_slice(b"tree ");
     data.extend_from_slice(commit.tree.to_hex().to_string().as_bytes());
@@ -191,8 +194,15 @@ pub(super) fn write_commit(
     }
     data.extend_from_slice(b"\n\n");
     data.extend_from_slice(commit.message);
-    gix_object::Write::write_buf(repo, gix_object::Kind::Commit, &data)
-        .map_err(|cause| error::io("write a commit", cause))
+    let mut key = None;
+    if let Some(signing) = signing {
+        let (signed, signer) = signing.sign_raw(&data, repo.object_hash())?;
+        data = signed;
+        key = signer;
+    }
+    let id = gix_object::Write::write_buf(repo, gix_object::Kind::Commit, &data)
+        .map_err(|cause| error::io("write a commit", cause))?;
+    Ok((id, key))
 }
 
 /// Entries of a tree; an absent tree has no entries.

@@ -25,6 +25,7 @@ use nurt_contracts::stage::{
     StageDescriptor, StageImpl, StageInput, StageOutput,
 };
 use nurt_contracts::value::{self, Record, Size};
+use nurt_git_transport::sign::SignMode;
 
 use super::decide::{Action, Refusal, Relation, decide};
 use super::errors::{self, PullCall};
@@ -92,6 +93,7 @@ struct PullPlan {
     fork_point: Option<ObjectId>,
     suppress_dest: Option<Vec<String>>,
     accept_host_key: Option<String>,
+    sign: SignMode,
     call: PullCall,
 }
 
@@ -200,6 +202,7 @@ impl PullPlan {
             reflog_action: reflog_action(params, &target.remote),
             suppress_dest: (!suppress.is_empty()).then_some(suppress),
             accept_host_key: params.accept_host_key.clone(),
+            sign: params.sign,
             head,
             strategy,
             target,
@@ -359,6 +362,7 @@ impl GitPull {
             fast_forward,
             reflog_action: &plan.reflog_action,
             initial: plan.head.id().is_none(),
+            sign: plan.sign,
         };
         integrate::merge(repo.git(), &input, tx, ctx)
     }
@@ -383,6 +387,7 @@ impl GitPull {
             kind,
             autostash: plan.strategy.autostash,
             reflog_action: plan.reflog_action.clone(),
+            sign: plan.sign,
         };
         engine
             .rebase(repo.git(), &request, fetched.local_plan(), tx, ctx)

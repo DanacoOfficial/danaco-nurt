@@ -22,6 +22,19 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `git.merge`, `git.rebase` and `git.pull` take `sign` (`auto`, `true`,
+  `false`), as `git.commit` does, and sign the commits they create through the
+  one path of `git.commit`: `auto` follows `commit.gpgSign`. A merge commit
+  (also the one of `action: continue`) and every replayed commit of a rebase
+  carry the signature; a rebase with `commit.gpgSign` set no longer fails with
+  `E_GIT_SIGN`. `git.commit` takes `sign: auto` too.
+- The signing programs of Git run: `gpg.ssh.program` (`ssh-keygen -Y sign -n
+  git`, with `-U` for a `key::` literal), `gpg.ssh.defaultKeyCommand` (names the
+  key when `user.signingKey` is not set) and, for `gpg.format = x509`,
+  `gpg.x509.program` (`gpgsm` by default). Without `gpg.ssh.program` an SSH
+  signature is still made in process. A program that the format does not use
+  is reported as `signing_program_ignored`.
+
 - `journal.status` takes `scope` (`session`, `account`, `all_accounts`), as
   `journal.purge` does. The counts (`entries`, `bytes`, `oldest`, `oldest_id`)
   cover the entries of the account of the call by default, no longer those of

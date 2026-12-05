@@ -796,7 +796,7 @@ input = ["none"]
 output = ["effect", "commit"]
 summary = "Record a commit and report its branch and files."
 reversibility_note = "Undo moves the branch reference back; the working tree is not changed and written objects remain in the repository."
-external = { kind = "user_program", programs = ["gpg"], note = "Runs gpg (gpg.openpgp.program or gpg.program) when the commit is signed with an OpenPGP key, whether sign is given or commit.gpgSign is set; runs the pre-commit, prepare-commit-msg, commit-msg and post-commit hooks of the repository as user programs when hooks is given." }
+external = { kind = "user_program", programs = ["gpg", "gpgsm", "ssh-keygen"], note = "Runs the program of the signature format when the commit is signed, whether sign is given or commit.gpgSign is set: gpg (gpg.openpgp.program or gpg.program) for OpenPGP, gpgsm (gpg.x509.program) for X.509, and ssh-keygen when gpg.ssh.program or gpg.ssh.defaultKeyCommand is set for SSH; runs the pre-commit, prepare-commit-msg, commit-msg and post-commit hooks of the repository as user programs when hooks is given." }
 
 [[command.param]]
 name = "repo"
@@ -866,9 +866,10 @@ summary = "Run the pre-commit, prepare-commit-msg, commit-msg and post-commit ho
 
 [[command.param]]
 name = "sign"
-type = "bool"
-default_note = "the setting commit.gpgSign of the repository configuration"
-summary = "Sign the commit with the signing key of the repository configuration."
+type = "bool | enum(auto)"
+values = ["auto"]
+default = "auto"
+summary = "Sign the commit with the signing key of the repository configuration: auto follows commit.gpgSign, true signs, false does not."
 
 [[command.param]]
 name = "exclude"
@@ -1188,6 +1189,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect", "git_conflict"]
 summary = "Merge a branch into the current branch, or continue or abort a merge."
+external = { kind = "user_program", programs = ["gpg", "gpgsm", "ssh-keygen"], note = "Runs the program of the signature format when the merge commit is signed, whether sign is given or commit.gpgSign is set: gpg for OpenPGP, gpgsm for X.509, ssh-keygen when gpg.ssh.program or gpg.ssh.defaultKeyCommand is set for SSH." }
 reversibility_note = "The previous references and the exact previous content of every changed file are kept in the journal."
 
 [[command.param]]
@@ -1227,6 +1229,13 @@ type = "bool"
 default = "false"
 summary = "Stop before creating the merge commit."
 
+[[command.param]]
+name = "sign"
+type = "bool | enum(auto)"
+values = ["auto"]
+default = "auto"
+summary = "Sign the merge commit: auto follows commit.gpgSign, true signs, false does not. A fast-forward creates no commit."
+
 [[command]]
 name = "git.rebase"
 category = "change"
@@ -1236,6 +1245,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect", "git_conflict"]
 summary = "Replay the commits of the current branch onto another revision, or continue, skip or abort a rebase."
+external = { kind = "user_program", programs = ["gpg", "gpgsm", "ssh-keygen"], note = "Runs the program of the signature format when the replayed commits are signed, whether sign is given or commit.gpgSign is set: gpg for OpenPGP, gpgsm for X.509, ssh-keygen when gpg.ssh.program or gpg.ssh.defaultKeyCommand is set for SSH." }
 reversibility_note = "The previous references and the exact previous content of every changed file are kept in the journal."
 
 [[command.param]]
@@ -1256,6 +1266,13 @@ type = "enum(start|continue|skip|abort)"
 default = "start"
 values = ["start", "continue", "skip", "abort"]
 summary = "Start a rebase, continue it, skip the current commit, or abort it."
+
+[[command.param]]
+name = "sign"
+type = "bool | enum(auto)"
+values = ["auto"]
+default = "auto"
+summary = "Sign the replayed commits: auto follows commit.gpgSign, true signs, false does not. Give it again with continue and skip."
 
 [[command]]
 name = "git.resolve"
@@ -1415,6 +1432,13 @@ summary = "How the changes are integrated."
 name = "accept_host_key"
 type = "text"
 summary = "SHA-256 fingerprint (SHA256:<base64>) of the SSH host key to accept when the host is not known."
+
+[[command.param]]
+name = "sign"
+type = "bool | enum(auto)"
+values = ["auto"]
+default = "auto"
+summary = "Sign the merge commit or the replayed commits: auto follows commit.gpgSign, true signs, false does not."
 
 [[command]]
 name = "git.push"

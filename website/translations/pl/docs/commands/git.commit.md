@@ -54,10 +54,11 @@ ostatniej stopce bloku nie jest powtarzana. Haki `prepare-commit-msg` i
 (committer) z `GIT_COMMITTER_*`, `committer.*`, `user.*` i `EMAIL`, a w ostateczności z
 części `author`. Daty pochodzą z `GIT_AUTHOR_DATE` i `GIT_COMMITTER_DATE`, a w
 przeciwnym razie z zegara z przesunięciem czasu hosta. `i18n.commitEncoding`
-inne niż UTF-8 jest zapisywane w nagłówku `encoding`. Z `sign: true` albo bez
-`sign`, gdy ustawiono `commit.gpgSign`, rewizja jest podpisywana kluczem
-`user.signingKey` w formacie `gpg.format` (`openpgp` lub `ssh`). Podpis OpenPGP
-tworzy GnuPG: program wskazany przez `gpg.openpgp.program` lub `gpg.program`
+inne niż UTF-8 jest zapisywane w nagłówku `encoding`. Z `sign: true` albo z
+`sign: auto` (domyślnie), gdy ustawiono `commit.gpgSign`, rewizja jest
+podpisywana kluczem `user.signingKey` w formacie `gpg.format` (`openpgp`, `ssh`
+lub `x509`); `git.merge`, `git.rebase` i `git.pull` przyjmują ten sam `sign` i
+podpisują tworzone rewizje tak samo. Podpis OpenPGP tworzy GnuPG: program wskazany przez `gpg.openpgp.program` lub `gpg.program`
 (domyślnie `gpg`) jest uruchamiany przez usługę programów, tak jak `run`
 uruchamia programy, z argumentami `git commit -S` i rewizją na standardowym
 wejściu. Klucz z `git.signing.key_file` jest importowany do tymczasowego
@@ -65,9 +66,16 @@ katalogu domowego GnuPG, który po podpisaniu jest usuwany wraz ze swoim agentem
 hasło pochodzi z pliku wskazanego przez `NURT_GPG_PASSPHRASE_FILE`. Brakujący
 lub zawodzący program powoduje odrzucenie rewizji z błędem `E_GIT_SIGN` i
 problemem `program_unavailable` lub `program_failed`, a nic nie jest zapisywane.
-Podpis SSH jest tworzony w procesie, bez uruchamiania `ssh-keygen`;
-`gpg.ssh.program` nie jest uruchamiany. `sign: false` pozostawia rewizję
-niepodpisaną, niezależnie od `commit.gpgSign`.
+Podpis SSH jest tworzony w procesie agentem SSH albo plikiem klucza; gdy
+ustawiono `gpg.ssh.program`, program (`ssh-keygen`) jest uruchamiany tak jak
+robi to Git: `-Y sign -n git -f <klucz>`, z `-U` dla klucza podanego jako
+`key::<klucz publiczny>`. Bez `user.signingKey` uruchamiane jest
+`gpg.ssh.defaultKeyCommand`, a klucz wskazuje pierwszy wiersz jego wyniku z
+kluczem publicznym (`ssh-…`, `ecdsa-…`, `sk-…` albo `key::…`). Podpis X.509
+tworzy program z `gpg.x509.program` (domyślnie `gpgsm`) z argumentami
+`--status-fd=2 -bsau <klucz>`. Ustawienie programu, którego format nie używa,
+nie jest uruchamiane i jest zgłaszane jako `signing_program_ignored`.
+`sign: false` pozostawia rewizję niepodpisaną, niezależnie od `commit.gpgSign`.
 
 Pierwszy wiersz wyniku wskazuje rewizję przez jej identyfikator i temat oraz
 zlicza pliki i wiersze, które rewizja zapisuje. Podgląd (`preview: true`)
@@ -113,7 +121,7 @@ zmienia wyniku.
 | `author` | `text` | konfiguracja repozytorium | Autor w postaci Name <email>. |
 | `allow_empty` | `bool` | `false` | Zezwala na rewizję bez zmian. |
 | `hooks` | `bool` | `true` | Uruchamia haki pre-commit, prepare-commit-msg, commit-msg i post-commit repozytorium jako programy użytkownika. |
-| `sign` | `bool` | ustawienie commit.gpgSign konfiguracji repozytorium | Podpisuje rewizję kluczem podpisującym z konfiguracji repozytorium. |
+| `sign` | `bool \| enum(auto)` | `auto` | Podpisuje rewizję kluczem podpisującym z konfiguracji repozytorium: auto stosuje się do commit.gpgSign, true podpisuje, false nie podpisuje. |
 | `exclude` | `list<glob>` | `[]` | Ścieżki pomijane w rewizji; raport zlicza wykluczone pliki. |
 | `expect_state` | `text` | brak | Token stanu z wcześniejszego odczytu; nic się nie zmienia, gdy stan repozytorium jest inny. |
 
@@ -132,7 +140,7 @@ zmienia wyniku.
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | Cofnięcie przesuwa odwołanie gałęzi wstecz; drzewo robocze nie jest zmieniane, a zapisane obiekty pozostają w repozytorium. |
-| External use | `user_program`: `gpg`; Uruchamia gpg (gpg.openpgp.program lub gpg.program), gdy rewizja jest podpisywana kluczem OpenPGP, niezależnie od tego, czy podano sign, czy ustawiono commit.gpgSign; uruchamia haki pre-commit, prepare-commit-msg, commit-msg i post-commit repozytorium jako programy użytkownika, gdy podano hooks. |
+| External use | `user_program`: `gpg`, `gpgsm`, `ssh-keygen`; Uruchamia program formatu podpisu, gdy rewizja jest podpisywana, niezależnie od tego, czy podano sign, czy ustawiono commit.gpgSign: gpg (gpg.openpgp.program lub gpg.program) dla OpenPGP, gpgsm (gpg.x509.program) dla X.509 oraz ssh-keygen, gdy dla SSH ustawiono gpg.ssh.program lub gpg.ssh.defaultKeyCommand; uruchamia haki pre-commit, prepare-commit-msg, commit-msg i post-commit repozytorium jako programy użytkownika, gdy podano hooks. |
 
 ## Przykłady {#examples}
 
