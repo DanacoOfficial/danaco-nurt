@@ -244,6 +244,9 @@ fn surface_expr() -> BoxedStrategy<Expr> {
                     span()
                 )
                     .prop_map(|(function, args, mut names, span)| {
+                        // The names of the last arguments are distinct.
+                        names.sort();
+                        names.dedup();
                         names.truncate(args.len());
                         Expr::Call {
                             function,

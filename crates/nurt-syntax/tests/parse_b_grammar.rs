@@ -338,9 +338,11 @@ fn group_name_without_parentheses_is_field() {
 }
 
 #[test]
-fn call_inside_expression_keeps_named_arguments_invalid() {
-    assert_eq!(error_code("filter([f(a: 1)])"), ErrorCode::Syntax);
-    assert_eq!(error_code("filter(f(a: 1) + 1)"), ErrorCode::Syntax);
+fn call_inside_expression_takes_named_arguments() {
+    for text in ["filter([f(a: 1)])", "filter(f(a: 1) + 1)"] {
+        parse(text, Variant::B, &ParseOptions::default())
+            .unwrap_or_else(|error| panic!("{text:?}: {error:?}"));
+    }
 }
 
 #[test]

@@ -600,7 +600,7 @@ fn node_members(kind: &str) -> Option<&'static [&'static str]> {
         "map" => &["t", "entries", "span"],
         "spread" => &["t", "x", "span"],
         "field" => &["t", "name", "of", "span"],
-        "call" => &["t", "fn", "args", "span"],
+        "call" => &["t", "fn", "args", "names", "span"],
         "un" => &["t", "op", "x", "span"],
         "bin" => &["t", "op", "l", "r", "span"],
         "range" => &["t", "lo", "hi", "span"],

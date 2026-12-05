@@ -160,10 +160,21 @@ fn the_text_of_calls_without_names_does_not_change() {
 /// A document whose only stage argument is the call `f` with two arguments
 /// and the given `names` member.
 fn document_with_names(names: &str) -> AstDocument {
-    let text = format!(
-        r#"{{"nurt":"1.2","program":{{"statements":[{{"t":"pipeline","head":{{"t":"stage","name":"filter","args":[{{"value":{{"t":"call","fn":"f","args":[{{"t":"int","v":1}},{{"t":"int","v":2}}],"names":{names}}}}}]}}}}]}}}}"#
-    );
-    serde_json::from_str(&text).expect("a document with names")
+    let names: serde_json::Value = serde_json::from_str(names).expect("names are JSON");
+    let document = serde_json::json!({
+        "nurt": "1.2",
+        "program": {"statements": [{
+            "t": "pipeline",
+            "head": {"t": "stage", "name": "filter", "args": [{"value": {
+                "t": "call",
+                "fn": "f",
+                "args": [{"t": "int", "v": 1}, {"t": "int", "v": 2}],
+                "names": names,
+            }}]},
+            "stages": [],
+        }]},
+    });
+    serde_json::from_value(document).expect("a document with names")
 }
 
 #[test]
@@ -191,7 +202,7 @@ fn validation_rejects_a_repeated_name() {
 
 #[test]
 fn validation_rejects_a_name_that_is_not_an_identifier() {
-    for names in [r#"["N"]"#, r#"["in"]"#, r#"["a-b"]"#] {
+    for names in [r#"["N"]"#, r#"["a-b"]"#, r#"[""]"#] {
         assert!(
             validate::validate_surface(&document_with_names(names)).is_err(),
             "{names}"
@@ -201,7 +212,7 @@ fn validation_rejects_a_name_that_is_not_an_identifier() {
 
 #[test]
 fn a_tree_without_the_names_member_is_still_valid() {
-    let text = r#"{"nurt":"1.2","program":{"statements":[{"t":"pipeline","head":{"t":"stage","name":"filter","args":[{"value":{"t":"call","fn":"f","args":[{"t":"ident","v":"x"}]}}]}}]}}"#;
+    let text = r#"{"nurt":"1.2","program":{"statements":[{"t":"pipeline","head":{"t":"stage","name":"filter","args":[{"value":{"t":"call","fn":"f","args":[{"t":"ident","v":"x"}]}}]},"stages":[]}]}}"#;
     let document: AstDocument = serde_json::from_str(text).expect("a document without names");
     let Statement::Pipeline(pipeline) = &document.program.statements[0] else {
         panic!("not a pipeline");
