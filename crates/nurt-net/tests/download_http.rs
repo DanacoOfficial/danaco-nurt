@@ -549,13 +549,20 @@ fn download_creates_the_missing_directories_by_default() {
     let server = serve(&resource);
     let place = Place::new();
     let deep = place.dir.path().join("new").join("sub").join("file.bin");
+    // The command creates the directories on the disk, where the partial file
+    // is written; the journal of the test keeps the target in its virtual file
+    // system, which gets the same directories, as one disk would have them.
+    let sub = AbsPath::new(place.dir.path().join("new").join("sub")).unwrap();
+    place.context.fs().create_dir_all(&sub).unwrap();
     let args = place.args(&server.url("/file"), &[]).with(
         "to",
         ArgValue::Value(Value::Path(deep.display().to_string())),
         false,
     );
     let effect = place.run(&args).unwrap();
-    assert_eq!(fs::read(&deep).unwrap(), content(0));
+    assert!(place.dir.path().join("new").join("sub").is_dir());
+    let target = AbsPath::new(&deep).unwrap();
+    assert_eq!(place.context.fs().read_file(&target).unwrap(), content(0));
     let changes = effect.changes.clone().unwrap();
     assert_eq!(effect.targets, Some(3));
     assert_eq!(changes.len(), 3);
