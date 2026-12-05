@@ -58,6 +58,10 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The workflow `python-binding` installs the Rust toolchain with `rustup`. The
+  action `actions-rust-lang/setup-rust-toolchain` refers to
+  `Swatinem/rust-cache`, which the actions policy of the organization does not
+  allow, so every job of the workflow failed at its start.
 - On macOS a program on the terminal of the user stops with Ctrl-Z and
   continues with `fg` or `bg`. The wait for the end of the program took the
   report of the stop for its end, because `waitid` of macOS returns a stop
