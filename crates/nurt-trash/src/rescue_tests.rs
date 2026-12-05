@@ -396,7 +396,7 @@ fn when_no_path_accepts_the_content_the_operation_still_runs_and_the_alert_says_
     let message = alert(&handle);
     for part in [
         "without any possibility of undo",
-        "the journal failed while recording the operation",
+        "the trash failed while recording the operation",
         "another place on the volume (no space left)",
         "the state directory (no space left)",
         "another volume (no space left)",
@@ -427,10 +427,7 @@ fn a_decision_of_the_configuration_is_reported_as_such() {
         message.contains("without any possibility of undo"),
         "{message}"
     );
-    assert!(
-        message.contains("not a failure of the journal"),
-        "{message}"
-    );
+    assert!(message.contains("not a failure of the trash"), "{message}");
     assert!(
         !fixture
             .fs

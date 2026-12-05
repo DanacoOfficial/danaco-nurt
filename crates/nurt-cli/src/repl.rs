@@ -1913,7 +1913,7 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
             // the journal starts again, so the person is told at once.
             let _ = writeln!(
                 err,
-                "nurt: the journal did not start, so changes cannot be undone: {problem}"
+                "nurt: the trash did not start, so changes cannot be undone: {problem}"
             );
             for cause in recovery_causes(problem) {
                 let _ = writeln!(err, "nurt: cause: {cause}");
@@ -2018,7 +2018,7 @@ mod tests {
         let problem = Error::new(ErrorCode::Io, "entries could not be recovered")
             .with_detail("causes", json!(["a", "a", "b", "c", "d", "e", "f"]));
         assert_eq!(recovery_causes(&problem), ["a", "b", "c", "d", "e"]);
-        let plain = Error::new(ErrorCode::Io, "the journal directory cannot be read");
+        let plain = Error::new(ErrorCode::Io, "the trash directory cannot be read");
         assert!(recovery_causes(&plain).is_empty());
     }
 

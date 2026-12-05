@@ -115,7 +115,7 @@ say that nothing matched, because the command selects no targets.
 
 | Property | Value |
 |---|---|
-| Category | `trash` |
+| Category | `log` |
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |

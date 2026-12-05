@@ -103,7 +103,7 @@ postaci JSON i pojawiają się w tekście przy szczegółowości `detailed` albo
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |

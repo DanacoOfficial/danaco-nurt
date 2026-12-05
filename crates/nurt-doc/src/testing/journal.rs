@@ -226,7 +226,7 @@ impl MutationTx for MemoryTx {
             let TargetPath::Fs(path) = &spec.path else {
                 return Err(Error::new(
                     ErrorCode::Unsupported,
-                    "the memory journal holds files only; declare file targets",
+                    "the memory trash holds files only; declare file targets",
                 ));
             };
             let path = path.as_path().to_owned();
@@ -265,7 +265,7 @@ impl MutationTx for MemoryTx {
     fn stage(&mut self, _target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         Err(Error::new(
             ErrorCode::Unsupported,
-            "the memory journal has no staged files; apply `WriteBytes` instead",
+            "the memory trash has no staged files; apply `WriteBytes` instead",
         ))
     }
 
@@ -291,7 +291,7 @@ impl MutationTx for MemoryTx {
             _ => {
                 return Err(Error::new(
                     ErrorCode::Unsupported,
-                    "the memory journal applies WriteBytes, AppendBytes and Remove only",
+                    "the memory trash applies WriteBytes, AppendBytes and Remove only",
                 ));
             }
         }

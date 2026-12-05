@@ -1289,7 +1289,7 @@ pub fn apply_ops(tx: &mut dyn MutationTx, ops: Vec<FileOp>) -> Result<Vec<FileOp
         return Err(Error::new(
             ErrorCode::StageFailed,
             format!(
-                "the journal preserved {} of {} declared targets",
+                "the trash preserved {} of {} declared targets",
                 preserved.len(),
                 ops.len()
             ),
@@ -2439,7 +2439,7 @@ pub trait JournalStore: Send + Sync {
 fn unsupported(service: &str) -> Error {
     Error::new(
         ErrorCode::StageFailed,
-        format!("this journal store does not provide {service}"),
+        format!("this operation store does not provide {service}"),
     )
 }
 

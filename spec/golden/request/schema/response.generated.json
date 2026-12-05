@@ -1141,22 +1141,22 @@
           "const": "no_space_for_copy"
         },
         {
-          "description": "The log is disabled or its space service is not running.",
+          "description": "The trash is disabled or its space service is not running.",
           "type": "string",
           "const": "trash_inactive"
         },
         {
-          "description": "The target lies on a network volume without a log.",
+          "description": "The target lies on a network volume without a trash.",
           "type": "string",
           "const": "network_volume"
         },
         {
-          "description": "The target lies on a removable volume without a log.",
+          "description": "The target lies on a removable volume without a trash.",
           "type": "string",
           "const": "removable_volume"
         },
         {
-          "description": "Log entries were purged.",
+          "description": "Trash entries were purged.",
           "type": "string",
           "const": "purged"
         },
@@ -1166,7 +1166,7 @@
           "const": "special_file"
         },
         {
-          "description": "The operation is larger than the limit for a single log entry.",
+          "description": "The operation is larger than the limit for a single trash entry.",
           "type": "string",
           "const": "too_large_for_trash"
         },
@@ -1186,12 +1186,12 @@
           "const": "process_state_changed"
         },
         {
-          "description": "Log entries of earlier operations expired because of this\noperation, for example when the retention limits were lowered.",
+          "description": "Trash entries of earlier operations expired because of this\noperation, for example when the retention limits were lowered.",
           "type": "string",
           "const": "trash_entries_expired"
         },
         {
-          "description": "The log failed while recording the operation; the change was made\nwithout preserved previous content.",
+          "description": "The trash failed while recording the operation; the change was made\nwithout preserved previous content.",
           "type": "string",
           "const": "trash_error"
         }
@@ -2841,7 +2841,7 @@
           "const": "trash_config_ignored"
         },
         {
-          "description": "The operation is larger than the log size limit.",
+          "description": "The operation is larger than the trash size limit.",
           "type": "string",
           "const": "trash_oversize"
         },

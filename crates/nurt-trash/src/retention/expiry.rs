@@ -515,7 +515,7 @@ pub(crate) fn select_volumes<'a>(
         .ok_or_else(|| {
             Error::new(
                 ErrorCode::NotFound,
-                format!("no journal volume contains {path}; omit volume to select all volumes"),
+                format!("no trash volume contains {path}; omit volume to select all volumes"),
             )
         })
 }

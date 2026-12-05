@@ -83,7 +83,7 @@ the files, so two calls without a change in between give the same text.
 
 | Property | Value |
 |---|---|
-| Category | `trash` |
+| Category | `log` |
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |

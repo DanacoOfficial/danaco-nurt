@@ -442,7 +442,7 @@ fn file_line(file: &FileSummary) -> String {
     }
     parts.push(plural(file.operations, "operation", "operations"));
     if file.external {
-        parts.push("changed outside the journal after the session".to_owned());
+        parts.push("changed outside the trash after the session".to_owned());
     }
     format!("- `{name}`: {}.", parts.join(", "))
 }

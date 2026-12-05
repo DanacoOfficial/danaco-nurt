@@ -119,7 +119,7 @@ przywróci; pozostałe formy mają podgląd bez elementów.
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |

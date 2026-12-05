@@ -766,7 +766,7 @@ impl RetentionStore for CtxStore<'_> {
         transaction.commit()?.op.ok_or_else(|| {
             Error::new(
                 ErrorCode::Internal,
-                format!("the change of {path} created no journal entry"),
+                format!("the change of {path} created no trash entry"),
             )
         })
     }
@@ -775,7 +775,7 @@ impl RetentionStore for CtxStore<'_> {
 fn user_config_unavailable() -> Error {
     Error::new(
         ErrorCode::Unsupported,
-        "the journal has no user configuration file; configure its path or use scope: session",
+        "the trash has no user configuration file; configure its path or use scope: session",
     )
 }
 
@@ -1424,7 +1424,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Unsupported);
         assert_eq!(
             error.message,
-            "the journal has no user configuration file; configure its path or use scope: session"
+            "the trash has no user configuration file; configure its path or use scope: session"
         );
         assert_eq!(env.live(HOME).len(), 12);
         let error = limits(&ctx, &steps(10, LimitsScope::User, true)).unwrap_err();

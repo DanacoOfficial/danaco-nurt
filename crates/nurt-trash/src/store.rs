@@ -377,7 +377,7 @@ impl From<FsError> for Fault {
 /// scopes.
 #[expect(
     clippy::disallowed_methods,
-    reason = "the journal store is the component entitled to create scopes"
+    reason = "the operation store is the component entitled to create scopes"
 )]
 pub(crate) fn scope(op: OpId, purpose: ScopePurpose) -> TxScope {
     TxScope::new_for_journal(op, purpose)
@@ -563,7 +563,7 @@ impl JournalBuilder {
             return Err(Error::new(
                 ErrorCode::Io,
                 format!(
-                    "the journal state path {state_dir} is not a directory; remove it or choose another state directory"
+                    "the trash state path {state_dir} is not a directory; remove it or choose another state directory"
                 ),
             ));
         }
@@ -758,7 +758,7 @@ impl JournalStore for Journal {
             Some(reporter) => reporter.space(volume),
             None => Err(Error::new(
                 ErrorCode::ServiceNotRunning,
-                "the space service is not connected to the journal; start the space service",
+                "the space service is not connected to the trash; start the space service",
             )),
         }
     }

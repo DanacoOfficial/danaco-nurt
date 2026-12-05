@@ -1093,7 +1093,7 @@ fn user_scope_without_a_configuration_file_is_unsupported() {
         assert_eq!(error.code, ErrorCode::Unsupported);
         assert_eq!(
             error.message,
-            "the journal has no user configuration file; configure its path or use scope: session"
+            "the trash has no user configuration file; configure its path or use scope: session"
         );
     }
     assert_eq!(journal.status(None).unwrap()[0].entries_available, 3);

@@ -147,7 +147,7 @@ fn checksum(pins: &[PinRecord]) -> Result<u32> {
 fn damaged() -> Error {
     Error::new(
         ErrorCode::Io,
-        "the pin file of the journal is damaged; pin the entries again",
+        "the pin file of the trash is damaged; pin the entries again",
     )
 }
 
@@ -204,7 +204,7 @@ impl PinBackend for JournalCtx {
         let journal = volume_journal(self, volume)?.ok_or_else(|| {
             Error::new(
                 ErrorCode::Io,
-                "the journal of a volume of the entry is not available; mount the volume and pin again",
+                "the trash of a volume of the entry is not available; mount the volume and pin again",
             )
         })?;
         let scope = store::scope(PIN_SCOPE_OP, ScopePurpose::Maintenance);

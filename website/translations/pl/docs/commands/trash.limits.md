@@ -107,7 +107,7 @@ dopasowano, ponieważ polecenie nie wybiera celów.
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |

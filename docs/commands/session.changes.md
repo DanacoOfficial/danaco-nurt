@@ -111,7 +111,7 @@ cannot be read fails the call with `E_IO`.
 
 | Property | Value |
 |---|---|
-| Category | `trash` |
+| Category | `log` |
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |

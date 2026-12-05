@@ -128,7 +128,7 @@ restore; the other forms are previewed without items.
 
 | Property | Value |
 |---|---|
-| Category | `trash` |
+| Category | `log` |
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |

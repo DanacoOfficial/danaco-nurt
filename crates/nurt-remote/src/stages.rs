@@ -133,7 +133,7 @@ fn marker(target: &Target, command: &str) -> IrreversibleEntry {
     let mut entry = IrreversibleEntry::new(Irreversible::ExternalEffect);
     entry.path = Some(target.label());
     entry.detail = Some(format!(
-        "`{command}` ran on {}; the remote engine journals its own changes, undo them there",
+        "`{command}` ran on {}; the remote engine records its own changes in its own log, undo them there",
         target.host
     ));
     entry

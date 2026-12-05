@@ -513,7 +513,7 @@ fn declare_removal(
     preserved.first().map(|item| item.index).ok_or_else(|| {
         Error::new(
             ErrorCode::Internal,
-            "the journal did not declare the shallow file",
+            "the trash did not declare the shallow file",
         )
     })
 }

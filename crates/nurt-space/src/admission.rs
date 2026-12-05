@@ -307,7 +307,7 @@ impl SpaceAdmission {
         let known = self.known(volume).ok_or_else(|| {
             Error::new(
                 ErrorCode::NotFound,
-                "volume has no journal; establish eligibility first",
+                "volume has no trash; establish eligibility first",
             )
         })?;
         let reading = self.measure(volume)?;

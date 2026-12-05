@@ -101,7 +101,7 @@ odczytać, kończy wywołanie błędem `E_IO`.
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |

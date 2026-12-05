@@ -528,7 +528,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 fn journal_noop(what: &str) -> Error {
     Error::new(
         ErrorCode::JournalNoop,
-        format!("the pass-through journal keeps no entries: {what} has nothing to act on"),
+        format!("the pass-through trash keeps no entries: {what} has nothing to act on"),
     )
 }
 
@@ -1027,7 +1027,7 @@ fn no_provider(key: &TargetPath) -> Error {
     };
     Error::new(
         ErrorCode::Unsupported,
-        format!("the pass-through journal has no provider for scheme `{scheme}`"),
+        format!("the pass-through trash has no provider for scheme `{scheme}`"),
     )
 }
 

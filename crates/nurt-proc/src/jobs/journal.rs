@@ -233,7 +233,7 @@ fn after_state(change: &ExternalChange) -> AfterState {
 fn direct_writes() -> Error {
     Error::new(
         ErrorCode::StageFailed,
-        "a run records the changes of its program only; direct writes need a journal store",
+        "a run records the changes of its program only; direct writes need an operation store",
     )
 }
 

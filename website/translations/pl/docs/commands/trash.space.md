@@ -103,7 +103,7 @@ leniwie, `free` rośnie do kilku sekund po zwolnieniu.
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |

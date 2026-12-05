@@ -625,7 +625,7 @@ pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
             )
         }
         None => format!(
-            "operation {} is not in the journal; list operations with history",
+            "operation {} is not in the trash; list operations with history",
             op.0
         ),
         Some(OpState::Undone) => format!(
@@ -748,7 +748,7 @@ pub(crate) fn partial_error(
 pub(crate) fn unrecorded_error() -> Error {
     Error::new(
         ErrorCode::Io,
-        "the journal is not available, so the restoration cannot be recorded; nothing changed, run doctor for the cause",
+        "the trash is not available, so the restoration cannot be recorded; nothing changed, run doctor for the cause",
     )
     .with_problem("journal_unavailable")
 }

@@ -395,7 +395,7 @@ fn misuse(problem: &str) -> Error {
 /// operation stops before anything is removed, so no data is lost.
 fn journal_kept_nothing(index: TargetIndex, error: FsError) -> Error {
     target_error(index, error)
-        .with_problem("the journal could not keep the previous content; nothing was removed")
+        .with_problem("the trash could not keep the previous content; nothing was removed")
 }
 
 fn rolled_back() -> Error {
@@ -5864,7 +5864,7 @@ mod tests {
             assert_eq!(handle.targets[0].irreversible, Some(reason));
             let alert = handle.irreversible[0].detail.as_deref().unwrap();
             assert!(alert.contains("without any possibility of undo"), "{alert}");
-            assert!(alert.contains("not a failure of the journal"), "{alert}");
+            assert!(alert.contains("not a failure of the trash"), "{alert}");
         }
     }
 

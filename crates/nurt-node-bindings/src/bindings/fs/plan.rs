@@ -307,7 +307,7 @@ fn effective_mode(mode: u32) -> u32 {
 
 #[allow(
     clippy::disallowed_methods,
-    reason = "without a journal the binding changes files directly through nurt-fs, which needs a scope that no transaction supplies"
+    reason = "without a trash the binding changes files directly through nurt-fs, which needs a scope that no transaction supplies"
 )]
 fn direct_scope() -> TxScope {
     TxScope::new_for_journal(OpId(0), ScopePurpose::Operation)

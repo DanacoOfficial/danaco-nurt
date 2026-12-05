@@ -475,7 +475,7 @@ pub(crate) fn recover(ctx: &JournalCtx) -> Result<RecoveryReport> {
     Err(Error::new(
         ErrorCode::Io,
         format!(
-            "{} journal entries could not be recovered; they are retried at the next start",
+            "{} trash entries could not be recovered; they are retried at the next start",
             ops.len()
         ),
     )

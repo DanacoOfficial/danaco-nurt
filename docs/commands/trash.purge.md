@@ -112,7 +112,7 @@ holds no entry gives `targets: 0` and no marker.
 
 | Property | Value |
 |---|---|
-| Category | `trash` |
+| Category | `log` |
 | Effect | `local` |
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |

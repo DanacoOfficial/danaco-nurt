@@ -4683,22 +4683,22 @@
         {
           "type": "string",
           "const": "trash_inactive",
-          "description": "The log is disabled or its space service is not running."
+          "description": "The trash is disabled or its space service is not running."
         },
         {
           "type": "string",
           "const": "network_volume",
-          "description": "The target lies on a network volume without a log."
+          "description": "The target lies on a network volume without a trash."
         },
         {
           "type": "string",
           "const": "removable_volume",
-          "description": "The target lies on a removable volume without a log."
+          "description": "The target lies on a removable volume without a trash."
         },
         {
           "type": "string",
           "const": "purged",
-          "description": "Log entries were purged."
+          "description": "Trash entries were purged."
         },
         {
           "type": "string",
@@ -4708,7 +4708,7 @@
         {
           "type": "string",
           "const": "too_large_for_trash",
-          "description": "The operation is larger than the limit for a single log entry."
+          "description": "The operation is larger than the limit for a single trash entry."
         },
         {
           "type": "string",
@@ -4728,12 +4728,12 @@
         {
           "type": "string",
           "const": "trash_entries_expired",
-          "description": "Log entries of earlier operations expired because of this\noperation, for example when the retention limits were lowered."
+          "description": "Trash entries of earlier operations expired because of this\noperation, for example when the retention limits were lowered."
         },
         {
           "type": "string",
           "const": "trash_error",
-          "description": "The log failed while recording the operation; the change was made\nwithout preserved previous content."
+          "description": "The trash failed while recording the operation; the change was made\nwithout preserved previous content."
         }
       ],
       "description": "Reason why an effect is irreversible, reported in\n[`Report::irreversible`].\n\n# Examples\n\n```\nuse nurt_contracts::report::Irreversible;\n\nassert_eq!(Irreversible::RemoteRefUpdated.as_str(), \"remote_ref_updated\");\nassert_eq!(\n    \"previous_content_not_kept\".parse::<Irreversible>(),\n    Ok(Irreversible::PreviousContentNotKept)\n);\n```"

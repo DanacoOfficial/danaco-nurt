@@ -42,7 +42,7 @@ Operacja cofnięcia otrzymuje stan `undone`. Operacje, które cofnęła, pozosta
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |

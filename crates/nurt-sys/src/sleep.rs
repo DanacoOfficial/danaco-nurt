@@ -371,10 +371,7 @@ mod tests {
     impl CountingTx {
         fn refuse<T>(&self) -> Result<T> {
             self.calls.fetch_add(1, Ordering::SeqCst);
-            Err(Error::new(
-                ErrorCode::StageFailed,
-                "unexpected journal call",
-            ))
+            Err(Error::new(ErrorCode::StageFailed, "unexpected trash call"))
         }
     }
 

@@ -73,7 +73,7 @@ op 22101`). A call without a session fails with `E_INVALID_VALUE`.
 
 | Property | Value |
 |---|---|
-| Category | `trash` |
+| Category | `log` |
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |

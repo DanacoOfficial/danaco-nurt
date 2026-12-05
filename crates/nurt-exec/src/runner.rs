@@ -168,7 +168,7 @@ impl SubpipelineRunner {
         let journal = ctx.journal().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
-                format!("`{}` needs the journal to change the world", stage.name),
+                format!("`{}` needs the trash to change the world", stage.name),
             )
             .with_stage(ExecStep::Apply)
         })?;

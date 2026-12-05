@@ -347,7 +347,7 @@ impl EraseState {
         let irreversible = (!self.scan.items.is_empty()).then(|| IrreversibleEntry {
             count: Some(count(self.scan.items.len())),
             detail: Some(format!(
-                "`erase` removes {} permanently: their content is deliberately not kept in the journal or anywhere else, so `undo` cannot bring it back.",
+                "`erase` removes {} permanently: their content is deliberately not kept in the trash or anywhere else, so `undo` cannot bring it back.",
                 self.scan.totals.text()
             )),
             ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
@@ -448,7 +448,7 @@ fn remove_one(item: &Item, tx: &mut dyn MutationTx) -> Result<Change> {
             .ok_or_else(|| {
                 Error::new(
                     ErrorCode::StageFailed,
-                    "the journal declared no target for the removal",
+                    "the trash declared no target for the removal",
                 )
             })?;
         let applied = tx.apply(kept.index, operation.mutation.clone())?;
@@ -564,7 +564,7 @@ fn confirm_error(state: &EraseState, given: Option<&str>) -> Error {
         )
     } else {
         format!(
-            "`erase` would permanently remove {summary} without keeping them in the journal; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
+            "`erase` would permanently remove {summary} without keeping them in the trash; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
             state.token
         )
     };
@@ -893,7 +893,7 @@ impl<'a> Scanner<'a> {
                 return Err(protected(
                     &found,
                     "journal",
-                    "is a journal directory inside a target",
+                    "is a trash directory inside a target",
                 ));
             }
             let found = child(path, &entry.name)?;

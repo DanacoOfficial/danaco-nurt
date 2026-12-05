@@ -110,7 +110,7 @@ and `pinned`) stay in the JSON form and appear in the text with verbosity
 
 | Property | Value |
 |---|---|
-| Category | `trash` |
+| Category | `log` |
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |

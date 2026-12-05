@@ -178,7 +178,7 @@ pub fn run(name: &str, args: &[String]) -> Result<u8, CliError> {
             crate::interpreters::run_subcommand(name, args)
         }
         #[cfg(feature = "trash")]
-        "journal" => journal::run(args),
+        "trash" => journal::run(args),
         #[cfg(feature = "lsp")]
         "lsp" => lsp::run(args),
         #[cfg(feature = "migrate")]
@@ -244,7 +244,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                "serve", "mcp", "lsp", "migrate", "service", "journal", "ext", "sh", "bash", "cmd",
+                "serve", "mcp", "lsp", "migrate", "service", "trash", "ext", "sh", "bash", "cmd",
                 "pwsh", "node", "npm", "npx"
             ]
         );

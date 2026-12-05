@@ -77,7 +77,7 @@ fn journal_of(ctx: &JournalCtx, volume: &VolumeId) -> Result<VolumeJournal> {
     }
     Err(Error::new(
         ErrorCode::NotFound,
-        "the volume has no active journal; list the journal volumes with log.status",
+        "the volume has no active trash; list the trash volumes with log.status",
     ))
 }
 

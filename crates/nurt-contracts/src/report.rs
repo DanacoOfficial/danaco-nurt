@@ -527,7 +527,7 @@ pub enum Notable {
     ProjectConfigIgnored,
     /// Retention settings in an untrusted project configuration file were ignored.
     TrashConfigIgnored,
-    /// The operation is larger than the log size limit.
+    /// The operation is larger than the trash size limit.
     TrashOversize,
     /// A data source of the operating system was unavailable; results are incomplete.
     SourceUnavailable,
@@ -1033,17 +1033,17 @@ pub enum Irreversible {
     PreviousContentNotKept,
     /// There was no space for a copy of the previous content.
     NoSpaceForCopy,
-    /// The log is disabled or its space service is not running.
+    /// The trash is disabled or its space service is not running.
     TrashInactive,
-    /// The target lies on a network volume without a log.
+    /// The target lies on a network volume without a trash.
     NetworkVolume,
-    /// The target lies on a removable volume without a log.
+    /// The target lies on a removable volume without a trash.
     RemovableVolume,
-    /// Log entries were purged.
+    /// Trash entries were purged.
     Purged,
     /// A special file (device, pipe, socket, pseudo file system) was written.
     SpecialFile,
-    /// The operation is larger than the limit for a single log entry.
+    /// The operation is larger than the limit for a single trash entry.
     TooLargeForTrash,
     /// Preserved content of part of a bulk operation was released to free disk space.
     ReleasedForSpace,
@@ -1052,10 +1052,10 @@ pub enum Irreversible {
     /// The state of a running process was changed: it was suspended, resumed,
     /// signalled or given another priority.
     ProcessStateChanged,
-    /// Log entries of earlier operations expired because of this
+    /// Trash entries of earlier operations expired because of this
     /// operation, for example when the retention limits were lowered.
     TrashEntriesExpired,
-    /// The log failed while recording the operation; the change was made
+    /// The trash failed while recording the operation; the change was made
     /// without preserved previous content.
     TrashError,
 }

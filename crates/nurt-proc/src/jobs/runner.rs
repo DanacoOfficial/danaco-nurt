@@ -609,7 +609,7 @@ impl JobRun {
             Ok(handle) => handle.op.map(|op| op.0),
             Err(error) => {
                 self.log(&format!(
-                    "changes of job `{}` were not journaled: {}",
+                    "changes of job `{}` were not recorded in the trash: {}",
                     self.id, error.message
                 ));
                 None

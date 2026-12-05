@@ -89,7 +89,7 @@ Wybór, który nie zawiera żadnego wpisu, daje `targets: 0` i brak znacznika.
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `local` |
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
