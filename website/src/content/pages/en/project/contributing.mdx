@@ -81,7 +81,7 @@ bash tools/ci/check-commits.sh origin/main..HEAD
 
 Further requirements from CONTRIBUTING.md and the pull request template:
 
-- minimum line coverage of 80% for the workspace and 90% for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-trash`, `nurt-fs` and `nurt-ffi`, measured with `cargo-llvm-cov`;
+- minimum line coverage of 80% for the workspace and 90% for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` and `nurt-ffi`, measured with `cargo-llvm-cov`;
 - no `unwrap`, `expect` or `panic!` in production code; `unsafe` code only in the crates that call operating system interfaces, each block with a `// SAFETY:` comment; every public item documented;
 - every source file in a format with comments starts with the producer header and carries no per-file license identifier;
 - new dependencies are declared in `[workspace.dependencies]`, use an allowed license and are justified in the pull request;
