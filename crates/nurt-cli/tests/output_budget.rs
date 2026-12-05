@@ -9,8 +9,9 @@
 // Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! End-to-end tests of the budget of the text of a response
-//! (`output.budget_chars`, 4000 characters by default): a `run` whose text fits
+//! End-to-end tests of the budget of the text of a response.
+//!
+//! The budget is `output.budget_chars`, 4000 characters by default: a `run` whose text fits
 //! in the budget is shown whole, a longer one ends with `more: next`, `next`
 //! gives the following budget of the same text without a gap or a repeat, and
 //! `next all` gives the rest. Every call is a separate process; the calls of a
