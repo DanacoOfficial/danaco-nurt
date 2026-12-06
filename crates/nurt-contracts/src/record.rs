@@ -37,9 +37,9 @@
 //! let entry = Entry {
 //!     path: Path::from("/home/user/notes.txt"),
 //!     name: "notes.txt".to_owned(),
-//!     kind: EntryType::File,
-//!     size: Size::from_bytes(1200),
-//!     modified: "2026-11-21T09:12:00Z".parse::<Instant>().unwrap(),
+//!     kind: Some(EntryType::File),
+//!     size: Some(Size::from_bytes(1200)),
+//!     modified: Some("2026-11-21T09:12:00Z".parse::<Instant>().unwrap()),
 //!     ..Entry::default()
 //! };
 //! let json = serde_json::to_value(&entry).unwrap();

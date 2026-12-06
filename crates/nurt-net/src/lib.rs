@@ -28,6 +28,7 @@ pub mod dns;
 pub mod html;
 pub mod http;
 pub mod interfaces;
+mod paths;
 pub mod ping;
 pub mod serve;
 pub mod socket;

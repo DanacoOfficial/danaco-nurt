@@ -106,16 +106,27 @@ pub(crate) enum PathReading {
 }
 
 /// Place of a text literal for the reading of its escapes: a regular
-/// expression when the type takes one, else a path when it takes one.
+/// expression when the type takes one; otherwise the first of a text and a
+/// path in the alternatives of the type, because a union binds a text literal
+/// to its first alternative that fits. A literal for `text | path`, such as
+/// `stdin` of `run`, is therefore a text and keeps its control escapes.
 fn escape_place(ty: &ParamType) -> EscapePlace {
-    let takes = |scalar| {
-        ty.alternatives()
-            .iter()
-            .any(|alternative| matches!(alternative, ParamType::Scalar(found) if *found == scalar))
-    };
-    if takes(ScalarType::Regex) {
-        EscapePlace::Regex
-    } else if takes(ScalarType::Path) {
+    let alternatives = ty.alternatives();
+    if alternatives
+        .iter()
+        .any(|alternative| matches!(alternative, ParamType::Scalar(ScalarType::Regex)))
+    {
+        return EscapePlace::Regex;
+    }
+    let first = alternatives
+        .iter()
+        .find_map(|alternative| match alternative {
+            ParamType::Scalar(
+                scalar @ (ScalarType::Text | ScalarType::Bytes | ScalarType::Path),
+            ) => Some(*scalar),
+            _ => None,
+        });
+    if first == Some(ScalarType::Path) {
         EscapePlace::Path
     } else {
         EscapePlace::Text

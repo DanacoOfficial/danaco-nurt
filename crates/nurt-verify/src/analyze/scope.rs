@@ -99,12 +99,12 @@ pub(crate) fn resolve(
     Ok(scope)
 }
 
-/// Checks that every absolute path lies inside the project directory.
+/// Checks that every path from the root lies inside the project directory.
 ///
 /// # Errors
 ///
 /// Fails with `E_INVALID_VALUE`, naming the path and the directory, for the
-/// first absolute path outside `dir`.
+/// first path from the root outside `dir`.
 pub(crate) fn ensure_inside(dir: &Path, paths: &[String]) -> Result<()> {
     match paths
         .iter()
@@ -162,8 +162,8 @@ enum Target {
     Project,
     /// A file or directory of the project, relative to it.
     Inside(String),
-    /// An absolute path outside the project: no file of the project is in
-    /// scope for it, and it does not widen the scope to the whole project.
+    /// A path from the root outside the project: no file of the project is
+    /// in scope for it, and it does not widen the scope to the whole project.
     Elsewhere,
 }
 
@@ -172,7 +172,7 @@ fn target(dir: &Path, path: &str) -> Target {
         return Target::Inside(inside);
     }
     let candidate = Path::new(path);
-    if candidate.is_absolute() && candidate.strip_prefix(dir).is_err() {
+    if candidate.has_root() && candidate.strip_prefix(dir).is_err() {
         Target::Elsewhere
     } else {
         Target::Project
@@ -181,9 +181,13 @@ fn target(dir: &Path, path: &str) -> Target {
 
 /// Path relative to `dir` with forward slashes; `None` outside the
 /// directory.
+///
+/// A path from the root is never relative to the project: on Windows
+/// `/srv/other` has no drive and is not absolute, yet it names a place
+/// outside the project, not a directory `srv` of the project.
 fn relative(dir: &Path, path: &str) -> Option<String> {
     let candidate = Path::new(path);
-    let local = if candidate.is_absolute() {
+    let local = if candidate.has_root() {
         candidate.strip_prefix(dir).ok()?.to_path_buf()
     } else {
         PathBuf::from(path)

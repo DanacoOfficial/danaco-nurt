@@ -430,6 +430,31 @@ fn reads_a_relative_path_with_backslashes_as_written_on_a_windows_host() {
 }
 
 #[test]
+fn reads_the_escapes_of_a_text_where_the_parameter_takes_a_text_before_a_path() {
+    for context in [BindContext::new(Os::Windows).with_base("C:/proj"), linux()] {
+        for program in [
+            "net.tcp \"127.0.0.1\" 6379 send: \"PING\\r\\n\" receive: line",
+            "run [\"sort\"] stdin: \"b\\na\\n\"",
+            "run [\"sort\"] stdin: \"C:\\temp\\new.txt\"",
+        ] {
+            let outcome = corrected_with(program, &Config::default(), &context).unwrap();
+            assert!(
+                outcome.corrections.is_empty(),
+                "{program}: {:?}",
+                rules(&outcome)
+            );
+        }
+        let error = corrected_with(
+            "run [\"sort\"] stdin: \"src\\q\"",
+            &Config::default(),
+            &context,
+        )
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Escape);
+    }
+}
+
+#[test]
 fn keeps_a_doubled_backslash_path_working_on_a_windows_host() {
     let windows = BindContext::new(Os::Windows).with_base("C:/proj");
     let outcome = corrected_with(
