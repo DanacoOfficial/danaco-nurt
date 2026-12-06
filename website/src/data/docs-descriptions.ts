@@ -37,6 +37,10 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
     en: 'The session.summary command of Danaco Nurt writes a short Markdown summary of what a session changed, built only from the journal and ready for a report.',
     pl: 'Polecenie session.summary w Danaco Nurt tworzy krótkie podsumowanie w Markdown tego, co zmieniła sesja, wyłącznie z danych dziennika, gotowe do raportu.',
   },
+  '/docs/commands/sql/': {
+    en: 'The sql command of Danaco Nurt runs SQL statements on an SQLite database file; a statement that changes data makes the call a change.',
+    pl: 'Polecenie sql w Danaco Nurt wykonuje instrukcje SQL na pliku bazy SQLite; instrukcja, która zmienia dane, czyni z wywołania zmianę.',
+  },
   '/docs/conventions/licensing/': {
     en: 'Licensing of Danaco Nurt: the Apache License 2.0 in LICENSE, the NOTICE file in every distribution and contributions under the Developer Certificate of Origin.',
     pl: 'Licencjonowanie Danaco Nurt: Apache License 2.0 w pliku LICENSE, plik NOTICE w każdej dystrybucji i wkłady zgodne z Developer Certificate of Origin.',
@@ -52,6 +56,9 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
   '/docs/integrators/': {
     en: 'Reference for hosts that give an AI agent the nurt tool: agent runtimes, SDK integrations, editors and services that run Danaco Nurt for a model.',
     pl: 'Opis dla hostów, które dają agentowi AI narzędzie nurt: środowisk agentów, integracji z SDK, edytorów i usług uruchamiających Danaco Nurt dla modelu.',
+  },
+  '/docs/integrators/tool-calls/': {
+    pl: 'Jak wywołanie narzędzia nurt staje się żądaniem: program, ast, cursor, accept i params na najwyższym poziomie, pozostałe argumenty w options.',
   },
   '/docs/integrators/versioning/': {
     en: 'How hosts stay compatible with Danaco Nurt: minor and major versions of the formats, pinning the major version and testing with nurt-conformance.',
