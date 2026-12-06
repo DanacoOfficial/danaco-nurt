@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-06 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -20,7 +20,7 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
-## [0.1.8] - 2026-12-05
+## [0.1.8] - 2026-12-06
 
 ### Added
 
@@ -86,7 +86,9 @@ their own version numbers, described in the specification.
   key when `user.signingKey` is not set) and, for `gpg.format = x509`,
   `gpg.x509.program` (`gpgsm` by default). Without `gpg.ssh.program` an SSH
   signature is still made in process. A program that the format does not use
-  is reported as `signing_program_ignored`.
+  is reported as `signing_program_ignored`. The signing programs start in the
+  work tree of the repository, as git starts them, so that a program named by
+  a path relative to the work tree is the one that git runs.
 
 - `log.status` takes `scope` (`session`, `account`, `all_accounts`), as
   `trash.purge` does. The counts (`entries`, `bytes`, `oldest`, `oldest_id`)
@@ -368,7 +370,9 @@ their own version numbers, described in the specification.
   calls it (`gpg --status-fd=2 -bsau <key>`), and leaves the directory of GnuPG
   to `GNUPGHOME` and to the program. Before, Nurt gave `--homedir` of the
   account running Nurt and ended with `E_GIT_SIGN no_key` for a key that git
-  signs with.
+  signs with. A directory that Nurt names itself reaches an MSYS build of
+  GnuPG, such as the one of Git for Windows, in the form `/c/dir`, which that
+  build reads as an absolute path.
 - The preview of an `undo` or `redo` names the conflicts that the undo itself
   would refuse with `E_LOG_CONFLICT` (`notable conflicts`, with the paths).
 

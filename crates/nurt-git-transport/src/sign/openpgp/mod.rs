@@ -6,7 +6,7 @@
 // Responsibility:   OpenPGP signatures made and checked by GnuPG.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-06
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! OpenPGP signatures made and checked by GnuPG.
@@ -223,7 +223,7 @@ fn sign_with_agent(
         program_of(config),
         args,
         Some(key),
-        scratch.path(),
+        program_dir(config, scratch.path()),
         payload,
         (KeySource::Agent, config.gnupg_home.as_deref()),
     )
@@ -258,7 +258,7 @@ fn sign_with_key_file(
             program,
             args,
             key_spec(config),
-            scratch.path(),
+            program_dir(config, scratch.path()),
             payload,
             (KeySource::KeyFile, None),
         )
@@ -421,7 +421,9 @@ fn execute(
 
 /// As [`execute`], with `GNUPGHOME` set to `home` when it is given: the
 /// directory that the caller named explicitly. Without it the program keeps
-/// the variable that it inherits and its own default.
+/// the variable that it inherits and its own default. An MSYS build reads the
+/// variable as it reads a path argument, so the directory takes the form of
+/// [`msys_path`] for it.
 pub(crate) fn execute_with_home(
     runner: Runner<'_>,
     program: &str,
@@ -430,7 +432,8 @@ pub(crate) fn execute_with_home(
     stdin: Vec<u8>,
     home: Option<&Path>,
 ) -> Result<ProgramOutcome> {
-    let args = if msys_build(runner, program, cwd) {
+    let msys = msys_build(runner, program, cwd);
+    let args = if msys {
         args.into_iter().map(msys_path).collect()
     } else {
         args
@@ -443,9 +446,10 @@ pub(crate) fn execute_with_home(
         value: Some("C".to_owned()),
     }];
     if let Some(home) = home {
+        let home = home.to_string_lossy().into_owned();
         spec.env.push(EnvVar {
             name: "GNUPGHOME".to_owned(),
-            value: Some(home.to_string_lossy().into_owned()),
+            value: Some(if msys { msys_path(home) } else { home }),
         });
     }
     let outcome = runner
@@ -520,6 +524,14 @@ pub(crate) fn scratch_dir() -> Result<tempfile::TempDir> {
         .prefix("nurt-gnupg-")
         .tempdir()
         .map_err(|source| io_error(&std::env::temp_dir(), &source))
+}
+
+/// Directory in which a signing program starts: the work tree of the
+/// repository, where git starts it, so that a program named by a path relative
+/// to the work tree is the file that git runs. Without a work tree the program
+/// starts in `scratch`.
+pub(crate) fn program_dir<'a>(config: &'a SigningConfig, scratch: &'a Path) -> &'a Path {
+    config.work_dir.as_deref().unwrap_or(scratch)
 }
 
 /// Whether `program` is an MSYS build, as the GnuPG that comes with Git for
