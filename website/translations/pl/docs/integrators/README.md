@@ -29,7 +29,7 @@ Przykłady dla SDK modeli i frameworków agentów: `integrations/examples/`.
 | Interfejs | Transport | Zastosowanie | Zdarzenia | Izolacja |
 |---|---|---|---|---|
 | `nurt serve --stdio` | JSON-RPC 2.0 (`nurt-rpc/1`) przez standardowe wejście i wyjście procesu potomnego | środowiska uruchomieniowe agentów i usługi; jeden proces na sesję lub przestrzeń roboczą | powiadomienia `nurt/event` w tym samym strumieniu | osobny proces; awaria konsoli nie zatrzymuje hosta |
-| `nurt serve --socket <path>` | zarezerwowane dla transportu przez gniazdo domeny Unix lub nazwany potok; opcja jest rozpoznawana i kończy się kodem wyjścia 3 w każdej kompilacji wydania 0.1.7 | brak; połącz się przez `nurt serve --stdio` | brak | brak |
+| `nurt serve --socket <path>` | zarezerwowane dla transportu przez gniazdo domeny Unix lub nazwany potok; opcja jest rozpoznawana i kończy się kodem wyjścia 3 w każdej kompilacji wydania 0.1.8 | brak; połącz się przez `nurt serve --stdio` | brak | brak |
 | `libnurt` (`nurt.h`) | ABI C w procesie hosta | krótkie wywołania bez skutków: `nurt_check`, `nurt_describe`, `nurt_correct`; hosty bez procesów potomnych | funkcja zwrotna `nurt_event_cb` | brak; błąd w bibliotece zatrzymuje hosta |
 | `nurt mcp --stdio` | Model Context Protocol przez standardowe wejście i wyjście | klienci MCP: asystenci desktopowi i edytorowi, frameworki z obsługą MCP | powiadomienia MCP | osobny proces |
 | `nurt mcp --http <address>` | Model Context Protocol, strumieniowy HTTP | serwer współdzielony przez sieć | powiadomienia MCP | osobny proces |
