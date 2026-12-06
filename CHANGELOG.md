@@ -480,6 +480,48 @@ their own version numbers, described in the specification.
   elapsed time of a progress line is normalised in the assertions.
 - Dependencies: `wasmtime` 51.0.1, which fixes RUSTSEC-2026-0640 and the
   advisory of the stale exit frame pointer in `resource.drop`.
+- The example of the module `record` of `nurt-contracts` builds again: it
+  writes `kind`, `size` and `modified` of an `Entry` as optional values, as
+  the fields are declared, so the documentation tests of the workspace pass.
+- The interface list of the `os` module of the Node binding is read with a
+  single uninitialised slot for the head and walked with `as_ref`, as the
+  interface lists of `nurt-net` are, so no raw pointer is dereferenced in the
+  walk.
+- `ConvertFrom-SecureString` takes the initialization vector of a sealed text
+  from the random source of the operating system. It took it from the shared
+  generator of the cmdlets, which `Get-Random -SetSeed` makes repeatable; that
+  generator is now used only when the system source fails.
+- `nurt-cmd` builds on Windows on its own: its manifest enables the
+  `Win32_UI_WindowsAndMessaging` feature of `windows-sys`, which
+  `ShellExecuteW` needs. In a build of the whole workspace another crate
+  enabled the feature, so the missing feature showed only in a build of the
+  crate alone.
+- The correction of escapes reads a text literal as the binding reads it: for
+  a parameter of the type `text | path`, such as `stdin` of `run` and `send`
+  of `net.tcp`, the literal is a text and keeps its control escapes. On
+  Windows the correction read `"PING\r\n"` as a path, and the program failed
+  with `E_INTERNAL_CORRECTION` because the corrected program bound the
+  literal to a text.
+- `http.download` and `http.request` resolve the paths of `to`, `save` and
+  `body` as the file commands resolve a path: a path that is not absolute,
+  on Windows also `/home/user/a.txt` without a drive, is taken below the
+  base directory of the request. The static check keeps the path as written,
+  so a program with such a path no longer fails before it runs.
+- The scope of `analyze.check` and of the other analysis commands reads a
+  path from the root as a place outside or inside the project on every
+  system. On Windows `/srv/other/b.py` has no drive and is not absolute, so
+  it was read as a directory `srv` of the project, and `analyze.check`
+  accepted it instead of failing with `E_INVALID_VALUE`.
+- The partitioned test run of the CI fails when a partition runs no test
+  (`--no-tests=fail`), as the run of the whole workspace did before the
+  tests were compiled into an archive; the test of the workflows reads the
+  command continued on the next line whole.
+- `packaging/ci/release.yml`, the source of the release workflow, carries the
+  comment on the install name of the shared library and the version of its
+  installed copy again, so the test of the workflow copies passes.
+- The step `shell-scripts` of `tools/release/full-check.sh` checks the shell
+  scripts that the hygiene workflow checks: the frozen copies under
+  `tests/corpus/scripts` are left out, as in the workflow.
 
 ## [0.1.7] - 2026-12-04
 

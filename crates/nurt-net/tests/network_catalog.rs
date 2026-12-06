@@ -170,7 +170,9 @@ fn download_check_rejects_invalid_arguments() {
             ("to", Value::Path("a.bin".to_owned())),
         ],
     );
-    assert!(check(&Download, &relative).is_err());
+    // A relative target is resolved below the base directory when the program
+    // runs; the static check reports it as written.
+    assert_eq!(check(&Download, &relative).unwrap().paths, ["a.bin"]);
     let bad_url = args(
         "http.download",
         &[("url", text("ftp://example.test/a.bin")), ("to", target)],

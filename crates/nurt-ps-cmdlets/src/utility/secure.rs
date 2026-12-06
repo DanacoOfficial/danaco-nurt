@@ -277,12 +277,29 @@ fn tag_of(key: &[u8], text: &[u8]) -> [u8; 8] {
     tag
 }
 
+/// Initialization vector of one sealed text: 16 bytes of the random source of
+/// the operating system. The shared generator of the cmdlets, which
+/// `Get-Random -SetSeed` makes repeatable, is used only when the system source
+/// fails.
+fn random_iv() -> [u8; 16] {
+    let half = || {
+        getrandom::u64()
+            .unwrap_or_else(|_| next_u64())
+            .to_le_bytes()
+    };
+    let (first, second) = (half(), half());
+    std::array::from_fn(|index| {
+        if index < 8 {
+            first[index]
+        } else {
+            second[index - 8]
+        }
+    })
+}
+
 /// Encrypts text with the given key bytes.
 pub(crate) fn seal(text: &str, key: &[u8]) -> String {
-    let mut iv = [0u8; 16];
-    for chunk in iv.chunks_mut(8) {
-        chunk.copy_from_slice(&next_u64().to_le_bytes()[..chunk.len()]);
-    }
+    let iv = random_iv();
     let plain = text.as_bytes();
     let stream = keystream(key, &iv, plain.len());
     let mut payload = Vec::with_capacity(24 + plain.len());

@@ -250,7 +250,7 @@ jobs:
           # job; the archive does not carry it, so it is created here.
           mkdir -p target/tmp
           cargo nextest run --archive-file nextest-archive.tar.zst --workspace-remap . \
-            --partition "count:${{ matrix.part }}/3" --no-fail-fast --no-tests=warn
+            --partition "count:${{ matrix.part }}/3" --no-fail-fast --no-tests=fail
       - name: Upload the coverage profiles
         if: env.FULL_BUILD == 'true' && runner.os == 'Linux'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

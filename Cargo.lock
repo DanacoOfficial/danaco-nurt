@@ -6344,6 +6344,7 @@ name = "nurt-ps-cmdlets"
 version = "0.1.8"
 dependencies = [
  "fancy-regex",
+ "getrandom 0.4.3",
  "jiff 1.0.2",
  "num-bigint 0.4.8",
  "nurt-contracts",
