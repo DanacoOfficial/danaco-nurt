@@ -507,6 +507,11 @@ their own version numbers, described in the specification.
   on Windows also `/home/user/a.txt` without a drive, is taken below the
   base directory of the request. The static check keeps the path as written,
   so a program with such a path no longer fails before it runs.
+- The scope of `analyze.check` and of the other analysis commands reads a
+  path from the root as a place outside or inside the project on every
+  system. On Windows `/srv/other/b.py` has no drive and is not absolute, so
+  it was read as a directory `srv` of the project, and `analyze.check`
+  accepted it instead of failing with `E_INVALID_VALUE`.
 
 ## [0.1.7] - 2026-12-04
 
