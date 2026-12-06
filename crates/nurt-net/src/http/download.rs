@@ -243,11 +243,12 @@ impl Hasher {
     }
 }
 
-/// Arguments of one download.
+/// Arguments of one download; `P` is the target path: as written in the
+/// static check, resolved below the base directory when the program runs.
 #[derive(Debug, Clone)]
-struct Params {
+struct Params<P = AbsPath> {
     target: Target,
-    to: AbsPath,
+    to: P,
     resume: bool,
     parents: bool,
     hash: Option<ExpectedHash>,
@@ -255,7 +256,8 @@ struct Params {
     timeout: Duration,
 }
 
-impl Params {
+impl Params<String> {
+    /// The arguments as written; the target path is not resolved.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         args.require(PARAM_URL)?;
         let url = args
@@ -271,6 +273,21 @@ impl Params {
             timeout: timeout(args)?,
         })
     }
+
+    /// The arguments with the target path resolved as the file commands
+    /// resolve a path: below the base directory of the request when it is
+    /// not absolute.
+    fn resolve(self, ctx: &ExecCtx) -> Result<Params> {
+        Ok(Params {
+            to: crate::paths::resolve(&self.to, ctx)?,
+            target: self.target,
+            resume: self.resume,
+            parents: self.parents,
+            hash: self.hash,
+            headers: self.headers,
+            timeout: self.timeout,
+        })
+    }
 }
 
 fn type_error(name: &str, expected: &str) -> Error {
@@ -280,9 +297,9 @@ fn type_error(name: &str, expected: &str) -> Error {
     )
 }
 
-fn target_path(args: &BoundArgs) -> Result<AbsPath> {
+fn target_path(args: &BoundArgs) -> Result<String> {
     match args.require(PARAM_TO)? {
-        Value::Path(path) | Value::Text(path) => Ok(AbsPath::new(path.as_str())?),
+        Value::Path(path) | Value::Text(path) => Ok(path.clone()),
         other => Err(type_error(
             PARAM_TO,
             &format!("a path, not {}", other.type_name()),
@@ -964,7 +981,7 @@ impl StageImpl for Download {
             port: Some(params.target.port()),
             url: Some(params.target.display_url()),
         });
-        info.paths.push(params.to.to_language_string());
+        info.paths.push(params.to);
         Ok(info)
     }
 
@@ -981,7 +998,7 @@ impl EffectStage for Download {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         ctx.checkpoint()?;
-        let params = Params::from_args(args)?;
+        let params = Params::from_args(args)?.resolve(ctx)?;
         let directories = planned_directories(&params)?;
         let existing = existing_target(ctx, &params.to)?;
         let mut plan = EffectPlan::new();
@@ -1000,7 +1017,7 @@ impl EffectStage for Download {
         let planned = match plan.take_state::<Planned>() {
             Some(planned) => planned,
             None => {
-                let params = Params::from_args(args)?;
+                let params = Params::from_args(args)?.resolve(ctx)?;
                 let existing = existing_target(ctx, &params.to)?;
                 Planned { params, existing }
             }

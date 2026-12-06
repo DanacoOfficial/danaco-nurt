@@ -502,6 +502,11 @@ their own version numbers, described in the specification.
   Windows the correction read `"PING\r\n"` as a path, and the program failed
   with `E_INTERNAL_CORRECTION` because the corrected program bound the
   literal to a text.
+- `http.download` and `http.request` resolve the paths of `to`, `save` and
+  `body` as the file commands resolve a path: a path that is not absolute,
+  on Windows also `/home/user/a.txt` without a drive, is taken below the
+  base directory of the request. The static check keeps the path as written,
+  so a program with such a path no longer fails before it runs.
 
 ## [0.1.7] - 2026-12-04
 
