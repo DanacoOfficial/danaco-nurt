@@ -22,7 +22,7 @@ redo [<id>]
 
 Operacja cofnięcia jest odwracana jako całość. Dla cofnięcia jednego pliku (`undo file:`) lub wybranych elementów (`undo N paths:`) ponownie stosowane są tylko te elementy, które cofnięcie przywróciło.
 
-Zanim cokolwiek zostanie zapisane, każdy element jest porównywany ze stanem zapisanym przez cofnięcie, tym samym sprawdzeniem co w `undo`. Późniejsza operacja na tych samych plikach powoduje niepowodzenie porównania, więc ponowienie nigdy nie nadpisuje nowszej pracy: wywołanie kończy się błędem `E_JOURNAL_CONFLICT` i nic się nie zmienia. `redo` nie ma parametru `on_conflict`; aby mimo to zastosować zmiany, cofnij operację cofnięcia poleceniem `undo N on_conflict: force`.
+Zanim cokolwiek zostanie zapisane, każdy element jest porównywany ze stanem zapisanym przez cofnięcie, tym samym sprawdzeniem co w `undo`. Późniejsza operacja na tych samych plikach powoduje niepowodzenie porównania, więc ponowienie nigdy nie nadpisuje nowszej pracy: wywołanie kończy się błędem `E_LOG_CONFLICT` i nic się nie zmienia. `redo` nie ma parametru `on_conflict`; aby mimo to zastosować zmiany, cofnij operację cofnięcia poleceniem `undo N on_conflict: force`.
 
 Operacja cofnięcia otrzymuje stan `undone`. Operacje, które cofnęła, pozostają `undone`; ich zmiany są teraz przechowywane przez operację ponowienia, którą cofa się poleceniem `undo` jak każdą inną operację.
 
@@ -42,7 +42,7 @@ Operacja cofnięcia otrzymuje stan `undone`. Operacje, które cofnęła, pozosta
 
 | Właściwość | Wartość |
 |---|---|
-| Kategoria | `journal` |
+| Kategoria | `log` |
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
@@ -71,12 +71,12 @@ undo 43
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_JOURNAL_NOOP` | nie ma cofnięcia do ponowienia, operacja nie jest cofnięciem albo została już ponowiona | wyświetl operacje poleceniem `history` |
-| `E_JOURNAL_EXPIRED` | operacja cofnięcia wygasła; nic się nie zmieniło | brak; zmian nie można już zastosować z dziennika |
-| `E_JOURNAL_CONFLICT` | pliki zmieniły się po cofnięciu; nic się nie zmieniło | sprawdź różnice w `conflicts` |
-| `E_JOURNAL_PARTIAL` | elementy operacji cofnięcia zostały zwolnione w celu odzyskania miejsca; nic się nie zmieniło | `undo N on_conflict: partial` z operacją cofnięcia |
-| `E_JOURNAL_CORRUPT` | operacja cofnięcia nie przeszła kontroli integralności | `nurt journal salvage` |
-| `E_UNSUPPORTED` | dziennik nie może przywrócić elementu (zmiana nazwy między woluminami lub nad istniejącym wpisem); nic się nie zmieniło | zastosuj zmianę ponownie oryginalnym poleceniem |
+| `E_LOG_NOOP` | nie ma cofnięcia do ponowienia, operacja nie jest cofnięciem albo została już ponowiona | wyświetl operacje poleceniem `history` |
+| `E_TRASH_EXPIRED` | operacja cofnięcia wygasła; nic się nie zmieniło | brak; zmian nie można już zastosować z kosza |
+| `E_LOG_CONFLICT` | pliki zmieniły się po cofnięciu; nic się nie zmieniło | sprawdź różnice w `conflicts` |
+| `E_LOG_PARTIAL` | elementy operacji cofnięcia zostały zwolnione w celu odzyskania miejsca; nic się nie zmieniło | `undo N on_conflict: partial` z operacją cofnięcia |
+| `E_TRASH_CORRUPT` | operacja cofnięcia nie przeszła kontroli integralności | `nurt trash salvage` |
+| `E_UNSUPPORTED` | kosz nie może przywrócić elementu (zmiana nazwy między woluminami lub nad istniejącym wpisem); nic się nie zmieniło | zastosuj zmianę ponownie oryginalnym poleceniem |
 | `E_STALE` | element zmienił się w trakcie ponowienia; ponowienie zostało wycofane | powtórz ponowienie |
 
 ## Powiązane {#related}

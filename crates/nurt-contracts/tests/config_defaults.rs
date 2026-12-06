@@ -6,7 +6,7 @@
 // Responsibility:   Built-in defaults, the approved schema and the reference documentation of the configuration.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in defaults, the approved schema and the reference documentation of
@@ -60,9 +60,12 @@ fn language_and_scope_defaults() {
     assert!(config.scope.base.is_none());
     assert!(config.scope.trusted_projects.is_empty());
     assert_eq!(config.output.language, Language::En);
-    assert_eq!(config.output.head, 20);
-    assert_eq!(config.output.tail, 40);
-    assert_eq!(config.output.max_bytes, 4096);
+    assert_eq!(config.output.head, 0);
+    assert_eq!(config.output.tail, 0);
+    assert_eq!(config.output.max_bytes, 1_048_576);
+    assert_eq!(config.output.budget_chars, 4000);
+    assert_eq!(config.output.first_chars, None);
+    assert_eq!(config.output.budget(), 4000);
 }
 
 #[test]

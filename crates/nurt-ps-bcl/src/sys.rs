@@ -6,7 +6,7 @@
 // Responsibility:   System.Environment, System.Console, System.GC and System.OperatingSystem.
 // Dependencies:     nurt-ps-runtime, sysinfo, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Environment`, `System.Console`, `System.GC` and

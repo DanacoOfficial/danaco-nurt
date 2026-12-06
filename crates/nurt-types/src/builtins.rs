@@ -6,7 +6,7 @@
 // Responsibility:   Built-in functions of the expression language.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in functions of the expression language.
@@ -77,6 +77,7 @@ pub const FUNCTIONS: &[&str] = &[
     "to_int",
     "to_number",
     "to_text",
+    "text",
     "format",
     "substring",
     "strip_prefix",

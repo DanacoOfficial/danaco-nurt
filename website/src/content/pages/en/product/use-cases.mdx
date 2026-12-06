@@ -14,7 +14,7 @@ keywords: [cookbook, guides, refactoring, git, administration, schedules, search
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-Each of the following scenarios contains a program together with a reference to the documentation page from which it is taken. The [cookbook](/docs/cookbook/) presents a problem, a program, the expected result and, where appropriate, the equivalent in bash and PowerShell; individual topics are covered by the guides listed in the [documentation index](/docs/guide/). In every case, the report describes the result of the execution, and the journal retains the previous content of the changed files.
+Each of the following scenarios contains a program together with a reference to the documentation page from which it is taken. The [cookbook](/docs/cookbook/) presents a problem, a program, the expected result and, where appropriate, the equivalent in bash and PowerShell; individual topics are covered by the guides listed in the [documentation index](/docs/guide/). In every case, the report describes the result of the execution, and the trash retains the previous content of the changed files.
 
 ## Editing many files
 
@@ -26,7 +26,7 @@ search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
 |> verify (run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0)
 ```
 
-A second cookbook program stops before making any change if the pattern occurs in a different number of files than expected; this is achieved with `assert paths: 1` placed between `search` and `replace`. The report lists the changed objects and the changes that require attention, such as `nothing_matched` or `mass_delete`. An operation on 200 or more objects is a mass operation: the report presents the extensions and the first and last objects, and makes the remainder available through the cursor. The entire replacement forms one journal entry and can be rolled back with a single `undo` command. A regular expression replacement of 20,000 matches on a line of 60,000 bytes takes approximately 0.1 s (version 0.1.2). Details are given in the [text editing](/docs/guides/text-editing/) guide.
+A second cookbook program stops before making any change if the pattern occurs in a different number of files than expected; this is achieved with `assert paths: 1` placed between `search` and `replace`. The report lists the changed objects and the changes that require attention, such as `nothing_matched` or `mass_delete`. An operation on 200 or more objects is a mass operation: the report presents the extensions and the first and last objects, and makes the remainder available through the cursor. The entire replacement forms one trash entry and can be rolled back with a single `undo` command. A regular expression replacement of 20,000 matches on a line of 60,000 bytes takes approximately 0.1 s (version 0.1.2). Details are given in the [text editing](/docs/guides/text-editing/) guide.
 
 ## Refactoring
 
@@ -48,7 +48,7 @@ git.review "/srv/app" scope: staged checks: [conflict_markers, secrets]
 git.commit "/srv/app" message: "fix: parser" paths: ["/srv/app/a.go"]
 ```
 
-The commit, switch, merge, rebase, reset and stash operations are recorded in the journal, and the `undo` command rolls back a commit or a merge by restoring the previous position of the branch. The `fetch`, `clone`, `pull` and `push` operations extend beyond the local file system and are marked as irreversible. Further programs are provided in the [cookbook: Git](/docs/cookbook/git/).
+The commit, switch, merge, rebase, reset and stash operations are recorded in the trash, and the `undo` command rolls back a commit or a merge by restoring the previous position of the branch. The `fetch`, `clone`, `pull` and `push` operations extend beyond the local file system and are marked as irreversible. Further programs are provided in the [cookbook: Git](/docs/cookbook/git/).
 
 ## Administration
 
@@ -60,7 +60,7 @@ services name: "nginx" |> restart
 logs level: error since: ago(1h) limit: 50
 ```
 
-Starting and stopping a service and installing a package are rolled back by the opposite operation. Operations that require administrator privileges accept the parameter `privilege: elevated`; the program uses `sudo`, `doas` or `run0` and never requests a password. The `steps` block executes several changes atomically within a single journal entry, and the irreversible steps of the block are listed before execution begins:
+Starting and stopping a service and installing a package are rolled back by the opposite operation. Operations that require administrator privileges accept the parameter `privilege: elevated`; the program uses `sudo`, `doas` or `run0` and never requests a password. The `steps` block executes several changes atomically within a single trash entry, and the irreversible steps of the block are listed before execution begins:
 
 ```nurt
 steps {
@@ -81,7 +81,7 @@ read "/srv/app/values.yaml" key: "image.tag"
 set "/srv/app/package.json" key: "scripts.test" value: "vitest"
 ```
 
-A write that introduces a syntax error into a file of a supported format is rolled back unless the `validate` parameter specifies otherwise. An attempt to change a file that was modified after it was read ends with the error `E_STALE`; the report then identifies the conflict, and the change made by another process is not overwritten. Since version 0.1.1, the `sql` command records changes to an SQLite file in the journal, together with its `-wal`, `-shm` and `-journal` files, so that `undo` restores the database.
+A write that introduces a syntax error into a file of a supported format is rolled back unless the `validate` parameter specifies otherwise. An attempt to change a file that was modified after it was read ends with the error `E_STALE`; the report then identifies the conflict, and the change made by another process is not overwritten. Since version 0.1.1, the `sql` command records changes to an SQLite file in the trash, together with its `-wal`, `-shm` and `-trash` files, so that `undo` restores the database.
 
 ## Scheduled tasks
 
@@ -91,7 +91,7 @@ The `schedule.create` command accepts a label, an action in the form of a pipeli
 schedule.create "sync" every: 1h action: (run ["sync"] cwd: "/srv") on_missed: run_once overlap: skip
 ```
 
-Schedules are executed by the `nurt service` service, and the `schedule.list` command displays the state of each schedule. The `schedule.history` command lists past executions together with the corresponding journal operations; changes made by a scheduled execution are rolled back in the same way as any other change.
+Schedules are executed by the `nurt service` service, and the `schedule.list` command displays the state of each schedule. The `schedule.history` command lists past executions together with the corresponding log operations; changes made by a scheduled execution are rolled back in the same way as any other change.
 
 ## Searching large directory trees
 
@@ -106,7 +106,7 @@ find "/srv/app" |> sort size order: desc |> first 10
 The programs above only read data. Reading a further page never re-executes a modifying program. Further programs are provided in the [cookbook: searching and reading](/docs/cookbook/search-and-read/).
 
 <CardGrid columns={2}>
-  <Card title="Journal and rollback" icon="undo-2" href="/product/journal-and-undo/">
+  <Card title="Trash and rollback" icon="undo-2" href="/product/journal-and-undo/">
     Recording, reviewing and rolling back operations.
   </Card>
   <Card title="Migration from bash and PowerShell" icon="terminal" href="/product/migration/">

@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents accounts.password. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # accounts.password
@@ -25,7 +25,7 @@ accounts.password <name> <value>
 
 ## Description
 
-`accounts.password` sets the password of an account. `value` is a secret parameter: it is masked in the journal, the report and the printed tree, it is written to the standard input of `chpasswd` on Linux and passed to `NetUserSetInfo` on Windows (the fallback `net user` takes it as an argument), and it never appears in an argument list of Linux programs. On macOS `dscl -passwd` takes the value as an argument. The previous password is not recorded, so the change is irreversible and the report says so.
+`accounts.password` sets the password of an account. `value` is a secret parameter: it is masked in the log, the report and the printed tree, it is written to the standard input of `chpasswd` on Linux and passed to `NetUserSetInfo` on Windows (the fallback `net user` takes it as an argument), and it never appears in an argument list of Linux programs. On macOS `dscl -passwd` takes the value as an argument. The previous password is not recorded, so the change is irreversible and the report says so.
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
@@ -36,7 +36,7 @@ A password is irreversible: `undo` reports that no inverse exists.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `name` | `text` | required | Account name. |
-| `value` | `text` | required | New password; masked in the journal and the report. |
+| `value` | `text` | required | New password; masked in the log and the report. |
 
 ## Input and output
 

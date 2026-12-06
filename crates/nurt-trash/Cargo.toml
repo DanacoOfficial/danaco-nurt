@@ -1,0 +1,59 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/nurt-trash/Cargo.toml
+# Responsibility:   Configuration or catalog data of crates/nurt-trash/Cargo.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+[package]
+name = "nurt-trash"
+description = "Trash of Danaco Nurt: recording, recovery, undo, redo and retention."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+failpoints = ["nurt-fs/failpoints"]
+# Setup of the performance tests in tests/perf.rs.
+testing = ["nurt-fs/conformance"]
+
+[dependencies]
+nurt-contracts = { workspace = true }
+nurt-types = { workspace = true }
+nurt-log = { workspace = true }
+nurt-fs = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+base64 = { workspace = true }
+zstd = { workspace = true }
+crc32fast = { workspace = true }
+serde_json_canonicalizer = { workspace = true }
+uuid = { workspace = true }
+toml_edit = { workspace = true }
+similar = { workspace = true }
+globset = { workspace = true }
+
+[dev-dependencies]
+nurt-testkit = { workspace = true }
+tempfile = { workspace = true }
+proptest = { workspace = true }
+nurt-trash = { path = ".", features = ["testing"] }
+nurt-fs = { workspace = true, features = ["conformance", "failpoints", "mutation-audit"] }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

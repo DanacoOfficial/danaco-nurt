@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.worktree. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.worktree
@@ -86,7 +86,7 @@ deleted.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | Remove moves the working tree directory into the journal before unregistering it. |
+| Reversibility conditions | Remove moves the working tree directory into the trash before unregistering it. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|

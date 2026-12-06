@@ -6,7 +6,7 @@
 // Responsibility:   The list of error codes is the same in the code, in the specification and in every published schema.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests assert through `unwrap`, `expect` and `panic!`.
@@ -266,7 +266,7 @@ fn scanner_finds_codes() {
         mentioned_codes("see `E_STALE`, not NURT_E_IO or E_* or E_"),
         ["E_STALE"]
     );
-    assert_eq!(mentioned_codes("E_JOURNAL_PARTIAL."), ["E_JOURNAL_PARTIAL"]);
+    assert_eq!(mentioned_codes("E_LOG_PARTIAL."), ["E_LOG_PARTIAL"]);
 }
 
 #[test]

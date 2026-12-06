@@ -6,7 +6,7 @@
 // Responsibility:   Privilege elevation through the `nurt` executable: the call parameters on the command line and on a stage, and the hidden subcommand `elevated-exec`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Privilege elevation through the `nurt` executable: the call parameters on
@@ -24,12 +24,21 @@ use std::process::{Command, Output, Stdio};
 use nurt_contracts::envelope::Response;
 use nurt_contracts::report::ReportStatus;
 
-const BIN: &str = env!("CARGO_BIN_EXE_nurt");
+/// Path of the binary under test. A nextest archive runs outside the build
+/// directory, so the path nextest sets at run time takes precedence over the
+/// compile-time path, which exists only in the build directory.
+fn bin() -> &'static str {
+    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        std::env::var("NEXTEST_BIN_EXE_nurt")
+            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt").to_owned())
+    })
+}
 
 /// Runs the executable in `home` with `stdin`, a clean environment that
 /// keeps `PATH`, and the configuration file `config` when given.
 fn nurt_in(home: &Path, args: &[&str], stdin: &str, config: Option<&str>) -> Output {
-    let mut command = Command::new(BIN);
+    let mut command = Command::new(bin());
     command
         .args(args)
         .env_clear()

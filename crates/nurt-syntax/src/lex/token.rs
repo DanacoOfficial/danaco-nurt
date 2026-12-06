@@ -6,7 +6,7 @@
 // Responsibility:   Largest integer that a literal may denote, `2^53 - 1`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::ops::Range;
@@ -85,6 +85,11 @@ pub enum LexContext {
     /// whitespace follows it (`find "/a" /re/`); otherwise, and always in
     /// variant B, `/` is division (`a / b`, `a/b`).
     Operator,
+    /// The parser expects the key of a map: a word may have upper case
+    /// letters (`{RUSTUP_TOOLCHAIN: "stable"}`), as the name of a variable of
+    /// the environment has; `/` starts a regular expression as in
+    /// [`LexContext::Value`].
+    Key,
 }
 
 /// Options of the lexer.

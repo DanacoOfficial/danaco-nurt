@@ -6,7 +6,7 @@
 // Responsibility:   Collection and merging of irreversibility reasons.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Collection and merging of irreversibility reasons.
@@ -107,11 +107,11 @@ fn entries_follow_the_declaration_order_of_reasons() {
 
 #[test]
 fn duplicate_entries_are_merged_and_counts_added() {
-    let changes = [change("/srv/app/a", Some(Irreversible::JournalError))];
+    let changes = [change("/srv/app/a", Some(Irreversible::TrashError))];
     let reported = vec![
-        entry(Irreversible::JournalError, Some("/srv/app/a"), None),
-        entry(Irreversible::JournalEntriesExpired, None, Some(2)),
-        entry(Irreversible::JournalEntriesExpired, None, Some(3)),
+        entry(Irreversible::TrashError, Some("/srv/app/a"), None),
+        entry(Irreversible::TrashEntriesExpired, None, Some(2)),
+        entry(Irreversible::TrashEntriesExpired, None, Some(3)),
         entry(Irreversible::ServiceChanged, Some("service:nginx"), None),
         entry(Irreversible::ServiceChanged, Some("service:nginx"), None),
     ];
@@ -119,9 +119,55 @@ fn duplicate_entries_are_merged_and_counts_added() {
         collect_irreversible(&changes, reported),
         vec![
             entry(Irreversible::ServiceChanged, Some("service:nginx"), None),
-            entry(Irreversible::JournalEntriesExpired, None, Some(5)),
-            entry(Irreversible::JournalError, Some("/srv/app/a"), None),
+            entry(Irreversible::TrashEntriesExpired, None, Some(5)),
+            entry(Irreversible::TrashError, Some("/srv/app/a"), None),
         ]
+    );
+}
+
+#[test]
+fn an_entry_of_a_change_and_the_journal_entry_of_the_same_target_are_one() {
+    let changes = [change(
+        "/srv/app/a.pyc",
+        Some(Irreversible::PreviousContentNotKept),
+    )];
+    let described = IrreversibleEntry {
+        detail: Some("a long description".to_owned()),
+        ..entry(
+            Irreversible::PreviousContentNotKept,
+            Some("/srv/app/a.pyc"),
+            None,
+        )
+    };
+    let merged = collect_irreversible(&changes, vec![described.clone()]);
+    assert_eq!(merged, vec![described]);
+}
+
+#[test]
+fn the_total_of_a_plan_is_dropped_when_every_target_is_named() {
+    let total = IrreversibleEntry {
+        detail: Some("`erase` removes 3 files permanently".to_owned()),
+        ..entry(Irreversible::PreviousContentNotKept, None, Some(3))
+    };
+    let named: Vec<IrreversibleEntry> = ["a", "b", "c"]
+        .iter()
+        .map(|name| IrreversibleEntry {
+            detail: Some(format!("erased {name}")),
+            ..entry(
+                Irreversible::PreviousContentNotKept,
+                Some(&format!("/srv/app/{name}")),
+                None,
+            )
+        })
+        .collect();
+    let mut reported = vec![total.clone()];
+    reported.extend(named.clone());
+    assert_eq!(collect_irreversible(&[], reported), named);
+    let mut fewer = vec![total.clone()];
+    fewer.extend(named.into_iter().take(2));
+    assert!(
+        collect_irreversible(&[], fewer).contains(&total),
+        "a total that names more targets than the entries is kept"
     );
 }
 

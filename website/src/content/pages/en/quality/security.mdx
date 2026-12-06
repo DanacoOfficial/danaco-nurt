@@ -29,7 +29,7 @@ A report names the affected version, commit or release artifact, the operating s
 
 Fixed vulnerabilities are described in a security advisory of the repository and in the changelog; a CVE identifier is requested where appropriate, and reporters are credited unless they ask otherwise.
 
-The scope covers the `nurt` executable and `libnurt`, the Model Context Protocol server and the language server, the journal including recovery and undo, the release artifacts, installers and packages, and the continuous integration configuration. The policy names as relevant issues the execution of effects that the program check did not show or permit, escapes from the configured working scope, loss or corruption of journal data, unsafe extraction of archives, command injection through argument quoting, memory safety defects in the C interface, and disclosure of credentials or environment data in reports. Vulnerabilities in third-party Rust crates are also reported to the maintainers of the crate and to the RustSec advisory database.
+The scope covers the `nurt` executable and `libnurt`, the Model Context Protocol server and the language server, the trash including recovery and undo, the release artifacts, installers and packages, and the continuous integration configuration. The policy names as relevant issues the execution of effects that the program check did not show or permit, escapes from the configured working scope, loss or corruption of trash data, unsafe extraction of archives, command injection through argument quoting, memory safety defects in the C interface, and disclosure of credentials or environment data in reports. Vulnerabilities in third-party Rust crates are also reported to the maintainers of the crate and to the RustSec advisory database.
 
 ## Supported versions
 
@@ -43,9 +43,9 @@ The documentation lists the properties that limit the effect of a program ([Secu
 - **No shell.** Programs do not pass through a shell; a path is one value and is not split or expanded.
 - **One effect per program.** A program with more than one changing or running command is rejected with `E_ONE_EFFECT`.
 - **Report.** Each run reports its targets, unusual effects and irreversible effects.
-- **Secrets.** Parameters marked `secret` in the catalog are masked in the journal, the report and printed trees. The value of `accounts.password` goes to standard input.
+- **Secrets.** Parameters marked `secret` in the catalog are masked in the log, the report and printed trees. The value of `accounts.password` goes to standard input.
 - **Project files.** A project file cannot grant itself trust: the keys that widen trust are ignored in `.nurt.toml`.
-- **Journal.** Effects are recorded in the journal and undone with `undo`; the [reliability](/quality/reliability/) page describes the guarantees.
+- **Trash.** Effects are recorded in the trash and undone with `undo`; the [reliability](/quality/reliability/) page describes the guarantees.
 
 ## Privileges
 
@@ -57,7 +57,7 @@ The console does not raise privileges by itself. A call asks for the rights of t
 | `sudo`, `doas`, `run0` | `nurt elevated-exec` runs with the rights of the administrator and reads one request on standard input; no shell text is built and no password is asked |
 | `broker` | the privileged service `nurt-elevation` |
 
-Access control is that of the operating system: an account that is allowed to run `nurt` through `sudo`, `doas` or `run0` is administrator-equivalent. The elevated process runs only when its identity is the administrator or the account named by `as_user`, and writes its journal entry with the rights of the account that asked. Files changed by a program started with `run` and `privilege: elevated` are not preserved and the entry is irreversible.
+Access control is that of the operating system: an account that is allowed to run `nurt` through `sudo`, `doas` or `run0` is administrator-equivalent. The elevated process runs only when its identity is the administrator or the account named by `as_user`, and writes its trash entry with the rights of the account that asked. Files changed by a program started with `run` and `privilege: elevated` are not preserved and the entry is irreversible.
 
 ## Requirements for integrators
 

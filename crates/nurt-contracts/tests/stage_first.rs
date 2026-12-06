@@ -6,7 +6,7 @@
 // Responsibility:   A sample implementation of `first` runs on an in-memory record stream with an execution context composed of test doubles.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A sample implementation of `first` runs on an in-memory record stream with
@@ -480,6 +480,25 @@ fn per_stage_context_shares_cancellation_and_notes() {
         stage_ctx.host().env_var("LANG"),
         Some(OsString::from("C.UTF-8"))
     );
+}
+
+#[test]
+fn text_reads_a_word_of_an_enumeration_as_it_reads_quoted_text() {
+    let args = BoundArgs::new("program.search")
+        .with(
+            "kind",
+            ArgValue::Value(Value::Enum("programs".to_owned())),
+            false,
+        )
+        .with(
+            "name",
+            ArgValue::Value(Value::Text("cargo".to_owned())),
+            false,
+        )
+        .with("count", ArgValue::Value(Value::Int(3)), false);
+    assert_eq!(args.text("kind").unwrap(), Some("programs"));
+    assert_eq!(args.text("name").unwrap(), Some("cargo"));
+    assert!(args.text("count").is_err(), "a number is not text");
 }
 
 #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Correction invariants checked on surface and bound trees, and a property test of path literals.
 // Dependencies:     nurt_contracts, proptest, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction invariants checked on surface and bound trees, and a property
@@ -303,6 +303,37 @@ fn never_replaces_or_adds_a_changing_stage() {
     )])]));
     assert_eq!(
         violated(check(&reading, &after, &[], None, &tables)),
+        Invariant::EffectKind
+    );
+}
+
+#[test]
+fn a_run_that_reads_the_previous_run_is_one_changing_stage() {
+    let tables = load_embedded().unwrap();
+    let command = |words: &[&str]| json!({ "t": "list", "items": words.iter().map(|word| text(word)).collect::<Vec<_>>() });
+    let before = surface(json!([pipeline(&[
+        written("run", &[("", command(&["gzip", "-dc", "/srv/a.tar.gz"]))]),
+        written(
+            "run",
+            &[
+                ("", command(&["tar", "-t"])),
+                ("input", json!({ "t": "ident", "v": "stdin" })),
+            ]
+        ),
+    ])]));
+    let after = bound(json!([pipeline(&[resolved(
+        "run",
+        "process",
+        "run",
+        &[("command", command(&["gzip", "-dc", "/srv/a.tar.gz"]), false)]
+    )])]));
+    assert!(check(&before, &after, &[], None, &tables).is_ok());
+    let unlinked = surface(json!([pipeline(&[
+        written("run", &[("", command(&["gzip", "-dc", "/srv/a.tar.gz"]))]),
+        written("run", &[("", command(&["tar", "-t"]))]),
+    ])]));
+    assert_eq!(
+        violated(check(&unlinked, &after, &[], None, &tables)),
         Invariant::EffectKind
     );
 }

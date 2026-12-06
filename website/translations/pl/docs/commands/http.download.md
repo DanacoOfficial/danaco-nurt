@@ -43,7 +43,10 @@ tym bajtów wznowionego pliku częściowego. Niezgodność usuwa plik częściow
 pozostawia cel bez zmian.
 
 Po pełnym przesłaniu ze zgodnym skrótem zawartość zastępuje cel w jednym kroku, a
-plik częściowy jest usuwany. Katalog `to` musi istnieć.
+plik częściowy jest usuwany. Z `parents: true` (domyślnie, jak w `write`) brakujące
+katalogi nad `to` są tworzone najpierw, od najwyższego, a każdy jest wpisem
+`create` w `changes`; `undo` ich nie usuwa, tylko przywraca plik. Z
+`parents: false` brakujący katalog kończy polecenie błędem `E_NOT_FOUND`.
 
 ## Parametry {#parameters}
 
@@ -52,6 +55,7 @@ plik częściowy jest usuwany. Katalog `to` musi istnieć.
 | `url` | `text` | wymagany | Adres pliku. |
 | `to` | `path` | wymagany | Plik do zapisania. |
 | `resume` | `bool` | `true` | Kontynuuje częściowe pobieranie. |
+| `parents` | `bool` | `true` | Tworzy brakujące katalogi nadrzędne pliku. |
 | `hash` | `text` | brak | Oczekiwany skrót pliku, na przykład sha256:<hex>; niezgodność pozostawia cel bez zmian. |
 | `headers` | `map<text>` | brak | Nagłówki żądania. |
 | `timeout` | `duration` | `300s` | Limit czasu pobierania. |
@@ -79,7 +83,7 @@ Zdarzenia postępu fazy `receive` raportują odebrane bajty.
 | Warunki odwracalności | Zapisany plik jest odwracalny; samo żądanie tylko odczytuje z sieci. |
 
 Żądanie tylko odczytuje z sieci i nie jest zapisywane jako skutek nieodwracalny.
-Plik częściowy i jego opis są zapisywane poza dziennikiem i nie są cofane; są
+Plik częściowy i jego opis są zapisywane poza koszem i nie są cofane; są
 usuwane po udanym pobraniu oraz po niezgodności skrótu.
 
 ## Przykłady {#examples}
@@ -120,7 +124,7 @@ http.download "https://example.org/data.csv" "/home/user/data.csv" |> select aft
 |---|---|---|
 | `E_ARG` | `url` nie jest prawidłowym adresem HTTP ani HTTPS. | Podaj adres taki jak `https://example.org/file`. |
 | `E_INVALID_VALUE` | `hash` nie ma znanego algorytmu albo ma błędną liczbę cyfr, `headers` ustawia `Range` lub `If-Range`, `timeout` wynosi zero albo `to` nie jest zwykłym plikiem. | Popraw wartość zgodnie z opisem w komunikacie. |
-| `E_NOT_FOUND` | Katalog `to` nie istnieje. | Utwórz katalog, a następnie uruchom polecenie ponownie. |
+| `E_NOT_FOUND` | Katalog `to` nie istnieje, a `parents` ma wartość `false`. | Utwórz katalog albo zostaw `parents: true`. |
 | `E_NETWORK` | Nie można połączyć się z serwerem, uzgadnianie TLS się nie powiodło, połączenie zamyka się przed końcem treści (`problem` `incomplete`) albo serwer odpowiada statusem 400 lub wyższym (`problem` `http_status`, status w `status`). | Sprawdź adres i sieć; uruchom polecenie ponownie, aby wznowić niepełne pobieranie. |
 | `E_HASH_MISMATCH` | Skrót zawartości różni się od `hash`. | Sprawdź oczekiwany skrót i adres. |
 | `E_TIMEOUT` | Pobieranie nie zakończyło się w ramach `timeout`. | Zwiększ `timeout`; następne uruchomienie wznawia częściowe pobieranie. |

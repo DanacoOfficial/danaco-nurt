@@ -18,7 +18,7 @@ schedule.resume <id>... [name: value]...
 
 ## Opis {#description}
 
-`schedule.resume` ponownie czyni wybrane wstrzymane harmonogramy aktywnymi w jednej operacji dziennika i zwraca jeden rekord `effect` dla każdego wybranego harmonogramu. Następny termin uruchomienia jest liczony od chwili wznowienia: harmonogram z `every: 10m` wznowiony o 15:07 uruchomi się następnie o 15:17. Uruchomienie, które przed wstrzymaniem oczekiwało w kolejce `overlap: queue`, jest odrzucane. Pojedynczy czas (`at`), który upłynął w czasie wstrzymania, jest obsługiwany przez `on_missed`.
+`schedule.resume` ponownie czyni wybrane wstrzymane harmonogramy aktywnymi w jednej operacji kosza i zwraca jeden rekord `effect` dla każdego wybranego harmonogramu. Następny termin uruchomienia jest liczony od chwili wznowienia: harmonogram z `every: 10m` wznowiony o 15:07 uruchomi się następnie o 15:17. Uruchomienie, które przed wstrzymaniem oczekiwało w kolejce `overlap: queue`, jest odrzucane. Pojedynczy czas (`at`), który upłynął w czasie wstrzymania, jest obsługiwany przez `on_missed`.
 
 Zmieniają się tylko harmonogramy w stanie `paused`. Harmonogramy aktywne, zakończone i wygasłe są zgłaszane z `action: unchanged` i swoim stanem w `before`, a dla nich nie jest zapisywany żaden plik.
 

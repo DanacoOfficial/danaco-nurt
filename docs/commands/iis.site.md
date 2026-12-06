@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents iis.site. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis.site
@@ -31,7 +31,7 @@ iis.site <action> <name> [name: value]...
 
 `remove` deletes the site element with its applications and bindings. The directories of the site stay on disk.
 
-The change is a change of the target `iis:site:<name>`. The file goes through the journal: `undo` restores it, and IIS reads it again. The command needs the rights to write the file; `privilege: elevated` runs it as the administrator. Without `config` the command needs Windows.
+The change is a change of the target `iis:site:<name>`. The file goes through the trash: `undo` restores it, and IIS reads it again. The command needs the rights to write the file; `privilege: elevated` runs it as the administrator. Without `config` the command needs Windows.
 
 ## Parameters
 
@@ -63,7 +63,7 @@ The change is a change of the target `iis:site:<name>`. The file goes through th
 | Effect | `local` |
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `builtin` |
-| Reversibility conditions | `undo` restores the configuration file from the journal. The directories of a removed site stay on disk. |
+| Reversibility conditions | `undo` restores the configuration file from the trash. The directories of a removed site stay on disk. |
 
 ## Examples
 

@@ -6,7 +6,7 @@
 // Responsibility:   Values of shell words: `$VAR` in text, parameter expansions `${v#p}` and arithmetic `$(( ))` as expressions.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values of shell words: `$VAR` in text, parameter expansions `${v#p}` and
@@ -527,6 +527,7 @@ fn call(function: &str, args: Vec<Expr>) -> Expr {
     Expr::Call {
         function: function.to_owned(),
         args,
+        names: Vec::new(),
         span: None,
     }
 }
@@ -609,6 +610,7 @@ fn join_pieces(pieces: Vec<Piece>, span: Span) -> Expr {
     Expr::Call {
         function: "format".to_owned(),
         args,
+        names: Vec::new(),
         span: Some(span),
     }
 }

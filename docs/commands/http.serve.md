@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents http.serve. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # http.serve
@@ -174,6 +174,7 @@ The result is one `map` record:
 | `static_files` | Requests answered with a file below `root`. |
 | `handled` | Requests answered by the pipeline `handler`. |
 | `failures` | Runs of a pipeline that failed. |
+| `last_error` | Request or event, code and message of the last pipeline that failed, or `null`; the client only gets `500`, so the cause is read here. |
 | `rejected` | Connections and requests refused by `max_connections` and `rate_limit`. |
 | `websocket_connections`, `websocket_messages` | WebSocket connections opened and messages received. |
 
@@ -194,7 +195,7 @@ request. They go to the event stream of the call.
 The static check reports the address as a network target (`http` or `https`)
 and `root`, `cert` and `key` as paths, and marks the command as one that
 waits. Files below `root` are only read. A pipeline of the call may change
-files, and those changes are journaled as the effects of the pipeline.
+files, and those changes are recorded as the effects of the pipeline.
 
 ## Examples
 

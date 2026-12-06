@@ -6,7 +6,7 @@
 // Responsibility:   Errors and warnings of known tools found in program output.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors and warnings of known tools found in program output.
@@ -78,6 +78,9 @@ impl Tool {
 pub(super) struct Tally {
     seen: bool,
     errors: u64,
+    /// Of the errors, the tests that failed; only `pytest` tells them from
+    /// the errors outside a test.
+    failed: u64,
     warnings: u64,
     listed: Vec<ExecDiagnostic>,
     index: HashMap<(Option<String>, String), usize>,
@@ -99,9 +102,22 @@ impl Tally {
     /// Counts an error. The first [`MAX_ERRORS_LISTED`] distinct errors, by
     /// code and message, are kept; the same error reported again only raises
     /// the count of the listed one.
-    pub(super) fn error(&mut self, mut found: ExecDiagnostic) {
+    pub(super) fn error(&mut self, found: ExecDiagnostic) {
         self.seen = true;
         self.errors += 1;
+        self.list(found);
+    }
+
+    /// Counts a failed test: an error that is also counted as a failure.
+    pub(super) fn failure(&mut self, found: ExecDiagnostic) {
+        self.seen = true;
+        self.errors += 1;
+        self.failed += 1;
+        self.list(found);
+    }
+
+    /// Lists the error unless it is a repetition of a listed one.
+    fn list(&mut self, mut found: ExecDiagnostic) {
         found.message = one_line(&found.message);
         found.file = found.file.map(|file| one_line(&file));
         let key = (found.code.clone(), found.message.clone());
@@ -115,8 +131,9 @@ impl Tally {
     }
 
     /// Replaces the counts the tool reports itself in a summary line.
-    pub(super) fn totals(&mut self, errors: u64, warnings: Option<u64>) {
+    pub(super) fn totals(&mut self, errors: u64, failed: u64, warnings: Option<u64>) {
         self.errors = self.errors.max(errors);
+        self.failed = self.failed.max(failed);
         if let Some(warnings) = warnings {
             self.warnings = warnings;
         }
@@ -169,6 +186,7 @@ impl Collector {
         Some(ExecDiagnostics {
             tool: best.name().to_owned(),
             errors: tally.errors,
+            failed: (tally.failed > 0).then_some(tally.failed),
             warnings: tally.warnings,
             first: tally.listed,
         })

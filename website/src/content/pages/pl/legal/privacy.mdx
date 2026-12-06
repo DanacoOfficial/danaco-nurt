@@ -1,6 +1,6 @@
 ---
 title: Prywatność
-description: "Polityka prywatności witryny Danaco Nurt: dane zapisywane w przeglądarce, dzienniki serwera i dane przechowywane lokalnie przez program nurt."
+description: "Polityka prywatności witryny Danaco Nurt: dane zapisywane w przeglądarce, kosze serwera i dane przechowywane lokalnie przez program nurt."
 section: legal
 order: 1
 eyebrow: Informacje prawne
@@ -36,11 +36,11 @@ Witryna ma wersję angielską i polską. Przy pierwszej wizycie mały skrypt wit
 
 ## Wyszukiwanie
 
-Wyszukiwanie działa w przeglądarce. Witryna serwuje indeks wyszukiwania (zbudowany przez Pagefind) jako pliki, tak jak każdą inną stronę, a przeglądarka wyszukuje Twoje zapytanie w tym indeksie lokalnie. Tekst zapytania pozostaje w przeglądarce; przeglądarka pobiera z witryny pliki indeksu, a te żądania pojawiają się w dziennikach serwera tak jak każde inne żądanie. Wyszukiwanie jest jedną z funkcji używających JavaScriptu; same strony czyta się bez niego.
+Wyszukiwanie działa w przeglądarce. Witryna serwuje indeks wyszukiwania (zbudowany przez Pagefind) jako pliki, tak jak każdą inną stronę, a przeglądarka wyszukuje Twoje zapytanie w tym indeksie lokalnie. Tekst zapytania pozostaje w przeglądarce; przeglądarka pobiera z witryny pliki indeksu, a te żądania pojawiają się w koszach serwera tak jak każde inne żądanie. Wyszukiwanie jest jedną z funkcji używających JavaScriptu; same strony czyta się bez niego.
 
-## Dzienniki serwera
+## Kosze serwera
 
-Serwer WWW zapisuje żądania. Dzienniki tej witryny należą do hostingu, na którym witryna jest wdrożona. Dane, które zawierają, okres przechowywania i osoby uprawnione do odczytu zależą od hostingu wdrożenia. Kopia witryny uruchomiona samodzielnie zapisuje własne dzienniki, które należą do Ciebie.
+Serwer WWW zapisuje żądania. Kosze tej witryny należą do hostingu, na którym witryna jest wdrożona. Dane, które zawierają, okres przechowywania i osoby uprawnione do odczytu zależą od hostingu wdrożenia. Kopia witryny uruchomiona samodzielnie zapisuje własne kosze, które należą do Ciebie.
 
 ## Odnośniki zewnętrzne
 
@@ -52,8 +52,8 @@ Ta sekcja dotyczy programu, a nie witryny.
 
 - Rozszerzenie dla Visual Studio Code nie zbiera telemetrii i nie wysyła danych przez sieć. Jego testy sprawdzają, że manifest nie wymienia biblioteki telemetrii i nie definiuje ustawienia telemetrii.
 - Program korzysta z sieci, gdy program w języku o to prosi, na przykład przez polecenia sieciowe i kontroli wersji. Użycie sieci jest efektem polecenia, które piszesz.
-- Dziennik, konfiguracja i stan programu są przechowywane na Twoim komputerze, w katalogach wymienionych w [konwencjach nazewniczych](/pl/docs/conventions/naming/): w dzienniku poleceń `nurt.log` i w koszu `nurt.trash` (`/var/lib/nurt.log`, `/var/lib/nurt.trash` i `.nurt.trash` w punkcie montowania po `nurt setup`, w przeciwnym razie `.nurt/` na woluminie) oraz w katalogu stanu użytkownika (`$XDG_STATE_HOME/nurt/` w Linuksie, `~/Library/Application Support/Nurt/` w macOS, `%LOCALAPPDATA%\Nurt\` w Windows).
-- Każde uruchomienie zwraca wywołującemu raport zmian w postaci tekstu, JSON lub Markdown, a dziennik zapisuje zmiany plików na Twoich woluminach do przeglądu i cofania.
+- Kosz, konfiguracja i stan programu są przechowywane na Twoim komputerze, w katalogach wymienionych w [konwencjach nazewniczych](/pl/docs/conventions/naming/): w koszu poleceń `nurt.log` i w koszu `nurt.trash` (`/var/lib/nurt.log`, `/var/lib/nurt.trash` i `.nurt.trash` w punkcie montowania po `nurt setup`, w przeciwnym razie `.nurt/` na woluminie) oraz w katalogu stanu użytkownika (`$XDG_STATE_HOME/nurt/` w Linuksie, `~/Library/Application Support/Nurt/` w macOS, `%LOCALAPPDATA%\Nurt\` w Windows).
+- Każde uruchomienie zwraca wywołującemu raport zmian w postaci tekstu, JSON lub Markdown, a kosz zapisuje zmiany plików na Twoich woluminach do przeglądu i cofania.
 
 Strony [bezpieczeństwo](/pl/quality/security/) i [łańcuch dostaw](/pl/quality/supply-chain/) opisują, jak sprawdza się kod i jego zależności.
 

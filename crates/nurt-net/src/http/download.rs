@@ -6,7 +6,7 @@
 // Responsibility:   Download of a file over HTTP.
 // Dependencies:     indexmap, nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Download of a file over HTTP.
@@ -58,6 +58,7 @@ pub const COMMAND: &str = "http.download";
 const PARAM_URL: &str = "url";
 const PARAM_TO: &str = "to";
 const PARAM_RESUME: &str = "resume";
+const PARAM_PARENTS: &str = "parents";
 const PARAM_HASH: &str = "hash";
 const PARAM_HEADERS: &str = "headers";
 const PARAM_TIMEOUT: &str = "timeout";
@@ -242,18 +243,21 @@ impl Hasher {
     }
 }
 
-/// Arguments of one download.
+/// Arguments of one download; `P` is the target path: as written in the
+/// static check, resolved below the base directory when the program runs.
 #[derive(Debug, Clone)]
-struct Params {
+struct Params<P = AbsPath> {
     target: Target,
-    to: AbsPath,
+    to: P,
     resume: bool,
+    parents: bool,
     hash: Option<ExpectedHash>,
     headers: Vec<(String, String)>,
     timeout: Duration,
 }
 
-impl Params {
+impl Params<String> {
+    /// The arguments as written; the target path is not resolved.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         args.require(PARAM_URL)?;
         let url = args
@@ -263,9 +267,25 @@ impl Params {
             target: Target::parse(url)?,
             to: target_path(args)?,
             resume: args.bool(PARAM_RESUME)?.unwrap_or(true),
+            parents: args.bool(PARAM_PARENTS)?.unwrap_or(true),
             hash: args.text(PARAM_HASH)?.map(str::parse).transpose()?,
             headers: headers(args)?,
             timeout: timeout(args)?,
+        })
+    }
+
+    /// The arguments with the target path resolved as the file commands
+    /// resolve a path: below the base directory of the request when it is
+    /// not absolute.
+    fn resolve(self, ctx: &ExecCtx) -> Result<Params> {
+        Ok(Params {
+            to: crate::paths::resolve(&self.to, ctx)?,
+            target: self.target,
+            resume: self.resume,
+            parents: self.parents,
+            hash: self.hash,
+            headers: self.headers,
+            timeout: self.timeout,
         })
     }
 }
@@ -277,9 +297,9 @@ fn type_error(name: &str, expected: &str) -> Error {
     )
 }
 
-fn target_path(args: &BoundArgs) -> Result<AbsPath> {
+fn target_path(args: &BoundArgs) -> Result<String> {
     match args.require(PARAM_TO)? {
-        Value::Path(path) | Value::Text(path) => Ok(AbsPath::new(path.as_str())?),
+        Value::Path(path) | Value::Text(path) => Ok(path.clone()),
         other => Err(type_error(
             PARAM_TO,
             &format!("a path, not {}", other.type_name()),
@@ -718,24 +738,88 @@ fn existing_target(ctx: &ExecCtx, to: &AbsPath) -> Result<Option<Existing>> {
     }
 }
 
-fn require_directory(to: &AbsPath) -> Result<()> {
-    let parent = to.parent().ok_or_else(|| {
-        Error::new(
+/// Directories above the target that do not exist yet, the topmost first.
+///
+/// # Errors
+///
+/// `E_INVALID_VALUE` when a parent exists and is not a directory.
+fn missing_directories(to: &AbsPath) -> Result<Vec<AbsPath>> {
+    let mut missing = Vec::new();
+    let mut current = to.parent();
+    while let Some(directory) = current {
+        match fs::metadata(directory.as_path()) {
+            Ok(meta) if meta.is_dir() => break,
+            Ok(_) => {
+                return Err(Error::new(
+                    ErrorCode::InvalidValue,
+                    format!(
+                        "`{}` is not a directory: the parents of a target must be directories",
+                        directory.to_language_string()
+                    ),
+                ));
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                current = directory.parent();
+                missing.push(directory);
+            }
+            Err(error) => return Err(io_error(directory.as_path(), "read", &error)),
+        }
+    }
+    missing.reverse();
+    Ok(missing)
+}
+
+/// Directories the download has to create above the target, the topmost
+/// first.
+///
+/// # Errors
+///
+/// `E_NOT_FOUND` when a directory is missing and `parents` is false, and
+/// `E_INVALID_VALUE` when `to` has no parent or a parent is not a directory.
+fn planned_directories(params: &Params) -> Result<Vec<AbsPath>> {
+    if params.to.parent().is_none() {
+        return Err(Error::new(
             ErrorCode::InvalidValue,
             "`to` must name a file, not the root directory",
-        )
-    })?;
-    if fs::metadata(parent.as_path()).is_ok_and(|meta| meta.is_dir()) {
-        return Ok(());
+        ));
     }
-    Err(Error::new(
-        ErrorCode::NotFound,
-        format!(
-            "directory `{}` does not exist; create it before the download",
-            parent.to_language_string()
-        ),
-    )
-    .with_found(parent.to_language_string()))
+    let missing = missing_directories(&params.to)?;
+    match missing.first() {
+        Some(top) if !params.parents => Err(Error::new(
+            ErrorCode::NotFound,
+            format!(
+                "directory `{}` does not exist; create it or set `parents: true`",
+                top.to_language_string()
+            ),
+        )
+        .with_found(top.to_language_string())),
+        _ => Ok(missing),
+    }
+}
+
+/// Creates the directories above the target that are missing, and returns the
+/// changes that describe them.
+fn create_directories(params: &Params) -> Result<Vec<Change>> {
+    let missing = planned_directories(params)?;
+    for directory in &missing {
+        fs::create_dir(directory.as_path())
+            .or_else(|error| {
+                if error.kind() == io::ErrorKind::AlreadyExists {
+                    Ok(())
+                } else {
+                    Err(error)
+                }
+            })
+            .map_err(|error| io_error(directory.as_path(), "created", &error))?;
+    }
+    Ok(directory_changes(&missing))
+}
+
+fn directory_changes(directories: &[AbsPath]) -> Vec<Change> {
+    directories
+        .iter()
+        .map(|directory| Change::new(directory.to_language_string(), ChangeAction::Create))
+        .collect()
 }
 
 fn planned_change(to: &AbsPath, existing: Option<Existing>) -> Change {
@@ -806,7 +890,7 @@ fn switch_in(
     let target = preserved
         .into_iter()
         .next()
-        .ok_or_else(|| Error::new(ErrorCode::Internal, "the journal declared no target"))?;
+        .ok_or_else(|| Error::new(ErrorCode::Internal, "the trash declared no target"))?;
     {
         let mut handle = tx.stage(target.index)?;
         let mut source =
@@ -897,7 +981,7 @@ impl StageImpl for Download {
             port: Some(params.target.port()),
             url: Some(params.target.display_url()),
         });
-        info.paths.push(params.to.to_language_string());
+        info.paths.push(params.to);
         Ok(info)
     }
 
@@ -914,10 +998,11 @@ impl EffectStage for Download {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         ctx.checkpoint()?;
-        let params = Params::from_args(args)?;
-        require_directory(&params.to)?;
+        let params = Params::from_args(args)?.resolve(ctx)?;
+        let directories = planned_directories(&params)?;
         let existing = existing_target(ctx, &params.to)?;
         let mut plan = EffectPlan::new();
+        plan.changes.extend(directory_changes(&directories));
         plan.changes.push(planned_change(&params.to, existing));
         Ok(plan.with_state(Planned { params, existing }))
     }
@@ -932,11 +1017,12 @@ impl EffectStage for Download {
         let planned = match plan.take_state::<Planned>() {
             Some(planned) => planned,
             None => {
-                let params = Params::from_args(args)?;
+                let params = Params::from_args(args)?.resolve(ctx)?;
                 let existing = existing_target(ctx, &params.to)?;
                 Planned { params, existing }
             }
         };
+        let created = create_directories(&planned.params)?;
         let transfer = Transfer::new(&planned.params, ctx);
         let fetched = transfer.run()?;
         if let Some(expected) = &planned.params.hash
@@ -959,19 +1045,21 @@ impl EffectStage for Download {
         require_room(ctx, &planned.params.to, fetched.size)?;
         let change = switch_in(&planned, &transfer.part, &fetched, tx)?;
         transfer.part.discard()?;
+        let mut changes = created;
+        changes.push(change);
         let effect = Effect {
             status: EffectStatus::Ok,
             kind: COMMAND.to_owned(),
             op: tx.op().map(|op| op.0),
-            targets: Some(1),
-            changes: Some(vec![change.clone()]),
+            targets: Some(changes.len() as u64),
+            changes: Some(changes.clone()),
             after: Some(download_object(&planned.params, &fetched)),
             ..Effect::default()
         };
         let mut outcome = EffectOutcome::new(StageOutput::records(RecordStream::once(
             Record::from(effect),
         )));
-        outcome.changes = vec![change];
+        outcome.changes = changes;
         Ok(outcome)
     }
 }

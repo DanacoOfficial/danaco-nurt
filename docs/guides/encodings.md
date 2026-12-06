@@ -11,7 +11,7 @@ commands: [info, read, write, convert, find, filter, select]
 <!-- Responsibility:   Documents encodings. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # encodings
@@ -35,7 +35,7 @@ write "/srv/app/notes.txt" "first\nsecond\n" mode: create line_ending: crlf bom:
 
 ## Conversion
 
-`convert` changes the encoding, the line endings or the byte order mark of files. A parameter that is not given leaves that property unchanged, and `line_ending: keep` states this explicitly. The conversion is recorded in the journal and can be undone.
+`convert` changes the encoding, the line endings or the byte order mark of files. A parameter that is not given leaves that property unchanged, and `line_ending: keep` states this explicitly. The conversion is recorded in the trash and can be undone.
 
 ```nurt
 convert "/srv/legacy/readme.txt" encoding: "utf-8" line_ending: lf

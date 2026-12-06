@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents diff. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # diff
@@ -79,6 +79,10 @@ Fields of the `hunk` record:
 
 An added or deleted empty file and a renamed file give one record without
 lines.
+
+The text view and the Markdown view write the hunks as a unified difference
+(`--- a/path`, `+++ b/path`, `@@ -old +new @@` and the lines), as `git.diff`
+does; the verbosity `detailed`, `fields` and the JSON view give the records.
 
 ## Effect
 

@@ -23,7 +23,7 @@ keywords: [JSON-RPC, MCP, LSP, nurt-rpc, events, tool definition, versioning]
 | Language server | Language Server Protocol 3.17 over JSON-RPC | `nurt lsp` | `nurt-langserver` |
 | C ABI | functions of `libnurt` in the host process | the host loads the library | `nurt-ffi` |
 
-The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` are linked by Cargo features of `nurt-cli`, and the default build links all of them. `nurt serve` is part of every build. Language errors, such as an unknown command or a failed assertion, are part of the report in every interface; call errors, such as malformed JSON or an unknown method, are errors of the interface.
+The subcommands `mcp`, `lsp`, `migrate`, `service` and `trash` are linked by Cargo features of `nurt-cli`, and the default build links all of them. `nurt serve` is part of every build. Language errors, such as an unknown command or a failed assertion, are part of the report in every interface; call errors, such as malformed JSON or an unknown method, are errors of the interface.
 
 ## The nurt-rpc/1 protocol
 

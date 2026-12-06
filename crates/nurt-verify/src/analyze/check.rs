@@ -6,7 +6,7 @@
 // Responsibility:   The checks of `analyze.check`: external tools and built-in analyses.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The checks of `analyze.check`: external tools and built-in analyses.
@@ -131,12 +131,57 @@ fn tool_paths(tool: Tool, scope: &Scope) -> Option<Vec<String>> {
     })
 }
 
+/// Number of files a check examined, and of files of its scope it could not.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Tally {
+    checked: u64,
+    skipped: u64,
+}
+
+impl Tally {
+    /// Writes the counts and the sentence about them into `check`. A check
+    /// that examined no file did not check anything: its status is `skipped`.
+    fn describe(self, check: &mut AnalysisCheck) {
+        check.files = Some(self.checked);
+        check.skipped = (self.skipped > 0).then_some(self.skipped);
+        if self.checked == 0 {
+            check.status = CheckStatus::Skipped;
+            check.message = Some(if self.skipped > 0 {
+                format!(
+                    "no file could be examined: {} skipped (unsupported language, too large or unreadable)",
+                    self.skipped
+                )
+            } else {
+                "no files in scope".to_owned()
+            });
+        } else {
+            check.message = Some(checked_message(self.checked, self.skipped));
+        }
+    }
+}
+
+/// `checked N files`, with the number of skipped files when there are some.
+fn checked_message(checked: u64, skipped: u64) -> String {
+    let noun = if checked == 1 { "file" } else { "files" };
+    if skipped > 0 {
+        format!("checked {checked} {noun}, skipped {skipped}")
+    } else {
+        format!("checked {checked} {noun}")
+    }
+}
+
+/// A check whose tool could not be used: the sentence names the tool.
+fn unavailable(check: &mut AnalysisCheck, reason: &str) {
+    check.message = Some(format!("tool unavailable: {reason}"));
+}
+
 fn run_one(
     ctx: &ExecCtx,
     request: &CheckRequest,
     tool: Tool,
     program: PathBuf,
     paths: &[String],
+    files: u64,
     tracker: Option<&Tracker>,
 ) -> ToolReport {
     let started = ctx.clock().monotonic();
@@ -152,6 +197,10 @@ fn run_one(
     match run_captured(ctx, &request.dir, command, None) {
         Err(error) => {
             check.status = CheckStatus::Failed;
+            unavailable(
+                &mut check,
+                &format!("{}: {}", tool.name(), error.data().message),
+            );
             note = Some(missing(format!(
                 "{}: {}",
                 tool.name(),
@@ -169,6 +218,8 @@ fn run_one(
             } else {
                 CheckStatus::Ok
             };
+            check.files = Some(files);
+            check.message = Some(checked_message(files, 0));
         }
     }
     check.findings = Some(findings.len() as u64);
@@ -190,7 +241,7 @@ fn external_checks(
     tracker: Option<&Tracker>,
 ) -> External {
     let search = search_path(ctx);
-    let mut jobs: Vec<(Tool, PathBuf, Vec<String>)> = Vec::new();
+    let mut jobs: Vec<(Tool, PathBuf, Vec<String>, u64)> = Vec::new();
     let mut absent = Vec::new();
     let mut notes = Vec::new();
     let mut languages: BTreeMap<&str, (bool, Vec<Tool>)> = BTreeMap::new();
@@ -204,15 +255,14 @@ fn external_checks(
         match resolve_program(tool, &request.dir, search.as_deref()) {
             Some(program) => {
                 language.0 = true;
-                jobs.push((tool, program, paths));
+                let files = scope.with_extensions(tool.extensions()).len() as u64;
+                jobs.push((tool, program, paths, files));
             }
             None => {
                 language.1.push(tool);
-                absent.push(status_only(
-                    tool.check(),
-                    Some(tool.name()),
-                    CheckStatus::Missing,
-                ));
+                let mut check = status_only(tool.check(), Some(tool.name()), CheckStatus::Missing);
+                unavailable(&mut check, &format!("{} not found in PATH", tool.program()));
+                absent.push(check);
                 notes.push(missing(format!(
                     "{}: program {} not found",
                     tool.name(),
@@ -224,7 +274,12 @@ fn external_checks(
     for kind in [FindingKind::Types, FindingKind::Lint, FindingKind::Format] {
         let named = request.checks.as_ref().is_some_and(|c| c.contains(&kind));
         if named && !found.iter().any(|c| c.tool.check() == kind) {
-            absent.push(status_only(kind, None, CheckStatus::Missing));
+            let mut check = status_only(kind, None, CheckStatus::Missing);
+            unavailable(
+                &mut check,
+                &format!("no {kind} tool is configured in the project"),
+            );
+            absent.push(check);
             notes.push(missing(format!(
                 "{kind}: no tool is configured in the project"
             )));
@@ -236,9 +291,10 @@ fn external_checks(
     let reports = std::thread::scope(|threads| {
         let handles: Vec<_> = jobs
             .iter()
-            .map(|(tool, program, paths)| {
-                let handle = threads
-                    .spawn(move || run_one(ctx, request, *tool, program.clone(), paths, tracker));
+            .map(|(tool, program, paths, files)| {
+                let handle = threads.spawn(move || {
+                    run_one(ctx, request, *tool, program.clone(), paths, *files, tracker)
+                });
                 (*tool, handle)
             })
             .collect();
@@ -328,9 +384,9 @@ fn builtin_checks(
     }
     let Some(code) = ctx.code() else {
         for kind in kinds {
-            result
-                .checks
-                .push(status_only(kind, None, CheckStatus::Missing));
+            let mut check = status_only(kind, None, CheckStatus::Missing);
+            unavailable(&mut check, "the code service is not available");
+            result.checks.push(check);
             result.notes.push(missing(format!(
                 "{kind}: the code service is not available"
             )));
@@ -338,26 +394,38 @@ fn builtin_checks(
         return result;
     };
     let mut tokens: Vec<SourceTokens> = Vec::new();
+    let wants_complexity = kinds.contains(&FindingKind::Complexity);
+    let wants_duplication = kinds.contains(&FindingKind::Duplication);
+    let (mut complexity_files, mut duplication_files) = (Tally::default(), Tally::default());
     for file in &scope.files {
         let path = request.dir.join(file);
-        let Ok(bytes) = read_source(&path) else {
+        let source = read_source(&path).ok().and_then(|bytes| {
+            let language = code.language_of(Some(&path), &bytes)?;
+            Some((bytes, language))
+        });
+        let Some((bytes, language)) = source else {
+            complexity_files.skipped += u64::from(wants_complexity);
+            duplication_files.skipped += u64::from(wants_duplication);
             continue;
         };
-        let Some(language) = code.language_of(Some(&path), &bytes) else {
-            continue;
-        };
-        if kinds.contains(&FindingKind::Complexity)
-            && let Ok(measured) =
-                complexity::measure_file(code, file, &bytes, &language, request.complexity_max)
-        {
-            result.findings.extend(measured.findings);
+        if wants_complexity {
+            match complexity::measure_file(code, file, &bytes, &language, request.complexity_max) {
+                Ok(measured) => {
+                    result.findings.extend(measured.findings);
+                    complexity_files.checked += 1;
+                }
+                Err(_) => complexity_files.skipped += 1,
+            }
         }
         let skip_tests = !request.include_tests && TEST_FILE.is_match(file);
-        if kinds.contains(&FindingKind::Duplication)
-            && !skip_tests
-            && let Ok(source) = duplication::tokenize_file(code, file, &bytes, &language)
-        {
-            tokens.push(source);
+        if wants_duplication && !skip_tests {
+            match duplication::tokenize_file(code, file, &bytes, &language) {
+                Ok(source) => {
+                    tokens.push(source);
+                    duplication_files.checked += 1;
+                }
+                Err(_) => duplication_files.skipped += 1,
+            }
         }
     }
     for kind in &kinds {
@@ -368,10 +436,11 @@ fn builtin_checks(
             if count > 0 {
                 check.status = CheckStatus::Failed;
             }
+            complexity_files.describe(&mut check);
         }
         result.checks.push(check);
     }
-    if kinds.contains(&FindingKind::Duplication) {
+    if wants_duplication {
         let report = duplication::detect(&tokens, DUPLICATION_MIN_LINES);
         let own = result
             .checks
@@ -379,8 +448,9 @@ fn builtin_checks(
             .find(|c| c.check == FindingKind::Duplication.as_str());
         if let Some(own) = own {
             own.findings = Some(report.findings.len() as u64);
+            duplication_files.describe(own);
         }
-        result.duplication_percent = Some(report.percent());
+        result.duplication_percent = (duplication_files.checked > 0).then(|| report.percent());
         result.findings.extend(report.findings);
     }
     result
@@ -493,6 +563,49 @@ mod tests {
             note.detail
                 .unwrap()
                 .contains("eslint: the check ended in a panic")
+        );
+    }
+
+    #[test]
+    fn a_check_says_how_many_files_it_examined() {
+        assert_eq!(checked_message(1, 0), "checked 1 file");
+        assert_eq!(checked_message(2, 0), "checked 2 files");
+        assert_eq!(checked_message(2, 3), "checked 2 files, skipped 3");
+        let mut check = status_only(FindingKind::Complexity, Some("builtin"), CheckStatus::Ok);
+        Tally {
+            checked: 2,
+            skipped: 1,
+        }
+        .describe(&mut check);
+        assert_eq!(check.files, Some(2));
+        assert_eq!(check.skipped, Some(1));
+        assert_eq!(check.message.as_deref(), Some("checked 2 files, skipped 1"));
+        assert!(matches!(check.status, CheckStatus::Ok));
+    }
+
+    #[test]
+    fn a_check_that_examined_no_file_did_not_run() {
+        let mut check = status_only(FindingKind::Duplication, Some("builtin"), CheckStatus::Ok);
+        Tally::default().describe(&mut check);
+        assert!(matches!(check.status, CheckStatus::Skipped));
+        assert_eq!(check.message.as_deref(), Some("no files in scope"));
+        assert_eq!(check.skipped, None);
+        let reasons = not_run(&[check]);
+        assert!(
+            reasons
+                .iter()
+                .any(|r| r.contains("skipped, no files in scope")),
+            "{reasons:?}"
+        );
+    }
+
+    #[test]
+    fn an_unavailable_tool_is_named() {
+        let mut check = status_only(FindingKind::Lint, Some("ruff"), CheckStatus::Missing);
+        unavailable(&mut check, "ruff not found in PATH");
+        assert_eq!(
+            check.message.as_deref(),
+            Some("tool unavailable: ruff not found in PATH")
         );
     }
 }

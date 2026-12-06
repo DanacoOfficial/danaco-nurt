@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/cli-subcommands.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-cli-subcommands/1"
@@ -130,8 +130,8 @@ description = "Manage the background service."
 arguments = ["install | uninstall | status | run"]
 
 [[subcommand]]
-name = "journal"
-description = "Maintain the journal."
+name = "trash"
+description = "Maintain the trash."
 arguments = ["salvage <volume>"]
 
 [[subcommand]]

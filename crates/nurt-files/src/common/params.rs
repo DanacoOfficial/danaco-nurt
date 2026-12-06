@@ -6,7 +6,7 @@
 // Responsibility:   Parameters shared by several commands.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters shared by several commands.
@@ -196,6 +196,22 @@ pub fn if_match_param(args: &BoundArgs, ctx: &ExecCtx) -> Result<Option<IfMatch>
     match args.value(IF_MATCH) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::Text(text)) => parse_expectation(text).map(|tag| Some(IfMatch::One(tag))),
+        // The record of a `read` or `info` held in a name (`if_match: @c`), or
+        // a list of one such record or one etag (`if_match: @c.etag`).
+        Some(Value::Record(record)) => match record.get("etag") {
+            Some(Value::Text(text)) => parse_expectation(text).map(|tag| Some(IfMatch::One(tag))),
+            _ => Err(type_error(args.command(), IF_MATCH, expected)),
+        },
+        Some(Value::List(items)) if items.len() == 1 => match &items[0] {
+            Value::Text(text) => parse_expectation(text).map(|tag| Some(IfMatch::One(tag))),
+            Value::Record(record) => match record.get("etag") {
+                Some(Value::Text(text)) => {
+                    parse_expectation(text).map(|tag| Some(IfMatch::One(tag)))
+                }
+                _ => Err(type_error(args.command(), IF_MATCH, expected)),
+            },
+            _ => Err(type_error(args.command(), IF_MATCH, expected)),
+        },
         Some(Value::Map(entries)) => entries
             .iter()
             .map(|(path, tag)| match tag {

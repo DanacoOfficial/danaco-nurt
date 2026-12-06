@@ -21,7 +21,7 @@ job|process|service |> stop [name: value]...
 Zatrzymuje każde zadanie wejściowe: sygnał `signal` trafia do całej grupy
 procesów lub obiektu zadania programu, a po upływie `grace` pozostałe procesy
 są zabijane. Polecenie wraca po zakończeniu zadania i zapisaniu jego rekordu
-końcowego, wykrytych zmian oraz wpisu dziennika.
+końcowego, wykrytych zmian oraz wpisu kosza.
 
 Zatrzymać można tylko zadania uruchomione i wstrzymane. Rekordy zadań i
 procesów obsługuje ta implementacja (sygnał trafia do procesu rekordu

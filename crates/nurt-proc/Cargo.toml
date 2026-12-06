@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-proc/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -56,6 +56,7 @@ chardetng = { workspace = true }
 sha2 = { workspace = true }
 memchr = { workspace = true }
 toml = { workspace = true }
+ignore = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

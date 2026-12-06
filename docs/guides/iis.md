@@ -11,14 +11,14 @@ commands: [iis.list, iis.site, iis.pool, iis.binding, iis.app, iis.state]
 <!-- Responsibility:   Documents iis. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis
 
 ## Boundaries
 
-The commands of the group `iis` manage Internet Information Services on a Windows host. The configuration of IIS is one file, `C:/Windows/System32/inetsrv/config/applicationHost.config`. The commands that change sites, application pools, bindings, applications and virtual directories edit that file at the place of the change, keep the rest of the text as it is (comments, indentation, the order of attributes, the line ends) and write it through the journal, so `undo` restores the file; IIS reads it again when it changes. The state of a site or a pool lives in the service, not in the file, so `iis.state` runs `appcmd.exe`. Neither the modules `WebAdministration` and `IISAdministration` of PowerShell nor `powershell.exe` are needed.
+The commands of the group `iis` manage Internet Information Services on a Windows host. The configuration of IIS is one file, `C:/Windows/System32/inetsrv/config/applicationHost.config`. The commands that change sites, application pools, bindings, applications and virtual directories edit that file at the place of the change, keep the rest of the text as it is (comments, indentation, the order of attributes, the line ends) and write it through the trash, so `undo` restores the file; IIS reads it again when it changes. The state of a site or a pool lives in the service, not in the file, so `iis.state` runs `appcmd.exe`. Neither the modules `WebAdministration` and `IISAdministration` of PowerShell nor `powershell.exe` are needed.
 
 Every command except `iis.state` takes `config`, the path of another file. The commands then run on every system: a copy of the configuration of a server, fetched to a Linux or macOS computer, can be read and edited there, and the result sent back. Without `config` the commands need Windows and end with `E_OS_ONLY` elsewhere; the user needs the right to read and write the file, which `privilege: elevated` gives.
 
@@ -58,11 +58,11 @@ What the commands do not do: certificates of bindings, authentication and author
 
 | Command | Undo |
 |---|---|
-| `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | The journal restores `applicationHost.config`; the directories on disk are not touched. |
+| `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | The trash restores `applicationHost.config`; the directories on disk are not touched. |
 | `iis.state` `start`, `stop` | The opposite change. |
 | `iis.state` `recycle` | Irreversible: the worker processes end and their memory is discarded. |
 
-The preview (`preview: true`) shows the change of the target and the directories that stay. Every command is one change with one journal entry; `undo` restores the file to the state before that change.
+The preview (`preview: true`) shows the change of the target and the directories that stay. Every command is one change with one trash entry; `undo` restores the file to the state before that change.
 
 ## Limits
 

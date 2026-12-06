@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of the network, cryptography, XML and process types against documented results.
 // Dependencies:     nurt-ps-bcl, nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour tests of the types of `net.rs`, `http.rs`, `crypto.rs`,

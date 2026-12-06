@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Grammar. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grammar
@@ -122,7 +122,8 @@ define      = "define" , IDENT , "(" , [ param , { "," , param } ] , ")" ,
               [ ":" , type ] , block ;
 param       = IDENT , ":" , type , [ "=" , expression ] ;
 type        = IDENT , [ "<" , type , ">" | "(" , IDENT , { "," , IDENT } , ")" ] ;
-call        = IDENT , "(" , [ argument , { "," , argument } ] , ")" ;
+call        = IDENT , "(" , [ call_arg , { "," , call_arg } ] , ")" ;
+call_arg    = [ IDENT , ":" ] , expression ;
 ```
 
 A call is written with parentheses and commas in all three syntax variants,
@@ -133,6 +134,19 @@ expression wherever an expression stands: in a condition, in a value of
 before the stage starts, and its value is the value of the argument; the
 arguments of the call are evaluated at the same time, so they do not read the
 fields of the records that the stage processes.
+
+The arguments of a call in an expression may be named, `scale(@n, factor: 2)`,
+as the arguments of a call written as a statement. A positional argument does
+not follow a named one (`E_SYNTAX`, problem `positional_after_named`). The
+binder gives each named argument to the parameter of that name and a skipped
+parameter takes its default; a name that no parameter has is
+`E_UNKNOWN_PARAM`, a parameter given twice, by position and by name or by name
+twice, is `E_PARAM_CONFLICT`, and a parameter without an argument and without a
+default is `E_MISSING_PARAM`. The built-in functions of expressions (`lower`,
+`ago`, `contains`, …) take their arguments by position, so a named argument in
+their call is `E_UNKNOWN_PARAM`. In variant B a call with named arguments that
+is the whole value of a stage argument reads as a sub-pipeline; write it inside
+an operation, or in variant A.
 
 A `define` may stand in the body of a function, at the level of its
 statements. The function it defines is a closure: its body sees the names of

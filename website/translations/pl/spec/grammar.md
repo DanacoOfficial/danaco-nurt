@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Grammar. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gramatyka {#grammar}
@@ -123,7 +123,8 @@ define      = "define" , IDENT , "(" , [ param , { "," , param } ] , ")" ,
               [ ":" , type ] , block ;
 param       = IDENT , ":" , type , [ "=" , expression ] ;
 type        = IDENT , [ "<" , type , ">" | "(" , IDENT , { "," , IDENT } , ")" ] ;
-call        = IDENT , "(" , [ argument , { "," , argument } ] , ")" ;
+call        = IDENT , "(" , [ call_arg , { "," , call_arg } ] , ")" ;
+call_arg    = [ IDENT , ":" ] , expression ;
 ```
 
 Wywołanie jest zapisywane z nawiasami okrągłymi i przecinkami we wszystkich
@@ -134,6 +135,19 @@ warunku, w wartości `return` i w argumencie etapu (`evaluate fact(5) + 1`,
 raz, przed rozpoczęciem etapu, a jego wartość jest wartością argumentu;
 argumenty wywołania są obliczane w tym samym czasie, więc nie czytają pól
 rekordów, które przetwarza etap.
+
+Argumenty wywołania w wyrażeniu mogą być nazwane, `scale(@n, factor: 2)`, tak
+jak argumenty wywołania zapisanego jako instrukcja. Argument pozycyjny nie
+stoi po nazwanym (`E_SYNTAX`, problem `positional_after_named`). Binder
+przekazuje każdy argument nazwany parametrowi o tej nazwie, a pominięty
+parametr przyjmuje wartość domyślną; nazwa, której nie ma żaden parametr, jest
+błędem `E_UNKNOWN_PARAM`, parametr podany dwa razy, pozycyjnie i z nazwy albo
+dwa razy z nazwy, jest błędem `E_PARAM_CONFLICT`, a parametr bez argumentu i bez
+wartości domyślnej jest błędem `E_MISSING_PARAM`. Funkcje wbudowane wyrażeń
+(`lower`, `ago`, `contains`, …) przyjmują argumenty pozycyjnie, więc argument
+nazwany w ich wywołaniu jest błędem `E_UNKNOWN_PARAM`. W wariancie B wywołanie z
+argumentami nazwanymi, które jest całą wartością argumentu etapu, czyta się jako
+potok podrzędny; zapisuje się je wewnątrz operacji albo w wariancie A.
 
 `define` może stać w ciele funkcji, na poziomie jej instrukcji. Funkcja, którą
 definiuje, jest domknięciem: jej ciało widzi nazwy funkcji otaczającej, jej

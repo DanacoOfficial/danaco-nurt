@@ -6,7 +6,7 @@
 // Responsibility:   Supervision of one started tree.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Supervision of one started tree.
@@ -278,6 +278,7 @@ impl Supervised {
             attachment,
             sink: Arc::clone(&self.sink),
             input,
+            leader: self.tree.pid(),
             stopped: Box::new(move || probe.has_stopped()),
             exited: Box::new(move || exit_state.lock().exited),
         };
@@ -302,6 +303,9 @@ impl Supervised {
             state.collected |= collect;
             drop(state);
             shared.changed.notify_all();
+            // The pump of an attached program learns of the end from the
+            // state above; this wakes it instead of leaving it to its timer.
+            terminal::notify_state_change();
             if collect {
                 tree.finish().ok();
             }

@@ -4,11 +4,11 @@ description: "Danaco Nurt performance: measured results, execution limits and li
 section: quality
 order: 4
 eyebrow: Quality
-lead: "Search and replace performance, the cost of the change journal, execution limits, scale tests and the task benchmark."
+lead: "Search and replace performance, the cost of the change trash, execution limits, scale tests and the task benchmark."
 updated: 2026-12-04
 toc: true
 related: [quality/overview, quality/testing, product/journal-and-undo, product/ai-agents]
-keywords: [performance, benchmark, journal, search, replace, spool_max, scale, nurt-bench]
+keywords: [performance, benchmark, trash, search, replace, spool_max, scale, nurt-bench]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -19,15 +19,15 @@ keywords: [performance, benchmark, journal, search, replace, spool_max, scale, n
 
 Search and replace with a regular expression take time linear in the number of matches on one line. The bounds of the line of a match are derived from the match instead of being searched again from the start of the line.
 
-## Journal cost
+## Trash cost
 
-Operations on many small files, for example a `replace` over thousands of files and its `undo`, write cheaper journal entries:
+Operations on many small files, for example a `replace` over thousands of files and its `undo`, write cheaper trash entries:
 
 - such an operation is several times faster, and its entry is proportional to the changed content;
 - in a `preserve` call with at least 64 targets, the previous content of files up to 4096 bytes is kept in the manifest, and the new files and directories are flushed with one call before the commit, not one flush per file;
 - manifests of operations with at least 256 targets use format version 2, and the entry of an undo of thousands of files is about seven times smaller.
 
-The full-scale undo test `undo_mass_full_scale_within_six_times_the_operation` in `crates/nurt-journal/src/undo.rs` allows up to six times the duration of the operation. The scenario T12 of `tools/release/scenarios.sh` runs `replace` and `undo` over 3,000 files and requires each to end within 60 seconds.
+The full-scale undo test `undo_mass_full_scale_within_six_times_the_operation` in `crates/nurt-trash/src/undo.rs` allows up to six times the duration of the operation. The scenario T12 of `tools/release/scenarios.sh` runs `replace` and `undo` over 3,000 files and requires each to end within 60 seconds.
 
 ## Execution limits
 
@@ -46,11 +46,11 @@ Tests carry time and cost limits that the product has to keep.
 
 | Test | Limit | Defined in |
 |---|---|---|
-| small journaled write | median at most 1 ms on in-memory volumes, 201 samples; ten times that in builds without optimisation | `tests/d2/perf/main.rs` |
+| small recorded write | median at most 1 ms on in-memory volumes, 201 samples; ten times that in builds without optimisation | `tests/d2/perf/main.rs` |
 | undo of a bulk operation of 1,000 files | at most three times the duration of the operation | `tests/d2/perf/main.rs` |
 | removal of a tree | counted as one rename, by counting file system operations, which does not depend on the machine | `tests/d2/perf/main.rs` |
-| recovery of a journal of one million entries | budget of 5 seconds in a release build | `tests/d2/crash/journal_scale.rs` |
-| recovery among one million empty entry directories | less than 5 seconds | `crates/nurt-journal/tests/perf.rs` |
+| recovery of a trash of one million entries | budget of 5 seconds in a release build | `tests/d2/crash/journal_scale.rs` |
+| recovery among one million empty entry directories | less than 5 seconds | `crates/nurt-trash/tests/perf.rs` |
 | search against `rg` on a 1 GiB corpus; walk of 10^6 entries against `fd` | at most 1.3 times the time of the other program | `crates/nurt-files/tests/perf_search.rs`, `perf_walk.rs` |
 | commands that search the programs of the system, synthetic system of 2,000 executables | 5 ms to 1 s depending on the case, release builds; 25 times that in debug builds | `crates/nurt-programs/tests/perf.rs` |
 

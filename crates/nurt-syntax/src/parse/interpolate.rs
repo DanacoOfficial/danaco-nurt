@@ -6,7 +6,7 @@
 // Responsibility:   Values inserted into a text literal: `"{@dir}/file"` is the call `format("{}/file", @dir)`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values inserted into a text literal: `"{@dir}/file"` is the call
@@ -78,6 +78,7 @@ pub(super) fn interpolate(p: &Parser<'_>, token: &Token, value: Expr) -> Result<
     Ok(Expr::Call {
         function: "format".to_owned(),
         args,
+        names: Vec::new(),
         span,
     })
 }

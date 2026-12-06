@@ -6,7 +6,7 @@
 // Responsibility:   Model of the journal coverage table `tables/journal-coverage.toml`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Model of the journal coverage table `tables/journal-coverage.toml`.
@@ -19,7 +19,7 @@ use nurt_contracts::report::Irreversible;
 use serde::Deserialize;
 
 /// Format identifier of the table.
-pub(crate) const FORMAT: &str = "nurt-journal-coverage/1";
+pub(crate) const FORMAT: &str = "nurt-coverage/1";
 
 /// Coverage value of a row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]

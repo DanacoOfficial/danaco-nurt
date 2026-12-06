@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the journal coverage table `tables/journal-coverage.toml`.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the journal coverage table `tables/journal-coverage.toml`: the
@@ -29,7 +29,7 @@ use nurt_contracts::kinds::{Category, EffectKind, Reversibility};
 use nurt_contracts::report::Irreversible;
 use serde::Deserialize;
 
-const FORMAT: &str = "nurt-journal-coverage/1";
+const FORMAT: &str = "nurt-coverage/1";
 const CATALOG_FORMAT: &str = "nurt-catalog/1";
 const GROUPS: &[&str] = &[
     "core",
@@ -49,7 +49,9 @@ const GROUPS: &[&str] = &[
     "package",
     "network",
     "schedule",
-    "journal",
+    "trash",
+    "log",
+    "session",
     "program",
     "verify",
 ];
@@ -335,7 +337,7 @@ fn coverage_table_is_well_formed() {
 fn needs_rows(command: &CatalogCommand) -> bool {
     match command.category {
         Category::Change | Category::Run => true,
-        Category::Journal => command.reversibility != Reversibility::Read,
+        Category::Log => command.reversibility != Reversibility::Read,
         _ => false,
     }
 }

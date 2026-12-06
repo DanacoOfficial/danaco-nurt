@@ -6,7 +6,7 @@
 // Responsibility:   Interfaces between process control, output capture, change detection and job management.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interfaces between process control, output capture, change detection and
@@ -475,6 +475,21 @@ impl DedupeMode {
             Self::Identical => "identical",
             Self::Numbers => "numbers",
         }
+    }
+}
+
+/// Number of first or last lines that stands for "every line": the record of
+/// a run keeps the whole output, and only the budget of the response limits
+/// its text.
+pub(crate) const UNLIMITED_LINES: u32 = u32::MAX;
+
+/// The number of lines that a key `output.head` or `output.tail` stands for:
+/// `0` in the configuration is no limit of lines.
+pub(crate) const fn line_limit(configured: u32) -> u32 {
+    if configured == 0 {
+        UNLIMITED_LINES
+    } else {
+        configured
     }
 }
 

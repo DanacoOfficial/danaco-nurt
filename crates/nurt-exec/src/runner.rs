@@ -6,7 +6,7 @@
 // Responsibility:   Runner of pipeline arguments (`verify check:`, `write from:`).
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runner of pipeline arguments (`verify check:`, `write from:`).
@@ -20,7 +20,7 @@ use nurt_contracts::bound::{BoundHead, BoundPipeline, BoundRef, BoundStage, Phas
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::report::Correction;
 use nurt_contracts::stage::{
-    Demand, ExecCtx, ExecStep, PipelineRunner, StageFrame, StageInput, StageOutput,
+    Demand, ExecCtx, ExecStep, PipelineRunner, StageData, StageFrame, StageInput, StageOutput,
 };
 use nurt_contracts::value::Value;
 
@@ -168,7 +168,7 @@ impl SubpipelineRunner {
         let journal = ctx.journal().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
-                format!("`{}` needs the journal to change the world", stage.name),
+                format!("`{}` needs the trash to change the world", stage.name),
             )
             .with_stage(ExecStep::Apply)
         })?;
@@ -199,6 +199,15 @@ impl SubpipelineRunner {
                     .any(|descriptor| descriptor.source))
     }
 
+    /// Whether an implementation of the stage starts a pipeline (a source,
+    /// such as `find` or `run`); such a head starts the pipeline even when the
+    /// pipeline is given input.
+    fn has_source_form(&self, stage: &BoundStage) -> bool {
+        self.registry
+            .implementations(&stage.name)
+            .any(|descriptor| descriptor.source)
+    }
+
     fn named(&self, reference: &BoundRef) -> Result<Value> {
         named_value(&self.binding, reference)
     }
@@ -227,7 +236,15 @@ impl PipelineRunner for SubpipelineRunner {
         let max = ctx.limits().max_records;
         let (first, mut data) = match &pipeline.head {
             BoundHead::Ref(reference) => (None, ResultData::from_value(self.named(reference)?)),
-            BoundHead::Stage(stage) if self.starts_pipeline(stage) => {
+            // A head stage in source form, such as `find` or `run` in the
+            // check of `verify`, starts the pipeline. A head stage without a
+            // source form, such as `filter` in the handler of `http.serve`
+            // or `assert` in the check of `verify`, reads the input it is
+            // given; the phase of the head alone does not tell them apart.
+            BoundHead::Stage(stage)
+                if self.starts_pipeline(stage)
+                    && (matches!(input.data, StageData::None) || self.has_source_form(stage)) =>
+            {
                 (Some(stage), self.stage(stage, 0, StageInput::none(), ctx)?)
             }
             BoundHead::Stage(stage) => {

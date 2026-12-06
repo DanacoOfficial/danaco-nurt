@@ -11,7 +11,7 @@ commands: [schedule.create, schedule.list, schedule.run, schedule.pause, schedul
 <!-- Responsibility:   Documents scheduling. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # harmonogramy {#scheduling}
@@ -52,7 +52,7 @@ schedule.run "backup"
 
 ## Historia {#history}
 
-`schedule.history` wyświetla minione uruchomienia wraz z ich wynikiem i operacją dziennika dla dokonanych przez nie zmian. Zmianę dokonaną przez zaplanowane uruchomienie można cofnąć jak każdą inną zmianę.
+`schedule.history` wyświetla minione uruchomienia wraz z ich wynikiem i operacją kosza dla dokonanych przez nie zmian. Zmianę dokonaną przez zaplanowane uruchomienie można cofnąć jak każdą inną zmianę.
 
 ```nurt
 schedule.history "backup" limit: 10

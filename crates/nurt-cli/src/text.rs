@@ -6,7 +6,7 @@
 // Responsibility:   Fixed texts of the program: version lines, banner and help introduction.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed texts of the program: version lines, banner and help introduction.
@@ -64,7 +64,7 @@ pub fn usage() -> String {
          \x20      nurt <COMMAND> [ARGS]\n\n\
          Commands:\n\
          \x20 exec, script, test, repl, check, fmt, ast, schema, catalog, help,\n\
-         \x20 history, undo, redo, serve, mcp, lsp, migrate, service, journal,\n\
+         \x20 history, undo, redo, serve, mcp, lsp, migrate, service, trash,\n\
          \x20 ext, sh, bash, cmd, pwsh, node, npm, npx, doctor, setup, version\n\n\
          Compatibility interpreters:\n\
          \x20 nurt sh|bash|cmd|pwsh|node|npm|npx [ARGS]   run the interpreter of that name;\n\
@@ -215,7 +215,7 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
         "Manage the background service.",
         &["install | uninstall | status | run"],
     ),
-    ("journal", "Maintain the journal.", &["salvage <volume>"]),
+    ("trash", "Maintain the trash.", &["salvage <volume>"]),
     (
         "ext",
         "Manage extensions.",

@@ -36,7 +36,11 @@ stan `none`. `pid` i `process` wskazują proces, który trzyma gniazdo.
 | Windows | `GetExtendedTcpTable`, `GetExtendedUdpTable` | identyfikator procesu z wiersza tablicy |
 
 W systemie Linux proces trzymający gniazdo innego konta jest znany tylko
-koncie uprzywilejowanemu; takie gniazda mają pusty `pid`. W systemie macOS
+koncie uprzywilejowanemu; takie gniazda mają `pid` i `process` równe `null`, a
+każdy rekord ma oba pola, więc `filter pid != null` i `select pid process`
+działają na wszystkich wierszach. Gniazda procesów własnego konta mają oba pola
+wypełnione. Konto uprzywilejowane (`privilege: elevated`) odczytuje właścicieli
+wszystkich gniazd. W systemie macOS
 gniazda procesów innych kont są wyświetlane tylko dla konta uprzywilejowanego.
 W obu przypadkach raport zawiera jedną uwagę `source_unavailable` z liczbą
 dotkniętych gniazd lub procesów. Stany TCP są odwzorowywane na `listen`,

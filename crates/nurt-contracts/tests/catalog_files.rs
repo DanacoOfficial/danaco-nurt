@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the catalog files in `catalog/`: every file parses, is consistent, agrees with the index and validates against the published schema.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the catalog files in `catalog/`: every file parses, is consistent,
@@ -26,7 +26,7 @@ use nurt_contracts::spec::{
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 228;
+const EXPECTED_TOTAL: u32 = 229;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
@@ -71,7 +71,7 @@ const CORE_COMMANDS: [&str; 37] = [
     "help",
 ];
 
-const GROUPS: [&str; 19] = [
+const GROUPS: [&str; 21] = [
     "documents",
     "text",
     "code",
@@ -88,7 +88,9 @@ const GROUPS: [&str; 19] = [
     "package",
     "network",
     "schedule",
-    "journal",
+    "trash",
+    "log",
+    "session",
     "program",
     "verify",
 ];
@@ -519,7 +521,7 @@ fn core_categories_match_the_catalog_legend() {
     assert_eq!(count(Category::Check), 2);
     assert_eq!(count(Category::Change), 12);
     assert_eq!(count(Category::Run), 3);
-    assert_eq!(count(Category::Journal), 3);
+    assert_eq!(count(Category::Log), 3);
     assert_eq!(count(Category::Help), 1);
 }
 

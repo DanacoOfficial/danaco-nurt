@@ -6,7 +6,7 @@
 // Responsibility:   Pseudoterminals for programs that need a terminal, and the jobs they form.
 // Dependencies:     attachment, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pseudoterminals for programs that need a terminal, and the jobs they form.
@@ -87,6 +87,9 @@ pub(crate) struct PumpParts {
     pub(crate) sink: Arc<dyn OutputSink>,
     /// Bytes written to the program before any key.
     pub(crate) input: Vec<u8>,
+    /// Identifier of the main process, which leads the process group and the
+    /// session of the program.
+    pub(crate) leader: u32,
     /// Whether the main process of the program is stopped.
     pub(crate) stopped: Box<dyn Fn() -> bool + Send>,
     /// Whether the main process of the program ended.
@@ -104,12 +107,22 @@ pub(crate) fn run_pump(parts: PumpParts) {
         attachment: parts.attachment,
         sink: parts.sink,
         input: parts.input,
+        leader: parts.leader,
         stopped: parts.stopped,
         exited: parts.exited,
     }
     .run();
     #[cfg(windows)]
     windows::run(parts);
+}
+
+/// Tells the pumps of attached programs that the state of a program or of a
+/// job changed, so that they look at it now instead of at their next timer.
+/// The pseudoconsole of Windows ends the pump by itself, so there is nothing
+/// to wake there.
+pub(crate) fn notify_state_change() {
+    #[cfg(unix)]
+    unix::wake_all();
 }
 
 /// Rows of the pseudoterminal of a captured run.

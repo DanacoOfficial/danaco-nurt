@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents environment.set. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # environment.set
@@ -35,7 +35,7 @@ environment.set <name> <value> [name: value]...
 
 On Windows the registry provider announces the change to the running programs with `WM_SETTINGCHANGE`, and `expand: true` stores the value as `REG_EXPAND_SZ`, so that references such as `%USERPROFILE%` stay unexpanded. In a file the first line of the variable becomes the new line, the other lines of the variable are removed and a new variable is added at the end. A value that the variable already has changes nothing and the report carries the note `unchanged`.
 
-The change is one target of the journal, a registry value or a file, so `undo` restores the previous value or the previous content of the file. The programs that run already keep their environment.
+The change is one target of the trash, a registry value or a file, so `undo` restores the previous value or the previous content of the file. The programs that run already keep their environment.
 
 ## Parameters
 

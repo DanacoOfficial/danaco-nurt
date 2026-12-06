@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents C interface. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Interfejs C {#c-interface}
@@ -62,7 +62,7 @@ zwracane z `NURT_OK` wewnątrz wyniku JSON (`error` z kodem `E_*`).
 | `NURT_E_CANCELLED` | 2 | `nurt_exec_wait`: zakończone przez `nurt_exec_cancel` |
 | `NURT_E_ARG` | 3 | wskaźnik zerowy, nieprawidłowy UTF-8 lub nieprawidłowy argument JSON |
 | `NURT_E_ABI` | 4 | niezgodna wersja interfejsu |
-| `NURT_E_IO` | 5 | nie można odczytać konfiguracji, dziennika, katalogu stanu ani rozszerzenia |
+| `NURT_E_IO` | 5 | nie można odczytać konfiguracji, kosza, katalogu stanu ani rozszerzenia |
 | `NURT_E_INTERNAL` | 6 | awaria wewnętrzna, w tym panika przechwycona na granicy |
 
 Możliwe kody każdej funkcji są wymienione na początku `nurt.h`.
@@ -85,7 +85,7 @@ Szczegóły ostatniego niepowodzenia wątku wywołującego zwraca
 `nurt_engine_open(config_json, &engine)` przyjmuje `NULL` lub obiekt JSON w
 formacie `nurt-config/1` (zobacz `spec/configuration.md`). Jest stosowany na
 poziomie pliku `NURT_CONFIG`, więc aplikacja osadzająca może ustawić zaufane
-projekty i dolne granice ochrony dziennika; ustawienia czasu wykonania nie mogą
+projekty i dolne granice ochrony kosza; ustawienia czasu wykonania nie mogą
 zastąpić zaufania.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

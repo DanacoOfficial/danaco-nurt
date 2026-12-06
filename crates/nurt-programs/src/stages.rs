@@ -6,7 +6,7 @@
 // Responsibility:   Stages of the `program` command group.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stages of the `program` command group.
@@ -42,7 +42,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Fields, Instant, Path as ValuePath, Record, Value};
 use sha2::{Digest, Sha256};
 
-use crate::help::{HelpResult, read_help};
+use crate::help::{HelpResult, probe_version, read_help};
 use crate::index::{Card, IndexCache, IndexOptions, ProgramIndex};
 use crate::model::{DetailWant, EntryKey, EntryKind, LocalizedText, SectionKind};
 use crate::search::{
@@ -53,6 +53,8 @@ use crate::source::{HostEnv, SourceId, SourceKind, SourceRegistry, SourceWarning
 use crate::sources::path::resolve_from;
 use crate::taxonomy::OTHER_SUBCATEGORY;
 
+/// Value of `version_source` for a version that the program printed itself.
+const PROBE_SOURCE: &str = "probe";
 /// Command `program.find`.
 pub const FIND: &str = "program.find";
 /// Command `program.search`.
@@ -352,7 +354,7 @@ fn find(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Re
     let env = setup.env(ctx);
     let index = versions.then(|| setup.index(ctx, &env));
     let base = base_directory(ctx);
-    let mut records = Vec::with_capacity(names.len());
+    let mut resolved = Vec::with_capacity(names.len());
     for name in names {
         ctx.checkpoint()?;
         let resolution = resolve_from(&env, &name, base.as_deref());
@@ -363,6 +365,34 @@ fn find(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Re
         let located = index
             .as_deref()
             .and_then(|index| location_version(index, &name, first.as_deref()));
+        resolved.push((name, resolution, first, located));
+    }
+    // A program that the index gives no version for is asked for it, all of
+    // them at once, each under the time limit of the probe.
+    let probed: Vec<Option<String>> = std::thread::scope(|threads| {
+        let handles: Vec<_> = resolved
+            .iter()
+            .map(|(_, _, first, located)| {
+                let wanted = versions && located.is_none();
+                let env = &env;
+                threads.spawn(move || {
+                    first
+                        .as_deref()
+                        .filter(|_| wanted)
+                        .and_then(|path| probe_version(ctx, env, Path::new(path)))
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap_or(None))
+            .collect()
+    });
+    let mut records = Vec::with_capacity(resolved.len());
+    for ((name, resolution, first, located), probed) in resolved.into_iter().zip(probed) {
+        let located = located
+            .map(|(version, kind)| (version, kind.as_str().to_owned()))
+            .or_else(|| probed.map(|version| (version, PROBE_SOURCE.to_owned())));
         let version = located.as_ref().map(|(version, _)| version.clone());
         let location = ProgramLocation {
             name: name.clone(),
@@ -381,7 +411,7 @@ fn find(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Re
         };
         let mut record = Record::from(location);
         if let Some((_, source)) = located {
-            record.set("version_source", Value::Enum(source.as_str().to_owned()));
+            record.set("version_source", Value::Enum(source));
         }
         if let Some(alias) = resolution.alias_of {
             record.set("alias_of", Value::Text(alias));

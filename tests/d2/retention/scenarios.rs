@@ -6,7 +6,7 @@
 // Responsibility:   Retention scenarios on the full journal stack.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Retention scenarios on the full journal stack: step, age and size limits,
@@ -16,7 +16,7 @@
 //!
 //! Every scenario runs with 30 steps, 30 minutes and 20 GiB on a 500 GB
 //! volume with a running space service, unless it states otherwise, and ends
-//! with the check that `journal.status` agrees with `history` and that no
+//! with the check that `log.status` agrees with `history` and that no
 //! result carries an expiry time.
 
 use std::time::Duration;
@@ -289,11 +289,11 @@ fn operation_over_size_budget_is_not_preserved() {
     let handle = large_write(&fixture, "large.bin", 25 * MIB);
     let target = &handle.targets[0];
     assert_eq!(target.mode, PreserveMode::None);
-    assert_eq!(target.irreversible, Some(Irreversible::TooLargeForJournal));
+    assert_eq!(target.irreversible, Some(Irreversible::TooLargeForTrash));
     assert!(
         handle.notable.iter().chain(&target.notable).any(|notable| matches!(
             notable,
-            JournalNotable::JournalOversize { size, limit } if *size >= 25 * MIB && *limit == SMALL_BUDGET
+            JournalNotable::TrashOversize { size, limit } if *size >= 25 * MIB && *limit == SMALL_BUDGET
         )),
         "the size and the limit are reported"
     );
@@ -552,7 +552,7 @@ fn untrusted_project_settings_and_self_trust_are_ignored() {
         status
             .notes
             .iter()
-            .any(|note| matches!(note, JournalNotable::JournalConfigIgnored { .. }))
+            .any(|note| matches!(note, JournalNotable::TrashConfigIgnored { .. }))
     );
     assert!(
         status

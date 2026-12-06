@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `git.rebase` actions against repositories in temporary directories, with a recording journal that can undo each action.
 // Dependencies:     bstr, gix, gix_index, gix_object, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `git.rebase` actions against repositories in temporary
@@ -29,6 +29,7 @@ use nurt_git::apply::testjournal::{RecordingJournal, Snapshot, tree_state};
 use nurt_git::apply::{ApplyContext, apply_plan, plan_new_tree};
 use nurt_git::repo::GitRepo;
 use nurt_git::resolve::{self, Choice, ResolveRequest, Side};
+use nurt_git_transport::sign::CommitSigning;
 
 use super::*;
 
@@ -874,15 +875,59 @@ fn actions_need_their_preconditions() {
     let error = RebaseOnto::resolve(repo.gix(), &repo.label(), "nothing").expect_err("revision");
     assert_eq!(error.code(), ErrorCode::GitRevision);
     let config = repo.read_git("config");
-    repo.write_git("config", &format!("{config}[commit]\n\tgpgSign = true\n"));
-    let error = repo.run(&repo.start("main")).expect_err("signing");
-    assert_eq!(error.code(), ErrorCode::GitSign);
     repo.write_git(
         "config",
         &format!("{config}[rebase]\n\tupdateRefs = true\n"),
     );
     let error = repo.run(&repo.start("main")).expect_err("update refs");
     assert_eq!(error.code(), ErrorCode::GitUnsupported);
+}
+
+/// Whether the commit object `id` of `repo` has a `gpgsig` header that verifies
+/// as a valid signature of an unknown key.
+fn signed_and_valid(repo: &Repo, id: ObjectId) -> bool {
+    use nurt_git_transport::sign::{BuiltinSigner, SignatureStatus, VerifyConfig, verify_commit};
+    let object = repo.gix().find_object(id).expect("commit");
+    let result = verify_commit(
+        &object.data,
+        repo.gix().object_hash(),
+        &BuiltinSigner,
+        &VerifyConfig::default(),
+    )
+    .expect("verify");
+    result.status == SignatureStatus::UnknownKey
+}
+
+#[test]
+fn replayed_commits_carry_the_signature_of_the_request() {
+    let repo = three_commits(false);
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut request = repo.start("main");
+    request.signing = Some(CommitSigning::for_tests(dir.path()));
+    let result = repo.run(&request).expect("signed rebase");
+    assert!(!result.summary.commits.is_empty());
+    for id in &result.summary.commits {
+        assert!(signed_and_valid(&repo, *id), "{id}");
+    }
+    let note = result
+        .summary
+        .notes
+        .iter()
+        .find(|note| note.code == Notable::Signed)
+        .expect("signed note");
+    assert_eq!(note.count, u64::try_from(result.summary.commits.len()).ok());
+}
+
+#[test]
+fn replayed_commits_are_unsigned_without_a_signing_in_the_request() {
+    let repo = three_commits(false);
+    let config = repo.read_git("config");
+    repo.write_git("config", &format!("{config}[commit]\n\tgpgSign = true\n"));
+    let result = repo.run(&repo.start("main")).expect("rebase");
+    for id in &result.summary.commits {
+        let object = repo.gix().find_object(*id).expect("commit");
+        assert!(!object.data.contains_str("\ngpgsig "), "{id}");
+    }
 }
 
 #[test]

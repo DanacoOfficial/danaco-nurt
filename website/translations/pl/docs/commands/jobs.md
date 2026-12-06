@@ -89,7 +89,7 @@ nadzorcy. Zadania uruchomione nigdy nie są usuwane.
 `remove` na rekordach `job` usuwa zakończone zadania: wpis każdego zadania w
 tablicy zadań i jego zachowane wyjście w katalogu stanu. Wpisy zadań i ich
 wyjście są wewnętrznym stanem konsoli, a nie plikami użytkownika, więc usunięcie
-nie dodaje wpisu dziennika, nie może zostać cofnięte i nie jest oznaczane jako
+nie dodaje wpisu kosza, nie może zostać cofnięte i nie jest oznaczane jako
 nieodwracalne. Można usunąć zadania w stanach `exited`, `failed`, `stopped`,
 `timed_out`, `stalled`, `limit` i `lost`; dla zadania `lost` usuwane są tylko
 wpis i wyjście, a program, który nadal działa, nie otrzymuje sygnału. Zadanie w

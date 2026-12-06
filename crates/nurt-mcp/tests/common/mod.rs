@@ -6,7 +6,7 @@
 // Responsibility:   Test support: a mock engine and a client on an in-memory stream.
 // Dependencies:     nurt_contracts, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support: a mock engine and a client on an in-memory stream.
@@ -300,12 +300,20 @@ impl Backend for MockBackend {
                 failed(ErrorCode::ApprovalRequired, "the call does not approve"),
                 "error E_APPROVAL_REQUIRED",
             )),
+            "echo-params" => {
+                let echoed = serde_json::to_string(&request.params).unwrap_or_default();
+                Ok(response(
+                    request,
+                    Report::new(ReportStatus::Ok, "find"),
+                    &echoed,
+                ))
+            }
             "fail" => Ok(response(
                 request,
                 failed(ErrorCode::Syntax, "unexpected token"),
                 "error E_SYNTAX: unexpected token",
             )),
-            "call-error" => Err(CallError::new(AbiStatus::Io, "journal is not writable")),
+            "call-error" => Err(CallError::new(AbiStatus::Io, "trash is not writable")),
             "progress" => {
                 events.emit(Event::Progress(Progress {
                     command: "find".to_owned(),
@@ -420,7 +428,7 @@ impl Backend for MockBackend {
                 ErrorCode::Syntax,
                 "unexpected token",
             ))),
-            Some("call-error") => Err(CallError::new(AbiStatus::Io, "journal is not writable")),
+            Some("call-error") => Err(CallError::new(AbiStatus::Io, "trash is not writable")),
             Some(program) => Ok(CheckOutcome::Report(json!({
                 "format": "nurt-check/1",
                 "effect": "read",

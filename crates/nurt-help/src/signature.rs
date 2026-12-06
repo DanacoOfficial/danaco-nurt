@@ -6,7 +6,7 @@
 // Responsibility:   Text forms of command signatures, written in variant A of the syntax.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text forms of command signatures, written in variant A of the syntax.
@@ -113,6 +113,99 @@ pub fn compact(spec: &StageSpec, named_limit: usize) -> String {
     parts.join(" ")
 }
 
+/// Marker at the end of a short signature that leaves out named parameters.
+pub const MORE_MARK: &str = "…";
+
+/// Named parameters of a command that a short signature always shows,
+/// because a call that leaves them out is not what the command is for.
+const KEY_PARAMS: &[(&str, &[&str])] = &[
+    ("run", &["background", "show", "tail", "watch"]),
+    ("git.commit", &["message", "paths", "all", "staged"]),
+];
+
+/// Named parameters of a command in the order a short signature shows them,
+/// with the number of those it always shows.
+///
+/// The order is: the key parameters of the command (the first `forced`),
+/// the required parameters, the members of each exclusive group, one group
+/// after the other, and the rest in catalog order.
+#[must_use]
+pub fn priority_params(spec: &StageSpec) -> (Vec<&ParamSpec>, usize) {
+    let named: Vec<&ParamSpec> = named_params(spec).collect();
+    let mut order: Vec<usize> = Vec::with_capacity(named.len());
+    let mut used = vec![false; named.len()];
+    let keys = KEY_PARAMS
+        .iter()
+        .find(|(command, _)| *command == spec.name)
+        .map_or(&[][..], |(_, keys)| *keys);
+    for key in keys {
+        if let Some(index) = named.iter().position(|param| param.name == *key) {
+            order.push(index);
+            used[index] = true;
+        }
+    }
+    let forced = order.len();
+    for (index, param) in named.iter().enumerate() {
+        if !used[index] && param.required && param.exclusive_group.is_none() {
+            order.push(index);
+            used[index] = true;
+        }
+    }
+    for (index, param) in named.iter().enumerate() {
+        let Some(group) = param.exclusive_group.as_deref() else {
+            continue;
+        };
+        if used[index] {
+            continue;
+        }
+        for (member, other) in named.iter().enumerate() {
+            if !used[member] && other.exclusive_group.as_deref() == Some(group) {
+                order.push(member);
+                used[member] = true;
+            }
+        }
+    }
+    for (index, taken) in used.iter().enumerate() {
+        if !taken {
+            order.push(index);
+        }
+    }
+    (
+        order.into_iter().map(|index| named[index]).collect(),
+        forced,
+    )
+}
+
+/// Short signature: the command name, the positional parameters and the
+/// named parameters in the order of [`priority_params`]. It shows at least
+/// `named_limit` of them and every key parameter, never cuts an exclusive
+/// group, and ends with [`MORE_MARK`] when it leaves a parameter out.
+#[must_use]
+pub fn short(spec: &StageSpec, named_limit: usize) -> String {
+    let (ordered, forced) = priority_params(spec);
+    let mut shown = named_limit.max(forced).min(ordered.len());
+    while shown > 0 && shown < ordered.len() {
+        match (
+            ordered[shown - 1].exclusive_group.as_deref(),
+            ordered[shown].exclusive_group.as_deref(),
+        ) {
+            (Some(last), Some(next)) if last == next => shown += 1,
+            _ => break,
+        }
+    }
+    let mut parts = vec![spec.name.clone()];
+    parts.extend(
+        spec.positional()
+            .into_iter()
+            .map(|param| positional_label(param, param.required)),
+    );
+    parts.extend(ordered.iter().take(shown).map(|param| named_label(param)));
+    if shown < ordered.len() {
+        parts.push(MORE_MARK.to_owned());
+    }
+    parts.join(" ")
+}
+
 /// Signature of a command for an error about the form of its call: the
 /// compact signature with every named parameter and its default or values
 /// when that has at most [`USAGE_CHARS`] characters, else the command name,
@@ -211,7 +304,7 @@ pub const fn category_name(category: Category) -> &'static str {
         Category::Change => "change",
         Category::Run => "run",
         Category::System => "system",
-        Category::Journal => "journal",
+        Category::Log => "log",
         Category::Help => "help",
     }
 }
@@ -380,6 +473,125 @@ output = ["entry"]
 summary = "Push."
 "#;
 
+    const SELECTION: &str = r#"
+format = "nurt-catalog/1"
+group = "git"
+summary = "Git."
+
+[[command]]
+name = "commit"
+category = "change"
+reversibility = "reversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Commit."
+
+[[command.param]]
+name = "repo"
+type = "path"
+position = 1
+required = true
+summary = "Repository."
+
+[[command.param]]
+name = "sign"
+type = "bool"
+default = "false"
+summary = "Sign."
+
+[[command.param]]
+name = "message"
+type = "text"
+required = true
+summary = "Message."
+
+[[command.param]]
+name = "paths"
+type = "list<path>"
+exclusive_group = "selection"
+summary = "Files."
+
+[[command.param]]
+name = "all"
+type = "bool"
+default = "false"
+exclusive_group = "selection"
+summary = "Everything."
+
+[[command.param]]
+name = "staged"
+type = "bool"
+default = "false"
+exclusive_group = "selection"
+summary = "Index."
+
+[[command.param]]
+name = "amend"
+type = "bool"
+default = "false"
+summary = "Amend."
+
+[[command]]
+name = "run"
+category = "run"
+reversibility = "irreversible"
+effect = "external"
+implementation = "builtin"
+input = ["none"]
+output = ["job"]
+summary = "Run."
+
+[[command.param]]
+name = "command"
+type = "list<text>"
+position = 1
+summary = "Command."
+
+[[command.param]]
+name = "line"
+type = "text"
+summary = "Line."
+
+[[command.param]]
+name = "cwd"
+type = "path"
+summary = "Directory."
+
+[[command.param]]
+name = "stdin"
+type = "text"
+summary = "Input."
+
+[[command.param]]
+name = "background"
+type = "bool"
+default = "false"
+summary = "Background."
+
+[[command.param]]
+name = "show"
+type = "text"
+default = "auto"
+summary = "Show."
+
+[[command.param]]
+name = "tail"
+type = "int"
+summary = "Tail."
+
+[[command.param]]
+name = "watch"
+type = "path"
+summary = "Watch."
+"#;
+
+    fn selection() -> Vec<StageSpec> {
+        let file: CatalogFile = toml::from_str(SELECTION).unwrap();
+        file.commands
+    }
+
     fn list() -> StageSpec {
         let file: CatalogFile = toml::from_str(FILE).unwrap();
         file.commands.into_iter().next().unwrap()
@@ -418,6 +630,76 @@ summary = "Push."
             compact(&spec, 2),
             "list PATH* type:any|file|directory hidden:true"
         );
+    }
+
+    #[test]
+    fn short_signature_puts_required_parameters_and_exclusive_groups_first() {
+        let specs = selection();
+        let names = |count: usize| -> Vec<&str> {
+            priority_params(&specs[0]).0[..count]
+                .iter()
+                .map(|param| param.name.as_str())
+                .collect()
+        };
+        assert_eq!(
+            names(5),
+            ["message", "paths", "all", "staged", "sign"],
+            "required first, then the group, then the rest in catalog order"
+        );
+        assert_eq!(priority_params(&specs[0]).1, 0);
+        assert_eq!(short(&specs[0], 1), "commit REPO* message:* …");
+        assert_eq!(
+            short(&specs[0], 2),
+            "commit REPO* message:* paths: all:false staged:false …",
+            "a limit that falls inside a group takes the whole group"
+        );
+    }
+
+    #[test]
+    fn short_signature_never_cuts_an_exclusive_group() {
+        let specs = selection();
+        for limit in 0..=5 {
+            let text = short(&specs[0], limit);
+            let shown = ["paths:", "all:", "staged:"]
+                .iter()
+                .filter(|label| text.contains(**label))
+                .count();
+            assert!(shown == 0 || shown == 3, "{limit}: {text}");
+        }
+        assert_eq!(short(&specs[0], 0), "commit REPO* …");
+        assert_eq!(
+            short(&specs[0], 5),
+            "commit REPO* message:* paths: all:false staged:false sign:false …"
+        );
+        assert_eq!(
+            short(&specs[0], usize::MAX),
+            "commit REPO* message:* paths: all:false staged:false sign:false amend:false"
+        );
+    }
+
+    #[test]
+    fn short_signature_always_shows_the_key_parameters_of_run() {
+        let specs = selection();
+        let (ordered, forced) = priority_params(&specs[1]);
+        assert_eq!(forced, 4);
+        let names: Vec<&str> = ordered.iter().map(|param| param.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "background",
+                "show",
+                "tail",
+                "watch",
+                "line",
+                "cwd",
+                "stdin"
+            ]
+        );
+        assert_eq!(
+            short(&specs[1], 0),
+            "run COMMAND background:false show:auto tail: watch: …"
+        );
+        assert!(!short(&specs[1], usize::MAX).ends_with(MORE_MARK));
     }
 
     #[test]
@@ -479,7 +761,7 @@ summary = "Push."
     #[test]
     fn category_names_are_the_names_of_the_catalog() {
         assert_eq!(category_name(Category::Source), "source");
-        assert_eq!(category_name(Category::Journal), "journal");
+        assert_eq!(category_name(Category::Log), "log");
         assert_eq!(category_name(Category::Help), "help");
     }
 

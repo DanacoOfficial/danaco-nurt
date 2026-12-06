@@ -26,7 +26,7 @@ Every crate inherits the edition 2024, the minimum Rust version 1.98, the licens
 
 The workspace crates take the version 0.1.7 and `publish = false` from the workspace manifest. The two vendored crates keep the versions of their upstream sources, 2.0.3 for `jaq-json` and 0.12.1 for `nurt-pdf-extract`.
 
-The layers have these roles. The contract layer, `nurt-contracts`, holds the types, traits and schemas shared by every crate. The foundation layer holds the values of the language and the command registry. The base layer holds the file system layer, the syntax and the test support. The library layer holds reusable services such as the journal, the report, the planner and the text, document, code and process libraries. The component layer holds the commands, the binding, the execution and the extension points. The host layer composes all components into the engine facade and the background service. The interface layer holds the entry points: the C interface, the command line and the Model Context Protocol server. The tool layer holds the conformance suite and the benchmark. The test support crate `nurt-testkit` is also a development dependency of any crate of the base layer or above.
+The layers have these roles. The contract layer, `nurt-contracts`, holds the types, traits and schemas shared by every crate. The foundation layer holds the values of the language and the command registry. The base layer holds the file system layer, the syntax and the test support. The library layer holds reusable services such as the trash, the report, the planner and the text, document, code and process libraries. The component layer holds the commands, the binding, the execution and the extension points. The host layer composes all components into the engine facade and the background service. The interface layer holds the entry points: the C interface, the command line and the Model Context Protocol server. The tool layer holds the conformance suite and the benchmark. The test support crate `nurt-testkit` is also a development dependency of any crate of the base layer or above.
 
 Each crate exposes what its `lib.rs` re-exports, and its internal modules are private. The exception is `nurt-contracts`, whose public modules are the namespaces of the contracts: `nurt_contracts::config`, `nurt_contracts::journal`, `nurt_contracts::stage`, `nurt_contracts::services` and `nurt_contracts::fs`. A capability that two areas share is a trait in `nurt-contracts`, implemented in its own area and passed in by the host layer.
 
@@ -34,10 +34,11 @@ Each crate exposes what its `lib.rs` re-exports, and its internal modules are pr
 
 | Crate | What it does |
 |---|---|
-| `nurt-contracts` | Frozen contracts: syntax trees, records, errors, stage, report, journal and configuration interfaces. Depends on no workspace crate. |
+| `nurt-contracts` | Frozen contracts: syntax trees, records, errors, stage, report, trash and configuration interfaces. Depends on no workspace crate. |
 | `nurt-types` | Values, records, units and ranges of the language. |
 | `nurt-catalog` | Command catalog: registry, signatures and catalog loading. |
 | `nurt-fs` | Platform-independent file system layer. |
+| `nurt-log` | Command log: sequence file, index of the operations and errors of the journal files. |
 | `nurt-syntax` | Lexer, parsers, canonical printer and JSON/CBOR codecs of programs. |
 | `nurt-testkit` | Test support: virtual file system, test doubles and golden file runner. |
 | `nurt-interp-host` | Selection of the compatibility interpreter (sh, bash, cmd, pwsh, node, npm, npx) by the program name and the variable `NURT_PERSONALITY`, and the invocation record they share. |
@@ -46,9 +47,9 @@ Each crate exposes what its `lib.rs` re-exports, and its internal modules are pr
 
 | Crate | What it does |
 |---|---|
-| `nurt-journal` | Operation journal: recording, recovery, undo, redo and retention. |
-| `nurt-space` | Free space measurement, admission and reclamation for the journal. |
-| `nurt-crashfs` | Crash and fault injection harness of the journal. |
+| `nurt-trash` | Trash of the trash: recording, recovery, undo, redo and retention. |
+| `nurt-space` | Free space measurement, admission and reclamation for the trash. |
+| `nurt-crashfs` | Crash and fault injection harness of the trash. |
 | `nurt-report` | Change report model and renderers. |
 | `nurt-plan` | Execution planning of bound programs. |
 | `nurt-correct` | Deterministic notation correction of programs. |

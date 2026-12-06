@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/java/nurt/src/main/java/pl/danacogroup/nurt/NurtEvent.java.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package pl.danacogroup.nurt;
@@ -19,7 +19,7 @@ import pl.danacogroup.nurt.internal.Json;
 
 /**
  * Event of the server: progress and output of an execution, background jobs,
- * journal changes, free space, schedules and log messages.
+ * trash changes, free space, schedules and log messages.
  */
 public final class NurtEvent {
     private final Map<String, Object> value;

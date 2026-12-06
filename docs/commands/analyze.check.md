@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents analyze.check. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.6, 2026-12-03 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # analyze.check
@@ -52,6 +52,22 @@ result with `0 errors` and `0 warnings`.
 
 Complexity and duplication are computed from the data of the code service.
 Without the service both checks have the status `missing`.
+
+The project directory is the call parameter `base`. Without `base` it is the
+nearest ancestor of the first path that holds `pyproject.toml`, `Cargo.toml`,
+`package.json` or `.git`; the working directory of the process is used only
+when no path is given. A path that does not exist fails with `E_NOT_FOUND`; a
+path that lies in no project, or an absolute path outside the project
+directory, fails with `E_INVALID_VALUE`, and the error names the path and the
+directory.
+
+Every entry of `checks` in the header says what the check did, in `message`:
+`checked 3 files` (with `, skipped 1` when files of the scope could not be
+examined; `files` and `skipped` hold the counts), or `tool unavailable:
+<reason>` when the tool is not installed or not configured. A built-in check
+that examined no file has the status `skipped` and the message `no files in
+scope`, so the verdict is `incomplete` and not `passed`. The command only
+reads the project and never reports `nothing_matched`.
 
 The verdict has three states in the field `status` of the `analysis` header:
 

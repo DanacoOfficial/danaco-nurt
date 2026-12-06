@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Syntax trees: `nurt-ast/1` and `nurt-bound/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Drzewa składni: `nurt-ast/1` i `nurt-bound/1` {#syntax-trees-nurt-ast1-and-nurt-bound1}
@@ -17,7 +17,7 @@ powierzchniowego** (`nurt-ast/1`). Powiązanie drzewa powierzchniowego z katalog
 poleceń tworzy **drzewo powiązane** (`nurt-bound/1`). Instancja na urządzeniu
 zdalnym otrzymuje drzewo powierzchniowe zakodowane jako JSON lub CBOR i wiąże je
 własnym katalogiem, więc program nigdy nie przechodzi przez inny interpreter i
-nie występują warstwy cytowania. Dziennik i raport skutku przechowują drzewo
+nie występują warstwy cytowania. Kosz i raport skutku przechowują drzewo
 powiązane.
 
 Definicjami normatywnymi są schematy JSON
@@ -122,7 +122,7 @@ Składniki korzenia: `nurt` (wymagany), `program` (wymagany), `meta`.
 | `ref` | `name`, `fields?` | `@recent`, `@recent.path` |
 | `spread` | `x` | `...@recent.path` (tylko elementy listy) |
 | `field` | `name`, `of?` | `file.size` |
-| `call` | `fn`, `args` | `ago(1h)` |
+| `call` | `fn`, `args`, `names?` | `ago(1h)`, `scale(@n, factor: 2)` |
 | `un` | `op` (`not`, `neg`), `x` | `not hidden`, `-1` |
 | `bin` | `op`, `l`, `r` | `size > 1mb` |
 | `range` | `lo?`, `hi?` | `10..12`, `40..`, `..9` |
@@ -181,7 +181,7 @@ Reguły konstrukcji:
    zanim wykona się następna, a niepowodzenie nie jest błędem łańcucha, dopóki
    obsługuje je późniejsze `||`; anulowanie i limit czasu kończą łańcuch.
    Łańcuch, który kończy się instrukcją zakończoną błędem, kończy się tym
-   błędem, a ponieważ każda konstrukcja jest jednym wpisem dziennika, cały
+   błędem, a ponieważ każda konstrukcja jest jednym wpisem kosza, cały
    łańcuch jest wtedy wycofywany. Program, który kończy się kodem innym niż 0,
    zostawia swój kod wyjścia raportowi i nie jest błędem.
 3. Blok `try` jest „wszystko albo nic”: gdy instrukcja bloku kończy się
@@ -194,7 +194,7 @@ Reguły konstrukcji:
    bloku ani funkcji. Instrukcja rejestruje sprzątanie i niczego nie wykonuje.
    Sprzątania wykonują się po ostatniej instrukcji, po błędzie, po `exit` oraz,
    dla `on_signal`, gdy nadejdzie sygnał; wykonują się w odwrotnej kolejności
-   rejestracji, każde jako osobny wpis dziennika, po zdjęciu anulowania programu.
+   rejestracji, każde jako osobny wpis kosza, po zdjęciu anulowania programu.
    Sprzątanie nie jest wycofywane przez niepowodzenie, po którym następuje, a
    jego niepowodzenie nie zastępuje błędu programu. Dwa sprzątania tego samego
    sygnału są dopuszczalne; jedno sprzątanie nie wykonuje się dwa razy. Program
@@ -242,6 +242,17 @@ Reguły konstrukcji wersji 1.1:
    wtedy widoczne w jego ciele nazwy funkcji otaczającej. `call(name, …)` jest
    wyrażeniem `call` funkcji wbudowanej `call`, której pierwszym argumentem jest
    tekst z nazwą funkcji programu.
+5b. Opcjonalny składnik `names` węzła `call` zawiera nazwy ostatnich
+   `names.len()` elementów `args`, czyli argumentów nazwanych wywołania
+   `f(x, n: 2)`: `{"t": "call", "fn": "f", "args": [x, 2], "names": ["n"]}`.
+   Elementy `args` przed nimi są pozycyjne, więc argument pozycyjny nigdy nie
+   stoi po nazwanym. Nazwa jest identyfikatorem (nie słowem zarezerwowanym) i
+   występuje raz; nazw nigdy nie jest więcej niż argumentów. Wywołanie bez
+   argumentów nazwanych nie ma składnika `names`, więc drzewo, jego tekst
+   kanoniczny i `ast_hash` są takie jak w drzewie zapisanym, zanim składnik
+   istniał, a dokument bez składnika pozostaje poprawny. Składnik nie zmienia
+   wersji formatu; czytelnik, który go nie zna, odrzuca dokument, który go
+   zawiera (`E_AST_SCHEMA`).
 
 Reguły drzewa powierzchniowego:
 
@@ -410,7 +421,7 @@ typu, kończy się błędem `E_TYPE`.
 | `source` | etap głowy wytwarzający rekordy | tylko odczyt |
 | `transform` | transformacje rekordów przed skutkiem | brak |
 | `check` | `assert` przed skutkiem; niepowodzenie niczego nie zmienia | brak |
-| `mutate` | jedyny etap zmiany | zmiana, zapisana w dzienniku |
+| `mutate` | jedyny etap zmiany | zmiana, zapisana w koszu |
 | `run` | jedyny etap uruchamiający program | skutki programu, śledzone |
 | `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split` na rekordach wytworzonych przez skutek | brak; nieudany `assert` zgłasza `E_ASSERT` bez wycofywania skutku |
 | `verify` | `verify (…)`; niepowodzenie wycofuje skutek | wycofanie |
@@ -442,7 +453,7 @@ drzewa, więc pominięte składniki opcjonalne i składniki zapisane ze swoją w
 domyślną (`"waits": false`, `"default": false`) nigdy nie zmieniają skrótu.
 Programy różniące się wyłącznie układem lub komentarzami albo zapisane w
 wariantach składni A i B mają ten sam powierzchniowy `ast_hash`; programy w każdym
-wariancie składni mają to samo drzewo powiązane. Raport i dziennik używają
+wariancie składni mają to samo drzewo powiązane. Raport i kosz używają
 `ast_hash` drzewa powiązanego, które zawiera każdą wartość domyślną; późniejsza
 zmiana wartości domyślnej nigdy nie zmienia skrótu ani znaczenia zapisanego
 programu. Składnik `ast_hash` wyniku `check` jest skrótem drzewa powiązanego; może

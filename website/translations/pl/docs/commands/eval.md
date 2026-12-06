@@ -32,7 +32,7 @@ która dotyczy programu, dotyczy także jego. `eval` dodaje trzy reguły:
 - Program tylko czyta. Tekst, który zmienia świat, czyli program ze skutkiem
   dla plików, programów, usług, rejestru albo repozytorium, jest odrzucany
   błędem `E_ARG` przed uruchomieniem czegokolwiek; taki program uruchamia się
-  osobnym wywołaniem, które ma własny wpis w dzienniku i własne zatwierdzenie.
+  osobnym wywołaniem, które ma własny wpis w koszu i własne zatwierdzenie.
 - Tekst nie wywołuje `eval`. Program, który buduje program, który buduje
   program, jest odrzucany błędem `E_ARG`.
 - Tekst nie widzi nazw programu wokół siebie. Wartość trafia do tekstu przez

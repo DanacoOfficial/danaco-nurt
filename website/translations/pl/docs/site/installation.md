@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Documents Installation. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Instalacja {#installation}
 
@@ -84,7 +84,7 @@ Każde wydanie zawiera kreator instalacji dla każdej architektury Windows, `nur
 7. Przegląd, następnie Install: kreator weryfikuje sumę SHA-256 osadzonego archiwum, kopiuje pliki i wprowadza zmiany. Błąd lub Cancel cofa wszystkie dotychczas wprowadzone zmiany.
 8. Zakończenie: wybierz, czy otworzyć terminal i uruchomić `nurt` oraz czy pokazać dokumentację, a następnie zamknij kreator.
 
-Każda zmiana jest zapisywana w dzienniku `setup-journal.jsonl` w folderze instalacji (format `nurt-setup-journal/1`). Program jest wymieniony w „Zainstalowane aplikacje”; jego wpis, skrót „Uninstall Danaco Nurt” i `uninstall.exe` w folderze instalacji odwracają dziennik i usuwają program, jego skróty, jego wpis w `PATH` i jego profil Windows Terminal. `nurt.toml` pozostaje, chyba że podano `--remove-config`. Ponowne uruchomienie instalatora na komputerze z zainstalowanym programem oferuje Repair (lub Update, gdy instalator zawiera inną wersję) i Undo.
+Każda zmiana jest zapisywana w koszu `setup-journal.jsonl` w folderze instalacji (format `nurt-setup-journal/1`). Program jest wymieniony w „Zainstalowane aplikacje”; jego wpis, skrót „Uninstall Danaco Nurt” i `uninstall.exe` w folderze instalacji odwracają kosz i usuwają program, jego skróty, jego wpis w `PATH` i jego profil Windows Terminal. `nurt.toml` pozostaje, chyba że podano `--remove-config`. Ponowne uruchomienie instalatora na komputerze z zainstalowanym programem oferuje Repair (lub Update, gdy instalator zawiera inną wersję) i Undo.
 
 Tryb cichy instaluje bez okna:
 
@@ -105,12 +105,12 @@ nurt-0.1.7-x86_64-pc-windows-msvc-setup.exe /S --undo
 | `--no-interpreters`, `--replace-cmd` | Pomiń nazwy interpreterów, `ComSpec` i typy plików; zastąp `cmd.exe` przez Image File Execution Options (tylko dla wszystkich użytkowników). |
 | `--terminal-profile`, `--terminal-default`, `--completions` | Dodaj profil Windows Terminal, ustaw go jako profil domyślny, dodaj uzupełnianie klawiszem Tab do PowerShell. |
 | `--version <X.Y.Z>` | Zakończ niepowodzeniem, jeśli instalator nie zawiera tej wersji. |
-| `--repair`, `--undo`, `--remove-config` | Zainstaluj ponownie na istniejącej instalacji, odwróć dziennik, usuń także `nurt.toml`. |
-| `--no-animation`, `--log <file>`, `-h` | Otwórz okno bez animacji, nazwij plik dziennika, wypisz sposób użycia. |
+| `--repair`, `--undo`, `--remove-config` | Zainstaluj ponownie na istniejącej instalacji, odwróć kosz, usuń także `nurt.toml`. |
+| `--no-animation`, `--log <file>`, `-h` | Otwórz okno bez animacji, nazwij plik kosza, wypisz sposób użycia. |
 
 Kody wyjścia: 0 wykonano, 1 niepowodzenie i wycofanie zmian, 2 nieprawidłowe argumenty, 3 niespełnione wymagania, 4 odrzucone zatwierdzenie administratora.
 
-Wydanie podpisuje `nurt.exe` i pliki instalatora podpisem Authenticode. Od wersji 0.1.6 podpisującym jest `CN=Danaco Holding Group Sp. z o.o.` (`packaging/release/danaco-nurt-codesign.pem`), a jego certyfikat wystawił urząd certyfikacji spółki, `CN=Danaco Holding Group Root CA` (`packaging/release/danaco-root-ca.pem`, ważny do 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`). Windows uzna podpis za zaufany dopiero po zainstalowaniu urzędu. Porównaj wartość SHA-256 z wynikiem `certutil -hashfile danaco-root-ca.pem SHA256`, a następnie jako administrator uruchom `copy danaco-root-ca.pem danaco-root-ca.cer` i `certutil -addstore Root danaco-root-ca.cer` albo zaimportuj plik do magazynu „Zaufane główne urzędy certyfikacji” (`certmgr.msc`). `Get-AuthenticodeSignature .\nurt.exe` zgłasza wtedy `Status` `Valid` i podpisującego `CN=Danaco Holding Group Sp. z o.o.`; w Linuksie i macOS `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt.exe` zgłasza `Signature verification: ok`. Wydania od 0.1.1 do 0.1.5 są podpisane certyfikatem samopodpisanym `CN=Danaco Nurt` (`packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`); sprawdzaj je z tym plikiem jako `-CAfile`. Instalator nie może przypiąć `nurt` do paska zadań, ponieważ Windows nie ma do tego obsługiwanego interfejsu; przypnij skrót menu Start ręcznie. Pełny opis plików, dziennika i budowania znajduje się w `packaging/windows-installer/README.md` w repozytorium.
+Wydanie podpisuje `nurt.exe` i pliki instalatora podpisem Authenticode. Od wersji 0.1.6 podpisującym jest `CN=Danaco Holding Group Sp. z o.o.` (`packaging/release/danaco-nurt-codesign.pem`), a jego certyfikat wystawił urząd certyfikacji spółki, `CN=Danaco Holding Group Root CA` (`packaging/release/danaco-root-ca.pem`, ważny do 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`). Windows uzna podpis za zaufany dopiero po zainstalowaniu urzędu. Porównaj wartość SHA-256 z wynikiem `certutil -hashfile danaco-root-ca.pem SHA256`, a następnie jako administrator uruchom `copy danaco-root-ca.pem danaco-root-ca.cer` i `certutil -addstore Root danaco-root-ca.cer` albo zaimportuj plik do magazynu „Zaufane główne urzędy certyfikacji” (`certmgr.msc`). `Get-AuthenticodeSignature .\nurt.exe` zgłasza wtedy `Status` `Valid` i podpisującego `CN=Danaco Holding Group Sp. z o.o.`; w Linuksie i macOS `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt.exe` zgłasza `Signature verification: ok`. Wydania od 0.1.1 do 0.1.5 są podpisane certyfikatem samopodpisanym `CN=Danaco Nurt` (`packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`); sprawdzaj je z tym plikiem jako `-CAfile`. Instalator nie może przypiąć `nurt` do paska zadań, ponieważ Windows nie ma do tego obsługiwanego interfejsu; przypnij skrót menu Start ręcznie. Pełny opis plików, kosza i budowania znajduje się w `packaging/windows-installer/README.md` w repozytorium.
 
 ### Uprawnienia administratora {#administrator-rights}
 
@@ -155,7 +155,7 @@ Plik wykonywalny `nurt` jest także interpreterem dla `sh`, `bash`, `cmd`, `pwsh
 | Linux i macOS | Dowiązania `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx` do `nurt` w folderze instalacji (`$HOME/.local/bin` albo folder z `--bin-dir`). Program, który uruchamia `/bin/sh` lub `/bin/bash` pełną ścieżką, trafia na program systemu, dopóki sam `/bin/sh` lub `/bin/bash` nie wskazuje na `nurt`. |
 | Windows | W folderze `nurt.exe`: `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` i `bash.exe`, utworzone jako dowiązania twarde do `nurt.exe` (kopie, gdy folder leży na woluminie, który nie obsługuje dowiązań). Folder trafia na początek `PATH`, `ComSpec` wskazuje jego `cmd.exe`, a polecenia otwierające pliki `.bat`, `.cmd` i `.ps1` uruchamiają Nurt (`cmd /S /C` oraz `pwsh -File` dla czynności „Uruchom przy użyciu programu PowerShell”). Opcja „Zastąp cmd.exe (IFEO)” ustawia dodatkowo wartość `Debugger` w Image File Execution Options dla `cmd.exe`, więc Windows uruchamia Nurt zamiast każdego `cmd.exe`, także gdy program podaje `C:\Windows\System32\cmd.exe`. |
 
-Dla wszystkich użytkowników folder trafia do `PATH` maszyny, który Windows czyta przed `PATH` użytkownika; przy instalacji dla bieżącego użytkownika nazwy z `System32` pozostają pierwsze w wyszukiwaniu, a działa `ComSpec` użytkownika. Każda zmiana jest zapisana w dzienniku instalatora i cofana przez Undo; wartość, którą ktoś zmienił po zapisie przez instalator, pozostaje bez zmian.
+Dla wszystkich użytkowników folder trafia do `PATH` maszyny, który Windows czyta przed `PATH` użytkownika; przy instalacji dla bieżącego użytkownika nazwy z `System32` pozostają pierwsze w wyszukiwaniu, a działa `ComSpec` użytkownika. Każda zmiana jest zapisana w koszu instalatora i cofana przez Undo; wartość, którą ktoś zmienił po zapisie przez instalator, pozostaje bez zmian.
 
 Aby używać maszyny bez tych programów:
 

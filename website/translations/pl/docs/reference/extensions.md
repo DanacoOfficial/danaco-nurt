@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Extensions. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Rozszerzenia {#extensions}
@@ -147,9 +147,9 @@ nurt ext trust KEY | FILE | --list
 ```
 
 Instalacja pakietu z adresu, repozytorium Git lub rejestru uruchamia programy i
-czyta sieć, więc nie należy do operacji, które dziennik może cofnąć:
+czyta sieć, więc nie należy do operacji, które kosz może cofnąć:
 zainstalowany katalog usuwa się poleceniem `ext remove`. Samo pobranie jest
-poleceniem `http.download` i trafia do dziennika.
+poleceniem `http.download` i trafia do kosza.
 
 ### Zaufanie {#trust}
 
@@ -340,7 +340,7 @@ Składniki inne niż `kind` i `fields` są odrzucane.
 |---|---|---|
 | `read-file` | poniżej `permissions.read` lub `permissions.write` | Cała zawartość pliku, co najwyżej `limits.max_file_bytes_text` bajtów. |
 | `list-dir` | poniżej `permissions.read` lub `permissions.write` | Nazwy wpisów w kolejności bajtów. |
-| `write-file` | poniżej `permissions.write`, polecenia z `writes = true` | Zapis jest rejestrowany, a nie wykonywany. Podgląd pokazuje go jako zmianę; krok zastosowania zapisuje go przez dziennik, więc zmianę można cofnąć. Zarejestrowane zapisy jednego wywołania mają razem co najwyżej `limits.max_file_bytes_text` bajtów; kolejny zapis jest odrzucany z błędem `E_LIMIT`. |
+| `write-file` | poniżej `permissions.write`, polecenia z `writes = true` | Zapis jest rejestrowany, a nie wykonywany. Podgląd pokazuje go jako zmianę; krok zastosowania zapisuje go przez kosz, więc zmianę można cofnąć. Zarejestrowane zapisy jednego wywołania mają razem co najwyżej `limits.max_file_bytes_text` bajtów; kolejny zapis jest odrzucany z błędem `E_LIMIT`. |
 | `log` | zawsze | Dodaje zdarzenie `log` z poleceniem jako źródłem. |
 
 Odrzucone wywołanie zwraca `failure` z kodem `E_PERMISSION`, `E_PATH_RELATIVE`,

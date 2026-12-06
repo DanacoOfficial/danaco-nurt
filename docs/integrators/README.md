@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Integrator guide. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Integrator guide
@@ -38,7 +38,7 @@ The `nurt mcp` subcommand is present in builds that link the feature `mcp`; a bu
 
 Selection:
 
-1. A host that runs its own agent loop uses `nurt serve --stdio`. It supervises the child process: it restarts the process after an exit and fails the requests in progress with a call error. The journal is on disk, so a restarted console recovers completed operations.
+1. A host that runs its own agent loop uses `nurt serve --stdio`. It supervises the child process: it restarts the process after an exit and fails the requests in progress with a call error. The trash is on disk, so a restarted console recovers completed operations.
 2. A host that only analyses programs (policy, highlighting, correction) can call `libnurt` in process.
 3. A host that already speaks MCP starts `nurt mcp`; no code is needed.
 

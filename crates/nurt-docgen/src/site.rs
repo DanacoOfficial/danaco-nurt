@@ -6,7 +6,7 @@
 // Responsibility:   Static documentation site.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Static documentation site.
@@ -347,7 +347,7 @@ fn cheatsheet_pages(layout: &Layout) -> Result<Vec<SourcePage>> {
 fn spec_pages(layout: &Layout) -> Result<Vec<SourcePage>> {
     let mut pages = Vec::new();
     let mut index = String::from(
-        "# Specification\n\nThe specification describes the language, the syntax tree, the catalog, the report, the journal and the configuration.\n\n| Document | Title |\n|---|---|\n",
+        "# Specification\n\nThe specification describes the language, the syntax tree, the catalog, the report, the trash and the configuration.\n\n| Document | Title |\n|---|---|\n",
     );
     for path in list_files(&layout.spec(), "md")? {
         let stem = path

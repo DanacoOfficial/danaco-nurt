@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt {#nurt}
@@ -74,7 +74,7 @@ Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `journal` oraz interpretery zg
 | `lsp` | `nurt-langserver` | `lsp` |
 | `migrate` | `nurt-migrate` | `migrate` |
 | `service` | `nurt-service` | `service` |
-| `journal` | `nurt-journal` | `journal salvage` |
+| `trash` | `nurt-trash` | `trash salvage` |
 | `sh` | `nurt-shcompat` | `sh`, `bash` |
 | `cmd` | `nurt-cmd` | `cmd` |
 | `pwsh` | `nurt-ps` | `pwsh` |
@@ -263,7 +263,7 @@ Zadanie jest wskazywane numerem, z poprzedzającym `%` lub bez niego: `fg %1` to
 
 Sesja interaktywna wczytuje przed pierwszym znakiem zachęty `init.nurt` systemu i konta, rozwija odwołania `!!`, `!$`, `!n`, `!prefix` i `^old^new` do wcześniejszych wierszy oraz edytuje instrukcję wielowierszową jako całość. Wiersz w notacji bash albo PowerShell, który konfiguruje powłokę (`alias ll='ls -l'`, `PS1=...`, `set -o vi`, `Set-Alias`), jest tłumaczony na te słowa, a tłumaczenie jest wypisywane. Przewodnik `interactive-shell` opisuje plik startowy, znak zachęty, przypisania klawiszy, historię i uzupełnianie.
 
-Na terminalu sesja ma katalog bazowy: katalog, z którego uruchomiono program. Znak zachęty go pokazuje, `nurt /srv/app>`, a każdy program wpisany w sesji jest uruchamiany z nim jako parametrem wywołania `base`, więc ścieżka względna, taka jak `list "."` lub `read "src/main.rs"`, jest rozwiązywana względem niego. Tekst odpowiedzi nie wymienia tych rozwiązań jako poprawek; jego rekordy podają ścieżki bezwzględne. `cd` go zmienia; katalog względny jest brany poniżej bieżącego, a `.` i `..` są rozwiązywane. Katalog bazowy jest wyłącznie stanem sesji: język nie ma katalogu bieżącego, dziennik zapisuje ścieżki bezwzględne, a wywołanie poza sesją (`nurt 'list "."'`, skrypt, serwer MCP) nadal wymaga ścieżki bezwzględnej lub `base`. Wejście niebędące terminalem nie ma katalogu bazowego, dopóki `cd` go nie ustawi.
+Na terminalu sesja ma katalog bazowy: katalog, z którego uruchomiono program. Znak zachęty go pokazuje, `nurt /srv/app>`, a każdy program wpisany w sesji jest uruchamiany z nim jako parametrem wywołania `base`, więc ścieżka względna, taka jak `list "."` lub `read "src/main.rs"`, jest rozwiązywana względem niego. Tekst odpowiedzi nie wymienia tych rozwiązań jako poprawek; jego rekordy podają ścieżki bezwzględne. `cd` go zmienia; katalog względny jest brany poniżej bieżącego, a `.` i `..` są rozwiązywane. Katalog bazowy jest wyłącznie stanem sesji: język nie ma katalogu bieżącego, kosz zapisuje ścieżki bezwzględne, a wywołanie poza sesją (`nurt 'list "."'`, skrypt, serwer MCP) nadal wymaga ścieżki bezwzględnej lub `base`. Wejście niebędące terminalem nie ma katalogu bazowego, dopóki `cd` go nie ustawi.
 
 Ctrl-C w trakcie działania programu anuluje go i wraca do znaku zachęty; program zgłasza `E_CANCELLED`, a sesja trwa dalej. Ctrl-C przy znaku zachęty odrzuca wiersz; Ctrl-D kończy sesję. Kodem wyjścia jest kod ostatnio uruchomionego programu.
 
@@ -550,12 +550,12 @@ nurt service status
 
 ## `journal` {#journal}
 
-Utrzymuje dziennik.
+Utrzymuje kosz.
 
 Składnia:
 
 ```
-nurt journal salvage <volume>
+nurt trash salvage <volume>
 ```
 
 `salvage` naprawia wpisy oznaczone jako uszkodzone na woluminie. Bez komponentu w kompilacji polecenie kończy działanie z kodem wyjścia 3.
@@ -563,7 +563,7 @@ nurt journal salvage <volume>
 Przykład:
 
 ```
-nurt journal salvage /
+nurt trash salvage /
 ```
 
 ## `ext` {#ext}
@@ -713,7 +713,7 @@ nurt npx prettier --check .
 
 ## `doctor` {#doctor}
 
-Sprawdza instalację i wypisuje tabelę kontroli: wersja, platforma, formaty, funkcje, katalog stanu (utworzony i usunięty plik próbny), pliki konfiguracji, usługi (usługi współdzielone zarejestrowane przez silnik, według nazwy), dziennik, komponenty języka oraz podpolecenia, które nie są dostępne. Część, której kompilacja nie może zbadać, jest wymieniana jako `unavailable`. Kod wyjścia to 1, gdy kontrola się nie powiodła, w przeciwnym razie 0.
+Sprawdza instalację i wypisuje tabelę kontroli: wersja, platforma, formaty, funkcje, katalog stanu (utworzony i usunięty plik próbny), pliki konfiguracji, usługi (usługi współdzielone zarejestrowane przez silnik, według nazwy), kosz, komponenty języka oraz podpolecenia, które nie są dostępne. Część, której kompilacja nie może zbadać, jest wymieniana jako `unavailable`. Kod wyjścia to 1, gdy kontrola się nie powiodła, w przeciwnym razie 0.
 
 Składnia:
 
@@ -729,7 +729,7 @@ nurt doctor
 
 ## `setup` {#setup}
 
-Przygotowuje katalogi systemowe dziennika w Linuksie; administrator uruchamia je jednorazowo. Zakłada katalogi główne `/var/lib/nurt.log` (dziennik poleceń), `/var/lib/nurt.trash` (kosz woluminu systemowego) i `<punkt montowania>/.nurt.trash` (kosz każdego innego woluminu) z użytkownikiem i grupą `0` oraz trybem `0711`, a w każdym z nich katalog konta, które wywołało `sudo` (`SUDO_UID`, `SUDO_GID`), z trybem `0700`. Bez argumentów woluminami są lokalne punkty montowania z `/proc/self/mounts` (ext4, ext3, xfs, btrfs, f2fs, zfs, bcachefs) poza `/boot`, `/snap`, `/proc`, `/sys`, `/dev` i `/run`; punkty montowania podane jako argumenty je zastępują. Każdy wiersz wyniku nazywa katalog jako `created` (utworzony) albo `kept` (zachowany). Ponowne uruchomienie nie zmienia niczego, co jest już poprawne. Dziennik konta używa tych katalogów przy następnej operacji i przenosi do nich wcześniejsze wpisy. Uruchomione przez konto inne niż administrator polecenie kończy się kodem wyjścia 2; w macOS i Windows informuje, że dziennik przechowuje `.nurt/nurt.log` i `.nurt/nurt.trash` na każdym woluminie.
+Przygotowuje katalogi systemowe dziennika w Linuksie; administrator uruchamia je jednorazowo. Zakłada katalogi główne `/var/lib/nurt.log` (kosz poleceń), `/var/lib/nurt.trash` (kosz woluminu systemowego) i `<punkt montowania>/.nurt.trash` (kosz każdego innego woluminu) z użytkownikiem i grupą `0` oraz trybem `0711`, a w każdym z nich katalog konta, które wywołało `sudo` (`SUDO_UID`, `SUDO_GID`), z trybem `0700`. Bez argumentów woluminami są lokalne punkty montowania z `/proc/self/mounts` (ext4, ext3, xfs, btrfs, f2fs, zfs, bcachefs) poza `/boot`, `/snap`, `/proc`, `/sys`, `/dev` i `/run`; punkty montowania podane jako argumenty je zastępują. Każdy wiersz wyniku nazywa katalog jako `created` (utworzony) albo `kept` (zachowany). Ponowne uruchomienie nie zmienia niczego, co jest już poprawne. Kosz konta używa tych katalogów przy następnej operacji i przenosi do nich wcześniejsze wpisy. Uruchomione przez konto inne niż administrator polecenie kończy się kodem wyjścia 2; w macOS i Windows informuje, że kosz przechowuje `.nurt/nurt.log` i `.nurt/nurt.trash` na każdym woluminie.
 
 Składnia:
 

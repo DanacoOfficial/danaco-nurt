@@ -6,7 +6,7 @@
 // Responsibility:   The `info` command: `entry` records of paths, including paths that do not exist.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, pdf_extract, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `info` command: `entry` records of paths, including paths that do not
@@ -904,7 +904,7 @@ mod tests {
         let entry = entries(&test.ctx(), &args(&["/data/notes.txt"]))
             .unwrap()
             .remove(0);
-        assert_eq!(entry.kind, EntryType::File);
+        assert_eq!(entry.kind, Some(EntryType::File));
         assert_eq!(entry.mime.as_deref(), Some("text/plain"));
         assert_eq!(entry.binary, Some(false));
         assert_eq!(entry.encoding.as_deref(), Some("utf-8"));
@@ -966,7 +966,7 @@ mod tests {
             .unwrap()
             .remove(0);
         assert_eq!(entry.exists, Some(true));
-        assert_eq!(entry.kind, EntryType::Link);
+        assert_eq!(entry.kind, Some(EntryType::Link));
         assert_eq!(entry.link_type, Some(LinkType::Symbolic));
         assert_eq!(
             entry.link_target.map(|target| target.as_str().to_owned()),
@@ -987,7 +987,7 @@ mod tests {
         let entry = entries(&test.ctx(), &args(&["/data/link"]))
             .unwrap()
             .remove(0);
-        assert_eq!(entry.kind, EntryType::Link);
+        assert_eq!(entry.kind, Some(EntryType::Link));
         assert_eq!(entry.mime.as_deref(), Some("text/plain"));
         assert_eq!(
             entry.link_target.map(|path| path.as_str().to_owned()),
@@ -1010,7 +1010,7 @@ mod tests {
         )
         .unwrap()
         .remove(0);
-        assert_eq!(entry.kind, EntryType::Directory);
+        assert_eq!(entry.kind, Some(EntryType::Directory));
         assert_eq!(entry.mime, None);
         assert_eq!(entry.hash, None);
 
@@ -1044,9 +1044,9 @@ mod tests {
             )
             .unwrap();
         let found = entries(&test.ctx(), &args(&["/dev/p", "/dev/sda"])).unwrap();
-        assert_eq!(found[0].kind, EntryType::Fifo);
+        assert_eq!(found[0].kind, Some(EntryType::Fifo));
         assert_eq!((found[0].major, found[0].minor), (None, None));
-        assert_eq!(found[1].kind, EntryType::Device);
+        assert_eq!(found[1].kind, Some(EntryType::Device));
         assert_eq!((found[1].major, found[1].minor), (Some(8), Some(0)));
         assert_eq!(found[1].mode.as_deref(), Some("0660"));
     }

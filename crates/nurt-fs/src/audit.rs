@@ -6,7 +6,7 @@
 // Responsibility:   Wrapper that detects mutations made outside an active journal entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Wrapper that detects mutations made outside an active journal entry.
@@ -16,7 +16,7 @@
 //!
 //! | Class | Condition |
 //! |---|---|
-//! | [`WriteClass::Internal`] | every path lies inside a registered internal directory (state directory of the account, `.nurt-journal*` directories); any scope purpose |
+//! | [`WriteClass::Internal`] | every path lies inside a registered internal directory (state directory of the account, `.nurt*` directories); any scope purpose |
 //! | [`WriteClass::Unjournaled`] | every path lies inside a registered directory of a volume without a journal; scope purpose [`ScopePurpose::Operation`] |
 //! | [`WriteClass::Transaction`] | scope purpose [`ScopePurpose::Operation`] and entry state `prepared` or `rolling_back` |
 //! | [`WriteClass::Recovery`] | scope purpose [`ScopePurpose::Recovery`] or [`ScopePurpose::Reclaim`] and entry state `prepared`, `rolling_back` or `expiring` |
@@ -134,7 +134,7 @@ fn classify_user_write(purpose: ScopePurpose, state: Option<EntryState>) -> Opti
 #[allow(clippy::panic, reason = "the audit fails the offending test by design")]
 fn reject(method: &str, targets: &str, scope: &TxScope, state: Option<EntryState>) -> ! {
     panic!(
-        "mutation outside a journal transaction: {method} on {targets} \
+        "mutation outside a trash transaction: {method} on {targets} \
          (operation {}, purpose {:?}, entry state {state:?})",
         scope.op().0,
         scope.purpose()
@@ -629,7 +629,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "mutation outside a journal transaction: create_dir")]
+    #[should_panic(expected = "mutation outside a trash transaction: create_dir")]
     fn mutation_of_committed_operation_panics() {
         let fs = audited(&[(1, EntryState::Committed)]);
         let _ = fs.create_dir(

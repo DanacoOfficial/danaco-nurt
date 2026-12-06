@@ -6,7 +6,7 @@
 // Responsibility:   Values written as text: `to_text` and `format` with its templates.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values written as text: `to_text` and `format` with its templates.
@@ -35,7 +35,7 @@ use crate::errors::{invalid_argument, type_error};
 /// them.
 pub(super) fn call(name: &str, args: &Args) -> Option<Result<Value>> {
     match name {
-        "to_text" => Some(to_text(args)),
+        "to_text" | "text" => Some(to_text(args)),
         "format" => Some(format_text(args)),
         _ => None,
     }
@@ -53,7 +53,8 @@ fn to_text(args: &Args) -> Result<Value> {
 /// The text of a value that is one value; a list, a map and a record are
 /// several.
 fn scalar_text(function: &str, value: &Value) -> Result<String> {
-    match value {
+    let single = crate::access::single_item(value.clone());
+    match &single {
         Value::List(_) | Value::Map(_) | Value::Record(_) => {
             Err(type_error(&context(function), &["a single value"], value))
         }

@@ -4,9 +4,9 @@
 //
 // Module:           tests/d2/crash/journal_scale.rs
 // Responsibility:   Recovery time of a large journal on the crash model.
-// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_journal
+// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recovery time of a large journal on the crash model.
@@ -32,7 +32,7 @@ use nurt_contracts::journal::{FileOp, JournalStore, OpId, RecoveryReport};
 use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec};
 use nurt_crashfs::oracle::{Expected, check_complete};
 use nurt_fs::failpoint::{FailAction, FailPlan, FailPoint, FailRule, SeededFailpoints};
-use nurt_journal::layout::JournalLayout;
+use nurt_trash::layout::JournalLayout;
 
 use crate::journal::{NEW, absolute, before, journal_dir, setup};
 use crate::journal_prior::{commit, instrumented, user_tree, view, write};

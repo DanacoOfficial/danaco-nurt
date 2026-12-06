@@ -6,7 +6,7 @@
 // Responsibility:   Access to the fields of records and maps by name and by path.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Access to the fields of records and maps by name and by path.
@@ -62,13 +62,18 @@ pub fn field_names(value: &Value) -> Vec<&str> {
 pub fn get_field(value: &Value, name: &str) -> Result<Value> {
     match value {
         Value::Null => Ok(Value::Null),
-        Value::Record(record) => record.lookup(name).cloned().ok_or_else(|| {
-            unknown_field(
+        Value::Record(record) => match record.lookup(name) {
+            Some(value) => Ok(value.clone()),
+            // A field that the kind declares and this record lacks is null.
+            None if nurt_contracts::record::TypedRecord::is_declared_field(record.kind, name) => {
+                Ok(Value::Null)
+            }
+            None => Err(unknown_field(
                 name,
                 Some(record.kind.as_str()),
                 record.lookup_names().into_iter(),
-            )
-        }),
+            )),
+        },
         Value::Map(map) => Ok(map.get(name).cloned().unwrap_or(Value::Null)),
         Value::List(items) => list_field(items, name),
         other => Err(type_error(
@@ -132,6 +137,35 @@ pub fn single_value(value: Value) -> Value {
         _ => None,
     };
     held.unwrap_or(value)
+}
+
+/// The one item of a list of exactly one scalar item: `@c.etag` of a named
+/// result that holds one record is the etag, not a list of it. A list of
+/// several items, a list that holds a list, a map or a record, and every other
+/// value stay as they are.
+///
+/// # Examples
+///
+/// ```
+/// use nurt_contracts::value::Value;
+/// use nurt_types::single_item;
+///
+/// let held = Value::List(vec![Value::Text("tag".to_owned())]);
+/// assert_eq!(single_item(held), Value::Text("tag".to_owned()));
+/// let two = Value::List(vec![Value::Int(1), Value::Int(2)]);
+/// assert_eq!(single_item(two.clone()), two);
+/// ```
+#[must_use]
+pub fn single_item(value: Value) -> Value {
+    match value {
+        Value::List(mut items)
+            if items.len() == 1
+                && !matches!(items[0], Value::List(_) | Value::Map(_) | Value::Record(_)) =>
+        {
+            items.remove(0)
+        }
+        other => other,
+    }
 }
 
 fn list_field(items: &[Value], name: &str) -> Result<Value> {

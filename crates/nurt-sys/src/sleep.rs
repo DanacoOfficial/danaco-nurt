@@ -6,7 +6,7 @@
 // Responsibility:   Waiting for a duration.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Waiting for a duration.
@@ -371,10 +371,7 @@ mod tests {
     impl CountingTx {
         fn refuse<T>(&self) -> Result<T> {
             self.calls.fetch_add(1, Ordering::SeqCst);
-            Err(Error::new(
-                ErrorCode::StageFailed,
-                "unexpected journal call",
-            ))
+            Err(Error::new(ErrorCode::StageFailed, "unexpected trash call"))
         }
     }
 

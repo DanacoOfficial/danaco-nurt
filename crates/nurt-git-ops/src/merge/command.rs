@@ -6,7 +6,7 @@
 // Responsibility:   The `git.merge` command: starting a merge, concluding a stopped merge and aborting it.
 // Dependencies:     bstr, gix_hash, gix_index, gix_object, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.merge` command: starting a merge, concluding a stopped merge
@@ -38,6 +38,7 @@ use nurt_git::apply::{
     ApplyContext, ApplyPlan, ApplyReport, IndexPlan, RefPlan, RefTarget, ReflogLine, StateFilePlan,
     apply_plan, plan_two_way,
 };
+use nurt_git_transport::sign::CommitSigning;
 
 use super::abort::plan_reset_merge;
 use super::conflict::MergeConflict;
@@ -179,6 +180,9 @@ pub struct MergeRequest {
     pub author: gix::actor::Signature,
     /// Committer of a created commit and identity of reflog lines.
     pub committer: gix::actor::Signature,
+    /// Signing of a created commit (`sign` of the call); `None` writes it
+    /// unsigned. A fast-forward creates no commit, so nothing is signed.
+    pub signing: Option<CommitSigning>,
 }
 
 impl MergeRequest {
@@ -203,6 +207,7 @@ impl MergeRequest {
             reflog_action: None,
             author: committer.clone(),
             committer,
+            signing: None,
         }
     }
 
@@ -731,7 +736,14 @@ fn plan_three_way_in(
     let message = commit_message(repo, request, sides);
     if outcome.is_clean() && !request.no_commit {
         let parents = [sides.head_commit, sides.target.commit];
-        let commit = write_commit(repo, outcome.tree, &parents, &message, request)?;
+        let commit = write_commit(
+            repo,
+            outcome.tree,
+            &parents,
+            &message,
+            request,
+            &mut plan.notes,
+        )?;
         let line = ReflogLine {
             old: sides.head_commit,
             new: commit,
@@ -894,8 +906,9 @@ fn write_commit(
     parents: &[ObjectId],
     message: &str,
     request: &MergeRequest,
+    notes: &mut Vec<NotableEntry>,
 ) -> Result<ObjectId> {
-    let commit = gix_object::Commit {
+    let mut commit = gix_object::Commit {
         tree,
         parents: parents.iter().copied().collect(),
         author: request.author.clone(),
@@ -904,6 +917,10 @@ fn write_commit(
         message: message.into(),
         extra_headers: Vec::new(),
     };
+    if let Some(signing) = &request.signing {
+        let key = signing.sign_commit(&mut commit)?;
+        notes.extend(signing.notes(key.as_deref(), 1));
+    }
     repo.write_object(&commit)
         .map(gix::Id::detach)
         .map_err(io_error("write the merge commit"))
@@ -951,8 +968,8 @@ fn plan_continue(ctx: &ApplyContext<'_>, request: &MergeRequest) -> Result<Merge
     let tree = index_tree(repo, ctx.index())?;
     let mut parents = vec![head_commit];
     parents.extend(completion.parents.iter().copied());
-    let commit = write_commit(repo, tree, &parents, &message, request)?;
     let mut plan = MergePlan::new(GitEffectState::Completed, &head);
+    let commit = write_commit(repo, tree, &parents, &message, request, &mut plan.notes)?;
     let line = ReflogLine {
         old: head_commit,
         new: commit,

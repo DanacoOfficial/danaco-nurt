@@ -6,7 +6,7 @@
 // Responsibility:   Privilege elevation: the choice of backends and the errors of an elevation that did not happen.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_proc, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Privilege elevation: the choice of backends and the errors of an elevation
@@ -326,7 +326,7 @@ pub struct ElevatedEnvelope {
 pub fn verify_owner(owner: &ElevatedOwner, backend_uid: Option<u32>) -> Result<(), String> {
     if !cfg!(unix) {
         return Err(
-            "the journal of the account cannot be written by an elevated process on this system"
+            "the trash of the account cannot be written by an elevated process on this system"
                 .to_owned(),
         );
     }

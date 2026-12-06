@@ -6,7 +6,7 @@
 // Responsibility:   Binding rules: signature order and defaults, casts, expansion of source forms, phases and the rule of one effect, and the errors of stage `1`.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding rules: signature order and defaults, casts, expansion of source
@@ -482,6 +482,26 @@ fn bare_word_without_a_span_has_no_quoted_program() {
 }
 
 #[test]
+fn texts_of_an_enumeration_list_come_with_one_program_that_writes_them_all_as_words() {
+    let error = failed(&parsed(
+        "project.check \"/srv/app\" steps: [\"build\", \"test\"]",
+    ));
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(
+        error.error().fix,
+        ["project.check \"/srv/app\" steps: [build, test]"]
+    );
+
+    let one = failed(&parsed(
+        "project.check \"/srv/app\" steps: [build, \"test\"]",
+    ));
+    assert_eq!(
+        one.error().fix,
+        ["project.check \"/srv/app\" steps: [build, test]"]
+    );
+}
+
+#[test]
 fn too_many_positional_arguments_are_rejected() {
     let error = failed(&single(
         stage("find", vec![pos(text("/srv"))]),
@@ -941,7 +961,7 @@ fn arithmetic_with_a_field_is_checked_against_a_literal() {
         "find \"/tmp\" |> filter name - 1 == \"a\"",
         "find \"/tmp\" |> filter exists + 1 > 1",
         "jobs |> filter elapsed + 5 > 1s",
-        "jobs |> filter pid + \"1\" > 1",
+        "jobs |> filter pid - \"1\" > 1",
         "find \"/tmp\" |> filter size + name > 1mb",
     ] {
         assert_rejected(program, ErrorCode::Type);

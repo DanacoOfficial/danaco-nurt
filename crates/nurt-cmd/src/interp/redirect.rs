@@ -6,7 +6,7 @@
 // Responsibility:   Phase 6: opening of redirections to files and devices over the handle table.
 // Dependencies:     builtins, interp, parse
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Phase 6: the redirections of a command.
@@ -20,7 +20,7 @@
 //! name counts in every directory and with any extension (`nul.txt`).
 //!
 //! Opening a file here is creating or extending a file and is not an
-//! operation of the journal of `nurt-journal`; the journal covers the file
+//! operation of the journal of `nurt-trash`; the journal covers the file
 //! commands of the interpreter.
 
 use std::fs::{File, OpenOptions};

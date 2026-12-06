@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents notebook.clear_outputs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # notebook.clear_outputs
@@ -61,7 +61,7 @@ that changed.
 Cells and members the change does not touch keep their bytes: key order,
 indentation, number notation, escapes and the layout of the file are
 preserved, so a difference of the file shows only the changed cells. A call
-that leaves the notebook as it was writes nothing and creates no journal
+that leaves the notebook as it was writes nothing and creates no trash
 entry; its `effect` record has `targets: 0`.
 
 ## Examples

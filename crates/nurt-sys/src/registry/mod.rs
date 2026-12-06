@@ -6,7 +6,7 @@
 // Responsibility:   Windows registry provider.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Windows registry provider.
@@ -328,7 +328,7 @@ impl RegistryProvider {
     /// `max_bytes` of data (`journal.max_op_size`).
     ///
     /// A larger state is not kept: the snapshot is `None` and the preimage
-    /// carries `too_large_for_journal`. Volatile and symbolic link keys
+    /// carries `too_large_for_trash`. Volatile and symbolic link keys
     /// inside a subtree are left out and carry `previous_content_not_kept`.
     ///
     /// # Errors
@@ -608,13 +608,13 @@ impl RegistryProvider {
             parent: key
                 .parent()
                 .map(|parent| Path::new(parent.to_language_string())),
-            kind: EntryType::Directory,
-            size: Size::ZERO,
-            modified: info.last_write,
+            kind: Some(EntryType::Directory),
+            size: Some(Size::ZERO),
+            modified: Some(info.last_write),
             ..Entry::default()
         };
         if info.link {
-            entry.kind = EntryType::Link;
+            entry.kind = Some(EntryType::Link);
             entry.link_type = Some(LinkType::Symbolic);
             entry.link_target = self.link_target(key);
         }
@@ -879,7 +879,7 @@ fn relative_path(root: &KeyPath, key: &KeyPath) -> String {
 }
 
 fn too_large(path: &str) -> Preimage {
-    let mut entry = IrreversibleEntry::new(Irreversible::TooLargeForJournal);
+    let mut entry = IrreversibleEntry::new(Irreversible::TooLargeForTrash);
     entry.path = Some(path.to_owned());
     Preimage {
         snapshot: None,

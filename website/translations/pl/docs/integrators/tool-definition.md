@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Tool definition. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Definicja narzędzia {#tool-definition}
@@ -54,6 +54,7 @@ Nazwa narzędzia to `nurt` w każdym formacie. Argumentami są dane wejściowe i
 | `ast` | obiekt | drzewo składni `nurt-ast/1`, równoważne `program` |
 | `cursor` | tekst | kursor dalszej strony wcześniejszego wyniku |
 | `accept` | tekst | identyfikator kandydata z wcześniejszego błędu `E_AMBIGUOUS` |
+| `params` | obiekt | wartości parametrów programu, który zaczyna się od `params { … }`, według nazwy; to nie wejście, występuje razem z `program` |
 | `preview`, `base`, `limit`, `fields`, `format`, `verbosity`, `diff`, `diff_context`, `max_chars`, `budget_chars`, `save_to`, `timeout`, `session`, `language`, `script` | jak w `nurt-request/1` | opcje wywołania |
 
 Podawane jest dokładnie jedno z `program`, `ast`, `cursor` i `accept`. Pola koperty `nurt` (wersja formatu) i `variant` (wariant notacji, wykrywany przez konsolę) nie są argumentami.

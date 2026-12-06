@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents copy. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # copy
@@ -53,7 +53,7 @@ link with the same target; its target is not copied.
 directory whose user permissions lack read, write or search is created with
 `rwx` for the user, because its content is copied into it afterwards; the
 notable entry `attributes_changed` names the path and both modes. It also lets the
-journal keep the times, permissions and extended attributes of files where
+trash keep the times, permissions and extended attributes of files where
 the file system supports them. `clone: auto` uses block clones when source
 and destination share a volume that supports them, and a byte copy
 otherwise; `clone: always` fails when block clones are not available, and
@@ -66,7 +66,7 @@ reports `nothing_matched`.
 | Notable code | Meaning |
 |---|---|
 | `to_is_dir` | `to` named an existing directory, which received the copy |
-| `overwrote_existing` | `on_conflict: overwrite` replaced an existing file; the detail gives the size of the replaced content, which the journal keeps |
+| `overwrote_existing` | `on_conflict: overwrite` replaced an existing file; the detail gives the size of the replaced content, which the trash keeps |
 | `case_collision` | the destination differs from an existing name only in letter case on a volume that does not distinguish case |
 | `nothing_matched` | the input had no entries |
 

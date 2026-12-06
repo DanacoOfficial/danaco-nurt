@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents code.edit. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.edit
@@ -50,7 +50,7 @@ which keeps its own relative indentation:
 | `remove` | the definition, the attributes and documentation comments above it and one blank line around it are removed; `with` is not given |
 
 The file is written as `edit` writes it, through the transaction of the
-executor: the preview shows the change, one journal operation holds it and one
+executor: the preview shows the change, one log operation holds it and one
 `undo` restores the file, the file is declared with the entity tag it was read
 with, and `if_match` or a change made in the meantime fails with `E_STALE`.
 The line endings of the file are kept: in a file whose lines all end with

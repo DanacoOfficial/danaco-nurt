@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents firewall.remove. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # firewall.remove
@@ -93,7 +93,7 @@ firewall.remove 8080 backend: nftables table: "nurt" privilege: elevated
 |---|---|---|
 | `E_NOT_FOUND` | No rule matches. | List the rules with `firewall.rules`. |
 | `E_INVALID_VALUE` | `port`, `source` or `zone` is not valid. | Write a port from 1 to 65535, an address in CIDR form or a plain name. |
-| `E_PRIVILEGE` | The program of the system refused the change for want of rights. | Repeat the call with `privilege: elevated`. |
+| `E_PRIVILEGE` | The program of the system refused the change for want of rights. | Repeat the call with `privilege: elevated`. A call with `preview: true` that cannot read the rules still returns the plan, with the state before marked `unverified`. |
 | `E_EXTERNAL_MISSING` | No program of the system that can do this was found. | Install the program or name the `backend`. |
 
 ## Related

@@ -4,9 +4,9 @@
 //
 // Module:           nurt-space::cost
 // Responsibility:   Reclaim cost model and calibration.
-// Dependencies:     nurt_contracts, nurt_journal
+// Dependencies:     nurt_contracts, nurt_trash
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reclaim cost model and calibration.
@@ -23,7 +23,7 @@ use std::time::Duration;
 use nurt_contracts::env::Clock;
 use nurt_contracts::fs::{AbsPath, FsError, FsErrorKind, FsResult, FsWrite, TxScope};
 
-use nurt_journal::store::EntrySummary;
+use nurt_trash::store::EntrySummary;
 
 use crate::admission::CostModel;
 

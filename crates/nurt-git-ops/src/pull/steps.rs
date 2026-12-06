@@ -6,7 +6,7 @@
 // Responsibility:   Transfer and rebase engines that a pull composes.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Transfer and rebase engines that a pull composes.
@@ -167,6 +167,8 @@ pub struct RebaseRequest {
     pub autostash: bool,
     /// Prefix of the reflog messages, for example `pull --rebase`.
     pub reflog_action: String,
+    /// Whether the replayed commits are signed (`sign` of the call).
+    pub sign: nurt_git_transport::sign::SignMode,
 }
 
 /// Result of the local integration.

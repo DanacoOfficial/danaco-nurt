@@ -11,7 +11,7 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- Responsibility:   Documents powershell-migration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # powershell-migration
@@ -103,7 +103,7 @@ A scheduled task is a schedule of Nurt (the commands of `schedule`). `Start-Sche
 
 ## Conditions, loops, functions and parameters
 
-A script translates statement by statement. The cmdlets of a statement are translated by the corrections, and the control statements around them (`if`, `foreach`, `for`, `while`, `do`, `switch`, `try`, `trap`, `function`, `return`, `exit`, dot sourcing and `Import-Module`) by the rules of this section, so `nurt migrate` needs no `run ["pwsh", …]` for them. A condition is translated from its text: variables, numbers with `KB`, `MB` and `GB`, strings, `Test-Path`, `$LASTEXITCODE`, `$?` and the operators `-eq -ne -gt -ge -lt -le -and -or -not -match -notmatch -in`; a member (`$x.Length`), a method and a command other than `Test-Path` in a condition have no translation, and the error names the part. `for` is translated for whole numbers (`for ($i = 1; $i -le 10; $i += 2)`). In a `catch`, `$_` and `$_.Exception.Message` are the variable `e` and `e.message`. Each construct is one journal entry and all or nothing, which `try`/`catch` and `$ErrorActionPreference = "Stop"` do not give.
+A script translates statement by statement. The cmdlets of a statement are translated by the corrections, and the control statements around them (`if`, `foreach`, `for`, `while`, `do`, `switch`, `try`, `trap`, `function`, `return`, `exit`, dot sourcing and `Import-Module`) by the rules of this section, so `nurt migrate` needs no `run ["pwsh", …]` for them. A condition is translated from its text: variables, numbers with `KB`, `MB` and `GB`, strings, `Test-Path`, `$LASTEXITCODE`, `$?` and the operators `-eq -ne -gt -ge -lt -le -and -or -not -match -notmatch -in`; a member (`$x.Length`), a method and a command other than `Test-Path` in a condition have no translation, and the error names the part. `for` is translated for whole numbers (`for ($i = 1; $i -le 10; $i += 2)`). In a `catch`, `$_` and `$_.Exception.Message` are the variable `e` and `e.message`. Each construct is one trash entry and all or nothing, which `try`/`catch` and `$ErrorActionPreference = "Stop"` do not give.
 
 ## Conditions and loops
 
@@ -306,9 +306,9 @@ The exit code is 0 on success, 1 after a terminating error or when the last stat
 | jobs | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
 | remote execution | `Invoke-Command -ComputerName`, `New-PSSession` and `Enter-PSSession` through the native remote commands of Nurt over SSH |
 
-## The journal of a script
+## The trash of a script
 
-File, process and service cmdlets run through the Nurt engine. Every change of a script is recorded in the operation journal, so `nurt undo` restores, for example, a file removed by `pwsh -Command "Remove-Item /tmp/x.txt"`, and `-WhatIf` computes the effect with `preview` without changing anything.
+File, process and service cmdlets run through the Nurt engine. Every change of a script is recorded in the operation log, so `nurt undo` restores, for example, a file removed by `pwsh -Command "Remove-Item /tmp/x.txt"`, and `-WhatIf` computes the effect with `preview` without changing anything.
 
 ## Limits
 

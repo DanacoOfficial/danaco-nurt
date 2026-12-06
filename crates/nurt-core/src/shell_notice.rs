@@ -6,7 +6,7 @@
 // Responsibility:   Notes of the report for a run that uses a shell, with the program of Nurt that replaces the line.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notes of the report for a run that uses a shell, with the program of Nurt
@@ -28,6 +28,12 @@ use nurt_correct::{bash, powershell};
 /// Text that starts the detail of the note.
 const DETAIL: &str = "deprecated: shell";
 
+/// Longest detail of the note, in characters: one line of a table.
+const MAX_DETAIL: usize = 120;
+
+/// Detail of the note when the replacement does not fit in one line.
+const POINTER: &str = "deprecated: shell; see `help skill: \"bash-migration\"`";
+
 /// The shell a line is written for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Dialect {
@@ -39,11 +45,31 @@ enum Dialect {
     Cmd,
 }
 
-/// Notes for every run of the program that uses a shell, in program order.
+/// The note for the first run of the program that uses a shell, or none: one
+/// line is enough to tell the caller, and a program that uses a shell many
+/// times does not repeat it.
 pub(crate) fn notices(document: &BoundDocument) -> Vec<NotableEntry> {
     let mut notes = Vec::new();
     statements(&document.program.statements, &mut notes);
+    notes.truncate(1);
     notes
+}
+
+/// The detail of the note for a line whose replacement is `replacement`: the
+/// program of Nurt when it fits in one line of at most [`MAX_DETAIL`]
+/// characters, a pointer to the guide of the migration otherwise.
+fn detail_of(replacement: Option<String>) -> String {
+    match replacement {
+        Some(program) => {
+            let text = format!("{DETAIL}; use: {program}");
+            if text.contains('\n') || text.chars().count() > MAX_DETAIL {
+                POINTER.to_owned()
+            } else {
+                text
+            }
+        }
+        None => DETAIL.to_owned(),
+    }
 }
 
 fn statements(list: &[BoundStatement], notes: &mut Vec<NotableEntry>) {
@@ -85,10 +111,7 @@ fn stage_note(stage: &BoundStage, notes: &mut Vec<NotableEntry>) {
     let Some((dialect, line)) = shell_line(stage) else {
         return;
     };
-    let detail = match replacement(dialect, &line) {
-        Some(program) => format!("{DETAIL}; use: {program}"),
-        None => DETAIL.to_owned(),
-    };
+    let detail = detail_of(replacement(dialect, &line));
     let mut note = NotableEntry::new(Notable::DeprecatedShell);
     note.detail = Some(detail);
     notes.push(note);
@@ -191,7 +214,20 @@ fn replacement(dialect: Dialect, line: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Dialect, explicit_shell};
+    use super::{Dialect, MAX_DETAIL, POINTER, detail_of, explicit_shell};
+
+    #[test]
+    fn the_detail_names_the_replacement_only_when_it_fits_in_one_line() {
+        assert_eq!(
+            detail_of(Some("list \"/tmp\"".to_owned())),
+            "deprecated: shell; use: list \"/tmp\""
+        );
+        assert_eq!(detail_of(None), "deprecated: shell");
+        let long = "x".repeat(MAX_DETAIL);
+        assert_eq!(detail_of(Some(long)), POINTER);
+        assert_eq!(detail_of(Some("a\nb".to_owned())), POINTER);
+        assert!(POINTER.chars().count() <= MAX_DETAIL);
+    }
 
     fn items(words: &[&str]) -> Vec<String> {
         words.iter().map(|word| (*word).to_owned()).collect()

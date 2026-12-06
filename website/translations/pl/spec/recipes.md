@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Recipes `nurt-recipes/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Receptury `nurt-recipes/1` {#recipes-nurt-recipes1}
@@ -75,9 +75,9 @@ przeszukiwany jest tylko ten plik. Receptura konta, którą ukrywa receptura pro
 o tej samej nazwie, jest wymieniana z `shadowed: true` i osiągana przez
 `scope: account`. `E_NOT_FOUND` wymienia istniejące nazwy.
 
-## 4. Dziennik {#4-journal}
+## 4. Kosz {#4-journal}
 
-`save` i `remove` są operacjami dziennika na jednym pliku: `save` tworzy plik (wraz
+`save` i `remove` są operacjami kosza na jednym pliku: `save` tworzy plik (wraz
 z brakującymi katalogami) lub zastępuje jego zawartość, `remove` zastępuje
 zawartość albo, gdy nie zostaje żadna receptura, usuwa plik. `undo` przywraca plik
 takim, jakim był. `list`, `show` i `run` jako takie niczego nie zmieniają.
@@ -87,7 +87,7 @@ takim, jakim był. `list`, `show` i `run` jako takie niczego nie zmieniają.
 `recipe` z `action: run` musi być całym programem wywołania. Silnik kompiluje
 wywołanie, znajduje recepturę, kompiluje program receptury z konfiguracją i
 parametrami wywołania tego wywołania oraz uruchamia ten program w miejsce
-wywołania. Poprawianie, wiązanie, planowanie, zatwierdzanie, limity, dziennik i
+wywołania. Poprawianie, wiązanie, planowanie, zatwierdzanie, limity, kosz i
 werdykt są takie jak dla programu podanego bezpośrednio. Wywołanie, które zawiera
 `recipe run` jako jeden etap większego programu, wewnątrz konstrukcji sterującej
 albo w argumencie innego etapu, to `E_UNSUPPORTED` z `problem: recipe_run_position`,
