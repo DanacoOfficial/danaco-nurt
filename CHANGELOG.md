@@ -512,6 +512,16 @@ their own version numbers, described in the specification.
   system. On Windows `/srv/other/b.py` has no drive and is not absolute, so
   it was read as a directory `srv` of the project, and `analyze.check`
   accepted it instead of failing with `E_INVALID_VALUE`.
+- The partitioned test run of the CI fails when a partition runs no test
+  (`--no-tests=fail`), as the run of the whole workspace did before the
+  tests were compiled into an archive; the test of the workflows reads the
+  command continued on the next line whole.
+- `packaging/ci/release.yml`, the source of the release workflow, carries the
+  comment on the install name of the shared library and the version of its
+  installed copy again, so the test of the workflow copies passes.
+- The step `shell-scripts` of `tools/release/full-check.sh` checks the shell
+  scripts that the hygiene workflow checks: the frozen copies under
+  `tests/corpus/scripts` are left out, as in the workflow.
 
 ## [0.1.7] - 2026-12-04
 

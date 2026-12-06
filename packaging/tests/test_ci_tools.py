@@ -6,7 +6,7 @@
 # Responsibility:   Script test_ci_tools.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.8, 2026-12-06
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/ci/check-commits.sh and tools/ci/repo-hygiene.sh."""
@@ -321,11 +321,19 @@ class WorkflowSupplyChainTest(unittest.TestCase):
         self.assertIn("npm install --global --no-audit --no-fund --ignore-scripts @vscode/vsce@", publish)
 
     def test_workspace_wide_test_runs_fail_when_no_test_runs(self):
+        # A command continued on the next line is read whole. The run of the
+        # test archive of the workspace is a run of the workspace; building
+        # the archive runs no test.
         text = (self.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        for line in text.splitlines():
-            if "--workspace" in line and "nextest" in line:
-                self.assertNotIn("--no-tests=warn", line)
-                self.assertIn("--no-tests=fail", line)
+        runs = [
+            line
+            for line in text.replace("\\\n", " ").splitlines()
+            if "--workspace" in line and "nextest" in line and "nextest archive" not in line
+        ]
+        self.assertGreaterEqual(len(runs), 1)
+        for line in runs:
+            self.assertNotIn("--no-tests=warn", line)
+            self.assertIn("--no-tests=fail", line)
 
     def test_the_differential_tests_of_the_file_commands_run_in_the_ci(self):
         text = (self.ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
