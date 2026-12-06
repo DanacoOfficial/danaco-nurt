@@ -429,7 +429,7 @@ habit = "tail -f /home/user/app/a.log"
 canonical = 'run ["tail", "-f", "/home/user/app/a.log"] background: true'
 outcome = "rejected"
 code = "E_UNCORRECTABLE"
-note = "Nurt 0.1.7 has no command that follows a file; run the program as a job and read it with `jobs`"
+note = "Nurt has no command that follows a file; run the program as a job and read it with `jobs`"
 
 [[entry]]
 id = "B26b"

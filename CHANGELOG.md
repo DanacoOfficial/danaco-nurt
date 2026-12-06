@@ -252,6 +252,8 @@ their own version numbers, described in the specification.
   where it changed the first one only and gave a program that failed again.
 - `sql` that creates a new database reports no `size_before` for it, where it
   reported a size of zero bytes for a file that did not exist.
+- The message of `E_UNCORRECTABLE` for `tail -f` names no release: "Nurt has
+  no command that follows a file", where it named release 0.1.7.
 - The expiry review after a commit runs only when the review interval has
   passed since the last review. It ran after every commit, because every
   commit changes the operation index that the start of a program compares,
