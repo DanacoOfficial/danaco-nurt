@@ -496,6 +496,12 @@ their own version numbers, described in the specification.
   `ShellExecuteW` needs. In a build of the whole workspace another crate
   enabled the feature, so the missing feature showed only in a build of the
   crate alone.
+- The correction of escapes reads a text literal as the binding reads it: for
+  a parameter of the type `text | path`, such as `stdin` of `run` and `send`
+  of `net.tcp`, the literal is a text and keeps its control escapes. On
+  Windows the correction read `"PING\r\n"` as a path, and the program failed
+  with `E_INTERNAL_CORRECTION` because the corrected program bound the
+  literal to a text.
 
 ## [0.1.7] - 2026-12-04
 
