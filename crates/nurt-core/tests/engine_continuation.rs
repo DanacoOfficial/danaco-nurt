@@ -6,7 +6,7 @@
 // Responsibility:   The continuation of a query that has its own cursor, end to end through the engine.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The continuation of a query that has its own cursor, end to end through
@@ -260,19 +260,21 @@ fn a_text_longer_than_the_first_part_is_given_in_parts_that_join_to_the_whole_te
 }
 
 #[test]
-fn a_text_up_to_the_budget_is_given_whole() {
+fn a_text_up_to_the_first_part_and_half_of_it_is_given_whole() {
     let events = Arc::new(Mutex::new((1..=40).rev().collect::<Vec<i64>>()));
     let whole = engine_of(&events, WHOLE_TEXT).run(&Request::program("find /data"));
     let (whole_text, _) = text_and_summary(&whole);
-    let fits = whole_text.chars().count();
+    let total = whole_text.chars().count();
+    let fits = (total * 2).div_ceil(3);
+    assert!(fits + fits / 2 >= total && fits < total);
 
-    let at_the_limit = engine_of(&events, &format!("[output]\nbudget_chars = {fits}\n"))
+    let at_the_limit = engine_of(&events, &format!("[output]\nfirst_chars = {fits}\n"))
         .run(&Request::program("find /data"));
     assert_eq!(at_the_limit.report.continuation, None);
     assert_eq!(text_and_summary(&at_the_limit), (whole_text, None));
 
     let part = fits - 1;
-    let over_the_limit = engine_of(&events, &format!("[output]\nbudget_chars = {part}\n"))
+    let over_the_limit = engine_of(&events, &format!("[output]\nfirst_chars = {part}\n"))
         .run(&Request::program("find /data"));
     let (head, summary) = text_and_summary(&over_the_limit);
     assert!(head.chars().count() <= part, "{head}");

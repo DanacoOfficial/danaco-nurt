@@ -6,7 +6,7 @@
 // Responsibility:   State captured before a run and its comparison after the run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State captured before a run and its comparison after the run.
@@ -24,7 +24,6 @@ use nurt_contracts::stage::ExecCtx;
 
 use super::POST_SCAN_MIN;
 use super::diff;
-use super::disposable::Disposable;
 use super::journal::Recorder;
 use super::preimage::Preimage;
 use super::scan::{
@@ -254,7 +253,7 @@ impl State {
                 count: Some(ignored),
                 detail: Some(
                     "changes below names of `run.track_ignore` that existed before the run, \
-                     such as `.git`, are not recorded in the log and `undo` does not \
+                     such as `.git`, are not recorded in the journal and `undo` does not \
                      revert them"
                         .to_owned(),
                 ),
@@ -361,14 +360,10 @@ impl PreparedScan for Prepared {
         }
         outcome.shared = outcome.other_sessions > 0 || sessions::is_shared(ctx, &state.watch);
         let not_kept = |path: &Path| state.not_kept(path);
-        let disposable_rules = Disposable::new(&state.exclude);
-        let disposable =
-            |path: &Path| disposable_rules.covers(state.unbounded_scope().root_of(path), path);
         let recorder = Recorder {
             preimage: &state.preimage,
             declared: state.op.is_some() && tx.op().map(|op| op.0) == state.op,
             not_kept: &not_kept,
-            disposable: &disposable,
         };
         outcome.changes = recorder.record(&detected, tx)?;
         outcome.tracking = tracking;

@@ -6,7 +6,7 @@
 // Responsibility:   The `analyze.check`, `analyze.show`, `analyze.format` and `analyze.tools` commands.
 // Dependencies:     nurt_contracts, nurt_proc, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `analyze.check`, `analyze.show`, `analyze.format` and `analyze.tools`
@@ -95,7 +95,6 @@ impl JobFinisher for AnalysisFinisher {
                 },
                 findings: Some(findings.len() as u64),
                 duration: Some(result.exec.elapsed),
-                ..AnalysisCheck::default()
             }],
             paths: Vec::new(),
             changed_only: false,
@@ -147,70 +146,6 @@ pub(crate) fn base_dir(ctx: &ExecCtx) -> Result<PathBuf> {
             )
         }),
     }
-}
-
-/// Files and directories whose presence marks the root of a project.
-const PROJECT_MARKERS: &[&str] = &["pyproject.toml", "Cargo.toml", "package.json", ".git"];
-
-/// Project directory of a command that takes paths.
-///
-/// With the call parameter `base` the project directory is the base. Without
-/// it the directory is the nearest ancestor of the first absolute path that
-/// holds `pyproject.toml`, `Cargo.toml`, `package.json` or `.git`, so that the
-/// result does not depend on the working directory of the process. Without
-/// paths the working directory is the project directory.
-///
-/// # Errors
-///
-/// Fails with `E_NOT_FOUND` when the first absolute path does not exist and
-/// with `E_INVALID_VALUE` when no directory above it is a project.
-pub(crate) fn project_dir(ctx: &ExecCtx, paths: &[String]) -> Result<PathBuf> {
-    if ctx.options().base.is_some() {
-        return base_dir(ctx);
-    }
-    let Some(first) = paths
-        .iter()
-        .map(|path| Path::new(path.as_str()))
-        .find(|path| path.is_absolute())
-    else {
-        return base_dir(ctx);
-    };
-    project_root_of(first)
-}
-
-/// Nearest ancestor of `path` that is a project root.
-fn project_root_of(path: &Path) -> Result<PathBuf> {
-    if !path.exists() {
-        return Err(Error::new(
-            ErrorCode::NotFound,
-            format!("{} does not exist", path.display()),
-        )
-        .with_fix("give the path of an existing file or directory of the project"));
-    }
-    let start = if path.is_dir() {
-        Some(path)
-    } else {
-        path.parent()
-    };
-    start
-        .into_iter()
-        .flat_map(Path::ancestors)
-        .find(|dir| {
-            PROJECT_MARKERS
-                .iter()
-                .any(|marker| dir.join(marker).exists())
-        })
-        .map(Path::to_path_buf)
-        .ok_or_else(|| {
-            Error::new(
-                ErrorCode::InvalidValue,
-                format!("{} is not inside a project", path.display()),
-            )
-            .with_problem(
-                "no directory above it holds pyproject.toml, Cargo.toml, package.json or .git",
-            )
-            .with_fix("give the path of a file in a project, or the call parameter base")
-        })
 }
 
 /// Text of an argument given as text, enum or path.
@@ -318,36 +253,6 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(stored.items.len(), 1);
-    }
-
-    #[test]
-    fn the_project_is_the_nearest_ancestor_with_a_manifest() {
-        let outer = tempfile::tempdir().unwrap();
-        write(outer.path(), "pyproject.toml", "");
-        let inner = outer.path().join("pkg/app");
-        write(&inner, "Cargo.toml", "");
-        write(&inner, "src/lib.rs", "");
-        assert_eq!(project_root_of(&inner.join("src/lib.rs")).unwrap(), inner);
-        assert_eq!(project_root_of(&inner.join("src")).unwrap(), inner);
-        write(outer.path(), "pkg/other.py", "");
-        assert_eq!(
-            project_root_of(&outer.path().join("pkg/other.py")).unwrap(),
-            outer.path()
-        );
-    }
-
-    #[test]
-    fn a_path_in_no_project_or_missing_is_a_readable_error() {
-        let bare = tempfile::tempdir().unwrap();
-        write(bare.path(), "a.py", "");
-        let missing = project_root_of(&bare.path().join("none.py")).unwrap_err();
-        assert_eq!(missing.code(), ErrorCode::NotFound);
-        // The temporary directory is not inside a project unless a manifest
-        // sits above it, which the sandbox of the tests excludes.
-        if let Err(error) = project_root_of(&bare.path().join("a.py")) {
-            assert_eq!(error.code(), ErrorCode::InvalidValue);
-            assert!(error.data().message.contains("not inside a project"));
-        }
     }
 
     #[test]

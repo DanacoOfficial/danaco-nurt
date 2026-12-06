@@ -21,7 +21,7 @@ The rules are in the conventions [code style](/docs/conventions/code-style/) and
 - Rust edition 2024 on a toolchain pinned in `rust-toolchain.toml` (channel 1.98.1, with `rustfmt` and `clippy`). Formatting uses `rustfmt.toml`: maximum width 100, Unix line endings.
 - Lints are set once in `[workspace.lints]` and inherited by every crate: `unsafe_code = "deny"`, `missing_docs`, `unreachable_pub`, and clippy warnings for `unwrap_used`, `expect_used`, `panic`, `dbg_macro`, `print_stdout`, `print_stderr`, `todo`, `unimplemented` and `cognitive_complexity`. The threshold of `clippy.toml` is a cognitive complexity of 15 per function. Tests use `unwrap`, `expect`, `panic!`, `print!` and `dbg!`.
 - Production code returns the error types of `nurt-contracts`; each error carries a stable code. A lint is suppressed on the smallest item and always with a `reason`.
-- `unsafe` is allowed only in the crates that call operating system or foreign interfaces by definition, and every block has a `// SAFETY:` comment. A method is disallowed in `clippy.toml`: only the trash creates transaction scopes (`TxScope::new_for_journal`).
+- `unsafe` is allowed only in the crates that call operating system or foreign interfaces by definition, and every block has a `// SAFETY:` comment. A method is disallowed in `clippy.toml`: only the journal creates transaction scopes (`TxScope::new_for_journal`).
 - Every public item has rustdoc, library crates deny `missing_docs`, documentation examples run as tests, and the documentation builds with warnings as errors.
 - Comments state what the code does not show. There is no commented-out code, no history comment, no unfinished-work marker and no placeholder macro. Library code does not print; diagnostics use `tracing`.
 
@@ -39,7 +39,7 @@ Commit messages follow Conventional Commits 1.0.0: `<type>(<scope>)[!]: <summary
 | footers | `BREAKING CHANGE:` with `!` after the scope; `Refs:` or `Closes:`; `Signed-off-by:` matching the author |
 
 ```text
-feat(trash): record the pre-image of truncated files
+feat(journal): record the pre-image of truncated files
 ```
 
 Every commit carries the sign-off of the Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <range>` checks the subject and the trailer of each commit in a range and exits with 1 when any commit is invalid. The job `commits` of `hygiene.yml` runs it on every pull request except those of the dependency bot. The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them.
@@ -75,7 +75,7 @@ bash tools/ci/repo-hygiene.sh
 bash tools/ci/check-commits.sh origin/main..HEAD
 ```
 
-The workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/ci.yml) has the jobs Format, Clippy, Test (three operating systems), Coverage, Documentation, Dependency policy and a check of four more targets, and a daily scheduled run. Coverage is measured with `cargo-llvm-cov`: at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` and `nurt-ffi`. The scheduled run sets `NURT_PROPTEST_FULL=1` for property tests (100,000 cases for most properties). The workflows `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` and `release` cover the bindings, integrations, benchmarks and packages.
+The workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/ci.yml) has the jobs Format, Clippy, Test (three operating systems), Coverage, Documentation, Dependency policy and a check of four more targets, and a daily scheduled run. Coverage is measured with `cargo-llvm-cov`: at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` and `nurt-ffi`. The scheduled run sets `NURT_PROPTEST_FULL=1` for property tests (100,000 cases for most properties). The workflows `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` and `release` cover the bindings, integrations, benchmarks and packages.
 
 Review: a maintainer reviews every pull request; commits are merged as they are, so each one must pass the commit and sign-off rules ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CONTRIBUTING.md)). A pull request stays on one change, and user-visible changes are recorded in the `Unreleased` section of the changelog.
 

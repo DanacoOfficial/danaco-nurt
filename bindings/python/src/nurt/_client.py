@@ -6,7 +6,7 @@
 # Responsibility:   Script _client.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Synchronous client."""
@@ -114,7 +114,7 @@ class Execution:
         return response
 
     def cancel(self) -> None:
-        """Request cancellation; idempotent. Committed changes stay in the trash."""
+        """Request cancellation; idempotent. Committed changes stay in the journal."""
         self._live().cancel()
 
     def close(self) -> None:
@@ -272,11 +272,11 @@ class Nurt:
         return self._backend.schema(which)
 
     def history(self, query: HistoryQuery = None) -> Dict[str, Any]:
-        """Return trash history; ``query`` is an object with the parameters of ``history`` or a query text."""
+        """Return journal history; ``query`` is an object with the parameters of ``history`` or a query text."""
         return self._backend.history(query if query is None or isinstance(query, str) else dict(query))
 
     def space(self, volume: Optional[str] = None) -> Dict[str, Any]:
-        """Return free space and trash usage of a volume, or of all volumes."""
+        """Return free space and journal usage of a volume, or of all volumes."""
         return self._backend.space(volume)
 
     def info(self) -> Dict[str, Any]:

@@ -6,7 +6,7 @@
 // Responsibility:   The `run` command and tool runs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `run` command and tool runs.
@@ -936,8 +936,8 @@ pub(crate) fn run_tool(
         },
         view: OutputView {
             show: ShowMode::Both,
-            head: Some(crate::iface::line_limit(config.output.head)),
-            tail: Some(crate::iface::line_limit(config.output.tail)),
+            head: Some(config.output.head),
+            tail: Some(config.output.tail),
             ..OutputView::default()
         },
         kind: match run.kind {

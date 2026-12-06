@@ -6,7 +6,7 @@
 // Responsibility:   Printing of expressions: precedence, parentheses, lists, maps and keys.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Printing of expressions: precedence, parentheses, lists, maps and keys.
@@ -319,9 +319,8 @@ impl Printer {
             Expr::Call {
                 function,
                 args,
-                names,
                 span,
-            } => self.call(function, (args, names), *span, ctx, out),
+            } => self.call(function, args, *span, ctx, out),
             Expr::Un { op, x, span } => self.unary(*op, x, *span, ctx, out),
             Expr::Bin { op, l, r, span } => {
                 if bin_precedence(*op).is_none() {
@@ -477,19 +476,8 @@ impl Printer {
         }
     }
 
-    /// Prints a call; `arguments` holds the arguments and the names of the
-    /// last ones.
-    fn call(
-        &mut self,
-        function: &str,
-        arguments: (&[Expr], &[String]),
-        span: Option<Span>,
-        ctx: Ctx,
-        out: &mut Out,
-    ) {
-        let (args, names) = arguments;
+    fn call(&mut self, function: &str, args: &[Expr], span: Option<Span>, ctx: Ctx, out: &mut Out) {
         if function == "format"
-            && names.is_empty()
             && let Some(text) = interpolated_call(args)
         {
             out.push(&text);
@@ -498,26 +486,11 @@ impl Printer {
         if !literal::is_identifier(function) {
             self.unprintable("call", NAME_PROBLEM, span);
         }
-        if names.len() > args.len() {
-            self.unprintable(
-                "call",
-                "has more argument names than arguments; give every name an argument",
-                span,
-            );
-        }
-        let first_named = args.len().saturating_sub(names.len());
         out.push(function);
         out.push("(");
         for (index, arg) in args.iter().enumerate() {
             if index > 0 {
                 out.push(", ");
-            }
-            if let Some(name) = index.checked_sub(first_named).and_then(|n| names.get(n)) {
-                if !literal::is_identifier(name) {
-                    self.unprintable("call", NAME_PROBLEM, span);
-                }
-                out.push(name);
-                out.push(": ");
             }
             self.expr(arg, PREC_ANY, ctx.deeper(), out);
         }

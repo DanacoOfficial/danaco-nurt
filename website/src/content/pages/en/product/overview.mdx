@@ -1,13 +1,13 @@
 ---
 title: Overview
-description: "Danaco Nurt: a command shell for Linux, Windows and macOS with program validation, a change trash and AI agent integration."
+description: "Danaco Nurt: a command shell for Linux, Windows and macOS with program validation, a change journal and AI agent integration."
 section: product
 order: 1
 eyebrow: Product
 lead: Danaco Nurt is a command shell and scripting language in which every file system change can be rolled back. Built for administrators, developers and AI agents.
 updated: 2026-12-04
 related: [product/journal-and-undo, product/language, product/ai-agents]
-keywords: [shell, language, trash, undo, agents]
+keywords: [shell, language, journal, undo, agents]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -18,7 +18,7 @@ keywords: [shell, language, trash, undo, agents]
 
 `nurt` (pronounced *NOORT*) is a command shell and scripting language for working with files, text, structured data, source code, Git repositories, processes and system configuration. It runs on Linux, Windows and macOS as a single executable (`nurt`, `nurt.exe`); the musl build for Linux is statically linked.
 
-A Nurt program is a sequence of commands joined by the `|>` operator. Nurt validates the whole program before execution, returns a change report afterwards, and records every file modification in a trash from which it can be rolled back.
+A Nurt program is a sequence of commands joined by the `|>` operator. Nurt validates the whole program before execution, returns a change report afterwards, and records every file modification in a journal from which it can be rolled back.
 
 ```nurt
 find "/home/user/project" glob: "**/*.go"
@@ -33,7 +33,7 @@ The program lists the 20 largest Go source files modified during the last day. `
 
 <CardGrid columns={2}>
   <Card title="Rollback of changes" icon="undo-2" href="/product/journal-and-undo/">
-    Every file modification is recorded in a change trash. The history command lists completed operations, undo restores the state before a selected operation, and redo applies it again.
+    Every file modification is recorded in a change journal. The history command lists completed operations, undo restores the state before a selected operation, and redo applies it again.
   </Card>
   <Card title="Validation before execution" icon="scan-search" href="/product/language/">
     Nurt verifies command names, parameters and value types before making any change. An error message includes a code, the location in the program and a proposed fix.
@@ -59,13 +59,13 @@ The Nurt engine is a Rust library with a C interface (`libnurt`, `nurt.h`). The 
 
 The command line program provides the full feature set: `nurt check` validates a program and prints its canonical form, `nurt serve` and `nurt mcp` expose the engine to other applications, `nurt lsp` serves code editors, and `nurt migrate` converts bash and PowerShell scripts into Nurt programs. Commands are divided into core commands and optional groups; the [Features](/product/features/) page lists them all.
 
-Nurt also runs the scripts of other shells and runtimes: batch files as `cmd`, PowerShell scripts as `pwsh` without PowerShell or .NET, JavaScript programs as `node`, and `npm` and `npx` commands without Node.js, as well as commands passed to `sh` and `bash`. File changes made by batch files, PowerShell scripts and npm commands that modify a project are recorded in the trash and can be rolled back with `nurt undo`.
+Nurt also runs the scripts of other shells and runtimes: batch files as `cmd`, PowerShell scripts as `pwsh` without PowerShell or .NET, JavaScript programs as `node`, and `npm` and `npx` commands without Node.js, as well as commands passed to `sh` and `bash`. File changes made by batch files, PowerShell scripts and npm commands that modify a project are recorded in the journal and can be rolled back with `nurt undo`.
 
 ## Applications
 
 - **Administrators and developers.** A mistaken `remove` or `replace` can be rolled back with a single command, and a program with an error is not executed and modifies no file. Details: [Use cases](/product/use-cases/).
 - **AI agents and agent platforms.** The engine is available through the Model Context Protocol, a JSON-RPC server and a C library, and every call returns a change report in JSON format. Details: [Nurt for AI agents](/product/ai-agents/).
-- **Migration from bash and PowerShell.** The documentation lists the equivalents of the commands and constructs of both shells, and `nurt migrate` converts conditions, loops, functions and script parameters into `when`, `each`, `define` and `params`. Scripts that have not been converted run unchanged under `pwsh`, `cmd` and `sh`, and changes made by `pwsh` and `cmd` are recorded in the trash. Details: [Migration](/product/migration/).
+- **Migration from bash and PowerShell.** The documentation lists the equivalents of the commands and constructs of both shells, and `nurt migrate` converts conditions, loops, functions and script parameters into `when`, `each`, `define` and `params`. Scripts that have not been converted run unchanged under `pwsh`, `cmd` and `sh`, and changes made by `pwsh` and `cmd` are recorded in the journal. Details: [Migration](/product/migration/).
 
 ## Release and versions
 

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents schedule.remove. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # schedule.remove
@@ -26,7 +26,7 @@ schedule.remove <id>... [name: value]...
 ## Description
 
 `schedule.remove` deletes the definitions of the selected schedules in one
-operation of the log and returns one `effect` record per schedule. Either
+operation of the journal and returns one `effect` record per schedule. Either
 `id` or `all: true` selects the schedules; every identifier must exist.
 
 Removing a schedule stops its runs in progress: the programs of the action

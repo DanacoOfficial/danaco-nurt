@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents iis.pool. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis.pool
@@ -31,7 +31,7 @@ iis.pool <action> <name> [name: value]...
 
 `remove` deletes the pool. A pool that an application uses, or that the defaults of the sites name, is not removed: the command ends with `E_INVALID_VALUE` and names the applications.
 
-The change is a change of the target `iis:pool:<name>`. The file goes through the trash and `undo` restores it. Without `config` the command needs Windows.
+The change is a change of the target `iis:pool:<name>`. The file goes through the journal and `undo` restores it. Without `config` the command needs Windows.
 
 ## Parameters
 
@@ -57,7 +57,7 @@ The change is a change of the target `iis:pool:<name>`. The file goes through th
 | Effect | `local` |
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `builtin` |
-| Reversibility conditions | `undo` restores the configuration file from the trash. A pool that an application or the defaults of the sites use is not removed. |
+| Reversibility conditions | `undo` restores the configuration file from the journal. A pool that an application or the defaults of the sites use is not removed. |
 
 ## Examples
 

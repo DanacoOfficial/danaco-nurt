@@ -23,10 +23,6 @@
         "minLength": 1,
         "description": "Identifier of a candidate from an earlier E_AMBIGUOUS error."
       },
-      "params": {
-        "type": "STRING",
-        "description": "Values of the parameters of a script that starts with `params { … }`, by name: typed JSON, or text that the declared type reads. Pass the object as JSON text."
-      },
       "preview": {
         "type": "BOOLEAN",
         "description": "Only compute targets and effect; change nothing. Default: `false`."
@@ -111,7 +107,7 @@
       "session": {
         "type": "STRING",
         "minLength": 1,
-        "description": "Session identifier recorded in the log."
+        "description": "Session identifier recorded in the journal."
       },
       "language": {
         "enum": [

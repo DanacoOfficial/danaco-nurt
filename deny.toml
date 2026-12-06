@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of deny.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.2, 2026-11-28
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Dependency policy checked by cargo-deny (`cargo deny --locked check`).
@@ -81,6 +81,9 @@ exceptions = [
   # available from crates.io and is not modified.
   { allow = ["MPL-2.0"], crate = "uluru" },
   { allow = ["MPL-2.0"], crate = "option-ext" },
+  # LLVM libFuzzer runtime (University of Illinois/NCSA license); linked only
+  # into fuzzing targets, never into distributed artifacts.
+  { allow = ["NCSA"], crate = "libfuzzer-sys" },
 ]
 
 [licenses.private]

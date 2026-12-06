@@ -11,7 +11,7 @@ commands: [run, jobs, stop, retry, assert, sleep]
 <!-- Responsibility:   Documents running-programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # running-programs
@@ -47,7 +47,7 @@ A program that exits with a non-zero code is not an error of `run`: the code is 
 
 ## Detecting changes
 
-Files that a program changes are detected only in the paths named by `watch`; the default is the working directory of the program. `track_changes` selects `scan`, `events`, `auto` or `none`. A change made by a program is recorded in the trash, and when its previous state could not be kept it is marked irreversible.
+Files that a program changes are detected only in the paths named by `watch`; the default is the working directory of the program. `track_changes` selects `scan`, `events`, `auto` or `none`. A change made by a program is recorded in the journal, and when its previous state could not be kept it is marked irreversible.
 
 ```nurt
 run ["./build.sh"] cwd: "/srv/app" watch: ["/srv/app/dist"] track_changes: scan

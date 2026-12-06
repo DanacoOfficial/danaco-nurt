@@ -6,7 +6,7 @@
 // Responsibility:   Corpus of invocations with the expected resolution.
 // Dependencies:     Expect
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Corpus of invocations with the expected resolution: a subcommand is chosen
@@ -55,7 +55,7 @@ const CORPUS: &[(&[&str], Expect)] = &[
     (&["lsp"], Sub("lsp")),
     (&["migrate"], Sub("migrate")),
     (&["service"], Sub("service")),
-    (&["trash"], Sub("trash")),
+    (&["journal"], Sub("journal")),
     (&["setup"], Sub("setup")),
     (&["ext"], Sub("ext")),
     (&["sh"], Sub("sh")),
@@ -109,7 +109,7 @@ const CORPUS: &[(&[&str], Expect)] = &[
     (&["migrate", "deploy.ps1"], Sub("migrate")),
     (&["service", "install"], Sub("service")),
     (&["service", "status"], Sub("service")),
-    (&["trash", "salvage", "/"], Sub("trash")),
+    (&["journal", "salvage", "/"], Sub("journal")),
     (&["ext", "list"], Sub("ext")),
     (&["ext", "install", "/tmp/x.wasm"], Sub("ext")),
     (&["doctor", "--json"], Sub("doctor")),

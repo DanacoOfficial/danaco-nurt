@@ -10,7 +10,7 @@ title: System i procesy
 <!-- Responsibility:   Documents System and processes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # System i procesy {#system-and-processes}
 
@@ -158,9 +158,9 @@ logs level: error limit: 50
 error
 ```
 
-## Odczyt kosza jednej jednostki {#read-the-log-of-one-unit}
+## Odczyt dziennika jednej jednostki {#read-the-log-of-one-unit}
 
-Odczytaj kosz jednej jednostki usługi od godziny wstecz.
+Odczytaj dziennik jednej jednostki usługi od godziny wstecz.
 
 ```nurt example
 logs unit: "nginx" since: ago(1h)
@@ -294,9 +294,9 @@ timeout
 journalctl -p warning --since '-1 day' | grep -i timeout
 ```
 
-## Odczyt okna kosza jednostki {#read-a-window-of-the-log-of-a-unit}
+## Odczyt okna dziennika jednostki {#read-a-window-of-the-log-of-a-unit}
 
-Odczytaj kosz jednostki między dwoma punktami w czasie.
+Odczytaj dziennik jednostki między dwoma punktami w czasie.
 
 ```nurt example
 logs unit: "sshd" since: ago(2h) until: ago(1h)

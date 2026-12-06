@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -92,7 +92,7 @@ without them. A program given by name is looked up in the `PATH` of that
 environment, so on Unix it needs `PATH` in `env` (or in `run.env_defaults`)
 with `inherit_env: none`, otherwise the result is `E_PROGRAM_NOT_FOUND`. The
 result lists the names given in `env` in `env_keys`; values
-never appear in the result or in the trash. The static check reports the
+never appear in the result or in the journal. The static check reports the
 variables of `run.env_defaults` in `env_defaults`.
 
 Without a terminal, standard input is empty (`/dev/null`, `NUL`) unless
@@ -160,7 +160,7 @@ A program that has its input (`stdin`) or its command given (`python -c`,
 or `VISUAL` in `env` lets `git` run without a terminal.
 
 A run with a terminal for the user has no `wait` and no `idle_timeout`: the
-user sees the program. `track_changes`, `watch`, `timeout` and the trash
+user sees the program. `track_changes`, `watch`, `timeout` and the journal
 work as for a run without a terminal.
 
 Output processing. The full output is kept in spool files; the parameters
@@ -176,18 +176,14 @@ group as its first line, ` … `, its last line and ` (×N)`, for example
 `item 1 … item 3 (×3)`; `off` keeps every line; `true` and `false` are read
 as `identical` and `off`),
 selected by `filter` with `context` lines around each match (or, for `show:
-errors`, by the built-in error line patterns with 2 lines of context), limited
-to the first `head` and the last `tail` lines when the call gives them, and
-cut to 4000 characters per line (the rest becomes `… [+N characters]`).
-Without `head` and `tail` every line is kept, and the budget of the response
-(`output.budget_chars`, 4000 characters by default; see `next`) is the only
-limit of the text: an output that fits in it is shown whole, a longer one ends
-with `more: next`. The record keeps at most `max_bytes` bytes of the text of
-all streams together (1048576 by default, key `output.max_bytes`, `0` is no
+errors` and for `show: auto` after a failure of output longer than 20 lines,
+by the built-in error line patterns with 2 lines of context), limited to the
+first `head` and the last `tail` lines, and cut to 400 characters per line
+(the rest becomes `… [+N characters]`). The text of all streams together then
+fits in `max_bytes` bytes (4096 by default, key `output.max_bytes`, `0` is no
 limit), filled in this order: the errors found in the output of a known tool,
 the end of standard error, the end of standard output, the beginning of the
-output; the end has precedence over the beginning. The whole output is in the
-file that the result names. `quiet_on_success` and
+output; the end has precedence over the beginning. `quiet_on_success` and
 `show: none` return no text but keep the counters, `summary_lines` and
 `progress`. `shown` reports, per stream, the lines kept from the start and
 from the end, the lines left out between them and the lines removed by the
@@ -198,36 +194,39 @@ Standard error is shown next to standard output with every `show` mode except
 diagnostics of a program are written there; `shown.stderr` reports how many of
 its lines the text holds, and `stderr_file` holds all of them.
 
-With `show: auto` a run returns the whole output of each stream, up to the
-budget of the response. `show: summary` returns the last 5 lines of each
-stream and the field `digest`, one line with the exit code, the time, and the
-lines and bytes of output (for a known tool also its counters, for example
-`cargo: 0 errors, 3 warnings`).
+With `show: auto` and without `head`, `tail` and `filter`, a run that exits
+with 0 returns the last 5 lines of each stream and the field `digest`, one line
+with the exit code, the time, and the lines and bytes of output (for a known
+tool also its counters, for example `cargo: 0 errors, 3 warnings`). A failed
+run returns the full budget.
 
 Known formats. After a failure of output longer than 20 lines, `show: auto`
 recognises the output of `cargo` and `rustc` (`error[E0308]` with
 `--> file:line:col`) and of `pytest` (`FAILED file::test - message` with the
 traceback line). The field `diagnostics` then has `tool`, `errors` and
-`warnings` (the numbers of all of them), for `pytest` also `failed` (of the
-errors, the tests that failed) and `first`, the first 10 distinct
+`warnings` (the numbers of all of them) and `first`, the first 10 distinct
 errors, each with the one-line fields `file`, `line`, `col`, `code`, `message`
 and `severity` (and `count` when the same error was reported in several
-places). A shorter output has no `diagnostics`. A line `error: message` without a code and a location counts as
+places); the text keeps only the last 10 lines of the output instead of
+hundreds of warnings. A shorter output is returned whole and has no
+`diagnostics`. A line `error: message` without a code and a location counts as
 an error of `cargo` only when the output shows another mark of it.
 
 Verdict in the text. A record with `diagnostics` is written as the verdict
-first: a line with the counters (`cargo: 40 errors, 40 warnings`; for `pytest` the failed tests are
-counted apart from the errors outside a test: `pytest: 2 failed, 1 error, 0
-warnings`), then one
+first: a line with the counters (`cargo: 40 errors, 40 warnings`), then one
 line for each of the first at most 10 errors in the form
 `file:line:col  code  message`, with `(×N)` when the error was reported in
 several places, and a line `… N more errors` for the errors that are not
-listed. Below the verdict the text writes the whole output of each stream, as
-it writes any output; the budget of the response is its only cut. A run with
-`show: summary` that exits with 0 has a `digest`, and the text writes the line
-`digest <text>` after the last lines when lines are left out; the stream then
-has the caption `stdout last N of M lines (full: <file>; next page: cursor
-<c>)`. The file and the cursor are named only when lines are left out. The line with `cwd`, `command`, `decoded` and `pid`, and the
+listed. Below the verdict the text keeps only the last 5 lines of each stream
+(caption `stdout tail 5`) with the file that holds the whole output. A record
+without `diagnostics` is written as before: the first 10 and the last 10 lines
+of an output longer than 20 lines. At verbosity `detailed` nothing is cut. A
+run that exits with 0 and has a `digest` has the last 5 lines of each stream
+in its record, and the text writes them below the first line, as it writes
+any output; the line `digest <text>` follows them only when lines are left
+out, and the stream then has the caption `stdout last N of M lines (full:
+<file>; next page: cursor <c>)`. The file and the cursor are named only when
+lines are left out. The line with `cwd`, `command`, `decoded` and `pid`, and the
 line with the sizes of the streams belong to the verbosity `detailed`; at
 `normal` the sizes are written only when lines are left out and there is no
 `digest`. The formats `markdown` and
@@ -275,7 +274,7 @@ passes. A `wait` or `background` written in the call is kept. When the
 `timeout` of the call passes, the processes of the program are ended before the
 call goes on, the call fails with `E_TIMEOUT` and `steps` rolls its changes
 back. The files that the program changes inside `steps` or in a pipeline with
-further stages are recorded in the trash entry of that call, so one `undo`
+further stages are recorded in the journal entry of that call, so one `undo`
 restores them with the other changes. Parameters the program does not give
 take their values from the configuration keys `run.timeout`, `run.wait`,
 `run.idle_timeout`, `run.track_changes`, `run.parallel`, `output.head`,
@@ -288,11 +287,7 @@ calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Comman
 …]` and `run ["cmd", "/C", …]`: the run works as before, and the report carries
 the note `deprecated_shell` (severity `warning`) whose `detail` is `deprecated:
 shell; use: <program>` with the program of Nurt that the correction gives for
-the line, or `deprecated: shell` alone when the line has no translation; when
-the program of Nurt does not fit in one line of 120 characters, `detail` points
-to `help skill: "bash-migration"`. The note is given once for a session, in the
-first report with a run of a shell, in one line, even when the program has
-several such runs. A pipe
+the line, or `deprecated: shell` alone when the line has no translation. A pipe
 is `|>`, `2>&1` is `merge_stderr: true`, a list joined with `&&` is `steps`.
 With a shell, `command` is one text, the line of the shell,
 and the program is started as `sh -c "line"` (`bash -c`, `pwsh -NoProfile
@@ -348,7 +343,7 @@ events when both go to the same file or to the response (the response is
 `merge_stderr: true`). `tee: ["a.log", "b.log"]` writes a copy of the standard
 output of the last program to the files while it flows on. Relative paths are
 taken against `cwd`. The files are changes of the run: their previous content
-is kept before the program starts and the entry of the trash restores it
+is kept before the program starts and the entry of the journal restores it
 with `undo`; `exec.stdout_file` and `exec.stderr_file` name them, so
 `run ... stdout: "/tmp/out.txt" |> lines` reads the file.
 
@@ -467,19 +462,19 @@ wrote a file. The text of the report therefore says `changes observed in
 directories, `shared` when the watched directory is shared with other
 processes, namely the temporary directory of the system (`/tmp`, `/var/tmp` or
 the directory the host reports) or a directory in which other sessions changed
-files while the program ran. A change below a path that the trash records
+files while the program ran. A change below a path that the journal records
 with an operation of another session, committed while the program ran, is left
 out of the list; the report counts them in `other_sessions` and writes one line
 `N changes by other sessions not shown`. A report with `changes_scope: shared`
 carries a warning note `detection_scope` that says the list may hold changes of
 other processes and advises narrowing `watch` to the working directory of the
 program, for example `watch: ["/home/user/project"]`. Changes of other
-processes that the trash does not record, such as those of a program run
+processes that the journal does not record, such as those of a program run
 outside Nurt, cannot be told apart and stay in the list.
 
 Names of the configuration key `run.track_ignore` (default `.git`) are not
 scanned. An entry with such a name that the program creates, for example by
-`git init`, is recorded in the trash as created together with everything
+`git init`, is recorded in the journal as created together with everything
 below it, so `undo` removes it. Changes below an entry with such a name that
 existed before the program ran are not recorded and `undo` does not revert
 them; when the change tracker saw such changes, the report carries the note
@@ -708,9 +703,9 @@ run ["bc", "-l"] coproc: "calc" close: true
 | `background` | `bool` | `false` | Start as a job at once, the same as wait: 0s. |
 | `merge_stderr` | `bool` | `false` | Merge standard error into standard output. |
 | `show` | `enum(auto\|both\|stdout\|stderr\|errors\|summary\|none)` | `auto` | Output returned in the result; the full output is always kept in a file. |
-| `head` | `int` | none | Number of first output lines returned; without head and tail every line is returned and the budget of the response cuts the text. |
-| `tail` | `int` | none | Number of last output lines returned; without head and tail every line is returned and the budget of the response cuts the text. |
-| `max_bytes` | `int` | `1048576` | Bytes of output text kept in all streams together (the whole output is in the file); 0 is no limit. |
+| `head` | `int` | `20` | Number of first output lines returned. |
+| `tail` | `int` | `40` | Number of last output lines returned. |
+| `max_bytes` | `int` | `4096` | Bytes of output text returned in all streams together; 0 is no limit. |
 | `filter` | `regex` | none | Return only output lines that match. |
 | `context` | `int` | `0` | Lines of context around lines matching filter. |
 | `dedupe` | `bool \| enum(off\|identical\|numbers)` | `identical` | Collapse consecutive identical output lines; numbers also collapses lines that differ only in numbers. |
@@ -773,9 +768,9 @@ run ["bc", "-l"] coproc: "calc" close: true
 | Implementation | `user_program` |
 | Reversibility conditions | Changes of files under watch are reversible when their previous content was kept; effects outside the file system are irreversible. |
 
-Changes of files under `watch` are recorded in the trash and are
+Changes of files under `watch` are recorded in the journal and are
 reversible when their previous content was kept; effects outside the file
-system are irreversible. A run that changes no file creates no trash entry.
+system are irreversible. A run that changes no file creates no journal entry.
 
 A command line that matches the built-in table of programs with effects
 outside the computer (for example `git push` or `kubectl apply`, also behind

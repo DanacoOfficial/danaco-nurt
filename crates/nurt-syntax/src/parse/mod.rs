@@ -6,7 +6,7 @@
 // Responsibility:   Parsers of the syntax variants A, B and C.
 // Dependencies:     nurt_contracts, repair
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsers of the syntax variants A, B and C.
@@ -793,7 +793,6 @@ impl<'a> Parser<'a> {
             Compound::Function(function) => Expr::Call {
                 function: function.to_owned(),
                 args: vec![current, operand.value],
-                names: Vec::new(),
                 span: Some(span),
             },
         };
@@ -908,9 +907,7 @@ impl<'a> Parser<'a> {
         let mut fields = Vec::new();
         while self.at(&TokenKind::Dot) && !self.current.space_before {
             self.bump(LexContext::Value)?;
-            // A field is a name or the index of an item of a list (`@c.0.etag`).
-            let index = self.current.kind == TokenKind::Int;
-            if (self.current.kind != TokenKind::Ident && !index) || self.current.space_before {
+            if self.current.kind != TokenKind::Ident || self.current.space_before {
                 return Err(self.unexpected(&["field name after `.`"]));
             }
             last = self.bump(LexContext::Operator)?;

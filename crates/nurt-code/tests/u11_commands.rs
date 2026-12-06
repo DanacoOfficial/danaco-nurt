@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `code.symbols` and `code.outline` stages on a project in the virtual file system, with the listing double and a scripted semantic provider.
 // Dependencies:     nurt_contracts, nurt_testkit, u11_support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `code.symbols` and `code.outline` stages on a project in
@@ -578,91 +578,6 @@ fn exported_only_conflicts_with_the_lsp_source() {
         ],
     );
     assert_eq!(code, ErrorCode::ParamConflict);
-}
-
-#[test]
-fn an_empty_server_answer_gives_way_to_syntax_analysis_under_auto() {
-    let workspace = project();
-    let stage = CodeSymbols::new(Some(ScriptedSemantic::new(Script {
-        workspace: Ok(Vec::new()),
-        ..Script::default()
-    }) as Arc<dyn SemanticProvider>));
-    let ctx = workspace.ctx();
-    let found = symbols_with(
-        &stage,
-        &ctx,
-        &[("name", text("parse")), ("match", word("exact"))],
-    );
-    assert_eq!(names(&found), ["parse"]);
-    assert_eq!(found[0].source, SymbolSource::Syntax);
-    let notes = notes_of(&ctx, Notable::SemanticFallback);
-    assert_eq!(notes.len(), 1);
-    assert!(notes[0].contains("found no symbol"), "{notes:?}");
-    let strict = symbols_with(
-        &stage,
-        &workspace.ctx(),
-        &[("name", text("parse")), ("source", word("lsp"))],
-    );
-    assert!(
-        strict.is_empty(),
-        "source: lsp keeps the answer of the server"
-    );
-}
-
-#[test]
-fn a_path_that_names_nothing_is_not_found_and_a_pattern_is_refused() {
-    let workspace = project();
-    let stage = CodeSymbols::new(None);
-    let ctx = workspace.ctx();
-    let missing = Value::List(vec![path_value(&workspace.path("src/nope"))]);
-    assert_eq!(
-        symbols_error(&stage, &ctx, &[("name", text("parse")), ("path", missing)]),
-        ErrorCode::NotFound
-    );
-    let pattern = Value::List(vec![path_value(&workspace.path("src/*.py"))]);
-    assert_eq!(
-        symbols_error(&stage, &ctx, &[("name", text("parse")), ("path", pattern)]),
-        ErrorCode::InvalidValue
-    );
-    let two = Value::List(vec![
-        path_value(&workspace.path("src")),
-        path_value(&workspace.path("web/app.ts")),
-    ]);
-    let found = symbols(&ctx, &[("name", text("parse")), ("path", two)]);
-    assert!(!found.is_empty(), "a list of existing paths is searched");
-}
-
-#[cfg(unix)]
-#[test]
-fn a_root_reached_through_a_link_keeps_the_symbols_of_the_server() {
-    // The link and its target are on the disk, where the stage resolves
-    // links, so the context has no virtual file system.
-    let disk = tempfile::tempdir().unwrap();
-    let real = std::fs::canonicalize(disk.path()).unwrap().join("src");
-    std::fs::create_dir(&real).unwrap();
-    let lib = real.join("lib.rs");
-    std::fs::write(&lib, LIB_RS).unwrap();
-    let link = disk.path().join("linked");
-    std::os::unix::fs::symlink(&real, &link).unwrap();
-    let test = nurt_testkit::ctx::TestContext::new();
-    let ctx = ExecCtx::builder(test.clock().clone(), test.host().clone())
-        .services(test.services().clone())
-        .build();
-    let stage = CodeSymbols::new(Some(ScriptedSemantic::new(Script {
-        workspace: Ok(vec![server_symbol("parse", RecordKind::Function, &lib, 1)]),
-        ..Script::default()
-    }) as Arc<dyn SemanticProvider>));
-    let found = symbols_with(
-        &stage,
-        &ctx,
-        &[
-            ("name", text("parse")),
-            ("match", word("exact")),
-            ("path", Value::List(vec![path_value(&link)])),
-        ],
-    );
-    assert_eq!(names(&found), ["parse"]);
-    assert_eq!(found[0].source, SymbolSource::Lsp);
 }
 
 fn outline_args(pairs: &[(&str, Value)]) -> nurt_contracts::stage::BoundArgs {

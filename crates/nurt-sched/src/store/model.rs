@@ -6,7 +6,7 @@
 // Responsibility:   Content of the schedule store, format `nurt-schedules/1`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content of the schedule store, format `nurt-schedules/1`.
@@ -262,7 +262,7 @@ pub struct RunRecord {
     /// Why the run was skipped or refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<SkipReason>,
-    /// Log operation of the run.
+    /// Journal operation of the run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation: Option<u64>,
     /// Job of the program of the action.

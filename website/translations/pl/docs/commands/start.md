@@ -95,7 +95,7 @@ services name: "postgresql" |> start wait: 1m
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_TIMEOUT` | Usługa nie ustabilizowała się w czasie `wait` ani w limicie czasu programu. `expected` zawiera `running`, `actual` bieżący stan; skutek został już zastosowany. | Podaj dłuższy `wait`. |
-| `E_SERVICE` | Usługa przeszła w stan `failed`; `os_code` i `result` zawierają przyczynę podaną przez menedżera, a `next_steps` zawiera `logs unit: "<name>"`. Menedżer może też zgłosić inny błąd, na przykład zamaskowaną jednostkę, w `os_code` i `os_message`. | Odczytaj kosz usługi i popraw jej konfigurację. |
+| `E_SERVICE` | Usługa przeszła w stan `failed`; `os_code` i `result` zawierają przyczynę podaną przez menedżera, a `next_steps` zawiera `logs unit: "<name>"`. Menedżer może też zgłosić inny błąd, na przykład zamaskowaną jednostkę, w `os_code` i `os_message`. | Odczytaj dziennik usługi i popraw jej konfigurację. |
 | `E_NOT_FOUND` | Usługa już nie istnieje. | Odczytaj usługi ponownie za pomocą `services`. |
 | `E_PRIVILEGE` | Menedżer odrzucił akcję; `required` wskazuje uprawnienie, `root` w systemie Linux i `administrator` w systemie Windows. Interaktywna autoryzacja nigdy nie jest żądana. | Uruchom jako konto z tym uprawnieniem. |
 | `E_UNSUPPORTED` | Rekord pochodzi z menedżera innego systemu. | Odczytaj usługi tego systemu za pomocą `services`. |

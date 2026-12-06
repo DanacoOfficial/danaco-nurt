@@ -6,7 +6,7 @@
 // Responsibility:   Examples of `docs/commands/info.md`, run on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/info.md`, run on the virtual file system.
@@ -96,9 +96,9 @@ fn assert_shared_fields(test: &TestContext, entry: &Entry) {
     );
     assert_eq!(entry.name, "notes.txt");
     assert_eq!(entry.extension.as_deref(), Some("txt"));
-    assert_eq!(entry.kind, Some(EntryType::File));
+    assert_eq!(entry.kind, EntryType::File);
     assert_eq!(entry.exists, Some(true));
-    assert_eq!(entry.size, Some(Size::from_bytes(18)));
+    assert_eq!(entry.size, Size::from_bytes(18));
     assert_eq!(entry.mode.as_deref(), Some("0644"));
     assert_eq!(entry.readonly, Some(false));
     let meta = test
@@ -171,11 +171,7 @@ fn reports_a_missing_path_without_an_error() {
     assert_eq!(entries[0].exists, Some(true));
     assert_eq!(entries[1].exists, Some(false));
     assert_eq!(entries[1].name, "draft.txt");
-    assert_eq!(entries[1].kind, None);
-    assert_eq!(entries[1].size, None);
-    assert_eq!(entries[1].modified, None);
-    assert_eq!(entries[1].stem, None);
-    assert_eq!(entries[1].extension, None);
+    assert_eq!(entries[1].size, Size::from_bytes(0));
     assert_eq!(entries[1].etag, None);
 }
 
@@ -214,7 +210,7 @@ fn describes_a_link_and_its_target() {
     let test = home();
     let entry = run(&test, &call(&["/home/user/current"], &[])).remove(0);
     let target = abs("/home/user/notes.txt").to_language_string();
-    assert_eq!(entry.kind, Some(EntryType::Link));
+    assert_eq!(entry.kind, EntryType::Link);
     assert_eq!(entry.link_type, Some(LinkType::Symbolic));
     assert_eq!(
         entry.link_target.map(|path| path.as_str().to_owned()),

@@ -99,4 +99,4 @@ OK services · matched 230 · shown 50 · more: next
 
 ## Powiązane {#related}
 
-`start`, `restart`, `enable` i `disable` działają na rekordach `services`; `stop` je zatrzymuje. `logs unit:` pokazuje kosz usługi. Strona grupy `administration` wyświetla pozostałe polecenia grupy.
+`start`, `restart`, `enable` i `disable` działają na rekordach `services`; `stop` je zatrzymuje. `logs unit:` pokazuje dziennik usługi. Strona grupy `administration` wyświetla pozostałe polecenia grupy.

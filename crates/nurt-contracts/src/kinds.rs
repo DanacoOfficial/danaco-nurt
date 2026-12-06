@@ -6,7 +6,7 @@
 // Responsibility:   Classification enumerations shared by the catalog, the syntax trees and the report.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification enumerations shared by the catalog, the syntax trees and the
@@ -21,10 +21,10 @@ use serde::{Deserialize, Serialize};
 pub enum EffectKind {
     /// Reads state only; no effect outside the process.
     Read,
-    /// Changes local files or content; recorded in the log and reversible.
+    /// Changes local files or content; recorded in the journal and reversible.
     Local,
     /// Has an effect outside the local file system (network, services, remote
-    /// systems); not reversible by the log.
+    /// systems); not reversible by the journal.
     External,
     /// Runs a user program whose effects are detected and classified after it
     /// finishes.
@@ -47,8 +47,8 @@ pub enum Category {
     Run,
     /// Inspects or administers the operating system.
     System,
-    /// Inspects or manages the operation log and the trash.
-    Log,
+    /// Inspects or manages the operation journal.
+    Journal,
     /// Provides help and descriptions.
     Help,
 }
@@ -59,7 +59,7 @@ pub enum Category {
 pub enum Reversibility {
     /// The command only reads; there is nothing to reverse.
     Read,
-    /// The command is always reversible from the log.
+    /// The command is always reversible from the journal.
     Reversible,
     /// The command is reversible when the previous content was preserved;
     /// otherwise the report marks it as irreversible.

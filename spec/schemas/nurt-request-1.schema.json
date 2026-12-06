@@ -46,7 +46,7 @@
         "budget_chars": { "type": "integer", "minimum": 0, "default": 0, "description": "Largest number of characters of the rendered text of the response; 0 means no limit." },
         "save_to": { "type": "string", "description": "Absolute path of a file that receives the full result instead of the response." },
         "timeout": { "type": "string", "pattern": "^([0-9]+(ms|s|m|h|d))+$", "default": "120s", "description": "Time limit of the whole program." },
-        "session": { "type": "string", "minLength": 1, "description": "Session identifier recorded in the log." },
+        "session": { "type": "string", "minLength": 1, "description": "Session identifier recorded in the journal." },
         "language": { "enum": ["en", "pl"], "default": "en", "description": "Language of messages and help." },
         "script": { "type": "boolean", "default": false, "description": "Script mode: several pipelines, each its own operation." },
         "trace": { "type": "boolean", "default": false, "description": "Write the trace of the execution into the member trace of the report." },

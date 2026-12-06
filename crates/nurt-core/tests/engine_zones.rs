@@ -6,13 +6,13 @@
 // Responsibility:   Approval by the zones of risk through the engine: the free zone, the zone that needs approval and the call option.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval by the zones of risk through the engine.
 //!
 //! The commands `find` and `remove` are test stages on a virtual file system
-//! that holds three files under `/data`; `git.push` and `trash.purge` are
+//! that holds three files under `/data`; `git.push` and `journal.purge` are
 //! stages that change nothing, so that the class that the catalog gives them
 //! (an external and an irreversible effect) is what the rule judges. The
 //! configuration of the tests sets no project: the project is the `base` of
@@ -44,7 +44,7 @@ use support::{FILES, Find, Programs, Remove, find_stage, program, remove_stage};
 
 const REMOVE_ALL: &str = "find /data |> remove";
 const PUSH: &str = "git.push";
-const PURGE: &str = "trash.purge";
+const PURGE: &str = "journal.purge";
 
 /// A stage that changes nothing and reports its name.
 struct Quiet(&'static str);

@@ -10,7 +10,7 @@ summary: Schedules of pipelines.
 <!-- Responsibility:   Documents Group schedule. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Group schedule
@@ -23,7 +23,7 @@ the Windows Task Scheduler. The action of a schedule is a program in the
 syntax of Danaco Nurt, given as a pipeline in the parameter `action`.
 
 Schedules run in the background service of the instance (`nurt-service`). A
-run is an ordinary operation: it has an entry in the operation log and
+run is an ordinary operation: it has an entry in the operation journal and
 the effects of its program are reported like those of a program run by a
 caller. The group only defines and queries schedules; the service executes
 them.
@@ -33,7 +33,7 @@ them.
 | Start or stop the background service | `nurt service` | command line |
 | Run a program once, now | `run` | core |
 | Undo the effect of a scheduled run | `undo` | core |
-| List the operations of the log | `history` | core |
+| List the operations of the journal | `history` | core |
 
 ## Commands
 
@@ -60,7 +60,7 @@ The field `trigger` is an object with `kind` (`cron`, `every` or `at`),
 `expression` (the trigger as written) and `timezone`. The field `action` holds
 the canonical text of the program. The values of `exit_state` are `ok`,
 `failed`, `timed_out`, `skipped_overlap`, `missed` and `cancelled`; the field
-`operation` of a run is the number of its log operation.
+`operation` of a run is the number of its journal operation.
 
 ## Triggers and time
 

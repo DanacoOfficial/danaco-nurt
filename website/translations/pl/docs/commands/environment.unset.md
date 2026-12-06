@@ -20,7 +20,7 @@ environment.unset <name> [name: value]...
 
 `environment.unset` usuwa trwałą zmienną środowiska, którą ustawiło `environment.set` albo system: wartość rejestru w systemie Windows, każdy wiersz zmiennej w `~/.profile` (`~/.zshenv` w systemie macOS) albo w `/etc/environment` w systemie Linux. Zmienna, która nie jest ustawiona, niczego nie zmienia, a raport niesie notę `unchanged`. Zmienną działającej sesji usuwa się przez `session env: {"NAME": null}`.
 
-Zmiana jest jednym celem kosza, więc `undo` ustawia zmienną ponownie. Programy, które już działają, zachowują swoje środowisko.
+Zmiana jest jednym celem dziennika, więc `undo` ustawia zmienną ponownie. Programy, które już działają, zachowują swoje środowisko.
 
 ## Parametry {#parameters}
 

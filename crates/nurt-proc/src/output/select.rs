@@ -6,7 +6,7 @@
 // Responsibility:   Response views of captured output.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Response views of captured output.
@@ -39,9 +39,7 @@ use super::formats::{Collector, MAX_ERRORS_LISTED, entry_bytes};
 use super::progress::{self, Observer, Watch};
 use super::spool::{Snapshot, Source, io_error};
 use super::window::{HeadTail, ShownLine, Window, allocate};
-use crate::iface::{
-    DedupeMode, LinesContinuation, OutputView, RenderedOutput, ShowMode, UNLIMITED_LINES,
-};
+use crate::iface::{DedupeMode, LinesContinuation, OutputView, RenderedOutput, ShowMode};
 
 /// Lines of a stream that `show: auto` returns whole after a failure;
 /// longer output returns its error lines when it has any.
@@ -160,8 +158,6 @@ struct Pipeline<'a> {
     scanned: u64,
     emitted: u64,
     raw_emitted: u64,
-    /// Every line is kept, so no error lines need to be picked out.
-    unlimited: bool,
 }
 
 impl<'a> Pipeline<'a> {
@@ -172,26 +168,27 @@ impl<'a> Pipeline<'a> {
         matchers: Matchers<'a>,
     ) -> Self {
         let (head, tail) = limits;
-        let unlimited = head >= UNLIMITED_LINES as usize && tail >= UNLIMITED_LINES as usize;
-        // The head and the tail hold at most `max_bytes` bytes each, so that
-        // the memory of a run without a limit of lines stays flat.
-        let bytes = usize::try_from(view.max_bytes).unwrap_or(usize::MAX);
-        let held = |head, tail| HeadTail::new(head, tail).with_byte_limit(bytes);
         let errors =
             |out| ContextSelect::new(Matcher::Errors(matchers.errors), RUN_ERROR_CONTEXT, out);
         let (plain, select) = match (lines, matchers.filter) {
             (Lines::Filter, Some(filter)) => {
                 let context = usize::try_from(view.context).unwrap_or(usize::MAX);
-                let out = held(head, tail);
+                let out = HeadTail::new(head, tail);
                 (
                     None,
                     Some(ContextSelect::new(Matcher::Pattern(filter), context, out)),
                 )
             }
-            (Lines::Errors, _) => (Some(held(0, tail)), Some(errors(held(head, tail)))),
-            (Lines::AutoFailure, _) => (Some(held(head, tail)), Some(errors(held(head, tail)))),
+            (Lines::Errors, _) => (
+                Some(HeadTail::new(0, tail)),
+                Some(errors(HeadTail::new(head, tail))),
+            ),
+            (Lines::AutoFailure, _) => (
+                Some(HeadTail::new(head, tail)),
+                Some(errors(HeadTail::new(head, tail))),
+            ),
             (Lines::Summary, _) => (Some(HeadTail::new(0, SUMMARY_TAIL_LINES)), None),
-            (Lines::Plain | Lines::Filter, _) => (Some(held(head, tail)), None),
+            (Lines::Plain | Lines::Filter, _) => (Some(HeadTail::new(head, tail)), None),
         };
         Self {
             lines,
@@ -203,7 +200,6 @@ impl<'a> Pipeline<'a> {
             scanned: 0,
             emitted: 0,
             raw_emitted: 0,
-            unlimited,
         }
     }
 
@@ -244,9 +240,7 @@ impl<'a> Pipeline<'a> {
         let selected = match self.lines {
             Lines::Filter => true,
             Lines::Errors => hits > 0,
-            Lines::AutoFailure => {
-                hits > 0 && self.emitted > SHORT_OUTPUT_LINES && !prefer_plain && !self.unlimited
-            }
+            Lines::AutoFailure => hits > 0 && self.emitted > SHORT_OUTPUT_LINES && !prefer_plain,
             Lines::Plain | Lines::Summary => false,
         };
         let mut window = if selected {
@@ -485,13 +479,9 @@ fn shape(
             (held.stream, held.path, text)
         })
         .collect();
-    // A run that has no limit of lines keeps the whole text; the budget of
-    // the response cuts it.
-    let limited = view.head != Some(UNLIMITED_LINES) || view.tail != Some(UNLIMITED_LINES);
     for (_, _, text) in &mut shown {
         if let OutputShownText::Lines { window, .. } = text
             && diagnosed
-            && limited
         {
             window.keep_last(DIAGNOSED_TAIL_LINES);
         }

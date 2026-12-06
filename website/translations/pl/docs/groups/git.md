@@ -17,7 +17,7 @@ repozytorium i sterowniki filtrów to jedyne programy użytkownika, które te
 polecenia uruchamiają, i działają one według reguł `run`.
 
 Każda zmiana drzewa roboczego i katalogu repozytorium jest jedną operacją
-kosza i można ją cofnąć za pomocą `undo`. Obiekty dodane do magazynu
+dziennika i można ją cofnąć za pomocą `undo`. Obiekty dodane do magazynu
 obiektów są zachowywane przez `undo`; `git gc` usuwa te, które stają się
 nieosiągalne.
 
@@ -158,7 +158,6 @@ proponuje usunięcie blokady jako poprawkę.
 | [`git.checkpoint`](../commands/git.checkpoint.md) | migawki drzewa roboczego |
 | [`git.worktree`](../commands/git.worktree.md) | powiązane drzewa robocze |
 | [`git.clone`](../commands/git.clone.md) | kopia repozytorium |
-| [`git.init`](../commands/git.init.md) | nowe repozytorium w katalogu |
 | [`git.fetch`](../commands/git.fetch.md) | pobranie ze zdalnego repozytorium |
 | [`git.switch`](../commands/git.switch.md) | zmiana bieżącej gałęzi |
 | [`git.restore`](../commands/git.restore.md) | przywrócenie plików z rewizji lub indeksu |

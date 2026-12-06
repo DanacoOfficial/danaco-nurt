@@ -24,7 +24,7 @@ iis.site <action> <name> [name: value]...
 
 `remove` usuwa element witryny wraz z jej aplikacjami i powiązaniami. Katalogi witryny pozostają na dysku.
 
-Zmiana jest zmianą celu `iis:site:<name>`. Plik przechodzi przez kosz: `undo` go przywraca, a IIS wczytuje go ponownie. Polecenie wymaga prawa zapisu pliku; `privilege: elevated` uruchamia je jako administrator. Bez `config` polecenie wymaga systemu Windows.
+Zmiana jest zmianą celu `iis:site:<name>`. Plik przechodzi przez dziennik: `undo` go przywraca, a IIS wczytuje go ponownie. Polecenie wymaga prawa zapisu pliku; `privilege: elevated` uruchamia je jako administrator. Bez `config` polecenie wymaga systemu Windows.
 
 ## Parametry {#parameters}
 
@@ -56,7 +56,7 @@ Zmiana jest zmianą celu `iis:site:<name>`. Plik przechodzi przez kosz: `undo` g
 | Skutek | `local` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | `undo` przywraca plik konfiguracji z kosza. Katalogi usuniętej witryny pozostają na dysku. |
+| Warunki odwracalności | `undo` przywraca plik konfiguracji z dziennika. Katalogi usuniętej witryny pozostają na dysku. |
 
 ## Przykłady {#examples}
 

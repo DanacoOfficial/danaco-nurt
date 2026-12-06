@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Integrator guide. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Przewodnik integratora {#integrator-guide}
@@ -38,7 +38,7 @@ Podpolecenie `nurt mcp` jest obecne w kompilacjach z funkcją `mcp`; kompilacja 
 
 Wybór:
 
-1. Host, który uruchamia własną pętlę agenta, używa `nurt serve --stdio`. Nadzoruje proces potomny: restartuje go po zakończeniu i kończy trwające żądania błędem wywołania. Kosz jest na dysku, więc zrestartowana konsola odzyskuje ukończone operacje.
+1. Host, który uruchamia własną pętlę agenta, używa `nurt serve --stdio`. Nadzoruje proces potomny: restartuje go po zakończeniu i kończy trwające żądania błędem wywołania. Dziennik jest na dysku, więc zrestartowana konsola odzyskuje ukończone operacje.
 2. Host, który tylko analizuje programy (polityka, podświetlanie, poprawki), może wywoływać `libnurt` w procesie.
 3. Host, który już obsługuje MCP, uruchamia `nurt mcp`; kod nie jest potrzebny.
 

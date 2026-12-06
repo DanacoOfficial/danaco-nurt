@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/node/src/client.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readFileSync } from "node:fs";
@@ -199,12 +199,12 @@ export class Nurt extends EventEmitter {
     return objectResult(await this.#query("schema", { name: which }), "schema");
   }
 
-  /** Returns operations of the operation log. */
+  /** Returns operations of the journal. */
   async history(query?: string): Promise<JsonObject> {
     return objectResult(await this.#query("history", compact({ query })), "history");
   }
 
-  /** Returns the space state of the trash volumes. */
+  /** Returns the space state of the journal volumes. */
   async space(volume?: string): Promise<JsonObject> {
     return objectResult(await this.#query("space", compact({ volume })), "space");
   }

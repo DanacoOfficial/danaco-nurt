@@ -4,10 +4,10 @@ description: "Danaco Nurt dla laboratoriów AI i platform agentowych: jedno narz
 section: ai
 order: 1
 eyebrow: AI
-lead: "Jedno narzędzie z opublikowaną definicją, ustrukturyzowany raport z każdego wykonania oraz kosz, który umożliwia wycofanie każdej zmiany plików."
+lead: "Jedno narzędzie z opublikowaną definicją, ustrukturyzowany raport z każdego wykonania oraz dziennik, który umożliwia wycofanie każdej zmiany plików."
 updated: 2026-11-28
 related: [ai/model-labs, ai/agent-engines, ai/training-packages, ai/benchmark, product/ai-agents]
-keywords: [laboratoria AI, silniki agentów, definicja narzędzia, MCP, dane treningowe, benchmark, kosz, cofanie]
+keywords: [laboratoria AI, silniki agentów, definicja narzędzia, MCP, dane treningowe, benchmark, dziennik, cofanie]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
@@ -16,7 +16,7 @@ keywords: [laboratoria AI, silniki agentów, definicja narzędzia, MCP, dane tre
 
 ## Korzyści z wdrożenia Danaco Nurt
 
-Danaco Nurt zastępuje modelowi zestaw narzędzi powłoki jednym narzędziem. Program `nurt` wykonuje programy napisane w języku Nurt, w którym program jest potokiem poleceń przetwarzających rekordy; silnik weryfikuje program, wprowadza zmiany, rejestruje je w koszu i zwraca raport. Dział jest przeznaczony dla twórców modeli AI oraz twórców agentów i platform agentowych. Każda z poniższych korzyści wynika z właściwości produktu opisanej na wskazanej stronie.
+Danaco Nurt zastępuje modelowi zestaw narzędzi powłoki jednym narzędziem. Program `nurt` wykonuje programy napisane w języku Nurt, w którym program jest potokiem poleceń przetwarzających rekordy; silnik weryfikuje program, wprowadza zmiany, rejestruje je w dzienniku i zwraca raport. Dział jest przeznaczony dla twórców modeli AI oraz twórców agentów i platform agentowych. Każda z poniższych korzyści wynika z właściwości produktu opisanej na wskazanej stronie.
 
 <CardGrid columns={2}>
   <Card title="Jedno narzędzie, jedna definicja" icon="terminal" href="/pl/ai/agent-engines/">
@@ -29,7 +29,7 @@ Danaco Nurt zastępuje modelowi zestaw narzędzi powłoki jednym narzędziem. Pr
     Każde wykonanie zwraca raport `nurt-report/1` w formacie tekstowym, JSON, Markdown lub skróconym, ze stronicowaniem i ograniczeniem rozmiaru. Kolejną część obszernego wyniku zwraca wywołanie `next`.
   </Card>
   <Card title="Odwracalność błędnych zmian" icon="undo-2" href="/pl/product/journal-and-undo/">
-    Każda zmiana plików jest rejestrowana w koszu wraz z poprzednią zawartością, którą przywraca polecenie `undo`. Błędną zmianę wprowadzoną przez agenta wycofuje jedno polecenie.
+    Każda zmiana plików jest rejestrowana w dzienniku wraz z poprzednią zawartością, którą przywraca polecenie `undo`. Błędną zmianę wprowadzoną przez agenta wycofuje jedno polecenie.
   </Card>
   <Card title="Kontrola programów i uprawnień" icon="shield-check" href="/pl/ai/agent-engines/">
     Aplikacja nadrzędna odczytuje wyniki `check` i `preview` przed wykonaniem i stosuje własną politykę do rodzaju efektu, ścieżek, adresów sieciowych i programów zewnętrznych. Podwyższone uprawnienia są określane parametrem wywołania `privilege`.
@@ -51,7 +51,7 @@ Katalog poleceń jest jedynym źródłem definicji języka. Silnik weryfikuje wz
 
 Efekt programu jest znany przed jego wykonaniem. Metoda `check` zwraca najsilniejszy rodzaj efektu (`read`, `local`, `external` lub `process`), najsłabszą odwracalność oraz ścieżki, adresy sieciowe i programy zewnętrzne wymienione w programie. Metoda `run` z parametrem `preview: true` wyznacza obiekty, które program zmieni. Na podstawie tych danych aplikacja nadrzędna podejmuje decyzję przed wywołaniem `run`.
 
-Wynik wykonania ma postać danych strukturalnych. Raport zawiera status (`ok`, `planned`, `partial`, `failed`), obiekty, zmiany, zmiany nieodwracalne oraz, w przypadku niepowodzenia, błąd z kodem i propozycją poprawki. Kosz rejestruje każdą zmianę plików jako wpis, który może zostać wycofany poleceniem `undo`, a parametr wywołania `session` przypisuje wpis do agenta. Agenci pracujący jednocześnie w jednym projekcie wykrywają wzajemne zmiany na podstawie wartości `etag` każdego odczytu.
+Wynik wykonania ma postać danych strukturalnych. Raport zawiera status (`ok`, `planned`, `partial`, `failed`), obiekty, zmiany, zmiany nieodwracalne oraz, w przypadku niepowodzenia, błąd z kodem i propozycją poprawki. Dziennik rejestruje każdą zmianę plików jako wpis, który może zostać wycofany poleceniem `undo`, a parametr wywołania `session` przypisuje wpis do agenta. Agenci pracujący jednocześnie w jednym projekcie wykrywają wzajemne zmiany na podstawie wartości `etag` każdego odczytu.
 
 ## Instalacja
 

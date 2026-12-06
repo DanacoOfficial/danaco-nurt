@@ -6,7 +6,7 @@
 // Responsibility:   Reading and writing the index, and building trees from it.
 // Dependencies:     bstr, gix, nurt_contracts, sha1
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading and writing the index, and building trees from it.
@@ -463,7 +463,7 @@ pub fn index_to_tree(repo: &GitRepo, state: &gix::index::State) -> Result<gix::O
             error::quote_path(repo.root()),
             unmerged
                 .iter()
-                .map(|path| error::quote_path(&repo.root().join(path.to_str_lossy().as_ref())))
+                .map(|path| error::quote(&path.to_str_lossy()))
                 .collect::<Vec<_>>()
                 .join(", ")
         ));

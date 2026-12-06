@@ -18,11 +18,11 @@ mount <device> <target> [name: value]...
 
 ## Opis {#description}
 
-`mount` montuje urządzenie lub wolumin: w systemie Linux przez `fsopen(2)`, `fsconfig(2)`, `fsmount(2)` i `move_mount(2)` albo przez `mount(2)`, gdy jądro nie ma tych wywołań, za pomocą `mount` w systemie macOS i `mountvol` w systemie Windows (litery dysków i montowanie w folderach). Montowanie, które wymaga wykrycia typu systemu plików, programu pomocniczego montowania (`mount.nfs`, `mount.cifs`, `mount.fuse`), urządzenia pętlowego albo opcji propagacji, jest w systemie Linux pozostawione programowi `mount`, a raport zawiera notę `native_fallback` z `fallback: program`. `UUID=`, `LABEL=`, `PARTUUID=` i `PARTLABEL=` wskazują urządzenie jak w `mount(8)`. Punkt montowania jest odczytywany najpierw: to samo urządzenie już zamontowane w tym miejscu daje wynik `unchanged`, a inne urządzenie daje `E_IN_USE`. Z `persistent: true` w systemie Linux wiersz pliku `/etc/fstab` dla punktu montowania jest zapisywany lub zastępowany; edycja jest zmianą pliku w koszu. macOS nie obsługuje `persistent`.
+`mount` montuje urządzenie lub wolumin: w systemie Linux przez `fsopen(2)`, `fsconfig(2)`, `fsmount(2)` i `move_mount(2)` albo przez `mount(2)`, gdy jądro nie ma tych wywołań, za pomocą `mount` w systemie macOS i `mountvol` w systemie Windows (litery dysków i montowanie w folderach). Montowanie, które wymaga wykrycia typu systemu plików, programu pomocniczego montowania (`mount.nfs`, `mount.cifs`, `mount.fuse`), urządzenia pętlowego albo opcji propagacji, jest w systemie Linux pozostawione programowi `mount`, a raport zawiera notę `native_fallback` z `fallback: program`. `UUID=`, `LABEL=`, `PARTUUID=` i `PARTLABEL=` wskazują urządzenie jak w `mount(8)`. Punkt montowania jest odczytywany najpierw: to samo urządzenie już zamontowane w tym miejscu daje wynik `unchanged`, a inne urządzenie daje `E_IN_USE`. Z `persistent: true` w systemie Linux wiersz pliku `/etc/fstab` dla punktu montowania jest zapisywany lub zastępowany; edycja jest zmianą pliku w dzienniku. macOS nie obsługuje `persistent`.
 
 Uprawnienia: polecenie przyjmuje `privilege`; wpisz `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który kończy się niepowodzeniem z braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je po podniesieniu uprawnień. Wpis z podniesionymi uprawnieniami jest cofany przez ten sam proces z podniesionymi uprawnieniami.
 
-Cofnięcie (`undo`) uruchamia `unmount`; kosz przywraca `/etc/fstab`.
+Cofnięcie (`undo`) uruchamia `unmount`; dziennik przywraca `/etc/fstab`.
 
 ## Parametry {#parameters}
 
@@ -32,7 +32,7 @@ Cofnięcie (`undo`) uruchamia `unmount`; kosz przywraca `/etc/fstab`.
 | `target` | `text` | wymagany | Punkt montowania: katalog albo litera dysku lub folder w systemie Windows. |
 | `type` | `text` | brak | Typ systemu plików; wykrywany przez system, gdy pominięty. |
 | `options` | `list<text>` | brak | Opcje montowania. |
-| `persistent` | `bool` | `false` | Zapisuje montowanie także w /etc/fstab (Linux); plik jest rejestrowany w koszu. |
+| `persistent` | `bool` | `false` | Zapisuje montowanie także w /etc/fstab (Linux); plik jest rejestrowany w dzienniku. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -48,7 +48,7 @@ Cofnięcie (`undo`) uruchamia `unmount`; kosz przywraca `/etc/fstab`.
 | Skutek | `external` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `system_program` |
-| Warunki odwracalności | Cofnięcie odmontowuje cel; edycja /etc/fstab jest przywracana przez kosz. |
+| Warunki odwracalności | Cofnięcie odmontowuje cel; edycja /etc/fstab jest przywracana przez dziennik. |
 | External use | `system_program`: `mount`, `mountvol`; W systemie Linux montowanie odbywa się przez fsopen(2) i mount(2), z programem mount jako ścieżką zapasową dla programów pomocniczych montowania, urządzeń pętlowych i typów systemów plików wykrywanych przez system; macOS używa mount, a Windows mountvol. |
 
 ## Przykłady {#examples}

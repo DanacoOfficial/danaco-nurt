@@ -207,7 +207,7 @@ parity_rows = ["UN-04", "DL-25"]
 fs_before = [{ fixture = "three_functions" }]
 native_call = 'Edit { file_path: "kod.ts", target: { symbol: "alpha" }, ... } then Edit { target: { symbol: "gamma" }, ... } then Edit { undo: "op-1" }'
 nurt_program = 'replace "return 1;" with: "return 10;" in: ["{root}/kod.ts"]; replace "return 3;" with: "return 30;" in: ["{root}/kod.ts"]; undo 1'
-expect = { fs_after = [{ path = "kod.ts", contains = "return 30;" }], fields = [{ field = "error.code", value = "E_LOG_CONFLICT" }] }
+expect = { fs_after = [{ path = "kod.ts", contains = "return 30;" }], fields = [{ field = "error.code", value = "E_JOURNAL_CONFLICT" }] }
 
 [[scenario]]
 name = "multi-file plan: a change damaging a neighbor in one file holds the whole plan, no file is written"

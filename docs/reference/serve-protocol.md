@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents `nurt serve` protocol reference (`nurt-rpc/1`). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # `nurt serve` protocol reference (`nurt-rpc/1`)
@@ -168,7 +168,7 @@ decided by the engine and by the options of the call, not by the transport:
 
 | Setting | Effect |
 |---|---|
-| `output.budget_chars` of the configuration (default `4000`; `0` cuts nothing) and `budget_chars` of the call | A text of up to the budget is given whole. A longer text is cut at the budget, ends with `[N of M chars; more: next, the rest: next all]`, and the report carries `continuation`. |
+| `output.first_chars` of the configuration (default `100000`; `0` cuts nothing) | A text of up to a part and half of it (150000 characters) is given whole. A longer text is cut at the part, ends with `[N of M chars; next part: next, the rest: next all]` and the report carries `continuation`. |
 | `max_chars` of the call | The text is never cut into parts; a single text field longer than this is shortened and marked `truncated: true`. |
 | `save_to` of the call | The full result is written to the file and the text is never cut into parts. |
 | `limit` of the call | Exactly that many records, changes or, for `read`, lines in the first response. Without `limit` the page is 50, and a result of up to 75 records or changes is given whole. |
@@ -176,10 +176,14 @@ decided by the engine and by the options of the call, not by the transport:
 A client reads a further part with the program `next` in a `run` request, and
 only when the report carries `continuation` with `remaining` other than `0`; a
 response without `continuation` is complete. A part of `next` is the size of
-the first response, that is the budget (4000 characters by default), and a part
-of the lines that a `run` left out of its record is the `limit` of the call or,
-without it, the budget divided by 100 (40 lines by default). `next all` gives
-everything that is left.
+the first response, and a part of the lines that a `run` left out is the
+`limit` of the call or, without it, `output.first_chars` divided by 100 (1000
+lines by default). `next all` gives everything that is left.
+
+An engine older than 0.1.5 has the default `output.first_chars = 500` and gives
+every longer text in parts of about 500 characters. `[output]` with
+`first_chars = 100000` in the configuration file of the account gives such an
+engine the current default.
 
 ## Errors
 

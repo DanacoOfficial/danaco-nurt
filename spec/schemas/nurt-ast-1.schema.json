@@ -605,12 +605,6 @@
                 "$ref": "#/$defs/expr"
               }
             },
-            "names": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/identifier"
-              }
-            },
             "span": {
               "$ref": "#/$defs/span"
             }

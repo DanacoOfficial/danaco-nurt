@@ -1,7 +1,7 @@
 ---
 command: session.mark
-group: session
-summary: Name the current point of the log of the session, so that the operations after it form a task, or list or remove the marks.
+group: journal
+summary: Name the current point of the journal of the session, so that the operations after it form a task, or list or remove the marks.
 since: 0.1.5
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents session.mark. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session.mark
@@ -25,14 +25,14 @@ session.mark [<name>] [name: value]...
 
 ## Description
 
-`session.mark` gives a name to the current point of the trash of the
+`session.mark` gives a name to the current point of the journal of the
 session. The operations with a number greater than the newest operation at that
 moment form the task the mark opens. `session.changes since: "name"`,
 `session.summary since: "name"` and `undo since: "name"` then work on the
 operations of the session after the mark, so a task can be listed, summarized
 and undone as a unit without a number being remembered.
 
-A mark takes no operation number, is not an entry of the trash and does not
+A mark takes no operation number, is not an entry of the journal and does not
 count as a step. It is kept in a small file of the state directory of the
 account, with one file per session, and survives the end of the process. A mark
 file that has not changed for `session.ttl` (24 hours by default) is removed
@@ -73,7 +73,7 @@ op 22101`). A call without a session fails with `E_INVALID_VALUE`.
 
 | Property | Value |
 |---|---|
-| Category | `log` |
+| Category | `journal` |
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
@@ -106,11 +106,11 @@ session.mark "refactor-config" remove: true
 | `E_INVALID_VALUE` | the call has no session, the name is empty, too long, has control characters or is a number, or the session has 64 marks | set the request option `session` and give a short name that is not a number |
 | `E_NOT_FOUND` | `remove` names a mark that the session does not have | list the marks with `session.mark` |
 | `E_MISSING_PARAM` | `remove` is set without a name | give the name of the mark |
-| `E_IO` | the mark file cannot be read or written | check the state directory with `log.status` |
+| `E_IO` | the mark file cannot be read or written | check the state directory with `journal.status` |
 
 ## Related
 
-`session.changes`, `session.summary`, `undo`, `history`, `trash.pin`.
+`session.changes`, `session.summary`, `undo`, `history`, `journal.pin`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents write. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # write
@@ -34,7 +34,7 @@ bytes in place.
 `mode` is `auto` when it is not given: a missing file is created and an
 existing one is replaced, and the result carries the warning
 `overwrote_existing` with the size of the content that was replaced; the
-previous content is kept in the trash as with `overwrite`. `create` fails
+previous content is kept in the journal as with `overwrite`. `create` fails
 with `E_EXISTS` when the file exists; `overwrite` replaces the content;
 `append` adds the text at the end; `prepend` adds it at the start. Every mode
 creates a missing file. `append` adds the text as it is, without a separator: when
@@ -92,7 +92,7 @@ With `validate: reject` such an error rolls the whole write back with
 kept; `off` skips the check. Bytes, sizes and registry values are not
 checked, and without the documents and code groups nothing is checked.
 
-**Privilege.** Files that the account may not change (`/etc/hosts`, files of other accounts) are written with `privilege: elevated`. The entry is in the trash of the account with the owner, group, mode and access control of the previous content, the account has access to the copy, and `undo` restores them through the same backend.
+**Privilege.** Files that the account may not change (`/etc/hosts`, files of other accounts) are written with `privilege: elevated`. The entry is in the journal of the account with the owner, group, mode and access control of the previous content, the account has access to the copy, and `undo` restores them through the same backend.
 
 ```nurt
 write "/etc/hosts" "127.0.0.1 localhost\n" mode: append privilege: elevated

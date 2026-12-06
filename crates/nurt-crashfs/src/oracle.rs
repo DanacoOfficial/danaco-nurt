@@ -4,9 +4,9 @@
 //
 // Module:           nurt-crashfs::oracle
 // Responsibility:   Oracle checking that previous content is never lost.
-// Dependencies:     nurt_contracts, nurt_trash, serde, sha2
+// Dependencies:     nurt_contracts, nurt_journal, serde, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Oracle checking that previous content is never lost.
@@ -85,7 +85,7 @@ fn inline_entries(fs: &dyn Fs, path: &AbsPath, relative: &Path) -> Vec<(PathBuf,
         .and_then(|mut handle| handle.read_to_end(&mut bytes).map_err(|_| ()));
     let manifest = read
         .ok()
-        .and_then(|_| nurt_trash::manifest::Manifest::decode(&bytes).ok());
+        .and_then(|_| nurt_journal::manifest::Manifest::decode(&bytes).ok());
     manifest
         .into_iter()
         .flat_map(|manifest| manifest.targets)

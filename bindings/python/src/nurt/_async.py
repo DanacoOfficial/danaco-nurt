@@ -6,7 +6,7 @@
 # Responsibility:   Script _async.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.1, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Client for :mod:`asyncio`.
@@ -193,11 +193,11 @@ class AsyncNurt:
         return await _in_executor(self._nurt.schema, which)
 
     async def history(self, query: HistoryQuery = None) -> Dict[str, Any]:
-        """Return trash history; see :meth:`nurt.Nurt.history`."""
+        """Return journal history; see :meth:`nurt.Nurt.history`."""
         return await _in_executor(self._nurt.history, query)
 
     async def space(self, volume: Optional[str] = None) -> Dict[str, Any]:
-        """Return free space and trash usage; see :meth:`nurt.Nurt.space`."""
+        """Return free space and journal usage; see :meth:`nurt.Nurt.space`."""
         return await _in_executor(self._nurt.space, volume)
 
     async def info(self) -> Dict[str, Any]:

@@ -6,7 +6,7 @@
 // Responsibility:   Syntax errors of the call notation (variant B) and their ready fixes.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax errors of the call notation (variant B) and their ready fixes.
@@ -178,10 +178,10 @@ fn extra_closing_parenthesis_is_reported() {
 
 #[test]
 fn two_statements_on_one_line_offer_line_break() {
-    let data = error("history() trash.space()");
+    let data = error("history() journal.space()");
     assert_eq!(data.code, ErrorCode::Syntax);
-    assert_eq!(data.at, Some(At::new(1, 11, 5).with_stage(Stage::Parse)));
-    assert_eq!(data.fix, ["history()\ntrash.space()"]);
+    assert_eq!(data.at, Some(At::new(1, 11, 7).with_stage(Stage::Parse)));
+    assert_eq!(data.fix, ["history()\njournal.space()"]);
     assert_message_style(&data.message);
 }
 

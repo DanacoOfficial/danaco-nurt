@@ -6,7 +6,7 @@
 // Responsibility:   The `http.request` command.
 // Dependencies:     indexmap, nurt_contracts, regex, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `http.request` command.
@@ -98,7 +98,7 @@ impl StageImpl for HttpRequest {
             entries.push(described.entry);
         }
         if let Some(save) = &params.save {
-            info.paths.push(save.shown());
+            info.paths.push(save.to_language_string());
         }
         info.details
             .insert("network".to_owned(), Value::List(entries));
@@ -144,7 +144,7 @@ impl EffectStage for HttpRequest {
         let params = Params::from_args(args, Addresses::Evaluated(ctx))?;
         let mut plan = EffectPlan::new();
         plan.irreversible.extend(params.irreversible());
-        if let Some(save) = params.save.as_ref().and_then(SavePath::resolved) {
+        if let Some(save) = &params.save {
             let exists = ctx
                 .fs()
                 .and_then(|fs| fs.metadata(save, nurt_contracts::fs::Follow::Follow).ok())
@@ -167,7 +167,7 @@ impl EffectStage for HttpRequest {
             tx.mark_irreversible(entry.clone());
         }
         let runner = Runner::new(&params, ctx);
-        let (records, changes) = match params.save.as_ref().and_then(SavePath::resolved) {
+        let (records, changes) = match &params.save {
             Some(save) => {
                 let (records, change) = runner.run_saving(ctx, save, tx)?;
                 (records, change.into_iter().collect())
@@ -247,33 +247,6 @@ enum Addresses<'a> {
     Evaluated(&'a ExecCtx),
 }
 
-/// Path of `save`. The static check keeps the path as written, because the
-/// base directory of the request is known only when the program runs; the
-/// program resolves it as the file commands resolve a path.
-#[derive(Debug, Clone)]
-enum SavePath {
-    Written(String),
-    Resolved(AbsPath),
-}
-
-impl SavePath {
-    /// The path as the result and the static check show it.
-    fn shown(&self) -> String {
-        match self {
-            Self::Written(text) => text.clone(),
-            Self::Resolved(path) => path.to_language_string(),
-        }
-    }
-
-    /// The resolved path; `None` in the static check.
-    fn resolved(&self) -> Option<&AbsPath> {
-        match self {
-            Self::Written(_) => None,
-            Self::Resolved(path) => Some(path),
-        }
-    }
-}
-
 /// Arguments of one call, validated.
 struct Params {
     addresses: Vec<AddressFact>,
@@ -281,7 +254,7 @@ struct Params {
     headers: Vec<(String, String)>,
     body: RequestBody,
     body_kind: &'static str,
-    save: Option<SavePath>,
+    save: Option<AbsPath>,
     form: Form,
     extract: Extract,
     table: usize,
@@ -526,7 +499,7 @@ fn read_body_file(path: &str, mode: &Addresses<'_>) -> Result<RequestBody> {
     let Addresses::Evaluated(ctx) = mode else {
         return Ok(RequestBody::None);
     };
-    let path = crate::paths::resolve(path, ctx)?;
+    let path = AbsPath::new(path)?;
     let mut handle = ctx.require_fs()?.open_read(&path)?;
     let data = read_within(&mut handle, &path.to_language_string(), MAX_BODY_FILE_BYTES)?;
     Ok(RequestBody::Bytes {
@@ -590,13 +563,10 @@ fn proxy(args: &BoundArgs) -> Result<ProxyChoice> {
     })
 }
 
-fn save_path(args: &BoundArgs, mode: &Addresses<'_>) -> Result<Option<SavePath>> {
+fn save_path(args: &BoundArgs) -> Result<Option<AbsPath>> {
     match args.value("save") {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::Path(path) | Value::Text(path)) => Ok(Some(match mode {
-            Addresses::Static => SavePath::Written(path.clone()),
-            Addresses::Evaluated(ctx) => SavePath::Resolved(crate::paths::resolve(path, ctx)?),
-        })),
+        Some(Value::Path(path) | Value::Text(path)) => Ok(Some(AbsPath::new(path.as_str())?)),
         Some(other) => Err(Error::new(
             ErrorCode::Type,
             format!("`save` expects a path, not {}", other.type_name()),
@@ -618,7 +588,7 @@ impl Params {
             headers: headers(args)?,
             body,
             body_kind,
-            save: save_path(args, &mode)?,
+            save: save_path(args)?,
             form: choice(
                 args,
                 "as",
@@ -760,7 +730,7 @@ impl Params {
             verify_tls: self.verify_tls,
             header_names: self.headers.iter().map(|(name, _)| name.clone()).collect(),
             body: self.body_kind.to_owned(),
-            save: self.save.as_ref().map(SavePath::shown),
+            save: self.save.as_ref().map(AbsPath::to_language_string),
             cache: self.cache.as_str().to_owned(),
         }
     }
@@ -989,7 +959,7 @@ impl<'p> Runner<'p> {
         }])?;
         let first = preserved
             .first()
-            .ok_or_else(|| Error::new(ErrorCode::Internal, "the trash declared no target"))?;
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "the journal declared no target"))?;
         let index = first.index;
         let before = first.before.clone();
         let mut saver = |body: &mut ResponseBody| -> Result<u64> {
@@ -1360,7 +1330,6 @@ impl Render<'_> {
             .params
             .save
             .as_ref()
-            .and_then(SavePath::resolved)
             .filter(|_| obtained.saved.is_some())
             .map(|path| value::Path::from(path.to_language_string().as_str()));
         Record::from(record)

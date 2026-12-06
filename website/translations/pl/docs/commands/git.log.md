@@ -80,8 +80,8 @@ według dnia autora, od najczęstszych.
 | `group_by` | `enum(type\|author\|day)` | brak | Grupuje rewizje według typu conventional commit, autora lub dnia. |
 | `diff_regex` | `regex` | brak | Tylko rewizje, których zmienione wiersze pasują do tego wzorca. |
 | `exclude` | `list<glob>` | `[]` | Ścieżki do pominięcia, także w filtrach pickaxe i diff_regex. |
-| `find_renames` | `bool` | `false` | Wykrywa pliki o zmienionej nazwie przy ograniczaniu kosza do ścieżek. |
-| `find_copies` | `bool` | `false` | Wykrywa skopiowane pliki przy ograniczaniu kosza do ścieżek. |
+| `find_renames` | `bool` | `false` | Wykrywa pliki o zmienionej nazwie przy ograniczaniu dziennika do ścieżek. |
+| `find_copies` | `bool` | `false` | Wykrywa skopiowane pliki przy ograniczaniu dziennika do ścieżek. |
 
 ## Wejście i wyjście {#input-and-output}
 

@@ -33,7 +33,7 @@ każdego rekordu wejściowego.
 
 Każdy wpis jest przenoszony w całości: katalog wraz z zawartością, dowiązanie
 jako dowiązanie. W obrębie jednego woluminu wpis jest przemianowywany. Między
-woluminami kosz kopiuje wpis i usuwa źródło po zakończeniu kopiowania;
+woluminami dziennik kopiuje wpis i usuwa źródło po zakończeniu kopiowania;
 wynik zgłasza `cross_device`. Przeniesienie między woluminami deklaruje w swoim
 planie rozmiar zawartości (dla katalogu rozmiary plików pod nim), więc wolumin
 docelowy, który jej nie pomieści, odrzuca przeniesienie błędem `E_NO_SPACE`,

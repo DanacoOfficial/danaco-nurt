@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents stdin. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # stdin
@@ -84,7 +84,7 @@ reads the standard input once and keeps the records with `let`.
 | Implementation | `builtin` |
 | Waits | always blocks the call |
 
-The command only reads. It opens no log operation, and its static check
+The command only reads. It opens no journal operation, and its static check
 reports that it waits and raises the time limit of the program to `timeout`, as
 `sleep` does.
 

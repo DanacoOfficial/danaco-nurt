@@ -6,7 +6,7 @@
 // Responsibility:   The `git.fetch` command.
 // Dependencies:     gix, nurt_contracts, nurt_git_transport, stage
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.fetch` command.
@@ -513,7 +513,7 @@ fn declare_removal(
     preserved.first().map(|item| item.index).ok_or_else(|| {
         Error::new(
             ErrorCode::Internal,
-            "the trash did not declare the shallow file",
+            "the journal did not declare the shallow file",
         )
     })
 }

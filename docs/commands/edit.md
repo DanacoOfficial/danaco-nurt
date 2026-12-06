@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents edit. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # edit
@@ -53,9 +53,8 @@ pattern matches several times the call fails with `E_ASSERT`, changes nothing
 and lists the places of the matches and two ready fixes: the same replacement
 with `expect: N`, where N is the number of matches found, and the same
 replacement with `occurrence: 1`. `expect: N` replaces N matches, and
-`occurrence` replaces the one match it names. A replacement without matches
-fails with `E_NO_MATCH` by default (`on_missing: error`): a change that finds
-nothing is a mistake of the call, not a success. `on_missing: skip` accepts it.
+`occurrence` replaces the one match it names. With `on_missing: skip`, a
+replacement without matches is still accepted.
 
 A replacement that matches nothing
 with `on_missing: skip` is reported as `nothing_matched` with its number. A
@@ -74,7 +73,7 @@ replaced lines take the line endings of the file.
 | `expect` | `range` | none | Expected number of replacements of each change; a change without expect or occurrence needs exactly one match. |
 | `if_match` | `text` | none | Expected etag of the file. |
 | `whitespace` | `enum(exact\|trailing\|indent\|normalize)` | `normalize` | Tolerance of whitespace differences. |
-| `on_missing` | `enum(skip\|error)` | `error` | Behaviour when a change matches nothing: fail with E_NO_MATCH, or skip it with the note nothing_matched. |
+| `on_missing` | `enum(skip\|error)` | `skip` | Behaviour when a change matches nothing. |
 | `validate` | `enum(off\|warn\|reject)` | `reject` | Roll back changes that add a new syntax error to a known format. |
 
 ## Input and output

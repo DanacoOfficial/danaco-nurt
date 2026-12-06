@@ -6,7 +6,7 @@
 // Responsibility:   Polish one-sentence summaries of the command forms and of the groups of the catalog.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Polish one-sentence summaries of the command forms and of the groups of the
@@ -130,7 +130,7 @@ pub const GROUPS: &[(&str, &str)] = &[
     ),
     (
         "core",
-        "Polecenia podstawowe dla plików, tekstu, rekordów, programów, logu, kosza i pomocy.",
+        "Polecenia podstawowe dla plików, tekstu, rekordów, programów, dziennika i pomocy.",
     ),
     (
         "defender",
@@ -154,13 +154,8 @@ pub const GROUPS: &[(&str, &str)] = &[
         "Internet Information Services: witryny, pule aplikacji, powiązania, aplikacje, katalogi wirtualne i ich stan.",
     ),
     (
-        "log",
-        "Liczba wpisów logu operacji, jego najstarszy wpis i zakres.",
-    ),
-    ("session", "Zmiany, znaczniki i podsumowanie sesji."),
-    (
-        "trash",
-        "Zarządzanie koszem: jego miejscem, limitami, przypiętymi wpisami i zwalnianiem wpisów.",
+        "journal",
+        "Zarządzanie dziennikiem, jego miejscem, limitami, stanem i przypiętymi wpisami oraz zmiany, znaczniki i podsumowanie sesji.",
     ),
     (
         "network",

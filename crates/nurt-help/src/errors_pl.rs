@@ -6,7 +6,7 @@
 // Responsibility:   Polish meanings and fixes of the error codes.
 // Dependencies:     nurt_contracts, errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Polish meanings and fixes of the error codes, in the order of the codes,
@@ -317,7 +317,7 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
     note(
         ErrorCode::NoSpace,
         "za mało miejsca na woluminie",
-        "zwolnij miejsce; trash.space pokazuje, ile zajmuje kosz",
+        "zwolnij miejsce; journal.space pokazuje, ile zajmuje dziennik",
     ),
     note(
         ErrorCode::Timeout,
@@ -361,12 +361,12 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::JournalNoop,
-        "w logu nie ma takiej operacji albo nie ma czego cofnąć lub ponowić",
+        "w dzienniku nie ma takiej operacji albo nie ma czego cofnąć lub ponowić",
         "sprawdź identyfikator poleceniem history",
     ),
     note(
         ErrorCode::JournalExpired,
-        "wpis kosza wygasł; nic się nie zmieniło",
+        "wpis dziennika wygasł; nic się nie zmieniło",
         "odtwórz treść z innego źródła",
     ),
     note(
@@ -381,7 +381,7 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::JournalCorrupt,
-        "wpis kosza nie przeszedł kontroli integralności",
+        "wpis dziennika nie przeszedł kontroli integralności",
         "zachowaj dane i zgłoś ten wpis",
     ),
     note(

@@ -6,7 +6,7 @@
 // Responsibility:   The registry as seen by the file commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The registry as seen by the file commands.
@@ -112,7 +112,7 @@ fn target(address: &Address) -> RegistryTarget {
 fn node(root: &KeyPath, item: RegistryItem) -> RegistryNode {
     match item {
         RegistryItem::Key(entry) => RegistryNode {
-            kind: if entry.kind == Some(EntryType::Link) {
+            kind: if entry.kind == EntryType::Link {
                 RegistryNodeKind::Link
             } else {
                 RegistryNodeKind::Key

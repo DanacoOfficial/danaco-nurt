@@ -6,7 +6,7 @@
 // Responsibility:   Sources, destinations, conflicts and transaction steps shared by `copy`, `move`, `remove` and `rename`.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sources, destinations, conflicts and transaction steps shared by `copy`,
@@ -996,11 +996,11 @@ pub(crate) fn references_left(ctx: &ExecCtx, targets: &[AbsPath]) -> Result<Opti
     if names.is_empty() {
         return Ok(None);
     }
-    let fs = ctx.require_fs()?;
     let root = match base_dir(ctx)? {
         Some(base) => base,
-        None => project_root(fs, first),
+        None => first.parent().unwrap_or_else(|| first.clone()),
     };
+    let fs = ctx.require_fs()?;
     let files = reference_files(fs, ctx, &root, targets)?;
     let mut found = 0_u64;
     let mut sample = Vec::new();
@@ -1025,44 +1025,6 @@ pub(crate) fn references_left(ctx: &ExecCtx, targets: &[AbsPath]) -> Result<Opti
         detail: Some(sample.join(", ")),
         ..NotableEntry::new(Notable::ReferencesLeft)
     }))
-}
-
-/// Files that mark the root of a project.
-const PROJECT_MARKERS: [&str; 7] = [
-    ".git",
-    "pyproject.toml",
-    "setup.py",
-    "Cargo.toml",
-    "package.json",
-    "go.mod",
-    "pom.xml",
-];
-
-/// Most directories above a target that are looked at for the root of a project.
-const PROJECT_ROOT_LEVELS: usize = 8;
-
-/// The directory whose files can import a target: the nearest directory above
-/// it that has a marker of a project, else the directory of the target. The
-/// importers of a module of a package lie above its directory
-/// (`from pkg.mathx import mul` in `app.py` next to `pkg/`), so the directory
-/// of the target alone would never show them.
-fn project_root(fs: &dyn Fs, target: &AbsPath) -> AbsPath {
-    let own = target.parent().unwrap_or_else(|| target.clone());
-    let mut directory = Some(own.clone());
-    for _ in 0..PROJECT_ROOT_LEVELS {
-        let Some(current) = directory else {
-            break;
-        };
-        if PROJECT_MARKERS.iter().any(|marker| {
-            current
-                .join_name(marker)
-                .is_ok_and(|path| fs.metadata(&path, Follow::NoFollow).is_ok())
-        }) {
-            return current;
-        }
-        directory = current.parent();
-    }
-    own
 }
 
 fn reference_names(targets: &[AbsPath]) -> Vec<String> {
@@ -1331,7 +1293,7 @@ pub(crate) mod testing {
                 JournalCall::Preserve { .. } | JournalCall::Apply { ok: true, .. }
             )
         });
-        assert!(!changed, "the trash recorded a change");
+        assert!(!changed, "the journal recorded a change");
     }
 }
 

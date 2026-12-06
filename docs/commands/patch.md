@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents patch. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # patch
@@ -34,11 +34,7 @@ skipped.
 The whole diff is applied in memory before anything changes. A hunk is
 placed at the line of its header, shifted by the offset of the previous
 hunk; when the old lines are not there, they are searched for at increasing
-distances. Without fuzz a hunk is tied to an end of the file as `git apply`
-ties it: to the start when its old range starts at line 0 or 1, and to the end
-when it has context before the change and none after it; a hunk with 3 lines
-of context above the change and 1 below applies in the middle of a file. With
-`fuzz: n`, up to `n` context lines at each end of a hunk may
+distances. With `fuzz: n`, up to `n` context lines at each end of a hunk may
 differ. A hunk that cannot be placed fails the whole command with
 `E_PATCH_REJECTED`, and no file changes. Later file sections see the result
 of earlier ones, and each file is written once with its final content, in

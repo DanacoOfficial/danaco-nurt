@@ -6,7 +6,7 @@
 // Responsibility:   The `git.pull` stage: checks in the plan step, transfer and integration in one transaction in the apply step.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.pull` stage: checks in the plan step, transfer and integration
@@ -25,7 +25,6 @@ use nurt_contracts::stage::{
     StageDescriptor, StageImpl, StageInput, StageOutput,
 };
 use nurt_contracts::value::{self, Record, Size};
-use nurt_git_transport::sign::SignMode;
 
 use super::decide::{Action, Refusal, Relation, decide};
 use super::errors::{self, PullCall};
@@ -93,7 +92,6 @@ struct PullPlan {
     fork_point: Option<ObjectId>,
     suppress_dest: Option<Vec<String>>,
     accept_host_key: Option<String>,
-    sign: SignMode,
     call: PullCall,
 }
 
@@ -202,7 +200,6 @@ impl PullPlan {
             reflog_action: reflog_action(params, &target.remote),
             suppress_dest: (!suppress.is_empty()).then_some(suppress),
             accept_host_key: params.accept_host_key.clone(),
-            sign: params.sign,
             head,
             strategy,
             target,
@@ -362,7 +359,6 @@ impl GitPull {
             fast_forward,
             reflog_action: &plan.reflog_action,
             initial: plan.head.id().is_none(),
-            sign: plan.sign,
         };
         integrate::merge(repo.git(), &input, tx, ctx)
     }
@@ -387,7 +383,6 @@ impl GitPull {
             kind,
             autostash: plan.strategy.autostash,
             reflog_action: plan.reflog_action.clone(),
-            sign: plan.sign,
         };
         engine
             .rebase(repo.git(), &request, fetched.local_plan(), tx, ctx)

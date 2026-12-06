@@ -32,11 +32,11 @@
 use crate::app::{CliError, Io};
 
 /// Root of the command logs; the same path as
-/// `nurt_trash::volumes::location::LINUX_LOG_ROOT`.
+/// `nurt_journal::volumes::location::LINUX_LOG_ROOT`.
 #[cfg(target_os = "linux")]
 const LOG_ROOT: &str = "/var/lib/nurt.log";
 /// Root of the trash of the system volume; the same path as
-/// `nurt_trash::volumes::location::LINUX_TRASH_ROOT`.
+/// `nurt_journal::volumes::location::LINUX_TRASH_ROOT`.
 #[cfg(target_os = "linux")]
 const SYSTEM_TRASH_ROOT: &str = "/var/lib/nurt.trash";
 /// Name of the root of the trash at a mount point.
@@ -209,7 +209,7 @@ mod platform {
 
     pub(super) fn run(_args: &[String], _io: &mut Io<'_>) -> Result<u8, CliError> {
         Err(CliError::Usage(
-            "`setup` prepares the system directories on Linux; on this system Nurt \
+            "`setup` prepares the system directories on Linux; on this system the journal \
              keeps `.nurt/nurt.log` and `.nurt/nurt.trash` on each volume"
                 .to_owned(),
         ))

@@ -11,7 +11,7 @@ commands: [assert, verify, find, create, write, undo]
 <!-- Responsibility:   Documents script-tests. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # script-tests
@@ -50,7 +50,7 @@ The assertions are the stages of the language. `assert` states one condition abo
 
 ## Sandbox and undo
 
-Each test has a sandbox. A fresh directory is the call option `base` of the test, so a relative path such as `"out/a.log"` leads into it, and the directory is removed when the test ends, whether it passed or not. The trash session of the test is undone with `undo session: true`, so a change that the test made to an absolute path is undone too, within the limits of the trash; an effect that cannot be undone, such as a request that changes a remote system, is not. A test that writes outside its sandbox should say so in its name.
+Each test has a sandbox. A fresh directory is the call option `base` of the test, so a relative path such as `"out/a.log"` leads into it, and the directory is removed when the test ends, whether it passed or not. The journal session of the test is undone with `undo session: true`, so a change that the test made to an absolute path is undone too, within the limits of the journal; an effect that cannot be undone, such as a request that changes a remote system, is not. A test that writes outside its sandbox should say so in its name.
 
 ## Running
 

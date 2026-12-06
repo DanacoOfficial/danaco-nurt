@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.merge. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.merge
@@ -41,14 +41,6 @@ current commit and the merged commit. Its message is `Merge branch '<name>'`,
 `Merge remote-tracking branch '<name>'`, `Merge tag '<name>'` or
 `Merge commit '<revision>'`, followed by ` into <branch>` unless the current
 branch matches `merge.suppressDest` (by default `main` and `master`).
-
-The merge commit, and the commit of `action: continue`, is signed as
-`git.commit` signs: with `sign: true`, or with `sign: auto` (the default) when
-`commit.gpgSign` is set; `sign: false` leaves it unsigned. A fast-forward
-creates no commit, so nothing is signed. The signature is made while the merge
-is planned, so a missing key or program refuses the merge with `E_GIT_SIGN`
-before anything is written; a preview runs no program and notes that the
-commit would be signed.
 
 When the merge has conflicts, or when `no_commit` is true, the merge stops:
 the working tree holds the merged files with conflict markers, the index
@@ -105,7 +97,6 @@ The `merge.directoryRenames` setting is not read.
 | `fast_forward` | `enum(auto\|only\|never)` | `auto` | Fast-forward when possible, only fast-forward, or always create a merge commit. |
 | `message` | `text` | none | Message of the merge commit. |
 | `no_commit` | `bool` | `false` | Stop before creating the merge commit. |
-| `sign` | `bool \| enum(auto)` | `auto` | Sign the merge commit: auto follows commit.gpgSign, true signs, false does not. A fast-forward creates no commit. |
 
 ## Input and output
 
@@ -121,8 +112,7 @@ The `merge.directoryRenames` setting is not read.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The previous references and the exact previous content of every changed file are kept in the trash. |
-| External use | `user_program`: `gpg`, `gpgsm`, `ssh-keygen`; Runs the program of the signature format when the merge commit is signed, whether sign is given or commit.gpgSign is set: gpg for OpenPGP, gpgsm for X.509, ssh-keygen when gpg.ssh.program or gpg.ssh.defaultKeyCommand is set for SSH. |
+| Reversibility conditions | The previous references and the exact previous content of every changed file are kept in the journal. |
 
 ## Examples
 
@@ -156,7 +146,7 @@ second one, then conclude the merge.
 
 ```nurt example
 git.resolve "/home/user/project" action: list
-git.resolve "/home/user/project" action: resolve path: "/home/user/project/src/main.rs" hunks: {"1": ours, "2": theirs}
+git.resolve "/home/user/project" action: resolve path: "src/main.rs" hunks: {"1": ours, "2": theirs}
 git.merge "/home/user/project" action: continue
 ```
 
@@ -175,7 +165,6 @@ git.merge "/home/user/project" action: abort
 | `E_GIT_IN_PROGRESS` | Another operation is in progress, or no merge is stopped for `continue` and `abort` (`no_merge_in_progress`). | Conclude or abort the operation in progress. |
 | `E_GIT_NON_FAST_FORWARD` | `fast_forward: only` and the histories diverged (`not_possible`), or the histories are unrelated (`unrelated_histories`). | Merge with `fast_forward: auto`, or rebase onto the branch. |
 | `E_GIT_REVISION` | `branch` names no commit. | Give an existing branch, tag or commit. |
-| `E_GIT_SIGN` | The merge commit cannot be signed (`no_key`, `agent_unavailable`, `key_locked`, `program_unavailable`, `program_failed`, `unsupported_format`). | Configure `user.signingKey` or start the key agent, or give `sign: false`. |
 | `E_GIT_LOCKED` | `index.lock` or a reference lock exists. | Wait for the other Git process or remove the lock file. |
 | `E_MISSING_PARAM` | `action: start` without `branch`. | Give `branch: "<name>"`. |
 

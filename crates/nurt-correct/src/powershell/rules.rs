@@ -6,7 +6,7 @@
 // Responsibility:   Translation of PowerShell statements into Nurt statements by the translation table.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of PowerShell statements into Nurt statements by the
@@ -3971,7 +3971,6 @@ fn set_value(value: &SetValue, span: Span) -> Expr {
         SetValue::Call(function) => Expr::Call {
             function: function.clone(),
             args: Vec::new(),
-            names: Vec::new(),
             span: Some(span),
         },
     }

@@ -6,7 +6,7 @@
 // Responsibility:   Declaration and execution of the planned file changes.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Declaration and execution of the planned file changes.
@@ -176,7 +176,7 @@ impl Plan {
         if preserved.len() != specs.len() {
             return Err(Error::new(
                 ErrorCode::Internal,
-                "the trash returned fewer preserved targets than declared",
+                "the journal returned fewer preserved targets than declared",
             ));
         }
         self.declared = Some(preserved.into_iter().map(|item| vec![item.index]).collect());

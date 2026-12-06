@@ -5065,7 +5065,7 @@ id = 'correction/generated/adversarial/first-character/journal-limits'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name qournal.limits differs from trash.limits in the first character, which is never corrected.'
+summary = 'The name qournal.limits differs from journal.limits in the first character, which is never corrected.'
 method = "correct"
 program = 'qournal.limits'
 
@@ -5077,13 +5077,13 @@ id = 'correction/generated/adversarial/changing-distance-two/journal-limits-juon
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name juonral.limits is two edits from the changing command trash.limits; the correction is offered, not applied.'
+summary = 'The name juonral.limits is two edits from the changing command journal.limits; the correction is offered, not applied.'
 method = "correct"
 program = 'juonral.limits'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.limits' }]
+candidates = [{ program = 'journal.limits' }]
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-juornal-limits'
@@ -5126,7 +5126,7 @@ id = 'correction/generated/adversarial/first-character/journal-pin'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name qournal.pin differs from trash.pin in the first character, which is never corrected.'
+summary = 'The name qournal.pin differs from journal.pin in the first character, which is never corrected.'
 method = "correct"
 program = 'qournal.pin 3'
 
@@ -5138,13 +5138,13 @@ id = 'correction/generated/adversarial/changing-distance-two/journal-pin-juonral
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name juonral.pin is two edits from the changing command trash.pin; the correction is offered, not applied.'
+summary = 'The name juonral.pin is two edits from the changing command journal.pin; the correction is offered, not applied.'
 method = "correct"
 program = 'juonral.pin 3'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.pin 3' }]
+candidates = [{ program = 'journal.pin 3' }]
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-juornal-pin'
@@ -5187,7 +5187,7 @@ id = 'correction/generated/adversarial/first-character/journal-purge'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name qournal.purge differs from trash.purge in the first character, which is never corrected.'
+summary = 'The name qournal.purge differs from journal.purge in the first character, which is never corrected.'
 method = "correct"
 program = 'qournal.purge up_to: 3'
 
@@ -5199,13 +5199,13 @@ id = 'correction/generated/adversarial/changing-distance-two/journal-purge-juonr
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name juonral.purge is two edits from the changing command trash.purge; the correction is offered, not applied.'
+summary = 'The name juonral.purge is two edits from the changing command journal.purge; the correction is offered, not applied.'
 method = "correct"
 program = 'juonral.purge up_to: 3'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.purge up_to: 3' }]
+candidates = [{ program = 'journal.purge up_to: 3' }]
 
 [[case]]
 id = 'correction/generated/adversarial/literal/path-juornal-purge'
@@ -5248,7 +5248,7 @@ id = 'correction/generated/adversarial/first-character/journal-space'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name qournal.space differs from trash.space in the first character, which is never corrected.'
+summary = 'The name qournal.space differs from journal.space in the first character, which is never corrected.'
 method = "correct"
 program = 'qournal.space'
 
@@ -5296,7 +5296,7 @@ id = 'correction/generated/adversarial/first-character/journal-status'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The name qournal.status differs from log.status in the first character, which is never corrected.'
+summary = 'The name qournal.status differs from journal.status in the first character, which is never corrected.'
 method = "correct"
 program = 'qournal.status'
 

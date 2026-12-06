@@ -6,7 +6,7 @@
 // Responsibility:   The stages `assert` and `verify`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages `assert` and `verify`.
@@ -543,83 +543,13 @@ fn check_pipeline(args: &BoundArgs) -> Result<&BoundPipeline> {
     }
 }
 
-/// Reads the whole output of a check so that every error surfaces, and returns
-/// the records of the programs that ran in it: the result of a run (`exec`) or
-/// a job.
-fn drain(output: StageOutput<'_>) -> Result<Vec<Record>> {
-    let mut ran = Vec::new();
+fn drain(output: StageOutput<'_>) -> Result<()> {
     if let StageData::Records(records) = output.data {
         for item in records {
-            let record = item?;
-            if matches!(record.kind, RecordKind::Exec | RecordKind::Job) {
-                ran.push(record);
-            }
+            item?;
         }
     }
-    Ok(ran)
-}
-
-/// Whether a check pipeline judges its own result: it has an `assert` stage,
-/// as in `run [...] |> assert exit_code: 1`. A check without one passes only
-/// when every program that it ran succeeded.
-pub(crate) fn judges_itself(pipeline: &BoundPipeline) -> bool {
-    pipeline.stages.iter().any(|stage| stage.name == ASSERT)
-}
-
-/// Whether the record of a run says that the program did not succeed: an exit
-/// code other than 0, an end by a signal, a time limit, a stall, or a job that
-/// failed, was stopped, lost its output or still runs.
-fn run_failed(record: &Record) -> bool {
-    let flag = |name: &str| record.get(name).and_then(Value::as_bool) == Some(true);
-    match record.kind {
-        RecordKind::Exec => {
-            exit_code_of(record) != Some(0)
-                || flag("timed_out")
-                || flag("stalled")
-                || record
-                    .get("signal")
-                    .is_some_and(|signal| !matches!(signal, Value::Null))
-        }
-        RecordKind::Job => {
-            !matches!(
-                record.get("state").and_then(Value::as_str),
-                Some("finished" | "exited")
-            ) || exit_code_of(record).is_some_and(|code| code != 0)
-        }
-        _ => false,
-    }
-}
-
-/// The error of the first program of a check that did not succeed, with the
-/// command, the exit code and the end of the output; `None` when every program
-/// that ran succeeded. The error is `E_ASSERT`: the check failed, and the
-/// executor rolls the effect back.
-pub(crate) fn failed_run(ran: &[Record]) -> Option<Error> {
-    let record = ran.iter().find(|record| run_failed(record))?;
-    let command = command_text(record);
-    let flag = |name: &str| record.get(name).and_then(Value::as_bool) == Some(true);
-    let how = if flag("timed_out") {
-        "timed out".to_owned()
-    } else if flag("stalled") {
-        "stalled".to_owned()
-    } else if let Some(code) = exit_code_of(record) {
-        format!("ended with exit code {code}")
-    } else if record.kind == RecordKind::Job {
-        "did not finish".to_owned()
-    } else {
-        "was ended by a signal".to_owned()
-    };
-    let mut error = Error::new(
-        ErrorCode::Assert,
-        format!("verify check: `{command}` {how}; the effect is rolled back"),
-    )
-    .with_help(VERIFY);
-    if let Ok(zero) = Range::new(Some(0), Some(0))
-        && let Some(evidence) = exec_evidence(zero, std::slice::from_ref(record))
-    {
-        error = error.with_detail(EXEC_DETAIL, evidence);
-    }
-    Some(error)
+    Ok(())
 }
 
 /// `verify check`: checks the result of an effect with a pipeline.
@@ -680,12 +610,7 @@ impl ReadStage for Verify {
             order: description.order.clone(),
             render: None,
         };
-        let ran = drain(runner.run(pipeline, check_input, ctx)?)?;
-        if !judges_itself(pipeline)
-            && let Some(error) = failed_run(&ran)
-        {
-            return Err(error);
-        }
+        drain(runner.run(pipeline, check_input, ctx)?)?;
         Ok(description.output(records))
     }
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Output of `pytest`: the failure lines of the short summary, the traceback lines, the detail lines and the closing line.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Output of `pytest`: the lines `FAILED file::test - message` and
@@ -51,7 +51,6 @@ fn patterns() -> Option<&'static Patterns> {
 /// Where and why a test failed, from its traceback.
 #[derive(Debug, Default, Clone)]
 struct Failure {
-    file: Option<String>,
     line: Option<u64>,
     code: Option<String>,
     detail: Option<String>,
@@ -62,7 +61,6 @@ struct Failure {
 pub(super) struct State {
     name: Option<String>,
     failures: HashMap<String, Failure>,
-    summary_failed: u64,
     summary_errors: u64,
     summary_warnings: Option<u64>,
 }
@@ -84,20 +82,15 @@ pub(super) fn observe(state: &mut State, tally: &mut Tally, line: &str) -> bool 
             .map(|text| text.as_str().to_owned())
             .or(failure.detail)
             .unwrap_or_else(|| format!("{} failed", found[1].to_lowercase()));
-        let diagnostic = ExecDiagnostic {
-            file: failure.file.or(Some(path)),
+        tally.error(ExecDiagnostic {
+            file: Some(path),
             line: failure.line,
             col: None,
             code: failure.code,
             message,
             severity: DiagnosticSeverity::Error,
             count: None,
-        };
-        if &found[1] == "FAILED" {
-            tally.failure(diagnostic);
-        } else {
-            tally.error(diagnostic);
-        }
+        });
         return true;
     }
     if let Some(found) = patterns.header.captures(line) {
@@ -109,17 +102,11 @@ pub(super) fn observe(state: &mut State, tally: &mut Tally, line: &str) -> bool 
             && !found[1].contains("site-packages")
         {
             let entry = state.failures.entry(name).or_default();
+            entry.line = found[2].parse().ok();
             let word = &found[3];
-            let exception = word.chars().all(|c| c.is_alphanumeric() || c == '_')
-                && word.starts_with(char::is_uppercase);
-            // The frame that raised the exception, the line that ends with its
-            // name, is where the test failed; the frames of the calls that led
-            // to it, in the test and elsewhere, do not replace it.
-            if exception || entry.code.is_none() {
-                entry.file = Some(found[1].to_owned());
-                entry.line = found[2].parse().ok();
-                entry.code = exception.then(|| word.to_owned());
-            }
+            entry.code = (word.chars().all(|c| c.is_alphanumeric() || c == '_')
+                && word.starts_with(char::is_uppercase))
+            .then(|| word.to_owned());
         }
         return true;
     }
@@ -136,8 +123,6 @@ pub(super) fn observe(state: &mut State, tally: &mut Tally, line: &str) -> bool 
             let number: u64 = count[1].parse().unwrap_or(0);
             if count[2].starts_with("warning") {
                 state.summary_warnings = Some(number);
-            } else if &count[2] == "failed" {
-                state.summary_failed += number;
             } else {
                 state.summary_errors += number;
             }
@@ -150,11 +135,7 @@ pub(super) fn observe(state: &mut State, tally: &mut Tally, line: &str) -> bool 
 /// Applies the counts of the closing line, which also cover the failures
 /// the short summary did not list.
 pub(super) fn finish(state: &mut State, tally: &mut Tally) {
-    tally.totals(
-        state.summary_failed + state.summary_errors,
-        state.summary_failed,
-        state.summary_warnings,
-    );
+    tally.totals(state.summary_errors, state.summary_warnings);
 }
 
 #[cfg(test)]
@@ -175,53 +156,6 @@ mod tests {
         assert_eq!(first.line, Some(64));
         assert_eq!(first.code.as_deref(), Some("AssertionError"));
         assert_eq!(first.message, "assert 1 == 2");
-        assert_eq!(found.failed, Some(1));
-    }
-
-    #[test]
-    fn the_place_of_a_failure_is_the_frame_that_raised_the_exception() {
-        let found = collect(concat!(
-            "___ test_zero ___\n\n    def test_zero():\n>       assert div(1, 0) == 0\n\n",
-            "test_calc.py:4: in test_zero\n_ _ _ _ _\n\n    def div(a, b):\n>       return a / b\n",
-            "E       ZeroDivisionError: division by zero\n\nsrc/calc.py:2: ZeroDivisionError\n",
-            "=== short test summary info ===\n",
-            "FAILED test_calc.py::test_zero - ZeroDivisionError: division by zero\n",
-            "=== 1 failed in 0.1s ===\n",
-        ));
-        let first = &found.first[0];
-        assert_eq!(first.file.as_deref(), Some("src/calc.py"));
-        assert_eq!(first.line, Some(2));
-        assert_eq!(first.code.as_deref(), Some("ZeroDivisionError"));
-    }
-
-    #[test]
-    fn a_call_frame_without_an_exception_is_the_place_when_there_is_no_other() {
-        let found = collect(
-            "___ test_a ___\ntest_a.py:7: in test_a\nFAILED test_a.py::test_a - boom\n1 failed in 0.1s\n",
-        );
-        let first = &found.first[0];
-        assert_eq!(first.file.as_deref(), Some("test_a.py"));
-        assert_eq!(first.line, Some(7));
-    }
-
-    #[test]
-    fn failed_tests_and_errors_outside_a_test_are_counted_apart() {
-        let found = collect(
-            "ERROR t.py - ImportError: no module\nFAILED t.py::a - x\n1 failed, 1 error in 0.2s\n",
-        );
-        assert_eq!((found.errors, found.failed), (2, Some(1)));
-    }
-
-    #[test]
-    fn an_error_of_collection_alone_is_not_a_failed_test() {
-        let found = collect("ERROR t.py - ImportError: no module\n1 error in 0.1s\n");
-        assert_eq!((found.errors, found.failed), (1, None));
-    }
-
-    #[test]
-    fn the_closing_line_alone_gives_the_failed_tests() {
-        let found = collect("2 failed, 1 passed in 0.2s\n");
-        assert_eq!((found.errors, found.failed), (2, Some(2)));
     }
 
     #[test]

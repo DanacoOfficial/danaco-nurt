@@ -61,7 +61,7 @@ Zachowanie największego pliku:
 find "/home/user/project" |> sort size order: desc |> first 1
 ```
 
-Wyświetlenie dwóch pierwszych wierszy kosza:
+Wyświetlenie dwóch pierwszych wierszy dziennika:
 
 ```nurt example
 lines "/home/user/app.log" |> first 2

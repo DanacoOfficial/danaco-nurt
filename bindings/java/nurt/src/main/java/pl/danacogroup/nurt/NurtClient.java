@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/java/nurt/src/main/java/pl/danacogroup/nurt/NurtClient.java.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package pl.danacogroup.nurt;
@@ -331,7 +331,7 @@ public final class NurtClient implements AutoCloseable {
     }
 
     /**
-     * History of the operation log.
+     * Journal history.
      *
      * @return the history
      * @throws NurtCallException when the call fails
@@ -341,7 +341,7 @@ public final class NurtClient implements AutoCloseable {
     }
 
     /**
-     * History of the operation log selected by the parameters of the command {@code history}.
+     * Journal history selected by the parameters of the command {@code history}.
      *
      * @param query the parameters
      * @return the history
@@ -352,7 +352,7 @@ public final class NurtClient implements AutoCloseable {
     }
 
     /**
-     * Free space and trash usage of every volume.
+     * Free space and journal usage of every volume.
      *
      * @return the state of the volumes
      * @throws NurtCallException when the call fails
@@ -362,7 +362,7 @@ public final class NurtClient implements AutoCloseable {
     }
 
     /**
-     * Free space and trash usage of the volume holding a path.
+     * Free space and journal usage of the volume holding a path.
      *
      * @param volume a path on the volume
      * @return the state of the volume
@@ -394,7 +394,7 @@ public final class NurtClient implements AutoCloseable {
 
     /**
      * Events that belong to no execution started with {@link #start(Request)}:
-     * background jobs, trash changes, free space, schedules and log
+     * background jobs, journal changes, free space, schedules and log
      * messages. A subscriber receives the events published after it
      * subscribes; events beyond the buffer of a slow subscriber are dropped.
      *

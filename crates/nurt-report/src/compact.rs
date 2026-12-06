@@ -6,7 +6,7 @@
 // Responsibility:   Renderer of the compact format: one record per line, no headings.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Renderer of the compact format: one record per line, no headings.
@@ -20,7 +20,7 @@ use crate::facts::{error_facts, json_text, short_hash, value_text};
 use crate::lines::{single_line, visible_controls};
 use crate::options::RenderOptions;
 use crate::shape::Shaped;
-use crate::verdict::{self, DIAGNOSTICS_FIELD, Diagnostics, MAX_ENTRIES};
+use crate::verdict::{self, DIAGNOSTICS_FIELD, Diagnostics, MAX_ENTRIES, TAIL_LINES};
 
 /// Renders a shaped report as one line per record.
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
@@ -54,14 +54,8 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     for entry in &report.notable {
         lines.push(object_line("notable", entry));
     }
-    if options.verbosity == Verbosity::Detailed {
-        for entry in &report.irreversible {
-            lines.push(object_line("irreversible", entry));
-        }
-    } else {
-        for line in crate::facts::irreversible_lines(&report.irreversible) {
-            lines.push(object_line("irreversible", &line.entry()));
-        }
+    for entry in &report.irreversible {
+        lines.push(object_line("irreversible", entry));
     }
     if let Some(error) = &report.error {
         error_block(&mut lines, error, "error");
@@ -147,8 +141,8 @@ fn succeeded(record: &Record) -> bool {
 /// `diagnostics` or a `digest` is the line of the record without
 /// `diagnostics`, then the line `diagnostics` with the counters of the tool
 /// and one line `diagnostic` for each of the first errors. The output of the
-/// record stays whole (the budget of the response cuts the text), and is left
-/// out when a run that succeeded has a `digest`; `trim` is false at the verbosity
+/// record is cut to its last 5 lines when it has `diagnostics`, and left out
+/// when a run that succeeded has a `digest`; `trim` is false at the verbosity
 /// `detailed`, which cuts nothing. Every other record is one line.
 fn result_lines(record: &Record, trim: bool) -> Vec<String> {
     let diagnostics = Diagnostics::of(record);
@@ -163,6 +157,13 @@ fn result_lines(record: &Record, trim: bool) -> Vec<String> {
     if trim && digest.is_some() && succeeded(record) {
         shown.remove("stdout");
         shown.remove("stderr");
+    } else if trim && diagnostics.is_some() {
+        for stream in ["stdout", "stderr"] {
+            if let Some(Value::Text(text)) = record.get(stream) {
+                let tail = verdict::last_lines(text, TAIL_LINES).join("\n");
+                shown.set(stream, Value::Text(tail));
+            }
+        }
     }
     let mut lines = vec![record_line(&shown)];
     if let Some(found) = diagnostics {

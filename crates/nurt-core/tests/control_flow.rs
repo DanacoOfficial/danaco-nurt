@@ -6,7 +6,7 @@
 // Responsibility:   Chains, `try`, cleanups, `return`, `exit`, `import`, `with` and numeric loops run end to end over a real directory.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Chains, `try`, cleanups, `return`, `exit`, `import`, `with` and numeric
@@ -242,56 +242,6 @@ fn a_function_gives_the_value_of_return_in_a_condition() {
     ));
     assert_ok(&response);
     assert_eq!(world.read("out").as_deref(), Some("yes"));
-}
-
-#[test]
-fn a_call_in_a_condition_takes_named_arguments() {
-    let world = world();
-    let response = world.run(&format!(
-        "define scale(x: int, n: int = 1, m: int = 10): int {{\n    return @x * @n + @m\n}}\nwhen scale(3, n: 2) == 16 and scale(3, m: 5) == 8 and scale(m: 0, x: 4) == 4 {{\n    write \"{out}\" \"named\" mode: overwrite\n}}\n",
-        out = world.at("out"),
-    ));
-    assert_ok(&response);
-    assert_eq!(world.read("out").as_deref(), Some("named"));
-}
-
-#[test]
-fn a_call_in_the_argument_of_a_stage_takes_named_arguments() {
-    let world = world();
-    let response = world.run(&format!(
-        "define label(n: int, prefix: text = \"id\"): text {{\n    return format(\"{{}}-{{}}\", @prefix, @n)\n}}\nwrite \"{out}\" label(7, prefix: \"x\") mode: overwrite\n",
-        out = world.at("out"),
-    ));
-    assert_ok(&response);
-    assert_eq!(world.read("out").as_deref(), Some("x-7"));
-}
-
-#[test]
-fn a_call_with_an_unknown_or_repeated_name_fails_before_any_effect() {
-    let world = world();
-    let define = "define scale(x: int, n: int = 1): int {\n    return @x * @n\n}\n";
-    let unknown = world.run(&format!(
-        "{define}write \"{out}\" \"a\" mode: overwrite\nwhen scale(3, k: 2) == 6 {{\n    write \"{out}\" \"b\" mode: overwrite\n}}\n",
-        out = world.at("out"),
-    ));
-    assert_eq!(code(&unknown), Some(ErrorCode::UnknownParam));
-    let repeated = world.run(&format!(
-        "{define}when scale(3, 2, n: 2) == 6 {{\n    write \"{out}\" \"b\" mode: overwrite\n}}\n",
-        out = world.at("out"),
-    ));
-    assert_eq!(code(&repeated), Some(ErrorCode::ParamConflict));
-    assert_eq!(world.read("out"), None);
-}
-
-#[test]
-fn a_built_in_function_refuses_a_named_argument() {
-    let world = world();
-    let response = world.run(&format!(
-        "when lower(\"A\", n: 2) == \"a\" {{\n    write \"{out}\" \"b\" mode: overwrite\n}}\n",
-        out = world.at("out"),
-    ));
-    assert_eq!(code(&response), Some(ErrorCode::UnknownParam));
-    assert_eq!(world.read("out"), None);
 }
 
 #[test]

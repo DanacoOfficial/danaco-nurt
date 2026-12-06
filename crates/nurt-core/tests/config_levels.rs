@@ -6,7 +6,7 @@
 // Responsibility:   Precedence of the seven configuration levels, trust of project files, protection floors and validation, through the configuration loader of the engine.
 // Dependencies:     nurt_contracts, nurt_testkit, tempfile
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Precedence of the seven configuration levels, trust of project files,
@@ -211,7 +211,7 @@ fn journal_keys_of_an_untrusted_project_are_ignored() {
     setup.project_file("[journal]\nmax_ops = 3\n");
     let loaded = setup.load(ConfigSources::isolated(), &TestHost::linux());
     assert_eq!(loaded.config().journal.max_ops, StepLimit::Limited(30));
-    assert_eq!(loaded.notes()[0].kind, ConfigNoteKind::TrashConfigIgnored);
+    assert_eq!(loaded.notes()[0].kind, ConfigNoteKind::JournalConfigIgnored);
 }
 
 #[test]

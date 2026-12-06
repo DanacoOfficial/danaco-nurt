@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents analyze.format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # analyze.format
@@ -38,9 +38,9 @@ formatters ran and no file needs formatting.
 The result lists the files, each with its absolute path as the other commands
 that change files do, and shows up to `sample_lines` changed lines per file as
 `-old` and `+new` lines. The previous content of each file is kept in the
-trash, so `undo` brings the files back as they were before the formatting.
+journal, so `undo` brings the files back as they were before the formatting.
 The samples are made by formatting a copy of the file in a scratch directory;
-the copy is not watched and the trash has no operation for it.
+the copy is not watched and the journal has no operation for it.
 
 Files changed outside the determined set are detected as for `run`.
 
@@ -74,7 +74,7 @@ No input. Output: an effect report with one change per formatted file.
 | Effect | `process` |
 | Reversibility | `reversible` |
 | Implementation | `user_program` |
-| Reversibility conditions | The previous content of every file passed to the formatter is kept in the trash. |
+| Reversibility conditions | The previous content of every file passed to the formatter is kept in the journal. |
 
 ## Examples
 

@@ -6,7 +6,7 @@
 // Responsibility:   A `verify` that ends a `steps` block or a script, end to end: one transaction, one check, one undo.
 // Dependencies:     nurt_contracts, tempfile
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A `verify` that ends a `steps` block or a script, end to end over a real

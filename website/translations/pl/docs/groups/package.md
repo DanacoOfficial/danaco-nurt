@@ -13,7 +13,7 @@ summary: Systemowe menedżery pakietów.
 Grupa wylistowuje, wyszukuje, instaluje, usuwa i aktualizuje pakiety za
 pomocą menedżera pakietów systemu i zwraca wynik jako rekordy `package`.
 Polecenia nie zastępują menedżera pakietów: to on wykonuje każdą operację, a
-grupa nadaje jego wyjściu postać typowaną i zapisuje zmianę w logu
+grupa nadaje jego wyjściu postać typowaną i zapisuje zmianę w dzienniku
 operacji.
 
 | Zadanie | Polecenie | Grupa |
@@ -70,7 +70,7 @@ które menedżer zgłasza z innym pochodzeniem. Wartość `manager`, której hos
 nie ma, kończy się błędem `E_EXTERNAL_MISSING`.
 
 Instalacja, usunięcie i aktualizacja zmieniają system poza systemem plików.
-Log operacji zapisuje stan przed i po dla każdego pakietu, a `undo`
+Dziennik operacji zapisuje stan przed i po dla każdego pakietu, a `undo`
 uruchamia operację odwrotną: `package.remove` dla pakietu zainstalowanego
 przez polecenie, `package.install` zapisanej wersji dla pakietu usuniętego
 lub zaktualizowanego. Wersja, której repozytorium już nie oferuje, pozostaje

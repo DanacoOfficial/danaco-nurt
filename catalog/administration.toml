@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/administration.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -441,7 +441,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect"]
 summary = "Set the DNS servers and search domains of an interface; an empty list of servers returns to automatic servers."
-reversibility_note = "`undo` sets the previous servers and domains; changes of /etc/resolv.conf are restored from the trash."
+reversibility_note = "`undo` sets the previous servers and domains; changes of /etc/resolv.conf are restored by the journal."
 external = { kind = "system_program", programs = ["ip", "route", "netstat", "resolvectl", "networksetup", "netsh", "reg", "ipconfig"], note = "On Linux routes go through rtnetlink and DNS through systemd-resolved on the system bus, with ip and resolvectl as the fallback; elsewhere routes and DNS are read and changed through route, netstat and networksetup, and on Windows through netsh, with the search list of DNS in the registry (reg) and the resolver cache flushed by ipconfig." }
 
 [[command.param]]
@@ -627,7 +627,7 @@ implementation = "system_program"
 input = ["none"]
 output = ["effect"]
 summary = "Remove a user account."
-reversibility_note = "Undo creates the account again with its identifier, shell, groups and comment; the home directory comes back from the trash."
+reversibility_note = "Undo creates the account again with its identifier, shell, groups and comment; the home directory returns with the journal."
 external = { kind = "system_program", programs = ["userdel", "sysadminctl", "net"], note = "Accounts are removed with userdel on Linux, sysadminctl on macOS and net user on Windows." }
 
 [[command.param]]
@@ -641,7 +641,7 @@ summary = "Account name."
 name = "keep_home"
 type = "bool"
 default = "false"
-summary = "Keep the home directory; otherwise it is removed through the trash."
+summary = "Keep the home directory; otherwise it is removed through the journal."
 
 [[command]]
 name = "accounts.password"
@@ -668,7 +668,7 @@ type = "text"
 position = 2
 required = true
 secret = true
-summary = "New password; masked in the log and the report."
+summary = "New password; masked in the journal and the report."
 
 [[command]]
 name = "groups.create"
@@ -777,7 +777,7 @@ implementation = "system_program"
 input = ["none"]
 output = ["effect"]
 summary = "Mount a device or volume."
-reversibility_note = "Undo unmounts the target; the edit of /etc/fstab is restored from the trash."
+reversibility_note = "Undo unmounts the target; the edit of /etc/fstab is restored by the journal."
 external = { kind = "system_program", programs = ["mount", "mountvol"], note = "On Linux mounts go through fsopen(2) and mount(2), with mount as the fallback for mount helpers, loop devices and file system types that the system detects; macOS uses mount and Windows mountvol." }
 
 [[command.param]]
@@ -808,7 +808,7 @@ summary = "Mount options."
 name = "persistent"
 type = "bool"
 default = "false"
-summary = "Also write the mount to /etc/fstab (Linux); the file is kept in the trash."
+summary = "Also write the mount to /etc/fstab (Linux); the file is journaled."
 
 [[command]]
 name = "unmount"
@@ -833,7 +833,7 @@ summary = "Mount point."
 name = "persistent"
 type = "bool"
 default = "false"
-summary = "Also remove the mount from /etc/fstab (Linux); the file is kept in the trash."
+summary = "Also remove the mount from /etc/fstab (Linux); the file is journaled."
 
 [[command]]
 name = "sysctl.set"
@@ -844,7 +844,7 @@ implementation = "system_program"
 input = ["none"]
 output = ["effect"]
 summary = "Set a kernel parameter."
-reversibility_note = "Undo sets the recorded value; the file is restored from the trash."
+reversibility_note = "Undo sets the recorded value; the file is restored by the journal."
 os = ["linux", "macos"]
 external = { kind = "system_program", programs = ["sysctl"], note = "On Linux parameters are read and set through the files below /proc/sys, with sysctl as the fallback; macOS uses sysctl." }
 
@@ -866,7 +866,7 @@ summary = "New value."
 name = "persistent"
 type = "bool"
 default = "false"
-summary = "Also write the value to /etc/sysctl.d/90-nurt.conf (Linux); the file is kept in the trash."
+summary = "Also write the value to /etc/sysctl.d/90-nurt.conf (Linux); the file is journaled."
 
 [[command]]
 name = "modules.load"

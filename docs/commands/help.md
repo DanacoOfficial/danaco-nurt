@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents help. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # help
@@ -27,7 +27,7 @@ help [<topic>] [name: value]...
 
 `help` returns documentation as text. Without arguments it prints the
 introduction: the product line, a short description of programs and the
-trash, and the lists of core commands, groups, guides and topics. The first
+journal, and the lists of core commands, groups, guides and topics. The first
 line is `Danaco Nurt <version> - command shell and language where every change
 can be undone`.
 
@@ -58,15 +58,6 @@ With `kind: syntax` the topic is empty, `syntax` or one of the topics
 `pipelines`, `let`, `paths`, `records`, `lists`; with `kind: corrections` it is
 empty or `corrections`. Any other name fails with `E_UNKNOWN_NAME` and is not
 ignored.
-
-The short signatures in the core description and in the description of a
-group show as many named parameters as the length allows, in this order: the
-key parameters of the command (for `run`: `background`, `show`, `tail` and
-`watch`, always), the required parameters, the members of each group of
-mutually exclusive parameters (`exclusive_group` of the catalog, for example
-`paths`, `all` and `staged` of `git.commit`), which are shown together or not
-at all, and the others in catalog order. A signature that leaves parameters
-out ends with `…`; `help "command"` gives all of them.
 
 The topics `group`, `skill` and `search` exclude each other and the positional
 topic. An unknown topic fails with `E_UNKNOWN_NAME`; the error lists up to

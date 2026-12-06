@@ -3,15 +3,15 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           spec/journal.md -->
-<!-- Responsibility:   Documents Trash and file system contract. -->
+<!-- Responsibility:   Documents Journal and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# Trash and file system contract
+# Journal and file system contract
 
-This document specifies the contract of the operation log (module
+This document specifies the contract of the operation journal (module
 `nurt_contracts::journal`) and of the file system interface (module
 `nurt_contracts::fs`). The Rust documentation of both modules is normative for
 signatures; this document is normative for the protocol, the guarantees and the
@@ -21,21 +21,21 @@ reference semantics of test implementations.
 
 1. Coverage. Every change of files, provider values or repository state
    made by a command goes through a mutation transaction and is recorded in
-   the trash. The only exceptions are listed in the coverage table
+   the journal. The only exceptions are listed in the coverage table
    (`tables/journal-coverage.toml`, section 13) and are always reported with an
    explicit irreversible marker.
 2. Order. The previous content of every target is preserved before
    anything is changed. At every instant of a crash the previous content exists
    in at least one place.
-3. Space priority. Free space for the user has priority over the trash.
-   The trash never causes a user operation to fail for lack of space,
+3. Space priority. Free space for the user has priority over the journal.
+   The journal never causes a user operation to fail for lack of space,
    eligibility or limits: when admission declines to keep the previous
    content, the operation proceeds unpreserved and the target is marked
-   irreversible. A failure of the trash itself while it moves a removed
-   target into the trash (any error other than a cross-device rename, which
+   irreversible. A failure of the journal itself while it moves a removed
+   target into the journal (any error other than a cross-device rename, which
    falls back to a copy, and a lack of space for that copy) fails the
    operation with the target still in place; a removal never deletes data
-   after the trash failed to keep it.
+   after the journal failed to keep it.
 4. Explicitness. Missing coverage is always visible in the result. Results
    never state until when an operation can be undone.
 
@@ -56,10 +56,10 @@ previews do not consume numbers. Numbers are unique but not necessarily dense.
 
 ### 2.1 Command log and trash
 
-The trash has two parts. The command log (`nurt.log`) holds the sequence of
+The journal has two parts. The command log (`nurt.log`) holds the sequence of
 operation numbers (`seq`), the index of the operations of the account
 (`ops.jsonl`, one line per command) and the lock of the account
-(`account.lock`). The trash (`nurt.trash`) is the trash directory of one
+(`account.lock`). The trash (`nurt.trash`) is the journal directory of one
 volume: it holds the entries with the previous content of every changed,
 moved or removed target. Content enters the trash by renaming, which works
 only within one file system, so every volume has a trash of its own; the
@@ -73,25 +73,27 @@ command log is one directory per account.
 
 `nurt setup`, run once by the administrator, creates the roots with the user
 and group `0` and mode `0711` and the directory of the calling account
-(`SUDO_UID`) with mode `0700`. The trash prefers a system directory as soon
+(`SUDO_UID`) with mode `0700`. The journal prefers a system directory as soon
 as it exists and moves the entries of the directory used before into it, one
 rename per entry and only while no transaction of that directory is open. The
 registry of the account (`volumes.json`) records the earlier directory, so
 that the directory a manifest or an index row names is translated to the
-current one. The files `seq` and `ops.jsonl` move into the command log directory the
-same way. The key `journal.dir_name` (default `.nurt`) names the directory that
+current one. Journal directories of earlier releases (`.nurt-journal`,
+`.nurt-journal.noindex` on macOS) are emptied into the trash the same way, and
+the files `seq` and `ops.jsonl` move from the state directory into the command
+log. The key `journal.dir_name` (default `.nurt`) names the directory that
 holds `nurt.log` and `nurt.trash` without the system directories; Windows
 always uses it.
 
-The trash writes only directories of the user it writes as: the effective
-user of the process, or the account whose trash a process of the
-administrator keeps (`privilege: elevated`). A state directory or a trash
+The journal writes only directories of the user it writes as: the effective
+user of the process, or the account whose journal a process of the
+administrator keeps (`privilege: elevated`). A state directory or a journal
 directory of another user is refused, so a process of the administrator
 started with the state directory of an account never writes files of its own
-into that trash. A file of an entry that the process may not read is a
-damaged entry (`E_TRASH_CORRUPT`): the other entries stay usable.
+into that journal. A file of an entry that the process may not read is a
+damaged entry (`E_JOURNAL_CORRUPT`): the other entries stay usable.
 
-The trash directory of a volume is shared by every account that works on the
+The journal directory of a volume is shared by every account that works on the
 volume. An entry and its tombstone record the account that made it (the state
 directory of the account). `history`, `undo` and `redo` see only the entries of
 the calling account; entries written before the account was recorded have no
@@ -102,12 +104,12 @@ Accounts with separate state directories number their operations locally. The
 exclusive creation of the marker `pending/<N>` decides who owns a number. A
 transaction that loses that claim (the marker or an entry of the number
 already exists) takes a new number and tries again, at most eight times, while
-it has no part open yet; only then is the trash given up for the operation.
+it has no part open yet; only then is the journal given up for the operation.
 The previous content is then kept by the cascade of preservation paths
 (another place on the volume, the state directory, another volume, the result,
 a file next to the result, memory) and, when a file holds it, named by the
 entry. Only when no path accepts it is the target marked irreversible with
-`trash_error` or `no_space_for_copy`, and the `detail` of the marker carries
+`journal_error` or `no_space_for_copy`, and the `detail` of the marker carries
 the complete alert: that the operation cannot be undone, why, and every path
 that was tried.
 
@@ -119,7 +121,7 @@ stage returns. The stage never commits.
 
 1. Declare and preserve. The stage declares every target with
    `MutationTx::preserve`, in one call or in batches. For each target the
-   trash chooses a preserve mode, consulting `Admission`; it assigns the
+   journal chooses a preserve mode, consulting `Admission`; it assigns the
    operation number at the first call, writes the entry in the `prepared`
    state and preserves the previous state of all declared targets before
    returning. `preserve` is not allowed after the first change. In a call that
@@ -129,10 +131,10 @@ stage returns. The stage never commits.
    5); the manifest is written again, durably, before `preserve` returns.
 2. Apply. The stage changes targets with `MutationTx::apply`. New content
    is written to a staged file in the directory of the target, either filled
-   by the trash (`Mutation::WriteBytes`) or by the stage through the handle
+   by the journal (`Mutation::WriteBytes`) or by the stage through the handle
    returned by `MutationTx::stage` (`Mutation::CommitStaged`), and switched in
-   atomically. The metadata of the previous file is transferred by the trash.
-   In a transaction with at least 64 targets the trash does not flush each
+   atomically. The metadata of the previous file is transferred by the journal.
+   In a transaction with at least 64 targets the journal does not flush each
    new file and directory right after the change; it flushes all of them with
    one `FsWrite::sync_paths` call before any other kind of change and before
    the commit. This is safe because the previous state of every target is
@@ -145,13 +147,13 @@ stage returns. The stage never commits.
    while the staged file is created or filled) and the new content does not
    make the file larger (`WriteBytes` and `CopyFrom` of at most the size of the
    file, `WriteAt` that ends inside the file, `SetLength` not above the size),
-   the trash writes the content into the file itself, after the previous
+   the journal writes the content into the file itself, after the previous
    content was kept: by the copy in the entry, or, when that copy fails for lack
    of room, by the cascade of preservation paths. The entry records the target
    as written in place, so that a rollback and `undo` restore the content by
    writing it back. A change that makes the file larger, a `CommitStaged` and a
    change of a file that does not exist are not written in place: they fail with
-   `E_NO_SPACE` and nothing is changed. The lack of room for the trash itself
+   `E_NO_SPACE` and nothing is changed. The lack of room for the journal itself
    never fails an operation: not the copy of the previous content, not the move
    of the previous file or of a replaced destination into the entry, not the
    commit.
@@ -176,7 +178,7 @@ stage returns. The stage never commits.
    that differs from the local clock by more than 3 s are not covered.
 4. External writers. Targets written by a library (embedded database
    engine, repository index writer) or by a launched program are declared with
-   the action `external_write`; the trash preserves their full previous
+   the action `external_write`; the journal preserves their full previous
    content by clone or copy. After the writer finishes, the stage reports the
    changes with `MutationTx::observe_external`. Declared external targets not
    reported are dropped from the entry at commit and their copies released.
@@ -185,7 +187,7 @@ stage returns. The stage never commits.
 5. Effects outside the file system. Network requests, stopped processes,
    changed services and installed packages are recorded with
    `MutationTx::mark_irreversible`. A transaction may consist of markers only.
-6. Exempt writes. Writes that are outside the trash by design and never
+6. Exempt writes. Writes that are outside the journal by design and never
    undone (content-addressed objects added to a repository object store) are
    recorded with `MutationTx::record_exempt`.
 7. Commit or roll back. `MutationTx::commit` makes the changes durable
@@ -239,14 +241,14 @@ above (`write`, `create`, `append`, `write_at`, `set_length`, `remove`,
 settings. `apply_ops(tx, ops)` performs one protocol pass: it declares and
 preserves every target with a single `preserve` call and then applies the
 mutations in order. A command therefore never chooses a preserve mode, the
-order of the protocol or the strategy across volumes; the trash does.
+order of the protocol or the strategy across volumes; the journal does.
 
 Streamed content and library writes keep the explicit form: declare all
 targets with `preserve`, then `stage` and `commit_staged` per file, or
 `observe_external` after the library wrote the file. Applying a mutation to
 an undeclared target is a protocol violation (section 3).
 
-`AfterState.meta`, when present, holds the metadata the trash read after
+`AfterState.meta`, when present, holds the metadata the journal read after
 the change, so that callers recording file status (a repository index) do
 not repeat the `stat`.
 
@@ -267,25 +269,25 @@ the target records are packed (`targets_z`: the JSON array compressed with
 Zstandard, Base64), and the digest covers the unpacked manifest. The items of
 an undo or redo entry are packed in the same way (`items_z`), so that the entry
 of an undo of many files stays proportional to their number with a small
-constant. A trash written before this format is read unchanged (version 1); a reader of version 1
+constant. A journal written before this format is read unchanged (version 1); a reader of version 1
 rejects version 2 and changes nothing.
 
 `JournalStore::recover` runs before the first transaction of a process and
 before the first operation after a reboot; it also expires overdue entries.
-The expiry pass reads every entry of every trash volume, including the
+The expiry pass reads every entry of every journal volume, including the
 entries of other accounts, so a host that starts often may set a review
 interval (`JournalBuilder::review_interval`; the program `nurt` sets 60
 seconds). Within the interval after a review `recover` skips the expiry pass,
 unless the boot changed, the account made an operation (the length of its
 operation index changed) or the retention settings changed. The record of the
 last review is the file `review-stamp.json` in the state directory. The space
-service, `sweep`, `trash.limits`, `trash.pin` and `trash.purge` do not
+service, `sweep`, `journal.limits`, `journal.pin` and `journal.purge` do not
 consult the interval. An entry can therefore outlive its age limit by at most
 the interval, and entries that other accounts add can exceed a size budget for
 that time. The expiry pass reads the manifest of an entry of another account
 but not its state file, because it expires only the entries of its own
 account.
-File systems without durable metadata after a flush have the trash disabled
+File systems without durable metadata after a flush have the journal disabled
 by default.
 
 ## 5. Preserve modes
@@ -331,13 +333,13 @@ the report shows `hardlink_set_preserved`.
 
 ## 7. Admission and space priority
 
-Before preserving a target the trash asks `Admission`. Admission keeps the
+Before preserving a target the journal asks `Admission`. Admission keeps the
 previous content only when all hold: the volume is eligible
 (`Admission::eligibility`), the space service is alive, free space after the
 write stays at or above reserve plus margin, and the size budget holds.
 Otherwise it releases the oldest entries within the synchronous time budget;
 when that is not enough it returns `skip` with the reason reported to the user
-(`trash_inactive`, `no_space_for_copy`, `too_large_for_trash`,
+(`journal_inactive`, `no_space_for_copy`, `too_large_for_journal`,
 `network_volume`, `removable_volume`). Admission never fails.
 
 | Volume state | Condition | Behaviour |
@@ -347,7 +349,7 @@ when that is not enough it returns `skip` with the reason reported to the user
 | `hard` | below the reserve | no data accepted; immediate reclaim |
 | `emergency` | below half the reserve | as `hard`, reclaim on all cores, callers do not wait |
 
-The trash is inactive by default on network, removable and memory-backed
+The journal is inactive by default on network, removable and memory-backed
 volumes and on volumes without durable metadata; it is active on overlay
 volumes, where entries of lower layers are preserved by copy.
 
@@ -362,8 +364,8 @@ whose target lies on a skipped volume fails with `E_TIMEOUT` (no answer) or
 or check the share. The volume stays in `volumes.json`; it is asked again at
 the next start and after one minute. The start of the module itself is waited
 for at most four times that limit; a start that takes longer is reported as a
-problem of the trash and admission finds the service down until it ends.
-Recovery and every other read of the trash directories of the account leave
+problem of the journal and admission finds the service down until it ends.
+Recovery and every other read of the journal directories of the account leave
 out a skipped volume, so they do not wait for it. A program that changes a
 path written in it that lies on a skipped volume fails before it runs with the
 problem `volume_unavailable`; a path on an available volume is never refused
@@ -385,12 +387,12 @@ stream of the first call of a process (also with verbosity `quiet`) and by
 The conflict check compares the current hash of every item with the hash
 recorded after the operation (for preserved data, the hash before) for the
 whole selection before the first write. With `on_conflict: report` (default)
-differences fail with `E_LOG_CONFLICT` and nothing changes; `force` undoes
+differences fail with `E_JOURNAL_CONFLICT` and nothing changes; `force` undoes
 anyway and keeps the current content in the undo entry, and in a text file that
 changed after the operation it undoes only the changes of the operation (a
 three-way merge of the content before, after and now; a later change of the
 same lines, binary content or content after the operation that was not kept
-fails with `E_LOG_CONFLICT`); `restore` restores the whole file and removes
+fails with `E_JOURNAL_CONFLICT`); `restore` restores the whole file and removes
 the later changes; `include_later` also
 undoes later entries touching the same items; `partial` undoes the remaining
 items of a partial entry; `abort` changes nothing. The undo is itself an entry
@@ -401,10 +403,10 @@ through the conflict check.
 ### 8.1 Elevated entries
 
 An operation that runs with `privilege: elevated` is executed by a separate
-process with the identity of the administrator. Its entries are in the trash
+process with the identity of the administrator. Its entries are in the journal
 of the account that asked for it, like every other entry, and the account has
-access to their copies. There is one trash and one counter: an elevated
-entry takes the next number of the account, and `history`, `log.status`,
+access to their copies. There is one journal and one counter: an elevated
+entry takes the next number of the account, and `history`, `journal.status`,
 `undo`, `redo` and `pin` treat it like any other entry. The entry names the
 backend in its `action` (`elevated:<backend>`), and the report of the
 operation states `elevated: true` and the `backend`.
@@ -414,11 +416,11 @@ group, mode, access control list, extended attributes and the security context
 of every target (sections 3 to 7), with the rights of the account, not of the
 administrator: on Linux it can switch the file system user and group of the
 calling thread (`fsuid`, `fsgid`) to those of the account for every call that
-concerns the state directory or a trash directory of the account, so the
+concerns the state directory or a journal directory of the account, so the
 kernel checks each component of the path, a link included, with the
 permissions of the account, and every file and directory is created owned by
 the account. On macOS and the other Unix systems, which have no `fsuid`, the
-process opens the trash directory without following links (it must be a
+process opens the journal directory without following links (it must be a
 directory owned by the account), creates every file with `openat(O_CREAT |
 O_EXCL | O_NOFOLLOW)` and every directory with `mkdirat` relative to that
 descriptor, and gives each new entry to the account with `fchown` (`fchownat`
@@ -426,21 +428,21 @@ with `AT_SYMLINK_NOFOLLOW` for a link) and `fchmod` before anything is
 written; on Windows the backend `self` runs as the same account and needs
 none of this. In every case the process never follows a link with more rights than the account has,
 and it never leaves a file owned by the administrator below the state
-directory. A copy of a target into the trash is read with the rights of the
+directory. A copy of a target into the journal is read with the rights of the
 administrator and written with those of the account, block by block; a hard
-link, a clone or a rename of a target into the trash is not used (the trash
+link, a clone or a rename of a target into the journal is not used (the journal
 copies instead). The account sends the user, the group and the state directory
 in the request (`nurt-elevated/1`); the elevated process refuses a state
 directory that is not an existing directory owned by that user, and a user that
 differs from the one the backend recorded (`SUDO_UID`). The request of an
-operation with `as_user` carries no owner: the entry is in the trash of that
+operation with `as_user` carries no owner: the entry is in the journal of that
 account.
 
 `undo` and `redo` of an entry that an elevated operation wrote restore the
 targets with the rights of the administrator, through the same backend with the
 same access rule, and report `elevation_reason: elevated_entry`; without a
 backend they end with `E_PRIVILEGE` and `next_steps`. `undo` and `redo` without
-a number first find the entry they would restore, as the trash does (the
+a number first find the entry they would restore, as the journal does (the
 newest available entry that is not an undo, or the newest available undo, of
 the session); when an elevated operation wrote that entry, they end with
 `E_PRIVILEGE` and the next step `undo N privilege: elevated` (`redo N …` for
@@ -468,18 +470,18 @@ Operations outside the file system are undone by inverse operations:
 | `firewall.allow`, `firewall.deny` | target `firewall:<rule>`, `absent` to `present` | `firewall.remove` of the rule, in the backend and table that were used |
 | `firewall.remove` | target `firewall:<rule>`, `present` to `absent`, one change per removed rule | `firewall.allow` or `firewall.deny` of every removed rule |
 | `network.route_add`, `network.route_remove` | target `route:<destination>` with `via=<gateway> dev=<interface> metric=<n>` | the opposite command with the recorded route |
-| `network.dns_set` | target `dns:<interface>` with `servers=<list>;search=<list>` | `network.dns_set` with the previous servers and domains; `/etc/resolv.conf` is a file target restored from the trash |
+| `network.dns_set` | target `dns:<interface>` with `servers=<list>;search=<list>` | `network.dns_set` with the previous servers and domains; `/etc/resolv.conf` is a file target restored by the journal |
 | `clock.timezone_set`, `clock.ntp` | targets `clock:timezone` and `clock:ntp` | the same command with the previous value |
 | `clock.set` | target `clock:time` | irreversible; the report keeps the marker `external_effect` and its `detail` gives the reason |
 | `windows.cim` with `invoke` | target `cim:<class>.<method>` with the namespace and the condition | the documented opposite method on the same instances; otherwise irreversible |
 | `accounts.create` | absent before | `accounts.remove` with `keep_home: true` |
 | `accounts.modify` | shell, home, groups, comment and lock state before and after | `accounts.modify` with the recorded values of the fields that changed |
-| `accounts.remove` | the whole state of the account; the home directory goes through the trash | `accounts.create` with the recorded identifier, shell, home, groups and comment, and `accounts.modify` for a locked account; the trash restores the home directory |
+| `accounts.remove` | the whole state of the account; the home directory goes through the journal | `accounts.create` with the recorded identifier, shell, home, groups and comment, and `accounts.modify` for a locked account; the journal restores the home directory |
 | `accounts.password` | none | irreversible |
 | `groups.create`, `groups.remove` | absent before; identifier and members | pairwise; a removed group returns with `groups.add_member` of its members |
 | `groups.add_member`, `groups.remove_member` | members before and after | the opposite command |
-| `mount`, `unmount` | absent before; device, type and options | pairwise; an edit of `/etc/fstab` is a file of the trash |
-| `sysctl.set` | previous value | `sysctl.set` with that value; the file of `persistent: true` is a file of the trash |
+| `mount`, `unmount` | absent before; device, type and options | pairwise; an edit of `/etc/fstab` is a file of the journal |
+| `sysctl.set` | previous value | `sysctl.set` with that value; the file of `persistent: true` is a file of the journal |
 | `modules.load`, `modules.unload` | loaded or not | the opposite command |
 | `power.restart`, `power.shutdown` | schedule | `power.cancel` for a scheduled action; irreversible when the action runs at once |
 | `power.cancel`, `disks.partition`, `disks.format` | none | irreversible; the preview of a disk change lists the data that is lost |
@@ -490,7 +492,7 @@ preserved; the entry is irreversible and the report says so.
 ## 9. Errors
 
 All methods of `MutationTx` and `JournalStore` return the language error. The
-details of trash errors carry the types of the trash module:
+details of journal errors carry the types of the journal module:
 
 | Code | When | Details |
 |---|---|---|
@@ -500,13 +502,13 @@ details of trash errors carry the types of the trash module:
 | `E_ROLLED_BACK` | call on a transaction that was rolled back; failed check after the change | `reason` |
 | `E_ROLLBACK_FAILED` | rollback or undo could not restore every item | `failed`: list of `TargetPath` |
 | `E_STAGE_FAILED` | protocol misuse in production builds | `problem` |
-| `E_LOG_NOOP` | no such entry, nothing to undo or redo | `op`, `state` |
-| `E_TRASH_EXPIRED` | an entry of the selection expired; nothing changed | `expired`: list of `OpId` |
-| `E_LOG_CONFLICT` | the undo check found differences; nothing changed | `conflicts`: list of `Conflict` |
-| `E_LOG_PARTIAL` | a partial entry and the call asked for the whole entry | `op`, `available`, `unavailable` |
-| `E_TRASH_CORRUPT` | the entry failed its integrity check | `op` |
+| `E_JOURNAL_NOOP` | no such entry, nothing to undo or redo | `op`, `state` |
+| `E_JOURNAL_EXPIRED` | an entry of the selection expired; nothing changed | `expired`: list of `OpId` |
+| `E_JOURNAL_CONFLICT` | the undo check found differences; nothing changed | `conflicts`: list of `Conflict` |
+| `E_JOURNAL_PARTIAL` | a partial entry and the call asked for the whole entry | `op`, `available`, `unavailable` |
+| `E_JOURNAL_CORRUPT` | the entry failed its integrity check | `op` |
 
-Lack of space for the trash, an inactive trash and trash input/output
+Lack of space for the journal, an inactive journal and journal input/output
 errors are never errors of a user operation.
 
 ## 10. Retention
@@ -525,12 +527,12 @@ wall clock moved backwards never keeps a session open; default 4 hours, `0s`
 ends a session at once). Entries without a session belong to no session. The
 size budget, the budget over all volumes and the need for free space apply to
 every entry, so the rule that free space for the user has priority and that the
-trash never refuses an operation is unchanged: content released for space
+journal never refuses an operation is unchanged: content released for space
 makes the entry `partial` and the alert is the same.
 
 ### 10.1 Sessions: marks, changes and the preview of an undo
 
-A mark (`session.mark`) names a point of the trash of a session: it stores
+A mark (`session.mark`) names a point of the journal of a session: it stores
 the number of the newest entry of the account when it was set. Marks take no
 number and are no entries; they are kept per session in the state directory
 (`session-marks/<hash>.json`, version 1, removed after `session.ttl` without a
@@ -548,7 +550,7 @@ time.
 session and returns what it states: the `label` and `description` of `run` and
 the message of `git.commit`. Nothing is inferred. `session.summary` composes its
 text from the net changes, the marks and these reasons; the command is in the
-group `trash` of the catalog and is implemented by the crate `nurt-code`,
+group `journal` of the catalog and is implemented by the crate `nurt-code`,
 because the comparison of symbols is a service of that crate.
 
 `JournalStore::undo_preview` selects entries exactly as `undo` does and returns
@@ -559,7 +561,7 @@ entries of other sessions and the expired entries of the range. It consumes no
 number.
 
 Retention state (number of entries, bytes held, oldest entry, effective limits
-and their sources) is reported only by `log.status`
+and their sources) is reported only by `journal.status`
 (`JournalStore::status`). `OpHandle`, `OperationRecord`, `UndoOutcome` and
 every other result carry no expiry time and no quantity from which one can be
 derived.
@@ -567,7 +569,7 @@ derived.
 ## 11. File system interface
 
 `Fs` is the read-only interface given to every command. `FsWrite` performs
-mutations; each method requires a `TxScope`, which only trash and space
+mutations; each method requires a `TxScope`, which only journal and space
 implementations create, so commands change data only through `MutationTx`.
 `Provider` and `ProviderWrite` serve path-like resources such as `registry:`
 and `env:`; writable providers support snapshots and exact restoration.
@@ -597,22 +599,22 @@ kind that maps to a language code:
 Test implementations must behave exactly as follows, so that tests written
 against them hold for the real implementations.
 
-### 12.1 Pass-through trash (`NoopJournal`)
+### 12.1 Pass-through journal (`NoopJournal`)
 
 1. `begin` returns a transaction that applies mutations directly to the
    underlying `FsWrite` with a scope of purpose `operation`.
-2. `preserve` validates the declarations as the real trash does (existence
+2. `preserve` validates the declarations as the real journal does (existence
    for `create`, `modify`, `delete`; the expected state) and returns, for every
-   target, mode `none` with reason `trash_inactive`.
+   target, mode `none` with reason `journal_inactive`.
 3. Operation numbers are assigned from 1 upwards per instance, at the first
    `preserve` or, for marker-only transactions, at commit.
 4. `apply` checks the expected state immediately before the change and fails
    with `E_STALE` on mismatch; after any failure every further call fails with
    `E_ROLLED_BACK`.
-5. `commit` returns a handle with all targets marked `trash_inactive`;
+5. `commit` returns a handle with all targets marked `journal_inactive`;
    `rollback` restores nothing and lists every changed target in `failed`.
 6. `history` returns an empty list; `details`, `undo`, `redo` and
-   `rollback_committed` fail with `E_LOG_NOOP`; `pin` reports every entry
+   `rollback_committed` fail with `E_JOURNAL_NOOP`; `pin` reports every entry
    as not available; `purge`, `status` and `space` return empty results;
    `limits` returns `applied: false`; `recover` and `sweep` return empty
    reports.
@@ -650,9 +652,9 @@ unless configured otherwise; a configured decision applies to every request.
 
 ## 13. Coverage table
 
-`tables/journal-coverage.toml` (format `nurt-coverage/1`) is the source
+`tables/journal-coverage.toml` (format `nurt-journal-coverage/1`) is the source
 of the coverage table. It has one row per command, or per command and action,
-of the categories change and run, and of trash commands with an effect.
+of the categories change and run, and of journal commands with an effect.
 
 | Field | Meaning |
 |---|---|
@@ -672,14 +674,14 @@ exception; `none` rows list `none` or `external` (possibly with modes for local
 side effects) and an exception; `no_effect` rows list no modes.
 
 The reasons listed in `generic_irreversible` may degrade any row (inactive
-trash, network or removable volume, no space for the copy, size limits, a
-failure of the trash while recording). The
+journal, network or removable volume, no space for the copy, size limits, a
+failure of the journal while recording). The
 test suite checks that the table is well formed, that every catalog command and
 every catalog action with an effect has a row, that every row names a catalog
 command, and that irreversible catalog entries are not marked `full` and
 reversible ones are not marked `none`.
 
-The coverage test of the trash implementation runs every row: it performs
+The coverage test of the journal implementation runs every row: it performs
 the operation, compares the full tree state (hashes and metadata) before the
 operation and after undo, checks the preserve mode against the table, checks
 the irreversible reasons of `partial` and `none` rows, and detects mutations

@@ -719,7 +719,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_CONFLICT"
+                "code": "E_JOURNAL_CONFLICT"
               }
             }
           },
@@ -762,7 +762,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -794,7 +794,7 @@
         "report": {
           "status": "failed",
           "error": {
-            "code": "E_LOG_NOOP"
+            "code": "E_JOURNAL_NOOP"
           }
         }
       },
@@ -824,7 +824,7 @@
         "report": {
           "status": "failed",
           "error": {
-            "code": "E_LOG_NOOP"
+            "code": "E_JOURNAL_NOOP"
           }
         }
       },
@@ -888,7 +888,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -933,7 +933,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -999,7 +999,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_CONFLICT"
+                "code": "E_JOURNAL_CONFLICT"
               }
             }
           },
@@ -1051,7 +1051,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_CONFLICT"
+                "code": "E_JOURNAL_CONFLICT"
               }
             }
           },
@@ -1422,7 +1422,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_PARTIAL"
+                "code": "E_JOURNAL_PARTIAL"
               }
             }
           },
@@ -2003,11 +2003,11 @@
       },
       "step": [
         {
-          "program": "trash.limits steps: 2",
+          "program": "journal.limits steps: 2",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.limits"
+              "kind": "journal.limits"
             }
           }
         },
@@ -2044,7 +2044,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_TRASH_EXPIRED"
+                "code": "E_JOURNAL_EXPIRED"
               }
             }
           },
@@ -2096,11 +2096,11 @@
       },
       "step": [
         {
-          "program": "trash.limits steps: 2",
+          "program": "journal.limits steps: 2",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.limits"
+              "kind": "journal.limits"
             }
           }
         },
@@ -2137,7 +2137,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_TRASH_EXPIRED"
+                "code": "E_JOURNAL_EXPIRED"
               }
             }
           },
@@ -2169,11 +2169,11 @@
       },
       "step": [
         {
-          "program": "trash.limits age: 1h",
+          "program": "journal.limits age: 1h",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.limits"
+              "kind": "journal.limits"
             }
           }
         },
@@ -2198,7 +2198,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_TRASH_EXPIRED"
+                "code": "E_JOURNAL_EXPIRED"
               }
             }
           },
@@ -2253,11 +2253,11 @@
       },
       "step": [
         {
-          "program": "trash.limits age: 1h",
+          "program": "journal.limits age: 1h",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.limits"
+              "kind": "journal.limits"
             }
           }
         },
@@ -2325,11 +2325,11 @@
       },
       "step": [
         {
-          "program": "trash.limits age: 1h",
+          "program": "journal.limits age: 1h",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.limits"
+              "kind": "journal.limits"
             }
           }
         },
@@ -2343,11 +2343,11 @@
           }
         },
         {
-          "program": "trash.pin [${step2/report/op}]",
+          "program": "journal.pin [${step2/report/op}]",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.pin"
+              "kind": "journal.pin"
             }
           }
         },
@@ -2403,11 +2403,11 @@
       },
       "step": [
         {
-          "program": "trash.limits size: 1kib",
+          "program": "journal.limits size: 1kib",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.limits"
+              "kind": "journal.limits"
             }
           }
         },
@@ -2435,7 +2435,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_TRASH_EXPIRED"
+                "code": "E_JOURNAL_EXPIRED"
               }
             }
           },
@@ -2496,11 +2496,11 @@
           }
         },
         {
-          "program": "trash.pin [${step1/report/op}]",
+          "program": "journal.pin [${step1/report/op}]",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.pin"
+              "kind": "journal.pin"
             }
           }
         },
@@ -2514,14 +2514,14 @@
           }
         },
         {
-          "program": "trash.limits steps: 1",
+          "program": "journal.limits steps: 1",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.limits",
+              "kind": "journal.limits",
               "irreversible": [
                 {
-                  "reason": "trash_entries_expired"
+                  "reason": "journal_entries_expired"
                 }
               ]
             }
@@ -2587,20 +2587,20 @@
           }
         },
         {
-          "program": "trash.pin [${step1/report/op}]",
+          "program": "journal.pin [${step1/report/op}]",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.pin"
+              "kind": "journal.pin"
             }
           }
         },
         {
-          "program": "trash.pin [${step1/report/op}] release: true",
+          "program": "journal.pin [${step1/report/op}] release: true",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.pin"
+              "kind": "journal.pin"
             }
           }
         },
@@ -2658,7 +2658,7 @@
               "kind": "remove",
               "irreversible": [
                 {
-                  "reason": "trash_inactive"
+                  "reason": "journal_inactive"
                 }
               ]
             }
@@ -2679,7 +2679,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -2757,7 +2757,7 @@
               "kind": "remove",
               "irreversible": [
                 {
-                  "reason": "too_large_for_trash"
+                  "reason": "too_large_for_journal"
                 }
               ]
             }
@@ -2813,7 +2813,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_TRASH_EXPIRED"
+                "code": "E_JOURNAL_EXPIRED"
               }
             }
           },
@@ -2849,7 +2849,7 @@
       "kind": "journal",
       "config": "../exec/config/op-size-limit.toml",
       "class": "optional:journal",
-      "summary": "An operation larger than the limit of one entry is made without a copy and reported as too_large_for_trash.",
+      "summary": "An operation larger than the limit of one entry is made without a copy and reported as too_large_for_journal.",
       "fs_before": {
         "entries": [
           {
@@ -2868,7 +2868,7 @@
               "kind": "remove",
               "irreversible": [
                 {
-                  "reason": "too_large_for_trash"
+                  "reason": "too_large_for_journal"
                 }
               ]
             }
@@ -2903,7 +2903,7 @@
               "kind": "remove",
               "irreversible": [
                 {
-                  "reason": "too_large_for_trash"
+                  "reason": "too_large_for_journal"
                 }
               ]
             }

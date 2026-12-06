@@ -68,7 +68,7 @@ konstrukcji; plik nie jest zmieniany.
 `validate` porównuje problemy składniowe dokumentu przed zmianą i po niej.
 Liczy się tylko błąd, który wprowadza zmiana; błędy obecne przed zmianą są
 pomijane. Przy `reject` taki błąd powoduje niepowodzenie wywołania, przy
-`warn` zmiana jest zapisywana, ostrzeżenie trafia do kosza, a zmiana
+`warn` zmiana jest zapisywana, ostrzeżenie trafia do dziennika, a zmiana
 otrzymuje flagę `validate_warning`, przy `off` kontrola jest pomijana.
 
 Wywołanie, które pozostawia dokument bez zmian, na przykład wartość równa
@@ -109,7 +109,7 @@ przez formaty.
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 
-Log operacji zachowuje każdy plik docelowy przed pierwszym zapisem.
+Dziennik operacji zachowuje każdy plik docelowy przed pierwszym zapisem.
 Każdy plik jest zapisywany ze znacznikiem encji odczytanym podczas planowania
 jako oczekiwanym stanem; plik zmieniony w międzyczasie kończy się błędem
 `E_STALE` i żaden plik nie jest zapisywany. `undo` przywraca każdy zmieniony

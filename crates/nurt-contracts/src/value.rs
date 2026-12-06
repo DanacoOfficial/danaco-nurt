@@ -6,7 +6,7 @@
 // Responsibility:   Values, units and dynamic records of the language.
 // Dependencies:     indexmap, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values, units and dynamic records of the language.
@@ -709,11 +709,11 @@ record_kinds! {
     Branch = "branch",
     /// Scheduled task (`schedule.list`).
     Schedule = "schedule",
-    /// Entry of the operation log (`history`).
+    /// Entry of the operation journal (`history`).
     Operation = "operation",
     /// Response that an HTTP request received (`http.request`).
     Response = "response",
-    /// Volume as seen by the trash (`trash.space`).
+    /// Volume as seen by the journal (`journal.space`).
     Volume = "volume",
     /// Description of an installed program (`program.search`).
     ProgramCard = "program_card",
@@ -730,9 +730,9 @@ record_kinds! {
     Effect = "effect",
     /// Value in the Windows registry (`read "registry:/…"`).
     RegistryValue = "registry_value",
-    /// State and limits of the operation log (`log.status`,
-    /// `trash.limits`).
-    JournalState = "log_state",
+    /// State and limits of the operation journal (`journal.status`,
+    /// `journal.limits`).
+    JournalState = "journal_state",
     /// Result of an expression (`evaluate`).
     Value = "value",
     /// Group of records (`group`).

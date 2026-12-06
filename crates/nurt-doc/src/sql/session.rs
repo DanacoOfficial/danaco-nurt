@@ -6,7 +6,7 @@
 // Responsibility:   Connections and statement execution.
 // Dependencies:     indexmap, nurt_contracts, rusqlite
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connections and statement execution.
@@ -45,20 +45,10 @@ pub(crate) struct Summary {
 /// Checks that the database file exists and holds an SQLite database or
 /// nothing; an empty file is an empty database, as in SQLite.
 ///
-/// A file that does not exist is accepted when the call changes the database
-/// and the directory of the file exists: the change creates the database. A
-/// read of a missing file is `E_NOT_FOUND`.
-///
 /// The check runs before SQLite opens the file, so that a file of another
 /// format is reported instead of being treated as a new database.
 pub(crate) fn check_file(request: &SqlRequest) -> Result<()> {
-    let metadata = match fs::metadata(&request.path) {
-        Ok(metadata) => metadata,
-        Err(e) if request.write && e.kind() == std::io::ErrorKind::NotFound => {
-            return check_directory(request);
-        }
-        Err(e) => return Err(error::file_error(&e, request)),
-    };
+    let metadata = fs::metadata(&request.path).map_err(|e| error::file_error(&e, request))?;
     if metadata.is_dir() {
         return Err(error::doc_parse(request, "the path is a directory"));
     }
@@ -75,15 +65,6 @@ pub(crate) fn check_file(request: &SqlRequest) -> Result<()> {
     )
 }
 
-/// Accepts a database file that does not exist yet when its directory
-/// exists.
-fn check_directory(request: &SqlRequest) -> Result<()> {
-    match request.path.parent() {
-        Some(parent) if parent.as_os_str().is_empty() || parent.is_dir() => Ok(()),
-        _ => Err(error::parent_missing(request)),
-    }
-}
-
 /// A configured connection with its authorizer.
 pub(super) struct Database {
     connection: Connection,
@@ -91,8 +72,8 @@ pub(super) struct Database {
 }
 
 impl Database {
-    /// Opens the database: read-only unless `request.write` is set, which
-    /// creates a missing file, with extension loading disabled, attached
+    /// Opens the database: read-only unless `request.write` is set, never
+    /// creating the file, with extension loading disabled, attached
     /// databases unable to create or change files and the authorizer of
     /// [`Policy`] installed.
     pub(super) fn open(request: &SqlRequest) -> Result<Self> {

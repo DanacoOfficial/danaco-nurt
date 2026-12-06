@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt
@@ -65,7 +65,7 @@ Windows also has the hidden entry `nurt cmd-ifeo <image> [arguments]`: the debug
 
 ## Build features
 
-The subcommands `mcp`, `lsp`, `migrate`, `service` and `trash` and the compatibility interpreters are implemented by optional components. Each component is linked by a Cargo feature of the `nurt-cli` crate; the default build links all of them (the default features of `nurt-cli`); a build with `--no-default-features` links none. A subcommand whose component is not part of the build writes `nurt: <subcommand> is not available in this build` to the standard error output and ends with exit code 3. `nurt doctor` lists these subcommands with the feature each one needs.
+The subcommands `mcp`, `lsp`, `migrate`, `service` and `journal` and the compatibility interpreters are implemented by optional components. Each component is linked by a Cargo feature of the `nurt-cli` crate; the default build links all of them (the default features of `nurt-cli`); a build with `--no-default-features` links none. A subcommand whose component is not part of the build writes `nurt: <subcommand> is not available in this build` to the standard error output and ends with exit code 3. `nurt doctor` lists these subcommands with the feature each one needs.
 
 | Feature | Links | Subcommand |
 |---|---|---|
@@ -74,7 +74,7 @@ The subcommands `mcp`, `lsp`, `migrate`, `service` and `trash` and the compatibi
 | `lsp` | `nurt-langserver` | `lsp` |
 | `migrate` | `nurt-migrate` | `migrate` |
 | `service` | `nurt-service` | `service` |
-| `trash` | `nurt-trash` | `trash salvage` |
+| `journal` | `nurt-journal` | `journal salvage` |
 | `sh` | `nurt-shcompat` | `sh`, `bash` |
 | `cmd` | `nurt-cmd` | `cmd` |
 | `pwsh` | `nurt-ps` | `pwsh` |
@@ -263,7 +263,7 @@ A job is named by its number, with or without a leading `%`: `fg %1` is `fg 1`.
 
 An interactive session reads `init.nurt` of the system and of the account before the first prompt, expands the references `!!`, `!$`, `!n`, `!prefix` and `^old^new` to earlier lines, and edits a statement of many lines as one. A line in the notation of bash or PowerShell that configures the shell (`alias ll='ls -l'`, `PS1=...`, `set -o vi`, `Set-Alias`) is translated into these words and the translation is written. The guide `interactive-shell` describes the startup file, the prompt, the key bindings, the history and the completion.
 
-On a terminal the session has a base directory: the directory from which the program was started. The prompt shows it, `nurt /srv/app>`, and every program typed in the session runs with it as the call parameter `base`, so a relative path such as `list "."` or `read "src/main.rs"` is resolved against it. The text of the response does not list these resolutions as corrections; its records name absolute paths. `cd` changes it; a relative directory is taken below the present one, and `.` and `..` are resolved. The base directory is a state of the session only: the language has no current directory, the trash records absolute paths, and a call outside a session (`nurt 'list "."'`, a script, the MCP server) still needs an absolute path or `base`. Input that is not a terminal has no base directory until `cd` gives one.
+On a terminal the session has a base directory: the directory from which the program was started. The prompt shows it, `nurt /srv/app>`, and every program typed in the session runs with it as the call parameter `base`, so a relative path such as `list "."` or `read "src/main.rs"` is resolved against it. The text of the response does not list these resolutions as corrections; its records name absolute paths. `cd` changes it; a relative directory is taken below the present one, and `.` and `..` are resolved. The base directory is a state of the session only: the language has no current directory, the journal records absolute paths, and a call outside a session (`nurt 'list "."'`, a script, the MCP server) still needs an absolute path or `base`. Input that is not a terminal has no base directory until `cd` gives one.
 
 Ctrl-C while a program runs cancels it and returns to the prompt; the program reports `E_CANCELLED` and the session continues. Ctrl-C at the prompt discards the line; Ctrl-D ends the session. The exit code is that of the last program that ran.
 
@@ -548,14 +548,14 @@ Example:
 nurt service status
 ```
 
-## `trash`
+## `journal`
 
-Maintains the trash.
+Maintains the journal.
 
 Syntax:
 
 ```
-nurt trash salvage <volume>
+nurt journal salvage <volume>
 ```
 
 `salvage` repairs entries marked corrupt on a volume. Without the component in the build the command ends with exit code 3.
@@ -563,7 +563,7 @@ nurt trash salvage <volume>
 Example:
 
 ```
-nurt trash salvage /
+nurt journal salvage /
 ```
 
 ## `ext`
@@ -713,7 +713,7 @@ nurt npx prettier --check .
 
 ## `doctor`
 
-Checks the installation and prints a table of checks: version, platform, formats, features, state directory (created and removed probe file), configuration files, services (the shared services that the engine registered, by name), trash, language components and the subcommands that are not available. A part that the build cannot examine is listed as `unavailable`. The exit code is 1 when a check failed, otherwise 0.
+Checks the installation and prints a table of checks: version, platform, formats, features, state directory (created and removed probe file), configuration files, services (the shared services that the engine registered, by name), journal, language components and the subcommands that are not available. A part that the build cannot examine is listed as `unavailable`. The exit code is 1 when a check failed, otherwise 0.
 
 Syntax:
 
@@ -729,7 +729,7 @@ nurt doctor
 
 ## `setup`
 
-Prepares the system directories of the trash on Linux; the administrator runs it once. It creates the roots `/var/lib/nurt.log` (command log), `/var/lib/nurt.trash` (trash of the system volume) and `<mount>/.nurt.trash` (trash of every other volume) with the user and group `0` and mode `0711`, and in every root the directory of the account that called `sudo` (`SUDO_UID`, `SUDO_GID`) with mode `0700`. Without arguments the volumes are the local mounts of `/proc/self/mounts` (ext4, ext3, xfs, btrfs, f2fs, zfs, bcachefs) outside `/boot`, `/snap`, `/proc`, `/sys`, `/dev` and `/run`; mount points given as arguments replace them. Every line of the result names a directory as `created` or `kept`. A second run changes nothing that is already right. The trash of the account uses the directories at its next operation and moves its earlier entries there. Run by an account that is not the administrator, the command fails with exit code 2; on macOS and Windows it reports that the trash keeps `.nurt/nurt.log` and `.nurt/nurt.trash` on each volume.
+Prepares the system directories of the journal on Linux; the administrator runs it once. It creates the roots `/var/lib/nurt.log` (command log), `/var/lib/nurt.trash` (trash of the system volume) and `<mount>/.nurt.trash` (trash of every other volume) with the user and group `0` and mode `0711`, and in every root the directory of the account that called `sudo` (`SUDO_UID`, `SUDO_GID`) with mode `0700`. Without arguments the volumes are the local mounts of `/proc/self/mounts` (ext4, ext3, xfs, btrfs, f2fs, zfs, bcachefs) outside `/boot`, `/snap`, `/proc`, `/sys`, `/dev` and `/run`; mount points given as arguments replace them. Every line of the result names a directory as `created` or `kept`. A second run changes nothing that is already right. The journal of the account uses the directories at its next operation and moves its earlier entries there. Run by an account that is not the administrator, the command fails with exit code 2; on macOS and Windows it reports that the journal keeps `.nurt/nurt.log` and `.nurt/nurt.trash` on each volume.
 
 Syntax:
 

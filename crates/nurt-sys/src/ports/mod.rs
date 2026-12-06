@@ -6,7 +6,7 @@
 // Responsibility:   Network ports and the processes that hold them.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Network ports and the processes that hold them.
@@ -318,7 +318,7 @@ impl ReadStage for Ports {
             let mut note = NotableEntry::new(Notable::SourceUnavailable);
             note.count = Some(table.unattributed);
             note.detail = Some(format!(
-                "the owning process of {} sockets is not readable by this account: pid and process are null for them; repeat the call with `privilege: elevated` to read them",
+                "the owning process of {} sockets is not readable by this account",
                 table.unattributed
             ));
             ctx.note(note);
@@ -334,18 +334,7 @@ impl ReadStage for Ports {
         }
         let records: Vec<Record> = entries
             .into_iter()
-            .map(|socket| {
-                let mut record = Record::from(port_record(socket));
-                // The process is a field of every record: `null` marks a
-                // socket whose owner this account may not read, so that
-                // `filter pid != null` and `select process` work on all rows.
-                for name in ["pid", "process"] {
-                    if record.get(name).is_none() {
-                        record.set(name, Value::Null);
-                    }
-                }
-                record
-            })
+            .map(|socket| Record::from(port_record(socket)))
             .collect();
         Ok(StageOutput::records(
             RecordStream::from_records(records).checked(ctx),

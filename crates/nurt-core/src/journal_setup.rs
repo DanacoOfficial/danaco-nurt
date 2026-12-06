@@ -4,9 +4,9 @@
 //
 // Module:           nurt-core::journal_setup
 // Responsibility:   Assembly of the journal of the running process.
-// Dependencies:     nurt_contracts, nurt_fs, nurt_trash, nurt_space, nurt_sys
+// Dependencies:     nurt_contracts, nurt_fs, nurt_journal, nurt_space, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of the journal of the running process.
@@ -41,15 +41,15 @@ use nurt_contracts::journal::{
     SweepReport, VolumeState,
 };
 use nurt_fs::failpoint::NoFailpoints;
+use nurt_journal::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
+use nurt_journal::volumes::{JournalDirectories, Registry, log_dir};
+use nurt_journal::{ConfiguredLimits, Journal, JournalBuilder};
 use nurt_space::admission::{ServiceLink, SpaceAdmission};
 use nurt_space::probe::VolumeProbe;
 use nurt_space::service::{
     JournalMaintenance, RegistryLink, ServiceProbe, SpaceModule, SpaceService, SpaceWorker,
 };
 use nurt_sys::registry::RegistryProvider;
-use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
-use nurt_trash::volumes::{JournalDirectories, Registry, log_dir};
-use nurt_trash::{ConfiguredLimits, Journal, JournalBuilder};
 
 use crate::config::LoadedConfig;
 use crate::error::EngineError;
@@ -154,7 +154,7 @@ impl LateWorker {
         self.admission
             .get()
             .and_then(Weak::upgrade)
-            .ok_or_else(|| Error::new(ErrorCode::ServiceNotRunning, "the trash is closed"))
+            .ok_or_else(|| Error::new(ErrorCode::ServiceNotRunning, "the journal is closed"))
     }
 }
 
@@ -190,7 +190,7 @@ impl LateCatalog {
         self.journal
             .get()
             .and_then(Weak::upgrade)
-            .ok_or_else(|| Error::new(ErrorCode::ServiceNotRunning, "the trash is closed"))
+            .ok_or_else(|| Error::new(ErrorCode::ServiceNotRunning, "the journal is closed"))
     }
 }
 
@@ -461,7 +461,7 @@ fn start_within(
     let flag = starting.clone();
     flag.store(true, Ordering::SeqCst);
     let spawned = thread::Builder::new()
-        .name("nurt-trash-start".to_owned())
+        .name("nurt-journal-start".to_owned())
         .spawn(move || {
             let result = start();
             flag.store(false, Ordering::SeqCst);
@@ -471,7 +471,7 @@ fn start_within(
         starting.store(false, Ordering::SeqCst);
         return Some(Error::new(
             ErrorCode::Io,
-            format!("the trash cannot start its thread: {error}"),
+            format!("the journal cannot start its thread: {error}"),
         ));
     }
     receiver.recv_timeout(wait).unwrap_or_else(|_| {

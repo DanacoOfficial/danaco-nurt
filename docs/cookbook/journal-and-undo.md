@@ -1,22 +1,22 @@
 ---
 category: journal-and-undo
-title: Trash, undo and safety
+title: Journal, undo and safety
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/cookbook/journal-and-undo.md -->
-<!-- Responsibility:   Documents Trash, undo and safety. -->
+<!-- Responsibility:   Documents Journal, undo and safety. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.2, 2026-11-28 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
-# Trash, undo and safety
+# Journal, undo and safety
 
 ## Show the history of operations
 
-Show the five latest operations of the log.
+Show the five latest operations of the journal.
 
 ```nurt example
 history limit: 5
@@ -100,38 +100,38 @@ history path: "/home/user/app/src/a.go"
 
 ## Pin an operation
 
-Keep an operation in the log for 24 hours.
+Keep an operation in the journal for 24 hours.
 
 ```nurt example
-trash.pin 18 until: 24h
+journal.pin 18 until: 24h
 ```
 
 ```text expected
 18
 ```
 
-## Show the space of the trash
+## Show the space of the journal
 
-Show the free space and the space held by the trash of a volume.
+Show the free space and the space held by the journal of a volume.
 
 ```nurt example
-trash.space
+journal.space
 ```
 
 ```text expected
 free
 ```
 
-## Show the state of the trash
+## Show the state of the journal
 
-Show whether the trash is on and how many operations it holds.
+Show whether the journal is on and how many operations it holds.
 
 ```nurt example
-log.status
+journal.status
 ```
 
 ```text expected
-log
+journal
 ```
 
 ## Set the retention limits
@@ -139,7 +139,7 @@ log
 Keep the last 100 operations of the session.
 
 ```nurt example
-trash.limits steps: 100
+journal.limits steps: 100
 ```
 
 ```text expected
@@ -148,10 +148,10 @@ trash.limits steps: 100
 
 ## Purge expired entries
 
-Remove the entries up to an operation from the log.
+Remove the entries up to an operation from the journal.
 
 ```nurt example
-trash.purge up_to: 17
+journal.purge up_to: 17
 ```
 
 ```text expected
@@ -184,7 +184,7 @@ newName
 
 ## List the operations that were only partly undoable
 
-List the operations whose changes are only partly kept in the trash.
+List the operations whose changes are only partly kept in the journal.
 
 ```nurt example
 history state: partial limit: 10
@@ -280,22 +280,22 @@ undo file: "/home/user/app/src/a.go" since: ago(1h)
 
 ## Release a pinned operation
 
-Allow the trash to release an operation that was pinned.
+Allow the journal to release an operation that was pinned.
 
 ```nurt example
-trash.pin 18 release: true
+journal.pin 18 release: true
 ```
 
 ```text expected
 18
 ```
 
-## Limit the age of the trash for the account
+## Limit the age of the journal for the account
 
 Keep the operations of the last seven days for the current account.
 
 ```nurt example
-trash.limits age: 7d scope: user
+journal.limits age: 7d scope: user
 ```
 
 ```text expected

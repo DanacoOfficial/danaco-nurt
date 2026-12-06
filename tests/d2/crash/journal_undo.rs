@@ -4,9 +4,9 @@
 //
 // Module:           tests/d2/crash/journal_undo.rs
 // Responsibility:   Crash corpus of undo and redo.
-// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
+// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_journal
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Crash corpus of undo and redo.
@@ -38,7 +38,7 @@ use nurt_crashfs::oracle::{
 };
 use nurt_crashfs::points::{CrashPoint, Enumeration, Harness, Phase, Scenario, Trigger};
 use nurt_fs::failpoint::{FailPlan, FailPoint, SeededFailpoints};
-use nurt_trash::store::Journal;
+use nurt_journal::store::Journal;
 
 use crate::corpus::assert_clean;
 use crate::journal::{NEW, absolute, before, setup};

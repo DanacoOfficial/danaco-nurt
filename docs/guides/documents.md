@@ -11,7 +11,7 @@ commands: [read, set, query, sql, write, diff, find]
 <!-- Responsibility:   Documents documents. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # documents
@@ -43,7 +43,7 @@ A write that introduces a new syntax error into a known format is rolled back. `
 
 ## Databases
 
-`sql` runs statements on an SQLite database file. A call whose statements only read opens the database read-only. A statement that changes anything opens it for writing, and the change is recorded in the trash like any other change: the database file and its `-wal`, `-shm` and `-journal` files are preserved first, and `undo` restores them. `write: true` is optional; `write: false` keeps the call read-only. `BEGIN`, `COMMIT` and `END` merge with the transaction of the call, `ROLLBACK` ends it with `E_ROLLED_BACK`, and `ATTACH`, `VACUUM INTO`, `VACUUM`, `load_extension` and the pragmas `temp_store_directory` and `data_store_directory` are allowed (see the command page).
+`sql` runs statements on an SQLite database file. A call whose statements only read opens the database read-only. A statement that changes anything opens it for writing, and the change is recorded in the journal like any other change: the database file and its `-wal`, `-shm` and `-journal` files are preserved first, and `undo` restores them. `write: true` is optional; `write: false` keeps the call read-only. `BEGIN`, `COMMIT` and `END` merge with the transaction of the call, `ROLLBACK` ends it with `E_ROLLED_BACK`, and `ATTACH`, `VACUUM INTO`, `VACUUM`, `load_extension` and the pragmas `temp_store_directory` and `data_store_directory` are allowed (see the command page).
 
 ```nurt
 sql "/srv/app/app.db" "select id, name from users where active = 1 limit 5"

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/schedule.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.1, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -217,7 +217,7 @@ name = "id"
 type = "text"
 position = 1
 required = true
-summary = "Identifier or label of the schedule to run."
+summary = "Schedule to run."
 
 [[command]]
 name = "schedule.history"
@@ -227,7 +227,7 @@ effect = "read"
 implementation = "builtin"
 input = ["none"]
 output = ["schedule_run"]
-summary = "List past runs of schedules with their result and log operation."
+summary = "List past runs of schedules with their result and journal operation."
 
 [[command.param]]
 name = "id"

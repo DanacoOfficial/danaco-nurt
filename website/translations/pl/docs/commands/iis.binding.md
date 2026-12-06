@@ -24,7 +24,7 @@ Powiązanie to trójka `address:port:host` protokołu, tak jak zapisuje ją IIS:
 
 Powiązanie `https` wskazuje certyfikat w magazynie hosta; to polecenie nie wiąże certyfikatu.
 
-Zmiana jest zmianą celu `iis:binding:<site>/<protocol>/<address:port:host>`. Plik przechodzi przez kosz, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
+Zmiana jest zmianą celu `iis:binding:<site>/<protocol>/<address:port:host>`. Plik przechodzi przez dziennik, a `undo` go przywraca. Bez `config` polecenie wymaga systemu Windows.
 
 ## Parametry {#parameters}
 
@@ -52,7 +52,7 @@ Zmiana jest zmianą celu `iis:binding:<site>/<protocol>/<address:port:host>`. Pl
 | Skutek | `local` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | `undo` przywraca plik konfiguracji z kosza. |
+| Warunki odwracalności | `undo` przywraca plik konfiguracji z dziennika. |
 
 ## Przykłady {#examples}
 

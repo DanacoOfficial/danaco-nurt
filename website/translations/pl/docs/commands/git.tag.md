@@ -41,20 +41,19 @@ i czasu. Autorem znacznika jest tożsamość osoby zatwierdzającej repozytorium
 `user.name` i `user.email`, a w końcu zegar wykonania.
 
 Przy `sign: true` znacznik opisany jest podpisywany kluczem wskazanym przez
-`user.signingKey` w formacie `gpg.format` (`openpgp`, `ssh` lub `x509`); bez `sign`
+`user.signingKey` w formacie `gpg.format` (`openpgp` lub `ssh`); bez `sign`
 decyduje ustawienie `tag.gpgSign`, a `sign: false` tworzy znacznik niepodpisany,
 gdy `tag.gpgSign` ma wartość `true`. Podpis OpenPGP jest tworzony przez program
 wskazany przez `gpg.openpgp.program` lub `gpg.program` (domyślnie `gpg`),
 uruchamiany przez usługę programów tak jak w `git.commit`; podpis SSH jest
-tworzony w procesie albo przez `gpg.ssh.program`, gdy jest ustawiony, a podpis
-X.509 przez `gpg.x509.program`, jak opisuje `git.commit`.
+tworzony w procesie, a `gpg.ssh.program` i podobne klucze nie są uruchamiane.
 Znacznik podpisany wymaga komunikatu; znacznik bez komunikatu pozostaje lekki
 i niepodpisany.
 
 `action: delete` usuwa odwołanie znacznika, z jego pliku luźnego i z `packed-refs`;
 obiekt znacznika pozostaje w bazie obiektów.
 
-Kosz odwołań znacznika jest zapisywany tylko wtedy, gdy `core.logAllRefUpdates`
+Dziennik odwołań znacznika jest zapisywany tylko wtedy, gdy `core.logAllRefUpdates`
 ma wartość `always`, z komunikatem `tag: tagging <id> (<subject>, <date>)`
 z `git tag`.
 
@@ -84,7 +83,7 @@ z `git tag`.
 | Skutek | `read` |
 | Odwracalność | `read` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Zmiany znaczników są odwracalne z kosza, który przechowuje poprzednią wartość każdego odwołania. |
+| Warunki odwracalności | Zmiany znaczników są odwracalne z dziennika, który przechowuje poprzednią wartość każdego odwołania. |
 | External use | `user_program`: `gpg`; Uruchamia gpg (gpg.openpgp.program lub gpg.program), gdy znacznik opisany jest podpisywany kluczem OpenPGP, niezależnie od tego, czy podano sign, czy ustawiono tag.gpgSign. |
 
 | Akcja | Skutek | Odwracalność | Uwaga |

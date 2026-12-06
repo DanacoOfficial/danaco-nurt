@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Stage interface. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Interfejs etapu {#stage-interface}
@@ -29,7 +29,7 @@ Potok jest wykonywany w stałych krokach. Kroki od 0 do 4 nie mają skutku w
 | `2` | odczyt | źródła i transformacje tworzą rekordy; rekordy plików zawierają `etag` | tylko odczyty |
 | `3` | kontrola | kontrole przed skutkiem (`assert`) | brak; niepowodzenie niczego nie zmienia |
 | `4` | plan | etap skutku oblicza swoje cele i planowany skutek; `preview` kończy się tutaj | tylko odczyty |
-| `5` | zastosowanie | etap skutku zmienia świat przez transakcję kosza | zmiana |
+| `5` | zastosowanie | etap skutku zmienia świat przez transakcję dziennika | zmiana |
 | `5a` | po | etapy po skutku odczytują rekordy skutku | brak |
 | `6` | weryfikacja | uruchamiany jest potok `verify`; niepowodzenie wycofuje skutek | wycofanie |
 | `7` | raport | budowany jest raport skutku | brak |
@@ -87,7 +87,7 @@ Rekordy przepływają między etapami w `RecordStream`, leniwym iteratorze
 * Element błędu kończy program. Strumień nie daje niczego po swoim pierwszym
   błędzie.
 * Elementy pominięte bez błędu (nieczytelny wpis podczas listowania, niedostępny
-  kanał kosza) są zapisywane przez kontekst jako istotne wpisy raportu; nie
+  kanał dziennika) są zapisywane przez kontekst jako istotne wpisy raportu; nie
   kończą programu.
 * Wyjściem etapu są rekordy, pojedyncza wartość (na przykład wynik `count`) albo
   nic. Może zawierać rekord nagłówka opisujący cały strumień (na przykład
@@ -125,10 +125,10 @@ jest potrzebne do wytworzenia nowej zawartości, a nie samą zawartość.
 
 ### Zastosowanie (krok 5) {#apply-step-5}
 
-Wykonawca dopuszcza operację i otwiera transakcję kosza. Etap otrzymuje plan
+Wykonawca dopuszcza operację i otwiera transakcję dziennika. Etap otrzymuje plan
 i transakcję; każda zmiana danych użytkownika przechodzi przez transakcję:
 wszystkie cele są deklarowane, a ich poprzedni stan jest zachowywany przed
-pierwszą zmianą, następnie zmiany są stosowane, a kosz sprawdza znaczniki
+pierwszą zmianą, następnie zmiany są stosowane, a dziennik sprawdza znaczniki
 encji (`E_STALE` przy niezgodności). Skutki poza systemem plików są oznaczane w
 transakcji jako nieodwracalne. Etap nigdy nie zatwierdza; wykonawca zatwierdza
 przy powodzeniu i wycofuje przy niepowodzeniu lub anulowaniu. Etap zwraca
@@ -157,12 +157,12 @@ następnego przez ograniczony kanał, więc wolny odbiorca zatrzymuje nadawcę, 
 konsoli nie zależy od rozmiaru strumienia; żaden plik nie przechowuje strumienia.
 Pliki `stdout`, `stderr` i `tee` są celami wykrywania zmian uruchomienia: ich
 poprzednia zawartość jest zachowywana przed startem pierwszego programu, a wpis
-kosza ją przywraca. Rekordem skutku jest jeden `exec`, który wymienia każdy program
+dziennika ją przywraca. Rekordem skutku jest jeden `exec`, który wymienia każdy program
 w `stages`, a ich statusy w `pipe_status`.
 
 `verify`, które kończy blok `steps` albo skrypt, jest krokiem 6 całego bloku.
 Wykonawca zatwierdza jedyny wpis bloku, uruchamia sprawdzenie na jego skutku i,
-gdy sprawdzenie zawodzi, wycofuje zatwierdzony wpis z kosza dokładnie tak jak
+gdy sprawdzenie zawodzi, wycofuje zatwierdzony wpis z dziennika dokładnie tak jak
 dla `verify` jednego potoku; błędem jest `E_ROLLED_BACK` z przyczyną sprawdzenia i
 różnicą wycofanych zmian. Bez `check` sprawdzeniem jest `project.check` projektu
 każdego zmienionego pliku; przed pierwszą zmianą wykonawca planuje kroki, aby
@@ -176,7 +176,7 @@ Etap sięga do świata wyłącznie przez swój kontekst wykonania:
 | Element | Przeznaczenie |
 |---|---|
 | system plików | dostęp do plików tylko do odczytu; zapisy przechodzą wyłącznie przez transakcję |
-| magazyn kosza | polecenia kosza (`history`, `undo`, `redo`, `journal.*`) |
+| magazyn dziennika | polecenia dziennika (`history`, `undo`, `redo`, `journal.*`) |
 | zegar | czas ścienny, czas monotoniczny, oczekiwanie |
 | host | fakty o hoście i środowisko procesu silnika |
 | konfiguracja, opcje żądania | obowiązujące ustawienia i opcje wywołania |
@@ -271,7 +271,7 @@ wykonania na długo; odbiorniki zdarzeń buforują je i dostarczają w kolejnoś
 Zegar udostępnia czas ścienny (nanosekundy od epoki Uniksa, UTC), czas
 monotoniczny, który uwzględnia uśpienie i nigdy nie maleje, odczyty wszystkich
 zegarów w jednej chwili (czas ścienny, identyfikator rozruchu, czas monotoniczny
-z uśpieniem i bez niego, używane przez kosz do mierzenia wieku wpisów) oraz
+z uśpieniem i bez niego, używane przez dziennik do mierzenia wieku wpisów) oraz
 anulowalne oczekiwanie.
 
 Host udostępnia fakty stałe (system operacyjny, wersja, architektura, nazwa

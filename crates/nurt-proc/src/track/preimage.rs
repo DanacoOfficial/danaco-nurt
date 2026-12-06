@@ -6,7 +6,7 @@
 // Responsibility:   Keeping the previous content of files before a run.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Keeping the previous content of files before a run: declared targets of
@@ -57,7 +57,7 @@ pub(super) struct Kept {
     pub(super) index: u32,
     /// How the journal kept the content.
     pub(super) mode: PreserveMode,
-    /// Bytes held by the log.
+    /// Bytes held by the journal.
     pub(super) bytes: u64,
     /// Content hash before the run, `sha256:…`.
     pub(super) hash_before: Option<String>,

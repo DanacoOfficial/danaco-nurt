@@ -6,7 +6,7 @@
 // Responsibility:   Commands of a native extension bound to functions of a library by the manifest (`[stage.call]`).
 // Dependencies:     libloading, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands of a native extension bound to functions of a library by the

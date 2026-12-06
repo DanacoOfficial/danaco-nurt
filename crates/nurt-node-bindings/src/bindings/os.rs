@@ -670,21 +670,16 @@ fn hardware_address(_name: &str) -> String {
 
 #[cfg(unix)]
 fn interface_addresses() -> Vec<Address> {
-    let mut head = std::mem::MaybeUninit::<*mut libc::ifaddrs>::uninit();
-    // SAFETY: `head` is a valid location for the list pointer; on success the
-    // list is released below with `freeifaddrs`.
-    if unsafe { libc::getifaddrs(head.as_mut_ptr()) } != 0 {
+    let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
+    // SAFETY: `getifaddrs` allocates the list that `freeifaddrs` releases below.
+    if unsafe { libc::getifaddrs(&mut list) } != 0 {
         return Vec::new();
     }
-    // SAFETY: a successful `getifaddrs` has written the head of the list,
-    // which is null when the list is empty.
-    let list = unsafe { head.assume_init() };
     let mut out = Vec::new();
     let mut cursor = list;
-    // SAFETY: `cursor` is null or an element of the list returned by
-    // `getifaddrs`, which stays valid until `freeifaddrs`; `as_ref` yields
-    // `None` for the null end of the list.
-    while let Some(entry) = unsafe { cursor.as_ref() } {
+    while !cursor.is_null() {
+        // SAFETY: `cursor` walks the list returned by `getifaddrs`.
+        let entry = unsafe { &*cursor };
         cursor = entry.ifa_next;
         let up = entry.ifa_flags & (libc::IFF_UP as u32) != 0;
         if !up {

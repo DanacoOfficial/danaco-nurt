@@ -4,9 +4,9 @@
 //
 // Module:           nurt-space::reclaim
 // Responsibility:   Reclaim of journal entries.
-// Dependencies:     nurt_contracts, nurt_fs, nurt_trash, rayon
+// Dependencies:     nurt_contracts, nurt_fs, nurt_journal, rayon
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reclaim of journal entries.
@@ -37,7 +37,7 @@ use nurt_contracts::journal::{EntryState, ExpiryReason, OpId, VolumeState};
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints};
 use rayon::prelude::*;
 
-use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem};
+use nurt_journal::store::{EntryCatalog, EntrySummary, HeldItem};
 
 use crate::admission::CostModel;
 use crate::measure::{self, Measurement};
@@ -55,7 +55,7 @@ const MAINTENANCE_OP: OpId = OpId(0);
 /// Scope of a reclaim of entry `op`.
 #[allow(
     clippy::disallowed_methods,
-    reason = "the space service releases trash entries and needs a reclaim scope"
+    reason = "the space service releases journal entries and needs a reclaim scope"
 )]
 pub(crate) fn reclaim_scope(op: OpId) -> TxScope {
     TxScope::new_for_journal(op, ScopePurpose::Reclaim)
@@ -64,7 +64,7 @@ pub(crate) fn reclaim_scope(op: OpId) -> TxScope {
 /// Scope of journal maintenance that belongs to no entry.
 #[allow(
     clippy::disallowed_methods,
-    reason = "calibration writes in the trash directory and needs a maintenance scope"
+    reason = "calibration writes in the journal directory and needs a maintenance scope"
 )]
 pub(crate) fn maintenance_scope() -> TxScope {
     TxScope::new_for_journal(MAINTENANCE_OP, ScopePurpose::Maintenance)
@@ -416,7 +416,7 @@ pub(crate) mod testing {
     use nurt_contracts::fs::{AbsPath, FileLock, VolumeId};
     use nurt_contracts::journal::{EntryState, ExpiredEntry, ExpiryReason, OpId};
 
-    use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
+    use nurt_journal::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
 
     use crate::measure::testing::{TestVolume, path};
 

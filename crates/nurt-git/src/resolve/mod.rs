@@ -6,7 +6,7 @@
 // Responsibility:   `git.resolve`: lists the conflicts of a stopped merge or rebase and resolves them by hunk or by side.
 // Dependencies:     bstr, command, gix, markers, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `git.resolve`: lists the conflicts of a stopped merge or rebase and
@@ -48,7 +48,7 @@ use nurt_contracts::value::Bytes;
 pub use command::GitResolveCommand;
 pub use markers::{Choice, Side};
 
-use crate::branch::{quoted_path, quoted_repo};
+use crate::branch::quoted_repo;
 use crate::repo::GitRepo;
 use crate::stage::{FileEdit, Resolved, StagedPath, plan_resolved};
 
@@ -252,7 +252,6 @@ pub struct ResolveRequest {
 #[derive(Debug)]
 pub struct ResolvePlan {
     stage: crate::stage::StagePlan,
-    resolved: Vec<(BString, Resolved)>,
     files: Vec<FileEdit>,
     path: BString,
     hunks_resolved: u64,
@@ -316,28 +315,6 @@ impl ResolvePlan {
     pub fn apply(self, repo: &GitRepo, tx: &mut dyn MutationTx) -> Result<Vec<StagedPath>> {
         self.stage.apply_with_files(repo, tx, &self.files)
     }
-}
-
-/// Writes the working tree files of all `plans` and one index in which all
-/// their resolved paths are staged. The transaction receives every target
-/// in one declaration before the first change, and one undo restores them.
-///
-/// # Errors
-///
-/// Returns `E_IO`, `E_GIT_LOCKED` and `E_STALE` as the stage plan reports
-/// them, and the errors of the transaction.
-pub fn apply_all(
-    plans: Vec<ResolvePlan>,
-    repo: &GitRepo,
-    tx: &mut dyn MutationTx,
-) -> Result<Vec<StagedPath>> {
-    let mut resolved = Vec::new();
-    let mut files = Vec::new();
-    for plan in plans {
-        resolved.extend(plan.resolved);
-        files.extend(plan.files);
-    }
-    plan_resolved(repo, &resolved)?.apply_with_files(repo, tx, &files)
 }
 
 /// Plans the resolution of `request`.
@@ -434,7 +411,6 @@ fn by_hunk(
     };
     Ok(ResolvePlan {
         stage: plan_resolved(repo, &items)?,
-        resolved: items,
         files: vec![FileEdit::Write {
             path: full.to_path_buf(),
             bytes: merged,
@@ -465,14 +441,12 @@ fn whole_file(
         .with_next_step(resolve_call(repo, request.path.as_bstr(), "take: ours")));
     }
     let Some(side) = request.take else {
-        return Err(
-            nothing_selected(repo, request.path.as_bstr()).with_next_step(format!(
-                "git.stage {} action: add paths: [{}] when the file was resolved by hand, or {}",
-                quoted_repo(repo.gix()),
-                quoted_path(repo.gix(), request.path.as_bstr()),
-                resolve_call(repo, request.path.as_bstr(), "take: ours")
-            )),
-        );
+        return Err(nothing_selected(repo, request.path.as_bstr()).with_next_step(format!(
+            "git.stage {} action: add paths: [\"{}\"] when the file was resolved by hand, or {}",
+            quoted_repo(repo.gix()),
+            request.path,
+            resolve_call(repo, request.path.as_bstr(), "take: ours")
+        )));
     };
     let entry = match side {
         Side::Ours => item.ours,
@@ -523,10 +497,8 @@ fn whole_file(
                 }),
         ),
     };
-    let items = vec![(request.path.clone(), resolved)];
     Ok(ResolvePlan {
-        stage: plan_resolved(repo, &items)?,
-        resolved: items,
+        stage: plan_resolved(repo, &[(request.path.clone(), resolved)])?,
         files: edit.into_iter().collect(),
         path: request.path.clone(),
         hunks_resolved: 0,
@@ -589,16 +561,15 @@ pub fn describe_left(repo: &GitRepo, effect: &mut GitEffect) -> Result<()> {
 
 fn resolve_call(repo: &GitRepo, path: &BStr, choice: &str) -> String {
     format!(
-        "git.resolve {} action: resolve path: {} {choice}",
-        quoted_repo(repo.gix()),
-        quoted_path(repo.gix(), path)
+        "git.resolve {} action: resolve path: \"{path}\" {choice}",
+        quoted_repo(repo.gix())
     )
 }
 
 fn invalid_path(path: &BStr) -> Error {
     Error::new(
         ErrorCode::Arg,
-        format!("{path} is not a path inside the working tree; use a path of a file inside it, written as an absolute path"),
+        format!("{path} is not a path inside the working tree; use a path relative to its root"),
     )
     .with_problem("invalid_path")
     .with_found(path.to_str_lossy().into_owned())
@@ -641,9 +612,8 @@ fn unsupported(repo: &GitRepo, path: &BStr, what: &str) -> Error {
     .with_problem("unsupported_conflict")
     .with_found(path.to_str_lossy().into_owned())
     .with_next_step(format!(
-        "git.stage {} action: add paths: [{}]",
-        quoted_repo(repo.gix()),
-        quoted_path(repo.gix(), path)
+        "git.stage {} action: add paths: [\"{path}\"]",
+        quoted_repo(repo.gix())
     ))
 }
 
@@ -659,9 +629,8 @@ fn marker_error(repo: &GitRepo, path: &BStr, failure: markers::MarkerError) -> E
         )
         .with_problem("malformed_markers")
         .with_next_step(format!(
-            "git.stage {} action: add paths: [{}]",
-            quoted_repo(repo.gix()),
-            quoted_path(repo.gix(), path)
+            "git.stage {} action: add paths: [\"{path}\"]",
+            quoted_repo(repo.gix())
         )),
         MarkerError::Unterminated(line) => Error::new(
             ErrorCode::GitUnsupported,
@@ -671,9 +640,8 @@ fn marker_error(repo: &GitRepo, path: &BStr, failure: markers::MarkerError) -> E
         )
         .with_problem("malformed_markers")
         .with_next_step(format!(
-            "git.stage {} action: add paths: [{}]",
-            quoted_repo(repo.gix()),
-            quoted_path(repo.gix(), path)
+            "git.stage {} action: add paths: [\"{path}\"]",
+            quoted_repo(repo.gix())
         )),
         MarkerError::UnknownHunk(number) => Error::new(
             ErrorCode::InvalidValue,

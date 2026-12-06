@@ -6,7 +6,7 @@
 // Responsibility:   The commands `schedule.create`, `schedule.list`, `schedule.remove`, `schedule.pause`, `schedule.resume`, `schedule.run` and `schedule.history`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `schedule.create`, `schedule.list`, `schedule.remove`,
@@ -16,9 +16,8 @@
 //! The commands read the store under the state directory of the execution
 //! context. They change definitions only through the transaction of the
 //! operation journal and notify the service through the [`ServiceLink`] of
-//! the context, when one is registered. Without a running service an active
-//! schedule is reported with `active: false, reason: service_not_running`; a
-//! paused, completed or expired one gives its state as the reason.
+//! the context, when one is registered. Without a running service a schedule
+//! is reported with `active: false, reason: service_not_running`.
 
 mod change;
 mod create;
@@ -221,13 +220,13 @@ fn schedule_record(
     now: Instant,
 ) -> Record {
     let state = shown_state(definition, entry);
-    // A schedule that is paused, completed or expired is inactive for that
-    // reason, whether or not the service runs; only an active one is
-    // inactive for want of the service.
-    let reason = match state {
-        ScheduleState::Active if !service_running => Some(SERVICE_NOT_RUNNING.to_owned()),
-        ScheduleState::Active => None,
-        other => Some(other.as_str().to_owned()),
+    let reason = if !service_running {
+        Some(SERVICE_NOT_RUNNING.to_owned())
+    } else {
+        match state {
+            ScheduleState::Active => None,
+            other => Some(other.as_str().to_owned()),
+        }
     };
     let next_run = entry
         .and_then(|entry| entry.next_run)

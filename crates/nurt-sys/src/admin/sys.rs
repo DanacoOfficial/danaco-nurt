@@ -6,7 +6,7 @@
 // Responsibility:   The system seen by the administration commands: programs that read and change it, files that describe it, the clock and the operating system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The system seen by the administration commands: programs that read and
@@ -300,13 +300,6 @@ impl Sys for CtxSys<'_> {
             "/"
         };
         let mut spec = ProgramSpec::new(call.program.clone(), call.args.clone(), cwd);
-        // The messages that decide the error are English whatever the language
-        // of the account: a program run in another language words its refusal
-        // in that language.
-        spec.env = vec![nurt_contracts::services::EnvVar {
-            name: "LC_ALL".to_owned(),
-            value: Some("C".to_owned()),
-        }];
         spec.env = call
             .env
             .iter()

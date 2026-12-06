@@ -1,6 +1,6 @@
 ---
 category: journal-and-undo
-title: Kosz, cofanie i bezpieczeństwo
+title: Dziennik, cofanie i bezpieczeństwo
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -10,13 +10,13 @@ title: Kosz, cofanie i bezpieczeństwo
 <!-- Responsibility:   Documents Journal, undo and safety. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
-# Kosz, cofanie i bezpieczeństwo {#journal-undo-and-safety}
+# Dziennik, cofanie i bezpieczeństwo {#journal-undo-and-safety}
 
 ## Wyświetlanie historii operacji {#show-the-history-of-operations}
 
-Pokaż pięć ostatnich operacji kosza.
+Pokaż pięć ostatnich operacji dziennika.
 
 ```nurt example
 history limit: 5
@@ -100,38 +100,38 @@ history path: "/home/user/app/src/a.go"
 
 ## Przypięcie operacji {#pin-an-operation}
 
-Zachowaj operację w koszu przez 24 godziny.
+Zachowaj operację w dzienniku przez 24 godziny.
 
 ```nurt example
-trash.pin 18 until: 24h
+journal.pin 18 until: 24h
 ```
 
 ```text expected
 18
 ```
 
-## Wyświetlanie miejsca kosza {#show-the-space-of-the-journal}
+## Wyświetlanie miejsca dziennika {#show-the-space-of-the-journal}
 
-Pokaż wolne miejsce oraz miejsce zajęte przez kosz woluminu.
+Pokaż wolne miejsce oraz miejsce zajęte przez dziennik woluminu.
 
 ```nurt example
-trash.space
+journal.space
 ```
 
 ```text expected
 free
 ```
 
-## Wyświetlanie stanu kosza {#show-the-state-of-the-journal}
+## Wyświetlanie stanu dziennika {#show-the-state-of-the-journal}
 
-Pokaż, czy kosz jest włączony i ile operacji zawiera.
+Pokaż, czy dziennik jest włączony i ile operacji zawiera.
 
 ```nurt example
-log.status
+journal.status
 ```
 
 ```text expected
-log
+journal
 ```
 
 ## Ustawienie limitów przechowywania {#set-the-retention-limits}
@@ -139,7 +139,7 @@ log
 Zachowaj ostatnie 100 operacji sesji.
 
 ```nurt example
-trash.limits steps: 100
+journal.limits steps: 100
 ```
 
 ```text expected
@@ -148,10 +148,10 @@ trash.limits steps: 100
 
 ## Usunięcie wygasłych wpisów {#purge-expired-entries}
 
-Usuń z kosza wpisy do danej operacji włącznie.
+Usuń z dziennika wpisy do danej operacji włącznie.
 
 ```nurt example
-trash.purge up_to: 17
+journal.purge up_to: 17
 ```
 
 ```text expected
@@ -184,7 +184,7 @@ newName
 
 ## Wyświetlanie operacji cofalnych tylko częściowo {#list-the-operations-that-were-only-partly-undoable}
 
-Wyświetl operacje, których zmiany są w koszu zachowane tylko częściowo.
+Wyświetl operacje, których zmiany są w dzienniku zachowane tylko częściowo.
 
 ```nurt example
 history state: partial limit: 10
@@ -280,22 +280,22 @@ undo file: "/home/user/app/src/a.go" since: ago(1h)
 
 ## Zwolnienie przypiętej operacji {#release-a-pinned-operation}
 
-Pozwól koszowi zwolnić operację, która była przypięta.
+Pozwól dziennikowi zwolnić operację, która była przypięta.
 
 ```nurt example
-trash.pin 18 release: true
+journal.pin 18 release: true
 ```
 
 ```text expected
 18
 ```
 
-## Ograniczenie wieku kosza dla konta {#limit-the-age-of-the-journal-for-the-account}
+## Ograniczenie wieku dziennika dla konta {#limit-the-age-of-the-journal-for-the-account}
 
 Zachowaj operacje z ostatnich siedmiu dni dla bieżącego konta.
 
 ```nurt example
-trash.limits age: 7d scope: user
+journal.limits age: 7d scope: user
 ```
 
 ```text expected

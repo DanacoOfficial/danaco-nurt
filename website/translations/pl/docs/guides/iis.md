@@ -11,7 +11,7 @@ commands: [iis.list, iis.site, iis.pool, iis.binding, iis.app, iis.state]
 
 ## Granice {#boundaries}
 
-Polecenia grupy `iis` zarządzają Internet Information Services na hoście z systemem Windows. Konfiguracja IIS to jeden plik, `C:/Windows/System32/inetsrv/config/applicationHost.config`. Polecenia, które zmieniają witryny, pule aplikacji, powiązania, aplikacje i katalogi wirtualne, edytują ten plik w miejscu zmiany, pozostawiają resztę tekstu bez zmian (komentarze, wcięcia, kolejność atrybutów, końce wierszy) i zapisują go przez kosz, więc `undo` przywraca plik; IIS wczytuje go ponownie po zmianie. Stan witryny lub puli żyje w usłudze, a nie w pliku, więc `iis.state` uruchamia `appcmd.exe`. Nie są potrzebne ani moduły `WebAdministration` i `IISAdministration` programu PowerShell, ani `powershell.exe`.
+Polecenia grupy `iis` zarządzają Internet Information Services na hoście z systemem Windows. Konfiguracja IIS to jeden plik, `C:/Windows/System32/inetsrv/config/applicationHost.config`. Polecenia, które zmieniają witryny, pule aplikacji, powiązania, aplikacje i katalogi wirtualne, edytują ten plik w miejscu zmiany, pozostawiają resztę tekstu bez zmian (komentarze, wcięcia, kolejność atrybutów, końce wierszy) i zapisują go przez dziennik, więc `undo` przywraca plik; IIS wczytuje go ponownie po zmianie. Stan witryny lub puli żyje w usłudze, a nie w pliku, więc `iis.state` uruchamia `appcmd.exe`. Nie są potrzebne ani moduły `WebAdministration` i `IISAdministration` programu PowerShell, ani `powershell.exe`.
 
 Każde polecenie poza `iis.state` przyjmuje `config`, ścieżkę innego pliku. Polecenia działają wtedy w każdym systemie: kopię konfiguracji serwera, pobraną na komputer z systemem Linux lub macOS, można tam odczytać i edytować, a wynik odesłać. Bez `config` polecenia wymagają systemu Windows i gdzie indziej kończą się `E_OS_ONLY`; użytkownik potrzebuje prawa odczytu i zapisu pliku, które daje `privilege: elevated`.
 
@@ -51,11 +51,11 @@ Czego polecenia nie robią: certyfikatów powiązań, sekcji uwierzytelniania i 
 
 | Polecenie | Cofnięcie |
 |---|---|
-| `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | Kosz przywraca `applicationHost.config`; katalogi na dysku nie są dotykane. |
+| `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | Dziennik przywraca `applicationHost.config`; katalogi na dysku nie są dotykane. |
 | `iis.state` `start`, `stop` | Zmiana przeciwna. |
 | `iis.state` `recycle` | Nieodwracalne: procesy robocze kończą się, a ich pamięć jest odrzucana. |
 
-Podgląd (`preview: true`) pokazuje zmianę celu i katalogi, które pozostają. Każde polecenie to jedna zmiana z jednym wpisem kosza; `undo` przywraca plik do stanu sprzed tej zmiany.
+Podgląd (`preview: true`) pokazuje zmianę celu i katalogi, które pozostają. Każde polecenie to jedna zmiana z jednym wpisem dziennika; `undo` przywraca plik do stanu sprzed tej zmiany.
 
 ## Ograniczenia {#limits}
 

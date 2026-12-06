@@ -6,7 +6,7 @@
 // Responsibility:   The stage schedule.run: runs the action of a schedule at once, outside its run times and its run limit.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `schedule.run`.
@@ -17,24 +17,21 @@ use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
     StageData, StageDescriptor, StageImpl, StageInput, StageOutput,
 };
-use nurt_contracts::value::{Instant, Record};
+use nurt_contracts::value::Record;
 
 use super::{now, running_link, schedule_record, store, text_arg};
 use crate::action::{PIPELINE_KIND, definition_hash};
-use crate::errors::{busy_elsewhere, conflict, failed, not_found};
+use crate::errors::{busy_elsewhere, failed, not_found};
 use crate::module::ModuleRequest;
-use crate::settings::ScheduleSettings;
-use crate::store::{Definition, RunRecord, RunState, RunTrigger, Store, check_id};
-use crate::trigger::time::value_duration;
+use crate::store::{Definition, check_id};
 
 /// `schedule.run`: runs the action of a schedule now, outside its run times
-/// and its run limit. The schedule is named by its identifier or by its label,
-/// when exactly one schedule has that label.
+/// and its run limit.
 ///
 /// With a running service the service executes the run, records it in the
 /// history with `trigger: manual` and returns the output of the action.
-/// Without the service the calling process runs a pipeline action itself and
-/// records the run in the history with `trigger: manual` as well.
+/// Without the service the calling process runs a pipeline action itself;
+/// such a run is not recorded in the history.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Run;
 
@@ -105,37 +102,10 @@ fn definition(args: &BoundArgs, ctx: &ExecCtx) -> Result<Definition, Error> {
             "`schedule.run` needs a value for `id`",
         )
     })?;
-    let store = store(ctx)?;
-    let named_by_id = check_id(&id);
-    if named_by_id.is_ok()
-        && let Some(definition) = store.load_definition(&id)?
-    {
-        return Ok(definition);
-    }
-    let mut labelled: Vec<Definition> = store
-        .load_definitions()?
-        .items
-        .into_iter()
-        .filter(|definition| definition.label == id)
-        .collect();
-    match labelled.len() {
-        0 => {
-            named_by_id?;
-            Err(not_found(std::slice::from_ref(&id)))
-        }
-        1 => Ok(labelled.remove(0)),
-        _ => {
-            let ids: Vec<&str> = labelled
-                .iter()
-                .map(|definition| definition.id.as_str())
-                .collect();
-            Err(conflict(format!(
-                "the label `{id}` names {} schedules ({}); give the identifier",
-                labelled.len(),
-                ids.join(", ")
-            )))
-        }
-    }
+    check_id(&id)?;
+    store(ctx)?
+        .load_definition(&id)?
+        .ok_or_else(|| not_found(std::slice::from_ref(&id)))
 }
 
 fn output_records(reply: &serde_json::Value) -> Vec<Record> {
@@ -173,87 +143,11 @@ fn run_here(definition: &Definition, ctx: &ExecCtx) -> Result<Vec<Record>, Error
     let Some(_lock) = store.try_run_lock(&definition.id)? else {
         return Err(busy_elsewhere(&definition.id));
     };
-    let started = now(ctx);
-    let timer = std::time::Instant::now();
-    let result = ctx
-        .pipelines()
-        .and_then(|runner| runner.run(pipeline, StageInput::none(), ctx))
-        .and_then(|output| match output.data {
-            StageData::Records(stream) => stream.collect_bounded(ctx.limits().max_records),
-            _ => Ok(Vec::new()),
-        });
-    let (state, message) = match &result {
-        Ok(_) => (
-            RunState::Ok,
-            "run by the console, without the service".to_owned(),
-        ),
-        Err(error) => (
-            RunState::Failed,
-            format!("run by the console, without the service: {}", error.message),
-        ),
-    };
-    // The run happened; a history that cannot be written does not hide its
-    // result.
-    let keep = ScheduleSettings::from_extensions(ctx.extensions()).history_keep;
-    let _ = record_run(
-        &store,
-        definition,
-        (started, timer.elapsed()),
-        (state, message),
-        keep,
-    );
-    result
-}
-
-/// Appends a manual run of `definition` to the history of the schedule.
-fn record_run(
-    store: &Store,
-    definition: &Definition,
-    (started, elapsed): (Instant, std::time::Duration),
-    (state, message): (RunState, String),
-    keep: u32,
-) -> Result<(), Error> {
-    let mut file = store.read_state()?;
-    let last = file
-        .history
-        .get(&definition.id)
-        .and_then(|runs| runs.last())
-        .map_or(0, |run| run.run);
-    let known = file
-        .schedules
-        .get(&definition.id)
-        .map_or(0, |entry| entry.runs);
-    let number = last.max(known).saturating_add(1);
-    if let Some(entry) = file.schedules.get_mut(&definition.id) {
-        entry.runs = number;
-        entry.last_run = Some(started);
-        entry.last_state = Some(state);
-        entry.last_exit_code = None;
+    let output = ctx.pipelines()?.run(pipeline, StageInput::none(), ctx)?;
+    match output.data {
+        StageData::Records(stream) => stream.collect_bounded(ctx.limits().max_records),
+        _ => Ok(Vec::new()),
     }
-    let keep = usize::try_from(keep).unwrap_or(usize::MAX);
-    let history = file.history.entry(definition.id.clone()).or_default();
-    history.push(RunRecord {
-        schedule: definition.id.clone(),
-        run: number,
-        trigger: RunTrigger::Manual,
-        scheduled_for: None,
-        started,
-        elapsed: value_duration(elapsed),
-        state,
-        exit_code: None,
-        reason: None,
-        operation: None,
-        job: None,
-        output_file: None,
-        output_sha256: None,
-        changed: None,
-        message: Some(message),
-    });
-    if history.len() > keep {
-        let excess = history.len() - keep;
-        history.drain(..excess);
-    }
-    store.write_state(&file)
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

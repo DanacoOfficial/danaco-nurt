@@ -34,10 +34,10 @@ Konwersja oparta na założeniu, która dotyczy obiektu zmiany, wymaga decyzji w
 
 - **Ścieżki bezwzględne.** Ścieżki są bezwzględne i ujęte w cudzysłów, z separatorem `/` w każdym systemie, a ścieżki względne są rozwiązywane względem parametru wywołania `base`. Zapis `cd D && CMD` ze ścieżką bezwzględną w tym samym wierszu jest konwertowany na parametr `cwd` polecenia `run`; katalog roboczy programu określa parametr `cwd`.
 - **Rekordy zamiast tekstu.** Polecenia zwracają rekordy z nazwanymi polami, dlatego `ps aux` odpowiada poleceniu `processes`, a kolejne polecenia filtrują wyniki według pól.
-- **Jedno polecenie modyfikujące na potok.** Potok zawierający dwa polecenia modyfikujące, połączone operatorem `&&` lub `;`, kończy się błędem `E_ONE_EFFECT`, a pierwsza propozycja umieszcza te zmiany w bloku `steps { … }`. Blok `steps` tworzy jeden wpis kosza i jest wykonywany atomowo.
+- **Jedno polecenie modyfikujące na potok.** Potok zawierający dwa polecenia modyfikujące, połączone operatorem `&&` lub `;`, kończy się błędem `E_ONE_EFFECT`, a pierwsza propozycja umieszcza te zmiany w bloku `steps { … }`. Blok `steps` tworzy jeden wpis dziennika i jest wykonywany atomowo.
 - **Podniesienie uprawnień jako parametr.** Podniesienie uprawnień określa parametr `privilege: elevated` polecenia, które tego wymaga; `sudo -i` i `su` kończą się błędem `E_AMBIGUOUS`, ponieważ sesja z podwyższonymi uprawnieniami nie jest poleceniem. Program nigdy nie żąda podania hasła.
 - **Rekurencja domyślna.** Odpowiedniki `rm -rf` i `cp -r` nie wymagają parametru `-r`, a nieistniejąca ścieżka jest pomijana.
-- **Wycofywanie zmian.** Zmiany plików są rejestrowane w koszu i mogą zostać przejrzane i wycofane poleceniami `history` i `undo`; efekty poza systemem plików są oznaczane jako nieodwracalne, chyba że polecenie ma operację odwrotną.
+- **Wycofywanie zmian.** Zmiany plików są rejestrowane w dzienniku i mogą zostać przejrzane i wycofane poleceniami `history` i `undo`; efekty poza systemem plików są oznaczane jako nieodwracalne, chyba że polecenie ma operację odwrotną.
 
 ## Odpowiedniki poleceń
 
@@ -64,9 +64,9 @@ Konstrukcja mająca bezpieczny odpowiednik może być od razu zapisana w postaci
 find "/srv/app" glob: "**/*.tmp" |> remove
 ```
 
-Program wymienia wyznaczone obiekty przed ich usunięciem, a kosz przechowuje usunięte pliki, które polecenie `undo` może przywrócić.
+Program wymienia wyznaczone obiekty przed ich usunięciem, a dziennik przechowuje usunięte pliki, które polecenie `undo` może przywrócić.
 
-Sekwencja poleceń modyfikujących jest konwertowana na jeden blok tworzący jeden wpis kosza (przewodnik migracji z bash):
+Sekwencja poleceń modyfikujących jest konwertowana na jeden blok tworzący jeden wpis dziennika (przewodnik migracji z bash):
 
 ```text
 mkdir -p /srv/out && cp -a /srv/in/data.csv /srv/out/

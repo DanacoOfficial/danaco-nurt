@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents schedule.run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # schedule.run
@@ -37,13 +37,8 @@ is still in progress, scheduled or manual, makes the command fail with
 `E_JOB_STATE`; the lock is shared by the service and every console process.
 
 Without the service, the calling process runs an action of kind `pipeline`
-itself, in the current session, and records the run in the history with
-`trigger: manual`, so that `schedule.history` lists it. Actions of other kinds
-run only in the service.
-
-The schedule is named by its identifier or by its label. A label that names
-more than one schedule fails with `E_PARAM_CONFLICT` and the identifiers; give
-an identifier then.
+itself, in the current session; such a run is not recorded in the history.
+Actions of other kinds run only in the service.
 
 A definition whose action no longer matches its integrity hash is not run.
 
@@ -51,7 +46,7 @@ A definition whose action no longer matches its integrity hash is not run.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `id` | `text` | required | Identifier or label of the schedule to run. |
+| `id` | `text` | required | Schedule to run. |
 
 ## Input and output
 
@@ -105,8 +100,7 @@ its stages.
 
 ## Related
 
-`schedule.history` lists the runs made by the service and the manual runs of
-the console; `schedule.create`
+`schedule.history` lists the runs made by the service; `schedule.create`
 with `run_now: true` runs a new schedule at creation.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

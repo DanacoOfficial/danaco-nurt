@@ -6,7 +6,7 @@
 # Responsibility:   Script types.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Types of the JSON formats ``nurt-request/1``, ``nurt-response/1`` and ``nurt-report/1``.
@@ -141,17 +141,17 @@ IrreversibleReason = Literal[
     "package_changed",
     "previous_content_not_kept",
     "no_space_for_copy",
-    "trash_inactive",
+    "journal_inactive",
     "network_volume",
     "removable_volume",
     "purged",
     "special_file",
-    "too_large_for_trash",
+    "too_large_for_journal",
     "released_for_space",
     "job_output_removed",
     "process_state_changed",
-    "trash_entries_expired",
-    "trash_error",
+    "journal_entries_expired",
+    "journal_error",
 ]
 
 
@@ -405,8 +405,8 @@ NotableCode = Literal[
     "tests_none",
     "trust_config_ignored",
     "project_config_ignored",
-    "trash_config_ignored",
-    "trash_oversize",
+    "journal_config_ignored",
+    "journal_oversize",
     "source_unavailable",
     "settings_broadcast",
     "hooks_skipped",
@@ -568,11 +568,11 @@ ErrorCode = Literal[
     "E_STAGE_FAILED",
     "E_ROLLED_BACK",
     "E_ROLLBACK_FAILED",
-    "E_LOG_NOOP",
-    "E_TRASH_EXPIRED",
-    "E_LOG_CONFLICT",
-    "E_LOG_PARTIAL",
-    "E_TRASH_CORRUPT",
+    "E_JOURNAL_NOOP",
+    "E_JOURNAL_EXPIRED",
+    "E_JOURNAL_CONFLICT",
+    "E_JOURNAL_PARTIAL",
+    "E_JOURNAL_CORRUPT",
     "E_UNKNOWN_JOB",
     "E_JOB_STATE",
     "E_INTERACTIVE",

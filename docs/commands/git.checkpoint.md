@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.checkpoint. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.2, 2026-11-28 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.checkpoint
@@ -68,7 +68,7 @@ conversion, `ident` and `working-tree-encoding` are applied.
 |---|---|---|---|
 | `repo` | `path` | required | Repository or path inside it. |
 | `action` | `enum(create\|list\|compare\|restore\|delete)` | required | Operation on checkpoints. |
-| `label` | `text` | none | Label of a new checkpoint; with `compare`, `restore` and `delete` the label of the checkpoint to use instead of `checkpoint_id`. A label that no checkpoint has fails with `E_NOT_FOUND`, a label of several checkpoints with `E_ARG` (`ambiguous_label`) naming them; `label` and `checkpoint_id` together fail with `E_INVALID_VALUE`. |
+| `label` | `text` | none | Label of a new checkpoint. |
 | `checkpoint_id` | `text \| list<text>` | none | Checkpoint to compare or restore, or checkpoints to delete. |
 | `against` | `text` | the working tree | With compare: revision or checkpoint to compare with. |
 | `stat` | `bool` | `false` | With compare: only changed files with added and removed lines. |

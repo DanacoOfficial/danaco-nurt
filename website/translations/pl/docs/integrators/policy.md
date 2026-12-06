@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Policy. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Polityka {#policy}
@@ -137,7 +137,7 @@ Cele obliczane w czasie wykonania (URL odczytany z pliku) mają `source: "record
 
 ## Potwierdzenie przez użytkownika {#confirmation-by-the-user}
 
-Host, który przed zmianą pyta użytkownika, uruchamia program z `preview: true`, pokazuje cele i różnice z raportu, a następnie uruchamia ten sam program bez `preview`. Kosz rejestruje każdą zmianę; `undo` cofa operację według jej numeru `op`.
+Host, który przed zmianą pyta użytkownika, uruchamia program z `preview: true`, pokazuje cele i różnice z raportu, a następnie uruchamia ten sam program bez `preview`. Dziennik rejestruje każdą zmianę; `undo` cofa operację według jej numeru `op`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

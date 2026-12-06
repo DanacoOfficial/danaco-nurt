@@ -119,7 +119,7 @@ search /fn (?<name>\w+)/ "/home/user/app/src" only_matching: true
 /home/user/app/src/main.rs:1:1: fn main
 ```
 
-Przeszukanie kosza bez uwzględniania wielkości liter, z jednym wierszem kontekstu.
+Przeszukanie dziennika bez uwzględniania wielkości liter, z jednym wierszem kontekstu.
 
 ```nurt example
 search "warning" "/home/user/app/logs" case_sensitive: false context: 1

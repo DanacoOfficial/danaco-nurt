@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents service. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # service {#service}
@@ -31,8 +31,8 @@ nurt service status
 Uprzywilejowana usługa podniesienia uprawnień (`nurt service install --elevation`, `uninstall --elevation` oraz jej wiersz w `nurt service status`) nie wchodzi w skład wydania 0.1.7; do czasu jej wydania backend podniesienia uprawnień `broker` jest zgłaszany jako `not_installed`, a wywołania z podniesionymi uprawnieniami używają `sudo`, `doas` lub `run0`.
 
 `service` jest podpoleceniem programu `nurt`, a nie poleceniem języka potoków.
-Usługa działająca w tle hostuje moduł wolnego miejsca kosza oraz moduł
-harmonogramu. Kosz przechowuje poprzednią zawartość zmienionych plików
+Usługa działająca w tle hostuje moduł wolnego miejsca dziennika oraz moduł
+harmonogramu. Dziennik przechowuje poprzednią zawartość zmienionych plików
 tylko wtedy, gdy usługa działa, a harmonogramy uruchamiają się tylko wtedy,
 gdy usługa działa; bez niej harmonogram zgłasza `active: false` z `reason:
 service_not_running`.
@@ -79,7 +79,7 @@ sesji (lingering). `install` włącza utrzymywanie sesji przez
 `org.freedesktop.login1.Manager.SetUserLinger` i zgłasza wynik w `linger`. Gdy
 system odrzuca żądanie, na przykład ponieważ polityka polkit wymaga
 administratora, instalacja nadal się udaje z `linger: false` i uwagą: usługa
-uruchamia się, gdy konto się loguje, a do tego czasu kosz nie przechowuje
+uruchamia się, gdy konto się loguje, a do tego czasu dziennik nie przechowuje
 poprzedniej zawartości, a harmonogramy zgłaszają `service_not_running`. Tryb
 `system` nie zależy od sesji logowania.
 
@@ -159,7 +159,7 @@ nie działa; `modules` odwzorowuje `space` i `schedule` na `starting`, `running`
 
 `run` zapisuje wyłącznie `service.lock`, `service.hb`, `service.sock` oraz, przez
 moduł harmonogramu, `schedules/state.json` w katalogu stanu. Te pliki nie
-przechodzą przez kosz. Definicje harmonogramów w `schedules/definitions/` są
+przechodzą przez dziennik. Definicje harmonogramów w `schedules/definitions/` są
 zmieniane wyłącznie przez konsolę.
 
 `install` i `uninstall` zmieniają konfigurację menedżera usług. W systemie Linux
@@ -183,7 +183,7 @@ działa:
 schedule.list state: active |> filter reason == "service_not_running" |> select label reason
 ```
 
-Pokaż błędy zapisane w koszu przez jednostkę usługi:
+Pokaż błędy zapisane w dzienniku przez jednostkę usługi:
 
 ```nurt example
 logs unit: "nurt-service" level: error

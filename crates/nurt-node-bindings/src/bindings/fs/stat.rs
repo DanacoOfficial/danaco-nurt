@@ -6,7 +6,7 @@
 // Responsibility:   Stat records in the field order of Node and their transfer to the stat arrays.
 // Dependencies:     std, nurt_js
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stat records in the field order of Node.

@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents iis.binding. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis.binding
@@ -31,7 +31,7 @@ A binding is the triple `address:port:host` of a protocol, as IIS writes it: `*:
 
 The binding of `https` names the certificate in the store of the host; this command does not bind a certificate.
 
-The change is a change of the target `iis:binding:<site>/<protocol>/<address:port:host>`. The file goes through the trash and `undo` restores it. Without `config` the command needs Windows.
+The change is a change of the target `iis:binding:<site>/<protocol>/<address:port:host>`. The file goes through the journal and `undo` restores it. Without `config` the command needs Windows.
 
 ## Parameters
 
@@ -59,7 +59,7 @@ The change is a change of the target `iis:binding:<site>/<protocol>/<address:por
 | Effect | `local` |
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `builtin` |
-| Reversibility conditions | `undo` restores the configuration file from the trash. |
+| Reversibility conditions | `undo` restores the configuration file from the journal. |
 
 ## Examples
 

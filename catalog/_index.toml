@@ -6,16 +6,16 @@
 # Responsibility:   Configuration or catalog data of catalog/_index.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 229
+total = 228
 
 [[file]]
 name = "core"
 file = "core.toml"
-summary = "Core commands for files, text, records, programs, saved recipes, the log, the trash and help."
+summary = "Core commands for files, text, records, programs, saved recipes, the journal and help."
 commands = 37
 
 [[file]]
@@ -46,7 +46,7 @@ commands = 10
 name = "git"
 file = "git.toml"
 summary = "Git repositories."
-commands = 24
+commands = 23
 
 [[file]]
 name = "archive"
@@ -115,22 +115,10 @@ summary = "Schedules of pipelines."
 commands = 7
 
 [[file]]
-name = "trash"
-file = "trash.toml"
-summary = "Management of the trash: its space, limits, pinned entries and the release of entries."
-commands = 4
-
-[[file]]
-name = "log"
-file = "log.toml"
-summary = "The count of the entries of the operation log, its oldest entry and its scope."
-commands = 1
-
-[[file]]
-name = "session"
-file = "session.toml"
-summary = "The changes, marks and summary of a session."
-commands = 3
+name = "journal"
+file = "journal.toml"
+summary = "Management of the journal, its space, limits, state, pinned entries, and the changes, marks and summary of a session."
+commands = 8
 
 [[file]]
 name = "program"

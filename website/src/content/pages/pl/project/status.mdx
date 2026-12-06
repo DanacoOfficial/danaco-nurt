@@ -16,9 +16,9 @@ keywords: [stan bieżący, wersja 0.1.7, systemy, architektury, interfejsy, kata
 
 ## Wersja 0.1.7
 
-Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.7 z datą 4 grudnia 2026; wydania 0.1.4 nie było. Front-end języka, silnik, katalog poleceń, kosz cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
+Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.7 z datą 4 grudnia 2026; wydania 0.1.4 nie było. Front-end języka, silnik, katalog poleceń, dziennik cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
 
-Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [kosz zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
+Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
 
 Wersja 0.1.7 przyniosła:
 
@@ -80,7 +80,7 @@ W Linuksie plik wykonywalny łączy liblzma statycznie i działa w systemie bez 
 | Protokół | `nurt-rpc/1` | 1 |
 | Interfejs C | `libnurt`, `nurt.h`, `libnurt.so.1` | `NURT_ABI_MAJOR` 1, `NURT_ABI_MINOR` 0 |
 
-Program wiersza poleceń ma podpolecenia `exec`, `script`, `test`, `repl`, `check`, `fmt`, `ast`, `schema`, `catalog`, `help`, `history`, `undo`, `redo`, `serve`, `mcp`, `lsp`, `migrate`, `service`, `trash`, `ext`, `doctor` i `version` oraz interpretery `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` i `npx`. `nurt mcp` uruchamia serwer Model Context Protocol przez standardowe wejście i wyjście lub przez HTTP, a `nurt lsp` uruchamia serwer języka. Powiązania dla Pythona, Go, Node, Javy i .NET czytają odpowiedzi silnika w kształcie, w jakim je zwraca.
+Program wiersza poleceń ma podpolecenia `exec`, `script`, `test`, `repl`, `check`, `fmt`, `ast`, `schema`, `catalog`, `help`, `history`, `undo`, `redo`, `serve`, `mcp`, `lsp`, `migrate`, `service`, `journal`, `ext`, `doctor` i `version` oraz interpretery `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` i `npx`. `nurt mcp` uruchamia serwer Model Context Protocol przez standardowe wejście i wyjście lub przez HTTP, a `nurt lsp` uruchamia serwer języka. Powiązania dla Pythona, Go, Node, Javy i .NET czytają odpowiedzi silnika w kształcie, w jakim je zwraca.
 
 ## Katalog poleceń
 

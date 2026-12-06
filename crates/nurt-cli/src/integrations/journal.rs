@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-cli::integrations::journal
-// Responsibility:   The `trash` subcommand: maintenance of the trash of a volume.
-// Dependencies:     nurt_contracts, nurt_core, nurt_fs, nurt_trash, serde_json
+// Responsibility:   The `journal` subcommand: maintenance of the journal of a volume.
+// Dependencies:     nurt_contracts, nurt_core, nurt_fs, nurt_journal, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The `trash` subcommand: maintenance of the trash of a volume.
+//! The `journal` subcommand: maintenance of the journal of a volume.
 //!
-//! The only form is `trash salvage <volume>`. It reports the entries of the
+//! The only form is `journal salvage <volume>`. It reports the entries of the
 //! journal on the volume that need manual repair and the state of the hash
 //! chain of the account index. Nothing is changed: a repaired entry is
-//! released with `trash.purge`, and its preserved data is copied out with
+//! released with `journal.purge`, and its preserved data is copied out with
 //! `journal.salvage`. The exit code is 0 when no entry needs repair and the
 //! chain has no broken link, and 1 otherwise.
 
@@ -25,14 +25,14 @@ use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::{AbsPath, Fs};
 use nurt_core::config::{ConfigLoader, ConfigSources};
 use nurt_core::system::SystemHost;
-use nurt_trash::salvage::{self, Damage, DamagedEntry, LinkStatus};
-use nurt_trash::volumes::{Registry, state_dir};
+use nurt_journal::salvage::{self, Damage, DamagedEntry, LinkStatus};
+use nurt_journal::volumes::{Registry, state_dir};
 use serde_json::Value;
 
 use crate::app::CliError;
 use crate::exit;
 
-/// Parses the arguments of `trash` and returns the volume path.
+/// Parses the arguments of `journal` and returns the volume path.
 ///
 /// # Errors
 ///
@@ -40,21 +40,21 @@ use crate::exit;
 pub fn parse(args: &[String]) -> Result<PathBuf, CliError> {
     let Some((form, rest)) = args.split_first() else {
         return Err(CliError::Usage(
-            "`trash` needs `salvage <volume>`".to_owned(),
+            "`journal` needs `salvage <volume>`".to_owned(),
         ));
     };
     if form != "salvage" {
         return Err(CliError::Usage(format!(
-            "unknown form `{form}` of `trash`; use `salvage <volume>`"
+            "unknown form `{form}` of `journal`; use `salvage <volume>`"
         )));
     }
     match rest {
         [volume] => Ok(PathBuf::from(volume)),
         [] => Err(CliError::Usage(
-            "`trash salvage` needs a volume: `trash salvage <volume>`".to_owned(),
+            "`journal salvage` needs a volume: `journal salvage <volume>`".to_owned(),
         )),
         [_, extra, ..] => Err(CliError::Usage(format!(
-            "unknown argument `{extra}` of `trash salvage`"
+            "unknown argument `{extra}` of `journal salvage`"
         ))),
     }
 }
@@ -106,17 +106,17 @@ fn write_entry(out: &mut dyn Write, entry: &DamagedEntry) -> std::io::Result<()>
     Ok(())
 }
 
-fn trash_error(message: String) -> CliError {
+fn journal_error(message: String) -> CliError {
     CliError::from(Error::new(ErrorCode::NotFound, message))
 }
 
-/// Runs `nurt trash` and writes the report to `out`.
+/// Runs `nurt journal` and writes the report to `out`.
 ///
 /// # Errors
 ///
 /// Returns a usage error for invalid arguments, the error of the file system
 /// or of the configuration when the volume or the registry cannot be read,
-/// and `E_NOT_FOUND` when the volume has no trash.
+/// and `E_NOT_FOUND` when the volume has no journal.
 pub fn execute(args: &[String], out: &mut dyn Write) -> Result<u8, CliError> {
     let volume_path = parse(args)?;
     let absolute = std::path::absolute(&volume_path).map_err(|error| {
@@ -141,8 +141,8 @@ pub fn execute(args: &[String], out: &mut dyn Write) -> Result<u8, CliError> {
         .into_iter()
         .find(|record| record.id == volume.id)
         .ok_or_else(|| {
-            trash_error(format!(
-                "the volume at {} has no trash; run a changing command on it first",
+            journal_error(format!(
+                "the volume at {} has no journal; run a changing command on it first",
                 volume.mount
             ))
         })?;
@@ -156,7 +156,7 @@ pub fn execute(args: &[String], out: &mut dyn Write) -> Result<u8, CliError> {
         .count();
     writeln!(
         out,
-        "volume: {}  trash: {}  damaged: {}  chain: {}  forks: {}  unverifiable: {unverifiable}",
+        "volume: {}  journal: {}  damaged: {}  chain: {}  forks: {}  unverifiable: {unverifiable}",
         volume.mount,
         record.journal,
         damaged.len(),
@@ -177,7 +177,7 @@ pub fn execute(args: &[String], out: &mut dyn Write) -> Result<u8, CliError> {
     }
 }
 
-/// Runs `nurt trash` on the standard output of the process.
+/// Runs `nurt journal` on the standard output of the process.
 ///
 /// # Errors
 ///
@@ -243,7 +243,7 @@ mod tests {
 
     #[test]
     fn a_volume_without_a_journal_is_not_found() {
-        let error = trash_error("the volume has no trash".to_owned());
+        let error = journal_error("the volume has no journal".to_owned());
         assert!(matches!(
             error,
             CliError::Language(error) if error.code == ErrorCode::NotFound

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/network.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -235,12 +235,6 @@ name = "resume"
 type = "bool"
 default = "true"
 summary = "Continue a partial download."
-
-[[command.param]]
-name = "parents"
-type = "bool"
-default = "true"
-summary = "Create missing parent directories of the file."
 
 [[command.param]]
 name = "hash"

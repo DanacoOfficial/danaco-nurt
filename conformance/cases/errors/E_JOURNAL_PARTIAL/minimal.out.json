@@ -1,0 +1,8 @@
+{
+  "schema_valid": true,
+  "json_round_trip": true,
+  "cbor_round_trip": true,
+  "text": "ERROR replace · E_JOURNAL_PARTIAL · stage 4 · conformance case",
+  "markdown": "ERROR replace · E_JOURNAL_PARTIAL · stage 4 · conformance case",
+  "compact": "ERROR replace · E_JOURNAL_PARTIAL · stage 4 · conformance case\nreport kind=replace status=failed\nerror code=E_JOURNAL_PARTIAL stage=4 message=\"conformance case\""
+}

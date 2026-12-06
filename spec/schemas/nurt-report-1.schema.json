@@ -309,8 +309,8 @@
         "rename_incomplete", "detection_scope", "exit_nonzero", "post_stages_deferred",
         "rollback_partial", "output_binary", "spool_limit", "stdin_closed_early", "job_lost",
         "tool_missing", "tests_none", "trust_config_ignored", "project_config_ignored",
-        "trash_config_ignored",
-        "trash_oversize", "source_unavailable", "settings_broadcast", "hooks_skipped",
+        "journal_config_ignored",
+        "journal_oversize", "source_unavailable", "settings_broadcast", "hooks_skipped",
         "history_rewritten", "force_push", "detached_head", "branch_deleted_unmerged",
         "fast_forward", "conflicts", "untracked_removed", "local_changes_carried",
         "filter_not_applied", "credential_helper_ignored", "ssh_command_ignored",
@@ -340,9 +340,9 @@
       "enum": [
         "external_effect", "remote_ref_updated", "network", "database", "process_stopped",
         "service_changed", "package_changed", "previous_content_not_kept", "no_space_for_copy",
-        "trash_inactive", "network_volume", "removable_volume", "purged", "special_file",
-        "too_large_for_trash", "released_for_space", "job_output_removed", "process_state_changed",
-        "trash_entries_expired", "trash_error"
+        "journal_inactive", "network_volume", "removable_volume", "purged", "special_file",
+        "too_large_for_journal", "released_for_space", "job_output_removed", "process_state_changed",
+        "journal_entries_expired", "journal_error"
       ]
     },
     "error_code": {
@@ -359,8 +359,8 @@
         "E_PATCH_REJECTED", "E_OUT_OF_RANGE", "E_STALE", "E_ENCODING", "E_IO", "E_PERMISSION", "E_EXISTS",
         "E_NOT_FOUND", "E_IN_USE", "E_PRIVILEGE", "E_NO_SPACE", "E_TIMEOUT", "E_CANCELLED", "E_LIMIT",
         "E_CONFIRM", "E_APPROVAL_REQUIRED", "E_STAGE_FAILED", "E_ROLLED_BACK", "E_ROLLBACK_FAILED",
-        "E_LOG_NOOP", "E_TRASH_EXPIRED", "E_LOG_CONFLICT", "E_LOG_PARTIAL",
-        "E_TRASH_CORRUPT", "E_UNKNOWN_JOB", "E_JOB_STATE", "E_INTERACTIVE", "E_TEST_NO_FRAMEWORK",
+        "E_JOURNAL_NOOP", "E_JOURNAL_EXPIRED", "E_JOURNAL_CONFLICT", "E_JOURNAL_PARTIAL",
+        "E_JOURNAL_CORRUPT", "E_UNKNOWN_JOB", "E_JOB_STATE", "E_INTERACTIVE", "E_TEST_NO_FRAMEWORK",
         "E_UNKNOWN_RUN",
         "E_UNKNOWN_ANALYSIS", "E_OUTPUT_PARSE", "E_NETWORK", "E_HASH_MISMATCH", "E_SERVICE",
         "E_SERVICE_NOT_RUNNING", "E_CATALOG", "E_CONFIG", "E_GIT_NOT_REPOSITORY", "E_GIT_REVISION", "E_GIT_REF",

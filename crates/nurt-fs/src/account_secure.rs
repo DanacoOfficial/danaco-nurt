@@ -6,7 +6,7 @@
 // Responsibility:   Creates, reads, moves and removes journal entries of an account through checked directory descriptors and hands new entries to the account before use.
 // Dependencies:     libc, rustix, xattr, std
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Access to journal entries of an account without a file system identity
 //! (Unix systems other than Linux, and the portable path on Linux).
@@ -43,10 +43,13 @@ use rustix::fs::{AtFlags, Dir, FileType, FlockOperation, RenameFlags};
 use rustix::io::Errno;
 use xattr::FileExt;
 
+/// Prefix of the journal directories of earlier releases (`.nurt-journal`,
+/// `.nurt-journal.noindex`).
+const LEGACY_JOURNAL_DIR: &str = ".nurt-journal";
+
 /// Names that mark a directory of the journal of an account: the directory
 /// `.nurt` with its command log and trash, the roots of the trash at a mount
-/// point and the roots of the system directories. A name that starts with
-/// `.nurt.` is one that `journal.dir_name` configures instead of `.nurt`.
+/// point and the roots of the system directories.
 const JOURNAL_NAMES: [&str; 5] = [
     ".nurt",
     ".nurt.noindex",
@@ -55,13 +58,10 @@ const JOURNAL_NAMES: [&str; 5] = [
     "nurt.trash",
 ];
 
-/// Prefix of the directory names that `journal.dir_name` configures.
-const CONFIGURED_PREFIX: &str = ".nurt.";
-
 /// Whether a path component names a directory of the journal of an account.
 pub(crate) fn is_journal_name(name: &std::ffi::OsStr) -> bool {
     let name = name.to_string_lossy();
-    name.starts_with(CONFIGURED_PREFIX) || JOURNAL_NAMES.contains(&name.as_ref())
+    name.starts_with(LEGACY_JOURNAL_DIR) || JOURNAL_NAMES.contains(&name.as_ref())
 }
 
 /// The account that owns the journal.
@@ -817,12 +817,12 @@ mod tests {
         std::fs::create_dir(&state).unwrap();
         let owner = me(&state);
         let dir = open_dir(&owner, &state).unwrap();
-        create_dir_in(&owner, &dir, OsStr::new(".nurt"), 0o750).unwrap();
-        let journal = open_dir(&owner, &state.join(".nurt")).unwrap();
+        create_dir_in(&owner, &dir, OsStr::new(".nurt-journal"), 0o750).unwrap();
+        let journal = open_dir(&owner, &state.join(".nurt-journal")).unwrap();
         let file = create_file_in(&owner, &journal, OsStr::new("op.json"), 0o640).unwrap();
         drop(file);
-        let dir_meta = std::fs::metadata(state.join(".nurt")).unwrap();
-        let file_meta = std::fs::metadata(state.join(".nurt/op.json")).unwrap();
+        let dir_meta = std::fs::metadata(state.join(".nurt-journal")).unwrap();
+        let file_meta = std::fs::metadata(state.join(".nurt-journal/op.json")).unwrap();
         assert_eq!(dir_meta.permissions().mode() & 0o777, 0o750);
         assert_eq!(file_meta.permissions().mode() & 0o777, 0o640);
         assert_eq!((file_meta.uid(), file_meta.gid()), (owner.uid, owner.gid));
@@ -887,11 +887,11 @@ mod tests {
         let elsewhere = root.path().join("elsewhere");
         std::fs::create_dir_all(&state).unwrap();
         std::fs::create_dir(&elsewhere).unwrap();
-        std::os::unix::fs::symlink(&elsewhere, state.join(".nurt")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, state.join(".nurt-journal")).unwrap();
         let owner = me(&state);
-        let error = open_dir(&owner, &state.join(".nurt")).unwrap_err();
+        let error = open_dir(&owner, &state.join(".nurt-journal")).unwrap_err();
         assert_ne!(error.raw_os_error(), None);
-        assert!(open_dir(&owner, &state.join(".nurt/ops")).is_err());
+        assert!(open_dir(&owner, &state.join(".nurt-journal/ops")).is_err());
         // Above the state directory a link is followed: it is not the account's.
         let alias = root.path().join("alias");
         std::os::unix::fs::symlink(&state, &alias).unwrap();
@@ -931,7 +931,7 @@ mod tests {
     /// moved away and the directory that the link points to.
     fn swapped_directory(root: &Path, owner: &Owner<'_>) -> (OwnedFd, PathBuf, PathBuf) {
         let state = root.join("state");
-        let journal = state.join(".nurt");
+        let journal = state.join(".nurt-journal");
         let ops = journal.join("ops");
         let outside = root.join("outside");
         std::fs::create_dir_all(&ops).unwrap();
@@ -969,7 +969,7 @@ mod tests {
             .map(|(name, _)| name)
             .collect();
         assert_eq!(names.len(), 3);
-        assert!(open_dir(&owner, &state.join(".nurt/ops")).is_err());
+        assert!(open_dir(&owner, &state.join(".nurt-journal/ops")).is_err());
     }
 
     #[test]

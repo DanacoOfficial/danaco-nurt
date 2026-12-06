@@ -55,7 +55,7 @@ Zachowanie ostatniego pliku z listy:
 find "/home/user/project" |> last 1
 ```
 
-Wyświetlenie ostatnich dwóch wierszy kosza:
+Wyświetlenie ostatnich dwóch wierszy dziennika:
 
 ```nurt example
 lines "/home/user/app.log" |> last 2

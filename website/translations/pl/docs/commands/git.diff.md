@@ -70,18 +70,6 @@ znakami nowego wiersza. `git.stage hunks:` i `git.restore hunks:` przyjmują
 identyfikator w postaci `path#number`, `path#number:fingerprint` albo z
 wierszami `path#number@2-4,7`; odcisk, który już nie pasuje, jest odrzucany.
 
-### Widok tekstowy i Markdown {#text-and-markdown-view}
-
-Widok tekstowy i widok Markdown zapisują fragmenty jako różnicę w formacie
-unified, którą czytają `git apply` i `patch`: dla każdego pliku wiersze
-`--- a/path` i `+++ b/path` (`/dev/null` dla pliku dodanego albo usuniętego),
-potem `@@ -old +new @@ section` i wiersze każdego fragmentu. Plik binarny to
-wiersz `Binary files a/path and b/path differ`; zmiana trybu to wiersze
-`old mode` i `new mode`. Ścieżki pod katalogiem bazowym wywołania są
-względne. Identyfikator i odcisk fragmentu nie są zapisywane; rekordy ze
-wszystkimi polami dają szczegółowość `detailed`, parametr `fields` i widok
-JSON. W Markdown różnica jest blokiem oznaczonym jako `diff`.
-
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |

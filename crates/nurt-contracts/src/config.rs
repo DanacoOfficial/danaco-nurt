@@ -6,7 +6,7 @@
 // Responsibility:   Configuration `nurt-config/1`: keys, defaults, levels, precedence and trust.
 // Dependencies:     indexmap, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Configuration `nurt-config/1`: keys, defaults, levels, precedence and trust.
@@ -987,7 +987,7 @@ fixed_schema!(
 #[serde(rename_all = "snake_case")]
 pub enum Oversize {
     /// Perform the operation without keeping the previous content; the report
-    /// marks it as irreversible (`too_large_for_trash`).
+    /// marks it as irreversible (`too_large_for_journal`).
     #[default]
     Skip,
     /// Keep the entry above the budget; other entries expire first.
@@ -1298,7 +1298,7 @@ pub struct Config {
     pub state: StateConfig,
     /// Diagnostic logs.
     pub log: LogConfig,
-    /// Session recorded in the log.
+    /// Session recorded in the journal.
     pub session: SessionConfig,
     /// Privilege elevation.
     pub privilege: PrivilegeConfig,
@@ -1474,7 +1474,7 @@ pub struct JournalConfig {
     pub age_clock: AgeClock,
     /// Keys `journal.floor.*`: protection floors.
     pub floor: JournalFloor,
-    /// Key `journal.pin_max_age`: default duration of `trash.pin`. Default
+    /// Key `journal.pin_max_age`: default duration of `journal.pin`. Default
     /// `24h`.
     pub pin_max_age: DurationSetting,
     /// Key `journal.session_idle`: time without an operation of a session after
@@ -1531,7 +1531,7 @@ impl Default for JournalConfig {
 
 /// Section `[journal.floor]`: lowest limits that other settings cannot go
 /// below. Lower values are raised to the floor and the change is noted in
-/// `log.status`. Values that come from a project file are raised at least
+/// `journal.status`. Values that come from a project file are raised at least
 /// to [`PROJECT_FLOOR_MAX_OPS`] and [`PROJECT_FLOOR_MAX_AGE`].
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
@@ -1776,28 +1776,20 @@ pub struct OutputConfig {
     /// Key `output.color`, variable `NURT_COLOR`: colours for people (`auto`,
     /// `always` or `never`). Default `auto`.
     pub color: ColorMode,
-    /// Key `output.head`: first lines of program output kept in the record of
-    /// a run; `0` is no limit of lines, so that the budget of the response
-    /// (`output.budget_chars`) is the only limit. Default `0`.
+    /// Key `output.head`: first lines of program output shown in a response.
+    /// Default `20`.
     pub head: u32,
-    /// Key `output.tail`: last lines of program output kept in the record of
-    /// a run; `0` is no limit of lines. Default `0`.
+    /// Key `output.tail`: last lines of program output shown in a response.
+    /// Default `40`.
     pub tail: u32,
     /// Key `output.max_bytes`: bytes of text of one program output stream
-    /// kept in the record of a run (the whole output stays in the spool
-    /// file); `0` is no limit. Default `1048576`.
+    /// shown in a response; `0` is no limit. Default `4096`.
     pub max_bytes: u32,
-    /// Key `output.budget_chars`: characters
-    /// of the text of a response. A text up to the budget is given whole; a
-    /// longer text is cut at the end of the last line that fits, ends with
-    /// `more: next`, and `next` gives the following budget of the same text
-    /// (`next all` gives the rest). A call overrides it with `budget_chars`;
-    /// `0` is no limit. Default `4000`.
-    pub budget_chars: u32,
-    /// Key `output.first_chars`: the earlier name of `output.budget_chars`.
-    /// When the key is set it takes the place of the budget; it never cuts
-    /// below the budget unless it is set explicitly. Default none.
-    pub first_chars: Option<u32>,
+    /// Key `output.first_chars`: characters of a part of the text of a
+    /// response; a text longer than a part and half of it is cut at the part,
+    /// ends with a summary line and is continued by `next`; `0` is no limit.
+    /// Default `100000`.
+    pub first_chars: u32,
     /// Key `output.spool_ttl`: lifetime of files with complete program output.
     /// Default `1h`.
     pub spool_ttl: DurationSetting,
@@ -1812,23 +1804,13 @@ impl Default for OutputConfig {
         Self {
             language: Language::En,
             color: ColorMode::Auto,
-            head: 0,
-            tail: 0,
-            max_bytes: 1_048_576,
-            budget_chars: 4000,
-            first_chars: None,
+            head: 20,
+            tail: 40,
+            max_bytes: 4096,
+            first_chars: 100_000,
             spool_ttl: DurationSetting::from_secs(3600),
             results_dir: None,
         }
-    }
-}
-
-impl OutputConfig {
-    /// Characters of the text of a response: `output.first_chars` when the
-    /// earlier key is set, else `output.budget_chars`; `0` is no limit.
-    #[must_use]
-    pub fn budget(&self) -> u32 {
-        self.first_chars.unwrap_or(self.budget_chars)
     }
 }
 
@@ -2503,7 +2485,7 @@ pub enum ConfigLevel {
     /// `NURT_*` environment variables, read when the process starts.
     Environment,
     /// Run-time settings: invocation parameters, request options and
-    /// `trash.limits`.
+    /// `journal.limits`.
     Runtime,
 }
 
@@ -2548,7 +2530,7 @@ pub enum ConfigNoteKind {
     /// A trust key or a service key outside the levels that may set it.
     TrustConfigIgnored,
     /// A journal key in the file of a project that is not trusted.
-    TrashConfigIgnored,
+    JournalConfigIgnored,
     /// A key that a project file may not set.
     ProjectConfigIgnored,
     /// A key that the format does not define.
@@ -2561,7 +2543,7 @@ impl ConfigNoteKind {
     pub const fn notable(self) -> Option<&'static str> {
         match self {
             Self::TrustConfigIgnored => Some("trust_config_ignored"),
-            Self::TrashConfigIgnored => Some("trash_config_ignored"),
+            Self::JournalConfigIgnored => Some("journal_config_ignored"),
             Self::ProjectConfigIgnored => Some("project_config_ignored"),
             Self::UnknownKey => None,
         }
@@ -2590,7 +2572,7 @@ impl KeyAccess {
         match self {
             Self::Allowed => Ok(()),
             Self::TrustedProjectOnly if project_trusted => Ok(()),
-            Self::TrustedProjectOnly => Err(ConfigNoteKind::TrashConfigIgnored),
+            Self::TrustedProjectOnly => Err(ConfigNoteKind::JournalConfigIgnored),
             Self::Ignored(kind) => Err(kind),
         }
     }
@@ -3311,7 +3293,7 @@ mod tests {
         assert_eq!(
             kinds,
             [
-                ConfigNoteKind::TrashConfigIgnored,
+                ConfigNoteKind::JournalConfigIgnored,
                 ConfigNoteKind::ProjectConfigIgnored
             ]
         );
@@ -3401,7 +3383,7 @@ mod tests {
         let project = [ConfigLayer::new(ConfigLevel::Project, ".nurt.toml", values)];
         let ignored = resolve(&project, false).unwrap();
         assert!(ignored.config.journal.volume.is_empty());
-        assert_eq!(ignored.notes[0].kind, ConfigNoteKind::TrashConfigIgnored);
+        assert_eq!(ignored.notes[0].kind, ConfigNoteKind::JournalConfigIgnored);
         assert_eq!(ignored.notes[0].key, key);
     }
 

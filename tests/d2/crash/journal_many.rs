@@ -4,9 +4,9 @@
 //
 // Module:           tests/d2/crash/journal_many.rs
 // Responsibility:   Crash corpus of an operation that overwrites many small files.
-// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
+// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_journal
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Crash corpus of an operation that overwrites many small files.
@@ -35,10 +35,9 @@ use nurt_crashfs::oracle::{
 };
 use nurt_crashfs::points::{CrashPoint, Harness, Phase, Scenario, Trigger};
 use nurt_fs::failpoint::{FailPoint, Failpoints, SeededFailpoints};
-// Name of the trash directory in the crash tests.
-const DIR_NAME: &str = "nurt.trash";
-use nurt_trash::rescue::RESCUE_DIR;
-use nurt_trash::store::Journal;
+use nurt_journal::layout::DIR_NAME;
+use nurt_journal::rescue::RESCUE_DIR;
+use nurt_journal::store::Journal;
 
 use crate::corpus::assert_clean;
 use crate::journal::{Case, Performed, STATE_DIR, absolute, before, journal, setup};
@@ -273,7 +272,7 @@ fn many_file_overwrite_keeps_content_inline_and_flushes_before_the_commit() {
             irreversible: false
         }
     );
-    let entry = nurt_trash::layout::JournalLayout::new(crate::journal::journal_dir())
+    let entry = nurt_journal::layout::JournalLayout::new(crate::journal::journal_dir())
         .entry(nurt_contracts::journal::OpId(1))
         .unwrap();
     let blobs = fs.read_dir(&entry.blobs().unwrap()).unwrap().count();

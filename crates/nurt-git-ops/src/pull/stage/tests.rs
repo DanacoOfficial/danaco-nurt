@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `git.pull` stage against repositories in temporary directories.
 // Dependencies:     bstr, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `git.pull` stage against repositories in temporary
@@ -598,7 +598,6 @@ fn rebases_through_the_rebase_engine_in_the_same_transaction() {
             kind: RebaseKind::Plain,
             autostash: false,
             reflog_action: "pull".into(),
-            sign: nurt_git_transport::sign::SignMode::Auto,
         }]
     );
     assert!(scenario.git_path("FETCH_HEAD").exists());

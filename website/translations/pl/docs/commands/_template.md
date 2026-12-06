@@ -38,7 +38,7 @@ postaci>
 ## Skutek {#effect}
 
 <generowany z katalogu: kategoria, skutek, odwracalność, programy zewnętrzne;
-a po nim napisane uwagi o zachowaniu kosza i warunkach odwracalności>
+a po nim napisane uwagi o zachowaniu dziennika i warunkach odwracalności>
 
 ## Przykłady {#examples}
 

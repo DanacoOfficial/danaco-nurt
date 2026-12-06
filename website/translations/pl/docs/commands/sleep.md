@@ -32,7 +32,7 @@ jego limit czasu jest podnoszony do najdłuższego `sleep`, jaki zawiera, więc
 oczekiwanie dłuższe niż domyślny limit `run` nie jest ucinane; jawny `timeout`
 programu zawsze obowiązuje.
 
-Polecenie niczego nie zmienia. Nie otwiera operacji kosza i nie ma wpisu w
+Polecenie niczego nie zmienia. Nie otwiera operacji dziennika i nie ma wpisu w
 historii operacji. Odczekany czas jest zgłaszany jako zdarzenie postępu, z
 odczekanymi milisekundami jako `done` i żądanymi milisekundami jako `total`.
 Sprawdzenie programu (`nurt_check`) zgłasza `waits: true` i żądany czas

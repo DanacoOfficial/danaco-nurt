@@ -6,7 +6,7 @@
 // Responsibility:   Connections of the server: accepting, reading requests, static files, WebSocket sessions and the hand-over of work to the event loop.
 // Dependencies:     rustls, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connections of the server: accepting, reading requests, static files,
@@ -108,9 +108,6 @@ pub(super) struct Shared {
     pub(super) counters: Counters,
     /// The running handler: the time it must end by and its token.
     pub(super) watch: Mutex<Option<(Instant, CancelToken)>>,
-    /// Code and message of the error of the last pipeline that failed, for
-    /// the report of the command: the client only sees `500`.
-    pub(super) last_error: Mutex<Option<String>>,
     next_id: AtomicU64,
     limiter: Mutex<RateLimiter>,
     streams: Mutex<HashMap<u64, TcpStream>>,
@@ -129,7 +126,6 @@ impl Shared {
             active: AtomicUsize::new(0),
             counters: Counters::default(),
             watch: Mutex::new(None),
-            last_error: Mutex::new(None),
             next_id: AtomicU64::new(0),
             limiter: Mutex::new(limiter),
             streams: Mutex::new(HashMap::new()),

@@ -31,7 +31,7 @@ symbolicznych. `type` nadal obowiązuje, więc ścieżka na woluminie innego
 rodzaju daje pustą listę.
 
 `type` wybiera woluminy według rodzaju. Rodzaj woluminu wynika z reguł
-przestrzeni kosza:
+przestrzeni dziennika:
 
 | `type` | Woluminy |
 |---|---|
@@ -119,4 +119,4 @@ disks
 
 ## Powiązane {#related}
 
-`trash.space`, `host`, `list`.
+`journal.space`, `host`, `list`.

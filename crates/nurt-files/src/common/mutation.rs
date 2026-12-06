@@ -6,7 +6,7 @@
 // Responsibility:   Targets, mutations and `change` records of effect stages.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Targets, mutations and `change` records of effect stages.
@@ -340,7 +340,7 @@ mod tests {
                 hash: Some(hash),
                 ..BeforeState::default()
             },
-            irreversible: Some(Irreversible::TrashInactive),
+            irreversible: Some(Irreversible::JournalInactive),
             notable: Vec::new(),
         };
         let applied = Applied {
@@ -355,7 +355,7 @@ mod tests {
         let change = applied_change(&target, &preserved, &applied);
         assert_eq!(change.hash_before, Some(hash.to_string()));
         assert_eq!(change.hash_after, Some(hash.to_string()));
-        assert_eq!(change.irreversible, Some(Irreversible::TrashInactive));
+        assert_eq!(change.irreversible, Some(Irreversible::JournalInactive));
         assert_eq!(change.size_before, Some(Size::from_bytes(4)));
         assert_eq!(change.size_after, Some(Size::from_bytes(2)));
     }

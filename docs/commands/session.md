@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents session. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session
@@ -59,20 +59,20 @@ variables. `reset: true` forgets the state first. A directory given in `base`
 or `venv` must exist; a relative one is taken against the call parameter
 `base`. Without parameters the command shows the state and changes nothing;
 with parameters it changes the settings of the session, which are kept outside
-the trash. The text view writes `base` and `venv` in full, also when `base`
+the journal. The text view writes `base` and `venv` in full, also when `base`
 is the base directory of the call.
 
 The result is one record with the session, `base`, `venv`, `env_keys` (the
 names of the variables; a name with a leading `-` is a variable that is
 removed), `limits` (the limits that are set, as `name=value` texts) and
 `changed`. Values of variables are never part of a result, a
-report, an event or the trash, which hold names only; the state file is
+report, an event or the journal, which hold names only; the state file is
 readable only by the account of the engine and its name is a hash of the
 session identifier. The result of `run` does not repeat the state of the
 session.
 
 The state of a session does not pass to another session and is not recorded
-in the trash; it cannot be undone, and `reset: true` removes it. A call
+in the journal; it cannot be undone, and `reset: true` removes it. A call
 without a session fails with `E_MISSING_PARAM`.
 
 ## Parameters
@@ -107,7 +107,7 @@ without a session fails with `E_MISSING_PARAM`.
 | Effect | `read` |
 | Reversibility | `read` |
 | Implementation | `builtin` |
-| Reversibility conditions | With parameters it changes the settings of the session in the state directory, outside the trash; reset: true or new values restore them. |
+| Reversibility conditions | With parameters it changes the settings of the session in the state directory, outside the journal; reset: true or new values restore them. |
 
 ## Examples
 

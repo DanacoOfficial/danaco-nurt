@@ -6,7 +6,7 @@
 // Responsibility:   Order, implicit conversions and arithmetic of values.
 // Dependencies:     nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Order, implicit conversions and arithmetic of values.
@@ -420,8 +420,8 @@ fn reports_overflow_and_division_by_zero() {
 fn rejects_operands_outside_the_arithmetic_rules() {
     let cases = [
         (
-            add(&Value::from("a"), &Value::List(Vec::new())),
-            serde_json::json!(["text", "int", "number", "bool"]),
+            add(&Value::from("a"), &Value::Int(1)),
+            serde_json::json!(["text"]),
         ),
         (
             mul(&size(1), &size(1)),

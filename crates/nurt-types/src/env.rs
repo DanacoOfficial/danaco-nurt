@@ -6,7 +6,7 @@
 // Responsibility:   Environment of the evaluator: time, randomness, local time rules and named results.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environment of the evaluator: time, randomness, local time rules and
@@ -293,10 +293,6 @@ impl EvalEnv for ClockEnv<'_> {
 
     fn facts(&self) -> Option<&dyn RunFacts> {
         self.facts
-    }
-
-    fn is_known_field(&self, kind: RecordKind, name: &str) -> bool {
-        nurt_contracts::record::TypedRecord::is_declared_field(kind, name)
     }
 }
 

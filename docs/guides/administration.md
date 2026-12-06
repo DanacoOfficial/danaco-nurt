@@ -11,7 +11,7 @@ commands: [services, logs, processes, ports, disks, host, environment, accounts,
 <!-- Responsibility:   Documents administration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # administration
@@ -24,9 +24,9 @@ Administration commands read the state of the system and, in some cases, change 
 
 Work that needs the rights of the administrator takes the call parameter `privilege`: `account` (the default) runs with the rights of the account, `elevated` runs with those of the administrator, and `auto` runs with the account and repeats the whole stage once with `elevated` when a target fails with `E_PERMISSION` or `E_PRIVILEGE`, before any change is kept. `as_user: "NAME"` runs the operation as another account on Linux and macOS. Both are written on a stage (`write "/etc/hosts" "..." privilege: elevated`), given in the request, or set on the command line with `--privilege` and `--as-user`; the configuration key `privilege.default` sets the value for calls that give none. Nurt starts `sudo`, `doas` or `run0` (or runs in the same process when it already is the administrator), sends the syntax tree of the program, never shell text, and never asks for a password: a backend that would ask is reported as `password_required`. The report of the operation states `elevated: true`, the `backend` and, for `auto`, the `elevation_reason`. When no backend can run the operation, the call ends with `E_PRIVILEGE`; its detail `backend` lists every backend with its result and `next_steps` names the way forward. The embedding engine switches elevation off with `privilege.allowed = false`.
 
-## Elevated entries in the trash
+## Elevated entries in the journal
 
-Elevated entries are in the trash of the account, and the account has access to their copies; `undo N` and `redo N` of such an entry restore the targets through the same backend; `undo` and `redo` without a number that would restore an elevated entry end with `E_PRIVILEGE` and the next step `undo N privilege: elevated`. The elevated process writes the trash of the account with the rights of the account on Linux and macOS; on Windows the backend `self` is the same account.
+Elevated entries are in the journal of the account, and the account has access to their copies; `undo N` and `redo N` of such an entry restore the targets through the same backend; `undo` and `redo` without a number that would restore an elevated entry end with `E_PRIVILEGE` and the next step `undo N privilege: elevated`. The elevated process writes the journal of the account with the rights of the account on Linux and macOS; on Windows the backend `self` is the same account.
 
 ## Undo of changes outside the file system
 
@@ -42,7 +42,7 @@ Changes outside the file system are undone by inverse operations that the engine
 
 `enable` and `disable` are undone only for the start types `disabled` and `automatic`; other start types make the entry irreversible, with the reason in the report. A package version that the repository no longer offers makes only that package irreversible.
 
-`undo N` runs the inverse operations of entry `N`; `undo` without a number runs them for the entry that the trash chooses, the newest entry of the session that is not an undo. The inverse operations write entries of their own. Such an entry is an undo: `undo` without a number does not undo it and ends with `E_LOG_NOOP`, and `undo` with its number brings back the state before the undo.
+`undo N` runs the inverse operations of entry `N`; `undo` without a number runs them for the entry that the journal chooses, the newest entry of the session that is not an undo. The inverse operations write entries of their own. Such an entry is an undo: `undo` without a number does not undo it and ends with `E_JOURNAL_NOOP`, and `undo` with its number brings back the state before the undo.
 
 Irreversible are `restart`, `stop` of a process, and `run`: files changed by a program started with `run` and `privilege: elevated` are not preserved, and the report states it.
 
@@ -99,7 +99,7 @@ On Linux the commands for kernel parameters, mounts, kernel modules, routes, DNS
 
 ## Fallback to the program
 
-The interface is detected when the operation starts. A system without it (no `/proc/sys`, no system bus, a kernel without `fsopen(2)`) is not an error: the command runs the program, and the report carries the note `native_fallback` with the detail `fallback: program` and the reason. A module that the configuration of `modprobe` names, a mount that needs a mount helper (`mount.nfs`, `mount.cifs`, `mount.fuse`), a loop device, a propagation option or the detection of the file system type always go to the program, because only the program applies that configuration. A refusal of the interface itself (no rights, a value that the kernel does not accept) ends the command as the refusal of the program would, with `E_PERMISSION` or `E_PRIVILEGE`; the program is not tried a second time. The trash, `undo` and `preview: true` work as before: the recorded states and the inverse operations do not depend on the way the change is made.
+The interface is detected when the operation starts. A system without it (no `/proc/sys`, no system bus, a kernel without `fsopen(2)`) is not an error: the command runs the program, and the report carries the note `native_fallback` with the detail `fallback: program` and the reason. A module that the configuration of `modprobe` names, a mount that needs a mount helper (`mount.nfs`, `mount.cifs`, `mount.fuse`), a loop device, a propagation option or the detection of the file system type always go to the program, because only the program applies that configuration. A refusal of the interface itself (no rights, a value that the kernel does not accept) ends the command as the refusal of the program would, with `E_PERMISSION` or `E_PRIVILEGE`; the program is not tried a second time. The journal, `undo` and `preview: true` work as before: the recorded states and the inverse operations do not depend on the way the change is made.
 
 ## Programs that stay
 
@@ -107,7 +107,7 @@ Accounts, groups, partitions, file systems, the firewall and the package manager
 
 ## Disks
 
-`disks` lists mounted volumes with their capacity and free space. The `trash.space` command reports how much of that space the trash holds.
+`disks` lists mounted volumes with their capacity and free space. The `journal.space` command reports how much of that space the journal holds.
 
 ```nurt
 disks |> filter free < 10gib
@@ -115,7 +115,7 @@ disks |> filter free < 10gib
 
 ## Native administration commands
 
-Every command below changes the system, accepts `privilege`, reports its effect and records the previous state in the trash. The inverse is the operation that `undo` runs. The commands are loaded with the group `administration` of the tool description, so a session that does not administer a system does not carry them.
+Every command below changes the system, accepts `privilege`, reports its effect and records the previous state in the journal. The inverse is the operation that `undo` runs. The commands are loaded with the group `administration` of the tool description, so a session that does not administer a system does not carry them.
 
 | Group | Commands | Systems | Inverse |
 |---|---|---|---|
@@ -140,7 +140,7 @@ The commands of the network, the clock, the services and the Windows management 
 
 ## Persistence and previews
 
-A password is given as a secret reference of the engine and never as text; the trash does not store it. `mount` with `persistent: true` writes `/etc/fstab` or a systemd mount unit, and `sysctl.set` with `persistent: true` writes `/etc/sysctl.d/90-nurt.conf`; both files are recorded like any file, so `undo` restores them. The preview of `disks.partition` and `disks.format` lists the device, its partitions, file systems and mount points, and the size of the data that would be lost.
+A password is given as a secret reference of the engine and never as text; the journal does not store it. `mount` with `persistent: true` writes `/etc/fstab` or a systemd mount unit, and `sysctl.set` with `persistent: true` writes `/etc/sysctl.d/90-nurt.conf`; both files are journaled like any file, so `undo` restores them. The preview of `disks.partition` and `disks.format` lists the device, its partitions, file systems and mount points, and the size of the data that would be lost.
 
 ```nurt
 accounts.create "deploy" shell: "/bin/bash" groups: ["www-data"] privilege: elevated
@@ -149,7 +149,7 @@ groups.add_member "www-data" "backup" privilege: elevated
 
 ## Several changes as one operation
 
-A change of a system rarely is one command. `steps` runs several changing pipelines as one trash entry, all or nothing; a step marked irreversible (a restart, a program run with `run`, `power.restart`) is listed before the start and, after a later failure, is reported as not rolled back.
+A change of a system rarely is one command. `steps` runs several changing pipelines as one journal entry, all or nothing; a step marked irreversible (a restart, a program run with `run`, `power.restart`) is listed before the start and, after a later failure, is reported as not rolled back.
 
 ```nurt
 steps {

@@ -6,7 +6,7 @@
 // Responsibility:   Golden configuration files in `spec/golden/config`.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Golden configuration files in `spec/golden/config`.
@@ -249,7 +249,7 @@ fn untrusted_project_file_keeps_journal_defaults() {
     assert!(
         notes
             .iter()
-            .all(|(kind, _)| *kind == ConfigNoteKind::TrashConfigIgnored)
+            .all(|(kind, _)| *kind == ConfigNoteKind::JournalConfigIgnored)
     );
     assert!(notes.iter().any(|(_, key)| key == "journal.max_ops"));
 }

@@ -22,7 +22,7 @@ keywords: [tests, nextest, ci, root, aarch64, windows, scenarios, packaging]
   <Fact id="scenarios" />
 </Stats>
 
-The tests are unit tests inside the crates, integration tests in `crates/*/tests`, and the shared suites in `tests/`: trash, correction, binding and syntax goldens, data and query corpora, and static checks of the repository. The trash suites in `tests/d2` cover crash points and fault injection, a coverage table against the command catalog, retention limits, random sequences against a reference model, latency and operation counts, and prepared volumes.
+The tests are unit tests inside the crates, integration tests in `crates/*/tests`, and the shared suites in `tests/`: journal, correction, binding and syntax goldens, data and query corpora, and static checks of the repository. The journal suites in `tests/d2` cover crash points and fault injection, a coverage table against the command catalog, retention limits, random sequences against a reference model, latency and operation counts, and prepared volumes.
 
 The commands of a contributor are in `CONTRIBUTING.md`:
 
@@ -34,7 +34,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 
 The job Test of [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/ci.yml) runs on Linux, macOS and Windows. It builds with `--all-targets`, runs `cargo nextest run --workspace --locked --no-fail-fast --no-tests=fail` and uses `cargo test` when nextest cannot be installed. It then runs the documentation tests. On Linux it adds the differential tests of the file commands (`cargo test -p nurt-files --features differential`), which compare the commands with the programs of the system. The workflow runs on pushes to `main`, pull requests, merge groups and daily; the daily run sets `NURT_PROPTEST_FULL=1`, so that the property tests generate their full number of cases (100,000 for most properties, a few hundred in a regular run).
 
-A separate job measures line coverage with `cargo llvm-cov nextest`. It requires at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` and `nurt-ffi`, and uploads the report `lcov.info`.
+A separate job measures line coverage with `cargo llvm-cov nextest`. It requires at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-journal`, `nurt-fs` and `nurt-ffi`, and uploads the report `lcov.info`.
 
 The file `.config/nextest.toml` runs every test binary named `perf` alone, with all threads of the machine reserved (`threads-required = "num-cpus"`), so that the wall-clock limits asserted by those tests are measured without load from other tests. The three correction test binaries `lexical_regressions`, `lexical_front` and `powershell_translate` run under a runner limit of two minutes.
 
@@ -61,7 +61,7 @@ Some tests need privileges or prepared volumes. They are marked `#[ignore]` with
 | `NURT_TEST_OVERLAY_DIR`, `NURT_TEST_OVERLAY_SMALL_DIR` | overlay mounts, the second with a 64 MiB upper layer |
 | `NURT_TEST_TMPFS_DIR` | tmpfs |
 
-The trash is inactive on `tmpfs`, so the tests of an active trash use the file-backed volumes.
+The journal is inactive on `tmpfs`, so the tests of an active journal use the file-backed volumes.
 
 ## ARM
 

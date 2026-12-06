@@ -6,7 +6,7 @@
 // Responsibility:   Pass-through and restoring journals and test admission.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pass-through and restoring journals and test admission.
@@ -17,7 +17,7 @@
 //! underlying [`FsWrite`] with a scope of purpose
 //! [`ScopePurpose::Operation`], nothing is preserved, and every target is
 //! reported with [`PreserveMode::None`] and the irreversible reason
-//! [`Irreversible::TrashInactive`]. [`RecordingJournal`] behaves the same,
+//! [`Irreversible::JournalInactive`]. [`RecordingJournal`] behaves the same,
 //! keeps the list of calls in order and a register of transactions
 //! ([`TxRecord`]).
 //!
@@ -35,7 +35,7 @@
 //! | mode of an absent target | [`PreserveMode::None`] | [`PreserveMode::Created`] |
 //! | rollback | lists changed targets as failed | restores them in reverse order |
 //! | failed call | rolls back, returns the error | restores; `E_ROLLBACK_FAILED` when incomplete |
-//! | [`JournalStore::rollback_committed`] | `E_LOG_NOOP` | restores the committed operation |
+//! | [`JournalStore::rollback_committed`] | `E_JOURNAL_NOOP` | restores the committed operation |
 //!
 //! [`TestAdmission`] implements [`Admission`] with fixed answers.
 //!
@@ -62,9 +62,9 @@ use nurt_contracts::journal::{
     JournalStore, LimitsOutcome, LimitsRequest, Mutation, MutationTx, OpHandle, OpId, OpKind,
     OperationDetails, OperationRecord, PinOutcome, PinRequest, PreserveMode, Preserved,
     PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason,
-    RollbackReport, ServiceLiveness, StatusRequest, SweepReport, TargetAction, TargetIndex,
-    TargetOutcome, TargetPath, TargetSpec, Thresholds, UndoOutcome, UndoRequest, UndoScope,
-    VolumeSpace, VolumeState, VolumeStatus,
+    RollbackReport, ServiceLiveness, SweepReport, TargetAction, TargetIndex, TargetOutcome,
+    TargetPath, TargetSpec, Thresholds, UndoOutcome, UndoRequest, UndoScope, VolumeSpace,
+    VolumeState, VolumeStatus,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 
@@ -528,7 +528,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 fn journal_noop(what: &str) -> Error {
     Error::new(
         ErrorCode::JournalNoop,
-        format!("the pass-through trash keeps no entries: {what} has nothing to act on"),
+        format!("the pass-through journal keeps no entries: {what} has nothing to act on"),
     )
 }
 
@@ -679,7 +679,7 @@ impl JournalStore for NoopJournal {
         Ok(PurgePlan::default())
     }
 
-    fn status_for(&self, _request: &StatusRequest) -> Result<Vec<JournalState>> {
+    fn status(&self, _volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
         self.record(JournalCall::Store { method: "status" });
         Ok(Vec::new())
     }
@@ -864,8 +864,8 @@ impl JournalStore for RecordingJournal {
         self.inner.purge_plan(request)
     }
 
-    fn status_for(&self, request: &StatusRequest) -> Result<Vec<JournalState>> {
-        self.inner.status_for(request)
+    fn status(&self, volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
+        self.inner.status(volume)
     }
 
     fn limits(&self, request: &LimitsRequest) -> Result<LimitsOutcome> {
@@ -1027,7 +1027,7 @@ fn no_provider(key: &TargetPath) -> Error {
     };
     Error::new(
         ErrorCode::Unsupported,
-        format!("the pass-through trash has no provider for scheme `{scheme}`"),
+        format!("the pass-through journal has no provider for scheme `{scheme}`"),
     )
 }
 
@@ -1224,7 +1224,7 @@ impl NoopTx<'_> {
         if self.journal.keep || self.request.kind.is_erase() {
             Irreversible::PreviousContentNotKept
         } else {
-            Irreversible::TrashInactive
+            Irreversible::JournalInactive
         }
     }
 

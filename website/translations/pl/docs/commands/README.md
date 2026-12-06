@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command documentation. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Dokumentacja poleceń {#command-documentation}
@@ -62,7 +62,7 @@ a nie edytowane.
 | `## Description` | co robi polecenie, w kilku akapitach; zachowanie przy pustym wejściu; sposób wyznaczania celów | pisana |
 | `## Parameters` | tabela: nazwa, typ, wartość domyślna, opis; parametry wymagane na początku | generowana, opisy można rozszerzać |
 | `## Input and output` | przyjmowane i wytwarzane rodzaje rekordów, dla każdej postaci | generowana |
-| `## Effect` | kategoria, skutek, odwracalność i jej warunki, programy zewnętrzne, zachowanie kosza | generowana, uwagi pisane |
+| `## Effect` | kategoria, skutek, odwracalność i jej warunki, programy zewnętrzne, zachowanie dziennika | generowana, uwagi pisane |
 | `## Examples` | co najmniej trzy przykłady wykonywane przez budowę (sekcja 4) | pisana |
 | `## Errors` | kody błędów zgłaszane przez polecenie z typowym sposobem naprawy | pisana |
 | `## Related` | powiązane polecenia i poradniki | pisana |

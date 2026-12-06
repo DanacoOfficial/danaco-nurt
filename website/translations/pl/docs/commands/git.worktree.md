@@ -23,7 +23,7 @@ pusty.
 Rejestracja jest zapisywana w `.git/worktrees/<name>/` z plikami `HEAD`,
 `ORIG_HEAD`, `commondir`, `gitdir`, `index` i `logs/HEAD`, tak jak zapisuje je
 `git worktree add`, a nowy katalog otrzymuje plik `.git` wskazujący na
-rejestrację. Kosze odwołań `HEAD` i nowej gałęzi są zapisywane zgodnie z
+rejestrację. Dzienniki odwołań `HEAD` i nowej gałęzi są zapisywane zgodnie z
 `core.logAllRefUpdates`, a przy wartości `false` nie są zapisywane. `<name>` to
 ostatni składnik `path`; gdy nazwa jest zajęta, dopisywana jest najmniejsza
 liczba, która czyni ją unikalną (`wt`, `wt1`, `wt2`).
@@ -37,7 +37,7 @@ wyewidencjonowuje tę gałąź, a każda inna wartość `start_point` jest
 wyewidencjonowywana w stanie odłączonym: `HEAD` zawiera rewizję, a rekord ma
 `detached: true`. Istniejąca gałąź jest wyewidencjonowywana i nie może być
 wyewidencjonowana w innym drzewie roboczym. Brakująca gałąź jest tworzona na
-`start_point` albo na `HEAD`, z komunikatem kosza
+`start_point` albo na `HEAD`, z komunikatem dziennika
 `branch: Created from <start_point>`. Pliki rewizji są zapisywane w nowym
 katalogu i odnotowywane w jego indeksie. Sterowniki filtrów zawartości nie są
 uruchamiane.
@@ -79,7 +79,7 @@ nie blokują usunięcia. Gałąź nie jest usuwana.
 | Skutek | `local` |
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Remove przenosi katalog drzewa roboczego do kosza przed wyrejestrowaniem go. |
+| Warunki odwracalności | Remove przenosi katalog drzewa roboczego do dziennika przed wyrejestrowaniem go. |
 
 | Akcja | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|

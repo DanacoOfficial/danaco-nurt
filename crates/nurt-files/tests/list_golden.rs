@@ -6,7 +6,7 @@
 // Responsibility:   The examples of the `list` page of the command documentation, run on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The examples of the `list` page of the command documentation, run on the
@@ -103,12 +103,12 @@ fn example_lists_the_entries_of_a_directory() {
     let (entries, render) = run(&test, &list("/home/user/app", &[]));
     assert_eq!(relatives(&entries), ["README.md", "docs", "src"]);
     assert_eq!(render, None);
-    assert_eq!(entries[0].kind, Some(EntryType::File));
+    assert_eq!(entries[0].kind, EntryType::File);
     assert_eq!(
         entries[0].path.as_str(),
         language("/home/user/app/README.md")
     );
-    assert_eq!(entries[1].kind, Some(EntryType::Directory));
+    assert_eq!(entries[1].kind, EntryType::Directory);
 }
 
 #[test]
@@ -186,11 +186,7 @@ fn example_lists_files_most_recently_modified_first() {
     );
     assert_eq!(render, None);
     assert_eq!(relatives(&entries), ["version.go", "main.go"]);
-    assert!(
-        entries
-            .iter()
-            .all(|entry| entry.kind == Some(EntryType::File))
-    );
+    assert!(entries.iter().all(|entry| entry.kind == EntryType::File));
 }
 
 fn run_with(test: &TestContext, args: &BoundArgs, demand: Demand) -> Vec<Entry> {

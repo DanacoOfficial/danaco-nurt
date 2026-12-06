@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents schedule.create. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # schedule.create
@@ -57,7 +57,7 @@ The action is a pipeline of the language. It is bound and checked when the
 schedule is created and saved together with an integrity hash. Each run
 executes the pipeline as an operation of the session `schedule:<id>` with the
 base directory and the project directories of the creating call, so every run
-has its own entry in the operation log. The environment of the programs
+has its own entry in the operation journal. The environment of the programs
 of the action is the environment of the background service with
 `run.env_defaults`; variables of the calling session are passed explicitly
 with the `env` parameter of `run`. `timeout` limits the whole run and is the
@@ -124,9 +124,9 @@ The record holds `id`, `label`, `trigger` (`kind`, `expression`, `timezone`),
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 
-The definition file is written through the operation log. The run state
+The definition file is written through the operation journal. The run state
 (`<state>/schedules/state.json`: next run times, counters and history) is
-written only by the background service and is not part of the trash.
+written only by the background service and is not part of the journal.
 
 ## Examples
 

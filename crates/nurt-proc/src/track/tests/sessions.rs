@@ -6,7 +6,7 @@
 // Responsibility:   Changes of other sessions in a watched directory are left out and counted.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Two sessions write in one watched directory: the list of the run holds
@@ -30,8 +30,7 @@ use nurt_contracts::journal::{
     BeginRequest, HistoryQuery, ItemDetail, JournalState, JournalStore, LimitsOutcome,
     LimitsRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome, PinRequest,
     PreserveMode, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
-    RollbackReason, StatusRequest, SweepReport, TargetAction, TargetPath, UndoOutcome, UndoRequest,
-    VolumeSpace,
+    RollbackReason, SweepReport, TargetAction, TargetPath, UndoOutcome, UndoRequest, VolumeSpace,
 };
 
 use super::support::{Harness, RecordingTx};
@@ -147,7 +146,7 @@ impl JournalStore for FakeJournal {
         Err(unused("purge_plan"))
     }
 
-    fn status_for(&self, _request: &StatusRequest) -> Result<Vec<JournalState>> {
+    fn status(&self, _volume: Option<&AbsPath>) -> Result<Vec<JournalState>> {
         Err(unused("status"))
     }
 

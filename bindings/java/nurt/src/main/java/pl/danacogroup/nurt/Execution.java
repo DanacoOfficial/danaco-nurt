@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/java/nurt/src/main/java/pl/danacogroup/nurt/Execution.java.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package pl.danacogroup.nurt;
@@ -110,7 +110,7 @@ public final class Execution implements AutoCloseable {
 
     /**
      * Asks the server to cancel the execution. The response then reports the
-     * cancelled execution; changes already committed stay in the trash.
+     * cancelled execution; changes already committed stay in the journal.
      */
     public void cancel() {
         call.cancel();

@@ -6,7 +6,7 @@
 // Responsibility:   Executor implementation of `git.resolve`.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Executor implementation of `git.resolve`.
@@ -25,7 +25,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, Value};
 
 use super::markers::{Choice, Side};
-use super::{COMMAND, ResolvePlan, ResolveRequest, apply_all, describe_left, list, plan};
+use super::{COMMAND, ResolvePlan, ResolveRequest, describe_left, list, plan};
 use crate::branch::command::{effect_record, open_repo, wrong_plan};
 use crate::checkpoint::args;
 use crate::stage::command::relative_path;
@@ -38,11 +38,9 @@ use crate::stage::command::relative_path;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GitResolveCommand;
 
-/// Plan carried from [`EffectStage::plan`] to [`EffectStage::apply`]. It
-/// holds one plan per path, all made against the same index, and they are
-/// applied together as one index write.
+/// Plan carried from [`EffectStage::plan`] to [`EffectStage::apply`].
 struct Planned {
-    plans: Vec<ResolvePlan>,
+    plan: ResolvePlan,
 }
 
 impl StageImpl for GitResolveCommand {
@@ -75,18 +73,14 @@ impl ReadStage for GitResolveCommand {
             return Err(args::not_a_read(&action));
         }
         let repo = open_repo(args, ctx)?;
-        let only = args::texts(args, "path")?;
-        let conflicts = if only.is_empty() {
-            list(&repo, None, true)?
-        } else {
-            let mut found = Vec::new();
-            for text in &only {
-                let path = clean_path(repo.root(), text)?;
-                found.extend(list(&repo, Some(path.as_bstr()), true)?);
-            }
-            found
+        let only = match args::text(args, "path")? {
+            Some(text) => Some(clean_path(repo.root(), &text)?),
+            None => None,
         };
-        let records: Vec<Record> = conflicts.into_iter().map(Record::from).collect();
+        let records: Vec<Record> = list(&repo, only.as_ref().map(|path| path.as_bstr()), true)?
+            .into_iter()
+            .map(Record::from)
+            .collect();
         Ok(StageOutput::records(RecordStream::from_records(records)))
     }
 }
@@ -103,35 +97,28 @@ impl EffectStage for GitResolveCommand {
             return Err(args::not_an_effect(&action));
         }
         let repo = open_repo(args, ctx)?;
-        let requests = requests(args, repo.root())?;
+        let request = request(args, repo.root())?;
+        let planned = plan(&repo, &request)?;
         let mut effect = EffectPlan::new();
-        let mut plans = Vec::with_capacity(requests.len());
-        let mut index_changes = false;
-        for request in &requests {
-            let planned = plan(&repo, request)?;
-            let file = repo
-                .root()
-                .join(gix::path::from_bstr(planned.path()).map_err(|_| bad_path(planned.path()))?);
-            let kind = if planned.removes_file() {
-                ChangeAction::Delete
-            } else {
-                ChangeAction::Modify
-            };
-            let mut change = Change::new(file.to_string_lossy().into_owned(), kind);
-            change.added = Some(planned.hunks_resolved());
-            effect.changes.push(change);
-            index_changes |= planned.resolves_file();
-            plans.push(planned);
-        }
-        if index_changes {
+        let file = repo
+            .root()
+            .join(gix::path::from_bstr(planned.path()).map_err(|_| bad_path(planned.path()))?);
+        let kind = if planned.removes_file() {
+            ChangeAction::Delete
+        } else {
+            ChangeAction::Modify
+        };
+        let mut change = Change::new(file.to_string_lossy().into_owned(), kind);
+        change.added = Some(planned.hunks_resolved());
+        effect.changes.push(change);
+        if planned.resolves_file() {
             let index = repo.index_path();
             effect.changes.push(Change::new(
                 index.to_string_lossy().into_owned(),
                 ChangeAction::Modify,
             ));
         }
-        effect.bulk = requests.len() > 1;
-        Ok(effect.with_state(Planned { plans }))
+        Ok(effect.with_state(Planned { plan: planned }))
     }
 
     fn apply<'a>(
@@ -143,12 +130,12 @@ impl EffectStage for GitResolveCommand {
     ) -> Result<EffectOutcome<'a>> {
         let changes = std::mem::take(&mut plan.changes);
         let notable = std::mem::take(&mut plan.notable);
-        let Planned { plans } = plan
+        let Planned { plan: planned } = plan
             .take_state::<Planned>()
             .ok_or_else(|| wrong_plan(COMMAND))?;
         let repo = open_repo(args, ctx)?;
         let head = repo.head_id()?;
-        apply_all(plans, &repo, tx)?;
+        planned.apply(&repo, tx)?;
         let mut record = effect_record(&repo, GitEffectState::Completed, head)?;
         describe_left(&repo, &mut record)?;
         let mut outcome = EffectOutcome::new(StageOutput::records(RecordStream::once(
@@ -232,18 +219,13 @@ fn hunk_number(text: &str) -> Result<u64> {
         })
 }
 
-/// The requests of `action: resolve`, one per path. Hunks and content name
-/// parts of one file, so they need a single path; `take` applies to every
-/// path.
-fn requests(args: &BoundArgs, root: &std::path::Path) -> Result<Vec<ResolveRequest>> {
-    let mut paths = args::texts(args, "path")?;
-    paths.dedup();
-    if paths.is_empty() {
-        return Err(Error::new(
+fn request(args: &BoundArgs, root: &std::path::Path) -> Result<ResolveRequest> {
+    let path = args::text(args, "path")?.ok_or_else(|| {
+        Error::new(
             ErrorCode::MissingParam,
             format!("`{COMMAND}` needs a value for `path` with `action: resolve`"),
-        ));
-    }
+        )
+    })?;
     let take = args::text(args, "take")?
         .map(|text| side(&text, "`take`"))
         .transpose()?;
@@ -300,23 +282,11 @@ fn requests(args: &BoundArgs, root: &std::path::Path) -> Result<Vec<ResolveReque
             .with_problem("hunk_and_content"));
         }
     }
-    if paths.len() > 1 && !choices.is_empty() {
-        return Err(Error::new(
-            ErrorCode::InvalidValue,
-            "`hunks`, `hunk` and `content` name the parts of one file; give a single `path`, or `take` for several",
-        )
-        .with_problem("one_path_only"));
-    }
-    paths
-        .iter()
-        .map(|path| {
-            Ok(ResolveRequest {
-                path: clean_path(root, path)?,
-                take,
-                choices: choices.clone(),
-            })
-        })
-        .collect()
+    Ok(ResolveRequest {
+        path: clean_path(root, &path)?,
+        take,
+        choices,
+    })
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

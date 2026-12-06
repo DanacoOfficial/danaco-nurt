@@ -11,7 +11,7 @@ commands: [read, info, write, replace, edit, set, history, undo]
 <!-- Responsibility:   Documents multi-agent. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.6, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # multi-agent
@@ -46,9 +46,9 @@ A read that follows `E_STALE` returns the current content. `read` with `unchange
 read "/srv/app/config.toml" unchanged_since: "a41f9c"
 ```
 
-## Sessions and the trash
+## Sessions and the journal
 
-The call parameter `session` names the session of a call. The trash records the session of each operation, and `history` lists the operations of all sessions; `undo` reverts only the operations of the current session unless `all_sessions: true` is given. An undo of an operation whose files were changed by another session reports the conflict instead of discarding the other change; see the guide `journal-undo`.
+The call parameter `session` names the session of a call. The journal records the session of each operation, and `history` lists the operations of all sessions; `undo` reverts only the operations of the current session unless `all_sessions: true` is given. An undo of an operation whose files were changed by another session reports the conflict instead of discarding the other change; see the guide `journal-undo`.
 
 ```nurt
 history limit: 20

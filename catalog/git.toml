@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/git.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.5, 2026-11-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -385,7 +385,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["branch", "effect", "git_trash_entry"]
 summary = "List branches, or create, rename, switch or delete them."
-reversibility_note = "Branch changes are reversible from the trash, which keeps the previous value of each reference."
+reversibility_note = "Branch changes are reversible from the journal, which keeps the previous value of each reference."
 effects = [
   { action = "create", effect = "local", reversibility = "reversible", note = "Applies with action: create, or with the previous form create, with or without switch." },
   { action = "rename", effect = "local", reversibility = "reversible", note = "Applies with action: rename, or with the previous form rename." },
@@ -571,7 +571,7 @@ summary = "Operation on checkpoints."
 [[command.param]]
 name = "label"
 type = "text"
-summary = "Label of a new checkpoint; with `compare`, `restore` and `delete` the label of the checkpoint to use instead of `checkpoint_id`. A label that no checkpoint has fails with `E_NOT_FOUND`, a label of several checkpoints with `E_ARG` (`ambiguous_label`) naming them; `label` and `checkpoint_id` together fail with `E_INVALID_VALUE`."
+summary = "Label of a new checkpoint."
 
 [[command.param]]
 name = "checkpoint_id"
@@ -735,7 +735,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["git_worktree", "effect"]
 summary = "Add, list or remove linked working trees."
-reversibility_note = "Remove moves the working tree directory into the trash before unregistering it."
+reversibility_note = "Remove moves the working tree directory into the journal before unregistering it."
 effects = [
   { action = "list", effect = "read", reversibility = "read" },
 ]
@@ -796,7 +796,7 @@ input = ["none"]
 output = ["effect", "commit"]
 summary = "Record a commit and report its branch and files."
 reversibility_note = "Undo moves the branch reference back; the working tree is not changed and written objects remain in the repository."
-external = { kind = "user_program", programs = ["gpg", "gpgsm", "ssh-keygen"], note = "Runs the program of the signature format when the commit is signed, whether sign is given or commit.gpgSign is set: gpg (gpg.openpgp.program or gpg.program) for OpenPGP, gpgsm (gpg.x509.program) for X.509, and ssh-keygen when gpg.ssh.program or gpg.ssh.defaultKeyCommand is set for SSH; runs the pre-commit, prepare-commit-msg, commit-msg and post-commit hooks of the repository as user programs when hooks is given." }
+external = { kind = "user_program", programs = ["gpg"], note = "Runs gpg (gpg.openpgp.program or gpg.program) when the commit is signed with an OpenPGP key, whether sign is given or commit.gpgSign is set; runs the pre-commit, prepare-commit-msg, commit-msg and post-commit hooks of the repository as user programs when hooks is given." }
 
 [[command.param]]
 name = "repo"
@@ -814,21 +814,18 @@ summary = "Commit message."
 [[command.param]]
 name = "paths"
 type = "list<path>"
-exclusive_group = "selection"
 summary = "Files to stage before committing."
 
 [[command.param]]
 name = "all"
 type = "bool"
 default = "false"
-exclusive_group = "selection"
 summary = "Stage all changes to tracked files before committing."
 
 [[command.param]]
 name = "staged"
 type = "bool"
 default = "false"
-exclusive_group = "selection"
 summary = "Commit exactly the content of the index."
 
 [[command.param]]
@@ -869,10 +866,9 @@ summary = "Run the pre-commit, prepare-commit-msg, commit-msg and post-commit ho
 
 [[command.param]]
 name = "sign"
-type = "bool | enum(auto)"
-values = ["auto"]
-default = "auto"
-summary = "Sign the commit with the signing key of the repository configuration: auto follows commit.gpgSign, true signs, false does not."
+type = "bool"
+default_note = "the setting commit.gpgSign of the repository configuration"
+summary = "Sign the commit with the signing key of the repository configuration."
 
 [[command.param]]
 name = "exclude"
@@ -895,7 +891,7 @@ input = ["none"]
 output = ["git_tag", "effect"]
 summary = "List tags, or create or delete a tag."
 external = { kind = "user_program", programs = ["gpg"], note = "Runs gpg (gpg.openpgp.program or gpg.program) when an annotated tag is signed with an OpenPGP key, whether sign is given or tag.gpgSign is set." }
-reversibility_note = "Tag changes are reversible from the trash, which keeps the previous value of each reference."
+reversibility_note = "Tag changes are reversible from the journal, which keeps the previous value of each reference."
 effects = [
   { action = "create", effect = "local", reversibility = "reversible", note = "Applies with action: create." },
   { action = "name", effect = "local", reversibility = "reversible", note = "Applies when name is given without action; creates the tag." },
@@ -1036,35 +1032,6 @@ type = "text"
 summary = "SHA-256 fingerprint (SHA256:<base64>) of the SSH host key to accept when the host is not known."
 
 [[command]]
-name = "git.init"
-category = "change"
-reversibility = "reversible"
-effect = "local"
-implementation = "builtin"
-input = ["none"]
-output = ["effect"]
-summary = "Create a repository in a new directory or in an existing one that has none."
-reversibility_note = "Undo removes the new directory, or only .git when the directory existed; the files of an existing directory are not touched."
-
-[[command.param]]
-name = "path"
-type = "path"
-position = 1
-required = true
-summary = "Directory of the repository; a bare repository needs a path that does not exist."
-
-[[command.param]]
-name = "initial_branch"
-type = "text"
-summary = "Name of the branch HEAD points to; init.defaultBranch of the user configuration, else master, when not given."
-
-[[command.param]]
-name = "bare"
-type = "bool"
-default = "false"
-summary = "Create a repository without a working tree."
-
-[[command]]
 name = "git.switch"
 category = "change"
 reversibility = "reversible"
@@ -1073,7 +1040,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect"]
 summary = "Switch the working tree to a branch."
-reversibility_note = "The exact previous content of every changed file is kept in the trash."
+reversibility_note = "The exact previous content of every changed file is kept in the journal."
 
 [[command.param]]
 name = "repo"
@@ -1132,7 +1099,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect"]
 summary = "Restore files or selected hunks in the working tree or index from a revision."
-reversibility_note = "The exact previous content of every changed file is kept in the trash."
+reversibility_note = "The exact previous content of every changed file is kept in the journal."
 
 [[command.param]]
 name = "repo"
@@ -1190,7 +1157,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect"]
 summary = "Move the current branch to a revision, optionally resetting the index and working tree."
-reversibility_note = "The previous reference and the exact previous content of every changed file are kept in the trash."
+reversibility_note = "The previous reference and the exact previous content of every changed file are kept in the journal."
 
 [[command.param]]
 name = "repo"
@@ -1221,8 +1188,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect", "git_conflict"]
 summary = "Merge a branch into the current branch, or continue or abort a merge."
-external = { kind = "user_program", programs = ["gpg", "gpgsm", "ssh-keygen"], note = "Runs the program of the signature format when the merge commit is signed, whether sign is given or commit.gpgSign is set: gpg for OpenPGP, gpgsm for X.509, ssh-keygen when gpg.ssh.program or gpg.ssh.defaultKeyCommand is set for SSH." }
-reversibility_note = "The previous references and the exact previous content of every changed file are kept in the trash."
+reversibility_note = "The previous references and the exact previous content of every changed file are kept in the journal."
 
 [[command.param]]
 name = "repo"
@@ -1261,13 +1227,6 @@ type = "bool"
 default = "false"
 summary = "Stop before creating the merge commit."
 
-[[command.param]]
-name = "sign"
-type = "bool | enum(auto)"
-values = ["auto"]
-default = "auto"
-summary = "Sign the merge commit: auto follows commit.gpgSign, true signs, false does not. A fast-forward creates no commit."
-
 [[command]]
 name = "git.rebase"
 category = "change"
@@ -1277,8 +1236,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect", "git_conflict"]
 summary = "Replay the commits of the current branch onto another revision, or continue, skip or abort a rebase."
-external = { kind = "user_program", programs = ["gpg", "gpgsm", "ssh-keygen"], note = "Runs the program of the signature format when the replayed commits are signed, whether sign is given or commit.gpgSign is set: gpg for OpenPGP, gpgsm for X.509, ssh-keygen when gpg.ssh.program or gpg.ssh.defaultKeyCommand is set for SSH." }
-reversibility_note = "The previous references and the exact previous content of every changed file are kept in the trash."
+reversibility_note = "The previous references and the exact previous content of every changed file are kept in the journal."
 
 [[command.param]]
 name = "repo"
@@ -1299,13 +1257,6 @@ default = "start"
 values = ["start", "continue", "skip", "abort"]
 summary = "Start a rebase, continue it, skip the current commit, or abort it."
 
-[[command.param]]
-name = "sign"
-type = "bool | enum(auto)"
-values = ["auto"]
-default = "auto"
-summary = "Sign the replayed commits: auto follows commit.gpgSign, true signs, false does not. Give it again with continue and skip."
-
 [[command]]
 name = "git.resolve"
 category = "change"
@@ -1315,7 +1266,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect", "git_conflict"]
 summary = "List the conflicts of a stopped merge or rebase with the content of each side, or resolve a conflicted file by hunk, by side or with given content."
-reversibility_note = "The previous content of the file and of the index is kept in the trash."
+reversibility_note = "The previous content of the file and of the index is kept in the journal."
 effects = [
   { action = "list", effect = "read", reversibility = "read" },
 ]
@@ -1336,8 +1287,8 @@ summary = "List the conflicts with their hunks, or resolve one file."
 
 [[command.param]]
 name = "path"
-type = "path | list<path>"
-summary = "Conflicted file or files, as absolute paths; required to resolve, limits the list to these files. `hunks`, `hunk` and `content` need a single file; with several files `take` applies to each, and the files are resolved in one operation."
+type = "path"
+summary = "Conflicted file; required to resolve, limits the list to one file."
 
 [[command.param]]
 name = "take"
@@ -1370,7 +1321,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect", "git_stash", "hunk"]
 summary = "Save uncommitted changes in the stash, or list, show, apply, pop, drop or clear stash entries."
-reversibility_note = "The exact previous content of changed files and the dropped stash references are kept in the trash."
+reversibility_note = "The exact previous content of changed files and the dropped stash references are kept in the journal."
 effects = [
   { action = "list", effect = "read", reversibility = "read" },
   { action = "show", effect = "read", reversibility = "read" },
@@ -1432,7 +1383,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect", "git_ref_update", "git_conflict"]
 summary = "Fetch from a remote and integrate the changes into the current branch."
-reversibility_note = "Local changes to the working tree are kept in the trash; the network transfer cannot be reversed."
+reversibility_note = "Local changes to the working tree are kept in the journal; the network transfer cannot be reversed."
 
 [[command.param]]
 name = "repo"
@@ -1464,13 +1415,6 @@ summary = "How the changes are integrated."
 name = "accept_host_key"
 type = "text"
 summary = "SHA-256 fingerprint (SHA256:<base64>) of the SSH host key to accept when the host is not known."
-
-[[command.param]]
-name = "sign"
-type = "bool | enum(auto)"
-values = ["auto"]
-default = "auto"
-summary = "Sign the merge commit or the replayed commits: auto follows commit.gpgSign, true signs, false does not."
 
 [[command]]
 name = "git.push"

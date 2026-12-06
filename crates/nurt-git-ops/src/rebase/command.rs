@@ -6,7 +6,7 @@
 // Responsibility:   Planning and execution of the `git.rebase` actions.
 // Dependencies:     bstr, gix, gix_index, gix_object, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning and execution of the `git.rebase` actions.
@@ -35,7 +35,6 @@ use nurt_git::apply::{
     ApplyContext, ApplyPlan, ApplyReport, IndexPlan, RefPlan, RefTarget, ReflogLine, ResetOptions,
     StateFilePlan, apply_plan, keeps_log, plan_reset, plan_two_way,
 };
-use nurt_git_transport::sign::CommitSigning;
 
 use crate::merge::{Cleanup, MergeConflict, clean_message, merge_bases, with_conflicts_section};
 use crate::state::{self, OpState, StateFile, abs_path, id_content, quote};
@@ -161,9 +160,6 @@ pub struct RebaseRequest {
     pub reflog_action: Option<String>,
     /// Committer of replayed commits and identity of reference log lines.
     pub committer: gix::actor::Signature,
-    /// Signing of the commits that the action writes (`sign` of the call);
-    /// `None` writes them unsigned.
-    pub signing: Option<CommitSigning>,
 }
 
 impl RebaseRequest {
@@ -181,7 +177,6 @@ impl RebaseRequest {
             upstream: None,
             reflog_action: None,
             committer,
-            signing: None,
         }
     }
 
@@ -407,8 +402,8 @@ pub struct RebaseResult {
 /// `continue`, `skip` and `abort`, when no rebase is; `E_GIT_CONFLICT`
 /// (effect not applied) when the index has unresolved paths; `E_GIT_DIRTY`
 /// for uncommitted changes or untracked files in the way; `E_GIT_REF` on an
-/// unborn branch; `E_GIT_SIGN` when the request signs the commits and no key
-/// can sign; `E_GIT_UNSUPPORTED` for `rebase.updateRefs`, `rebase.autoStash` with
+/// unborn branch; `E_GIT_SIGN` when `commit.gpgSign` is set;
+/// `E_GIT_UNSUPPORTED` for `rebase.updateRefs`, `rebase.autoStash` with
 /// changes, an interactive todo list or a rebase of the `apply` back end;
 /// `E_GIT_REVISION` and `E_IO` when the repository cannot be read.
 pub fn plan_rebase(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebasePlan> {
@@ -544,7 +539,7 @@ fn plan_start(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebaseP
         .as_ref()
         .ok_or_else(|| error::missing_onto(label))?;
     refuse_in_progress(repo, label)?;
-    refuse_settings(repo)?;
+    refuse_settings(repo, label)?;
     let head = read_head(repo)?;
     let head_commit = head.commit.ok_or_else(|| error::unborn(label))?;
     refuse_unmerged(ctx, label)?;
@@ -590,8 +585,7 @@ fn plan_start(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebaseP
             &short(onto.commit),
         )),
     };
-    let mut replay = Replay::new(repo, request.committer.clone(), action, guard)?
-        .signing(request.signing.clone());
+    let mut replay = Replay::new(repo, request.committer.clone(), action, guard)?;
     let replayed = replay.run(progress, selection.items)?;
     let mut plan = conclude(ctx, request, &session, replayed, Base::TwoWay(head_tree))?;
     plan.summary.dropped.splice(0..0, selection.skipped);
@@ -611,6 +605,7 @@ fn plan_continue(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<Reba
     let repo = ctx.repo();
     let label = request.repo.as_str();
     let state = read_state(repo, label, RebaseAction::Continue)?;
+    refuse_signing(repo, label)?;
     refuse_unmerged(ctx, label)?;
     let unstaged = unstaged_paths(repo)?;
     if !unstaged.is_empty() {
@@ -628,8 +623,7 @@ fn plan_continue(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<Reba
         request.committer.clone(),
         request.reflog_action(),
         guard,
-    )?
-    .signing(request.signing.clone());
+    )?;
     let mut progress = Progress::new(head_commit, head_tree);
     if index_tree != head_tree {
         commit_resolution(repo, &state, &replay, &mut progress, index_tree, request)?;
@@ -672,7 +666,7 @@ fn commit_resolution(
         .with_problem("empty_message"));
     }
     let header = author.header();
-    let (new, key) = objects::write_commit(
+    let new = objects::write_commit(
         repo,
         &NewCommit {
             tree,
@@ -685,9 +679,7 @@ fn commit_resolution(
             message: message.as_bytes(),
         },
         &request.committer,
-        replay.signer(),
     )?;
-    progress.signed.extend(key);
     let subject = objects::first_line(message.as_bytes().as_bstr());
     progress.advance(new, tree, replay.line("continue", subject));
     if let Some(stopped) = state.stopped {
@@ -702,6 +694,7 @@ fn plan_skip(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebasePl
     let repo = ctx.repo();
     let label = request.repo.as_str();
     let state = read_state(repo, label, RebaseAction::Skip)?;
+    refuse_signing(repo, label)?;
     let head_commit = read_head(repo)?
         .commit
         .ok_or_else(|| error::unborn(label))?;
@@ -713,8 +706,7 @@ fn plan_skip(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebasePl
         request.committer.clone(),
         request.reflog_action(),
         guard,
-    )?
-    .signing(request.signing.clone());
+    )?;
     let mut progress = Progress::new(head_commit, head_tree);
     progress.auto_merge = AutoMerge::Remove;
     let replayed = replay.run(progress, state.todo.clone())?;
@@ -819,12 +811,6 @@ fn conclude(
     }
     push_head_log(repo, &request.committer, &lines, &mut plan.apply)?;
     plan.summary.head_after = Some(progress.head);
-    if let Some(signing) = &request.signing {
-        let count = u64::try_from(progress.signed.len()).unwrap_or(u64::MAX);
-        plan.summary
-            .notes
-            .extend(signing.notes(progress.signed.last().map(String::as_str), count));
-    }
     plan.summary.commits = progress.created;
     plan.summary.dropped = progress.dropped;
     plan.summary.notes.extend(hook_notes(repo));
@@ -1122,12 +1108,19 @@ fn refuse_in_progress(repo: &gix::Repository, label: &str) -> Result<()> {
     }
 }
 
-fn refuse_settings(repo: &gix::Repository) -> Result<()> {
+fn refuse_settings(repo: &gix::Repository, label: &str) -> Result<()> {
     if repo.config_snapshot().boolean("rebase.updateRefs") == Some(true) {
         return Err(error::unsupported(
             "update_refs",
             "rebase.updateRefs is set, but git.rebase does not move other branches; set rebase.updateRefs to false for this repository",
         ));
+    }
+    refuse_signing(repo, label)
+}
+
+fn refuse_signing(repo: &gix::Repository, label: &str) -> Result<()> {
+    if repo.config_snapshot().boolean("commit.gpgSign") == Some(true) {
+        return Err(error::signing(label));
     }
     Ok(())
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Request envelope `nurt-request/1` and response `nurt-response/1`.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Request envelope `nurt-request/1` and response `nurt-response/1`.
@@ -291,7 +291,7 @@ pub struct RequestOptions {
     /// Default [`DEFAULT_TIMEOUT`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeout: Option<String>,
-    /// Session identifier recorded in the log.
+    /// Session identifier recorded in the journal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
     /// Language of messages and help. Default `en`.

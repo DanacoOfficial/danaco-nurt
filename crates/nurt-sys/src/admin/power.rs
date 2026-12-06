@@ -6,7 +6,7 @@
 // Responsibility:   `power.restart`, `power.shutdown` and `power.cancel`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `power.restart`, `power.shutdown` and `power.cancel`.
@@ -38,7 +38,7 @@ pub(crate) const NOW: &str = "power:now";
 const SCHEDULED_FILE: &str = "/run/systemd/shutdown/scheduled";
 const NANOS_PER_SECOND: i128 = 1_000_000_000;
 
-/// State of the power schedule as recorded in the log.
+/// State of the power schedule as recorded in the journal.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub(crate) struct PowerState {
     /// `restart` or `shutdown`.

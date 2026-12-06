@@ -6,7 +6,7 @@
 // Responsibility:   Journal transaction of a run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal transaction of a run.
@@ -39,7 +39,7 @@ use crate::iface::RunRequest;
 /// unavailable as on a volume whose space service is not running.
 const NO_STORE: InactiveReason = InactiveReason::ServiceDown;
 
-/// Bound program recorded in the log entry of a run: the program given
+/// Bound program recorded in the journal entry of a run: the program given
 /// by the executor in the context extensions, or a program of the single
 /// command `command_name` with the command line of the run.
 pub(crate) fn bound_program(
@@ -103,9 +103,8 @@ pub(crate) fn begin<'a>(
 }
 
 /// Transaction used without a journal store: nothing is kept, every
-/// declared target and every observed change of an existing entry is
-/// irreversible, and no entry is written. A created entry had no previous
-/// content to lose.
+/// declared target and every observed change is irreversible, and no entry
+/// is written.
 pub(crate) struct Unjournaled {
     kind: OpKind,
     targets: u32,
@@ -164,10 +163,7 @@ impl MutationTx for Unjournaled {
         let mut applied = Vec::with_capacity(changes.len());
         for change in changes {
             let after = after_state(change);
-            // A created entry had no previous content to lose.
-            if change.kind != ExternalChangeKind::Created {
-                self.not_kept(change.path.as_path().to_string_lossy().into_owned());
-            }
+            self.not_kept(change.path.as_path().to_string_lossy().into_owned());
             let index = change.declared.unwrap_or_else(|| {
                 let index = TargetIndex(self.targets);
                 self.targets = self.targets.saturating_add(1);
@@ -237,7 +233,7 @@ fn after_state(change: &ExternalChange) -> AfterState {
 fn direct_writes() -> Error {
     Error::new(
         ErrorCode::StageFailed,
-        "a run records the changes of its program only; direct writes need an operation store",
+        "a run records the changes of its program only; direct writes need a journal store",
     )
 }
 

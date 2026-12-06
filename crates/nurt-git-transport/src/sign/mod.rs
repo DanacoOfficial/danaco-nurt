@@ -6,7 +6,7 @@
 // Responsibility:   OpenPGP and SSH signatures of commits and tags.
 // Dependencies:     nurt_contracts, object
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! OpenPGP and SSH signatures of commits and tags.
@@ -36,8 +36,6 @@
 
 mod config;
 mod error;
-mod external;
-mod mode;
 mod object;
 mod openpgp;
 mod sshsig;
@@ -49,7 +47,6 @@ use nurt_contracts::error::Result;
 use nurt_contracts::services::ProcessHost;
 use nurt_contracts::stage::{CancelToken, ExecCtx};
 
-pub use mode::{CommitSigning, SignMode, resolve_commit_signing};
 pub use nurt_contracts::record::{CommitSignature, SignatureFormat, SignatureStatus};
 pub use object::{sign_commit, sign_tag, verify_commit, verify_tag};
 
@@ -106,15 +103,6 @@ pub struct SigningConfig {
     /// Program that makes OpenPGP signatures (`gpg.openpgp.program`,
     /// otherwise `gpg.program`); `gpg` when unset.
     pub gpg_program: Option<String>,
-    /// Program that makes SSH signatures (`gpg.ssh.program`, `ssh-keygen`
-    /// as Git runs it); without it the signature is made in process.
-    pub ssh_program: Option<String>,
-    /// Command whose first key line names the SSH key when no key is
-    /// configured (`gpg.ssh.defaultKeyCommand`).
-    pub ssh_default_key_command: Option<String>,
-    /// Program that makes X.509 signatures (`gpg.x509.program`); `gpgsm` when
-    /// unset.
-    pub x509_program: Option<String>,
     /// SSH agent socket or Windows named pipe (`SSH_AUTH_SOCK`).
     pub ssh_auth_sock: Option<PathBuf>,
     /// Home directory used to expand `~/` in key paths.
@@ -182,8 +170,7 @@ pub trait Signer: Send + Sync {
     /// `key_locked` (an encrypted key without a usable passphrase),
     /// `program_unavailable` (GnuPG cannot be started), `program_failed`
     /// (GnuPG created no signature for another reason) or
-    /// `unsupported_format` (`x509` for a signer that runs no program, or a
-    /// key algorithm that cannot sign).
+    /// `unsupported_format` (`x509`, or a key algorithm that cannot sign).
     /// Nothing is written in any of these cases.
     fn sign(&self, payload: &[u8], config: &SigningConfig) -> Result<Signature>;
 
@@ -279,8 +266,7 @@ fn sign_with(
 ) -> Result<Signature> {
     match config.format {
         SignatureFormat::Openpgp => openpgp::sign(runner, payload, config),
-        SignatureFormat::Ssh => external::sign_ssh(runner, payload, config),
-        SignatureFormat::X509 => external::sign_x509(runner, payload, config),
+        SignatureFormat::Ssh => sshsig::sign(payload, config),
         other => Err(error::unsupported_format(other)),
     }
 }

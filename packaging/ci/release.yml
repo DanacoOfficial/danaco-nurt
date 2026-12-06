@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or workflow definition of packaging/ci/release.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: Publish packages
@@ -137,9 +137,8 @@ jobs:
           cargo run --release --locked -p nurt-docgen -- completions --root . --out work/completions
           cargo run --release --locked -p nurt-docgen -- site --root . --out work/site --version "${{ inputs.version }}"
       - name: Set the install name of the shared library
-        # The build script of nurt-ffi gives the library the install name
-        # @rpath/libnurt_ffi.dylib, the name of the build. The copy gets the
-        # install name of the file that pack.py names libnurt.1.dylib;
+        # The build script of nurt-ffi sets the SONAME on Linux only. The copy
+        # gets the install name of the file that pack.py names libnurt.1.dylib;
         # changing the name invalidates the signature, so the copy is signed again.
         run: |
           mkdir -p work/lib

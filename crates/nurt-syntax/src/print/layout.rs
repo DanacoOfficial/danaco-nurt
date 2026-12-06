@@ -6,7 +6,7 @@
 // Responsibility:   Layout of statements, pipelines and stages in the three variants.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Layout of statements, pipelines and stages in the three variants.
@@ -483,15 +483,6 @@ impl Printer {
                 Expr::Sub { p, span } if !p.stages.is_empty() && self.enter(ctx) => {
                     self.check_sub(p, *span);
                     self.pipeline_flat(p, ctx.deeper(), out);
-                }
-                Expr::Call { names, span, .. } if !names.is_empty() => {
-                    self.unprintable(
-                        "call",
-                        "is a call with named arguments that variant B reads as a sub-pipeline; \
-                         use it inside an operation or print variant A",
-                        *span,
-                    );
-                    self.expr(&arg.value, PREC_ANY, ctx, out);
                 }
                 value => self.expr(value, PREC_ANY, ctx, out),
             }

@@ -18,7 +18,7 @@ schedule.remove <id>... [name: value]...
 
 ## Opis {#description}
 
-`schedule.remove` usuwa definicje wybranych harmonogramów w jednej operacji kosza i zwraca jeden rekord `effect` dla każdego harmonogramu. Harmonogramy wybiera `id` albo `all: true`; każdy identyfikator musi istnieć.
+`schedule.remove` usuwa definicje wybranych harmonogramów w jednej operacji dziennika i zwraca jeden rekord `effect` dla każdego harmonogramu. Harmonogramy wybiera `id` albo `all: true`; każdy identyfikator musi istnieć.
 
 Usunięcie harmonogramu zatrzymuje jego trwające uruchomienia: programy akcji otrzymują `terminate`, a po `run.kill_grace` sygnał `kill`. Uruchomienie oczekujące w kolejce `overlap: queue` jest odrzucane. Zatrzymane uruchomienia są wyświetlane w `after.stopped_jobs` rekordu skutku, a skutek jest oznaczany jako nieodwracalny przez `process_stopped`, ponieważ zatrzymanego programu nie można wznowić.
 

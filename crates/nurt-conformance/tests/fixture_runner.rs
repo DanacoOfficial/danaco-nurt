@@ -6,7 +6,7 @@
 // Responsibility:   The runner against the fake server on a small suite that uses the test clock, events, placeholders and the local HTTP server.
 // Dependencies:     Status
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The runner against the fake server on a small suite that uses the test
@@ -28,16 +28,7 @@ use nurt_conformance::report::{ConformanceReport, Status};
 use nurt_conformance::runner::{self, RunOptions};
 use nurt_conformance::schemas::SchemaSet;
 
-/// Path of the binary under test. A nextest archive runs outside the build
-/// directory, so the path nextest sets at run time takes precedence over the
-/// compile-time path, which exists only in the build directory.
-fn bin() -> &'static str {
-    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    PATH.get_or_init(|| {
-        std::env::var("NEXTEST_BIN_EXE_nurt-conformance")
-            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt-conformance").to_owned())
-    })
-}
+const BIN: &str = env!("CARGO_BIN_EXE_nurt-conformance");
 
 /// Time limit of the start of a fake server process and of `initialize`.
 const STARTUP_LIMIT: Duration = Duration::from_secs(300);
@@ -132,7 +123,7 @@ fn run(
     deviation: Option<Break>,
     second_volume: Option<PathBuf>,
 ) -> ConformanceReport {
-    let mut command = format!("'{}' fake-serve --cases '{}'", bin(), cases.display());
+    let mut command = format!("'{BIN}' fake-serve --cases '{}'", cases.display());
     if let Some(deviation) = deviation {
         command.push_str(&format!(" --break {}", deviation.name()));
     }
@@ -270,7 +261,7 @@ fn a_second_volume_on_the_temporary_volume_is_rejected() {
         ),
         (Vec::new(), Some(volume.path())),
     ] {
-        let mut command = Command::new(bin());
+        let mut command = Command::new(BIN);
         command
             .args(["run", "--impl", "x", "--cases"])
             .arg(root.path())

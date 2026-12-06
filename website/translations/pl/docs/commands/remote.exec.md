@@ -32,7 +32,7 @@ Nurt nie wie, co polecenie zmienia na zdalnym hoście, więc wywołanie jest prz
 | `command` | `text` | wymagany | Wiersz poleceń dla powłoki zdalnego hosta. |
 | `via` | `enum(ssh\|winrm)` | `ssh` | Transport: program ssh systemu albo WinRM przez HTTPS. |
 | `user` | `text` | brak | Konto na hoście; NURT_REMOTE_USER, gdy pominięte; dla ssh konto logowania, gdy pominięto oba. |
-| `password` | `text` | brak | Hasło dla WinRM; maskowane w koszu i raporcie; NURT_REMOTE_PASSWORD, gdy pominięte. ssh nie pyta o hasło: użyj klucza. |
+| `password` | `text` | brak | Hasło dla WinRM; maskowane w dzienniku i raporcie; NURT_REMOTE_PASSWORD, gdy pominięte. ssh nie pyta o hasło: użyj klucza. |
 | `domain` | `text` | brak | Domena konta dla WinRM; pusta dla konta lokalnego. |
 | `auth` | `enum(ntlm\|basic)` | `ntlm` | Uwierzytelnienie WinRM: NTLM albo Basic, gdy usługa na to pozwala. |
 | `port` | `int` | brak | Port; 22 dla ssh i 5986 dla WinRM, gdy pominięty. |

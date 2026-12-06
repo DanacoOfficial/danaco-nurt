@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.restore. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.2, 2026-11-28 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.restore
@@ -77,7 +77,7 @@ restoration of both sides cannot be combined with `hunks`.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The exact previous content of every changed file is kept in the trash. |
+| Reversibility conditions | The exact previous content of every changed file is kept in the journal. |
 
 ## Examples
 

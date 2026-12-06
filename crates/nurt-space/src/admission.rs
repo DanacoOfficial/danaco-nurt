@@ -4,9 +4,9 @@
 //
 // Module:           nurt-space::admission
 // Responsibility:   Admission control of journal data.
-// Dependencies:     nurt_contracts, nurt_fs, nurt_trash, serde
+// Dependencies:     nurt_contracts, nurt_fs, nurt_journal, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Admission control of journal data.
@@ -31,12 +31,12 @@ use nurt_contracts::env::Clock;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FsWrite, VolumeId, VolumeInfo};
 use nurt_contracts::journal::{
-    Admission, AdmissionDecision, AdmissionRequest, Eligibility, EntryState, InactiveReason, OpId,
+    Admission, AdmissionDecision, AdmissionRequest, Eligibility, InactiveReason, OpId,
     ServiceLiveness, Thresholds, VolumeSpace, VolumeState, VolumeStatus,
 };
 use nurt_contracts::report::Irreversible;
 use nurt_fs::failpoint::Failpoints;
-use nurt_trash::store::{EntryCatalog, EntrySummary, SpaceReporter};
+use nurt_journal::store::{EntryCatalog, EntrySummary, SpaceReporter};
 use serde::{Deserialize, Serialize};
 
 use crate::cost;
@@ -105,9 +105,9 @@ struct Known {
 /// serialized, and the [`EntryCatalog`] coordinates with other processes.
 /// The journal must establish [`Admission::eligibility`] of a volume before
 /// it asks [`Admission::admit`] for targets on it; targets on a volume not
-/// seen before are changed without preservation (`trash_inactive`).
+/// seen before are changed without preservation (`journal_inactive`).
 ///
-/// As the [`SpaceReporter`] of the journal it produces the `trash.space`
+/// As the [`SpaceReporter`] of the journal it produces the `journal.space`
 /// records: free space, free space without the journal, reclaimable bytes,
 /// reserve, soft threshold, journal bytes and the reason the journal is off.
 pub struct SpaceAdmission {
@@ -152,7 +152,7 @@ fn hard(state: VolumeState) -> bool {
     matches!(state, VolumeState::Hard | VolumeState::Emergency)
 }
 
-/// `trash.space` record of a volume.
+/// `journal.space` record of a volume.
 fn space_record(
     info: &VolumeInfo,
     reading: &Measurement,
@@ -160,16 +160,12 @@ fn space_record(
     entries: &[EntrySummary],
     eligibility: Eligibility,
 ) -> VolumeSpace {
-    let trash_bytes = entries
+    let journal_bytes = entries
         .iter()
         .fold(0_u64, |sum, entry| sum.saturating_add(entry.bytes));
     let reclaimable = entries
         .iter()
         .filter(|entry| reclaim::releasable(entry))
-        .fold(0_u64, |sum, entry| sum.saturating_add(entry.bytes));
-    let bytes_expiring = entries
-        .iter()
-        .filter(|entry| entry.state == EntryState::Expiring)
         .fold(0_u64, |sum, entry| sum.saturating_add(entry.bytes));
     let inactive = match eligibility {
         Eligibility::Inactive(reason) => Some(reason),
@@ -181,12 +177,11 @@ fn space_record(
         filesystem: info.fs_type.clone(),
         total: reading.total,
         free: reading.free,
-        free_without_trash: reading.free.saturating_add(trash_bytes),
+        free_without_journal: reading.free.saturating_add(journal_bytes),
         reclaimable,
         reserve: thresholds.reserve,
         soft: thresholds.soft,
-        trash_bytes,
-        bytes_expiring,
+        journal_bytes,
         inactive,
     }
 }
@@ -312,7 +307,7 @@ impl SpaceAdmission {
         let known = self.known(volume).ok_or_else(|| {
             Error::new(
                 ErrorCode::NotFound,
-                "volume has no trash; establish eligibility first",
+                "volume has no journal; establish eligibility first",
             )
         })?;
         let reading = self.measure(volume)?;
@@ -353,15 +348,15 @@ impl SpaceAdmission {
     /// Steps 1–3 of the decision: eligibility, liveness, size limits.
     fn precheck(&self, request: &AdmissionRequest) -> Option<Irreversible> {
         let Some(known) = self.known(&request.volume) else {
-            return Some(Irreversible::TrashInactive);
+            return Some(Irreversible::JournalInactive);
         };
         if let Eligibility::Inactive(reason) = known.class {
             return Some(reason.irreversible());
         }
         if self.link.liveness() == ServiceLiveness::Down {
-            return Some(Irreversible::TrashInactive);
+            return Some(Irreversible::JournalInactive);
         }
-        too_large(request).then_some(Irreversible::TooLargeForTrash)
+        too_large(request).then_some(Irreversible::TooLargeForJournal)
     }
 
     /// Synchronous reclaim within the budget, then the final decision.
@@ -486,10 +481,10 @@ impl Admission for SpaceAdmission {
             return skip(reason);
         }
         let Some(known) = self.known(&request.volume) else {
-            return skip(Irreversible::TrashInactive);
+            return skip(Irreversible::JournalInactive);
         };
         let Ok(reading) = self.measure(&request.volume) else {
-            return skip(Irreversible::TrashInactive);
+            return skip(Irreversible::JournalInactive);
         };
         let thresholds = self.thresholds(&reading);
         let state = thresholds::state(reading.free, &thresholds);
@@ -732,7 +727,7 @@ mod tests {
         limited.op_size = 101;
         assert_eq!(
             setup.admission.admit(&limited),
-            skipped(Irreversible::TooLargeForTrash)
+            skipped(Irreversible::TooLargeForJournal)
         );
     }
 
@@ -745,7 +740,7 @@ mod tests {
         large.bytes_held = 300;
         assert_eq!(
             setup.admission.admit(&large),
-            skipped(Irreversible::TooLargeForTrash)
+            skipped(Irreversible::TooLargeForJournal)
         );
         assert!(setup.catalog.tombs().is_empty());
     }
@@ -784,7 +779,7 @@ mod tests {
         let setup = Setup::unregistered(0);
         assert_eq!(
             setup.admission.admit(&request(1)),
-            skipped(Irreversible::TrashInactive)
+            skipped(Irreversible::JournalInactive)
         );
     }
 
@@ -797,11 +792,11 @@ mod tests {
                 Irreversible::RemovableVolume,
             ),
             (InactiveReason::BelowReserve, Irreversible::NoSpaceForCopy),
-            (InactiveReason::MemoryVolume, Irreversible::TrashInactive),
-            (InactiveReason::NoAnchor, Irreversible::TrashInactive),
-            (InactiveReason::Disabled, Irreversible::TrashInactive),
-            (InactiveReason::NotDurable, Irreversible::TrashInactive),
-            (InactiveReason::ServiceDown, Irreversible::TrashInactive),
+            (InactiveReason::MemoryVolume, Irreversible::JournalInactive),
+            (InactiveReason::NoAnchor, Irreversible::JournalInactive),
+            (InactiveReason::Disabled, Irreversible::JournalInactive),
+            (InactiveReason::NotDurable, Irreversible::JournalInactive),
+            (InactiveReason::ServiceDown, Irreversible::JournalInactive),
         ];
         for (class, expected) in cases {
             let setup = Setup::unregistered(0);
@@ -848,7 +843,7 @@ mod tests {
         );
         assert_eq!(
             setup.admission.admit(&request(1)),
-            skipped(Irreversible::TrashInactive)
+            skipped(Irreversible::JournalInactive)
         );
     }
 
@@ -880,7 +875,7 @@ mod tests {
         setup.volume.fail_space(true);
         assert_eq!(
             setup.admission.admit(&request(1)),
-            skipped(Irreversible::TrashInactive)
+            skipped(Irreversible::JournalInactive)
         );
         let status = setup.admission.volume_status(&volume_id());
         assert_eq!(status.state, VolumeState::Hard);
@@ -1049,40 +1044,6 @@ mod tests {
     }
 
     #[test]
-    fn space_record_names_the_bytes_of_the_entries_being_released() {
-        let thresholds = Thresholds {
-            reserve: RESERVE,
-            soft: SOFT,
-            margin: MARGIN,
-            hysteresis: HYSTERESIS,
-        };
-        let entries = [
-            entry(1, EntryState::Committed, 300),
-            entry(2, EntryState::Expiring, 400),
-        ];
-        let reading = Measurement {
-            free: 5_000,
-            total: CAPACITY,
-            quota_limited: false,
-        };
-        let record = space_record(
-            &volume_info(false),
-            &reading,
-            &thresholds,
-            &entries,
-            Eligibility::Eligible,
-        );
-        assert_eq!(
-            (
-                record.trash_bytes,
-                record.bytes_expiring,
-                record.reclaimable
-            ),
-            (700, 400, 300)
-        );
-    }
-
-    #[test]
     fn space_record_fields() {
         let info = volume_info(false);
         let thresholds = Thresholds {
@@ -1113,9 +1074,9 @@ mod tests {
         assert_eq!(record.filesystem, "ext4");
         assert_eq!(record.total, CAPACITY);
         assert_eq!(record.free, 5_000);
-        assert_eq!(record.trash_bytes, 950);
+        assert_eq!(record.journal_bytes, 950);
         assert_eq!(record.reclaimable, 500);
-        assert_eq!(record.free_without_trash, 5_950);
+        assert_eq!(record.free_without_journal, 5_950);
         assert_eq!(record.reserve, RESERVE);
         assert_eq!(record.soft, SOFT);
         assert_eq!(record.inactive, None);
@@ -1143,7 +1104,7 @@ mod tests {
                 Eligibility::Inactive(reason),
             );
             assert_eq!(record.inactive, Some(reason));
-            assert_eq!(record.trash_bytes, 950);
+            assert_eq!(record.journal_bytes, 950);
         }
     }
 
@@ -1154,7 +1115,7 @@ mod tests {
         let one = setup.admission.space(Some(&path("vol/a"))).expect("space");
         assert_eq!(one.len(), 1);
         assert_eq!(one[0].free, 8_300);
-        assert_eq!(one[0].trash_bytes, 700);
+        assert_eq!(one[0].journal_bytes, 700);
         assert_eq!(one[0].inactive, None);
         let all = setup.admission.space(None).expect("space");
         assert_eq!(all, one);

@@ -4,9 +4,9 @@
 //
 // Module:           tests/d2/crash/journal.rs
 // Responsibility:   Crash corpus of the journal transaction protocol.
-// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
+// Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_journal
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Crash corpus of the journal transaction protocol.
@@ -50,11 +50,10 @@ use nurt_crashfs::oracle::{
 use nurt_crashfs::points::{CrashPoint, Harness, Phase, Scenario, Trigger};
 use nurt_fs::clock::VirtualClock;
 use nurt_fs::failpoint::{FailPoint, Failpoints, SeededFailpoints};
-use nurt_trash::ConfiguredLimits;
-// Name of the trash directory in the crash tests.
-const DIR_NAME: &str = "nurt.trash";
-use nurt_trash::rescue::RESCUE_DIR;
-use nurt_trash::store::{Journal, JournalBuilder, JournalLocation, VolumeJournals};
+use nurt_journal::ConfiguredLimits;
+use nurt_journal::layout::DIR_NAME;
+use nurt_journal::rescue::RESCUE_DIR;
+use nurt_journal::store::{Journal, JournalBuilder, JournalLocation, VolumeJournals};
 
 use crate::corpus::assert_clean;
 use crate::support::{scope, volume_root};

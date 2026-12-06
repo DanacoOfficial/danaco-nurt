@@ -6,7 +6,7 @@
 // Responsibility:   The `verify` that ends a `steps` block or a script: the check of all the steps and the default project check.
 // Dependencies:     nurt_contracts, nurt_plan, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `verify` that ends a `steps` block or a script.
@@ -661,12 +661,7 @@ impl<'e> Execution<'e> {
             Check::Pipeline(pipeline) => {
                 let input = super::verify_input(&ResultData::default(), report);
                 let output = runner.run(pipeline, input.into_input(), &ctx)?;
-                let data = ResultData::collect(output.into(), max)?;
-                if !crate::stages::check::judges_itself(pipeline)
-                    && let Some(error) = crate::stages::check::failed_run(&data.records)
-                {
-                    return Err(error);
-                }
+                ResultData::collect(output.into(), max)?;
                 Ok("check pipeline passed".to_owned())
             }
             Check::Project => {

@@ -6,7 +6,7 @@
 // Responsibility:   `rename`: renames entries within their directory.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `rename`: renames entries within their directory.
@@ -230,13 +230,7 @@ fn capture_names(source: &str, extended: bool) -> Vec<Option<String>> {
             '\\' => {
                 characters.next();
             }
-            '[' => {
-                class_depth += 1;
-                // A `]` right after `[` or `[^` is a member of the class, not
-                // its end.
-                let _negation = characters.next_if(|(_, next)| *next == '^');
-                let _member = characters.next_if(|(_, next)| *next == ']');
-            }
+            '[' => class_depth += 1,
             ']' if class_depth > 0 => class_depth -= 1,
             '#' if extended && class_depth == 0 => {
                 for (_, skipped) in characters.by_ref() {
@@ -1089,7 +1083,6 @@ mod tests {
             [None, Some("c".to_owned()), Some("d".to_owned()), None]
         );
         assert_eq!(capture_names("(a) # (b)\n(c)", true), [None, None]);
-        assert_eq!(capture_names("[]](a)[^]](b)", false), [None, None]);
         assert_eq!(group_name("?<!x)"), None);
         assert_eq!(group_name("?'n'x)"), Some("n".to_owned()));
     }

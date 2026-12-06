@@ -3312,10 +3312,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter name socpe is within the distance threshold of scope only.'
 method = "correct"
-program = 'trash.limits socpe: session'
+program = 'journal.limits socpe: session'
 
 [case.expect]
-program = 'trash.limits scope: session'
+program = 'journal.limits scope: session'
 corrections = [{ rule = 'L02', class = 'F', from = 'socpe', to = 'scope' }]
 
 [[case]]
@@ -3325,10 +3325,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter name rleease is within the distance threshold of release only.'
 method = "correct"
-program = 'trash.pin 3 rleease: false'
+program = 'journal.pin 3 rleease: false'
 
 [case.expect]
-program = 'trash.pin 3 release: false'
+program = 'journal.pin 3 release: false'
 corrections = [{ rule = 'L02', class = 'F', from = 'rleease', to = 'release' }]
 
 [[case]]
@@ -3338,10 +3338,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The prefix rel names only the parameter release.'
 method = "correct"
-program = 'trash.pin 3 rel: false'
+program = 'journal.pin 3 rel: false'
 
 [case.expect]
-program = 'trash.pin 3 release: false'
+program = 'journal.pin 3 release: false'
 corrections = [{ rule = 'L05', class = 'F', from = 'rel', to = 'release' }]
 
 [[case]]

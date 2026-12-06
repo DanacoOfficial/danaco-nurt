@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.stage. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.2, 2026-11-28 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.stage
@@ -55,7 +55,7 @@ unselected added line is dropped and an unselected removed line stays; for
 be staged partially; files without a final line feed and with CRLF line
 endings keep their bytes.
 
-The index is written under `index.lock` through the trash; new blobs are
+The index is written under `index.lock` through the journal; new blobs are
 added to the object database. Index entries written by the command carry no
 file status, as entries written by `git apply --cached`.
 

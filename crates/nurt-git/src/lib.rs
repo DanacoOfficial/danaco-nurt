@@ -6,13 +6,13 @@
 // Responsibility:   Git repository operations for Danaco Nurt.
 // Dependencies:     registry
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Git repository operations for Danaco Nurt.
 //!
 //! The crate implements status, differences, history, blame, staging, commits,
-//! branches, tags, checkpoints, work trees, fetch, clone, init and the remaining
+//! branches, tags, checkpoints, work trees, fetch, clone and the remaining
 //! repository operations in Rust, without running an external program.
 
 #![deny(missing_docs)]
@@ -28,7 +28,6 @@ pub mod diff;
 pub mod fetch;
 pub mod hooks;
 pub mod hunk_select;
-pub mod init;
 pub mod log;
 pub mod message;
 pub mod query;

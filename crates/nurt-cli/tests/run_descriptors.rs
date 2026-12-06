@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of the files given to a program as descriptors above 2.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of `fds`: `3>file`, `3>>file`, `3<file` and `3<>file` of a
@@ -24,22 +24,13 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// Path of the binary under test. A nextest archive runs outside the build
-/// directory, so the path nextest sets at run time takes precedence over the
-/// compile-time path, which exists only in the build directory.
-fn bin() -> &'static str {
-    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    PATH.get_or_init(|| {
-        std::env::var("NEXTEST_BIN_EXE_nurt")
-            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt").to_owned())
-    })
-}
+const BIN: &str = env!("CARGO_BIN_EXE_nurt");
 
 /// Text of the result of a call of the program `nurt` with its own state
 /// directory, with the standard error. The reserve of 1 MiB keeps the journal
 /// active whatever the free space of the volume.
 fn text(home: &Path, args: &[&str]) -> String {
-    let output = Command::new(bin())
+    let output = Command::new(BIN)
         .args(args)
         .env_clear()
         .env("HOME", home)

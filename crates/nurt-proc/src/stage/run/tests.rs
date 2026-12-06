@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `run` stage with a run host that starts the test program directly.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `run` stage with a run host that starts the test program
@@ -775,7 +775,7 @@ mod stage {
             (
                 crate::iface::ShowMode::Errors,
                 Some(5),
-                Some(0),
+                Some(40),
                 Some("(?i)err"),
                 ["passed".to_owned()].as_slice(),
                 None,

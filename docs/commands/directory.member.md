@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents directory.member. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory.member
@@ -44,7 +44,7 @@ The connection is described by `server`, `tls`, `auth`, `bind_user`, `bind_passw
 | `tls` | `enum(ldaps\|starttls\|none)` | `ldaps` | Transport security: TLS from the first byte, an upgrade with StartTLS, or none; a password is sent only over TLS. |
 | `auth` | `enum(auto\|simple\|kerberos\|ntlm)` | `auto` | Authentication; auto uses Kerberos without a password and a simple bind with one. |
 | `bind_user` | `text` | none | Name that binds for simple and NTLM authentication, a distinguished name or user@domain; NURT_DIRECTORY_USER when omitted. |
-| `bind_password` | `text` | none | Password of the bind; masked in the log and the report; NURT_DIRECTORY_PASSWORD when omitted. |
+| `bind_password` | `text` | none | Password of the bind; masked in the journal and the report; NURT_DIRECTORY_PASSWORD when omitted. |
 | `verify_tls` | `bool` | `true` | Verify the TLS certificate of the server. |
 | `context` | `text` | none | Naming context (base name of the domain) where the names are looked up; the default naming context of the server when omitted. |
 

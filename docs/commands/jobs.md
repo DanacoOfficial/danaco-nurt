@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents jobs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # jobs
@@ -95,7 +95,7 @@ jobs are never removed.
 `remove` on `job` records deletes finished jobs: the entry of each job in
 the job table and its kept output in the state directory. Job entries and
 their output are internal state of the console, not user files, so the
-removal adds no trash entry, cannot be undone and is not marked
+removal adds no journal entry, cannot be undone and is not marked
 irreversible. Jobs in the states `exited`, `failed`, `stopped`, `timed_out`,
 `stalled`, `limit` and `lost` can be removed; for a `lost` job only the
 entry and the output are deleted, and a program that still runs is not

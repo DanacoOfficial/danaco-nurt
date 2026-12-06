@@ -6,7 +6,7 @@
 // Responsibility:   Errors of engine calls.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of engine calls.
@@ -114,7 +114,7 @@ impl EngineError {
         Self {
             status: AbiStatus::Internal,
             code: error.code,
-            message: format!("cannot assemble the trash: {}", error.message),
+            message: format!("cannot assemble the journal: {}", error.message),
             config: None,
         }
     }

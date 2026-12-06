@@ -6,7 +6,7 @@
 // Responsibility:   Interfaces on Linux: addresses, state, hardware address, MTU, kind and default gateway read from the system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interfaces on Linux: `getifaddrs` for addresses, `/sys/class/net` for the
@@ -55,10 +55,10 @@ pub(super) fn addresses() -> io::Result<Vec<InterfaceAddress>> {
     let head = unsafe { list.assume_init() };
     let mut found = Vec::new();
     let mut cursor = head;
-    // SAFETY: `cursor` is null or an element of the list returned by
-    // `getifaddrs`, which stays valid until `freeifaddrs`; `as_ref` yields
-    // `None` for the null end of the list.
-    while let Some(entry) = unsafe { cursor.as_ref() } {
+    while !cursor.is_null() {
+        // SAFETY: `cursor` is a non-null element of the list returned by
+        // `getifaddrs`, which stays valid until `freeifaddrs`.
+        let entry = unsafe { &*cursor };
         if let Some(address) = entry_address(entry) {
             found.push(address);
         }

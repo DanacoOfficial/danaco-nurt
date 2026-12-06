@@ -6,7 +6,7 @@
 // Responsibility:   Build script of the C library.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Build script of the C library.
@@ -14,14 +14,6 @@
 //! On Linux it gives the shared library the SONAME `libnurt.so.<ABI major>`,
 //! so that programs linked against it record the name that the dynamic linker
 //! resolves, whichever file name the package installs.
-//!
-//! On macOS it gives the library the install name
-//! `@rpath/libnurt_ffi.dylib`: a program linked against it then finds the
-//! library through its run paths, also when the library has moved, as in an
-//! archive of the tests run outside the build directory. Without it the
-//! linker records the absolute path of the build directory. The release
-//! workflow sets the install name of the packaged file with
-//! `install_name_tool`.
 
 use std::io::Write;
 
@@ -35,13 +27,6 @@ fn main() -> Result<(), String> {
         writeln!(
             out,
             "cargo:rustc-cdylib-link-arg=-Wl,-soname,libnurt.so.{ABI_MAJOR}"
-        )
-        .map_err(|error| error.to_string())?;
-    }
-    if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "macos") {
-        writeln!(
-            out,
-            "cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/libnurt_ffi.dylib"
         )
         .map_err(|error| error.to_string())?;
     }

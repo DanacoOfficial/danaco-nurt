@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents schedule.pause. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # schedule.pause
@@ -26,7 +26,7 @@ schedule.pause <id>... [name: value]...
 ## Description
 
 `schedule.pause` marks the selected active schedules as paused in one
-operation of the log and returns one `effect` record per selected
+operation of the journal and returns one `effect` record per selected
 schedule. A paused schedule keeps its definition and history and makes no
 runs; run times that pass while it is paused are not made up. A run in
 progress is not stopped.

@@ -18,7 +18,7 @@ accounts.password <name> <value>
 
 ## Opis {#description}
 
-`accounts.password` ustawia hasło konta. `value` jest parametrem tajnym: jest maskowany w koszu, w raporcie i w wypisywanym drzewie, w systemie Linux jest zapisywany na standardowe wejście `chpasswd`, a w systemie Windows jest przekazywany do `NetUserSetInfo` (ścieżka zapasowa `net user` przyjmuje go jako argument); nigdy nie pojawia się na liście argumentów programów systemu Linux. W systemie macOS `dscl -passwd` przyjmuje wartość jako argument. Poprzednie hasło nie jest zapisywane, więc zmiana jest nieodwracalna, a raport to zaznacza.
+`accounts.password` ustawia hasło konta. `value` jest parametrem tajnym: jest maskowany w dzienniku, w raporcie i w wypisywanym drzewie, w systemie Linux jest zapisywany na standardowe wejście `chpasswd`, a w systemie Windows jest przekazywany do `NetUserSetInfo` (ścieżka zapasowa `net user` przyjmuje go jako argument); nigdy nie pojawia się na liście argumentów programów systemu Linux. W systemie macOS `dscl -passwd` przyjmuje wartość jako argument. Poprzednie hasło nie jest zapisywane, więc zmiana jest nieodwracalna, a raport to zaznacza.
 
 Uprawnienia: polecenie przyjmuje parametr `privilege`; należy podać `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który kończy się niepowodzeniem z powodu braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je jednokrotnie z podwyższonymi uprawnieniami. Wpis z podwyższonymi uprawnieniami jest cofany przez ten sam proces z podwyższonymi uprawnieniami.
 
@@ -29,7 +29,7 @@ Hasło jest nieodwracalne: `undo` zgłasza, że nie istnieje operacja odwrotna.
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `name` | `text` | wymagany | Nazwa konta. |
-| `value` | `text` | wymagany | Nowe hasło; maskowane w koszu i w raporcie. |
+| `value` | `text` | wymagany | Nowe hasło; maskowane w dzienniku i w raporcie. |
 
 ## Wejście i wyjście {#input-and-output}
 

@@ -6,7 +6,7 @@
 // Responsibility:   Settings and operations shared by the retention scenarios, and the checks that end every scenario.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Settings and operations shared by the retention scenarios, and the checks
@@ -169,7 +169,7 @@ pub(crate) fn assert_states(fixture: &Fixture, ops: &[OpId], expected: OpState) 
     }
 }
 
-/// Checks that `log.status` agrees with `history`: the counts of
+/// Checks that `journal.status` agrees with `history`: the counts of
 /// available and expired entries and the oldest available entry. `history`
 /// covers every journal volume, including the one that holds the user
 /// configuration file, so the states of all volumes are summed.
@@ -217,7 +217,7 @@ pub(crate) fn status_matches_history(fixture: &Fixture) {
     }
 }
 
-/// Counts of `log.status` summed over the journal volumes.
+/// Counts of `journal.status` summed over the journal volumes.
 struct Totals {
     entries_available: u64,
     entries_expired: u64,
@@ -225,7 +225,7 @@ struct Totals {
     oldest: Option<OpId>,
 }
 
-/// Ends a scenario: `log.status` agrees with `history`, and no result
+/// Ends a scenario: `journal.status` agrees with `history`, and no result
 /// carries an expiry time.
 pub(crate) fn finish(fixture: &Fixture) {
     status_matches_history(fixture);

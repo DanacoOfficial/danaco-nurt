@@ -59,7 +59,7 @@ A pipeline is executed in a fixed sequence of steps; steps 0 to 4 make no change
 | 2 | read | read only |
 | 3 | check (`assert`) | none; an unmet condition stops execution |
 | 4 | plan | read only; `preview` mode ends at this step |
-| 5 | apply | changes within a trash transaction |
+| 5 | apply | changes within a journal transaction |
 | 5a | after | none |
 | 6 | verify | a failure rolls the changes back |
 | 7 | report | none |
@@ -72,7 +72,7 @@ search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
 |> verify (run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0)
 ```
 
-This construct is used in the cookbook recipe [editing many files](/docs/cookbook/edit-many-files/). Syntax variants A and B produce an identical syntax tree; variant C requires every argument to be named. The syntax tree, not the program text, is executed; the trash and the report store the hash of the tree (`ast_hash`).
+This construct is used in the cookbook recipe [editing many files](/docs/cookbook/edit-many-files/). Syntax variants A and B produce an identical syntax tree; variant C requires every argument to be named. The syntax tree, not the program text, is executed; the journal and the report store the hash of the tree (`ast_hash`).
 
 ## Control constructs
 
@@ -85,7 +85,7 @@ steps {
 }
 ```
 
-A control construct forms a single trash entry and is executed atomically: if any part fails, the changes already made are rolled back, and operations that cannot be rolled back, such as running a program, are listed before any change is made. The `preview` mode determines the selected branch, the number of iterations and all changes without applying them, and types, names and argument counts are verified before execution. A loop without the `limit` parameter terminates on reaching `loop.max_iterations` (10,000) or `loop.max_time` (10 minutes). A parameter of type `bool` given without a value takes the value `true`; consequently, `remove "/tmp/x" preview` is valid.
+A control construct forms a single journal entry and is executed atomically: if any part fails, the changes already made are rolled back, and operations that cannot be rolled back, such as running a program, are listed before any change is made. The `preview` mode determines the selected branch, the number of iterations and all changes without applying them, and types, names and argument counts are verified before execution. A loop without the `limit` parameter terminates on reaching `loop.max_iterations` (10,000) or `loop.max_time` (10 minutes). A parameter of type `bool` given without a value takes the value `true`; consequently, `remove "/tmp/x" preview` is valid.
 
 ## Automatic corrections
 

@@ -6,13 +6,13 @@
         "t": "pipeline",
         "head": {
           "t": "stage",
-          "name": "trash.space",
+          "name": "journal.space",
           "args": [],
           "span": [
             1,
             1,
             1,
-            12
+            14
           ]
         },
         "stages": [],
@@ -20,7 +20,7 @@
           1,
           1,
           1,
-          12
+          14
         ]
       }
     ]

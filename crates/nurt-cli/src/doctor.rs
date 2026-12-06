@@ -6,7 +6,7 @@
 // Responsibility:   The `doctor` subcommand: a table of checks of the installation.
 // Dependencies:     comfy_table, nurt_contracts, nurt_core
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `doctor` subcommand: a table of checks of the installation.
@@ -167,15 +167,15 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
     ));
     checks.push(match engine.journal_problem() {
         Some(problem) => {
-            let mut detail = format!("the trash did not start: {problem}");
+            let mut detail = format!("the journal did not start: {problem}");
             let causes = crate::repl::recovery_causes(problem);
             if !causes.is_empty() {
                 detail.push_str("; causes: ");
                 detail.push_str(&causes.join("; "));
             }
-            check("trash", Verdict::Unavailable, detail)
+            check("journal", Verdict::Unavailable, detail)
         }
-        None => component("trash", engine.space(None).map(|_| ())),
+        None => component("journal", engine.space(None).map(|_| ())),
     });
     if let Some(note) = engine.volume_note() {
         checks.push(check("volumes", Verdict::Unavailable, note));
@@ -311,15 +311,15 @@ mod tests {
     #[test]
     fn component_check_reports_the_error_code_of_a_missing_part() {
         let missing = component(
-            "trash",
+            "journal",
             Err(nurt_contracts::error::Error::new(
                 nurt_contracts::error::ErrorCode::Unsupported,
-                "no trash",
+                "no journal",
             )),
         );
         assert_eq!(missing.verdict, Verdict::Unavailable);
         assert_eq!(missing.detail, "E_UNSUPPORTED");
-        let present = component("trash", Ok(()));
+        let present = component("journal", Ok(()));
         assert_eq!(
             (present.verdict, present.detail.as_str()),
             (Verdict::Ok, "available")

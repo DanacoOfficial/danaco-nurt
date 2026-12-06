@@ -4108,7 +4108,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -4964,7 +4964,7 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.pin",
+      "id": "journal/coverage/journal.pin",
       "kind": "journal",
       "class": "optional:journal",
       "summary": "Undo of a pin restores the previous pin state.",
@@ -4993,11 +4993,11 @@
           }
         },
         {
-          "program": "trash.pin [${step1/report/op}]",
+          "program": "journal.pin [${step1/report/op}]",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.pin"
+              "kind": "journal.pin"
             }
           }
         },
@@ -5036,7 +5036,7 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.pin-release",
+      "id": "journal/coverage/journal.pin-release",
       "kind": "journal",
       "class": "optional:journal",
       "summary": "Entries that expire after a released pin are reported and cannot be undone.",
@@ -5074,26 +5074,26 @@
           }
         },
         {
-          "program": "trash.pin [${step1/report/op}]",
+          "program": "journal.pin [${step1/report/op}]",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.pin"
+              "kind": "journal.pin"
             }
           }
         },
         {
-          "program": "trash.limits steps: 1"
+          "program": "journal.limits steps: 1"
         },
         {
-          "program": "trash.pin [${step1/report/op}] release: true",
+          "program": "journal.pin [${step1/report/op}] release: true",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.pin",
+              "kind": "journal.pin",
               "irreversible": [
                 {
-                  "reason": "trash_entries_expired"
+                  "reason": "journal_entries_expired"
                 }
               ]
             }
@@ -5105,7 +5105,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_TRASH_EXPIRED"
+                "code": "E_JOURNAL_EXPIRED"
               }
             }
           },
@@ -5137,7 +5137,7 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.limits-session",
+      "id": "journal/coverage/journal.limits-session",
       "kind": "journal",
       "class": "optional:journal",
       "summary": "Lowered limits of the session expire entries; undo of the limits does not restore them.",
@@ -5175,14 +5175,14 @@
           }
         },
         {
-          "program": "trash.limits steps: 1",
+          "program": "journal.limits steps: 1",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.limits",
+              "kind": "journal.limits",
               "irreversible": [
                 {
-                  "reason": "trash_entries_expired"
+                  "reason": "journal_entries_expired"
                 }
               ]
             }
@@ -5194,7 +5194,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_TRASH_EXPIRED"
+                "code": "E_JOURNAL_EXPIRED"
               }
             }
           },
@@ -5215,7 +5215,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_TRASH_EXPIRED"
+                "code": "E_JOURNAL_EXPIRED"
               }
             }
           },
@@ -5224,7 +5224,7 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.purge-id",
+      "id": "journal/coverage/journal.purge-id",
       "kind": "journal",
       "class": "optional:journal",
       "summary": "A purged entry is reported as irreversible and cannot be undone.",
@@ -5253,11 +5253,11 @@
           }
         },
         {
-          "program": "trash.purge id: [${step1/report/op}]",
+          "program": "journal.purge id: [${step1/report/op}]",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.purge",
+              "kind": "journal.purge",
               "irreversible": [
                 {
                   "reason": "purged"
@@ -5272,7 +5272,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_TRASH_EXPIRED"
+                "code": "E_JOURNAL_EXPIRED"
               }
             }
           },
@@ -6094,7 +6094,7 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.purge",
+      "id": "journal/coverage/journal.purge",
       "kind": "journal",
       "class": "optional:journal",
       "summary": "Purged entries up to an operation are reported as irreversible and cannot be undone.",
@@ -6123,11 +6123,11 @@
           }
         },
         {
-          "program": "trash.purge up_to: ${step1/report/op}",
+          "program": "journal.purge up_to: ${step1/report/op}",
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "trash.purge",
+              "kind": "journal.purge",
               "irreversible": [
                 {
                   "reason": "purged"
@@ -6142,7 +6142,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_TRASH_EXPIRED"
+                "code": "E_JOURNAL_EXPIRED"
               }
             }
           },
@@ -6688,7 +6688,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -6738,7 +6738,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -6778,7 +6778,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -6818,7 +6818,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -6858,7 +6858,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -6898,7 +6898,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -6948,7 +6948,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -6988,7 +6988,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7038,7 +7038,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7078,7 +7078,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7118,7 +7118,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7158,7 +7158,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7203,7 +7203,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7243,7 +7243,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7277,7 +7277,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7328,7 +7328,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7362,7 +7362,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7402,7 +7402,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7447,7 +7447,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7487,7 +7487,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7521,7 +7521,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7571,7 +7571,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7616,7 +7616,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7656,7 +7656,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7696,7 +7696,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7736,7 +7736,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7776,7 +7776,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7819,7 +7819,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7862,7 +7862,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7905,7 +7905,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7948,7 +7948,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -7991,7 +7991,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8034,7 +8034,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8077,7 +8077,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8114,7 +8114,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8157,7 +8157,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8200,7 +8200,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8243,7 +8243,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8286,7 +8286,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8329,7 +8329,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8369,7 +8369,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8403,7 +8403,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8437,7 +8437,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8471,7 +8471,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8505,7 +8505,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8542,7 +8542,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8582,7 +8582,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8616,7 +8616,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8653,7 +8653,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8690,7 +8690,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8727,7 +8727,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8764,7 +8764,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8801,7 +8801,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8838,7 +8838,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8872,7 +8872,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8906,7 +8906,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8915,16 +8915,16 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.space",
+      "id": "journal/coverage/journal.space",
       "kind": "journal",
       "class": "optional:journal",
-      "summary": "The command trash.space only reads and creates no journal entry.",
+      "summary": "The command journal.space only reads and creates no journal entry.",
       "fs_before": {
         "entries": []
       },
       "step": [
         {
-          "program": "trash.space volume: \"${base}\"",
+          "program": "journal.space volume: \"${base}\"",
           "expect": {
             "report": {
               "status": "ok"
@@ -8940,7 +8940,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8949,16 +8949,16 @@
       ]
     },
     {
-      "id": "journal/coverage/log.status",
+      "id": "journal/coverage/journal.status",
       "kind": "journal",
       "class": "optional:journal",
-      "summary": "The command log.status only reads and creates no journal entry.",
+      "summary": "The command journal.status only reads and creates no journal entry.",
       "fs_before": {
         "entries": []
       },
       "step": [
         {
-          "program": "log.status",
+          "program": "journal.status",
           "expect": {
             "report": {
               "status": "ok"
@@ -8974,7 +8974,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -8983,16 +8983,16 @@
       ]
     },
     {
-      "id": "journal/coverage/trash.limits",
+      "id": "journal/coverage/journal.limits",
       "kind": "journal",
       "class": "optional:journal",
-      "summary": "The command trash.limits only reads and creates no journal entry.",
+      "summary": "The command journal.limits only reads and creates no journal entry.",
       "fs_before": {
         "entries": []
       },
       "step": [
         {
-          "program": "trash.limits",
+          "program": "journal.limits",
           "expect": {
             "report": {
               "status": "ok"
@@ -9008,7 +9008,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9045,7 +9045,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9079,7 +9079,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9116,7 +9116,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9150,7 +9150,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9184,7 +9184,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9227,7 +9227,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9270,7 +9270,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9342,7 +9342,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9383,7 +9383,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9441,7 +9441,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9507,7 +9507,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -9544,7 +9544,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },

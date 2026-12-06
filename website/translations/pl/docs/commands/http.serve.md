@@ -165,11 +165,10 @@ Wynikiem jest jeden rekord `map`:
 | `static_files` | Żądania obsłużone plikiem z `root`. |
 | `handled` | Żądania obsłużone potokiem `handler`. |
 | `failures` | Uruchomienia potoku zakończone błędem. |
-| `last_error` | Żądanie lub zdarzenie, kod i komunikat ostatniego potoku, który zawiódł, albo `null`; klient dostaje tylko `500`, więc przyczynę czyta się tutaj. |
 | `rejected` | Połączenia i żądania odrzucone przez `max_connections` i `rate_limit`. |
 | `websocket_connections`, `websocket_messages` | Otwarte połączenia WebSocket i odebrane wiadomości. |
 
-Zdarzenia kosza poziomu `info` zgłaszają adres i zatrzymanie, poziomu `warn`
+Zdarzenia dziennika poziomu `info` zgłaszają adres i zatrzymanie, poziomu `warn`
 błędy potoków, a poziomu `debug` każde obsłużone żądanie. Trafiają do strumienia
 zdarzeń wywołania.
 
@@ -186,7 +185,7 @@ zdarzeń wywołania.
 Sprawdzenie statyczne zgłasza adres jako cel sieciowy (`http` lub `https`),
 `root`, `cert` i `key` jako ścieżki oraz oznacza polecenie jako czekające. Pliki
 w `root` są tylko odczytywane. Potok wywołania może zmieniać pliki, a te zmiany
-trafiają do kosza jako skutki potoku.
+trafiają do dziennika jako skutki potoku.
 
 ## Przykłady {#examples}
 

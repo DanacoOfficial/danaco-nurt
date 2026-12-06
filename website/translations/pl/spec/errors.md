@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Error codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Kody błędów {#error-codes}
@@ -35,7 +35,7 @@ Błąd jest składnikiem `error` raportu skutku. Składniki inne niż `code` i `
 | `candidates` | lista obiektów | Uszeregowane gotowe programy: `rank`, `ref` (identyfikator dla `accept`), `program`, `why`. |
 | `next_steps` | lista tekstów | Dalsze wywołania kończące zadanie, na przykład części podzielonego programu. |
 | `effect_applied` | bool | Skutek programu jest w świecie mimo błędu, jak po nieudanej asercji w etapie `5a` lub scaleniu z konfliktami; nieobecne, gdy fałsz. |
-| `details` | obiekt | Dane właściwe dla kodu, na przykład `path`, `os_error`, `holders` używanego pliku, `partial_read` nieudanego etapu, `released` elementy częściowego wpisu kosza. Błąd dotyczący postaci wywołania polecenia (`E_UNKNOWN_PARAM`, `E_UNKNOWN_VALUE`, `E_MISSING_PARAM`, `E_PARAM_CONFLICT`, `E_TYPE`, `E_ARITY`, `E_INVALID_VALUE`), którego `help` nazywa polecenie, zawiera `usage`: sygnaturę polecenia w jednym wierszu, z parametrami pozycyjnymi i każdym parametrem nazwanym. Parametry nazwane mają swoje wartości domyślne lub wartości (`order:asc|desc`), gdy wiersz ma co najwyżej 300 znaków, w przeciwnym razie same nazwy (`glob: mode:`). |
+| `details` | obiekt | Dane właściwe dla kodu, na przykład `path`, `os_error`, `holders` używanego pliku, `partial_read` nieudanego etapu, `released` elementy częściowego wpisu dziennika. Błąd dotyczący postaci wywołania polecenia (`E_UNKNOWN_PARAM`, `E_UNKNOWN_VALUE`, `E_MISSING_PARAM`, `E_PARAM_CONFLICT`, `E_TYPE`, `E_ARITY`, `E_INVALID_VALUE`), którego `help` nazywa polecenie, zawiera `usage`: sygnaturę polecenia w jednym wierszu, z parametrami pozycyjnymi i każdym parametrem nazwanym. Parametry nazwane mają swoje wartości domyślne lub wartości (`order:asc|desc`), gdy wiersz ma co najwyżej 300 znaków, w przeciwnym razie same nazwy (`glob: mode:`). |
 | `cause` | obiekt | Błąd, który spowodował ten błąd, w tej samej postaci. `cause` błędu `E_ROLLED_BACK` jest całym błędem sprawdzenia, bez skracania: dla sprawdzenia, które uruchomiło program i sprawdziło jego kod zakończenia, jest to `E_ASSERT` z `details.exec`. |
 
 `details.exec` błędu `E_ASSERT` z warunkiem `exit_code`, gdy rekord, który zawiódł, jest wynikiem uruchomienia (`exec`): dowody niepowodzenia, aby nie było potrzebne drugie wywołanie.
@@ -59,7 +59,7 @@ Tekst raportu zapisuje je jako wiersze `exec <tool>: N errors, M warnings`, `exe
 | `2` | `read` | tylko odczyty |
 | `3` | `check` | brak; nieudana asercja niczego nie zmienia |
 | `4` | `plan` | brak; podgląd kończy się tutaj |
-| `5` | `apply` | zmiana, zapisana w koszu |
+| `5` | `apply` | zmiana, zapisana w dzienniku |
 | `5a` | `after` | brak; etapy na rekordach skutku, skutek pozostaje |
 | `6` | `verify` | nieudana weryfikacja wycofuje skutek |
 | `7` | `report` | brak |
@@ -140,11 +140,11 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | Etap zakończył się niepowodzeniem; `partial_read` w `details` może zawierać to, co odczytano. |
 | `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | Weryfikacja się nie powiodła, a skutek został wycofany. |
 | `E_ROLLBACK_FAILED` | 2, 5, 6 | `NURT_OK` | Wycofanie nie mogło przywrócić wszystkiego; pliki są wymienione wraz z instrukcjami. |
-| `E_LOG_NOOP` | 4 | `NURT_OK` | Brak takiej operacji w koszu albo nic do cofnięcia lub ponowienia. |
-| `E_TRASH_EXPIRED` | 4 | `NURT_OK` | Wpis kosza wygasł; nic się nie zmieniło. |
-| `E_LOG_CONFLICT` | 4 | `NURT_OK` | Bieżący stan różni się od stanu po operacji; różnice i możliwości wyboru są wymienione; nic się nie zmieniło. |
-| `E_LOG_PARTIAL` | 4 | `NURT_OK` | Wpis jest częściowy: niektóre elementy zostały zwolnione; wywołanie żądało całego wpisu; nic się nie zmieniło. |
-| `E_TRASH_CORRUPT` | 4, 5 | `NURT_E_IO` | Wpis kosza nie przeszedł kontroli integralności; jego dane są zachowane do naprawy. |
+| `E_JOURNAL_NOOP` | 4 | `NURT_OK` | Brak takiej operacji w dzienniku albo nic do cofnięcia lub ponowienia. |
+| `E_JOURNAL_EXPIRED` | 4 | `NURT_OK` | Wpis dziennika wygasł; nic się nie zmieniło. |
+| `E_JOURNAL_CONFLICT` | 4 | `NURT_OK` | Bieżący stan różni się od stanu po operacji; różnice i możliwości wyboru są wymienione; nic się nie zmieniło. |
+| `E_JOURNAL_PARTIAL` | 4 | `NURT_OK` | Wpis jest częściowy: niektóre elementy zostały zwolnione; wywołanie żądało całego wpisu; nic się nie zmieniło. |
+| `E_JOURNAL_CORRUPT` | 4, 5 | `NURT_E_IO` | Wpis dziennika nie przeszedł kontroli integralności; jego dane są zachowane do naprawy. |
 | `E_UNKNOWN_JOB` | 2 | `NURT_OK` | Nieznane zadanie w tle. |
 | `E_JOB_STATE` | 5 | `NURT_OK` | Działanie nie jest dozwolone w bieżącym stanie zadania, na przykład wznowienie zadania, które nie jest wstrzymane. |
 | `E_INTERACTIVE` | 4, 5 | `NURT_OK` | Program wymaga terminala albo odpowiedzi, której wywołanie nie podało: znany program interaktywny uruchomiony bez terminala albo pytanie programu na przechwyconym terminalu, do którego nie pasuje żaden wpis `answers`. Pole `fix` zawiera nieinteraktywną postać polecenia albo wywołanie z odpowiedzią. |
@@ -197,11 +197,11 @@ Program, który coś zmienia i nie podaje parametru, którego wartość domyśln
 
 ## Błędy przed pierwszą zmianą: miejsce {#errors-before-the-first-change-space}
 
-Zanim otworzy się transakcja skutku, wykonawca sumuje dla każdego woluminu bajty, które dodają zaplanowane zmiany (`size_after` minus `size_before` zmiany, która tworzy, zmienia lub rozszerza plik; zmiana bez `size_after` niczego nie dodaje), i porównuje sumę z miejscem, które wolumin oferuje kontu (`available`, ograniczonym pozostałym limitem, gdy `space.quota_aware` ma wartość `true`). Gdy suma jest większa, odpowiedzią jest `E_NO_SPACE` w etapie 5, a nic nie jest zmieniane. `details` zawiera `volume` (punkt montażu), `path` (pierwszy cel na woluminie), `needed`, `available` i `missing` (`needed` − `available`), wszystkie rozmiary w bajtach. Zmiana nazwy pliku na inny wolumin (`move` między woluminami) dodaje jego `size_after` do woluminu docelowego. Wolumin, którego nie można zidentyfikować lub zmierzyć, nie zatrzymuje skutku. Kontrola odrzuca tylko zapis, który się nie mieści; miejsce, którego kosz potrzebuje na zachowanie poprzedniej zawartości, nigdy nie jest powodem odmowy ani zatrzymania operacji (operacja, której poprzedniej zawartości nie można zachować, jest wykonywana i oznaczana jako nieodwracalna). Zapis, który się mieści, ale pozostawia mniej wolnego miejsca niż `space.warn_below`, jest stosowany, a raport zawiera notatkę `low_space`.
+Zanim otworzy się transakcja skutku, wykonawca sumuje dla każdego woluminu bajty, które dodają zaplanowane zmiany (`size_after` minus `size_before` zmiany, która tworzy, zmienia lub rozszerza plik; zmiana bez `size_after` niczego nie dodaje), i porównuje sumę z miejscem, które wolumin oferuje kontu (`available`, ograniczonym pozostałym limitem, gdy `space.quota_aware` ma wartość `true`). Gdy suma jest większa, odpowiedzią jest `E_NO_SPACE` w etapie 5, a nic nie jest zmieniane. `details` zawiera `volume` (punkt montażu), `path` (pierwszy cel na woluminie), `needed`, `available` i `missing` (`needed` − `available`), wszystkie rozmiary w bajtach. Zmiana nazwy pliku na inny wolumin (`move` między woluminami) dodaje jego `size_after` do woluminu docelowego. Wolumin, którego nie można zidentyfikować lub zmierzyć, nie zatrzymuje skutku. Kontrola odrzuca tylko zapis, który się nie mieści; miejsce, którego dziennik potrzebuje na zachowanie poprzedniej zawartości, nigdy nie jest powodem odmowy ani zatrzymania operacji (operacja, której poprzedniej zawartości nie można zachować, jest wykonywana i oznaczana jako nieodwracalna). Zapis, który się mieści, ale pozostawia mniej wolnego miejsca niż `space.warn_below`, jest stosowany, a raport zawiera notatkę `low_space`.
 
 Objęte są polecenia, które deklarują `size_after` w swoim planie: `write`, `edit`, `patch`, `convert`, `copy` (kopia, która zapisuje zawartość; klon blokowy nie deklaruje niczego), `move` między woluminami, `archive.extract` oraz polecenia notatników. Polecenie, którego rozmiaru wyjścia nie można ustalić przed zapisem, nie deklaruje niczego i nie jest sprawdzane: `compress`, `decompress`, `archive.create` (rozmiar zależy od kompresji), `download` (rozmiar jest znany po pobraniu) i `git.clone`.
 
-Wolne miejsce potrzebne koszowi na zachowanie poprzedniej zawartości nie jest powodem odmowy: operacja jest wykonywana, a raport zawiera alarm kosza.
+Wolne miejsce potrzebne dziennikowi na zachowanie poprzedniej zawartości nie jest powodem odmowy: operacja jest wykonywana, a raport zawiera alarm dziennika.
 
 ## Błędy poprawiania {#errors-of-the-correction}
 

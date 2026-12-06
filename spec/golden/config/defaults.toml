@@ -103,11 +103,10 @@ DEBIAN_FRONTEND = "noninteractive"
 [output]
 language = "en"
 color = "auto"
-head = 0
-tail = 0
-max_bytes = 1048576
-budget_chars = 4000
-# The key first_chars, the earlier name of budget_chars, has no default.
+head = 20
+tail = 40
+max_bytes = 4096
+first_chars = 100000
 spool_ttl = "1h"
 # The key results_dir defaults to the directory results in the state directory.
 

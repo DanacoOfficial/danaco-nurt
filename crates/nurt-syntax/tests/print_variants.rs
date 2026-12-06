@@ -6,7 +6,7 @@
 // Responsibility:   Printing of the reference tasks in variants B and C and naming of positional arguments.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Printing of the reference tasks in variants B and C and naming of
@@ -424,7 +424,6 @@ fn nested_positions(named: bool) -> AstDocument {
                 items: vec![Expr::Call {
                     function: "f".to_owned(),
                     args: vec![inner()],
-                    names: Vec::new(),
                     span: None,
                 }],
                 span: None,

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.symbols. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.2, 2026-11-28 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.symbols
@@ -31,12 +31,7 @@ directories, one `symbol` record per definition.
 With `source: auto` and a name, the language server of the project answers
 first. When no server answers, without a name, and with `exported_only`, the
 symbols come from syntax analysis with the built-in grammars, and a server
-failure is reported as `semantic_fallback`. A server that answers with no
-symbol is not final under `source: auto`, because a server indexes only the
-files it has opened: syntax analysis of the paths answers then, with the same
-note. Under `source: lsp` the answer of the server is final. `path` takes a
-list of files and directories; the symbols of a server are kept when the path
-reaches the files through a link.
+failure is reported as `semantic_fallback`.
 
 Syntax analysis of a directory uses a symbol index kept in the state
 directory. A later search reads only the files whose size or modification
@@ -140,7 +135,6 @@ code.symbols /Handler$/ match: regex source: syntax with_signature: true with_re
 | `E_MISSING_PARAM` | No `path` and no base directory. | Give `path`. |
 | `E_LIMIT` | A file given in `path` is larger than `code.file_bytes_max`. | Raise the limit or give a directory. |
 | `E_NOT_FOUND` | A path does not exist. | Check the path. |
-| `E_INVALID_VALUE` | A path is a pattern (`*`, `?`, `[`, `{`) that names nothing. | Give the directory in `path` and narrow the search with `glob`. |
 
 ## Related
 

@@ -1,7 +1,7 @@
 ---
 command: sql
 group: documents
-summary: Wykonuje instrukcje SQL na pliku bazy danych SQLite; instrukcja, która cokolwiek zmienia, czyni z wywołania zmianę, a zmiana tworzy plik bazy danych, gdy nie istnieje.
+summary: Wykonuje instrukcje SQL na pliku bazy danych SQLite; instrukcja, która cokolwiek zmienia, czyni z wywołania zmianę.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -36,23 +36,23 @@ zmienia bazę danych, kończy się wtedy błędem `E_SQL` (`problem`:
 `fix`. Każda instrukcja odczytu jest przygotowywana i sprawdzana przed
 wytworzeniem pierwszego wiersza.
 
-Zmiana zapisuje w koszu plik bazy danych oraz jego pliki `-wal`, `-shm` i
+Zmiana zapisuje w dzienniku plik bazy danych oraz jego pliki `-wal`, `-shm` i
 `-journal` przed wykonaniem pierwszej instrukcji. Instrukcje są wykonywane w
 jednej transakcji `BEGIN IMMEDIATE`. Transakcja jest zatwierdzana, gdy każda
 instrukcja się powiedzie, i wycofywana, gdy któraś zawiedzie; nic się wtedy
-nie zmienia. Po zatwierdzeniu kosz zapisu z wyprzedzeniem każdej bazy
+nie zmienia. Po zatwierdzeniu dziennik zapisu z wyprzedzeniem każdej bazy
 danych jest zapisywany do jej pliku punktem kontrolnym `TRUNCATE`, więc pliki
 zawierają nowy stan.
 
 | Instrukcja | Reguła |
 |---|---|
 | `BEGIN`, `COMMIT`, `END` | scalane z transakcją wywołania; niczego nie zmieniają |
-| `ROLLBACK` | wycofuje wywołanie i kończy je błędem `E_ROLLED_BACK`; baza danych i kosz pozostają takie jak wcześniej |
+| `ROLLBACK` | wycofuje wywołanie i kończy je błędem `E_ROLLED_BACK`; baza danych i dziennik pozostają takie jak wcześniej |
 | `SAVEPOINT`, `RELEASE`, `ROLLBACK TO` | wykonywane wewnątrz transakcji |
-| `ATTACH` | dozwolone; wykonywane poza transakcją (transakcja jest zatwierdzana przed nim i otwierana ponownie dla następnej zmiany). Plik jest obliczany (literał, parametr lub dowolne wyrażenie, wcześniej obliczone za pomocą `SELECT`), rozwiązywany jak każdy argument ścieżki (plik względny wymaga `base` lub `scope.base`, w przeciwnym razie `E_PATH_RELATIVE`) i zapisywany w koszu przed instrukcją; URI `file:` jest odczytywany do swojej ścieżki, a `mode=memory` lub `:memory:` nie wymaga pliku. SQLite otrzymuje wtedy rozwiązaną nazwę, więc otwiera plik, który kosz zachował. Nowy plik jest zapisywany w koszu jako utworzony, a `undo` go usuwa. Gdy pliku nie można ustalić (URI z hostem, wyrażenie, które nie daje tekstu), wywołanie jest oznaczane jako nieodwracalne (`external_effect`) przed zmianą |
+| `ATTACH` | dozwolone; wykonywane poza transakcją (transakcja jest zatwierdzana przed nim i otwierana ponownie dla następnej zmiany). Plik jest obliczany (literał, parametr lub dowolne wyrażenie, wcześniej obliczone za pomocą `SELECT`), rozwiązywany jak każdy argument ścieżki (plik względny wymaga `base` lub `scope.base`, w przeciwnym razie `E_PATH_RELATIVE`) i zapisywany w dzienniku przed instrukcją; URI `file:` jest odczytywany do swojej ścieżki, a `mode=memory` lub `:memory:` nie wymaga pliku. SQLite otrzymuje wtedy rozwiązaną nazwę, więc otwiera plik, który dziennik zachował. Nowy plik jest zapisywany w dzienniku jako utworzony, a `undo` go usuwa. Gdy pliku nie można ustalić (URI z hostem, wyrażenie, które nie daje tekstu), wywołanie jest oznaczane jako nieodwracalne (`external_effect`) przed zmianą |
 | `DETACH` | dozwolone; wykonywane na swoim miejscu, po zatwierdzeniu transakcji |
-| `VACUUM`, `VACUUM schema` | wykonywane automatycznie poza transakcją, po pozostałych instrukcjach; plik bazy danych jest najpierw zapisywany w koszu |
-| `VACUUM INTO` | dozwolone; wykonywane na swoim miejscu po zatwierdzeniu wcześniejszych instrukcji, więc kopia zawiera ich wynik. Nowy plik jest rozwiązywany i zapisywany w koszu jako utworzony tak jak plik `ATTACH`, więc `undo` go usuwa |
+| `VACUUM`, `VACUUM schema` | wykonywane automatycznie poza transakcją, po pozostałych instrukcjach; plik bazy danych jest najpierw zapisywany w dzienniku |
+| `VACUUM INTO` | dozwolone; wykonywane na swoim miejscu po zatwierdzeniu wcześniejszych instrukcji, więc kopia zawiera ich wynik. Nowy plik jest rozwiązywany i zapisywany w dzienniku jako utworzony tak jak plik `ATTACH`, więc `undo` go usuwa |
 | pragmy, które ustawiają wartość lub działają | wykonywane poza transakcją, na swoim miejscu, więc `journal_mode`, `foreign_keys` i `temp_store_directory` działają; `temp_store_directory` i `data_store_directory` są dozwolone i zmieniają stan całego procesu Nurt (SQLite przechowuje je w zmiennych globalnych); wywołanie zgłasza każdą z nich jako skutek, który nie jest cofany, a `undo` ich nie resetuje |
 | podgląd | plan wylicza skutki `load_extension` i dwóch pragm jako wpisy nieodwracalne (`external_effect`, „z tekstu instrukcji”); uruchomienie zgłasza to, co zobaczył autoryzator |
 | `load_extension` | dozwolone w dowolnym zapisie (w cudzysłowie lub inną wielkością liter); raport oznacza wywołanie jako `external_effect`, ponieważ skutki rozszerzenia są nieznane i nie można ich cofnąć |
@@ -100,7 +100,7 @@ problemem `parameter_name`.
 | `BLOB` | `bytes` |
 | `NULL` | `null` |
 
-Odczyt bazy danych w trybie kosza zapisu z wyprzedzeniem tworzy pliki
+Odczyt bazy danych w trybie dziennika zapisu z wyprzedzeniem tworzy pliki
 `-wal` i `-shm`, gdy ich brakuje, a katalog jest zapisywalny, jak robi to
 każdy czytnik SQLite; sam plik bazy danych nie jest zmieniany.
 
@@ -133,13 +133,13 @@ instrukcję.
 | Skutek | `local` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Wywołanie, które zmienia bazę danych, najpierw kopiuje plik bazy danych i jego pliki dziennika, a cofnięcie je przywraca; pliki ATTACH i VACUUM INTO oraz plik bazy danych utworzony przez wywołanie są zachowywane lub usuwane w ten sam sposób. Bez miejsca na kopię oraz dla skutków load_extension zmiana jest nieodwracalna. |
+| Warunki odwracalności | Wywołanie, które zmienia bazę danych, najpierw kopiuje plik bazy danych i jego pliki dziennika, a cofnięcie je przywraca; pliki ATTACH i VACUUM INTO są zachowywane lub usuwane w ten sam sposób. Bez miejsca na kopię oraz dla skutków load_extension zmiana jest nieodwracalna. |
 
 | Akcja | Skutek | Odwracalność | Uwaga |
 |---|---|---|---|
 | `write` | `local` | `reversible_if_preserved` | Dotyczy przypadku, gdy write ma wartość true, oraz bez write, gdy instrukcja cokolwiek zmienia. |
 
-Przy zmianie log operacji zachowuje plik bazy danych i znajdujące się obok
+Przy zmianie dziennik operacji zachowuje plik bazy danych i znajdujące się obok
 pliki `-wal`, `-shm` i `-journal` przed wykonaniem pierwszej instrukcji.
 `undo` przywraca bazę danych i te pliki do ich poprzednich bajtów oraz usuwa
 pliki dziennika utworzone przez zmianę. Bez miejsca na kopię zmiana jest
@@ -218,7 +218,7 @@ OK sql · matched 5000 · shown 50 · more: next
 | `E_MISSING_PARAM` | nie podano `path` lub `query` | przekaż oba |
 | `E_TYPE` | `path`, `query`, `params` lub `write` ma inny typ | przekaż `params` jako listę lub mapę |
 | `E_DOC_PARSE` | plik nie jest bazą danych SQLite, jest zaszyfrowany lub uszkodzony; `details.format` ma wartość `sqlite`, a `details.sqlite_code` zawiera kod SQLite, gdy SQLite go zgłosił | przekaż plik bazy danych SQLite |
-| `E_NOT_FOUND` | odczyt pliku bazy danych, który nie istnieje, albo katalog pliku, który utworzyłaby zmiana, nie istnieje (`parent_missing`) | sprawdź ścieżkę, utwórz katalog; pusty plik jest pustą bazą danych |
+| `E_NOT_FOUND` | plik bazy danych nie istnieje | sprawdź ścieżkę; pusty plik jest pustą bazą danych |
 | `E_PATH_RELATIVE` | plik `ATTACH` lub `VACUUM INTO` jest względny, a wywołanie nie ma `base` | podaj plik bezwzględny lub ustaw `base` |
 | `E_IN_USE` | inne połączenie utrzymuje blokadę dłużej niż `sql.busy_timeout` | ponów później lub zwiększ `sql.busy_timeout` |
 | `E_IO` | pliku nie można odczytać ani zapisać z innego powodu | zobacz komunikat |

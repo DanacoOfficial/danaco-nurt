@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the journal and file system contracts.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the journal and file system contracts: object safety and thread
@@ -399,7 +399,7 @@ fn inactive_volumes_map_to_irreversible_reasons() {
     );
     assert_eq!(
         InactiveReason::ServiceDown.irreversible(),
-        Irreversible::TrashInactive
+        Irreversible::JournalInactive
     );
 }
 

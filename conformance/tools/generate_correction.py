@@ -6,7 +6,7 @@
 # Responsibility:   Script generate_correction.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Generates the mutation and adversarial corpora of the correction suite.
@@ -166,11 +166,11 @@ SEEDS: dict[str, str] = {
     "schedule.resume": '{cmd} "s1"',
     "schedule.run": '{cmd} "s1"',
     "schedule.history": "{cmd}",
-    "trash.purge": "{cmd} up_to: 3",
-    "trash.space": "{cmd}",
-    "log.status": "{cmd}",
-    "trash.pin": "{cmd} 3",
-    "trash.limits": "{cmd}",
+    "journal.purge": "{cmd} up_to: 3",
+    "journal.space": "{cmd}",
+    "journal.status": "{cmd}",
+    "journal.pin": "{cmd} 3",
+    "journal.limits": "{cmd}",
     "program.find": '{cmd} "git"',
     "program.search": '{cmd} "pdf"',
     "program.describe": '{cmd} "git"',

@@ -6,7 +6,7 @@
 // Responsibility:   Reading and editing of YAML documents through a lossless model of the byte ranges of the unchanged text.
 // Dependencies:     comment, indexmap, model, nurt_contracts, style
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! YAML documents.
@@ -121,9 +121,6 @@ impl DocFormat for YamlFormat {
         else {
             return Confidence::None;
         };
-        if first.starts_with("--- ") && looks_like_a_diff(&text) {
-            return Confidence::None;
-        }
         if first.starts_with("%YAML") || first == "---" || first.starts_with("--- ") {
             return Confidence::High;
         }
@@ -149,15 +146,6 @@ impl DocFormat for YamlFormat {
         })?;
         Ok(Box::new(YamlDoc::parse(text, options.yaml_version)?))
     }
-}
-
-/// Whether the first lines of a text that starts with `--- ` are the header of
-/// a unified diff (`--- a/x`, then `+++ b/x`, `@@ ` or `diff --git`) and not
-/// the start of a YAML document.
-fn looks_like_a_diff(text: &str) -> bool {
-    text.lines().take(SNIFF_LINES).any(|line| {
-        line.starts_with("+++ ") || line.starts_with("@@ ") || line.starts_with("diff --git ")
-    })
 }
 
 fn is_simple_key(key: &str) -> bool {

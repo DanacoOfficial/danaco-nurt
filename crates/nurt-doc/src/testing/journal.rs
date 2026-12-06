@@ -6,7 +6,7 @@
 // Responsibility:   In-memory files and operation journal for tests of commands that change documents.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::BTreeMap;
@@ -124,7 +124,7 @@ impl MemoryJournal {
     ///
     /// # Errors
     ///
-    /// Fails with `E_LOG_NOOP` when no operation is left to undo.
+    /// Fails with `E_JOURNAL_NOOP` when no operation is left to undo.
     pub fn undo_last(&self) -> Result<OpId> {
         let mut state = self.lock();
         let entry = state
@@ -226,7 +226,7 @@ impl MutationTx for MemoryTx {
             let TargetPath::Fs(path) = &spec.path else {
                 return Err(Error::new(
                     ErrorCode::Unsupported,
-                    "the memory trash holds files only; declare file targets",
+                    "the memory journal holds files only; declare file targets",
                 ));
             };
             let path = path.as_path().to_owned();
@@ -265,7 +265,7 @@ impl MutationTx for MemoryTx {
     fn stage(&mut self, _target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         Err(Error::new(
             ErrorCode::Unsupported,
-            "the memory trash has no staged files; apply `WriteBytes` instead",
+            "the memory journal has no staged files; apply `WriteBytes` instead",
         ))
     }
 
@@ -291,7 +291,7 @@ impl MutationTx for MemoryTx {
             _ => {
                 return Err(Error::new(
                     ErrorCode::Unsupported,
-                    "the memory trash applies WriteBytes, AppendBytes and Remove only",
+                    "the memory journal applies WriteBytes, AppendBytes and Remove only",
                 ));
             }
         }

@@ -6,7 +6,7 @@
 // Responsibility:   Names created by the back end.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Names created by the back end.
@@ -65,7 +65,7 @@ mod tests {
     use crate::key::{name_key, path_key};
 
     /// Journal directory name used on macOS volumes.
-    const JOURNAL_DIR: &str = ".nurt.noindex";
+    const JOURNAL_DIR: &str = ".nurt-journal.noindex";
 
     #[test]
     fn derives_unique_names_from_hint_pid_and_counter() {
@@ -107,8 +107,8 @@ mod tests {
 
     #[test]
     fn keys_noindex_directory_case_insensitively_on_default_volumes() {
-        let stored = Path::new("/Volumes/data/.nurt.noindex/blobs");
-        let spelled = Path::new("/volumes/DATA/.Nurt.NOINDEX/Blobs");
+        let stored = Path::new("/Volumes/data/.nurt-journal.noindex/blobs");
+        let spelled = Path::new("/volumes/DATA/.Nurt-Journal.NOINDEX/Blobs");
         assert_eq!(
             path_key(Os::Macos, false, stored),
             path_key(Os::Macos, false, spelled)

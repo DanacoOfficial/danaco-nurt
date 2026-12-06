@@ -6,7 +6,7 @@
 // Responsibility:   The `git.checkpoint` command.
 // Dependencies:     compare, gix, nurt_contracts, restore, sha2, snapshot, support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.checkpoint` command.
@@ -728,7 +728,7 @@ impl ReadStage for CheckpointCommand {
         let repo = args::repo(args)?;
         let records: Vec<Record> = match args::action(args)?.as_str() {
             "list" => list(&repo)?.into_iter().map(Record::from).collect(),
-            "compare" => match compare(&repo, &args::compare_request(args, &repo)?)? {
+            "compare" => match compare(&repo, &args::compare_request(args)?)? {
                 Comparison::Hunks(hunks) => hunks.into_iter().map(Record::from).collect(),
                 Comparison::Changes(changes) => changes.into_iter().map(Record::from).collect(),
             },
@@ -773,7 +773,7 @@ impl EffectStage for CheckpointCommand {
                 Ok(effect.with_state(Planned::Create(plan)))
             }
             "restore" => {
-                let request = args::restore_request(args, &repo)?;
+                let request = args::restore_request(args)?;
                 let mut plan = plan_restore(&repo, &request)?;
                 if args.bool("save_current")?.unwrap_or(true) && !plan.is_empty() {
                     let before = CreateRequest {
@@ -791,7 +791,7 @@ impl EffectStage for CheckpointCommand {
             }
             "delete" => {
                 let request = DeleteRequest {
-                    ids: args::checkpoint_ids(args, &repo)?,
+                    ids: args::texts(args, "checkpoint_id")?,
                     keep: args::count(args, "keep")?,
                 };
                 let plan = plan_delete(&repo, &request)?;
@@ -883,7 +883,7 @@ fn effect_record(
 
 /// Reading of bound arguments shared by the commands of this crate.
 pub(crate) mod args {
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
 
     use nurt_contracts::error::{Error, ErrorCode, Result};
     use nurt_contracts::stage::BoundArgs;
@@ -986,7 +986,7 @@ pub(crate) mod args {
     }
 
     /// Request of `action: compare`.
-    pub(crate) fn compare_request(args: &BoundArgs, repo: &Path) -> Result<CompareRequest> {
+    pub(crate) fn compare_request(args: &BoundArgs) -> Result<CompareRequest> {
         for name in [
             "function_context",
             "word_diff",
@@ -1011,7 +1011,7 @@ pub(crate) mod args {
                 )
             })?;
         Ok(CompareRequest {
-            checkpoint: single_checkpoint(args, repo)?,
+            checkpoint: single_checkpoint(args)?,
             against: text(args, "against")?,
             stat: args.bool("stat")?.unwrap_or(false),
             context,
@@ -1020,71 +1020,21 @@ pub(crate) mod args {
     }
 
     /// Request of `action: restore`.
-    pub(crate) fn restore_request(args: &BoundArgs, repo: &Path) -> Result<RestoreRequest> {
+    pub(crate) fn restore_request(args: &BoundArgs) -> Result<RestoreRequest> {
         Ok(RestoreRequest {
-            checkpoint: single_checkpoint(args, repo)?,
+            checkpoint: single_checkpoint(args)?,
             paths: texts(args, "paths")?,
             index: args.bool("index")?.unwrap_or(false),
         })
     }
 
-    /// Identifiers given by `checkpoint_id`, or the one that `label` names;
-    /// both together are an error.
-    ///
-    /// # Errors
-    ///
-    /// `E_INVALID_VALUE` when both are given, `E_NOT_FOUND` when no checkpoint
-    /// has the label and `E_ARG` (`ambiguous_label`) when several have it.
-    pub(crate) fn checkpoint_ids(args: &BoundArgs, repo: &Path) -> Result<Vec<String>> {
-        let ids = texts(args, "checkpoint_id")?;
-        let Some(label) = text(args, "label")?.filter(|label| !label.is_empty()) else {
-            return Ok(ids);
-        };
-        if !ids.is_empty() {
-            return Err(Error::new(
-                ErrorCode::InvalidValue,
-                "`checkpoint_id` and `label` exclude each other; pass one of them",
-            ));
-        }
-        let mut found: Vec<String> = super::list(repo)?
-            .into_iter()
-            .filter(|checkpoint| checkpoint.label.as_deref() == Some(label.as_str()))
-            .map(|checkpoint| checkpoint.id)
-            .collect();
-        // The oldest first, so that the message and the order do not depend on
-        // the order of the list.
-        found.sort_by(|left, right| (left.len(), left).cmp(&(right.len(), right)));
-        match found.len() {
-            0 => Err(super::problem(
-                ErrorCode::NotFound,
-                "not_found",
-                format!(
-                    "no checkpoint has the label `{label}`; list them with `git.checkpoint action: list`"
-                ),
-            )),
-            1 => Ok(found),
-            _ => Err(super::problem(
-                ErrorCode::Arg,
-                "ambiguous_label",
-                format!(
-                    "the label `{label}` names {} checkpoints ({}); pass one of them as `checkpoint_id`",
-                    found.len(),
-                    found.join(", ")
-                ),
-            )),
-        }
-    }
-
-    fn single_checkpoint(args: &BoundArgs, repo: &Path) -> Result<String> {
-        let mut ids = checkpoint_ids(args, repo)?;
+    fn single_checkpoint(args: &BoundArgs) -> Result<String> {
+        let mut ids = texts(args, "checkpoint_id")?;
         match ids.len() {
             1 => Ok(ids.remove(0)),
             0 => Err(Error::new(
                 ErrorCode::MissingParam,
-                format!(
-                    "`{}` needs a value for `checkpoint_id` or `label`",
-                    args.command()
-                ),
+                format!("`{}` needs a value for `checkpoint_id`", args.command()),
             )),
             _ => Err(Error::new(
                 ErrorCode::Arity,
@@ -1488,64 +1438,6 @@ mod tests {
         assert_eq!(fixture.read("a.txt"), "one\n");
         assert_eq!(fixture.read("keep.log"), "changed log\n");
         assert_eq!(fixture.read("scratch/out.log"), "x\n");
-    }
-
-    #[test]
-    fn restore_and_delete_take_the_label_of_a_checkpoint() {
-        let fixture = Fixture::new(&[("a.txt", "one\n")]);
-        let ctx = test_ctx();
-        let journal = RecordingJournal::default();
-        let named = |label: &str| CreateRequest {
-            label: Some(label.to_owned()),
-            ..CreateRequest::default()
-        };
-        create(&fixture, &journal, &named("before-refactoring"));
-        fixture.write("a.txt", "two\n");
-        create(&fixture, &journal, &named("twin"));
-        create(&fixture, &journal, &named("twin"));
-        let repo = Value::Path(fixture.root.to_string_lossy().into_owned());
-        let command = CheckpointCommand;
-        let effect = command.as_effect().unwrap();
-        let by_label = |action: &str, label: &str| {
-            args(&[
-                ("repo", repo.clone()),
-                ("action", Value::Enum(action.into())),
-                ("label", text(label)),
-            ])
-        };
-
-        let restore = by_label("restore", "before-refactoring");
-        let plan = effect.plan(&restore, StageInput::none(), &ctx).unwrap();
-        assert_eq!(plan.changes.len(), 2, "the file and the saved state");
-        assert!(
-            args::restore_request(&restore, &fixture.root)
-                .unwrap()
-                .checkpoint
-                == "cp-1"
-        );
-
-        let missing = by_label("restore", "nothing");
-        let error = effect.plan(&missing, StageInput::none(), &ctx).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::NotFound);
-        assert_eq!(error.data().problem.as_deref(), Some("not_found"));
-
-        let twin = by_label("delete", "twin");
-        let error = effect.plan(&twin, StageInput::none(), &ctx).unwrap_err();
-        assert_eq!(error.data().problem.as_deref(), Some("ambiguous_label"));
-        assert!(error.data().message.contains("cp-2, cp-3"));
-
-        let both = args(&[
-            ("repo", repo.clone()),
-            ("action", Value::Enum("restore".into())),
-            ("checkpoint_id", text("cp-1")),
-            ("label", text("before-refactoring")),
-        ]);
-        let error = effect.plan(&both, StageInput::none(), &ctx).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::InvalidValue);
-
-        let delete = by_label("delete", "before-refactoring");
-        let plan = effect.plan(&delete, StageInput::none(), &ctx).unwrap();
-        assert_eq!(plan.changes.len(), 1);
     }
 
     #[test]

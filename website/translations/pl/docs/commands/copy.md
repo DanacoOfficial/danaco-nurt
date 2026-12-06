@@ -47,7 +47,7 @@ celu; jego cel nie jest kopiowany.
 uprawnienia użytkownika nie obejmują odczytu, zapisu lub przeszukiwania, jest
 tworzony z `rwx` dla użytkownika, ponieważ jego zawartość jest do niego
 kopiowana później; wpis szczególny `attributes_changed` wskazuje ścieżkę i oba
-tryby. Pozwala także koszu zachować czasy, uprawnienia i atrybuty
+tryby. Pozwala także dzienniku zachować czasy, uprawnienia i atrybuty
 rozszerzone plików tam, gdzie system plików je obsługuje. `clone: auto` używa
 klonów bloków, gdy źródło i miejsce docelowe leżą na tym samym woluminie, który
 je obsługuje, a w przeciwnym razie kopii bajtów; `clone: always` kończy się

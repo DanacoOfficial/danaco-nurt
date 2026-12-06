@@ -24,7 +24,7 @@ Nazwa, która się rozwiązuje, daje `found: true`, pierwszy pasujący plik w `p
 
 Nazwa zawierająca separator ścieżki, taka jak `./tool` lub `bin/tool`, nie jest wyszukiwana w `PATH`; plik jest sprawdzany w podanej postaci, a nazwa względna względem katalogu bazowego żądania.
 
-`program.find` czyta tylko katalogi `PATH`; nie buduje indeksu programów, chyba że `versions` ma wartość `true`. Z `versions` wersja pochodzi z indeksu programów: z bazy pakietów, wpisu aplikacji lub katalogu, a `version_source` wskazuje, które z `package`, `app` lub `catalog` ją podało. Zlokalizowany program, któremu te źródła nie dają wersji, jest pytany jednorazowo: uruchamia się go bez powłoki z argumentem `--version` (potem `-V`), z pustym wejściem, w pustym katalogu roboczym, z `LC_ALL=C`, z limitem 2 sekund i 4 KiB wyjścia, a pierwszy numer wersji z pierwszych 5 wierszy wyjścia to `version`, z `version_source: probe`. Programy, których `program.describe` nie uruchamia (`shutdown`, `reboot`, `dd`, `mkfs*`, nazwy z `run.irreversible_patterns` i pliki poza ścieżką wyszukiwania), nie są uruchamiane, a program, który nie wypisuje wersji, jej nie ma. Bez `versions` żaden program nie jest uruchamiany.
+`program.find` czyta tylko katalogi `PATH`; nie buduje indeksu programów, chyba że `versions` ma wartość `true`. Z `versions` wersja pochodzi z indeksu programów: z bazy pakietów, wpisu aplikacji lub katalogu, a `version_source` wskazuje, które z `package`, `app` lub `catalog` ją podało. Żaden program nie jest uruchamiany; zlokalizowany program bez wersji w tych źródłach jej nie ma.
 
 ## Parametry {#parameters}
 

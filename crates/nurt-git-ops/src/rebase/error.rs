@@ -6,7 +6,7 @@
 // Responsibility:   Construction of the errors reported by `git.rebase`.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of the errors reported by `git.rebase`.
@@ -73,6 +73,17 @@ pub(super) fn unsupported(problem: &str, message: impl Into<String>) -> Error {
     Error::new(ErrorCode::GitUnsupported, message)
         .with_stage(Stage::Plan)
         .with_problem(problem)
+}
+
+/// Commit signing requested by `commit.gpgSign`.
+pub(super) fn signing(repo: &str) -> Error {
+    Error::new(
+        ErrorCode::GitSign,
+        "commit.gpgSign is set, but replayed commits cannot be signed; set commit.gpgSign to false for this repository",
+    )
+    .with_problem("signing_unavailable")
+    .with_stage(Stage::Plan)
+    .with_next_step(format!("git.status {}", quote(repo)))
 }
 
 /// `HEAD` has no commit.
@@ -208,6 +219,7 @@ mod tests {
     fn plan_errors_carry_their_codes() {
         assert_eq!(missing_onto("/r").code(), ErrorCode::MissingParam);
         assert_eq!(no_rebase("/r", "skip").code(), ErrorCode::GitInProgress);
+        assert_eq!(signing("/r").code(), ErrorCode::GitSign);
         assert_eq!(unborn("/r").code(), ErrorCode::GitRef);
         assert_eq!(
             revision("/r", "x", "missing").code(),

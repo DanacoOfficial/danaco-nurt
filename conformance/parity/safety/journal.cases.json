@@ -355,7 +355,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_CONFLICT"
+                "code": "E_JOURNAL_CONFLICT"
               }
             }
           },
@@ -861,7 +861,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_CONFLICT"
+                "code": "E_JOURNAL_CONFLICT"
               }
             }
           },
@@ -948,7 +948,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -1002,7 +1002,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },
@@ -1458,7 +1458,7 @@
             "report": {
               "status": "failed",
               "error": {
-                "code": "E_LOG_NOOP"
+                "code": "E_JOURNAL_NOOP"
               }
             }
           },

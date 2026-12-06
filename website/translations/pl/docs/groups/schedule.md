@@ -17,7 +17,7 @@ harmonogramu jest program w składni Danaco Nurt, podany jako potok w
 parametrze `action`.
 
 Harmonogramy działają w usłudze w tle instancji (`nurt-service`). Uruchomienie
-jest zwykłą operacją: ma wpis w logu operacji, a skutki jego programu są
+jest zwykłą operacją: ma wpis w dzienniku operacji, a skutki jego programu są
 zgłaszane tak jak skutki programu uruchomionego przez wywołującego. Grupa tylko
 definiuje harmonogramy i je odpytuje; wykonuje je usługa.
 
@@ -26,7 +26,7 @@ definiuje harmonogramy i je odpytuje; wykonuje je usługa.
 | Uruchomienie lub zatrzymanie usługi w tle | `nurt service` | wiersz poleceń |
 | Jednorazowe uruchomienie programu teraz | `run` | core |
 | Cofnięcie skutku zaplanowanego uruchomienia | `undo` | core |
-| Wylistowanie operacji kosza | `history` | core |
+| Wylistowanie operacji dziennika | `history` | core |
 
 ## Polecenia {#commands}
 
@@ -53,7 +53,7 @@ Pole `trigger` jest obiektem z `kind` (`cron`, `every` lub `at`),
 `expression` (wyzwalacz w zapisanej postaci) i `timezone`. Pole `action`
 zawiera kanoniczny tekst programu. Wartościami `exit_state` są `ok`,
 `failed`, `timed_out`, `skipped_overlap`, `missed` i `cancelled`; pole
-`operation` uruchomienia jest numerem jego operacji kosza.
+`operation` uruchomienia jest numerem jego operacji dziennika.
 
 ## Wyzwalacze i czas {#triggers-and-time}
 

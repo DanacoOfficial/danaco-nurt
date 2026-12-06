@@ -3856,221 +3856,221 @@ id = 'correction/generated/command-typos/journal-limits/juornal-limits'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name juornal.limits is one edit from the changing command trash.limits; the correction is offered, not applied.'
+summary = 'The command name juornal.limits is one edit from the changing command journal.limits; the correction is offered, not applied.'
 method = "correct"
 program = 'juornal.limits'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.limits' }]
+candidates = [{ program = 'journal.limits' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-limits/jorunal-limits'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name jorunal.limits is one edit from the changing command trash.limits; the correction is offered, not applied.'
+summary = 'The command name jorunal.limits is one edit from the changing command journal.limits; the correction is offered, not applied.'
 method = "correct"
 program = 'jorunal.limits'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.limits' }]
+candidates = [{ program = 'journal.limits' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-limits/jounral-limits'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name jounral.limits is one edit from the changing command trash.limits; the correction is offered, not applied.'
+summary = 'The command name jounral.limits is one edit from the changing command journal.limits; the correction is offered, not applied.'
 method = "correct"
 program = 'jounral.limits'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.limits' }]
+candidates = [{ program = 'journal.limits' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-pin/juornal-pin'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name juornal.pin is one edit from the changing command trash.pin; the correction is offered, not applied.'
+summary = 'The command name juornal.pin is one edit from the changing command journal.pin; the correction is offered, not applied.'
 method = "correct"
 program = 'juornal.pin 3'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.pin 3' }]
+candidates = [{ program = 'journal.pin 3' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-pin/jorunal-pin'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name jorunal.pin is one edit from the changing command trash.pin; the correction is offered, not applied.'
+summary = 'The command name jorunal.pin is one edit from the changing command journal.pin; the correction is offered, not applied.'
 method = "correct"
 program = 'jorunal.pin 3'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.pin 3' }]
+candidates = [{ program = 'journal.pin 3' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-pin/jounral-pin'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name jounral.pin is one edit from the changing command trash.pin; the correction is offered, not applied.'
+summary = 'The command name jounral.pin is one edit from the changing command journal.pin; the correction is offered, not applied.'
 method = "correct"
 program = 'jounral.pin 3'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.pin 3' }]
+candidates = [{ program = 'journal.pin 3' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-purge/juornal-purge'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name juornal.purge is one edit from the changing command trash.purge; the correction is offered, not applied.'
+summary = 'The command name juornal.purge is one edit from the changing command journal.purge; the correction is offered, not applied.'
 method = "correct"
 program = 'juornal.purge up_to: 3'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.purge up_to: 3' }]
+candidates = [{ program = 'journal.purge up_to: 3' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-purge/jorunal-purge'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name jorunal.purge is one edit from the changing command trash.purge; the correction is offered, not applied.'
+summary = 'The command name jorunal.purge is one edit from the changing command journal.purge; the correction is offered, not applied.'
 method = "correct"
 program = 'jorunal.purge up_to: 3'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.purge up_to: 3' }]
+candidates = [{ program = 'journal.purge up_to: 3' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-purge/jounral-purge'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name jounral.purge is one edit from the changing command trash.purge; the correction is offered, not applied.'
+summary = 'The command name jounral.purge is one edit from the changing command journal.purge; the correction is offered, not applied.'
 method = "correct"
 program = 'jounral.purge up_to: 3'
 
 [case.expect.error]
 code = 'E_AMBIGUOUS'
-candidates = [{ program = 'trash.purge up_to: 3' }]
+candidates = [{ program = 'journal.purge up_to: 3' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-space/juornal-space'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name juornal.space is one edit from trash.space and from no other name.'
+summary = 'The command name juornal.space is one edit from journal.space and from no other name.'
 method = "correct"
 program = 'juornal.space'
 
 [case.expect]
-program = 'trash.space'
-corrections = [{ rule = 'L01', class = 'F', from = 'juornal.space', to = 'trash.space' }]
+program = 'journal.space'
+corrections = [{ rule = 'L01', class = 'F', from = 'juornal.space', to = 'journal.space' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-space/jorunal-space'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name jorunal.space is one edit from trash.space and from no other name.'
+summary = 'The command name jorunal.space is one edit from journal.space and from no other name.'
 method = "correct"
 program = 'jorunal.space'
 
 [case.expect]
-program = 'trash.space'
-corrections = [{ rule = 'L01', class = 'F', from = 'jorunal.space', to = 'trash.space' }]
+program = 'journal.space'
+corrections = [{ rule = 'L01', class = 'F', from = 'jorunal.space', to = 'journal.space' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-space/jounral-space'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name jounral.space is one edit from trash.space and from no other name.'
+summary = 'The command name jounral.space is one edit from journal.space and from no other name.'
 method = "correct"
 program = 'jounral.space'
 
 [case.expect]
-program = 'trash.space'
-corrections = [{ rule = 'L01', class = 'F', from = 'jounral.space', to = 'trash.space' }]
+program = 'journal.space'
+corrections = [{ rule = 'L01', class = 'F', from = 'jounral.space', to = 'journal.space' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-space/juonral-space'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name juonral.space is two edits from trash.space, a long name of a reading command.'
+summary = 'The command name juonral.space is two edits from journal.space, a long name of a reading command.'
 method = "correct"
 program = 'juonral.space'
 
 [case.expect]
-program = 'trash.space'
-corrections = [{ rule = 'L01', class = 'F', from = 'juonral.space', to = 'trash.space' }]
+program = 'journal.space'
+corrections = [{ rule = 'L01', class = 'F', from = 'juonral.space', to = 'journal.space' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-status/juornal-status'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name juornal.status is one edit from log.status and from no other name.'
+summary = 'The command name juornal.status is one edit from journal.status and from no other name.'
 method = "correct"
 program = 'juornal.status'
 
 [case.expect]
-program = 'log.status'
-corrections = [{ rule = 'L01', class = 'F', from = 'juornal.status', to = 'log.status' }]
+program = 'journal.status'
+corrections = [{ rule = 'L01', class = 'F', from = 'juornal.status', to = 'journal.status' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-status/jorunal-status'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name jorunal.status is one edit from log.status and from no other name.'
+summary = 'The command name jorunal.status is one edit from journal.status and from no other name.'
 method = "correct"
 program = 'jorunal.status'
 
 [case.expect]
-program = 'log.status'
-corrections = [{ rule = 'L01', class = 'F', from = 'jorunal.status', to = 'log.status' }]
+program = 'journal.status'
+corrections = [{ rule = 'L01', class = 'F', from = 'jorunal.status', to = 'journal.status' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-status/jounral-status'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name jounral.status is one edit from log.status and from no other name.'
+summary = 'The command name jounral.status is one edit from journal.status and from no other name.'
 method = "correct"
 program = 'jounral.status'
 
 [case.expect]
-program = 'log.status'
-corrections = [{ rule = 'L01', class = 'F', from = 'jounral.status', to = 'log.status' }]
+program = 'journal.status'
+corrections = [{ rule = 'L01', class = 'F', from = 'jounral.status', to = 'journal.status' }]
 
 [[case]]
 id = 'correction/generated/command-typos/journal-status/juonral-status'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The command name juonral.status is two edits from log.status, a long name of a reading command.'
+summary = 'The command name juonral.status is two edits from journal.status, a long name of a reading command.'
 method = "correct"
 program = 'juonral.status'
 
 [case.expect]
-program = 'log.status'
-corrections = [{ rule = 'L01', class = 'F', from = 'juonral.status', to = 'log.status' }]
+program = 'journal.status'
+corrections = [{ rule = 'L01', class = 'F', from = 'juonral.status', to = 'journal.status' }]
 
 [[case]]
 id = 'correction/generated/command-typos/last/lsat'

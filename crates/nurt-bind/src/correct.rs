@@ -6,7 +6,7 @@
 // Responsibility:   Correction of names, values and literals during binding.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction of names, values and literals during binding.
@@ -106,27 +106,16 @@ pub(crate) enum PathReading {
 }
 
 /// Place of a text literal for the reading of its escapes: a regular
-/// expression when the type takes one; otherwise the first of a text and a
-/// path in the alternatives of the type, because a union binds a text literal
-/// to its first alternative that fits. A literal for `text | path`, such as
-/// `stdin` of `run`, is therefore a text and keeps its control escapes.
+/// expression when the type takes one, else a path when it takes one.
 fn escape_place(ty: &ParamType) -> EscapePlace {
-    let alternatives = ty.alternatives();
-    if alternatives
-        .iter()
-        .any(|alternative| matches!(alternative, ParamType::Scalar(ScalarType::Regex)))
-    {
-        return EscapePlace::Regex;
-    }
-    let first = alternatives
-        .iter()
-        .find_map(|alternative| match alternative {
-            ParamType::Scalar(
-                scalar @ (ScalarType::Text | ScalarType::Bytes | ScalarType::Path),
-            ) => Some(*scalar),
-            _ => None,
-        });
-    if first == Some(ScalarType::Path) {
+    let takes = |scalar| {
+        ty.alternatives()
+            .iter()
+            .any(|alternative| matches!(alternative, ParamType::Scalar(found) if *found == scalar))
+    };
+    if takes(ScalarType::Regex) {
+        EscapePlace::Regex
+    } else if takes(ScalarType::Path) {
         EscapePlace::Path
     } else {
         EscapePlace::Text
@@ -268,7 +257,6 @@ pub(crate) fn surface_expr(value: &BoundExpr) -> Option<Expr> {
         BoundExpr::Call { function, args } => Expr::Call {
             function: function.clone(),
             args: args.iter().map(surface_expr).collect::<Option<Vec<_>>>()?,
-            names: Vec::new(),
             span: None,
         },
         _ => return None,

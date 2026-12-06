@@ -6,7 +6,7 @@
 // Responsibility:   The commands `firewall.rules`, `firewall.allow`, `firewall.deny` and `firewall.remove`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `firewall.rules`, `firewall.allow`, `firewall.deny` and
@@ -66,9 +66,6 @@ const PARAM_ACTION: &str = "action";
 
 const PRESENT: &str = "present";
 const ABSENT: &str = "absent";
-/// State of a rule that a preview could not read because the account lacks
-/// the rights to list the firewall.
-const UNVERIFIED: &str = "unverified";
 
 /// Every stage of the firewall commands, in catalog order.
 #[must_use]
@@ -379,37 +376,6 @@ fn effects_of(kind: &str, steps: &[Step], status: EffectStatus) -> Vec<Record> {
         .collect()
 }
 
-impl FirewallChange {
-    /// Plan of a preview that could not read the firewall for want of rights:
-    /// the change as asked, with the state before marked `unverified`. A call
-    /// that is not a preview fails with `E_PRIVILEGE` instead.
-    fn unverified_plan(&self, request: Request, backend: &str) -> EffectPlan {
-        let add = self.change != Verb::Remove;
-        let after = if add { PRESENT } else { ABSENT };
-        let target = request.rule.target();
-        let mut plan = EffectPlan::new();
-        plan.changes
-            .push(state_change(&target, Some(UNVERIFIED), Some(after)));
-        plan.irreversible
-            .push(marker(&marker_kind(backend, &request.table), &target));
-        plan.preview = vec![effect_record(
-            self.command(),
-            &target,
-            EffectStatus::Planned,
-            Some(UNVERIFIED),
-            Some(after),
-        )];
-        plan.with_state(State {
-            backend: backend.to_owned(),
-            table: request.table,
-            steps: vec![Step {
-                rule: request.rule,
-                add,
-            }],
-        })
-    }
-}
-
 impl EffectStage for FirewallChange {
     fn plan<'a>(
         &'a self,
@@ -420,16 +386,8 @@ impl EffectStage for FirewallChange {
         let mut request = self.request(args)?;
         let tool = Tool::from_ctx(ctx)?;
         let backend = select(&tool, &request.backend, &request.table)?;
-        let read = backend
-            .normalize(&tool, &mut request.rule)
-            .and_then(|()| backend.list(&tool));
-        let listed = match read {
-            Ok(listed) => listed,
-            Err(error) if error.code() == ErrorCode::Privilege && ctx.options().preview() => {
-                return Ok(self.unverified_plan(request, backend.name()));
-            }
-            Err(error) => return Err(error),
-        };
+        backend.normalize(&tool, &mut request.rule)?;
+        let listed = backend.list(&tool)?;
         let mut plan = EffectPlan::new();
         let mut steps = Vec::new();
         if self.change == Verb::Remove {
@@ -545,9 +503,7 @@ impl EffectStage for FirewallChange {
 mod tests {
     use super::*;
     use crate::admin::System;
-    use crate::admin::testing::{
-        FakeProcess, RecordingTx, args, ctx, input, preview_ctx, records, text, word,
-    };
+    use crate::admin::testing::{FakeProcess, RecordingTx, args, ctx, input, records, text, word};
 
     const EMPTY_NFT: &str = r#"{"nftables":[{"metainfo":{"version":"1.0.9"}}]}"#;
 
@@ -832,44 +788,6 @@ mod tests {
         assert_eq!(loaded.len(), 1);
         assert!(loaded[0].contains("label \"nurt:allow tcp 80 in any -\""));
         assert!(loaded[0].contains("label \"nurt:allow tcp 22 in any -\""));
-    }
-
-    #[test]
-    fn a_change_without_rights_is_a_privilege_error_with_the_fix() {
-        let process = FakeProcess::new();
-        process.fail("nft -j list ruleset", 1, "Error: Operation not permitted");
-        let ctx = ctx(System::Linux, &process);
-        let error = FirewallChange::ALLOW
-            .plan(&allow_22(), input(), &ctx)
-            .unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Privilege);
-        assert!(
-            error
-                .data()
-                .fix
-                .iter()
-                .any(|fix| fix.contains("privilege: elevated")),
-            "{error:?}"
-        );
-    }
-
-    #[test]
-    fn a_preview_without_rights_is_unverified_and_changes_nothing() {
-        let process = FakeProcess::new();
-        process.fail("nft -j list ruleset", 1, "Error: Operation not permitted");
-        let ctx = preview_ctx(System::Linux, &process);
-        let plan = FirewallChange::ALLOW
-            .plan(&allow_22(), input(), &ctx)
-            .unwrap();
-        assert_eq!(plan.changes.len(), 1);
-        assert_eq!(plan.changes[0].before.as_deref(), Some("unverified"));
-        assert_eq!(plan.changes[0].after.as_deref(), Some("present"));
-        assert_eq!(plan.preview.len(), 1);
-        assert!(
-            process.lines().iter().all(|line| line.contains("list")),
-            "a preview only reads: {:?}",
-            process.lines()
-        );
     }
 
     #[test]

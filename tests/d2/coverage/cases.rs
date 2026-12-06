@@ -6,7 +6,7 @@
 // Responsibility:   Registry of the coverage cases: every case is one test function, tied to the rows of the coverage table it exercises.
 // Dependencies:     Rows, Variant
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry of the coverage cases: every case is one test function, tied to
@@ -289,7 +289,6 @@ coverage_cases! {
     git_fetch_is_undone_and_redone => Table(&[("git.fetch", None)]), Plain, procedure::round_trip;
     git_fetch_prune_is_undone_and_redone => Table(&[("git.fetch", Some("prune"))]), Plain, procedure::round_trip;
     git_clone_is_undone_and_redone => Table(&[("git.clone", None)]), Plain, procedure::round_trip;
-    git_init_is_undone_and_redone => Table(&[("git.init", None)]), Plain, procedure::round_trip;
     git_switch_is_undone_and_redone => Table(&[("git.switch", None)]), Plain, procedure::round_trip;
     git_switch_create_is_undone_and_redone => Table(&[("git.switch", Some("create"))]), Plain, procedure::round_trip;
     git_restore_is_undone_and_redone => Table(&[("git.restore", None)]), Plain, procedure::round_trip;
@@ -375,16 +374,16 @@ coverage_cases! {
     schedule_run_files_is_undone_or_marked_irreversible => Table(&[("schedule.run", None)]), Plain, procedure::round_trip;
     schedule_run_run_is_undone_or_marked_irreversible => Table(&[("schedule.run", None)]), Plain, procedure::round_trip;
     schedule_history_changes_nothing => Table(&[("schedule.history", None)]), Plain, procedure::round_trip;
-    journal_purge_up_to_is_marked_irreversible => Table(&[("trash.purge", None)]), Plain, journal_rows::journal_purge_up_to_is_marked_irreversible;
-    journal_purge_all_is_marked_irreversible => Table(&[("trash.purge", None)]), Plain, journal_rows::journal_purge_all_is_marked_irreversible;
-    journal_purge_id_is_marked_irreversible => Table(&[("trash.purge", Some("id"))]), Plain, journal_rows::journal_purge_id_is_marked_irreversible;
-    journal_space_changes_nothing => Table(&[("trash.space", None)]), Plain, journal_rows::journal_space_changes_nothing;
-    journal_status_changes_nothing => Table(&[("log.status", None)]), Plain, journal_rows::journal_status_changes_nothing;
-    journal_pin_is_undone_and_redone => Table(&[("trash.pin", None)]), Plain, journal_rows::journal_pin_is_undone_and_redone;
-    journal_pin_release_is_undone_or_marked_irreversible => Table(&[("trash.pin", Some("release"))]), Plain, journal_rows::journal_pin_release_is_undone_or_marked_irreversible;
-    journal_limits_changes_nothing => Table(&[("trash.limits", None)]), Plain, journal_rows::journal_limits_changes_nothing;
-    journal_limits_session_is_undone_or_marked_irreversible => Table(&[("trash.limits", Some("session"))]), Plain, journal_rows::journal_limits_session_is_undone_or_marked_irreversible;
-    journal_limits_user_is_undone_or_marked_irreversible => Table(&[("trash.limits", Some("user"))]), Plain, journal_rows::journal_limits_user_is_undone_or_marked_irreversible;
+    journal_purge_up_to_is_marked_irreversible => Table(&[("journal.purge", None)]), Plain, journal_rows::journal_purge_up_to_is_marked_irreversible;
+    journal_purge_all_is_marked_irreversible => Table(&[("journal.purge", None)]), Plain, journal_rows::journal_purge_all_is_marked_irreversible;
+    journal_purge_id_is_marked_irreversible => Table(&[("journal.purge", Some("id"))]), Plain, journal_rows::journal_purge_id_is_marked_irreversible;
+    journal_space_changes_nothing => Table(&[("journal.space", None)]), Plain, journal_rows::journal_space_changes_nothing;
+    journal_status_changes_nothing => Table(&[("journal.status", None)]), Plain, journal_rows::journal_status_changes_nothing;
+    journal_pin_is_undone_and_redone => Table(&[("journal.pin", None)]), Plain, journal_rows::journal_pin_is_undone_and_redone;
+    journal_pin_release_is_undone_or_marked_irreversible => Table(&[("journal.pin", Some("release"))]), Plain, journal_rows::journal_pin_release_is_undone_or_marked_irreversible;
+    journal_limits_changes_nothing => Table(&[("journal.limits", None)]), Plain, journal_rows::journal_limits_changes_nothing;
+    journal_limits_session_is_undone_or_marked_irreversible => Table(&[("journal.limits", Some("session"))]), Plain, journal_rows::journal_limits_session_is_undone_or_marked_irreversible;
+    journal_limits_user_is_undone_or_marked_irreversible => Table(&[("journal.limits", Some("user"))]), Plain, journal_rows::journal_limits_user_is_undone_or_marked_irreversible;
     session_changes_changes_nothing => Table(&[("session.changes", None)]), Plain, procedure::round_trip;
     session_summary_changes_nothing => Table(&[("session.summary", None)]), Plain, procedure::round_trip;
     session_mark_is_undone_and_redone => Table(&[("session.mark", None)]), Plain, procedure::round_trip;

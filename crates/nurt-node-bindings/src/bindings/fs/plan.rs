@@ -6,7 +6,7 @@
 // Responsibility:   Execution of file system changes through nurt-fs, with or without the Nurt journal.
 // Dependencies:     std, nurt_contracts, nurt_fs, crate::bindings::fs::{errmap, fdio}
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the changes that `fs` makes.
@@ -16,7 +16,7 @@
 //! the others) describes the change as a list of [`Step`] values and hands it
 //! to [`execute`]. The list is the unit of one journal entry.
 //!
-//! * With `NURT_NODE_UNDO=on` and a journal store installed with
+//! * With `NURT_NODE_JOURNAL=on` and a journal store installed with
 //!   [`install_journal_store`], the steps become one transaction of the
 //!   journal: the previous state of every target is kept, the changes are
 //!   applied by `nurt-fs` and the entry is committed, so `nurt undo` can
@@ -67,7 +67,7 @@ use crate::uv;
 
 /// Name of the variable that turns the journal on for the file system
 /// binding: `on` (or `1`, `true`, `yes`) records every change in the journal.
-pub const JOURNAL_VARIABLE: &str = "NURT_NODE_UNDO";
+pub const JOURNAL_VARIABLE: &str = "NURT_NODE_JOURNAL";
 
 /// Command name under which the entries of the binding appear in the journal.
 pub const JOURNAL_COMMAND: &str = "node";
@@ -100,7 +100,7 @@ pub fn install_journal_store(store: Arc<dyn JournalStore>) -> bool {
     STORE.set(reference).is_ok()
 }
 
-/// Overrides the value of `NURT_NODE_UNDO`: `Some(true)` requests the
+/// Overrides the value of `NURT_NODE_JOURNAL`: `Some(true)` requests the
 /// journal, `Some(false)` turns it off, `None` returns to the variable.
 pub fn override_journal_request(request: Option<bool>) {
     let value = match request {
@@ -111,7 +111,7 @@ pub fn override_journal_request(request: Option<bool>) {
     OVERRIDE.store(value, Ordering::SeqCst);
 }
 
-/// `true` for the values of `NURT_NODE_UNDO` that request the journal.
+/// `true` for the values of `NURT_NODE_JOURNAL` that request the journal.
 pub fn parse_journal_request(value: &str) -> bool {
     matches!(
         value.trim().to_ascii_lowercase().as_str(),
@@ -128,7 +128,7 @@ fn journal_requested() -> bool {
 }
 
 /// State of the journal for the next change.
-pub fn log_state() -> JournalState {
+pub fn journal_state() -> JournalState {
     if !journal_requested() {
         JournalState::Off
     } else if STORE.get().is_some() {
@@ -307,7 +307,7 @@ fn effective_mode(mode: u32) -> u32 {
 
 #[allow(
     clippy::disallowed_methods,
-    reason = "without a trash the binding changes files directly through nurt-fs, which needs a scope that no transaction supplies"
+    reason = "without a journal the binding changes files directly through nurt-fs, which needs a scope that no transaction supplies"
 )]
 fn direct_scope() -> TxScope {
     TxScope::new_for_journal(OpId(0), ScopePurpose::Operation)

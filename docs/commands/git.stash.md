@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.stash. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.2, 2026-11-28 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.stash
@@ -80,7 +80,7 @@ also accept a commit. Configured filter drivers are not run.
 | Effect | `local` |
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
-| Reversibility conditions | The exact previous content of changed files and the dropped stash references are kept in the trash. |
+| Reversibility conditions | The exact previous content of changed files and the dropped stash references are kept in the journal. |
 
 | Action | Effect | Reversibility | Note |
 |---|---|---|---|

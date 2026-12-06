@@ -6,7 +6,7 @@
 // Responsibility:   Stage implementation of `git.rebase`.
 // Dependencies:     bstr, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage implementation of `git.rebase`.
@@ -22,7 +22,6 @@ use nurt_contracts::stage::{
 };
 use nurt_git::apply::{ApplyContext, ApplyPlan, EntryAction};
 use nurt_git::repo::GitRepo;
-use nurt_git_transport::sign::{CommitSigning, SignMode};
 
 use super::command::{
     RebaseAction, RebaseOnto, RebasePlan, RebaseRequest, RebaseSummary, apply_rebase, plan_rebase,
@@ -165,13 +164,6 @@ fn request_of(
     {
         request.onto = Some(RebaseOnto::resolve(repo, label, &onto)?);
     }
-    request.signing = CommitSigning::for_call(
-        SignMode::of_args(args)?,
-        repo.config_snapshot().plumbing(),
-        ctx,
-        repo.workdir(),
-        &format!("{} <{}>", request.committer.name, request.committer.email),
-    )?;
     Ok(request)
 }
 

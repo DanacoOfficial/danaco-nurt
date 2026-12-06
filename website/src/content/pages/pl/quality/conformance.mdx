@@ -22,7 +22,7 @@ keywords: [zgodność, git, difftest, specyfikacja, powiązania, compatible, doc
   <Fact id="specFiles" />
 </Stats>
 
-Moduł `nurt-git-difftest` porównuje polecenia `git.*` z programem `git`. Dla każdego scenariusza uruchamiacz przygotowuje repozytorium i robi dwie kopie zgodne co do bajta. Uruchamia operację programem `git` na kopii A i poleceniem Nurt na kopii B, po czym porównuje znormalizowany stan obu kopii. Operacja Nurt jest następnie cofana przez kosz, a kopia B musi być równa stanowi początkowemu. `git fsck --strict` sprawdza obie kopie, a zapis po stronie Nurt poza transakcją kosza kończy scenariusz niepowodzeniem. Uruchamianie programów po stronie Nurt, na przykład haków repozytorium, przechodzi przez usługę procesów, która startuje programy ze środowiskiem scenariusza, a strona `git` uruchamia te same haki natywnie.
+Moduł `nurt-git-difftest` porównuje polecenia `git.*` z programem `git`. Dla każdego scenariusza uruchamiacz przygotowuje repozytorium i robi dwie kopie zgodne co do bajta. Uruchamia operację programem `git` na kopii A i poleceniem Nurt na kopii B, po czym porównuje znormalizowany stan obu kopii. Operacja Nurt jest następnie cofana przez dziennik, a kopia B musi być równa stanowi początkowemu. `git fsck --strict` sprawdza obie kopie, a zapis po stronie Nurt poza transakcją dziennika kończy scenariusz niepowodzeniem. Uruchamianie programów po stronie Nurt, na przykład haków repozytorium, przechodzi przez usługę procesów, która startuje programy ze środowiskiem scenariusza, a strona `git` uruchamia te same haki natywnie.
 
 Scenariusz to jeden plik `scenarios/<grupa>/<nazwa>.toml` z repozytorium korpusu, poleceniami przygotowania, plikami do zapisania, stałym zegarem, platformami oraz argumentami i oczekiwanym kodem wyjścia obu stron. Repozytorium zawiera 775 scenariuszy. Grupy mają nazwy poleceń: `apply`, `blame`, `branch`, `checkpoint`, `clone`, `commit`, `diff`, `fetch`, `log`, `merge`, `open`, `pull`, `push`, `rebase`, `reset`, `restore`, `review`, `show`, `sign`, `ssh`, `stage`, `stash`, `status`, `switch`, `tag` i `worktree`; grupy `common` i `conflicts` zawierają scenariusze uruchamiacza. Scenariusze obejmują transporty `http` i `ssh` z serwerem testowym, konflikty oraz duże repozytoria korpusu. Przebieg kończy wiersz `scenarios: <n> total, <n> passed, <n> git side only, <n> skipped, <n> failed, <n> invalid`, a każde niepowodzenie wymienia różniące się klucze z wartościami obu stron.
 
@@ -30,7 +30,7 @@ Przebieg wersji 0.1.7 zakończył się wierszem `scenarios: 775 total, 775 passe
 
 ## Specyfikacja
 
-Katalog `spec/` zawiera dokumenty języka (katalog, konfigurację, błędy, kosz, raport, etapy, drzewo składniowe i inne), schematy JSON w `spec/schemas` oraz pliki wzorcowe w `spec/golden`. Są importowane do witryny jako [specyfikacja](/pl/docs/specification/). Pliki wzorcowe to dane odniesienia testów składni, powiązania nazw i raportu, a przypadki zgodności sprawdzają zachowanie opisane w dokumentach.
+Katalog `spec/` zawiera dokumenty języka (katalog, konfigurację, błędy, dziennik, raport, etapy, drzewo składniowe i inne), schematy JSON w `spec/schemas` oraz pliki wzorcowe w `spec/golden`. Są importowane do witryny jako [specyfikacja](/pl/docs/specification/). Pliki wzorcowe to dane odniesienia testów składni, powiązania nazw i raportu, a przypadki zgodności sprawdzają zachowanie opisane w dokumentach.
 
 ## Testy zgodności
 
@@ -48,7 +48,7 @@ Przypadki są pogrupowane według rodzaju:
 | `bind` | `bind/` | jawne wartości domyślne, rozwinięcie form skróconych, fazy po modyfikacji, `E_ONE_EFFECT`, `check` bez wprowadzania zmian |
 | `error` | `errors/` | każdy kod błędu języka |
 | `exec` | `exec/` | wykonanie poleceń na stanie systemu plików |
-| `journal` | `journal/` | kosz, cofanie i ponawianie |
+| `journal` | `journal/` | dziennik, cofanie i ponawianie |
 | `correction` | `correction/` | korekta tekstu programu |
 | `parity` | `parity/` | wyniki równe wynikom uznanych narzędzi |
 | `binding` | `bindings/` | interfejs aplikacyjny powiązań językowych |

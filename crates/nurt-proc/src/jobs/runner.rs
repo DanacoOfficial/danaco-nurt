@@ -6,7 +6,7 @@
 // Responsibility:   The cycle of one run, executed by a job thread.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cycle of one run, executed by a job thread.
@@ -53,7 +53,7 @@ pub(crate) const POLL_INTERVAL: Duration = Duration::from_millis(50);
 pub(crate) struct Launch {
     /// Command that started the run, for example `run` or `test.run`.
     pub(crate) command_name: String,
-    /// Bound program recorded in the log entry.
+    /// Bound program recorded in the journal entry.
     pub(crate) program: BoundDocument,
     /// The run.
     pub(crate) request: RunRequest,
@@ -609,7 +609,7 @@ impl JobRun {
             Ok(handle) => handle.op.map(|op| op.0),
             Err(error) => {
                 self.log(&format!(
-                    "changes of job `{}` were not recorded in the trash: {}",
+                    "changes of job `{}` were not journaled: {}",
                     self.id, error.message
                 ));
                 None

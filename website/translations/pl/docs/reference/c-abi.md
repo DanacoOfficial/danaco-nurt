@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents C interface (libnurt). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Interfejs C (libnurt) {#c-interface-libnurt}
@@ -67,10 +67,10 @@ a wersja podrzędna biblioteki nie jest niższa, w przeciwnym razie `NURT_E_ABI`
 | `NURT_E_CANCELLED` | 2 | `nurt_exec_wait`: wykonanie zakończyło się, ponieważ zostało anulowane. |
 | `NURT_E_ARG` | 3 | Wskaźnik zerowy tam, gdzie wymagana jest wartość, tekst niebędący UTF-8 albo JSON nieprawidłowy dla argumentu. |
 | `NURT_E_ABI` | 4 | Niezgodna wersja interfejsu (`nurt_abi_check`, `nurt_ext_load`). |
-| `NURT_E_IO` | 5 | Nie można otworzyć lub odczytać pliku konfiguracji, kosza, katalogu stanu albo rozszerzenia. |
+| `NURT_E_IO` | 5 | Nie można otworzyć lub odczytać pliku konfiguracji, dziennika, katalogu stanu albo rozszerzenia. |
 | `NURT_E_INTERNAL` | 6 | Awaria wewnętrzna, w tym panika przechwycona na granicy. |
 
-Błędy języka (składnia, wiązanie, asercje, nieaktualne cele, błędy kosza) nie
+Błędy języka (składnia, wiązanie, asercje, nieaktualne cele, błędy dziennika) nie
 są niepowodzeniami wywołania. Wywołanie zwraca `NURT_OK`, a odpowiedź zawiera
 `report.error` ze stabilnym kodem `E_*`. Koperta żądania, która nie jest JSON lub
 nie odpowiada schematowi `nurt-request/1`, to `NURT_E_ARG`; koperta, która
@@ -213,7 +213,7 @@ platformy.
 
 Każda wyeksportowana funkcja działa wewnątrz granicy paniki. Panika jest
 przechwytywana, zgłaszana jako `NURT_E_INTERNAL` z komunikatem paniki w ostatnim
-błędzie i wysyłana do odbiornika kosza na poziomie `NURT_LOG_ERROR`. Silnik
+błędzie i wysyłana do odbiornika dziennika na poziomie `NURT_LOG_ERROR`. Silnik
 pozostaje zdatny do użycia. Granica opiera się na odwijaniu stosu: biblioteka
 jest budowana z `panic = "unwind"`.
 
@@ -225,7 +225,7 @@ jest budowana z `panic = "unwind"`.
 | Wywołania synchroniczne | `nurt_run_json` i pozostałe funkcje z wynikiem działają w wątku wywołującego. |
 | Wykonanie | `nurt_exec_start` uruchamia żądanie w wątku silnika i wraca natychmiast. |
 | Zdarzenia | Każde wykonanie ma jeden wątek dostarczania. Wywołanie zwrotne zdarzeń jest wywoływane wyłącznie z tego wątku, po jednym zdarzeniu naraz. Zdarzenia są buforowane, więc powolne wywołanie zwrotne nie spowalnia wykonania. |
-| Odbiornik kosza | `nurt_set_log_callback` ustawia jeden odbiornik dla całego procesu; może być wywoływane z dowolnego wątku. Przekazanie `NULL` zatrzymuje zapis kosza. |
+| Odbiornik dziennika | `nurt_set_log_callback` ustawia jeden odbiornik dla całego procesu; może być wywoływane z dowolnego wątku. Przekazanie `NULL` zatrzymuje zapis dziennika. |
 | Ostatni błąd | Przechowywany dla każdego wątku. |
 
 ### Zdarzenia wykonania {#events-of-an-execution}
@@ -268,7 +268,7 @@ innym niż 0.
 | `nurt_exec_wait(x, NURT_WAIT_FOREVER, out)` | Czeka bez limitu. |
 | Po zakończeniu | Każde wywołanie zwraca ten sam status i tę samą odpowiedź. |
 | `nurt_exec_cancel(x)` | Żąda anulowania i zwraca `NURT_OK`. Powtórne wywołania nie mają dalszego skutku. |
-| Anulowanie trwającego wykonania | Wykonanie zatrzymuje się w następnym punkcie anulowania. `nurt_exec_wait` zwraca `NURT_E_CANCELLED` oraz odpowiedź ze statusem `failed` i błędem `E_CANCELLED`. Zmiany już zatwierdzone pozostają w koszu i można je cofnąć. |
+| Anulowanie trwającego wykonania | Wykonanie zatrzymuje się w następnym punkcie anulowania. `nurt_exec_wait` zwraca `NURT_E_CANCELLED` oraz odpowiedź ze statusem `failed` i błędem `E_CANCELLED`. Zmiany już zatwierdzone pozostają w dzienniku i można je cofnąć. |
 | Anulowanie po zakończeniu | Nie ma skutku: wynik pozostaje `NURT_OK` albo statusem niepowodzenia, którym wykonanie się zakończyło. |
 | `nurt_exec_free(x)` | Anuluje trwające wykonanie, czeka na jego wątki i zwalnia uchwyt. |
 | `nurt_engine_close(e)` | Anuluje trwające wykonania silnika i czeka, aż się zakończą. |

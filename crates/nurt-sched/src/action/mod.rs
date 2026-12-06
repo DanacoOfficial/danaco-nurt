@@ -6,7 +6,7 @@
 // Responsibility:   Actions of schedules.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Actions of schedules.
@@ -65,7 +65,7 @@ pub struct Outcome {
     pub exit_code: Option<i64>,
     /// Short description of the outcome.
     pub message: Option<String>,
-    /// Log operation of the run.
+    /// Journal operation of the run.
     pub operation: Option<u64>,
     /// Job of the program of the action.
     pub job: Option<String>,

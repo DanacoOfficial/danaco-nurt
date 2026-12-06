@@ -24,7 +24,7 @@ Każde polecenie przyjmuje te same parametry. `server` jest nazwą hosta, `host:
 | `kerberos` | Bilet zalogowanego użytkownika (SSPI w systemie Windows, GSSAPI gdzie indziej) | Windows albo kompilacja z funkcją `gssapi` |
 | `ntlm` | NTLM z nazwą i hasłem | Kompilacja z funkcją `ntlm` |
 
-Nazwę i hasło można podać raz dla sesji w środowisku: `NURT_DIRECTORY_USER` i `NURT_DIRECTORY_PASSWORD`. Hasło przekazane w wywołaniu jest maskowane w koszu i raporcie, a kosz nigdy go nie zachowuje. `undo` sięga do tego samego serwera tym samym trybem uwierzytelnienia i ponownie odczytuje dane logowania ze środowiska.
+Nazwę i hasło można podać raz dla sesji w środowisku: `NURT_DIRECTORY_USER` i `NURT_DIRECTORY_PASSWORD`. Hasło przekazane w wywołaniu jest maskowane w dzienniku i raporcie, a dziennik nigdy go nie zachowuje. `undo` sięga do tego samego serwera tym samym trybem uwierzytelnienia i ponownie odczytuje dane logowania ze środowiska.
 
 ## Z PowerShell do Nurt {#from-powershell-to-nurt}
 

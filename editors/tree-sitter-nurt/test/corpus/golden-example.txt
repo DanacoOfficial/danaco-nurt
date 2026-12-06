@@ -954,7 +954,7 @@ history limit: 5
 spec/golden/ast/example-37-journal-space.nurt
 =============================================
 
-trash.space
+journal.space
 
 ---
 

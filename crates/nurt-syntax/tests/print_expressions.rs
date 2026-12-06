@@ -6,7 +6,7 @@
 // Responsibility:   Parentheses, argument boundaries, line layout and trees outside the parser image.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parentheses, argument boundaries, line layout and trees outside the
@@ -243,7 +243,6 @@ fn field_access_parenthesizes_operands_other_than_names_and_calls() {
             v: 86_400_000,
             span: None,
         }],
-        names: Vec::new(),
         span: None,
     };
     assert_expr(field(ident("file"), "size"), "file.size");

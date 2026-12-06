@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command catalog `nurt-catalog/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Command catalog `nurt-catalog/1`
@@ -66,7 +66,7 @@ summary = "Document to change."
 |---|---|---|---|
 | `name` | text | yes | full command name: an identifier or two identifiers joined by a dot (`git.status`); unique in the whole catalog |
 | `group` | identifier | no | normally omitted; when present, equal to the file group |
-| `category` | enum | yes | `source`, `transform`, `check`, `change`, `run`, `system`, `log`, `help` |
+| `category` | enum | yes | `source`, `transform`, `check`, `change`, `run`, `system`, `journal`, `help` |
 | `reversibility` | enum | yes | `read`, `reversible`, `reversible_if_preserved`, `irreversible` |
 | `effect` | enum | yes | default effect: `read`, `local`, `external`, `process` |
 | `implementation` | enum | yes | `builtin`, `user_program`, `language_server`, `package_manager`, `system_program` |
@@ -101,7 +101,7 @@ summary = "Document to change."
 | `summary` | text | yes | short description |
 | `exclusive_group` | identifier | no | parameters with the same group name are mutually exclusive (section 6) |
 | `waits` | bool | no | a value of this parameter greater than its default, or the value `forever`, marks the stage `waits: true` in the bound tree (`run wait:` above `3s`, `jobs wait:` above `0s`) |
-| `secret` | bool | no | the value is confidential (credentials in an address or a header); it is masked in the log, the report and the printed bound tree |
+| `secret` | bool | no | the value is confidential (credentials in an address or a header); it is masked in the journal, the report and the printed bound tree |
 | `shape` | table `{ value, output }` | no | with this value of the parameter the command returns records of the kinds in `output`, a subset of the output of the command (`git.show hunks` with `false` returns commits only); an error about a field that only that shape has carries the program with the parameter set to `value` as `fix` |
 | `report_default` | bool | no | a default of this parameter decides the effect of a changing command (`write mode`, `run cwd`, `copy on_conflict`); when the call does not give the parameter, the text report of verbosity `normal` names it in a line `defaulted mode=create` |
 
@@ -137,7 +137,7 @@ command. They apply to every command and are never listed in catalog files.
 | `budget_chars` | `int = 0` (no limit) | limit of the text of the whole response: a longer text is cut after the last line that fits and ends with a note that names the file with the full result and the continuation; `format: json` is not cut |
 | `save_to` | `path` | write the full result to a file (UTF-8) instead of returning it |
 | `timeout` | `duration = 120s` | time limit of the whole program (`run timeout:` limits one program) |
-| `session` | `text` | session identifier recorded in the trash |
+| `session` | `text` | session identifier recorded in the journal |
 | `language` | `enum(en\|pl) = en` | language of help and hints; codes, fields and keywords are always English |
 | `script` | `bool = false` | script mode: several pipelines, each a separate operation |
 | `privilege` | `enum(account\|elevated\|auto) = account` | rights of the operation: the account that runs Nurt; the administrator (`root` on Linux and macOS, `LocalSystem` on Windows); or `auto`, which runs with the account and repeats the whole stage once with `elevated` when a target fails with `E_PERMISSION` or `E_PRIVILEGE` before any change is kept. The default comes from the configuration key `privilege.default`. Valid on every changing command, on `run` and on reading commands. No command is marked "never elevated" |
@@ -414,7 +414,7 @@ total = 148
 [[file]]
 name = "core"
 file = "core.toml"
-summary = "Core commands for files, text, records, programs, the log, the trash and help."
+summary = "Core commands for files, text, records, programs, the journal and help."
 commands = 33
 ```
 
@@ -451,7 +451,7 @@ shortened result (`spec/report.md`, section 2.1). Its parameters:
 forms are `next`, `next c3`, `next 200`, `next c3 200`, `next all` and
 `next full`; every short form has the same result as its long form, and
 `next |> filter …` continues the part as a pipeline. The command changes
-nothing, writes no trash entry and costs no effect in `E_ONE_EFFECT`.
+nothing, writes no journal entry and costs no effect in `E_ONE_EFFECT`.
 
 ### 9.3 The group `administration`
 

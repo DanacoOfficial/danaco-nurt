@@ -6,7 +6,7 @@
 // Responsibility:   The `jobs` command: state, output and result of background jobs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `jobs` command: state, output and result of background jobs.
@@ -114,39 +114,18 @@ impl ReadStage for Jobs {
                 .filter(|job| wanted.is_none_or(|state| job.state == state))
                 .map(|job| job.id.clone())
                 .collect();
-            // A job that a list of identifiers names and that ended before the
-            // call is not waited for, but it belongs to the result.
-            let ended: Vec<Job> = match (&selection, until) {
-                (Selection::Many(_), Until::Output) | (Selection::All | Selection::One(_), _) => {
-                    Vec::new()
-                }
-                (Selection::Many(_), _) => jobs
-                    .iter()
-                    .filter(|job| !crate::jobs::is_live(job.state))
-                    .filter(|job| wanted.is_none_or(|state| job.state == state))
-                    .cloned()
-                    .collect(),
-            };
             let limit = requested.min(max_wait);
             let waited =
                 store.wait_for(&watched, until, pattern(args, "match")?.as_deref(), limit)?;
-            let header = wait_header(
-                &waited,
-                until,
-                requested,
-                max_wait,
-                (watched.is_empty(), ended.len()),
-            );
-            let mut all: Vec<Job> = ended;
-            all.extend(waited.jobs);
+            let header = wait_header(&waited, until, requested, max_wait, watched.is_empty());
+            let mut records: Vec<Record> = waited
+                .jobs
+                .into_iter()
+                .map(|job| job_record(job, own))
+                .collect();
             if waited.timed_out {
-                all.extend(waited.running);
+                records.extend(waited.running.into_iter().map(|job| job_record(job, own)));
             }
-            let position = |job: &Job| jobs.iter().position(|other| other.id == job.id);
-            if matches!(selection, Selection::Many(_)) {
-                all.sort_by_key(position);
-            }
-            let records: Vec<Record> = all.into_iter().map(|job| job_record(job, own)).collect();
             return Ok(
                 StageOutput::records(RecordStream::from_records(records)).with_header(header)
             );
@@ -295,7 +274,7 @@ fn wait_header(
     until: Until,
     requested: Duration,
     max_wait: Duration,
-    (nothing, ended_before): (bool, usize),
+    nothing: bool,
 ) -> Record {
     let word = match until {
         Until::AnyFinished => "any_finished",
@@ -310,7 +289,7 @@ fn wait_header(
         .iter()
         .filter(|job| crate::jobs::is_live(job.state))
         .count();
-    let ended = waited.jobs.len() - live + ended_before;
+    let ended = waited.jobs.len() - live;
     let running = live + waited.running.len();
     let count = |number: usize| Value::from(u64::try_from(number).unwrap_or(u64::MAX));
     let mut header = Record::new(RecordKind::Map)

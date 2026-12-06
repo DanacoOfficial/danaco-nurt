@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents schedule.resume. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # schedule.resume
@@ -26,7 +26,7 @@ schedule.resume <id>... [name: value]...
 ## Description
 
 `schedule.resume` makes the selected paused schedules active again in one
-operation of the log and returns one `effect` record per selected
+operation of the journal and returns one `effect` record per selected
 schedule. The next run time counts from the time of the resumption: a
 schedule with `every: 10m` resumed at 15:07 next runs at 15:17. A run that
 waited in the queue of `overlap: queue` before the pause is dropped. A single

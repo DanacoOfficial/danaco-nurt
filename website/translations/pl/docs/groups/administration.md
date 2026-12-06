@@ -20,7 +20,7 @@ Rejestr systemu Windows nie jest poleceniem tej grupy. Jest dostawcą ścieżek:
 `registry:/HKCU/Software/Example` adresuje klucz, a
 `registry:/HKCU/Software/Example/Mode` wartość, i działają na nich polecenia
 plikowe grupy core (`list`, `find`, `read`, `write`, `remove`, `copy`,
-`move`). Poprzednia wartość jest zachowana w logu operacji, więc zmianę
+`move`). Poprzednia wartość jest zachowana w dzienniku operacji, więc zmianę
 rejestru wykonaną za pomocą `write` można cofnąć.
 
 | Zadanie | Polecenie | Grupa |
@@ -109,7 +109,7 @@ więc `start`, `restart`, `enable` i `disable` są ostatnim etapem, który cokol
 zmienia: `services name: "nginx"
 |> restart` wybiera w kroku odczytu i uruchamia ponownie w kroku zastosowania.
 
-Zmiana stanu usługi jest skutkiem poza systemem plików. Log operacji
+Zmiana stanu usługi jest skutkiem poza systemem plików. Dziennik operacji
 zapisuje stan przed i po; `undo` uruchamia polecenie przeciwne dla `start`,
 `enable` i `disable`, a usługa, której stanu sprzed zmiany nie przywraca żadne
 polecenie, pozostaje nieodwracalna. `restart` nie ma odwrotności. Katalog
@@ -145,13 +145,13 @@ wywołania:
 | `firewall.remove` | `firewall.allow` lub `firewall.deny` każdej usuniętej reguły |
 | `network.route_add` | `network.route_remove` trasy |
 | `network.route_remove` | `network.route_add` każdej usuniętej trasy |
-| `network.dns_set` | `network.dns_set` z poprzednimi serwerami i domenami; zmiana `/etc/resolv.conf` jest przywracana przez kosz |
+| `network.dns_set` | `network.dns_set` z poprzednimi serwerami i domenami; zmiana `/etc/resolv.conf` jest przywracana przez dziennik |
 | `clock.timezone_set` | `clock.timezone_set` z poprzednią strefą |
 | `clock.ntp` | `clock.ntp` z poprzednim stanem |
 | `clock.set` | nieodwracalne |
 
 Zmiana, którą system już zawiera (istniejąca reguła, ta sama strefa), jest
-zgłaszana jako `unchanged`, nie otwiera wpisu kosza i nie uruchamia
+zgłaszana jako `unchanged`, nie otwiera wpisu dziennika i nie uruchamia
 żadnego programu. Podgląd odczytuje system i wylicza skutki, niczego nie
 zmieniając.
 
@@ -257,7 +257,7 @@ services name: "cups" |> disable
 ```
 
 Odczyt wartości rejestru, a następnie jej zmiana; poprzednia wartość
-pozostaje w koszu:
+pozostaje w dzienniku:
 
 ```nurt example
 read "registry:/HKCU/Software/Example/Mode"
@@ -292,13 +292,13 @@ wyprowadza polecenie odwrotne z tych stanów:
 | Polecenie | Cofnięcie |
 |---|---|
 | `accounts.create` | `accounts.remove` z `keep_home: true` |
-| `accounts.remove` | `accounts.create` z zapisanymi wartościami; katalog domowy wraca z koszem |
+| `accounts.remove` | `accounts.create` z zapisanymi wartościami; katalog domowy wraca z dziennikiem |
 | `accounts.modify` | `accounts.modify` z zapisanymi wartościami |
 | `accounts.password` | nieodwracalne |
 | `groups.create`, `groups.remove` | parami; usunięta grupa wraca ze swoimi członkami |
 | `groups.add_member`, `groups.remove_member` | parami |
-| `mount`, `unmount` | parami; `/etc/fstab` jest przywracany przez kosz |
-| `sysctl.set` | `sysctl.set` z poprzednią wartością; plik `persistent` jest przywracany przez kosz |
+| `mount`, `unmount` | parami; `/etc/fstab` jest przywracany przez dziennik |
+| `sysctl.set` | `sysctl.set` z poprzednią wartością; plik `persistent` jest przywracany przez dziennik |
 | `modules.load`, `modules.unload` | parami |
 | `power.restart`, `power.shutdown` | `power.cancel`, gdy zaplanowane; nieodwracalne, gdy natychmiastowe |
 | `power.cancel`, `disks.partition`, `disks.format` | nieodwracalne |

@@ -6,7 +6,7 @@
 // Responsibility:   Effect report `nurt-report/1`.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect report `nurt-report/1`.
@@ -525,10 +525,10 @@ pub enum Notable {
     /// Keys of a project configuration file outside the keys allowed for
     /// projects were ignored.
     ProjectConfigIgnored,
-    /// Retention settings in an untrusted project configuration file were ignored.
-    TrashConfigIgnored,
-    /// The operation is larger than the trash size limit.
-    TrashOversize,
+    /// Journal settings in an untrusted project configuration file were ignored.
+    JournalConfigIgnored,
+    /// The operation is larger than the journal size limit.
+    JournalOversize,
     /// A data source of the operating system was unavailable; results are incomplete.
     SourceUnavailable,
     /// A settings change was broadcast to running programs.
@@ -695,8 +695,8 @@ impl Notable {
         Self::TestsNone,
         Self::TrustConfigIgnored,
         Self::ProjectConfigIgnored,
-        Self::TrashConfigIgnored,
-        Self::TrashOversize,
+        Self::JournalConfigIgnored,
+        Self::JournalOversize,
         Self::SourceUnavailable,
         Self::SettingsBroadcast,
         Self::HooksSkipped,
@@ -802,8 +802,8 @@ impl Notable {
             Self::TestsNone => "tests_none",
             Self::TrustConfigIgnored => "trust_config_ignored",
             Self::ProjectConfigIgnored => "project_config_ignored",
-            Self::TrashConfigIgnored => "trash_config_ignored",
-            Self::TrashOversize => "trash_oversize",
+            Self::JournalConfigIgnored => "journal_config_ignored",
+            Self::JournalOversize => "journal_oversize",
             Self::SourceUnavailable => "source_unavailable",
             Self::SettingsBroadcast => "settings_broadcast",
             Self::HooksSkipped => "hooks_skipped",
@@ -881,7 +881,7 @@ impl Notable {
             | Self::SpoolLimit
             | Self::JobLost
             | Self::TrustConfigIgnored
-            | Self::TrashOversize
+            | Self::JournalOversize
             | Self::SourceUnavailable
             | Self::HistoryRewritten
             | Self::BranchDeletedUnmerged
@@ -920,7 +920,7 @@ impl Notable {
             | Self::ToolMissing
             | Self::TestsNone
             | Self::ProjectConfigIgnored
-            | Self::TrashConfigIgnored
+            | Self::JournalConfigIgnored
             | Self::SettingsBroadcast
             | Self::HooksSkipped
             | Self::DetachedHead
@@ -1033,18 +1033,18 @@ pub enum Irreversible {
     PreviousContentNotKept,
     /// There was no space for a copy of the previous content.
     NoSpaceForCopy,
-    /// The trash is disabled or its space service is not running.
-    TrashInactive,
-    /// The target lies on a network volume without a trash.
+    /// The journal is disabled or its space service is not running.
+    JournalInactive,
+    /// The target lies on a network volume without a journal.
     NetworkVolume,
-    /// The target lies on a removable volume without a trash.
+    /// The target lies on a removable volume without a journal.
     RemovableVolume,
-    /// Trash entries were purged.
+    /// Journal entries were purged.
     Purged,
     /// A special file (device, pipe, socket, pseudo file system) was written.
     SpecialFile,
-    /// The operation is larger than the limit for a single trash entry.
-    TooLargeForTrash,
+    /// The operation is larger than the limit for a single journal entry.
+    TooLargeForJournal,
     /// Preserved content of part of a bulk operation was released to free disk space.
     ReleasedForSpace,
     /// The kept output of a background job was removed together with the job.
@@ -1052,12 +1052,12 @@ pub enum Irreversible {
     /// The state of a running process was changed: it was suspended, resumed,
     /// signalled or given another priority.
     ProcessStateChanged,
-    /// Trash entries of earlier operations expired because of this
-    /// operation, for example when the retention limits were lowered.
-    TrashEntriesExpired,
-    /// The trash failed while recording the operation; the change was made
+    /// Journal entries of earlier operations expired because of this
+    /// operation, for example when the journal limits were lowered.
+    JournalEntriesExpired,
+    /// The journal failed while recording the operation; the change was made
     /// without preserved previous content.
-    TrashError,
+    JournalError,
 }
 
 impl Irreversible {
@@ -1072,17 +1072,17 @@ impl Irreversible {
         Self::PackageChanged,
         Self::PreviousContentNotKept,
         Self::NoSpaceForCopy,
-        Self::TrashInactive,
+        Self::JournalInactive,
         Self::NetworkVolume,
         Self::RemovableVolume,
         Self::Purged,
         Self::SpecialFile,
-        Self::TooLargeForTrash,
+        Self::TooLargeForJournal,
         Self::ReleasedForSpace,
         Self::JobOutputRemoved,
         Self::ProcessStateChanged,
-        Self::TrashEntriesExpired,
-        Self::TrashError,
+        Self::JournalEntriesExpired,
+        Self::JournalError,
     ];
 
     /// Returns the stable code of the reason, as written in JSON.
@@ -1098,17 +1098,17 @@ impl Irreversible {
             Self::PackageChanged => "package_changed",
             Self::PreviousContentNotKept => "previous_content_not_kept",
             Self::NoSpaceForCopy => "no_space_for_copy",
-            Self::TrashInactive => "trash_inactive",
+            Self::JournalInactive => "journal_inactive",
             Self::NetworkVolume => "network_volume",
             Self::RemovableVolume => "removable_volume",
             Self::Purged => "purged",
             Self::SpecialFile => "special_file",
-            Self::TooLargeForTrash => "too_large_for_trash",
+            Self::TooLargeForJournal => "too_large_for_journal",
             Self::ReleasedForSpace => "released_for_space",
             Self::JobOutputRemoved => "job_output_removed",
             Self::ProcessStateChanged => "process_state_changed",
-            Self::TrashEntriesExpired => "trash_entries_expired",
-            Self::TrashError => "trash_error",
+            Self::JournalEntriesExpired => "journal_entries_expired",
+            Self::JournalError => "journal_error",
         }
     }
 }
@@ -1506,7 +1506,7 @@ pub struct Report {
     /// command of a reading program (for example `replace`, `remove`, `run`,
     /// `find`).
     pub kind: String,
-    /// Number of the log entry of the operation, from 1; absent for
+    /// Number of the journal entry of the operation, from 1; absent for
     /// reading programs, previews and changing programs without targets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub op: Option<u64>,
@@ -1662,7 +1662,7 @@ pub struct ReportPart {
     /// Number of iterations of a `loop` part.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub iterations: Option<u64>,
-    /// Number of the log entry of the part, when the part has an entry
+    /// Number of the journal entry of the part, when the part has an entry
     /// of its own (`atomic: false`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub op: Option<u64>,

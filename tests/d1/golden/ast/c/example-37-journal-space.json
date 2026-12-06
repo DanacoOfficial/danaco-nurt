@@ -6,7 +6,7 @@
         "t": "pipeline",
         "head": {
           "t": "stage",
-          "name": "trash.space",
+          "name": "journal.space",
           "args": []
         },
         "stages": []

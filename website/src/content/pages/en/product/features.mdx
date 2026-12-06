@@ -30,7 +30,7 @@ The following sections describe the commands by area of application. Ready-made 
 
 ### Files and directories
 
-`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create` and `attributes` read and change files, directories, links and attributes. Paths can carry the provider prefixes `registry:`, `env:` and `archive:`; the file commands accept `registry:` paths on Windows. Every change is recorded in the trash and can be rolled back; `erase` removes files permanently to free disk space. The root of a file system, the home directory of every account, the system directories and a link to any of them are protected: `remove`, `erase`, `move`, `rename` and `copy` refuse them. Since 0.1.1, `create` also makes named pipes (`type: fifo`) and device nodes (`type: device`, with `privilege: elevated`) on Linux and macOS, and `undo` removes them.
+`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create` and `attributes` read and change files, directories, links and attributes. Paths can carry the provider prefixes `registry:`, `env:` and `archive:`; the file commands accept `registry:` paths on Windows. Every change is recorded in the journal and can be rolled back; `erase` removes files permanently to free disk space. The root of a file system, the home directory of every account, the system directories and a link to any of them are protected: `remove`, `erase`, `move`, `rename` and `copy` refuse them. Since 0.1.1, `create` also makes named pipes (`type: fifo`) and device nodes (`type: device`, with `privilege: elevated`) on Linux and macOS, and `undo` removes them.
 
 ### Text
 
@@ -52,7 +52,7 @@ find "/home/user/app" |> group by: extension |> summarize
 
 ### Structured data
 
-`set`, `query` and `sql` work on documents by key path: JSON, JSONC, YAML, TOML, XML, INI, CSV, TSV, Java properties, environment files and property lists. `set` preserves the formatting of the document, `query` takes a jq filter, and `sql` runs statements on an SQLite file. Since 0.1.1, `sql` accepts statements that change the database without `write: true`, records the database file and its `-wal`, `-shm` and `-trash` files first, and keeps the call read-only with `write: false`. Ten `notebook.*` commands work on the cells of Jupyter notebooks. See the guides on [documents](/docs/guides/documents/) and [notebooks](/docs/guides/notebooks/).
+`set`, `query` and `sql` work on documents by key path: JSON, JSONC, YAML, TOML, XML, INI, CSV, TSV, Java properties, environment files and property lists. `set` preserves the formatting of the document, `query` takes a jq filter, and `sql` runs statements on an SQLite file. Since 0.1.1, `sql` accepts statements that change the database without `write: true`, journals the database file and its `-wal`, `-shm` and `-journal` files first, and keeps the call read-only with `write: false`. Ten `notebook.*` commands work on the cells of Jupyter notebooks. See the guides on [documents](/docs/guides/documents/) and [notebooks](/docs/guides/notebooks/).
 
 ```nurt
 set "/home/user/app/deploy.yaml" key: "#1:spec.replicas" value: 3
@@ -68,7 +68,7 @@ code.symbols "oldName" path: ["/srv/app/src"] kind: function |> code.rename "new
 
 ### Version control
 
-The [git group](/docs/groups/git/) has 23 commands that read and change repositories inside the program: `git.status`, `git.diff`, `git.commit`, `git.rebase`, `git.resolve`, `git.push` and others. The program implements repository access, credentials and SSH itself; repository hooks and filter drivers run under the rules of `run`. A change of the working tree is one log operation. A push or fetch that updates remote references is marked irreversible. Since 0.1.1, OpenPGP signatures of commits and tags are made by GnuPG, and SSH signatures are made in the process.
+The [git group](/docs/groups/git/) has 23 commands that read and change repositories inside the program: `git.status`, `git.diff`, `git.commit`, `git.rebase`, `git.resolve`, `git.push` and others. The program implements repository access, credentials and SSH itself; repository hooks and filter drivers run under the rules of `run`. A change of the working tree is one journal operation. A push or fetch that updates remote references is marked irreversible. Since 0.1.1, OpenPGP signatures of commits and tags are made by GnuPG, and SSH signatures are made in the process.
 
 ### Archives
 
@@ -84,7 +84,7 @@ The [network group](/docs/groups/network/) has `http.request`, `http.download`, 
 
 ### System administration
 
-The [administration group](/docs/groups/administration/) has 34 commands. Services (`services`, `start`, `restart`, `enable`, `disable`) and Windows CIM objects (`windows.cim`, with method calls through `invoke`) are joined, since 0.1.1, by accounts, groups, mounts, kernel parameters and modules, power, disks, the firewall, routes, DNS and the clock. The registry provider and `windows.cim` work on Windows. Each command that changes the system reads the state it changes, reports `unchanged` when nothing is to do, records the state before and after, and accepts `privilege` (`account`, `elevated` or `auto`) with the backends `sudo`, `doas` and `run0`. The [package group](/docs/groups/package/) lists, searches, installs, removes and upgrades packages through `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` or `scoop`. `host`, `disks`, `environment`, `accounts` and `logs` report the state of the computer, and `environment.set` and `environment.unset` change the persistent variables of the account and of the machine. The page [trash and undo](/product/journal-and-undo/) lists the changes that `undo` reverses; the other effects appear under `irreversible` in the [change report](/product/effect-reports/).
+The [administration group](/docs/groups/administration/) has 34 commands. Services (`services`, `start`, `restart`, `enable`, `disable`) and Windows CIM objects (`windows.cim`, with method calls through `invoke`) are joined, since 0.1.1, by accounts, groups, mounts, kernel parameters and modules, power, disks, the firewall, routes, DNS and the clock. The registry provider and `windows.cim` work on Windows. Each command that changes the system reads the state it changes, reports `unchanged` when nothing is to do, records the state before and after, and accepts `privilege` (`account`, `elevated` or `auto`) with the backends `sudo`, `doas` and `run0`. The [package group](/docs/groups/package/) lists, searches, installs, removes and upgrades packages through `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` or `scoop`. `host`, `disks`, `environment`, `accounts` and `logs` report the state of the computer, and `environment.set` and `environment.unset` change the persistent variables of the account and of the machine. The page [journal and undo](/product/journal-and-undo/) lists the changes that `undo` reverses; the other effects appear under `irreversible` in the [change report](/product/effect-reports/).
 
 ### Active Directory and LDAP
 
@@ -96,7 +96,7 @@ The [hyperv group](/docs/commands/vm.list/) has 6 commands for Hyper-V on a Wind
 
 ### IIS administration
 
-The [iis group](/docs/commands/iis.list/) has 6 commands for Internet Information Services: `iis.list`, `iis.site`, `iis.pool`, `iis.binding`, `iis.app` and `iis.state`. They replace the `Get-Website`, `New-Website`, `Remove-Website`, `New-WebAppPool`, `Remove-WebAppPool`, `New-WebBinding`, `Remove-WebBinding`, `New-WebApplication`, `New-WebVirtualDirectory`, `Start-Website`, `Stop-Website`, `Start-WebAppPool`, `Stop-WebAppPool` and `Restart-WebAppPool` cmdlets of PowerShell. The commands edit `applicationHost.config` at the place of the change and keep the rest of the text; the file goes through the trash, so `undo` restores it, and the parameter `config` lets them run on a copy of the configuration on any system. Starting, stopping and recycling run `appcmd.exe`; a recycle is named as irreversible in the preview.
+The [iis group](/docs/commands/iis.list/) has 6 commands for Internet Information Services: `iis.list`, `iis.site`, `iis.pool`, `iis.binding`, `iis.app` and `iis.state`. They replace the `Get-Website`, `New-Website`, `Remove-Website`, `New-WebAppPool`, `Remove-WebAppPool`, `New-WebBinding`, `Remove-WebBinding`, `New-WebApplication`, `New-WebVirtualDirectory`, `Start-Website`, `Stop-Website`, `Start-WebAppPool`, `Stop-WebAppPool` and `Restart-WebAppPool` cmdlets of PowerShell. The commands edit `applicationHost.config` at the place of the change and keep the rest of the text; the file goes through the journal, so `undo` restores it, and the parameter `config` lets them run on a copy of the configuration on any system. Starting, stopping and recycling run `appcmd.exe`; a recycle is named as irreversible in the preview.
 
 ### Microsoft Defender
 
@@ -104,15 +104,15 @@ The [defender group](/docs/commands/defender.status/) manages Microsoft Defender
 
 ### Remote command execution
 
-The [remote group](/docs/commands/remote.run/) has 2 commands: `remote.run` runs a program of the language on another host and returns its records, and `remote.exec` runs a command line of the host. The transport is the `ssh` program of the system, or WinRM over HTTPS with NTLM or Basic authentication; neither needs PowerShell. The remote engine records its own changes, so a call is named as irreversible in the preview, and `dry` makes the remote engine only preview the program.
+The [remote group](/docs/commands/remote.run/) has 2 commands: `remote.run` runs a program of the language on another host and returns its records, and `remote.exec` runs a command line of the host. The transport is the `ssh` program of the system, or WinRM over HTTPS with NTLM or Basic authentication; neither needs PowerShell. The remote engine journals its own changes, so a call is named as irreversible in the preview, and `dry` makes the remote engine only preview the program.
 
 ### Scheduling
 
-The [schedule group](/docs/groups/schedule/) has seven commands. One syntax replaces cron, systemd timers, launchd jobs and the Windows Task Scheduler; the action of a schedule is a program of the language, executed by the background service `nurt-service`. Each run is an ordinary operation with an entry in the trash.
+The [schedule group](/docs/groups/schedule/) has seven commands. One syntax replaces cron, systemd timers, launchd jobs and the Windows Task Scheduler; the action of a schedule is a program of the language, executed by the background service `nurt-service`. Each run is an ordinary operation with an entry in the journal.
 
 ## Scripts of other shells and runtimes
 
-The same executable runs the scripts and programs written for other shells and runtimes. It takes the role of a program by the name under which it starts, by the variable `NURT_PERSONALITY` or by a subcommand of `nurt`. The file changes of `cmd`, `pwsh` and of the npm commands that change a project go to the trash of Nurt, and those of `node` when `NURT_NODE_UNDO=on`.
+The same executable runs the scripts and programs written for other shells and runtimes. It takes the role of a program by the name under which it starts, by the variable `NURT_PERSONALITY` or by a subcommand of `nurt`. The file changes of `cmd`, `pwsh` and of the npm commands that change a project go to the journal of Nurt, and those of `node` when `NURT_NODE_JOURNAL=on`.
 
 | Name | What runs | Documentation |
 |---|---|---|
@@ -127,7 +127,7 @@ pwsh -File script.ps1 -Name x -Count 3
 nurt undo
 ```
 
-The file changes made by the script form one trash entry, and `nurt undo` rolls them back.
+The file changes made by the script form one journal entry, and `nurt undo` rolls them back.
 
 ## Additional features
 
@@ -136,16 +136,16 @@ The file changes made by the script form one trash entry, and `nurt undo` rolls 
 | Checking a program without running it (`nurt check`, `preview: true`) | [The language](/product/language/) |
 | Conditions, loops, functions, `steps` and script parameters (since 0.1.1) | [The language](/product/language/) |
 | A report of the effects of every run | [Change reports](/product/effect-reports/) |
-| Reviewing, undoing and redoing changes, of one operation, a task or a whole session | [Trash and undo](/product/journal-and-undo/) |
+| Reviewing, undoing and redoing changes, of one operation, a task or a whole session | [Journal and undo](/product/journal-and-undo/) |
 | Programs kept under a name (`recipe`) and steps checked as one transaction (`verify`) | [The language](/product/language/) |
-| A session with a base directory, marks, net changes, a summary and the undo of the whole session (since 0.1.5) | [`session`](/docs/commands/session/), [Trash and undo](/product/journal-and-undo/) |
+| A session with a base directory, marks, net changes, a summary and the undo of the whole session (since 0.1.5) | [`session`](/docs/commands/session/), [Journal and undo](/product/journal-and-undo/) |
 | Programs kept under a name and run again (since 0.1.5) | [`recipe`](/docs/commands/recipe/) |
 | Formatting, building, linting and testing a project in one call, and a `verify` over several steps (since 0.1.5) | [`project.check`](/docs/commands/project.check/), [`verify`](/docs/commands/verify/) |
 | Approval of large changes and of changes outside the project (since 0.1.5) | [Nurt for AI agents](/product/ai-agents/) |
 | Use by programs: `nurt serve`, `nurt mcp`, `nurt lsp` and the C interface | [Nurt for AI agents](/product/ai-agents/) |
 | Translating Bash and PowerShell scripts (`nurt migrate`) | [Migration](/product/migration/) |
 
-Release 0.1.7 runs on Linux, Windows and macOS. On macOS the trash is active for the paths of the data volume since 0.1.2, `max_memory` measures the resident memory, and a program whose process group has ended is suspended, resumed and stopped without an error. The [platforms](/product/platforms/) page lists the differences between the systems.
+Release 0.1.7 runs on Linux, Windows and macOS. On macOS the journal is active for the paths of the data volume since 0.1.2, `max_memory` measures the resident memory, and a program whose process group has ended is suspended, resumed and stopped without an error. The [platforms](/product/platforms/) page lists the differences between the systems.
 
 ## See also
 
@@ -156,7 +156,7 @@ Release 0.1.7 runs on Linux, Windows and macOS. On macOS the trash is active for
   <Card title="Cookbook" icon="book-open" href="/docs/cookbook/">
     Programs for common tasks in twelve categories.
   </Card>
-  <Card title="Trash and undo" icon="undo-2" href="/product/journal-and-undo/">
+  <Card title="Journal and undo" icon="undo-2" href="/product/journal-and-undo/">
     How changes are recorded and rolled back, and which operations are irreversible.
   </Card>
 </CardGrid>

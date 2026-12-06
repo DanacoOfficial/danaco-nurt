@@ -6,7 +6,7 @@
 // Responsibility:   Consistency of generated texts, pages and guides with the catalog.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Consistency of generated texts, pages and guides with the catalog.
@@ -24,7 +24,6 @@ use nurt_help::consistency::check_program;
 use nurt_help::describe::{self, Layer, Length, TARGET_LENGTHS};
 use nurt_help::docs::CommandPage;
 use nurt_help::help::{self, HelpFormat, HelpQuery};
-use nurt_help::signature::{MORE_MARK, named_params, priority_params};
 
 /// Every text the crate generates for the catalog, with a label.
 fn generated_texts(catalog: &Catalog) -> Vec<(String, String)> {
@@ -95,7 +94,7 @@ fn core_command_lines_use_only_names_of_the_catalog() {
             .command(name)
             .unwrap_or_else(|| panic!("unknown command {name}"));
         seen += 1;
-        for word in words.filter(|word| *word != MORE_MARK) {
+        for word in words {
             if let Some((param, hint)) = word.split_once(':') {
                 let param = spec
                     .param(param)
@@ -148,7 +147,7 @@ fn group_command_lines_use_only_names_of_the_catalog() {
                 continue;
             };
             listed += 1;
-            for word in words.filter(|word| *word != MORE_MARK) {
+            for word in words {
                 match word.split_once(':') {
                     Some((param, _)) => {
                         assert!(spec.param(param).is_some(), "{}.{param}", spec.name)
@@ -161,127 +160,6 @@ fn group_command_lines_use_only_names_of_the_catalog() {
             }
         }
         assert_eq!(listed, file.commands.len(), "{}", file.group);
-    }
-}
-
-/// Command lines of the core layer and of the group layers, each with the
-/// command the line describes.
-fn command_lines(catalog: &Catalog) -> Vec<(String, String)> {
-    let mut lines = Vec::new();
-    for language in [Language::En, Language::Pl] {
-        let core = describe::layer(catalog, Layer::Core, "", language, Length::Default)
-            .unwrap()
-            .text;
-        let heading = match language {
-            Language::Pl => "POLECENIA RDZENIA",
-            _ => "CORE COMMANDS",
-        };
-        let block: Vec<&str> = block_after(&core, heading)
-            .into_iter()
-            .filter(|line| !line.ends_with(':'))
-            .collect();
-        for line in block {
-            let signature = line.split(" \u{2014} ").next().unwrap();
-            let name = signature.split(' ').next().unwrap();
-            lines.push((name.to_owned(), signature.to_owned()));
-        }
-        for file in catalog.groups().filter(|file| file.group != "core") {
-            let text = describe::layer(
-                catalog,
-                Layer::Group,
-                &file.group,
-                language,
-                Length::Default,
-            )
-            .unwrap()
-            .text;
-            for line in text.lines().take_while(|line| *line != "Examples:") {
-                let signature = line.split(" \u{2014} ").next().unwrap();
-                let name = signature.split(' ').next().unwrap();
-                // A line of the note of the group can be an example call.
-                let words: Vec<&str> = signature.split(' ').collect();
-                let first_named = words.iter().position(|word| word.contains(':'));
-                // A signature has its positional words before its named ones.
-                let example = words.len() == 1
-                    || signature.contains(" |> ")
-                    || words.iter().any(|word| word.starts_with('"'))
-                    || first_named.is_some_and(|at| {
-                        words[at..]
-                            .iter()
-                            .any(|word| !word.contains(':') && *word != MORE_MARK)
-                    });
-                if file.command(name).is_some() && !example {
-                    lines.push((name.to_owned(), signature.to_owned()));
-                }
-            }
-        }
-    }
-    lines
-}
-
-#[test]
-fn short_signatures_agree_with_the_parameters_of_the_catalog() {
-    let catalog = common::catalog();
-    let lines = command_lines(&catalog);
-    assert!(lines.len() > catalog.core_commands().len());
-    for (name, signature) in lines {
-        let spec = catalog.command(&name).unwrap();
-        let words: Vec<&str> = signature.split(' ').skip(1).collect();
-        let truncated = words.last() == Some(&MORE_MARK);
-        let shown: Vec<&str> = words
-            .iter()
-            .filter_map(|word| word.split_once(':').map(|(param, _)| param))
-            .filter(|param| {
-                spec.param(param)
-                    .is_some_and(|known| !known.is_positional())
-            })
-            .collect();
-        let (ordered, _) = priority_params(spec);
-        let names: Vec<&str> = ordered.iter().map(|param| param.name.as_str()).collect();
-        assert_eq!(
-            shown,
-            names[..shown.len()],
-            "{signature}: the named parameters are a prefix of the priority order"
-        );
-        assert_eq!(
-            truncated,
-            shown.len() < named_params(spec).count(),
-            "{signature}: the marker says whether parameters are left out"
-        );
-        if !shown.is_empty()
-            && let (Some(left), Some(right)) = (
-                ordered[shown.len() - 1].exclusive_group.as_ref(),
-                ordered
-                    .get(shown.len())
-                    .and_then(|next| next.exclusive_group.as_ref()),
-            )
-        {
-            assert_ne!(left, right, "{signature}: an exclusive group is cut");
-        }
-    }
-}
-
-#[test]
-fn short_help_shows_the_selection_of_commit_and_the_key_parameters_of_run() {
-    let catalog = common::catalog();
-    let group = describe::layer(&catalog, Layer::Group, "git", Language::En, Length::Default)
-        .unwrap()
-        .text;
-    let commit = group
-        .lines()
-        .find(|line| line.starts_with("git.commit "))
-        .unwrap();
-    for word in ["message:*", "paths:", "all:", "staged:"] {
-        assert!(commit.contains(word), "{word} in {commit}");
-    }
-    for language in [Language::En, Language::Pl] {
-        let core = describe::layer(&catalog, Layer::Core, "", language, Length::Default)
-            .unwrap()
-            .text;
-        let run = core.lines().find(|line| line.starts_with("run ")).unwrap();
-        for word in ["background:", "show:", "tail:", "watch:"] {
-            assert!(run.contains(word), "{word} in {run}");
-        }
     }
 }
 

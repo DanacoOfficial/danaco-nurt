@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents project.check. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # project.check
@@ -46,7 +46,7 @@ directory always gives the same plan.
 
 The steps run in the order `format`, `build`, `lint`, `test`, whatever the
 order of `steps`. `format` rewrites the files that the available formatters
-would change; the previous content is kept in the trash. `changed_only`
+would change; the previous content is kept in the journal. `changed_only`
 narrows `format` and `lint` to the files changed in the repository.
 
 `commands` replaces a step with a command of the call, by step name. A command
@@ -214,7 +214,7 @@ project.check
 Check only the build and the tests, and run the tests even when the build fails.
 
 ```nurt example
-project.check steps: [build, test] stop_on: never
+project.check steps: ["build", "test"] stop_on: never
 ```
 
 Check a directory without a recognised project with the commands of its makefile.

@@ -6,7 +6,7 @@
 // Responsibility:   Generator of the description layers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Generator of the description layers.
@@ -475,31 +475,20 @@ impl<'a> CoreModel<'a> {
     }
 }
 
-/// Note below the commands of a group whose signatures leave parameters out.
-const MORE_NOTE: (&str, &str) = (
-    "… at the end of a signature = more parameters: help \"command\"",
-    "… na końcu sygnatury = więcej parametrów: help \"polecenie\"",
-);
-
-/// Whether a signature ends with the marker of left out parameters.
-fn shows_more_mark(signature: &str) -> bool {
-    signature.ends_with(&format!(" {}", signature::MORE_MARK))
-}
-
 /// Section of the command list: 0 sources, 1 stages, 2 changes.
 fn command_section(command: &StageSpec) -> usize {
     match command.category {
         Category::Source | Category::Help => 0,
         Category::Transform | Category::Check => 1,
         Category::Change | Category::Run | Category::System => 2,
-        Category::Log => usize::from(command.effect != EffectKind::Read) * 2,
+        Category::Journal => usize::from(command.effect != EffectKind::Read) * 2,
     }
 }
 
 /// Line of a command: its signature with `named` named parameters and, when
 /// `with_summary` is set, the one-sentence description `summary`.
 fn command_line(command: &StageSpec, summary: &str, named: usize, with_summary: bool) -> String {
-    let signature = signature::short(command, named);
+    let signature = signature::compact(command, named);
     if with_summary {
         format!("{signature} — {summary}")
     } else {
@@ -641,9 +630,9 @@ const GROUP_NOTES: &[(&str, &str, &str)] = &[
         "Harmonogramy działają tylko wtedy, gdy działa nurt service; w przeciwnym razie wynik zawiera active: false.",
     ),
     (
-        "log",
-        "Only the command log.status shows how many entries the operation log holds, the oldest entry and the scope.",
-        "Tylko polecenie log.status pokazuje, ile wpisów zawiera log operacji, najstarszy wpis i zakres.",
+        "journal",
+        "Only the command journal.status shows the state of the journal: entries, size held, oldest entry and active limits.",
+        "Tylko polecenie journal.status pokazuje stan dziennika: wpisy, zajęte miejsce, najstarszy wpis i aktywne limity.",
     ),
     (
         "verify",
@@ -726,9 +715,7 @@ const GROUP_EXAMPLES: &[(&str, &str)] = &[
         "schedule",
         r#"schedule.create "backup" cron: "0 3 * * *" action: (run ["backup"] cwd: "/srv")"#,
     ),
-    ("log", "log.status"),
-    ("trash", "trash.space"),
-    ("session", "session.changes"),
+    ("journal", "journal.status"),
     ("program", r#"program.find "git""#),
     (
         "verify",
@@ -825,7 +812,6 @@ fn render_group(
             .to_owned(),
         );
     }
-    let first_command = lines.len();
     for (index, command) in commands.iter().enumerate() {
         lines.push(command_line(
             command,
@@ -833,12 +819,6 @@ fn render_group(
             params[index],
             summaries[index],
         ));
-    }
-    if lines[first_command..]
-        .iter()
-        .any(|line| line.split(" — ").next().is_some_and(shows_more_mark))
-    {
-        lines.push(pick(MORE_NOTE, language).to_owned());
     }
     if !shown_examples.is_empty() {
         lines.push(pick(("Examples:", "Przykłady:"), language).to_owned());
@@ -993,7 +973,7 @@ mod tests {
 
     #[test]
     fn group_examples_are_selected_by_group() {
-        assert_eq!(group_examples("log"), ["log.status"]);
+        assert_eq!(group_examples("journal"), ["journal.status"]);
         assert!(group_examples("core").is_empty());
     }
 

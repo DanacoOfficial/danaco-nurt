@@ -6,7 +6,7 @@
 // Responsibility:   `accounts.create`, `accounts.modify`, `accounts.remove` and `accounts.password`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `accounts.create`, `accounts.modify`, `accounts.remove` and
@@ -39,7 +39,7 @@ use super::native::{NativeOp, Secret};
 use super::sys::{Call, Sys, attempt};
 use super::{Plan, StateChange, args};
 
-/// State of an account as recorded in the log.
+/// State of an account as recorded in the journal.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub(crate) struct AccountState {
     /// Numeric identifier; absent on Windows.

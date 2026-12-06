@@ -6,7 +6,7 @@
 # Responsibility:   Script journal_cases.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Journal cases: undo of every row of the coverage table, and the semantics of undo and redo.
@@ -71,7 +71,7 @@ PENDING_ROWS = {
                    "which the suite can neither establish nor restore",
     "stop-service": "stopping a service needs a service manager of the host and administrator rights, and the "
                     "suite cannot establish the state of a service",
-    "trash.limits-user": "the call writes the configuration file of the user outside the directory of the case, "
+    "journal.limits-user": "the call writes the configuration file of the user outside the directory of the case, "
                            "which the suite must not change",
     "code.rename-file-operations": "the files are renamed, created or deleted by the edit of a language server of the "
                                    "host, whose answer the suite cannot state",
@@ -493,7 +493,7 @@ def group_rows(b: Coverage) -> None:
                  tree({"a.log": "line\n"}))
     b.steps("sleep", "A command without an effect creates no journal entry.", tree({}), [
         call("sleep 10ms", report=ok("sleep")),
-        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+        call("undo", report=failed("E_JOURNAL_NOOP"), after=UNCHANGED),
     ])
     unix = ("os:unix",)
     b.steps("suspend", "Suspending a job is reported as irreversible.", tree({}), [
@@ -580,36 +580,36 @@ def schedule_and_tool_rows(b: Coverage) -> None:
         undo(3, empty),
     ])
     text = tree(TEXT)
-    b.steps("trash.pin", "Undo of a pin restores the previous pin state.", text, [
+    b.steps("journal.pin", "Undo of a pin restores the previous pin state.", text, [
         call('write "n.txt" "new\\n" mode: create', report=ok("write")),
-        call(f"trash.pin [{op(1)}]", report=ok("trash.pin")),
+        call(f"journal.pin [{op(1)}]", report=ok("journal.pin")),
         call(f"undo {op(2)}", report=UNDONE),
         call(f"history {op(1)}", report={"status": "ok", "records": operation(pinned={"t": "bool", "v": False})}),
     ])
-    b.steps("trash.pin-release", "Entries that expire after a released pin are reported and cannot be undone.",
+    b.steps("journal.pin-release", "Entries that expire after a released pin are reported and cannot be undone.",
             text, [
                 call('write "n.txt" "new\\n" mode: create', report=ok("write")),
                 call('write "m.txt" "more\\n" mode: create', report=ok("write")),
-                call(f"trash.pin [{op(1)}]", report=ok("trash.pin")),
-                call("trash.limits steps: 1"),
-                call(f"trash.pin [{op(1)}] release: true",
-                     report=irreversible("trash.pin", "trash_entries_expired")),
-                call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
+                call(f"journal.pin [{op(1)}]", report=ok("journal.pin")),
+                call("journal.limits steps: 1"),
+                call(f"journal.pin [{op(1)}] release: true",
+                     report=irreversible("journal.pin", "journal_entries_expired")),
+                call(f"undo {op(1)}", report=failed("E_JOURNAL_EXPIRED"), after=UNCHANGED),
                 call(f"history {op(1)}", report={"status": "ok", "records": operation(state=enum("expired"))}),
             ])
-    b.steps("trash.limits-session",
+    b.steps("journal.limits-session",
             "Lowered limits of the session expire entries; undo of the limits does not restore them.", text, [
         call('write "n.txt" "new\\n" mode: create', report=ok("write")),
         call('write "m.txt" "more\\n" mode: create', report=ok("write")),
-        call("trash.limits steps: 1", report=irreversible("trash.limits", "trash_entries_expired")),
-        call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
+        call("journal.limits steps: 1", report=irreversible("journal.limits", "journal_entries_expired")),
+        call(f"undo {op(1)}", report=failed("E_JOURNAL_EXPIRED"), after=UNCHANGED),
         call(f"undo {op(3)}", report=UNDONE),
-        call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
+        call(f"undo {op(1)}", report=failed("E_JOURNAL_EXPIRED"), after=UNCHANGED),
     ])
-    b.steps("trash.purge-id", "A purged entry is reported as irreversible and cannot be undone.", text, [
+    b.steps("journal.purge-id", "A purged entry is reported as irreversible and cannot be undone.", text, [
         call('write "n.txt" "new\\n" mode: create', report=ok("write")),
-        call(f"trash.purge id: [{op(1)}]", report=irreversible("trash.purge", "purged")),
-        call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
+        call(f"journal.purge id: [{op(1)}]", report=irreversible("journal.purge", "purged")),
+        call(f"undo {op(1)}", report=failed("E_JOURNAL_EXPIRED"), after=UNCHANGED),
         call(f"history {op(1)}", report={"status": "ok", "records": operation(state=enum("expired"))}),
     ])
     tests = ("feature:tests", "os:unix")
@@ -675,11 +675,11 @@ def forms_rows(b: Coverage) -> None:
         call(f"undo {op(1)}", report=UNDONE),
         call('schedule.list |> filter label == "jn"', report={"status": "ok", "records": {"matched": 0}}),
     ])
-    b.steps("trash.purge", "Purged entries up to an operation are reported as irreversible and cannot be undone.",
+    b.steps("journal.purge", "Purged entries up to an operation are reported as irreversible and cannot be undone.",
             text, [
                 call('write "n.txt" "new\\n" mode: create', report=ok("write")),
-                call(f"trash.purge up_to: {op(1)}", report=irreversible("trash.purge", "purged")),
-                call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
+                call(f"journal.purge up_to: {op(1)}", report=irreversible("journal.purge", "purged")),
+                call(f"undo {op(1)}", report=failed("E_JOURNAL_EXPIRED"), after=UNCHANGED),
             ])
     http = ("fixture:http",)
     old = changed(TEXT, d_dot_txt="old\n")
@@ -774,7 +774,7 @@ def no_effect_rows(b: Coverage) -> None:
             kind = case.data.get("class", "")
             if kind.startswith("optional:") and kind != f"optional:{JOURNAL}":
                 requires += (f"feature:{kind.split(':', 1)[1]}",)
-            steps.append(call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED))
+            steps.append(call("undo", report=failed("E_JOURNAL_NOOP"), after=UNCHANGED))
             b.steps(key, f"The command {table_row['command']} only reads and creates no journal entry.",
                     case.data.get("fs_before"), steps, requires=requires)
             break
@@ -793,16 +793,16 @@ def no_effect_own_rows(b: Coverage) -> None:
     b.steps("jobs", "Reading a job creates no journal entry.", tree({}), [
         call('run ["sh", "-c", "echo done"] cwd: "${base}" background: true'),
         call(f'jobs "{job(1)}" wait: 10s', report={"status": "ok"}, absent=no_entry),
-        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+        call("undo", report=failed("E_JOURNAL_NOOP"), after=UNCHANGED),
     ], requires=unix)
     archive = zip_bytes({"a.txt": "alpha\n"})
     b.steps("archive.list", "Listing an archive creates no journal entry.", tree({"in.zip": archive}), [
         call('archive.list "in.zip"', report=ok("archive.list"), absent=no_entry),
-        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+        call("undo", report=failed("E_JOURNAL_NOOP"), after=UNCHANGED),
     ])
     b.steps("http.request", "A request that only reads a resource creates no journal entry.", tree(TEXT), [
         call('http.request "${http_base}/files/a.txt"', report=ok("http.request"), absent=no_entry),
-        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+        call("undo", report=failed("E_JOURNAL_NOOP"), after=UNCHANGED),
     ], requires=("fixture:http",), extra={"http_files": tree({"a.txt": "served\n"})})
     b.steps("schedule.history", "Reading the history of a schedule creates no journal entry.", tree({}), [
         call('schedule.create "jh" every: 1h action: (sleep 1s) enabled: false'),
@@ -811,11 +811,11 @@ def no_effect_own_rows(b: Coverage) -> None:
     ])
     b.steps("test.show", "Showing an unknown test run creates no journal entry.", tree({}), [
         call('test.show "r-absent"', report=failed("E_UNKNOWN_RUN"), absent=no_entry),
-        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+        call("undo", report=failed("E_JOURNAL_NOOP"), after=UNCHANGED),
     ])
     b.steps("analyze.show", "Showing an unknown analysis creates no journal entry.", tree({}), [
         call('analyze.show "a-absent"', report=failed("E_UNKNOWN_ANALYSIS"), absent=no_entry),
-        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+        call("undo", report=failed("E_JOURNAL_NOOP"), after=UNCHANGED),
     ])
 
 
@@ -893,27 +893,27 @@ def undo_semantics(c: Collection) -> None:
               call(replace, report=ok("replace")),
               call("undo", report=UNDONE),
               call('write "a.txt" "x\\n" mode: overwrite', report=ok("write")),
-              call(f"redo {op(2)}", report=failed("E_LOG_CONFLICT"), after=UNCHANGED),
+              call(f"redo {op(2)}", report=failed("E_JOURNAL_CONFLICT"), after=UNCHANGED),
           ])
     c.add("redo-of-change", "Redo of an operation that is not an undo reports nothing to redo.", text,
           feature=JOURNAL, steps=[
               call(replace, report=ok("replace")),
-              call(f"redo {op(1)}", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+              call(f"redo {op(1)}", report=failed("E_JOURNAL_NOOP"), after=UNCHANGED),
           ])
     c.add("undo-nothing", "Undo with an empty journal reports nothing to undo.", text, "undo", feature=JOURNAL,
-          report=failed("E_LOG_NOOP"))
+          report=failed("E_JOURNAL_NOOP"))
     c.add("undo-unknown-operation", "Undo of an unknown operation changes nothing.", text, "undo 999999",
-          feature=JOURNAL, report=failed("E_LOG_NOOP"))
+          feature=JOURNAL, report=failed("E_JOURNAL_NOOP"))
     c.add("undo-twice", "A second undo of the same operation reports nothing to undo.", text, feature=JOURNAL,
           steps=[
               call(replace, report=ok("replace")),
               undo(1, text),
-              call(f"undo {op(1)}", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+              call(f"undo {op(1)}", report=failed("E_JOURNAL_NOOP"), after=UNCHANGED),
           ])
     c.add("undo-after-preview", "A preview creates no operation, so there is nothing to undo.", text,
           feature=JOURNAL, steps=[
               call('remove "b.txt"', options={"preview": True}, report={"status": "planned"}),
-              call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+              call("undo", report=failed("E_JOURNAL_NOOP"), after=UNCHANGED),
           ])
 
 
@@ -927,13 +927,13 @@ def conflict_semantics(c: Collection) -> None:
           feature=JOURNAL, steps=[
               call(replace, report=ok("replace")),
               call(later, report=ok("write"), after=conflicted),
-              call(f"undo {op(1)}", report=failed("E_LOG_CONFLICT"), after=UNCHANGED),
+              call(f"undo {op(1)}", report=failed("E_JOURNAL_CONFLICT"), after=UNCHANGED),
           ])
     c.add("conflict-report-explicit", "The choice report is the default of on_conflict.", text, feature=JOURNAL,
           steps=[
               call(replace, report=ok("replace")),
               call(later, report=ok("write")),
-              call(f"undo {op(1)} on_conflict: report", report=failed("E_LOG_CONFLICT"), after=UNCHANGED),
+              call(f"undo {op(1)} on_conflict: report", report=failed("E_JOURNAL_CONFLICT"), after=UNCHANGED),
           ])
     merged = changed(TEXT, a_dot_txt="alpha\nbeta\nlater\n")
     c.add("conflict-force", "Undo with force undoes the operation and keeps a later change of other lines.", text,
@@ -970,7 +970,7 @@ def conflict_semantics(c: Collection) -> None:
           feature=JOURNAL, steps=[
               call('remove ["a.txt", "b.txt"]', report=ok("remove")),
               call(f'undo {op(1)} paths: ["b.txt"]', report=UNDONE),
-              call(f"undo {op(1)}", report=failed("E_LOG_PARTIAL"), after=UNCHANGED),
+              call(f"undo {op(1)}", report=failed("E_JOURNAL_PARTIAL"), after=UNCHANGED),
               call(f"undo {op(1)} on_conflict: partial", report=UNDONE, after=text),
           ])
 
@@ -1037,73 +1037,73 @@ def expiry_semantics(c: Collection) -> None:
     text = tree(TEXT)
     c.add("expiry-steps", "An entry beyond the step limit expires and cannot be undone.", text, feature=JOURNAL,
           steps=[
-              call("trash.limits steps: 2", report=ok("trash.limits")),
+              call("journal.limits steps: 2", report=ok("journal.limits")),
               call('write "x.txt" "x\\n" mode: create', report=ok("write")),
               call('write "y.txt" "y\\n" mode: create', report=ok("write")),
               call('write "z.txt" "z\\n" mode: create', report=ok("write")),
-              call(f"undo {op(2)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
+              call(f"undo {op(2)}", report=failed("E_JOURNAL_EXPIRED"), after=UNCHANGED),
               call(f"history {op(2)}", report={"status": "ok", "records": operation(state=enum("expired"))}),
           ])
     c.add("expiry-in-selection", "Undo to an operation fails and changes nothing when the selection has an "
           "expired entry.", text, feature=JOURNAL, steps=[
-              call("trash.limits steps: 2", report=ok("trash.limits")),
+              call("journal.limits steps: 2", report=ok("journal.limits")),
               call('write "x.txt" "x\\n" mode: create', report=ok("write")),
               call('write "y.txt" "y\\n" mode: create', report=ok("write")),
               call('write "z.txt" "z\\n" mode: create', report=ok("write")),
-              call(f"undo to: {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
+              call(f"undo to: {op(1)}", report=failed("E_JOURNAL_EXPIRED"), after=UNCHANGED),
           ])
     c.add("expiry-age", "An entry older than the age limit expires on the test clock.", text, feature="testkit",
           requires=("feature:journal",), steps=[
-              call("trash.limits age: 1h", report=ok("trash.limits")),
+              call("journal.limits age: 1h", report=ok("journal.limits")),
               call('write "x.txt" "x\\n" mode: create', report=ok("write")),
               call(method="testkit.clock.advance", params={"by": "2h"}),
-              call(f"undo {op(2)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
+              call(f"undo {op(2)}", report=failed("E_JOURNAL_EXPIRED"), after=UNCHANGED),
               call(f"history {op(2)}", report={"status": "ok", "records": operation(state=enum("expired"))}),
           ])
     c.add("expiry-age-within-limit", "An entry younger than the age limit can still be undone on the test clock.",
           text, feature="testkit", requires=("feature:journal",), steps=[
-              call("trash.limits age: 1h", report=ok("trash.limits")),
+              call("journal.limits age: 1h", report=ok("journal.limits")),
               call('write "x.txt" "x\\n" mode: create', report=ok("write")),
               call(method="testkit.clock.advance", params={"by": "30m"}),
               undo(2, text),
           ])
     c.add("expiry-age-pinned", "A pinned entry survives the age limit and can be undone after the clock advanced.",
           text, feature="testkit", requires=("feature:journal",), steps=[
-              call("trash.limits age: 1h", report=ok("trash.limits")),
+              call("journal.limits age: 1h", report=ok("journal.limits")),
               call('write "x.txt" "x\\n" mode: create', report=ok("write")),
-              call(f"trash.pin [{op(2)}]", report=ok("trash.pin")),
+              call(f"journal.pin [{op(2)}]", report=ok("journal.pin")),
               call(method="testkit.clock.advance", params={"by": "2h"}),
               undo(2, text),
           ])
     halves = {"x.txt": HALF_BUDGET, "y.txt": HALF_BUDGET}
     c.add("expiry-size", "The oldest entry expires when the kept content exceeds the size limit.", tree(halves),
           feature=JOURNAL, steps=[
-              call("trash.limits size: 1kib", report=ok("trash.limits")),
+              call("journal.limits size: 1kib", report=ok("journal.limits")),
               call('write "x.txt" "new\\n" mode: overwrite', report=ok("write")),
               call('write "y.txt" "new\\n" mode: overwrite', report=ok("write")),
-              call(f"undo {op(2)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
+              call(f"undo {op(2)}", report=failed("E_JOURNAL_EXPIRED"), after=UNCHANGED),
               undo(3, tree({"x.txt": "new\n", "y.txt": HALF_BUDGET})),
           ])
     c.add("pin-protects-from-limits", "A pinned entry survives lowered limits and can still be undone.", text,
           feature=JOURNAL, steps=[
               call('write "n.txt" "new\\n" mode: create', report=ok("write")),
-              call(f"trash.pin [{op(1)}]", report=ok("trash.pin")),
+              call(f"journal.pin [{op(1)}]", report=ok("journal.pin")),
               call('write "m.txt" "more\\n" mode: create', report=ok("write")),
-              call("trash.limits steps: 1", report=irreversible("trash.limits", "trash_entries_expired")),
+              call("journal.limits steps: 1", report=irreversible("journal.limits", "journal_entries_expired")),
               undo(1, changed(TEXT, m_dot_txt="more\n")),
           ])
     c.add("pin-release-within-limits", "Releasing a pin within the limits expires nothing; the entry can be undone.",
           text, feature=JOURNAL, steps=[
               call('write "n.txt" "new\\n" mode: create', report=ok("write")),
-              call(f"trash.pin [{op(1)}]", report=ok("trash.pin")),
-              call(f"trash.pin [{op(1)}] release: true", report=ok("trash.pin")),
+              call(f"journal.pin [{op(1)}]", report=ok("journal.pin")),
+              call(f"journal.pin [{op(1)}] release: true", report=ok("journal.pin")),
               undo(1, text),
           ])
     c.add("journal-inactive", "A change with the journal disabled is reported as irreversible and cannot be undone.",
           text, feature=JOURNAL, config=JOURNAL_DISABLED, steps=[
-              call('remove "b.txt"', report=irreversible("remove", "trash_inactive"),
+              call('remove "b.txt"', report=irreversible("remove", "journal_inactive"),
                    after=changed(TEXT, b_dot_txt=REMOVED)),
-              call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+              call("undo", report=failed("E_JOURNAL_NOOP"), after=UNCHANGED),
           ])
     c.add("journal-below-reserve", "A change on a volume below the space reserve is made without a copy and "
           "reported as no_space_for_copy.", text, feature=JOURNAL, config=BELOW_RESERVE, steps=[
@@ -1113,22 +1113,22 @@ def expiry_semantics(c: Collection) -> None:
     big = {"big.txt": BIG}
     c.add("volume-max-size-skip", "An operation larger than the size budget of the volume holding the work "
           "directory is made without a copy.", tree(big), feature=JOURNAL, config=VOLUME_MAX_SIZE, steps=[
-              call('remove "big.txt"', report=irreversible("remove", "too_large_for_trash"), after=tree({})),
+              call('remove "big.txt"', report=irreversible("remove", "too_large_for_journal"), after=tree({})),
           ])
     c.add("volume-max-size-expiry", "The size budget of a volume expires the oldest entry of that volume.",
           tree(halves), feature=JOURNAL, config=VOLUME_MAX_SIZE, steps=[
               call('write "x.txt" "new\\n" mode: overwrite', report=ok("write")),
               call('write "y.txt" "new\\n" mode: overwrite', report=ok("write")),
-              call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
+              call(f"undo {op(1)}", report=failed("E_JOURNAL_EXPIRED"), after=UNCHANGED),
               undo(2, tree({"x.txt": "new\n", "y.txt": HALF_BUDGET})),
           ])
     c.add("journal-op-too-large", "An operation larger than the limit of one entry is made without a copy and "
-          "reported as too_large_for_trash.", tree(big), feature=JOURNAL, config=OP_SIZE_LIMIT, steps=[
-              call('remove "big.txt"', report=irreversible("remove", "too_large_for_trash"), after=tree({})),
+          "reported as too_large_for_journal.", tree(big), feature=JOURNAL, config=OP_SIZE_LIMIT, steps=[
+              call('remove "big.txt"', report=irreversible("remove", "too_large_for_journal"), after=tree({})),
           ])
     c.add("journal-oversize-skip", "An operation larger than the size budget is made without a copy by default.",
           tree(big), feature=JOURNAL, config=SIZE_BUDGET, steps=[
-              call('remove "big.txt"', report=irreversible("remove", "too_large_for_trash"), after=tree({})),
+              call('remove "big.txt"', report=irreversible("remove", "too_large_for_journal"), after=tree({})),
           ])
     c.add("journal-oversize-keep", "With oversize keep, an operation larger than the size budget is kept and can "
           "be undone.", tree(big), feature=JOURNAL, config=SIZE_BUDGET_KEEP, steps=[

@@ -28,7 +28,7 @@ Każdy termin uruchomienia jest ściśle późniejszy niż czas, od którego jes
 
 `timezone` dotyczy pól wyrażenia cron i czasów wyświetlanych przez `schedule.list`. Wartość `local` jest zastępowana nazwą IANA strefy czasowej urządzenia w chwili utworzenia, więc późniejsza zmiana strefy czasowej urządzenia nie przesuwa terminów uruchomienia. Czas zegarowy pominięty przez przejście na czas letni jest uruchamiany w tej samej odległości po zmianie (02:30 staje się 03:30); czas zegarowy powtórzony przez powrót do czasu zimowego jest uruchamiany jednokrotnie, przy pierwszym wystąpieniu.
 
-Akcja jest potokiem języka. Jest wiązana i sprawdzana podczas tworzenia harmonogramu oraz zapisywana wraz ze skrótem integralności. Każde uruchomienie wykonuje potok jako operację sesji `schedule:<id>` z katalogiem bazowym i katalogami projektu wywołania tworzącego, więc każde uruchomienie ma własny wpis w logu operacji. Środowiskiem programów akcji jest środowisko usługi w tle wraz z `run.env_defaults`; zmienne sesji wywołującej są przekazywane jawnie parametrem `env` polecenia `run`. `timeout` ogranicza całe uruchomienie i jest limitem czasu etapów `run` akcji, które nie ustawiają żadnego. Definicja, której akcja nie zgadza się już ze skrótem integralności, nie jest uruchamiana: uruchomienie jest zapisywane z `state: rejected` i `reason: definition_changed`.
+Akcja jest potokiem języka. Jest wiązana i sprawdzana podczas tworzenia harmonogramu oraz zapisywana wraz ze skrótem integralności. Każde uruchomienie wykonuje potok jako operację sesji `schedule:<id>` z katalogiem bazowym i katalogami projektu wywołania tworzącego, więc każde uruchomienie ma własny wpis w dzienniku operacji. Środowiskiem programów akcji jest środowisko usługi w tle wraz z `run.env_defaults`; zmienne sesji wywołującej są przekazywane jawnie parametrem `env` polecenia `run`. `timeout` ogranicza całe uruchomienie i jest limitem czasu etapów `run` akcji, które nie ustawiają żadnego. Definicja, której akcja nie zgadza się już ze skrótem integralności, nie jest uruchamiana: uruchomienie jest zapisywane z `state: rejected` i `reason: definition_changed`.
 
 Harmonogramy działają w usłudze w tle konta. Gdy usługa nie działa, harmonogram jest zapisywany, a rekord zawiera `active: false` i `reason: service_not_running`; usługa stosuje harmonogram po uruchomieniu. Z `run_now: true` i działającą usługą akcja jest dodatkowo uruchamiana jednokrotnie przy tworzeniu, poza terminami uruchomienia i limitem uruchomień; tworzenie nie czeka na to uruchomienie, a jego rekord pojawia się w `schedule.history`.
 
@@ -72,7 +72,7 @@ Rekord zawiera `id`, `label`, `trigger` (`kind`, `expression`, `timezone`), `nex
 | Odwracalność | `reversible` |
 | Implementacja | `builtin` |
 
-Plik definicji jest zapisywany przez log operacji. Stan uruchomień (`<state>/schedules/state.json`: następne terminy uruchomienia, liczniki i historia) jest zapisywany wyłącznie przez usługę w tle i nie jest częścią kosza.
+Plik definicji jest zapisywany przez dziennik operacji. Stan uruchomień (`<state>/schedules/state.json`: następne terminy uruchomienia, liczniki i historia) jest zapisywany wyłącznie przez usługę w tle i nie jest częścią dziennika.
 
 ## Przykłady {#examples}
 

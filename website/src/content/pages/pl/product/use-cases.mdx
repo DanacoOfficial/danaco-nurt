@@ -14,7 +14,7 @@ keywords: [książka kucharska, przewodniki, refaktoryzacja, git, administracja,
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-Każdy z poniższych scenariuszy zawiera program wraz ze wskazaniem strony dokumentacji, z której pochodzi. [Książka kucharska](/pl/docs/cookbook/) przedstawia problem, program, oczekiwany wynik oraz, w uzasadnionych przypadkach, odpowiednik w bash i PowerShell; zagadnienia tematyczne omawiają przewodniki wymienione w [indeksie dokumentacji](/pl/docs/guide/). W każdym przypadku raport opisuje wynik wykonania, a kosz przechowuje poprzednią zawartość zmienionych plików.
+Każdy z poniższych scenariuszy zawiera program wraz ze wskazaniem strony dokumentacji, z której pochodzi. [Książka kucharska](/pl/docs/cookbook/) przedstawia problem, program, oczekiwany wynik oraz, w uzasadnionych przypadkach, odpowiednik w bash i PowerShell; zagadnienia tematyczne omawiają przewodniki wymienione w [indeksie dokumentacji](/pl/docs/guide/). W każdym przypadku raport opisuje wynik wykonania, a dziennik przechowuje poprzednią zawartość zmienionych plików.
 
 ## Edycja wielu plików
 
@@ -26,7 +26,7 @@ search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
 |> verify (run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0)
 ```
 
-Drugi program z książki kucharskiej przerywa wykonanie przed wprowadzeniem jakiejkolwiek zmiany, jeżeli wzorzec występuje w innej liczbie plików niż oczekiwana; służy do tego polecenie `assert paths: 1` umieszczone między `search` a `replace`. Raport wymienia zmienione obiekty oraz zmiany wymagające uwagi, na przykład `nothing_matched` lub `mass_delete`. Operacja obejmująca co najmniej 200 obiektów jest operacją masową: raport przedstawia rozszerzenia oraz pierwsze i ostatnie obiekty, a pozostałe udostępnia za pośrednictwem kursora. Cała zamiana tworzy jeden wpis kosza i może zostać wycofana jednym poleceniem `undo`. Zamiana z wyrażeniem regularnym obejmująca 20 000 dopasowań w wierszu o długości 60 000 bajtów trwa około 0,1 s (wersja 0.1.2). Szczegóły opisuje przewodnik [edycja tekstu](/pl/docs/guides/text-editing/).
+Drugi program z książki kucharskiej przerywa wykonanie przed wprowadzeniem jakiejkolwiek zmiany, jeżeli wzorzec występuje w innej liczbie plików niż oczekiwana; służy do tego polecenie `assert paths: 1` umieszczone między `search` a `replace`. Raport wymienia zmienione obiekty oraz zmiany wymagające uwagi, na przykład `nothing_matched` lub `mass_delete`. Operacja obejmująca co najmniej 200 obiektów jest operacją masową: raport przedstawia rozszerzenia oraz pierwsze i ostatnie obiekty, a pozostałe udostępnia za pośrednictwem kursora. Cała zamiana tworzy jeden wpis dziennika i może zostać wycofana jednym poleceniem `undo`. Zamiana z wyrażeniem regularnym obejmująca 20 000 dopasowań w wierszu o długości 60 000 bajtów trwa około 0,1 s (wersja 0.1.2). Szczegóły opisuje przewodnik [edycja tekstu](/pl/docs/guides/text-editing/).
 
 ## Refaktoryzacja
 
@@ -48,7 +48,7 @@ git.review "/srv/app" scope: staged checks: [conflict_markers, secrets]
 git.commit "/srv/app" message: "fix: parser" paths: ["/srv/app/a.go"]
 ```
 
-Operacje commit, checkout, merge, rebase, reset i stash są rejestrowane w koszu, a polecenie `undo` wycofuje commit lub scalenie przez przywrócenie poprzedniego położenia gałęzi. Operacje `fetch`, `clone`, `pull` i `push` wykraczają poza lokalny system plików i są oznaczane jako nieodwracalne. Dodatkowe programy zawiera [książka kucharska: Git](/pl/docs/cookbook/git/).
+Operacje commit, checkout, merge, rebase, reset i stash są rejestrowane w dzienniku, a polecenie `undo` wycofuje commit lub scalenie przez przywrócenie poprzedniego położenia gałęzi. Operacje `fetch`, `clone`, `pull` i `push` wykraczają poza lokalny system plików i są oznaczane jako nieodwracalne. Dodatkowe programy zawiera [książka kucharska: Git](/pl/docs/cookbook/git/).
 
 ## Administracja
 
@@ -60,7 +60,7 @@ services name: "nginx" |> restart
 logs level: error since: ago(1h) limit: 50
 ```
 
-Uruchomienie i zatrzymanie usługi oraz instalacja pakietu są wycofywane operacją przeciwną. Operacje wymagające uprawnień administratora przyjmują parametr `privilege: elevated`; program korzysta z `sudo`, `doas` lub `run0` i nigdy nie żąda podania hasła. Blok `steps` wykonuje kilka zmian atomowo w ramach jednego wpisu kosza, a nieodwracalne kroki bloku są wymieniane przed rozpoczęciem wykonania:
+Uruchomienie i zatrzymanie usługi oraz instalacja pakietu są wycofywane operacją przeciwną. Operacje wymagające uprawnień administratora przyjmują parametr `privilege: elevated`; program korzysta z `sudo`, `doas` lub `run0` i nigdy nie żąda podania hasła. Blok `steps` wykonuje kilka zmian atomowo w ramach jednego wpisu dziennika, a nieodwracalne kroki bloku są wymieniane przed rozpoczęciem wykonania:
 
 ```nurt
 steps {
@@ -81,7 +81,7 @@ read "/srv/app/values.yaml" key: "image.tag"
 set "/srv/app/package.json" key: "scripts.test" value: "vitest"
 ```
 
-Zapis, który wprowadza błąd składni do pliku w obsługiwanym formacie, jest wycofywany, chyba że parametr `validate` określa inaczej. Próba zmiany pliku zmodyfikowanego po jego odczytaniu kończy się błędem `E_STALE`; raport wskazuje wówczas konflikt, a zmiana wprowadzona przez inny proces nie zostaje nadpisana. Od wersji 0.1.1 polecenie `sql` rejestruje w koszu zmiany pliku SQLite wraz z plikami `-wal`, `-shm` i `-journal`, dzięki czemu `undo` przywraca stan bazy danych.
+Zapis, który wprowadza błąd składni do pliku w obsługiwanym formacie, jest wycofywany, chyba że parametr `validate` określa inaczej. Próba zmiany pliku zmodyfikowanego po jego odczytaniu kończy się błędem `E_STALE`; raport wskazuje wówczas konflikt, a zmiana wprowadzona przez inny proces nie zostaje nadpisana. Od wersji 0.1.1 polecenie `sql` rejestruje w dzienniku zmiany pliku SQLite wraz z plikami `-wal`, `-shm` i `-journal`, dzięki czemu `undo` przywraca stan bazy danych.
 
 ## Zadania cykliczne
 
@@ -91,7 +91,7 @@ Polecenie `schedule.create` przyjmuje etykietę, akcję w postaci potoku oraz ha
 schedule.create "sync" every: 1h action: (run ["sync"] cwd: "/srv") on_missed: run_once overlap: skip
 ```
 
-Harmonogramy są realizowane przez usługę `nurt service`, a polecenie `schedule.list` wyświetla stan każdego harmonogramu. Polecenie `schedule.history` wymienia dotychczasowe wykonania wraz z odpowiadającymi im operacjami w koszu; zmiany wprowadzone w ramach harmonogramu są wycofywane w taki sam sposób jak pozostałe.
+Harmonogramy są realizowane przez usługę `nurt service`, a polecenie `schedule.list` wyświetla stan każdego harmonogramu. Polecenie `schedule.history` wymienia dotychczasowe wykonania wraz z odpowiadającymi im operacjami w dzienniku; zmiany wprowadzone w ramach harmonogramu są wycofywane w taki sam sposób jak pozostałe.
 
 ## Przeszukiwanie dużych katalogów
 
@@ -106,7 +106,7 @@ find "/srv/app" |> sort size order: desc |> first 10
 Powyższe programy wyłącznie odczytują dane. Odczyt kolejnej strony nigdy nie powoduje ponownego wykonania programu modyfikującego. Dodatkowe programy zawiera [książka kucharska: wyszukiwanie i odczyt](/pl/docs/cookbook/search-and-read/).
 
 <CardGrid columns={2}>
-  <Card title="Kosz i wycofywanie zmian" icon="undo-2" href="/pl/product/journal-and-undo/">
+  <Card title="Dziennik i wycofywanie zmian" icon="undo-2" href="/pl/product/journal-and-undo/">
     Rejestrowanie, przeglądanie i wycofywanie operacji.
   </Card>
   <Card title="Migracja z bash i PowerShell" icon="terminal" href="/pl/product/migration/">

@@ -18,18 +18,18 @@ accounts.remove <name> [name: value]...
 
 ## Opis {#description}
 
-`accounts.remove` usuwa konto za pomocą `userdel` w systemie Linux, `sysadminctl` w systemie macOS i `net user` w systemie Windows. Katalog domowy nie jest usuwany przez program systemowy: jeżeli `keep_home` nie ma wartości true, zostaje usunięty za pośrednictwem kosza, więc `undo` przywraca go wraz z zawartością. Konto o identyfikatorze 0 nigdy nie jest usuwane. Raport zapisuje cały stan konta sprzed zmiany.
+`accounts.remove` usuwa konto za pomocą `userdel` w systemie Linux, `sysadminctl` w systemie macOS i `net user` w systemie Windows. Katalog domowy nie jest usuwany przez program systemowy: jeżeli `keep_home` nie ma wartości true, zostaje usunięty za pośrednictwem dziennika, więc `undo` przywraca go wraz z zawartością. Konto o identyfikatorze 0 nigdy nie jest usuwane. Raport zapisuje cały stan konta sprzed zmiany.
 
 Uprawnienia: polecenie przyjmuje parametr `privilege`; należy podać `privilege: elevated`, gdy konto uruchamiające Nurt nie jest administratorem. Program, który kończy się niepowodzeniem z powodu braku uprawnień, kończy polecenie błędem `E_PERMISSION`, a `privilege: auto` powtarza je jednokrotnie z podwyższonymi uprawnieniami. Wpis z podwyższonymi uprawnieniami jest cofany przez ten sam proces z podwyższonymi uprawnieniami.
 
-`undo` wykonuje `accounts.create` z zapisanymi identyfikatorem, powłoką, katalogiem domowym, grupami i komentarzem (`create_home: false`), a następnie `accounts.modify` dla konta zablokowanego; katalog domowy przywraca kosz.
+`undo` wykonuje `accounts.create` z zapisanymi identyfikatorem, powłoką, katalogiem domowym, grupami i komentarzem (`create_home: false`), a następnie `accounts.modify` dla konta zablokowanego; katalog domowy przywraca dziennik.
 
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `name` | `text` | wymagany | Nazwa konta. |
-| `keep_home` | `bool` | `false` | Zachowuje katalog domowy; w przeciwnym razie jest on usuwany za pośrednictwem kosza. |
+| `keep_home` | `bool` | `false` | Zachowuje katalog domowy; w przeciwnym razie jest on usuwany za pośrednictwem dziennika. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -45,7 +45,7 @@ Uprawnienia: polecenie przyjmuje parametr `privilege`; należy podać `privilege
 | Skutek | `external` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `system_program` |
-| Warunki odwracalności | Cofnięcie tworzy konto ponownie z jego identyfikatorem, powłoką, grupami i komentarzem; katalog domowy wraca wraz z koszem. |
+| Warunki odwracalności | Cofnięcie tworzy konto ponownie z jego identyfikatorem, powłoką, grupami i komentarzem; katalog domowy wraca wraz z dziennikiem. |
 | External use | `system_program`: `userdel`, `sysadminctl`, `net`; Konta są usuwane za pomocą userdel w systemie Linux, sysadminctl w systemie macOS i net user w systemie Windows. |
 
 ## Przykłady {#examples}

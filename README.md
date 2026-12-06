@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <picture>
@@ -29,12 +29,12 @@ structured report of its effects.
 
 ## Status
 
-The current version is 0.1.8; the first release was 0.1.0. The language front
-end, the engine, the command catalog, the undo log, the command line
+The current version is 0.1.7; the first release was 0.1.0. The language front
+end, the engine, the command catalog, the undo journal, the command line
 program, the Model Context Protocol server, the language server, the C
 interface and the interpreters that run batch files, PowerShell scripts,
 Node.js programs and npm packages under the names `cmd`, `pwsh`, `node`, `npm`
-and `npx` are implemented and work together. Release 0.1.8 provides archives
+and `npx` are implemented and work together. Release 0.1.7 provides archives
 for Linux (glibc and musl, x86_64 and aarch64) and Windows (MSVC, x86_64 and
 aarch64); macOS is built from source. The
 release is not stable: the language, the syntax tree, the command catalog, the
@@ -63,7 +63,7 @@ changes of each release are listed in the [changelog](CHANGELOG.md).
   correction.
 - Each run returns a report of its effects in text, JSON or Markdown form; the
   report schema is published in the `spec` directory.
-- File changes are recorded in a trash and can be reviewed and undone.
+- File changes are recorded in a journal and can be reviewed and undone.
 - The engine is a Rust library with a C interface (`libnurt`, `nurt.h`), used
   by the command line program and by the Model Context Protocol server.
 
@@ -110,7 +110,7 @@ cargo test --workspace --locked
 | Path | Content |
 |---|---|
 | `crates/` | Rust crates of the engine, the command line program and the libraries |
-| `spec/` | Specification: language, syntax tree, schemas, reports, trash |
+| `spec/` | Specification: language, syntax tree, schemas, reports, journal |
 | `catalog/` | Command catalog (signatures and descriptions of commands) |
 | `docs/` | User and integrator documentation, contribution conventions |
 | `tables/` | Data tables used by the engine and its tests |

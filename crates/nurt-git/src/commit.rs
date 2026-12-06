@@ -6,7 +6,7 @@
 // Responsibility:   `git.commit`: records a commit and reports its branch and files.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `git.commit`: records a commit and reports its branch and files.
@@ -548,11 +548,7 @@ pub fn request_from_args(args: &BoundArgs) -> Result<CommitRequest> {
         author: args::text(args, "author")?,
         allow_empty: args.bool("allow_empty")?.unwrap_or(false),
         hooks: args.bool("hooks")?.unwrap_or(true),
-        sign: match nurt_git_transport::sign::SignMode::of_args(args)? {
-            nurt_git_transport::sign::SignMode::Auto => None,
-            nurt_git_transport::sign::SignMode::True => Some(true),
-            nurt_git_transport::sign::SignMode::False => Some(false),
-        },
+        sign: args.bool("sign")?,
         exclude: args::texts(args, "exclude")?,
         expect_state: args::text(args, "expect_state")?,
     })

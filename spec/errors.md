@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Error codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Error codes
@@ -35,7 +35,7 @@ The error is the member `error` of the effect report. Members other than `code` 
 | `candidates` | list of objects | Ranked ready programs: `rank`, `ref` (identifier for `accept`), `program`, `why`. |
 | `next_steps` | list of text | Further calls that complete the task, for example the parts of a split program. |
 | `effect_applied` | bool | The effect of the program is in the world despite the error, as after a failed assertion in stage `5a` or a merge with conflicts; absent when false. |
-| `details` | object | Data specific to the code, for example `path`, `os_error`, `holders` of a file in use, `partial_read` of a failed stage, `released` items of a partial trash entry. An error about the form of the call of a command (`E_UNKNOWN_PARAM`, `E_UNKNOWN_VALUE`, `E_MISSING_PARAM`, `E_PARAM_CONFLICT`, `E_TYPE`, `E_ARITY`, `E_INVALID_VALUE`) whose `help` names the command carries `usage`: the signature of the command on one line, with the positional parameters and every named parameter. The named parameters have their defaults or values (`order:asc|desc`) when the line has at most 300 characters, else their names alone (`glob: mode:`). |
+| `details` | object | Data specific to the code, for example `path`, `os_error`, `holders` of a file in use, `partial_read` of a failed stage, `released` items of a partial journal entry. An error about the form of the call of a command (`E_UNKNOWN_PARAM`, `E_UNKNOWN_VALUE`, `E_MISSING_PARAM`, `E_PARAM_CONFLICT`, `E_TYPE`, `E_ARITY`, `E_INVALID_VALUE`) whose `help` names the command carries `usage`: the signature of the command on one line, with the positional parameters and every named parameter. The named parameters have their defaults or values (`order:asc|desc`) when the line has at most 300 characters, else their names alone (`glob: mode:`). |
 | `cause` | object | Error that caused this one, in the same form. The `cause` of `E_ROLLED_BACK` is the whole error of the check, not shortened: for a check that ran a program and asserted its exit code it is the `E_ASSERT` with `details.exec`. |
 
 `details.exec` of `E_ASSERT` with the condition `exit_code`, when the failing record is the result of a run (`exec`): the evidence of the failure, so that no second call is needed.
@@ -59,7 +59,7 @@ The text of the report writes it as the lines `exec <tool>: N errors, M warnings
 | `2` | `read` | reads only |
 | `3` | `check` | none; a failed assertion changes nothing |
 | `4` | `plan` | none; a preview ends here |
-| `5` | `apply` | the change, recorded in the trash |
+| `5` | `apply` | the change, recorded in the journal |
 | `5a` | `after` | none; stages on the records of the effect, the effect stays |
 | `6` | `verify` | a failed verification rolls the effect back |
 | `7` | `report` | none |
@@ -140,11 +140,11 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | A stage failed; `partial_read` in `details` may carry what was read. |
 | `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | The verification failed and the effect was rolled back. |
 | `E_ROLLBACK_FAILED` | 2, 5, 6 | `NURT_OK` | A rollback could not restore everything; the files are listed with instructions. |
-| `E_LOG_NOOP` | 4 | `NURT_OK` | No such operation in the log, or nothing to undo or redo. |
-| `E_TRASH_EXPIRED` | 4 | `NURT_OK` | An entry of the trash has expired; nothing changed. |
-| `E_LOG_CONFLICT` | 4 | `NURT_OK` | The current state differs from the state after the operation; the differences and the choices are listed; nothing changed. |
-| `E_LOG_PARTIAL` | 4 | `NURT_OK` | The entry is partial: some items were released; the call asked for the whole entry; nothing changed. |
-| `E_TRASH_CORRUPT` | 4, 5 | `NURT_E_IO` | An entry of the trash failed its integrity check; its data is kept for repair. |
+| `E_JOURNAL_NOOP` | 4 | `NURT_OK` | No such operation in the journal, or nothing to undo or redo. |
+| `E_JOURNAL_EXPIRED` | 4 | `NURT_OK` | An entry of the journal has expired; nothing changed. |
+| `E_JOURNAL_CONFLICT` | 4 | `NURT_OK` | The current state differs from the state after the operation; the differences and the choices are listed; nothing changed. |
+| `E_JOURNAL_PARTIAL` | 4 | `NURT_OK` | The entry is partial: some items were released; the call asked for the whole entry; nothing changed. |
+| `E_JOURNAL_CORRUPT` | 4, 5 | `NURT_E_IO` | An entry of the journal failed its integrity check; its data is kept for repair. |
 | `E_UNKNOWN_JOB` | 2 | `NURT_OK` | An unknown background job. |
 | `E_JOB_STATE` | 5 | `NURT_OK` | The action is not allowed in the current state of the job, for example resuming a job that is not suspended. |
 | `E_INTERACTIVE` | 4, 5 | `NURT_OK` | A program needs a terminal or an answer that the call did not give: a known interactive program run without a terminal, or the question of a program on a captured terminal that no `answers` entry matches. `fix` holds the non-interactive form of the command or the call with the answer. |
@@ -197,11 +197,11 @@ A program that changes something and does not give a parameter whose default dec
 
 ## Errors before the first change: space
 
-Before the transaction of an effect opens, the executor adds up per volume the bytes that the planned changes add (`size_after` minus `size_before` of a change that creates, modifies or extends a file; a change without `size_after` adds nothing) and compares the sum with the space the volume offers to the account (`available`, limited by the remaining quota when `space.quota_aware` is `true`). When the sum is larger the answer is `E_NO_SPACE` in stage 5 and nothing is changed. `details` holds `volume` (mount point), `path` (the first target on the volume), `needed`, `available` and `missing` (`needed` − `available`), all sizes in bytes. A rename of a file to another volume (`move` between volumes) adds its `size_after` to the destination volume. A volume that cannot be identified or measured does not stop the effect. The check refuses only a write that does not fit; the space that the trash needs to keep the previous content is never a reason to refuse or to stop an operation (an operation whose previous content cannot be kept runs and is marked irreversible). A write that fits but leaves less free space than `space.warn_below` is applied, and the report carries the note `low_space`.
+Before the transaction of an effect opens, the executor adds up per volume the bytes that the planned changes add (`size_after` minus `size_before` of a change that creates, modifies or extends a file; a change without `size_after` adds nothing) and compares the sum with the space the volume offers to the account (`available`, limited by the remaining quota when `space.quota_aware` is `true`). When the sum is larger the answer is `E_NO_SPACE` in stage 5 and nothing is changed. `details` holds `volume` (mount point), `path` (the first target on the volume), `needed`, `available` and `missing` (`needed` − `available`), all sizes in bytes. A rename of a file to another volume (`move` between volumes) adds its `size_after` to the destination volume. A volume that cannot be identified or measured does not stop the effect. The check refuses only a write that does not fit; the space that the journal needs to keep the previous content is never a reason to refuse or to stop an operation (an operation whose previous content cannot be kept runs and is marked irreversible). A write that fits but leaves less free space than `space.warn_below` is applied, and the report carries the note `low_space`.
 
 The commands that declare `size_after` in their plan are covered: `write`, `edit`, `patch`, `convert`, `copy` (a copy that writes the content; a block clone declares none), `move` between volumes, `archive.extract` and the notebook commands. A command whose output size cannot be told before the write declares none and is not checked: `compress`, `decompress`, `archive.create` (the size depends on the compression), `download` (the size is known after the fetch) and `git.clone`.
 
-Free space needed by the trash to keep previous content is not a reason to refuse: the operation runs and the report carries the alert of the trash.
+Free space needed by the journal to keep previous content is not a reason to refuse: the operation runs and the report carries the alert of the journal.
 
 ## Errors of the correction
 

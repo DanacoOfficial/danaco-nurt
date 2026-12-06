@@ -34,10 +34,10 @@ A conversion based on an assumption that concerns the object of a change require
 
 - **Absolute paths.** Paths are absolute and quoted, with `/` as the separator on every system, and relative paths are resolved against the call parameter `base`. The notation `cd D && CMD` with an absolute path on the same line is converted into the `cwd` parameter of the `run` command; the working directory of a program is specified with the `cwd` parameter.
 - **Records instead of text.** Commands return records with named fields; therefore, `ps aux` corresponds to the `processes` command, and subsequent commands filter the results by field.
-- **One modifying command per pipeline.** A pipeline containing two modifying commands joined by `&&` or `;` ends with the error `E_ONE_EFFECT`, and the first proposal places these changes in a `steps { … }` block. A `steps` block forms one trash entry and is executed atomically.
+- **One modifying command per pipeline.** A pipeline containing two modifying commands joined by `&&` or `;` ends with the error `E_ONE_EFFECT`, and the first proposal places these changes in a `steps { … }` block. A `steps` block forms one journal entry and is executed atomically.
 - **Privilege elevation as a parameter.** Privilege elevation is specified with the parameter `privilege: elevated` on the command that requires it; `sudo -i` and `su` end with the error `E_AMBIGUOUS`, because a session with elevated privileges is not a command. The program never requests a password.
 - **Recursion by default.** The equivalents of `rm -rf` and `cp -r` require no `-r` parameter, and a non-existent path is skipped.
-- **Rollback of changes.** File changes are recorded in the trash and can be reviewed and rolled back with the `history` and `undo` commands; effects outside the file system are marked as irreversible unless the command has an inverse operation.
+- **Rollback of changes.** File changes are recorded in the journal and can be reviewed and rolled back with the `history` and `undo` commands; effects outside the file system are marked as irreversible unless the command has an inverse operation.
 
 ## Equivalent commands
 
@@ -64,9 +64,9 @@ A construct that has a safe equivalent can be written directly in Nurt form:
 find "/srv/app" glob: "**/*.tmp" |> remove
 ```
 
-The program lists the determined objects before removing them, and the trash retains the removed files, which the `undo` command can restore.
+The program lists the determined objects before removing them, and the journal retains the removed files, which the `undo` command can restore.
 
-A sequence of modifying commands is converted into a single block that forms one trash entry (bash migration guide):
+A sequence of modifying commands is converted into a single block that forms one journal entry (bash migration guide):
 
 ```text
 mkdir -p /srv/out && cp -a /srv/in/data.csv /srv/out/

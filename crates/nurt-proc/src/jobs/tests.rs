@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the job table, the run cycle, the supervisor and the job commands, with test doubles of process control, output capture and change detection.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the job table, the run cycle, the supervisor and the job
@@ -1081,7 +1081,7 @@ mod jobs_states {
         let applied = tx
             .observe_external(&[nurt_contracts::journal::ExternalChange {
                 path: nurt_contracts::fs::AbsPath::new(dir.path().join("result.txt")).unwrap(),
-                kind: nurt_contracts::journal::ExternalChangeKind::Modified,
+                kind: nurt_contracts::journal::ExternalChangeKind::Created,
                 declared: None,
             }])
             .unwrap();
@@ -1089,7 +1089,7 @@ mod jobs_states {
         assert_eq!(applied[0].after.size, Some(4));
         let handle = tx.commit().unwrap();
         assert_eq!(handle.op, None);
-        assert_eq!(handle.irreversible[0].reason, Irreversible::TrashInactive);
+        assert_eq!(handle.irreversible[0].reason, Irreversible::JournalInactive);
     }
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   Process trees of Unix systems: a new session and process group per run.
 // Dependencies:     libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process trees of Unix systems: a new session and process group per run.
@@ -67,11 +67,6 @@ const ADDRESS_SPACE_FACTOR: u64 = 4;
 
 /// Bytes in one kibibyte.
 const KIBIBYTE: u64 = 1024;
-/// Time between two looks at a main process that has exited but that `waitid`
-/// does not report yet: the kernel event of macOS arrives a moment before the
-/// process can be waited for.
-#[cfg(target_os = "macos")]
-const EXIT_REPORT_POLL: Duration = Duration::from_millis(1);
 
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 type Resource = libc::__rlimit_resource_t;
@@ -710,10 +705,6 @@ impl Tree {
     }
 
     /// Blocks until the main process ends, without collecting it.
-    ///
-    /// `waitid` with `WEXITED` and `WNOWAIT` blocks until the process ends and
-    /// leaves it waitable for `finish`; on Linux it reports nothing else.
-    #[cfg(not(target_os = "macos"))]
     pub(crate) fn wait_exit(&self) -> Result<()> {
         loop {
             let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
@@ -729,60 +720,6 @@ impl Tree {
             };
             if status == 0 {
                 return Ok(());
-            }
-            let error = io::Error::last_os_error();
-            if error.kind() != io::ErrorKind::Interrupted {
-                return Err(io_error("wait for the program", &error));
-            }
-        }
-    }
-
-    /// Blocks until the main process ends, without collecting it.
-    ///
-    /// `waitid` of macOS cannot be the wait: it returns a report of a stop or a
-    /// continue although only `WEXITED` is requested, the program then passed
-    /// for ended while it was stopped, so its terminal was closed and the
-    /// hangup ended it, and with `WNOWAIT` the report stays until the process
-    /// changes again. The wait is a `kqueue` event for the exit of the process
-    /// instead, which the kernel raises for nothing else. `waitid` only
-    /// confirms the end afterwards.
-    #[cfg(target_os = "macos")]
-    pub(crate) fn wait_exit(&self) -> Result<()> {
-        super::kqueue::wait_for_exit(self.pid)
-            .map_err(|error| io_error("wait for the program", &error))?;
-        self.confirm_exit()
-    }
-
-    /// Returns when `waitid` reports the main process as ended, without
-    /// collecting it. The kernel event of the exit can come before the process
-    /// is a zombie that `waitid` reports, and a stale report of a stop can come
-    /// instead, so the look is repeated for the moment that gap lasts.
-    #[cfg(target_os = "macos")]
-    fn confirm_exit(&self) -> Result<()> {
-        loop {
-            let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
-            // SAFETY: `info` is a valid, writable `siginfo_t`; `WNOHANG`
-            // returns at once and `WNOWAIT` leaves the process waitable for
-            // `finish`.
-            let status = unsafe {
-                libc::waitid(
-                    libc::P_PID,
-                    self.pid.cast_unsigned(),
-                    info.as_mut_ptr(),
-                    libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
-                )
-            };
-            if status == 0 {
-                // SAFETY: `waitid` succeeded; the structure was zeroed first,
-                // so it reads as no change when nothing was reported.
-                let info = unsafe { info.assume_init() };
-                let ended = info.si_pid == self.pid
-                    && !matches!(info.si_code, libc::CLD_STOPPED | libc::CLD_CONTINUED);
-                if ended {
-                    return Ok(());
-                }
-                std::thread::sleep(EXIT_REPORT_POLL);
-                continue;
             }
             let error = io::Error::last_os_error();
             if error.kind() != io::ErrorKind::Interrupted {

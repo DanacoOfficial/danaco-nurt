@@ -17,12 +17,12 @@
   ],
   "irreversible": [
     {
-      "reason": "trash_entries_expired",
+      "reason": "journal_entries_expired",
       "count": 3,
       "detail": "journal.max_ops lowered from 30 to 5"
     },
     {
-      "reason": "trash_error",
+      "reason": "journal_error",
       "path": "/srv/app/.nurt.toml",
       "detail": "the journal directory is read-only"
     }

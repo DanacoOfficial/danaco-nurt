@@ -85,7 +85,7 @@ firewall.allow 443 direction: outbound backend: nftables table: "nurt" privilege
 |---|---|---|
 | `E_INVALID_VALUE` | `port`, `source` lub `zone` jest nieprawidłowe. | Zapisz port od 1 do 65535, adres w postaci CIDR albo zwykłą nazwę. |
 | `E_UNSUPPORTED` | Zaplecze nie potrafi wyrazić pola, na przykład `zone` w ufw albo `direction: outbound` w firewalld. | Pomiń pole albo wybierz inne `backend`. |
-| `E_PRIVILEGE` | Program systemowy odmówił zmiany z powodu braku uprawnień. | Powtórz wywołanie z `privilege: elevated`. Wywołanie z `preview: true`, które nie może odczytać reguł, nadal zwraca plan, ze stanem przed oznaczonym jako `unverified`. |
+| `E_PRIVILEGE` | Program systemowy odmówił zmiany z powodu braku uprawnień. | Powtórz wywołanie z `privilege: elevated`. |
 | `E_EXTERNAL_MISSING` | Nie znaleziono programu systemowego, który to potrafi. | Zainstaluj program albo wskaż `backend`. |
 
 ## Powiązane {#related}

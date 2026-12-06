@@ -1,8 +1,8 @@
 {
   "nurt": "1.2",
   "bound": "1.2",
-  "catalog_rev": "sha256:8696b4b053a48e4c8a3e1d5f6fc6e0d3a0aad1ac1cab288035f24b695423d54c",
-  "corr_rev": "sha256:fae0a081fc60f9aa0bce5719637ae25d2e2e12042b15359dce7083c3878b5316",
+  "catalog_rev": "sha256:994bc4cbfafd249c8000af1305fad0e64debe76e9621ef9ffd656fe4321e44a9",
+  "corr_rev": "sha256:38f02e7e7c9247b7bb3d66d3cdbb52d76831526d4d89e3a4d34eb35ccb203c16",
   "program": {
     "statements": [
       {
@@ -131,7 +131,7 @@
               "name": "on_missing",
               "value": {
                 "t": "enum",
-                "v": "error"
+                "v": "skip"
               },
               "default": true
             },

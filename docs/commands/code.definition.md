@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.definition. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.definition
@@ -29,10 +29,7 @@ Finds the definition of the identifier at `line` and `column` of `path`, or
 of the definition named by `symbol` in `path`. A `symbol` may be qualified by
 its container (`Circle.area`); a name with several definitions in the file
 fails with `E_SYMBOL_AMBIGUOUS` and lists the candidates. Without `column`
-the first identifier of the line is used. A `column` is from 1 to one past
-the last character of the line (the place of a cursor after the line); a
-column outside that range fails with `E_INVALID_VALUE` that names the width of
-the line.
+the first identifier of the line is used.
 
 The language server of the file answers first. Under `source: auto` a
 missing, failing or slow server, or an empty answer, gives way to syntax
@@ -99,7 +96,7 @@ code.definition "/srv/app/src/index.ts" line: 40 column: 15
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_MISSING_PARAM` | Neither `line` nor `symbol` was given. | Give `line` or `symbol`. |
-| `E_INVALID_VALUE` | The file has fewer lines than `line`, `column` is outside the line, or `source` or `root` is not valid. | Check the position and the parameters. |
+| `E_INVALID_VALUE` | The file has fewer lines than `line`, or `source` or `root` is not valid. | Check the position and the parameters. |
 | `E_SYMBOL_NOT_FOUND` | `symbol` has no definition in the file. | Check the name with `code.symbols`, or give `line` and `column`. |
 | `E_SYMBOL_AMBIGUOUS` | `symbol` has several definitions in the file; the samples list them. | Qualify the name as `Container.name`, or give `line` and `column`. |
 | `E_UNSUPPORTED_LANGUAGE` | Syntax analysis is needed and no grammar is available for the file. | Give `language`. |

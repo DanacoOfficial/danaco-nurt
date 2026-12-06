@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the detached supervisor that the `nurt` executable starts for the runs that outlive their wait.
 // Dependencies:     tempfile
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the detached supervisor that the `nurt` executable starts for the
@@ -26,16 +26,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-/// Path of the binary under test. A nextest archive runs outside the build
-/// directory, so the path nextest sets at run time takes precedence over the
-/// compile-time path, which exists only in the build directory.
-fn bin() -> &'static str {
-    static PATH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    PATH.get_or_init(|| {
-        std::env::var("NEXTEST_BIN_EXE_nurt")
-            .unwrap_or_else(|_| env!("CARGO_BIN_EXE_nurt").to_owned())
-    })
-}
+const BIN: &str = env!("CARGO_BIN_EXE_nurt");
 
 /// Time a test waits for a job to end.
 const PATIENCE: Duration = Duration::from_secs(60);
@@ -59,7 +50,7 @@ impl Account {
     /// One call of the executable, which returns when the process and every
     /// holder of its output pipes have ended.
     fn call(&self, program: &str) -> Output {
-        let mut command = Command::new(bin());
+        let mut command = Command::new(BIN);
         command
             .arg(program)
             .env_clear()

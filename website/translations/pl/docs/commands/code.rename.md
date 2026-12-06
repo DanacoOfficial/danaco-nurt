@@ -88,7 +88,7 @@ z podsumowaniem planu: `plan` (identyfikator), `from`, `to`, `source`, `server`,
 `confidence` (`semantic` dla edycji serwera, `identifier` dla analizy
 składniowej), `root`, `files`, `total`, `alarms` i `leftovers`.
 
-Wykonanie zapisuje każdy plik w jednej operacji kosza, razem z tworzeniem,
+Wykonanie zapisuje każdy plik w jednej operacji dziennika, razem z tworzeniem,
 zmianą nazwy i usuwaniem plików żądanymi przez serwer. Plik zmieniony po
 odczytaniu kończy się błędem `E_STALE` przed zapisaniem czegokolwiek, a plik,
 którego plan nie odczytał, nigdy nie jest zmieniany bez tego sprawdzenia.

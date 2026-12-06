@@ -6,7 +6,7 @@
 // Responsibility:   Tests of output capture with spool files in temporary directories.
 // Dependencies:     nurt_contracts, tempfile
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of output capture with spool files in temporary directories.
@@ -126,19 +126,7 @@ pub(super) struct Bench {
 }
 
 impl Bench {
-    /// A bench whose keys `output.head` and `output.tail` are 20 and 40, the
-    /// finite limits of lines that a caller can choose; the default of the
-    /// keys is no limit (see [`Bench::unlimited`]).
     pub(super) fn new() -> Self {
-        let mut config = Config::default();
-        config.output.head = 20;
-        config.output.tail = 40;
-        Self::with_config(config)
-    }
-
-    /// A bench with the default configuration: no limit of lines, so that the
-    /// budget of the response is the only limit of the text.
-    pub(super) fn unlimited() -> Self {
         Self::with_config(Config::default())
     }
 

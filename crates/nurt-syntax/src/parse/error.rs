@@ -6,7 +6,7 @@
 // Responsibility:   Grammar errors of the parsers with positions and ready corrections.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Grammar errors of the parsers with positions and ready corrections.
@@ -611,23 +611,6 @@ pub(crate) fn trailing_comma_in_call(p: &Parser<'_>, comma: &Token) -> SyntaxErr
         "a call has no trailing comma; remove the `,`".to_owned(),
     )
     .with_fix(edit(p.text(), &comma.range, ""))
-}
-
-/// Error for a positional argument after a named one in a call; `range`
-/// covers the argument.
-pub(crate) fn positional_after_named(
-    p: &Parser<'_>,
-    span: Span,
-    range: &Range<usize>,
-) -> SyntaxError {
-    at_node(
-        p,
-        span,
-        range,
-        "positional_after_named",
-        "a positional argument cannot follow a named argument; write the named arguments last"
-            .to_owned(),
-    )
 }
 
 /// Error for a missing `,` between the items of a list or a map.

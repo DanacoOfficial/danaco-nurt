@@ -6,7 +6,7 @@
 // Responsibility:   Polish texts of the messages, notes and irreversible effects of a report.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Polish texts of the messages, notes and irreversible effects of a report.
@@ -138,14 +138,14 @@ pub fn error_text(code: ErrorCode) -> Option<&'static str> {
             "wycofanie nie przywróciło wszystkiego; pliki są wymienione wraz z instrukcją"
         }
         ErrorCode::JournalNoop => {
-            "w logu nie ma takiej operacji albo nie ma czego cofnąć lub ponowić"
+            "w dzienniku nie ma takiej operacji albo nie ma czego cofnąć lub ponowić"
         }
-        ErrorCode::JournalExpired => "wpis kosza wygasł; nic się nie zmieniło",
+        ErrorCode::JournalExpired => "wpis dziennika wygasł; nic się nie zmieniło",
         ErrorCode::JournalConflict => {
             "bieżący stan różni się od stanu po operacji; nic się nie zmieniło"
         }
         ErrorCode::JournalPartial => "wpis jest częściowy: część pozycji została zwolniona",
-        ErrorCode::JournalCorrupt => "wpis kosza nie przeszedł kontroli integralności",
+        ErrorCode::JournalCorrupt => "wpis dziennika nie przeszedł kontroli integralności",
         ErrorCode::UnknownJob => "zadanie w tle jest nieznane",
         ErrorCode::JobState => "czynność nie jest dozwolona w bieżącym stanie zadania",
         ErrorCode::Interactive => {
@@ -299,10 +299,10 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
         Notable::ProjectConfigIgnored => {
             "pominięto klucze pliku konfiguracji projektu spoza kluczy dozwolonych dla projektów"
         }
-        Notable::TrashConfigIgnored => {
-            "pominięto ustawienia kosza w pliku konfiguracji niezaufanego projektu"
+        Notable::JournalConfigIgnored => {
+            "pominięto ustawienia dziennika w pliku konfiguracji niezaufanego projektu"
         }
-        Notable::TrashOversize => "operacja jest większa niż limit rozmiaru kosza",
+        Notable::JournalOversize => "operacja jest większa niż limit rozmiaru dziennika",
         Notable::SourceUnavailable => {
             "źródło danych systemu operacyjnego było niedostępne; wyniki są niepełne"
         }
@@ -406,15 +406,17 @@ pub fn irreversible_text(reason: Irreversible) -> Option<&'static str> {
             "program zmienił plik, którego poprzednia zawartość nie została zachowana"
         }
         Irreversible::NoSpaceForCopy => "zabrakło miejsca na kopię poprzedniej zawartości",
-        Irreversible::TrashInactive => "kosz jest wyłączony albo jego usługa miejsca nie działa",
-        Irreversible::NetworkVolume => "cel leży na woluminie sieciowym bez kosza",
-        Irreversible::RemovableVolume => "cel leży na woluminie wymiennym bez kosza",
-        Irreversible::Purged => "wpisy kosza zostały wyczyszczone",
+        Irreversible::JournalInactive => {
+            "dziennik jest wyłączony albo jego usługa miejsca nie działa"
+        }
+        Irreversible::NetworkVolume => "cel leży na woluminie sieciowym bez dziennika",
+        Irreversible::RemovableVolume => "cel leży na woluminie wymiennym bez dziennika",
+        Irreversible::Purged => "wpisy dziennika zostały wyczyszczone",
         Irreversible::SpecialFile => {
             "zapisano plik specjalny (urządzenie, potok, gniazdo, pseudo system plików)"
         }
-        Irreversible::TooLargeForTrash => {
-            "operacja jest większa niż limit pojedynczego wpisu kosza"
+        Irreversible::TooLargeForJournal => {
+            "operacja jest większa niż limit pojedynczego wpisu dziennika"
         }
         Irreversible::ReleasedForSpace => {
             "zachowaną zawartość części operacji zbiorczej zwolniono, by odzyskać miejsce na dysku"
@@ -425,11 +427,11 @@ pub fn irreversible_text(reason: Irreversible) -> Option<&'static str> {
         Irreversible::ProcessStateChanged => {
             "zmieniono stan działającego procesu: wstrzymano, wznowiono, wysłano sygnał lub zmieniono priorytet"
         }
-        Irreversible::TrashEntriesExpired => {
-            "wpisy kosza wcześniejszych operacji wygasły z powodu tej operacji"
+        Irreversible::JournalEntriesExpired => {
+            "wpisy dziennika wcześniejszych operacji wygasły z powodu tej operacji"
         }
-        Irreversible::TrashError => {
-            "kosz zawiódł podczas zapisu operacji; zmianę wykonano bez zachowania poprzedniej zawartości"
+        Irreversible::JournalError => {
+            "dziennik zawiódł podczas zapisu operacji; zmianę wykonano bez zachowania poprzedniej zawartości"
         }
         _ => return None,
     })

@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/iis.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -62,7 +62,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect"]
 summary = "Create or remove an IIS site in applicationHost.config."
-reversibility_note = "`undo` restores the configuration file from the trash. The directories of a removed site stay on disk."
+reversibility_note = "`undo` restores the configuration file from the journal. The directories of a removed site stay on disk."
 
 [[command.param]]
 name = "action"
@@ -138,7 +138,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect"]
 summary = "Create or remove an IIS application pool in applicationHost.config."
-reversibility_note = "`undo` restores the configuration file from the trash. A pool that an application or the defaults of the sites use is not removed."
+reversibility_note = "`undo` restores the configuration file from the journal. A pool that an application or the defaults of the sites use is not removed."
 
 [[command.param]]
 name = "action"
@@ -182,7 +182,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect"]
 summary = "Add or remove a binding of an IIS site."
-reversibility_note = "`undo` restores the configuration file from the trash."
+reversibility_note = "`undo` restores the configuration file from the journal."
 
 [[command.param]]
 name = "action"
@@ -237,7 +237,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect"]
 summary = "Add or remove an application or a virtual directory of an IIS site."
-reversibility_note = "`undo` restores the configuration file from the trash. The directories on disk stay."
+reversibility_note = "`undo` restores the configuration file from the journal. The directories on disk stay."
 
 [[command.param]]
 name = "action"

@@ -62,7 +62,7 @@ Komórki i składowe, których zmiana nie dotyczy, zachowują swoje bajty:
 kolejność kluczy, wcięcia, zapis liczb, sekwencje ucieczki i układ pliku są
 zachowane, więc różnica pliku pokazuje tylko zmienione komórki. Wywołanie,
 które pozostawia notatnik bez zmian, niczego nie zapisuje i nie tworzy wpisu
-kosza; jego rekord `effect` ma `targets: 0`.
+dziennika; jego rekord `effect` ma `targets: 0`.
 
 ## Przykłady {#examples}
 

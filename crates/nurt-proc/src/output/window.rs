@@ -6,7 +6,7 @@
 // Responsibility:   Lines kept for one stream: the first and the last lines, the cutting of long lines and the shared byte budget of a response.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lines kept for one stream: the first and the last lines, the cutting of
@@ -16,7 +16,7 @@ use std::collections::VecDeque;
 
 /// Characters of one line a response keeps; a longer line is cut and marked
 /// with `… [+N characters]`.
-pub(super) const MAX_LINE_CHARS: usize = 4000;
+pub(super) const MAX_LINE_CHARS: usize = 400;
 
 /// Line standing for the lines left out between the head and the tail.
 const OMITTED_MARK: &str = "...";
@@ -52,11 +52,6 @@ pub(super) struct HeadTail {
     head: Vec<ShownLine>,
     tail: VecDeque<ShownLine>,
     total: u64,
-    /// Bytes that the head and the tail may hold each; `0` is no limit. It
-    /// keeps the memory of a run flat when no limit of lines is given.
-    byte_limit: usize,
-    head_bytes: usize,
-    tail_bytes: usize,
 }
 
 impl HeadTail {
@@ -67,42 +62,18 @@ impl HeadTail {
             head: Vec::new(),
             tail: VecDeque::new(),
             total: 0,
-            byte_limit: 0,
-            head_bytes: 0,
-            tail_bytes: 0,
         }
-    }
-
-    /// Limits the bytes that the head and the tail hold each.
-    pub(super) fn with_byte_limit(mut self, byte_limit: usize) -> Self {
-        self.byte_limit = byte_limit;
-        self
     }
 
     pub(super) fn push(&mut self, line: ShownLine) {
         self.total += 1;
-        let bytes = line.text.len() + 1;
-        let head_fits = self.byte_limit == 0 || self.head_bytes + bytes <= self.byte_limit;
-        if self.head.len() < self.head_limit && !head_fits {
-            // The head is full: the lines that follow are never part of it.
-            self.head_limit = self.head.len();
-        }
         if self.head.len() < self.head_limit {
-            self.head_bytes += bytes;
             self.head.push(line);
         } else if self.tail_limit > 0 {
-            if self.tail.len() == self.tail_limit
-                && let Some(dropped) = self.tail.pop_front()
-            {
-                self.tail_bytes -= dropped.text.len() + 1;
+            if self.tail.len() == self.tail_limit {
+                self.tail.pop_front();
             }
-            self.tail_bytes += bytes;
             self.tail.push_back(line);
-            while self.byte_limit > 0 && self.tail_bytes > self.byte_limit && self.tail.len() > 1 {
-                if let Some(dropped) = self.tail.pop_front() {
-                    self.tail_bytes -= dropped.text.len() + 1;
-                }
-            }
         }
     }
 

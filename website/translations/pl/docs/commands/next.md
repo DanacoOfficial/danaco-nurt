@@ -30,7 +30,7 @@ części, gdy ten wiersz kończy się w drugiej połowie części, a w przeciwny
 między dwoma znakami; kończy się wierszem podsumowania:
 
 ```text
-[466 of 1025 chars, 12 of 26 lines; more: next, the rest: next all]
+[466 of 1025 chars, 12 of 26 lines; next part: next, the rest: next all]
 ```
 
 `next` podaje następną część tego tekstu albo całą resztę, gdy reszta ma do
@@ -127,7 +127,7 @@ Kontynuacja należy do sesji, która ją utworzyła: inna sesja otrzymuje
 zachowywany; odpowiedź nie ma `continuation`, a uwaga wyjaśnia powód.
 
 `next` jest poleceniem odczytu: niczego nie zmienia, nie zapisuje wpisu
-kosza i nie kosztuje skutku w `E_ONE_EFFECT`. Odpowiedź zawiera własne
+dziennika i nie kosztuje skutku w `E_ONE_EFFECT`. Odpowiedź zawiera własne
 `continuation` z tym samym `id`, dopóki coś pozostaje; ostatnia część ma
 `remaining: 0` i nie ma wskazówki. Czas życia i miejsce zachowanych wyników
 ustalają `continuation.max_age` (1 godzina), `continuation.max_count` (50) i

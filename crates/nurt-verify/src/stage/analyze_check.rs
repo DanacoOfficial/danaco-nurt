@@ -6,7 +6,7 @@
 // Responsibility:   The `analyze.check` command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `analyze.check` command.
@@ -21,13 +21,13 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::Record;
 
 use crate::analyze::check::{CheckRequest, perform};
-use crate::analyze::scope::{ensure_inside, resolve};
+use crate::analyze::scope::resolve;
 use crate::analyze::tools::no_tool_error;
 use crate::analyze::verdict::{FailOn, Filter, select};
 use crate::complexity::COMPLEXITY_MAX_DEFAULT;
 use crate::iface::{EntryKind, StoredEntry, verify_store};
 use crate::progress::Tracker;
-use crate::stage::analyze::{bool_arg, count_arg, list_arg, project_dir, severity_arg, text_arg};
+use crate::stage::analyze::{base_dir, bool_arg, count_arg, list_arg, severity_arg, text_arg};
 
 /// Default number of findings returned.
 const MAX_FINDINGS_DEFAULT: usize = 100;
@@ -117,9 +117,8 @@ impl EffectStage for Check {
         ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
         let begun = ctx.clock().monotonic();
+        let dir = base_dir(ctx)?;
         let paths = list_arg(args, "path");
-        let dir = project_dir(ctx, &paths)?;
-        ensure_inside(&dir, &paths)?;
         let request = request(args, dir, paths, begun)?;
         let scope = resolve(ctx, &request.dir, &request.paths, request.changed_only)?;
         let store = verify_store();

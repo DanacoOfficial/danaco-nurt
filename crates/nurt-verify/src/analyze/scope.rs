@@ -6,7 +6,7 @@
 // Responsibility:   Files covered by an analysis or a formatting run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Files covered by an analysis or a formatting run.
@@ -99,27 +99,6 @@ pub(crate) fn resolve(
     Ok(scope)
 }
 
-/// Checks that every path from the root lies inside the project directory.
-///
-/// # Errors
-///
-/// Fails with `E_INVALID_VALUE`, naming the path and the directory, for the
-/// first path from the root outside `dir`.
-pub(crate) fn ensure_inside(dir: &Path, paths: &[String]) -> Result<()> {
-    match paths
-        .iter()
-        .find(|path| matches!(target(dir, path), Target::Elsewhere))
-    {
-        Some(path) => Err(Error::new(
-            ErrorCode::InvalidValue,
-            format!("{path} is outside the project directory {}", dir.display()),
-        )
-        .with_problem("every path of the command must lie inside the project directory")
-        .with_fix("give the paths of one project, or the call parameter base with the directory that holds them")),
-        None => Ok(()),
-    }
-}
-
 fn restrict_to_changed(ctx: &ExecCtx, dir: &Path, scope: &mut Scope) -> Result<()> {
     let git = ctx.services().git_query().ok_or_else(|| {
         Error::new(
@@ -162,8 +141,8 @@ enum Target {
     Project,
     /// A file or directory of the project, relative to it.
     Inside(String),
-    /// A path from the root outside the project: no file of the project is
-    /// in scope for it, and it does not widen the scope to the whole project.
+    /// An absolute path outside the project: no file of the project is in
+    /// scope for it, and it does not widen the scope to the whole project.
     Elsewhere,
 }
 
@@ -172,7 +151,7 @@ fn target(dir: &Path, path: &str) -> Target {
         return Target::Inside(inside);
     }
     let candidate = Path::new(path);
-    if candidate.has_root() && candidate.strip_prefix(dir).is_err() {
+    if candidate.is_absolute() && candidate.strip_prefix(dir).is_err() {
         Target::Elsewhere
     } else {
         Target::Project
@@ -181,13 +160,9 @@ fn target(dir: &Path, path: &str) -> Target {
 
 /// Path relative to `dir` with forward slashes; `None` outside the
 /// directory.
-///
-/// A path from the root is never relative to the project: on Windows
-/// `/srv/other` has no drive and is not absolute, yet it names a place
-/// outside the project, not a directory `srv` of the project.
 fn relative(dir: &Path, path: &str) -> Option<String> {
     let candidate = Path::new(path);
-    let local = if candidate.has_root() {
+    let local = if candidate.is_absolute() {
         candidate.strip_prefix(dir).ok()?.to_path_buf()
     } else {
         PathBuf::from(path)
@@ -235,30 +210,6 @@ fn walk_directory(root: &Path, current: &Path, found: &mut Vec<String>) {
         } else if let Some(file) = relative(root, &path.to_string_lossy()) {
             found.push(file);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_path_inside_the_directory_or_relative_is_accepted() {
-        let dir = Path::new("/srv/app");
-        let paths = ["/srv/app/a.py".to_owned(), "src/b.py".to_owned()];
-        assert!(ensure_inside(dir, &paths).is_ok());
-        assert!(ensure_inside(dir, &[]).is_ok());
-    }
-
-    #[test]
-    fn an_absolute_path_outside_the_directory_is_an_error_that_names_both() {
-        let dir = Path::new("/srv/app");
-        let paths = ["/srv/app/a.py".to_owned(), "/srv/other/b.py".to_owned()];
-        let error = ensure_inside(dir, &paths).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::InvalidValue);
-        let message = &error.data().message;
-        assert!(message.contains("/srv/other/b.py"), "{message}");
-        assert!(message.contains("/srv/app"), "{message}");
     }
 }
 

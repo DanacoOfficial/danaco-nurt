@@ -57,7 +57,7 @@ Połączenie opisują `server`, `tls`, `auth`, `bind_user`, `bind_password`, `ve
 | `tls` | `enum(ldaps\|starttls\|none)` | `ldaps` | Zabezpieczenie transportu: TLS od pierwszego bajtu, przejście przez StartTLS albo brak; hasło jest wysyłane tylko przez TLS. |
 | `auth` | `enum(auto\|simple\|kerberos\|ntlm)` | `auto` | Uwierzytelnienie; auto używa Kerberos bez hasła i prostego wiązania z hasłem. |
 | `bind_user` | `text` | brak | Nazwa wiążąca dla uwierzytelnienia prostego i NTLM, nazwa wyróżniona lub user@domain; NURT_DIRECTORY_USER, gdy pominięte. |
-| `bind_password` | `text` | brak | Hasło wiązania; maskowane w koszu i raporcie; NURT_DIRECTORY_PASSWORD, gdy pominięte. |
+| `bind_password` | `text` | brak | Hasło wiązania; maskowane w dzienniku i raporcie; NURT_DIRECTORY_PASSWORD, gdy pominięte. |
 | `verify_tls` | `bool` | `true` | Weryfikuje certyfikat TLS serwera. |
 | `context` | `text` | brak | Kontekst nazw (nazwa bazowa domeny), od którego zaczyna się wyszukiwanie; domyślny kontekst nazw serwera, gdy pominięte. |
 

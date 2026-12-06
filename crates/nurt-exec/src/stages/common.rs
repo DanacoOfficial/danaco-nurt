@@ -6,7 +6,7 @@
 // Responsibility:   Argument access, per-record keys, stream adapters and errors shared by the record stages.
 // Dependencies:     nurt_contracts, nurt_types, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Argument access, per-record keys, stream adapters and errors shared by
@@ -16,7 +16,6 @@ use std::fmt;
 
 use nurt_contracts::bound::BoundExpr;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::record::TypedRecord;
 use nurt_contracts::stage::{
     ArgValue, BoundArgs, ExecCtx, InputKinds, RecordStream, RenderHint, StageData, StageDescriptor,
     StageInput, StageOutput, StreamOrder,
@@ -90,14 +89,7 @@ pub(crate) fn limit_error(command: &str, max: u64) -> Error {
 /// `E_UNKNOWN_FIELD` for a field the record does not have, with the fields
 /// of the record in `expected`.
 pub(crate) fn unknown_field(record: &Record, name: &str) -> Error {
-    let mut fields: Vec<&str> = record.lookup_names();
-    if let Some(declared) = TypedRecord::field_types(record.kind) {
-        for (field, _) in declared {
-            if !fields.contains(field) {
-                fields.push(field);
-            }
-        }
-    }
+    let fields: Vec<&str> = record.lookup_names();
     Error::new(
         ErrorCode::UnknownField,
         format!("`{}` records have no field `{name}`", record.kind),
@@ -222,12 +214,10 @@ pub(crate) fn field_value(record: &Record, path: &[String]) -> Result<Value> {
     let Some((first, rest)) = path.split_first() else {
         return Ok(Value::Null);
     };
-    let value = match record.lookup(first) {
-        Some(value) => value.clone(),
-        // A field that the kind declares and this record lacks is null.
-        None if TypedRecord::is_declared_field(record.kind, first) => Value::Null,
-        None => return Err(unknown_field(record, first)),
-    };
+    let value = record
+        .lookup(first)
+        .cloned()
+        .ok_or_else(|| unknown_field(record, first))?;
     rest.iter().try_fold(value, |current, segment| {
         nurt_types::get_field(&current, segment)
     })

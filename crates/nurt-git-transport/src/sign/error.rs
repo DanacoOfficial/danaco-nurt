@@ -6,7 +6,7 @@
 // Responsibility:   Errors of signing.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of signing.
@@ -32,7 +32,7 @@ pub(crate) fn unsupported_format(format: SignatureFormat) -> Error {
     sign_error(
         UNSUPPORTED_FORMAT,
         format!(
-            "signature format `{format}` is not supported; set `gpg.format` to `openpgp` or `ssh`, or use a signer that runs `gpg.x509.program`"
+            "signature format `{format}` is not supported; set `gpg.format` to `openpgp` or `ssh`"
         ),
     )
     .with_detail("format", Value::String(format.as_str().to_owned()))

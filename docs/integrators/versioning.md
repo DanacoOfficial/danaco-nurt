@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Versions and compatibility. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Versions and compatibility
@@ -34,7 +34,7 @@ The first request of a session is `initialize`; the result lists the protocol, t
 ```json
 {
   "protocol": "nurt-rpc/1",
-  "version": "0.1.8",
+  "version": "0.1.7",
   "abi": 65536,
   "language": null,
   "ast": "1.1",

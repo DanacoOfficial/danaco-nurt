@@ -6,7 +6,7 @@
 // Responsibility:   Invariants of syntax tree documents beyond the Rust types.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Invariants of syntax tree documents beyond the Rust types.
@@ -530,7 +530,6 @@ fn surface_operation(place: &Place, expr: &Expr) -> Checked {
         Expr::Call {
             function,
             args,
-            names,
             span,
         } => {
             place.object(span.as_ref())?;
@@ -538,24 +537,7 @@ fn surface_operation(place: &Place, expr: &Expr) -> Checked {
             let args_place = place.member("args");
             args.iter()
                 .enumerate()
-                .try_for_each(|(index, arg)| surface_expr(&args_place.index(index), arg, false))?;
-            let names_place = place.member("names");
-            names_place.ensure(
-                names.len() <= args.len(),
-                "a call cannot have more argument names than arguments",
-            )?;
-            let mut seen = HashSet::new();
-            for (index, name) in names.iter().enumerate() {
-                let name_place = names_place.index(index);
-                identifier(&name_place, name)?;
-                unique(
-                    &name_place,
-                    &mut seen,
-                    name,
-                    "an argument name is given twice; name each argument once",
-                )?;
-            }
-            Ok(())
+                .try_for_each(|(index, arg)| surface_expr(&args_place.index(index), arg, false))
         }
         Expr::Un { x, span, .. } => {
             place.object(span.as_ref())?;

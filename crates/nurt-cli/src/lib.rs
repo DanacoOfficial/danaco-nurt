@@ -6,7 +6,7 @@
 // Responsibility:   Library of the `nurt` command line interface.
 // Dependencies:     app, interpreters
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Library of the `nurt` command line interface.
@@ -68,29 +68,6 @@ pub fn main_with_program<I: IntoIterator<Item = OsString>>(args: I) -> ExitCode 
     main_with_args(login::entry_arguments(&program, args.collect()))
 }
 
-/// Longest wait for the answer of the service to the liveness test of its
-/// link, the same as the `host` command waits.
-#[cfg(feature = "service")]
-const SERVICE_PING_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(50);
-
-/// Registers the link that the schedule commands use to reach the background
-/// service of the account, so that `schedule.*` find the service that `host`
-/// reports.
-#[cfg(feature = "service")]
-fn register_service_link() {
-    nurt_core::register_service_link(|state_dir, max_age| {
-        std::sync::Arc::new(nurt_service::ipc::client::ControlLink::new(
-            nurt_service::ServicePaths::new(state_dir),
-            max_age,
-            SERVICE_PING_TIMEOUT,
-        ))
-    });
-}
-
-/// Without the service module the schedule commands see no service.
-#[cfg(not(feature = "service"))]
-fn register_service_link() {}
-
 /// Runs the command line interface with the arguments that follow the name
 /// of the executable and returns the exit code.
 ///
@@ -99,7 +76,6 @@ pub fn main_with_args<I: IntoIterator<Item = OsString>>(args: I) -> ExitCode {
     // A drive without a medium must give an error, not a dialog of Windows
     // that waits for a person.
     nurt_core::system::return_device_errors();
-    register_service_link();
     let mut words = Vec::new();
     for argument in args {
         match argument.into_string() {

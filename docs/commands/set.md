@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents set. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # set
@@ -113,7 +113,7 @@ the formats.
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 
-The operation log preserves every target file before the first write.
+The operation journal preserves every target file before the first write.
 Each file is written with the entity tag read during planning as its
 expected state; a file changed in the meantime fails with `E_STALE` and no
 file is written. `undo` restores every changed file byte for byte and

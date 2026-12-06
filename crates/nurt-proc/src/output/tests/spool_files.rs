@@ -6,7 +6,7 @@
 // Responsibility:   Spool files: writing, limits, lifetime, reopening and removal.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Spool files: writing, limits, lifetime, reopening and removal.
@@ -72,12 +72,7 @@ fn output_spool_large_keeps_memory_flat() {
     }
     store.finish(OutputStream::Stdout).unwrap();
     store.finish(OutputStream::Stderr).unwrap();
-    // The view of a run: the default `output.max_bytes` and no limit of lines.
-    let kept = crate::iface::OutputView {
-        max_bytes: Config::default().output.max_bytes,
-        ..view()
-    };
-    let out = store.render(&kept, Some(0)).unwrap();
+    let out = store.render(&view(), Some(0)).unwrap();
     let growth = resident_bytes().saturating_sub(before);
     assert!(
         growth <= LARGE_OUTPUT_MEMORY,
@@ -86,10 +81,7 @@ fn output_spool_large_keeps_memory_flat() {
     let lines = (LARGE_OUTPUT_BYTES / LINE_BYTES) as u64;
     assert_eq!(out.stdout_bytes, LARGE_OUTPUT_BYTES as u64);
     assert_eq!(out.stdout_lines, lines);
-    // Without a limit of lines the record keeps what `output.max_bytes` (1 MiB)
-    // holds, 256 lines of 4 KiB, and leaves the rest in the file.
-    let omitted = out.shown.stdout.unwrap().omitted_lines;
-    assert!(omitted >= lines - 512 && omitted < lines, "{omitted}");
+    assert_eq!(out.shown.stdout.unwrap().omitted_lines, lines - 60);
     let file = out.stdout_file.unwrap();
     assert_eq!(
         std::fs::metadata(file).unwrap().len(),

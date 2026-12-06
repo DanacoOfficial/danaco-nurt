@@ -6,7 +6,7 @@
 // Responsibility:   The trace of the execution: the call option `trace` and the block `with trace: true`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The trace of the execution end to end: the report member `trace` that the

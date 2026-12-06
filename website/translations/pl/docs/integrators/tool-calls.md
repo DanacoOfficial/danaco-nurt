@@ -6,14 +6,14 @@
 <!-- Responsibility:   Documents Tool calls. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Wywołania narzędzia {#tool-calls}
 
 ## Argumenty i żądanie {#arguments-and-request}
 
-Wywołanie narzędzia jest zamieniane na żądanie przez umieszczenie `program`, `ast`, `cursor`, `accept` i `params` na najwyższym poziomie, a każdego innego argumentu w `options`. `params` to obiekt z wartościami parametrów programu, który zaczyna się od `params { … }`, według nazwy: typowany JSON albo tekst, który odczytuje zadeklarowany typ, tak jak przekazuje go wiersz poleceń. Wartości są sprawdzane z deklaracją przed jakimkolwiek skutkiem, a brak wartości bez wartości domyślnej albo wartość złego typu jest błędem języka:
+Wywołanie narzędzia jest zamieniane na żądanie przez umieszczenie `program`, `ast`, `cursor` i `accept` na najwyższym poziomie, a każdego innego argumentu w `options`:
 
 <!-- schema: arguments -->
 ```json
@@ -77,7 +77,7 @@ Odczyt strony nigdy nie uruchamia ponownie programu zmieniającego. Host zbieraj
 
 ## Rozmiar odpowiedzi {#size-of-a-response}
 
-Host otrzymuje tekst odpowiedzi w całości, w jednym wywołaniu, dopóki mieści się w budżecie `output.budget_chars` (domyślnie 4000 znaków; parametr wywołania `budget_chars` go nadpisuje). Silnik tnie każdy dłuższy tekst, także wyjście `run` i raport zmiany, chyba że wywołanie podało `max_chars` albo `save_to`; cięty tekst kończy się wierszem `[N of M chars; more: next, the rest: next all]`, a raport zawiera `continuation`. Host wysyła program `next` tylko wtedy, gdy `continuation` występuje, a `remaining` nie jest równe `0`; odpowiedź bez niego jest kompletna, a host, który wywoła `next` po niej, otrzyma `E_CONTINUATION_EXPIRED`. Wywołanie bez `limit` otrzymuje w całości do 75 rekordów lub zmian, zamiast strony po 50 i drugiego wywołania po resztę; wywołanie z `limit` otrzymuje dokładnie tyle. Serwery `nurt serve` i `nurt mcp` przekazują wyrenderowany tekst bez dzielenia, więc host, który chce większych części, ustawia `output.budget_chars` w sekcji `[output]` pliku konfiguracji albo podaje `budget_chars` w wywołaniu.
+Host otrzymuje tekst odpowiedzi w całości, w jednym wywołaniu. Silnik tnie tekst tylko wtedy, gdy jest danymi masowymi (zawartość plików, wykazy, trafienia), jest dłuższy niż `output.first_chars` znaków i połowa tej wartości (domyślnie 150000), a wywołanie nie podało ani `max_chars`, ani `save_to`; cięty tekst kończy się wierszem `[N of M chars; next part: next, the rest: next all]`, a raport zawiera `continuation`. Host wysyła program `next` tylko wtedy, gdy `continuation` występuje, a `remaining` nie jest równe `0`; odpowiedź bez niego jest kompletna, a host, który wywoła `next` po niej, otrzyma `E_CONTINUATION_EXPIRED`. Wywołanie bez `limit` otrzymuje w całości do 75 rekordów lub zmian, zamiast strony po 50 i drugiego wywołania po resztę; wywołanie z `limit` otrzymuje dokładnie tyle. Serwery `nurt serve` i `nurt mcp` przekazują wyrenderowany tekst bez dzielenia, więc host, który otrzymuje części po około 500 znaków, korzysta z silnika starszego niż 0.1.5 (domyślnie `output.first_chars` wynosiło tam 500) i ustawia `output.first_chars = 100000` w sekcji `[output]` pliku konfiguracji albo aktualizuje silnik.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

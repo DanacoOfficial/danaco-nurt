@@ -6,7 +6,7 @@
 // Responsibility:   `entry` records from file metadata.
 // Dependencies:     nurt_contracts, nurt_testkit, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `entry` records from file metadata.
@@ -55,16 +55,16 @@ pub fn entry_type(kind: FileKind) -> EntryType {
 /// Entries that are not special files are left as they are, and so is an
 /// entry whose kind the volume does not report.
 pub fn add_special_node(fs: &dyn Fs, path: &AbsPath, entry: &mut Entry) {
-    if entry.kind != Some(EntryType::Other) {
+    if entry.kind != EntryType::Other {
         return;
     }
     let Ok(Some(node)) = fs.special_node(path) else {
         return;
     };
     match node.kind {
-        SpecialKind::Fifo => entry.kind = Some(EntryType::Fifo),
+        SpecialKind::Fifo => entry.kind = EntryType::Fifo,
         _ => {
-            entry.kind = Some(EntryType::Device);
+            entry.kind = EntryType::Device;
             entry.major = Some(u64::from(node.major));
             entry.minor = Some(u64::from(node.minor));
         }
@@ -115,9 +115,9 @@ pub fn entry_record(path: &AbsPath, meta: &FileMeta) -> Entry {
         raw_path: path.raw_bytes(),
         parent: path.parent().map(|parent| path_field(&parent)),
         raw_parent: path.parent().and_then(|parent| parent.raw_bytes()),
-        kind: Some(entry_type(meta.kind)),
-        size: Some(Size::from_bytes(meta.size)),
-        modified: Some(Instant::from_unix_nanos(meta.modified_ns)),
+        kind: entry_type(meta.kind),
+        size: Size::from_bytes(meta.size),
+        modified: Instant::from_unix_nanos(meta.modified_ns),
         created: meta.created_ns.map(Instant::from_unix_nanos),
         accessed: meta.accessed_ns.map(Instant::from_unix_nanos),
         mode: Some(mode_text(meta.mode)),
@@ -135,9 +135,7 @@ pub fn entry_record(path: &AbsPath, meta: &FileMeta) -> Entry {
 }
 
 /// `entry` record of an entry that does not exist, as reported by `info`:
-/// `exists: false` with the path and the name fields. A missing entry has no
-/// type, size or modification time, and the characters of its name say
-/// nothing about a stem or an extension, so those fields are absent.
+/// `exists: false`, size zero and the Unix epoch as modification time.
 #[must_use]
 pub fn missing_entry(path: &AbsPath) -> Entry {
     let names = Names::of(path, false);
@@ -147,7 +145,11 @@ pub fn missing_entry(path: &AbsPath) -> Entry {
         parent: path.parent().map(|parent| path_field(&parent)),
         raw_parent: path.parent().and_then(|parent| parent.raw_bytes()),
         exists: Some(false),
+        size: Size::from_bytes(0),
+        modified: Instant::from_unix_nanos(0),
         name: names.name,
+        stem: names.stem,
+        extension: names.extension,
         raw_name: names.raw,
         ..Entry::default()
     }
@@ -237,12 +239,9 @@ mod tests {
         test.fs().set_mode(&path, 0o640).unwrap();
         let meta = meta_of(&test, &path);
         let entry = entry_record(&path, &meta);
-        assert_eq!(entry.kind, Some(EntryType::File));
-        assert_eq!(entry.size, Some(Size::from_bytes(5)));
-        assert_eq!(
-            entry.modified,
-            Some(Instant::from_unix_nanos(meta.modified_ns))
-        );
+        assert_eq!(entry.kind, EntryType::File);
+        assert_eq!(entry.size, Size::from_bytes(5));
+        assert_eq!(entry.modified, Instant::from_unix_nanos(meta.modified_ns));
         assert_eq!(entry.mode.as_deref(), Some("0640"));
         assert_eq!(entry.readonly, Some(false));
         assert_eq!(entry.hidden, Some(false));
@@ -278,7 +277,7 @@ mod tests {
         let path = abs("/data/archive.d");
         test.fs().create_dir_all(&path).unwrap();
         let entry = entry_record(&path, &meta_of(&test, &path));
-        assert_eq!(entry.kind, Some(EntryType::Directory));
+        assert_eq!(entry.kind, EntryType::Directory);
         assert_eq!(entry.name, "archive.d");
         assert_eq!(entry.stem, None);
         assert_eq!(entry.extension, None);
@@ -290,7 +289,7 @@ mod tests {
         let link = abs("/data/link");
         test.fs().symlink(target.as_path(), &link).unwrap();
         let entry = entry_record(&link, &meta_of(&test, &link));
-        assert_eq!(entry.kind, Some(EntryType::Link));
+        assert_eq!(entry.kind, EntryType::Link);
         assert_eq!(entry.link_type, Some(LinkType::Symbolic));
         assert_eq!(entry.stem.as_deref(), Some("link"));
     }
@@ -364,12 +363,10 @@ mod tests {
     fn missing_entries_report_absence() {
         let entry = missing_entry(&abs("/data/gone.tar.gz"));
         assert_eq!(entry.exists, Some(false));
-        assert_eq!(entry.name, "gone.tar.gz");
-        assert_eq!(entry.kind, None);
-        assert_eq!(entry.size, None);
-        assert_eq!(entry.modified, None);
-        assert_eq!(entry.stem, None);
-        assert_eq!(entry.extension, None);
+        assert_eq!(entry.size, Size::from_bytes(0));
+        assert_eq!(entry.modified, Instant::from_unix_nanos(0));
+        assert_eq!(entry.stem.as_deref(), Some("gone.tar"));
+        assert_eq!(entry.extension.as_deref(), Some("gz"));
         assert_eq!(entry.etag, None);
     }
 
@@ -406,7 +403,7 @@ mod tests {
             let mut entry = entry_record(&path, &meta_of(&test, &path));
             assert_eq!(entry.mode.as_deref(), Some("0660"));
             add_special_node(test.fs().as_ref(), &path, &mut entry);
-            assert_eq!(entry.kind, Some(expected), "{name}");
+            assert_eq!(entry.kind, expected, "{name}");
             let numbers = (entry.major, entry.minor);
             if expected == EntryType::Device {
                 assert_eq!(
@@ -426,9 +423,9 @@ mod tests {
         test.fs().create_dir_all(&abs("/data")).unwrap();
         test.fs().create_special(&path).unwrap();
         let mut entry = entry_record(&path, &meta_of(&test, &path));
-        assert_eq!(entry.kind, Some(EntryType::Other));
+        assert_eq!(entry.kind, EntryType::Other);
         add_special_node(test.fs().as_ref(), &path, &mut entry);
-        assert_eq!(entry.kind, Some(EntryType::Other));
+        assert_eq!(entry.kind, EntryType::Other);
         assert_eq!((entry.major, entry.minor), (None, None));
     }
 }

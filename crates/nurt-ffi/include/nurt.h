@@ -6,7 +6,7 @@
 // Responsibility:   Source file crates/nurt-ffi/include/nurt.h.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 /*
@@ -326,7 +326,7 @@ NURT_API nurt_status NURT_CALL nurt_history(nurt_engine *e, const char *query_js
 NURT_API nurt_status NURT_CALL nurt_space(nurt_engine *e, const char *volume, nurt_buf *out_json);
 
 /* Ends a session: removes the run-time settings recorded for the session
- * identifier (for example limits set by `trash.limits` with session
+ * identifier (for example limits set by `journal.limits` with session
  * scope). Ending an unknown session succeeds. */
 NURT_API nurt_status NURT_CALL nurt_session_end(nurt_engine *e, const char *session);
 

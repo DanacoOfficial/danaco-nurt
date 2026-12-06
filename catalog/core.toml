@@ -6,12 +6,12 @@
 # Responsibility:   Configuration or catalog data of catalog/core.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.7, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
 group = "core"
-summary = "Core commands for files, text, records, programs, saved recipes, the log, the trash and help."
+summary = "Core commands for files, text, records, programs, saved recipes, the journal and help."
 
 # Sources of files and content.
 
@@ -804,7 +804,7 @@ implementation = "builtin"
 input = ["effect"]
 output = ["effect"]
 summary = "Check a change with a pipeline and roll the change back when the check fails."
-reversibility_note = "A failed check rolls back the preceding change from the trash."
+reversibility_note = "A failed check rolls back the preceding change from the journal."
 
 [[command.param]]
 name = "check"
@@ -1219,9 +1219,9 @@ summary = "Tolerance of whitespace differences."
 [[command.param]]
 name = "on_missing"
 type = "enum(skip|error)"
-default = "error"
+default = "skip"
 values = ["skip", "error"]
-summary = "Behaviour when a change matches nothing: fail with E_NO_MATCH, or skip it with the note nothing_matched."
+summary = "Behaviour when a change matches nothing."
 
 [[command.param]]
 name = "validate"
@@ -1366,9 +1366,9 @@ implementation = "builtin"
 input = ["none", "entry", "registry_value", "line", "match", "item", "node", "job"]
 output = ["effect"]
 summary = "Remove files, directories, registry keys and values, lines, matches, document items, syntax nodes or finished jobs."
-reversibility_note = "Removed files, directories and content are kept in the trash."
+reversibility_note = "Removed files, directories and content are kept in the journal."
 effects = [
-  { action = "job", effect = "local", reversibility = "irreversible", note = "Removing a job deletes its record and output files without a trash copy." },
+  { action = "job", effect = "local", reversibility = "irreversible", note = "Removing a job deletes its record and output files without a journal copy." },
 ]
 
 [[command.param]]
@@ -1414,8 +1414,8 @@ effect = "local"
 implementation = "builtin"
 input = ["none", "entry"]
 output = ["effect"]
-summary = "Permanently remove files and directory trees without keeping them in the trash, after a preview and a confirmation."
-reversibility_note = "Erased files and directories are not kept anywhere and `undo` cannot bring them back; the log records only the operation."
+summary = "Permanently remove files and directory trees without keeping them in the journal, after a preview and a confirmation."
+reversibility_note = "Erased files and directories are not kept anywhere and `undo` cannot bring them back; the journal records only the operation."
 
 [[command.param]]
 name = "path"
@@ -1717,7 +1717,7 @@ input = ["entry"]
 params = ["mode", "owner", "group", "acl", "readonly", "hidden", "modified", "accessed", "created", "xattrs", "recursive"]
 summary = "Change the input entries."
 
-# Programs, jobs, the log, the trash and help.
+# Programs, jobs, the journal and help.
 
 [[command]]
 name = "run"
@@ -1819,18 +1819,20 @@ summary = "Output returned in the result; the full output is always kept in a fi
 [[command.param]]
 name = "head"
 type = "int"
-summary = "Number of first output lines returned; without head and tail every line is returned and the budget of the response cuts the text."
+default = "20"
+summary = "Number of first output lines returned."
 
 [[command.param]]
 name = "tail"
 type = "int"
-summary = "Number of last output lines returned; without head and tail every line is returned and the budget of the response cuts the text."
+default = "40"
+summary = "Number of last output lines returned."
 
 [[command.param]]
 name = "max_bytes"
 type = "int"
-default = "1048576"
-summary = "Bytes of output text kept in all streams together (the whole output is in the file); 0 is no limit."
+default = "4096"
+summary = "Bytes of output text returned in all streams together; 0 is no limit."
 
 [[command.param]]
 name = "filter"
@@ -2236,7 +2238,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["any"]
 summary = "Show or change the state of the session: base directory, environment variables and virtual environment."
-reversibility_note = "With parameters it changes the settings of the session in the state directory, outside the trash; reset: true or new values restore them."
+reversibility_note = "With parameters it changes the settings of the session in the state directory, outside the journal; reset: true or new values restore them."
 
 [[command.param]]
 name = "base"
@@ -2314,7 +2316,7 @@ implementation = "builtin"
 input = ["none"]
 output = ["effect", "any"]
 summary = "Save a program under a name, and list, show, run or remove saved programs."
-reversibility_note = "Saving and removing change one recipe file, which the trash keeps. A run has the effects, and the reversibility, of the program of the recipe."
+reversibility_note = "Saving and removing change one recipe file, which the journal keeps. A run has the effects, and the reversibility, of the program of the recipe."
 effects = [
   { action = "list", effect = "read", reversibility = "read" },
   { action = "show", effect = "read", reversibility = "read" },
@@ -2366,13 +2368,13 @@ summary = "With run: values for the parameters that the program declares with pa
 
 [[command]]
 name = "history"
-category = "log"
+category = "journal"
 reversibility = "read"
 effect = "read"
 implementation = "builtin"
 input = ["none"]
 output = ["operation"]
-summary = "List operations of the log."
+summary = "List operations of the journal."
 
 [[command.param]]
 name = "id"
@@ -2469,13 +2471,13 @@ summary = "Read the lines of the last shown part that were cut, whole."
 
 [[command]]
 name = "undo"
-category = "log"
+category = "journal"
 reversibility = "reversible"
 effect = "local"
 implementation = "builtin"
 input = ["none"]
 output = ["effect"]
-summary = "Undo operations from the log."
+summary = "Undo operations from the journal."
 reversibility_note = "An undo can be reversed with redo."
 
 [[command.param]]
@@ -2530,7 +2532,7 @@ summary = "Behaviour when later changes touch the same files."
 
 [[command]]
 name = "redo"
-category = "log"
+category = "journal"
 reversibility = "reversible"
 effect = "local"
 implementation = "builtin"

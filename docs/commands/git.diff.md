@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.diff. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.diff
@@ -78,19 +78,6 @@ lines, with their prefixes, joined by line feeds. `git.stage hunks:` and
 `git.restore hunks:` accept the identifier as `path#number`,
 `path#number:fingerprint` or with rows `path#number@2-4,7`; a fingerprint that
 no longer matches is rejected.
-
-### Text and Markdown view
-
-The text view and the Markdown view write the hunks as a unified difference
-that `git apply` and `patch` read: per file the lines `--- a/path` and
-`+++ b/path` (`/dev/null` for an added or a deleted file), then
-`@@ -old +new @@ section` and the lines of each hunk. A binary file is the line
-`Binary files a/path and b/path differ`; a change of the mode is the lines
-`old mode` and `new mode`. Paths below the base directory of the call are
-relative. The identifier and the fingerprint of a hunk are not written; the
-verbosity `detailed`, the parameter `fields` and the JSON view give the records
-with all their fields. In Markdown the difference is a fenced block marked
-`diff`.
 
 ## Parameters
 

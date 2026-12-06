@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/request.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -144,7 +144,7 @@ type Options struct {
 	// Timeout is the time limit of the whole program, with millisecond
 	// resolution; 0 keeps the default.
 	Timeout time.Duration `json:"-"`
-	// Session is the session identifier recorded in the log; empty
+	// Session is the session identifier recorded in the journal; empty
 	// uses the session of the client.
 	Session string `json:"session,omitempty"`
 	// Language is the language of messages and help ("en" or "pl"); empty

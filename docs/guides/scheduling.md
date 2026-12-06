@@ -11,7 +11,7 @@ commands: [schedule.create, schedule.list, schedule.run, schedule.pause, schedul
 <!-- Responsibility:   Documents scheduling. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # scheduling
@@ -52,7 +52,7 @@ schedule.run "backup"
 
 ## History
 
-`schedule.history` lists past runs with their result and the log operation of the changes they made. A change made by a scheduled run can be undone like any other change.
+`schedule.history` lists past runs with their result and the journal operation of the changes they made. A change made by a scheduled run can be undone like any other change.
 
 ```nurt
 schedule.history "backup" limit: 10

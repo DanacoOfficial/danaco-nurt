@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic summary of the changes of a session: files grouped by directory, line counts, changed symbols and the stated reasons.
 // Dependencies:     nurt_contracts, similar
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic summary of the changes of a session: files grouped by
@@ -442,7 +442,7 @@ fn file_line(file: &FileSummary) -> String {
     }
     parts.push(plural(file.operations, "operation", "operations"));
     if file.external {
-        parts.push("changed outside the trash after the session".to_owned());
+        parts.push("changed outside the journal after the session".to_owned());
     }
     format!("- `{name}`: {}.", parts.join(", "))
 }

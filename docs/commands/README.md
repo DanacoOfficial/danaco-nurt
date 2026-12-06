@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command documentation. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.1, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Command documentation
@@ -62,7 +62,7 @@ edited.
 | `## Description` | what the command does, in a few paragraphs; behaviour on empty input; how targets are computed | written |
 | `## Parameters` | table: name, type, default, description; required parameters first | generated, descriptions may be extended |
 | `## Input and output` | accepted and produced record kinds, per form | generated |
-| `## Effect` | category, effect, reversibility and its conditions, external programs, trash behaviour | generated, notes written |
+| `## Effect` | category, effect, reversibility and its conditions, external programs, journal behaviour | generated, notes written |
 | `## Examples` | at least three examples executed by the build (section 4) | written |
 | `## Errors` | error codes the command reports with their typical fix | written |
 | `## Related` | related commands and guides | written |

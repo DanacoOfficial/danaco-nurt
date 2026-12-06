@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.7, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gałęzie i wydania {#branches-and-releases}
@@ -37,28 +37,9 @@ Gałąź robocza zawiera jedną zmianę, tak jak pull request zawiera jedną zmi
 [konwencjami rewizji](commits.md) i są podpisane. Nazwa tematu jest zgodna z
 [regułami nazewnictwa](naming.md).
 
-Repozytorium ma w każdej chwili wyłącznie te gałęzie:
-
-- `main`;
-- dokładnie jedną otwartą gałąź `release-X.Y.Z` następnego wydania;
-- krótkotrwałe gałęzie robocze, z których każda jest czołem otwartego pull
-  requestu do `release-X.Y.Z`. Gałąź robocza jest usuwana, gdy jej pull request
-  zostaje scalony (ustawienie repozytorium usuwa gałąź czoła po scaleniu) albo
-  zamknięty.
-
-Gałąź, która nie jest czołem takiego pull requestu, druga gałąź wydania i gałąź
-o nazwie `release/<nazwa>` nie są utrzymywane: ich zmiana jest scalana przez
-pull request do `release-X.Y.Z` albo gałąź jest usuwana. Pull request, którego
-bazą jest `main`, a czołem nie jest `release-X.Y.Z` (na przykład aktualizacja
-zaproponowana przez Dependabot), jest przekierowywany do `release-X.Y.Z`.
-
-Workflow [Branch policy](../../.github/workflows/branch-policy.yml) i skrypt
-[tools/ci/check-branches.sh](../../tools/ci/check-branches.sh) wymuszają te
-zasady: przy każdym pull requeście (otwarcie, edycja, aktualizacja) workflow
-przekierowuje pull request do `main` na otwartą gałąź wydania, a następnie
-kończy się błędem, gdy zasada jest złamana; przebieg codzienny i ręczny
-sprawdzają gałęzie repozytorium. `Branch policy` jest wymaganą kontrolą gałęzi
-chronionych.
+Pull request, którego bazą jest `main` i który nie jest scaleniem wydania
+(na przykład aktualizacja zaproponowana przez Dependabot), jest przekierowywany
+do otwartej gałęzi `release-X.Y.Z` przed przeglądem.
 
 ## Gałęzie chronione i niechronione {#protected-and-unprotected-branches}
 
@@ -79,9 +60,10 @@ Zestaw reguł nie blokuje usunięcia chronionej gałęzi, przepisania jej histor
 ani scalenia z nierozwiązanymi wątkami przeglądu. Utworzenie chronionej gałęzi
 (nowej `release-X.Y.Z` z `main`) nie czeka na wymagane kontrole.
 
-Gałąź robocza jest niechroniona: push, przepisanie historii i usunięcie są na
-niej dozwolone bez kontroli, dopóki jej pull request do `release-X.Y.Z` jest
-otwarty.
+Każda inna gałąź jest niechroniona: gałęzie robocze, zmiany próbne, funkcje
+eksperymentalne i równoległe poprawki, które nie są związane z kolejnością
+późniejszego scalenia. Push, przepisanie historii i usunięcie są na nich
+dozwolone bez pull requestu i bez kontroli.
 
 ## Kolejność wydania {#order-of-a-release}
 
@@ -112,10 +94,6 @@ otwarty.
    - GitHub Release `vX.Y.Z` jest publikowany ze znacznika wraz z artefaktami.
 7. Pull requesty scalone przez wydanie i gałęzie robocze, z których pochodziły,
    są zamykane i usuwane.
-8. Gałąź `release-X.Y.Z` jest usuwana po scaleniu do `main`, a gałąź
-   następnego wydania, `release-X.Y.(Z+1)`, o ile następna wersja nie zostanie
-   ustalona inaczej, jest tworzona z `main` w tym samym kroku, tak aby w każdej
-   chwili była otwarta jedna gałąź wydania.
 
 Nic nie jest scalane do `main` bez wydania, a żadne wydanie nie jest publikowane
 bez scalenia do `main`.
@@ -163,13 +141,16 @@ przeciwnym razie zawodzi `packaging/tests/test_full_check.py`.
 
 ## Poprawka opublikowanego wydania {#fix-of-a-published-release}
 
-Wada bieżącego wydania jest poprawiana przez pull request z gałęzi `fix/<topic>`
-do otwartej gałęzi `release-X.Y.Z`. Poprawka, która nie może czekać na
-zaplanowaną zawartość tego wydania, jest publikowana przez wcześniejsze wydanie
-otwartej gałęzi w kolejności opisanej wyżej; praca, która nie jest gotowa,
-pozostaje na swoim pull requeście i jest kontynuowana w gałęzi następnego
-wydania. Żaden pull request nie scala poprawki bezpośrednio do `main` i obok
-otwartej gałęzi wydania nie jest otwierana druga.
+Wada bieżącego wydania jest poprawiana w tej samej kolejności z następną wersją
+PATCH: gałąź `fix/<topic>`, gałąź `release-X.Y.(Z+1)`, rewizja wydania, znacznik,
+scalenie do `main` i GitHub Release.
+
+Poprawka, która nie czeka na otwarte wydanie (poza kolejnością), trafia ze swojej
+niechronionej gałęzi `fix/<topic>` do `main` przez pull request z tymi samymi
+wymaganymi kontrolami. Pull request zawiera rewizję wydania następnej wersji
+PATCH, a jego scalenie jest publikowane jako to wydanie w tym samym kroku, tak aby
+`main` pozostało równe bieżącemu wydaniu. Otwarta gałąź `release-X.Y.Z` bierze
+wtedy `main` przez scalenie i kontynuuje bez zmian.
 
 Opublikowany znacznik i opublikowane wydanie nie są zmieniane. Poprawka wady
 znalezionej po publikacji jest opisana pod `### Fixed` w sekcji wydania, które

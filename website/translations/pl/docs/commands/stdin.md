@@ -77,7 +77,7 @@ odczytuje standardowe wejście raz i zachowuje rekordy przez `let`.
 | Implementacja | `builtin` |
 | Oczekiwanie | zawsze blokuje wywołanie |
 
-Polecenie tylko odczytuje. Nie otwiera operacji kosza, a jego sprawdzenie
+Polecenie tylko odczytuje. Nie otwiera operacji dziennika, a jego sprawdzenie
 statyczne zgłasza, że czeka, i podnosi limit czasu programu do `timeout`, tak jak
 `sleep`.
 

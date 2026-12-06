@@ -6,7 +6,7 @@
 // Responsibility:   The `edit` command, and the planning and writing of text changes shared with `replace` and `insert`.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `edit` command, and the planning and writing of text changes shared
@@ -615,17 +615,12 @@ fn whitespace_value(name: &str, value: &Value) -> Result<Whitespace> {
     Whitespace::from_name(text).ok_or_else(|| unknown_value(name, text, &WHITESPACE_VALUES))
 }
 
-/// Reads `on_missing`; `error` without a value: a change that matches nothing
-/// is a mistake of the call unless the caller says that it is not, and the
-/// default count of a change is exactly one match.
+/// Reads `on_missing`; `skip` without a value.
 ///
 /// # Errors
 ///
 /// Fails as [`params::on_missing_param`].
 pub(crate) fn on_missing_param(args: &BoundArgs) -> Result<OnMissing> {
-    if args.value(params::ON_MISSING).is_none() {
-        return Ok(OnMissing::Error);
-    }
     Ok(match params::on_missing_param(args)? {
         params::OnMissing::Skip => OnMissing::Skip,
         params::OnMissing::Error => OnMissing::Error,
@@ -736,10 +731,10 @@ pub(crate) fn edit_error(error: &EditError, path: &AbsPath) -> Error {
     }
 }
 
-/// Adds the ready fix of a replacement whose number of matches is outside
-/// its `expect`: the same replacement that replaces only the first match.
-/// Only the failing change is written; the other changes of the call stay as
-/// they are.
+/// Adds the ready fixes of a replacement whose number of matches is outside
+/// its `expect`: the same replacement with `expect` set to the number found,
+/// and one that replaces only the first match. Only the failing change is
+/// written; the other changes of the call stay as they are.
 fn with_count_fixes(
     error: Error,
     source: &EditError,
@@ -1211,11 +1206,7 @@ mod tests {
         assert_eq!(plan.notable[0].code, Notable::Unchanged);
         let missing = args(
             &path,
-            vec![map(&[
-                (REPLACE, text("other")),
-                (WITH, text("x")),
-                (params::ON_MISSING, Value::Enum("skip".to_owned())),
-            ])],
+            vec![map(&[(REPLACE, text("other")), (WITH, text("x"))])],
         );
         let plan = Edit.plan(&missing, StageInput::none(), &ctx).unwrap();
         assert_eq!(plan.notable[0].code, Notable::NothingMatched);
@@ -1279,26 +1270,12 @@ mod tests {
     }
 
     #[test]
-    fn the_default_requires_exactly_one_match_and_skip_is_opt_in() {
+    fn the_default_single_match_keeps_on_missing_skip_and_error() {
         let (test, path) = with_file("/data/a.txt", b"a\nb\n");
         let ctx = test.ctx();
-        // A change that matches nothing fails unless the caller skips it.
-        let by_default = args(
-            &path,
-            vec![map(&[(REPLACE, text("zzz")), (WITH, text("x"))])],
-        );
-        let error = Edit
-            .plan(&by_default, StageInput::none(), &ctx)
-            .unwrap_err();
-        assert_eq!(error.code(), ErrorCode::NoMatch);
-
         let skipped = args(
             &path,
-            vec![map(&[
-                (REPLACE, text("zzz")),
-                (WITH, text("x")),
-                (params::ON_MISSING, Value::Enum("skip".to_owned())),
-            ])],
+            vec![map(&[(REPLACE, text("zzz")), (WITH, text("x"))])],
         );
         let plan = Edit.plan(&skipped, StageInput::none(), &ctx).unwrap();
         assert!(plan.changes.is_empty());
@@ -1435,7 +1412,7 @@ mod tests {
     fn scalar_parameters_have_catalog_defaults() {
         let empty = BoundArgs::new(COMMAND);
         assert_eq!(whitespace_param(&empty).unwrap(), Whitespace::Normalize);
-        assert_eq!(on_missing_param(&empty).unwrap(), OnMissing::Error);
+        assert_eq!(on_missing_param(&empty).unwrap(), OnMissing::Skip);
         assert_eq!(position_param(&empty).unwrap(), Position::After);
         assert_eq!(occurrence_param(&empty).unwrap(), None);
         assert_eq!(range_param(&empty, EXPECT).unwrap(), None);

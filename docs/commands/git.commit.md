@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.commit. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.commit
@@ -62,11 +62,9 @@ to `commit.cleanup` (`strip` also removes lines starting with
 `author` as the last resort. Dates come from `GIT_AUTHOR_DATE` and
 `GIT_COMMITTER_DATE`, otherwise from the clock with the host time offset.
 `i18n.commitEncoding` other than UTF-8 is recorded in the `encoding` header.
-With `sign: true`, or with `sign: auto` (the default) when `commit.gpgSign`
-is set, the commit is signed with the key of `user.signingKey` in the format
-of `gpg.format` (`openpgp`, `ssh` or `x509`); `git.merge`, `git.rebase` and
-`git.pull` take the same `sign` and sign the commits they create the same way.
-An OpenPGP signature is made by GnuPG: the
+With `sign: true`, or without `sign` when `commit.gpgSign` is set, the
+commit is signed with the key of `user.signingKey` in the format of
+`gpg.format` (`openpgp` or `ssh`). An OpenPGP signature is made by GnuPG: the
 program named by `gpg.openpgp.program` or `gpg.program` (`gpg` by default) is
 started through the program service, as `run` starts programs, with the
 arguments of `git commit -S` and the commit on its standard input. The key of
@@ -75,14 +73,7 @@ is removed, with its agent, after signing; the passphrase comes from the file
 named by `NURT_GPG_PASSPHRASE_FILE`. A missing or failing program refuses the
 commit with `E_GIT_SIGN` and the problem `program_unavailable` or
 `program_failed`, and nothing is written. An SSH signature is made in the
-process with an SSH agent or a key file; when `gpg.ssh.program` is set the
-program (`ssh-keygen`) runs as Git runs it, `-Y sign -n git -f <key>` with `-U`
-for a key given as `key::<public key>`. Without `user.signingKey`,
-`gpg.ssh.defaultKeyCommand` is run and its first line that holds a public key
-(`ssh-…`, `ecdsa-…`, `sk-…` or `key::…`) names the key. An X.509 signature is
-made by the program of `gpg.x509.program` (`gpgsm` by default) with the
-arguments `--status-fd=2 -bsau <key>`. A setting of a program that the format
-does not use is not run and is reported as `signing_program_ignored`.
+process, without running `ssh-keygen`; `gpg.ssh.program` is not run.
 `sign: false` leaves the commit unsigned whatever `commit.gpgSign` says.
 
 The first line of the result names the commit by its identifier and subject
@@ -96,7 +87,7 @@ DECISION git.commit · "second" · main · 2 files · lines +2 −2 · next: pre
 ```
 
 The files that the repository keeps inside `.git` (the index,
-`COMMIT_EDITMSG`, the branch reference) are the changes that the trash
+`COMMIT_EDITMSG`, the branch reference) are the changes that the journal
 records to undo the commit; the result lists them in `changes` and does not
 count them as files of the commit.
 
@@ -129,7 +120,7 @@ not change the result.
 | `author` | `text` | the repository configuration | Author as Name <email>. |
 | `allow_empty` | `bool` | `false` | Allow a commit without changes. |
 | `hooks` | `bool` | `true` | Run the pre-commit, prepare-commit-msg, commit-msg and post-commit hooks of the repository as user programs. |
-| `sign` | `bool \| enum(auto)` | `auto` | Sign the commit with the signing key of the repository configuration: auto follows commit.gpgSign, true signs, false does not. |
+| `sign` | `bool` | the setting commit.gpgSign of the repository configuration | Sign the commit with the signing key of the repository configuration. |
 | `exclude` | `list<glob>` | `[]` | Paths to leave out of the commit; the report counts the excluded files. |
 | `expect_state` | `text` | none | State token from an earlier read; nothing changes when the repository state differs. |
 
@@ -148,7 +139,7 @@ not change the result.
 | Reversibility | `reversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | Undo moves the branch reference back; the working tree is not changed and written objects remain in the repository. |
-| External use | `user_program`: `gpg`, `gpgsm`, `ssh-keygen`; Runs the program of the signature format when the commit is signed, whether sign is given or commit.gpgSign is set: gpg (gpg.openpgp.program or gpg.program) for OpenPGP, gpgsm (gpg.x509.program) for X.509, and ssh-keygen when gpg.ssh.program or gpg.ssh.defaultKeyCommand is set for SSH; runs the pre-commit, prepare-commit-msg, commit-msg and post-commit hooks of the repository as user programs when hooks is given. |
+| External use | `user_program`: `gpg`; Runs gpg (gpg.openpgp.program or gpg.program) when the commit is signed with an OpenPGP key, whether sign is given or commit.gpgSign is set; runs the pre-commit, prepare-commit-msg, commit-msg and post-commit hooks of the repository as user programs when hooks is given. |
 
 ## Examples
 

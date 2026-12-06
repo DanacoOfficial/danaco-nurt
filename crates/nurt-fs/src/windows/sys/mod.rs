@@ -6,7 +6,7 @@
 // Responsibility:   System layer of the Windows back end.
 // Dependencies:     nurt_contracts, sha2, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! System layer of the Windows back end.
