@@ -5,7 +5,7 @@ section: quality
 order: 1
 eyebrow: Quality
 lead: "The scope of the checks, the verification methods and the results for the current release."
-updated: 2026-12-04
+updated: 2026-12-06
 toc: true
 related: [quality/testing, quality/conformance, quality/performance, project/status]
 keywords: [quality, tests, conformance, lint, dependency policy, coverage]
@@ -17,7 +17,7 @@ keywords: [quality, tests, conformance, lint, dependency policy, coverage]
 
 ## Checks and results
 
-Every change to Danaco Nurt passes the workflows in `.github/workflows` and the scripts in `tools/ci` and `tools/release`. The workflows format and lint the code, build and test the workspace on Linux, macOS and Windows, measure line coverage, build the documentation, evaluate the dependency policy, check the content of the repository and the commit messages, and run the test suites of the language bindings, the integrations, the packages and the benchmark of tasks. The release workflow verifies the checksums of the archives, signs them and installs the published packages on clean systems.
+The checks of Danaco Nurt are defined in the workflows of `.github/workflows` and in the scripts of `tools/ci` and `tools/release`. The workflows of GitHub Actions are switched off in the repository; before a release the script `tools/release/full-check.sh` runs the same checks, and the workspace tests run on Linux and on Windows. The results below are those of the check of release 0.1.8. The workflows format and lint the code, build and test the workspace on Linux, macOS and Windows, measure line coverage, build the documentation, evaluate the dependency policy, check the content of the repository and the commit messages, and run the test suites of the language bindings, the integrations, the packages and the benchmark of tasks. The release workflow verifies the checksums of the archives, signs them and installs the published packages on clean systems.
 
 The Test job builds the workspace with `--all-targets` and runs every test with `cargo nextest` and the documentation tests with `cargo test --doc`. The Clippy job runs `cargo clippy --workspace --all-targets --locked -- -D warnings` on the three operating systems, so a warning is a failure. The Coverage job runs the six critical crates and then the whole workspace under `cargo llvm-cov` with a failing threshold for each. The Dependency policy job runs `cargo deny` for bans, licences, sources and advisories. Every command uses `--locked`, so a build uses the versions recorded in `Cargo.lock`.
 
@@ -33,18 +33,18 @@ The workspace has <Fact id="crates" inline /> crates and the specification has <
 
 | Check | What it verifies | Where it is defined | Result |
 |---|---|---|---|
-| Workspace tests | the behaviour of the crates, unit and integration level | `ci.yml` job Test; `tests/` and `crates/*/tests` | 20,102 passed (version 0.1.7, Linux, 4 December 2026) |
-| Differential tests against git | the `git.*` commands produce the state that `git` produces, and their undo restores the initial state | crate `nurt-git-difftest` | 775 of 775 agree (version 0.1.7, 4 December 2026) |
-| Scenarios on a clean system | the release archives work on a minimal Debian 13 | `tools/release/scenarios.sh`, `clean-linux-check.sh` | 19 scenarios passed with the `gnu` archive (version 0.1.7, Debian 13, 4 December 2026) |
+| Workspace tests | the behaviour of the crates, unit and integration level | `ci.yml` job Test; `tests/` and `crates/*/tests` | 19,274 passed (version 0.1.8, Linux, 6 December 2026) |
+| Differential tests against git | the `git.*` commands produce the state that `git` produces, and their undo restores the initial state | crate `nurt-git-difftest` | 778 of 778 agree (version 0.1.8, 6 December 2026) |
+| Scenarios on a clean system | the release archives work on a minimal Debian 13 | `tools/release/scenarios.sh`, `clean-linux-check.sh` | 18 of 19 Linux scenarios passed (T12, the undo of 3000 files, exceeded its 60 s limit) with the `gnu` archive (version 0.1.8, Debian 13, 6 December 2026) |
 | Line coverage | the share of lines that the tests execute | `ci.yml` job Coverage | the job requires 80 percent for the workspace and 90 percent for six critical crates |
-| Lint and format | formatting, compiler and clippy warnings | `ci.yml` jobs Format and Clippy | `fmt` and `clippy -D warnings` clean on Linux (version 0.1.7, 4 December 2026) |
+| Lint and format | formatting, compiler and clippy warnings | `ci.yml` jobs Format and Clippy | `fmt` without changes; `clippy -D warnings` without warnings on Linux and Windows (version 0.1.8, 6 December 2026) |
 | Cross-target check | the contract crate compiles for four more targets | `ci.yml` job Check | `cargo check -p nurt-contracts` for aarch64 Linux, Windows MSVC and both macOS targets |
-| Dependency policy | licences, bans, sources and advisories | `deny.toml`, `ci.yml` job Dependency policy | passed, no findings (version 0.1.7, 4 December 2026) |
-| Documentation build | rustdoc has no warnings; command pages agree with the catalog; every documented example passes the checker | `ci.yml` job Documentation, crate `nurt-docgen` | passed (version 0.1.7, Linux, 4 December 2026) |
-| Repository hygiene | content, language, style and file headers | `tools/ci/repo-hygiene.sh`, `hygiene.yml` | passed (version 0.1.7, 4 December 2026) |
+| Dependency policy | licences, bans, sources and advisories | `deny.toml`, `ci.yml` job Dependency policy | passed, no findings (version 0.1.8, 6 December 2026) |
+| Documentation build | rustdoc has no warnings; command pages agree with the catalog; every documented example passes the checker | `ci.yml` job Documentation, crate `nurt-docgen` | passed (version 0.1.8, Linux, 6 December 2026) |
+| Repository hygiene | content, language, style and file headers | `tools/ci/repo-hygiene.sh`, `hygiene.yml` | passed (version 0.1.8, 6 December 2026) |
 | Commit messages | subjects, bodies and sign-off of commits follow the convention | `tools/ci/check-commits.sh`, `hygiene.yml` | applied to every commit of a pull request |
-| Packaging tests | installers, packages and manifests | `packaging/tests`, `packaging.yml` | 42 tests of the release scripts passed (version 0.1.7, 4 December 2026) |
-| Benchmark of tasks | tasks and oracles of `nurt-bench` are well formed | `bench/`, `bench-oracles.yml` | 648 tasks validated, 122 oracle tests passed, 3 skipped (version 0.1.7, 4 December 2026) |
+| Packaging tests | installers, packages and manifests | `packaging/tests`, `packaging.yml` | 275 tests of the release scripts passed, 1 skipped (version 0.1.8, 6 December 2026) |
+| Benchmark of tasks | tasks and oracles of `nurt-bench` are well formed | `bench/`, `bench-oracles.yml` | 648 tasks validated, 122 oracle tests passed, 3 skipped (version 0.1.8, 6 December 2026) |
 
 ## Test levels
 

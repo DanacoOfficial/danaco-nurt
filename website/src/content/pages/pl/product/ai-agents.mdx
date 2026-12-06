@@ -5,7 +5,7 @@ section: product
 order: 7
 eyebrow: Produkt
 lead: "Jedno narzędzie nurt, trzy metody integracji i ustrukturyzowany raport z każdego wywołania, przetwarzany automatycznie przez platformę agentową."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [product/effect-reports, product/journal-and-undo, architecture/protocols, product/integrations, ai/overview]
 keywords: [agenci, MCP, JSON-RPC, definicja narzędzia, polityka, kosz]
 ---
@@ -56,7 +56,7 @@ Serwer zaimplementowany w `crates/nurt-mcp` udostępnia trzy narzędzia oraz zas
 | `nurt_help` | wbudowana pomoc w postaci tekstu |
 | zasoby | `nurt://help/{topic}`, `nurt://schema/{name}`, `nurt://describe/core`, `nurt://describe/group/{name}` |
 
-Serwer obsługuje cztery wersje protokołu, od `2024-11-05` do `2025-11-25`. Postęp jest przekazywany w powiadomieniach `notifications/progress`, a powiadomienie `notifications/cancelled` przerywa wykonywany program. Transport HTTP domyślnie nasłuchuje na adresie `127.0.0.1` i obsługuje opcjonalne uwierzytelnianie tokenem typu bearer ([README modułu](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/crates/nurt-mcp/README.md)).
+Serwer obsługuje cztery wersje protokołu, od `2024-11-05` do `2025-11-25`. Postęp jest przekazywany w powiadomieniach `notifications/progress`, a powiadomienie `notifications/cancelled` przerywa wykonywany program. Transport HTTP domyślnie nasłuchuje na adresie `127.0.0.1` i obsługuje opcjonalne uwierzytelnianie tokenem typu bearer ([README modułu](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/crates/nurt-mcp/README.md)).
 
 ## Serwer JSON-RPC
 

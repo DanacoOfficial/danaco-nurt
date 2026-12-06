@@ -5,7 +5,7 @@ section: quality
 order: 5
 eyebrow: Quality
 lead: "The guarantees of the change trash when execution is interrupted or the disk runs out of space, and how they are verified."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [quality/testing, product/journal-and-undo, architecture/crates]
 keywords: [trash, crash, recovery, irreversible, disk space, tmpfs, spool, macOS]
 ---
@@ -35,8 +35,8 @@ The crate `nurt-crashfs` is a test harness, not part of the shipped program. It 
 The trash suites in `tests/d2` run on this harness. The target `crash` holds crash points, fault injection, capacity, reclaim, undo and scale cases. The target `coverage` checks the table `tables/journal-coverage.toml` against the command catalog and runs an undo and redo round trip for each row. The target `property` runs random sequences of operations, undos, limit changes, clock steps and restarts against a reference model. The target `retention` covers step, age and size limits and the space reserve, and the target `volumes` runs on prepared file-backed volumes and overlay mounts. The long crash corpora run 100,000 crash points each.
 
 <Stats>
-  <Stat value="319" label="rows of the coverage table" source="tables/journal-coverage.toml, version 0.1.7" />
-  <Stat value="358" label="coverage cases, one per test function" source="tests/d2/coverage, version 0.1.7" />
+  <Stat value="320" label="rows of the coverage table" source="tables/journal-coverage.toml, version 0.1.8" />
+  <Stat value="362" label="coverage cases, one per test function" source="tests/d2/coverage, version 0.1.8" />
 </Stats>
 
 Of the 319 rows, 137 are marked `full` and 102 are marked `no_effect`, for commands without an effect on the file system.

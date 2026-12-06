@@ -5,7 +5,7 @@ section: quality
 order: 1
 eyebrow: Jakość
 lead: "Zakres kontroli, metody weryfikacji i wyniki dla bieżącego wydania."
-updated: 2026-12-04
+updated: 2026-12-06
 toc: true
 related: [quality/testing, quality/conformance, quality/performance, project/status]
 keywords: [jakość, testy, zgodność, lint, polityka zależności, pokrycie]
@@ -17,7 +17,7 @@ keywords: [jakość, testy, zgodność, lint, polityka zależności, pokrycie]
 
 ## Kontrole i wyniki
 
-Każda zmiana w Danaco Nurt przechodzi przez przepływy w `.github/workflows` oraz skrypty w `tools/ci` i `tools/release`. Przepływy formatują kod i sprawdzają go lintem, budują i testują przestrzeń roboczą na Linuksie, macOS i Windows, mierzą pokrycie wierszy, budują dokumentację, oceniają politykę zależności, sprawdzają zawartość repozytorium i komunikaty commitów oraz uruchamiają zestawy testów powiązań językowych, integracji, pakietów i benchmarku zadań. Przepływ wydania weryfikuje sumy kontrolne archiwów, podpisuje je i instaluje opublikowane pakiety na czystych systemach.
+Kontrole Danaco Nurt są zdefiniowane w przepływach `.github/workflows` oraz w skryptach `tools/ci` i `tools/release`. Przepływy GitHub Actions są w repozytorium wyłączone; przed wydaniem skrypt `tools/release/full-check.sh` wykonuje te same kontrole, a testy przestrzeni roboczej są uruchamiane w systemach Linux i Windows. Poniższe wyniki pochodzą z kontroli wydania 0.1.8. Przepływy formatują kod i sprawdzają go lintem, budują i testują przestrzeń roboczą na Linuksie, macOS i Windows, mierzą pokrycie wierszy, budują dokumentację, oceniają politykę zależności, sprawdzają zawartość repozytorium i komunikaty commitów oraz uruchamiają zestawy testów powiązań językowych, integracji, pakietów i benchmarku zadań. Przepływ wydania weryfikuje sumy kontrolne archiwów, podpisuje je i instaluje opublikowane pakiety na czystych systemach.
 
 Zadanie Test buduje przestrzeń roboczą z `--all-targets`, uruchamia każdy test przez `cargo nextest`, a testy dokumentacji przez `cargo test --doc`. Zadanie Clippy uruchamia `cargo clippy --workspace --all-targets --locked -- -D warnings` na trzech systemach operacyjnych, więc ostrzeżenie jest niepowodzeniem. Zadanie Coverage uruchamia sześć modułów krytycznych, a potem całą przestrzeń roboczą pod `cargo llvm-cov` z progiem niepowodzenia dla każdego z tych przebiegów. Zadanie Dependency policy uruchamia `cargo deny` dla zakazów, licencji, źródeł i zaleceń bezpieczeństwa. Każde polecenie używa `--locked`, więc budowa korzysta z wersji zapisanych w `Cargo.lock`.
 
@@ -33,18 +33,18 @@ Przestrzeń robocza ma <Fact id="crates" inline /> modułów, a specyfikacja <Fa
 
 | Kontrola | Co weryfikuje | Gdzie jest zdefiniowana | Wynik |
 |---|---|---|---|
-| Testy przestrzeni roboczej | zachowanie modułów, poziom jednostkowy i integracyjny | `ci.yml`, zadanie Test; `tests/` i `crates/*/tests` | 20 102 zaliczonych (wersja 0.1.7, Linux, 4 grudnia 2026) |
-| Testy różnicowe względem git | polecenia `git.*` dają stan, który daje `git`, a ich cofnięcie przywraca stan początkowy | moduł `nurt-git-difftest` | 775 z 775 zgodnych (wersja 0.1.7, 4 grudnia 2026) |
-| Scenariusze na czystym systemie | archiwa wydania działają na minimalnym Debianie 13 | `tools/release/scenarios.sh`, `clean-linux-check.sh` | 19 scenariuszy zaliczonych z archiwum `gnu` (wersja 0.1.7, Debian 13, 4 grudnia 2026) |
+| Testy przestrzeni roboczej | zachowanie modułów, poziom jednostkowy i integracyjny | `ci.yml`, zadanie Test; `tests/` i `crates/*/tests` | 19 274 zaliczone (wersja 0.1.8, Linux, 6 grudnia 2026) |
+| Testy różnicowe względem git | polecenia `git.*` dają stan, który daje `git`, a ich cofnięcie przywraca stan początkowy | moduł `nurt-git-difftest` | 778 z 778 zgodnych (wersja 0.1.8, 6 grudnia 2026) |
+| Scenariusze na czystym systemie | archiwa wydania działają na minimalnym Debianie 13 | `tools/release/scenarios.sh`, `clean-linux-check.sh` | 18 z 19 scenariuszy linuksowych zaliczonych (T12, cofnięcie 3000 plików, przekroczył limit 60 s) z archiwum `gnu` (wersja 0.1.8, Debian 13, 6 grudnia 2026) |
 | Pokrycie wierszy | udział wierszy wykonywanych przez testy | `ci.yml`, zadanie Coverage | zadanie wymaga 80 procent dla przestrzeni roboczej i 90 procent dla sześciu modułów krytycznych |
-| Lint i format | formatowanie, ostrzeżenia kompilatora i clippy | `ci.yml`, zadania Format i Clippy | `fmt` i `clippy -D warnings` bez uwag w Linuksie (wersja 0.1.7, 4 grudnia 2026) |
+| Lint i format | formatowanie, ostrzeżenia kompilatora i clippy | `ci.yml`, zadania Format i Clippy | `fmt` bez zmian; `clippy -D warnings` bez ostrzeżeń na Linuksie i Windows (wersja 0.1.8, 6 grudnia 2026) |
 | Kontrola celów krzyżowych | moduł kontraktów kompiluje się dla czterech dalszych celów | `ci.yml`, zadanie Check | `cargo check -p nurt-contracts` dla aarch64 Linux, Windows MSVC i obu celów macOS |
-| Polityka zależności | licencje, zakazy, źródła i zalecenia bezpieczeństwa | `deny.toml`, `ci.yml`, zadanie Dependency policy | zaliczona, bez ustaleń (wersja 0.1.7, 4 grudnia 2026) |
-| Budowa dokumentacji | rustdoc bez ostrzeżeń; strony poleceń zgodne z katalogiem; każdy przykład z dokumentacji przechodzi kontrolę | `ci.yml`, zadanie Documentation, moduł `nurt-docgen` | zaliczona (wersja 0.1.7, Linux, 4 grudnia 2026) |
-| Higiena repozytorium | zawartość, język, styl i nagłówki plików | `tools/ci/repo-hygiene.sh`, `hygiene.yml` | zaliczona (wersja 0.1.7, 4 grudnia 2026) |
+| Polityka zależności | licencje, zakazy, źródła i zalecenia bezpieczeństwa | `deny.toml`, `ci.yml`, zadanie Dependency policy | zaliczona, bez ustaleń (wersja 0.1.8, 6 grudnia 2026) |
+| Budowa dokumentacji | rustdoc bez ostrzeżeń; strony poleceń zgodne z katalogiem; każdy przykład z dokumentacji przechodzi kontrolę | `ci.yml`, zadanie Documentation, moduł `nurt-docgen` | zaliczona (wersja 0.1.8, Linux, 6 grudnia 2026) |
+| Higiena repozytorium | zawartość, język, styl i nagłówki plików | `tools/ci/repo-hygiene.sh`, `hygiene.yml` | zaliczona (wersja 0.1.8, 6 grudnia 2026) |
 | Komunikaty commitów | tematy, treści i podpis `Signed-off-by` commitów zgodne z konwencją | `tools/ci/check-commits.sh`, `hygiene.yml` | stosowana do każdego commitu pull requestu |
-| Testy pakietów | instalatory, pakiety i manifesty | `packaging/tests`, `packaging.yml` | 42 testy skryptów wydania zaliczone (wersja 0.1.7, 4 grudnia 2026) |
-| Benchmark zadań | zadania i weryfikatory `nurt-bench` mają poprawną postać | `bench/`, `bench-oracles.yml` | 648 zadań zweryfikowanych, 122 testy weryfikatorów zaliczone, 3 pominięte (wersja 0.1.7, 4 grudnia 2026) |
+| Testy pakietów | instalatory, pakiety i manifesty | `packaging/tests`, `packaging.yml` | 275 testów skryptów wydania zaliczonych, 1 pominięty (wersja 0.1.8, 6 grudnia 2026) |
+| Benchmark zadań | zadania i weryfikatory `nurt-bench` mają poprawną postać | `bench/`, `bench-oracles.yml` | 648 zadań zweryfikowanych, 122 testy weryfikatorów zaliczone, 3 pominięte (wersja 0.1.8, 6 grudnia 2026) |
 
 ## Poziomy testów
 

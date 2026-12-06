@@ -5,7 +5,7 @@ section: architecture
 order: 3
 eyebrow: Architecture
 lead: "The code is divided into modules by architecture layer, and the permitted dependencies between them are defined in a data file and verified by a test."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [architecture/overview, architecture/engine, architecture/dependencies]
 keywords: [crates, workspace, layers, vendored, jaq-json, pdf-extract]
 ---
@@ -22,9 +22,9 @@ keywords: [crates, workspace, layers, vendored, jaq-json, pdf-extract]
 
 The tables below list every directory of `crates/`. The description of each crate is the `description` field of its `Cargo.toml`, without the product name where the field repeats it; every crate of the workspace has one, and it states the role of the crate in the system. The grouping is the build layer assigned to the crate in `tables/crate-graph.toml`. A crate depends only on crates of the same or a lower layer, and the test `workspace_graph.rs` of `nurt-contracts` fails when a manifest breaks that rule, declares a dependency the table does not allow or has no entry in the table. The functional view of the same crates is on the [overview](/architecture/overview/) page.
 
-Every crate inherits the edition 2024, the minimum Rust version 1.98, the license Apache-2.0 and the lint table of the workspace manifest. The lints deny `unsafe_code`. A crate that calls an operating system interface, a foreign library or the JavaScript engine allows it for the crate, the module or the function that makes the call; in version 0.1.7 these are `nurt-cmd`, `nurt-doc`, `nurt-ext`, `nurt-ffi`, `nurt-fs`, `nurt-interp-host`, `nurt-js`, `nurt-net`, `nurt-node-bindings`, `nurt-proc`, `nurt-programs`, `nurt-service`, `nurt-shcompat`, `nurt-sys` and `nurt-syslog`. The lints also flag a `pub` item that `lib.rs` does not reach, and library crates document every public item.
+Every crate inherits the edition 2024, the minimum Rust version 1.98, the license Apache-2.0 and the lint table of the workspace manifest. The lints deny `unsafe_code`. A crate that calls an operating system interface, a foreign library or the JavaScript engine allows it for the crate, the module or the function that makes the call; in version 0.1.8 these are `nurt-cmd`, `nurt-doc`, `nurt-ext`, `nurt-ffi`, `nurt-fs`, `nurt-interp-host`, `nurt-js`, `nurt-net`, `nurt-node-bindings`, `nurt-proc`, `nurt-programs`, `nurt-service`, `nurt-shcompat`, `nurt-sys` and `nurt-syslog`. The lints also flag a `pub` item that `lib.rs` does not reach, and library crates document every public item.
 
-The workspace crates take the version 0.1.7 and `publish = false` from the workspace manifest. The two vendored crates keep the versions of their upstream sources, 2.0.3 for `jaq-json` and 0.12.1 for `nurt-pdf-extract`.
+The workspace crates take the version 0.1.8 and `publish = false` from the workspace manifest. The two vendored crates keep the versions of their upstream sources, 2.0.3 for `jaq-json` and 0.12.1 for `nurt-pdf-extract`.
 
 The layers have these roles. The contract layer, `nurt-contracts`, holds the types, traits and schemas shared by every crate. The foundation layer holds the values of the language and the command registry. The base layer holds the file system layer, the syntax and the test support. The library layer holds reusable services such as the trash, the report, the planner and the text, document, code and process libraries. The component layer holds the commands, the binding, the execution and the extension points. The host layer composes all components into the engine facade and the background service. The interface layer holds the entry points: the C interface, the command line and the Model Context Protocol server. The tool layer holds the conformance suite and the benchmark. The test support crate `nurt-testkit` is also a development dependency of any crate of the base layer or above.
 
@@ -47,7 +47,7 @@ Each crate exposes what its `lib.rs` re-exports, and its internal modules are pr
 
 | Crate | What it does |
 |---|---|
-| `nurt-trash` | Trash of the trash: recording, recovery, undo, redo and retention. |
+| `nurt-trash` | Trash: the entries with the previous content, recovery, undo, redo and retention. |
 | `nurt-space` | Free space measurement, admission and reclamation for the trash. |
 | `nurt-crashfs` | Crash and fault injection harness of the trash. |
 | `nurt-report` | Change report model and renderers. |
