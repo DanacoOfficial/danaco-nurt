@@ -491,6 +491,11 @@ their own version numbers, described in the specification.
   from the random source of the operating system. It took it from the shared
   generator of the cmdlets, which `Get-Random -SetSeed` makes repeatable; that
   generator is now used only when the system source fails.
+- `nurt-cmd` builds on Windows on its own: its manifest enables the
+  `Win32_UI_WindowsAndMessaging` feature of `windows-sys`, which
+  `ShellExecuteW` needs. In a build of the whole workspace another crate
+  enabled the feature, so the missing feature showed only in a build of the
+  crate alone.
 
 ## [0.1.7] - 2026-12-04
 
