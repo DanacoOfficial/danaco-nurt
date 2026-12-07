@@ -6,7 +6,7 @@
 // Responsibility:   Scanner of the Node-API functions that nurt-napi exports under their C names.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scanner of the exported Node-API functions.

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the bootstrap bindings: constants, options, types, util, async_wrap, icu, blob, messaging, contextify, modules and the small bindings.
 // Dependencies:     nurt_js, nurt_node_bindings
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the bindings that the bootstrap of `lib/` reads. Each test starts a

@@ -6,7 +6,7 @@
 // Responsibility:   Process core, timers, console and event hooks that the host installs before the first script.
 // Dependencies:     host object and internalBinding of the host
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // The host evaluates this file as a function expression and calls it with

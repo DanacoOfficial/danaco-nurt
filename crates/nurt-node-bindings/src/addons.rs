@@ -6,7 +6,7 @@
 // Responsibility:   The registration point of the loader of native add-ons that process.dlopen calls.
 // Dependencies:     std, nurt_js
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The loader of native add-ons.

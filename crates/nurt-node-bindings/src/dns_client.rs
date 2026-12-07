@@ -6,7 +6,7 @@
 // Responsibility:   DNS client of the cares_wrap binding: server list, query exchange over UDP and TCP, answer filtering and error codes.
 // Dependencies:     hickory_resolver (message types only), std
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! DNS client of the `cares_wrap` binding.

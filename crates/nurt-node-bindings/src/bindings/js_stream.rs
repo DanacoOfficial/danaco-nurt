@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('js_stream') binding: the JSStream handle that a stream written in JavaScript drives.
 // Dependencies:     nurt_js, crate::bindings::async_wrap, crate::bindings::stream_wrap, crate::environment, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `js_stream` binding.

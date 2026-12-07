@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('wasi') binding: the WASI class with the system calls of wasi_snapshot_preview1.
 // Dependencies:     nurt_js, crate::bindings::webassembly, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `wasi` binding.

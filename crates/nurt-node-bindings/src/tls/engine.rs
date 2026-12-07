@@ -6,7 +6,7 @@
 // Responsibility:   The TlsEngine class that the TLSWrap of tls_wrap drives: the script-facing side of a TLS session.
 // Dependencies:     nurt_js, crate::tls::session, crate::tls::certificate, crate::tls::secure_context
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `TlsEngine` class.

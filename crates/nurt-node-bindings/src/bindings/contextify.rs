@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('contextify') binding: script and function compilation, vm contexts and syntax detection.
 // Dependencies:     nurt_js, crate::environment, crate::errors, crate::bindings::builtins
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `contextify` binding.

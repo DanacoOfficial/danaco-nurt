@@ -6,7 +6,7 @@
 // Responsibility:   Locations of the command log (`nurt.log`) and of the trash (`nurt.trash`) of an account.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Locations of the command log (`nurt.log`) and of the trash (`nurt.trash`)

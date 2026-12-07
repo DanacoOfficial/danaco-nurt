@@ -6,7 +6,7 @@
 # Responsibility:   Package manifest of the native bindings and the event loop of the Node layer.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]

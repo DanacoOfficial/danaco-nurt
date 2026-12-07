@@ -6,7 +6,7 @@
 // Responsibility:   Local sockets of Pipe handles: Unix domain sockets and Windows named pipes (bind, listen, accept, connect, mode, close).
 // Dependencies:     nurt_js, crate::bindings::stream_wrap, crate::sockets, crate::windows_pipe, crate::environment, crate::loop_api, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Local sockets of `Pipe` handles.

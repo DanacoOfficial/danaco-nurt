@@ -6,7 +6,7 @@
 // Responsibility:   One TLS connection as a state machine over byte buffers: handshake, application data and close.
 // Dependencies:     rustls, crate::tls::context, crate::tls::verify
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! One TLS connection.

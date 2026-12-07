@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('worker') binding: the identity of the thread and the Worker handle that runs a runtime on a second thread.
 // Dependencies:     nurt_js, crate::bindings::messaging, crate::environment, crate::errors, crate::loop_api
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `worker` binding.

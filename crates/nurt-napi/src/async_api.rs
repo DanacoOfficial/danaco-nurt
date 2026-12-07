@@ -6,7 +6,7 @@
 // Responsibility:   Node-API functions of node_api.h that involve the event loop: asynchronous work, threadsafe functions, async contexts, cleanup hooks, versions and the libuv loop.
 // Dependencies:     std, nurt_js, nurt_node_bindings, crate::env, crate::types
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The functions of Node-API that involve the event loop.
