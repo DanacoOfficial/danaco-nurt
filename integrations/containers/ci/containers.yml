@@ -6,15 +6,26 @@
 # Responsibility:   Configuration or workflow definition of integrations/containers/ci/containers.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: containers
 
+# The lint job runs for a push and for a pull request, including a pull request
+# from a fork, that changes the image definitions. The job publish runs only for
+# a release or a manual dispatch. The event pull_request gives a fork a
+# read-only token and no secrets.
 on:
-  pull_request:
+  push:
+    branches: [main, "release-*"]
     paths:
       - integrations/containers/**
+      - .github/workflows/integrations-containers.yml
+  pull_request:
+    branches: [main, "release-*"]
+    paths:
+      - integrations/containers/**
+      - .github/workflows/integrations-containers.yml
   release:
     types: [published]
   workflow_dispatch:
@@ -25,6 +36,12 @@ on:
 
 permissions:
   contents: read
+
+# A newer run for the same pull request or branch cancels the older one. A run
+# for a release or a manual dispatch is never cancelled.
+concurrency:
+  group: containers-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 env:
   REGISTRY: ghcr.io
@@ -61,7 +78,7 @@ jobs:
 
   publish:
     name: Build and publish
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -105,7 +122,8 @@ jobs:
           mkdir -p "$context/amd64" "$context/arm64" "$downloads"
           gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$downloads" \
             --pattern "nurt-$VERSION-*-unknown-linux-musl.tar.gz" --pattern checksums.txt
-          (cd "$downloads" && grep -F -- "-unknown-linux-musl.tar.gz" checksums.txt | sha256sum --check --strict)
+          # checksums.txt also lists nurt-lib-<version>-*-musl archives, which this job does not download.
+          (cd "$downloads" && grep -F -- "nurt-$VERSION-" checksums.txt | grep -F -- "-unknown-linux-musl.tar.gz" | sha256sum --check --strict)
           tar -xzf "$downloads/nurt-$VERSION-x86_64-unknown-linux-musl.tar.gz" -C "$context/amd64" \
             --strip-components=1 "nurt-$VERSION-x86_64-unknown-linux-musl/nurt"
           tar -xzf "$downloads/nurt-$VERSION-aarch64-unknown-linux-musl.tar.gz" -C "$context/arm64" \
