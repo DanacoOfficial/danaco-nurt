@@ -41,7 +41,7 @@ use nurt_js::{
 
 use crate::bindings::fs::codec;
 use crate::errors;
-use crate::tls::certificate::{CertInfo, KeyInfo, describe};
+use crate::tls::certificate::{CertInfo, KeyInfo, describe, info_access};
 use crate::tls::secure_context::{bytes_arg, context_of};
 use crate::tls::session::{HANDSHAKE_DONE, PEER_CLOSED, Session, CLIENT_HELLO, FAILED};
 use crate::tls::verify::is_self_signed;
@@ -281,14 +281,31 @@ fn attributes_object(scope: &mut dyn Scope, attributes: &[(String, String)]) -> 
     Ok(object)
 }
 
-fn certificate_object(scope: &mut dyn Scope, info: &CertInfo) -> JsResult<Value> {
+/// The object of `getPeerCertificate()` and `X509Certificate.toLegacyObject()`.
+/// As in Node, it always has the same keys in the same order, and a key without
+/// a value holds `undefined`.
+pub(crate) fn certificate_object(scope: &mut dyn Scope, info: &CertInfo) -> JsResult<Value> {
     let object = scope.new_object()?;
+    let undefined = scope.undefined();
+    for name in [
+        "subject", "issuer", "subjectaltname", "infoAccess", "ca", "modulus", "exponent", "pubkey", "bits",
+        "valid_from", "valid_to", "fingerprint", "fingerprint256", "fingerprint512", "ext_key_usage",
+        "serialNumber", "raw", "asn1Curve", "nistCurve",
+    ] {
+        scope.set_named(object, name, undefined)?;
+    }
     let subject = attributes_object(scope, &info.subject)?;
     scope.set_named(object, "subject", subject)?;
     let issuer = attributes_object(scope, &info.issuer)?;
     scope.set_named(object, "issuer", issuer)?;
     if let Some(names) = &info.alt_names {
         scope.set_string(object, "subjectaltname", names)?;
+    }
+    // `translatePeerCertificate` of the library turns the text into an object.
+    let access = info_access(&info.raw);
+    if !access.is_empty() {
+        let lines: Vec<String> = access.iter().map(|(method, uri)| format!("{method}:{uri}")).collect();
+        scope.set_string(object, "infoAccess", &lines.join("\n"))?;
     }
     scope.set_bool(object, "ca", info.ca)?;
     match &info.key {
