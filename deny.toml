@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of deny.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Dependency policy checked by cargo-deny (`cargo deny --locked check`).
@@ -110,11 +110,13 @@ deny = [
 ]
 
 [sources]
-# Dependencies are taken from crates.io only.
+# Dependencies are taken from crates.io, with one exception: the Danaco fork of
+# rquickjs, which carries the patched rquickjs-sys that the workspace selects
+# through `[patch.crates-io]` in Cargo.toml.
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = []
+allow-git = ["https://github.com/DanacoGroup/rquickjs"]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
