@@ -345,6 +345,10 @@ their own version numbers, described in the specification.
 - The source copies of the workflows in `bindings/*/ci`, `integrations/*/ci`
   and `bench/oracles/ci` equal the installed files in `.github/workflows`
   except their `Module` and `Responsibility` lines.
+- The conventions of branches and releases, `tools/release/README.md`,
+  `tools/release/full-check.sh` and the quality pages of the website (English
+  and Polish) state that every pull request runs the whole `ci.yml` and name
+  its jobs instead of the removed `hygiene.yml`.
 - Criterion C18 of the Node host records the size of the executable without
   a limit: the gate of a growth of at most 12 000 000 bytes relative to 0.1.5
   is removed from `spec/node.md`, `bench/suites/gates.toml` and the acceptance

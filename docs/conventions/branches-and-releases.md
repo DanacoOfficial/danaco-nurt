@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Branches and releases
@@ -125,14 +125,20 @@ published without the merge into `main`.
 
 ## The full check
 
-The checks of a pull request finish in seconds. The builds, the tests, the
-documentation, the dependency audit, the hygiene scan and the workflows of the
-bindings (`bindings-*.yml`, which run only after a merge into `main` or a
-release branch) run in full later, so a fault that only they find would
-appear on `main` after the merge. The release 0.1.5 merged with a stale
-`bindings/python/src/nurt/types.py`, and the workflow `python-binding` failed
-on `main`; the hygiene job `Repository content` exceeded its time limit there
-as well.
+Every pull request runs the whole workflow
+[ci.yml](../../.github/workflows/ci.yml): the hygiene scan, ShellCheck,
+actionlint, the commit check, the formatting, Clippy, the tests on Linux,
+macOS and Windows, the documentation build, the dependency policy, the
+cross-target checks and the acceptance run of the Node.js host. The workflows
+of the bindings, of the integrations and of the benchmark oracles run for a
+pull request that changes their paths. The full check repeats these checks
+locally on the head of the release branch, adds the refresh of the patterns
+and the checks of every binding whatever paths the release changes, and
+records the result in one summary, so that the release is merged into `main`
+with the evidence of one run on one commit. The release 0.1.5 merged with a
+stale `bindings/python/src/nurt/types.py`, and the workflow `python-binding`
+failed on `main`; the hygiene job `Repository content` exceeded its time limit
+there as well.
 
 The rule: **a release is merged into `main` only after the full check has
 passed on the head of `release-X.Y.Z`.** The full check is the script
@@ -148,7 +154,7 @@ golden, corpus, hash and tool definition patterns, which must change nothing),
 `docgen-repository`, `deny`, `advisories`, `hygiene-content`, `hygiene-style`,
 `hygiene-headers`, `commits` (`origin/main..HEAD`), `shell-scripts`,
 `actionlint`, `release-tests`, then the checks that the binding workflows run
-after the merge (`bindings-python-types`, `bindings-python-test`,
+for a pull request that changes their paths (`bindings-python-types`, `bindings-python-test`,
 `bindings-python-mypy`, `bindings-python-ruff`, `bindings-node`, `bindings-go`,
 `bindings-dotnet`, `bindings-java`) and `generated-files`, which fails when a
 `--check` option of a generator is used in `tools`, in the workflows or in

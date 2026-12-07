@@ -5,7 +5,7 @@ section: quality
 order: 8
 eyebrow: Jakość
 lead: "Zasady dotyczące kodu, commitów i plików w repozytorium oraz automatyczne kontrole ich przestrzegania."
-updated: 2026-12-06
+updated: 2026-12-07
 related: [quality/supply-chain, project/contributing, quality/testing]
 keywords: [clippy, rustfmt, conventional commits, DCO, higiena, nagłówki, CI, przegląd]
 ---
@@ -42,7 +42,7 @@ Komunikaty commitów stosują Conventional Commits 1.0.0: `<typ>(<zakres>)[!]: <
 feat(journal): record the pre-image of truncated files
 ```
 
-Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Zadanie `commits` w `hygiene.yml` uruchamia go przy każdym pull requeście poza pull requestami bota zależności. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.
+Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Zadanie Commit messages and sign-off w `ci.yml` uruchamia go przy każdym pull requeście poza pull requestami bota zależności. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.
 
 ## Nagłówki licencyjne
 
@@ -50,7 +50,7 @@ Licencja produktu jest podana tylko w `LICENSE` (Apache-2.0). Pliki źródłowe 
 
 ## Kontrole automatyczne
 
-`tools/ci/repo-hygiene.sh` ma trzy grupy kontroli, uruchamiane przez zadanie `content` przepływu `hygiene.yml` jako trzy kroki; pozostałe zadania tego przepływu sprawdzają skrypty powłoki przez ShellCheck, pliki przepływów przez `actionlint` i commity. Skrypt uruchamia pojedynczą kontrolę lub grupę z `--only` i wypisuje je z `--list`; lista wyjątków `tools/ci/hygiene-allow.txt` ma wiersze postaci `<kontrola> <glob>`.
+`tools/ci/repo-hygiene.sh` ma trzy grupy kontroli, uruchamiane przez zadanie Repository content przepływu `ci.yml` jako trzy kroki; zadania Shell scripts, Workflow files oraz Commit messages and sign-off tego przepływu sprawdzają skrypty powłoki przez ShellCheck, pliki przepływów przez `actionlint` i commity. Skrypt uruchamia pojedynczą kontrolę lub grupę z `--only` i wypisuje je z `--list`; lista wyjątków `tools/ci/hygiene-allow.txt` ma wiersze postaci `<kontrola> <glob>`.
 
 | Grupa | Kontrole |
 |---|---|

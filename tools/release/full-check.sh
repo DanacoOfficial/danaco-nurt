@@ -4,18 +4,20 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           tools/release/full-check.sh
-# Responsibility:   Runs the full check of a release branch: every check of the continuous integration, of the hygiene workflow and of the binding workflows that run after a merge into main.
+# Responsibility:   Runs the full check of a release branch: every check of the continuous integration workflow ci.yml and of the binding workflows, plus the refresh of the patterns.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-06
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #
 # Full check of a release branch.
 #
-# The pull requests of a release are checked in seconds; the builds, the tests
-# and the workflows of the bindings run in full only after a merge into main.
-# The release branch is therefore merged into main only after this script has
+# Every pull request runs the whole workflow ci.yml, and the workflows of the
+# bindings run for a pull request that changes their paths. This script repeats
+# those checks on the head of the release branch, adds the refresh of the
+# patterns and the checks of every binding, and records one result for one
+# commit. The release branch is merged into main only after this script has
 # passed on its head: a check that fails after the merge fails on main.
 #
 # The script runs the steps below in this order, each in the repository, and
@@ -42,7 +44,7 @@
 #   hygiene-headers       tools/ci/repo-hygiene.sh --only headers
 #   commits               tools/ci/check-commits.sh <base>..HEAD
 #   shell-scripts         ShellCheck of the tracked shell scripts, as in the
-#                         hygiene workflow
+#                         job Shell scripts of ci.yml
 #   actionlint            actionlint of the workflow files
 #   release-tests         the tests of packaging/tests (release scripts, Windows
 #                         resources, setup, manifests)
@@ -308,7 +310,7 @@ step_shell_scripts() {
   # migration and symbol tests and contain faulty shell code on purpose.
   # The scripts under tests/corpus/scripts are frozen copies of public
   # scripts and of the scripts of this repository, kept unchanged. The set
-  # is the set of the job Shell scripts of the hygiene workflow.
+  # is the set of the job Shell scripts of ci.yml.
   git ls-files -z '*.sh' ':!tests/d1/migrate' ':!tests/d5/code' ':!tests/corpus/scripts' \
     | xargs -0 --no-run-if-empty shellcheck --shell=bash
 }

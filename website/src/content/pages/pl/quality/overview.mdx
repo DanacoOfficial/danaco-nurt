@@ -5,7 +5,7 @@ section: quality
 order: 1
 eyebrow: Jakość
 lead: "Zakres kontroli, metody weryfikacji i wyniki dla bieżącego wydania."
-updated: 2026-12-06
+updated: 2026-12-07
 toc: true
 related: [quality/testing, quality/conformance, quality/performance, project/status]
 keywords: [jakość, testy, zgodność, lint, polityka zależności, pokrycie]
@@ -41,8 +41,8 @@ Przestrzeń robocza ma <Fact id="crates" inline /> modułów, a specyfikacja <Fa
 | Kontrola celów krzyżowych | moduł kontraktów kompiluje się dla czterech dalszych celów | `ci.yml`, zadanie Check | `cargo check -p nurt-contracts` dla aarch64 Linux, Windows MSVC i obu celów macOS |
 | Polityka zależności | licencje, zakazy, źródła i zalecenia bezpieczeństwa | `deny.toml`, `ci.yml`, zadanie Dependency policy | zaliczona, bez ustaleń (wersja 0.1.8, 6 grudnia 2026) |
 | Budowa dokumentacji | rustdoc bez ostrzeżeń; strony poleceń zgodne z katalogiem; każdy przykład z dokumentacji przechodzi kontrolę | `ci.yml`, zadanie Documentation, moduł `nurt-docgen` | zaliczona (wersja 0.1.8, Linux, 6 grudnia 2026) |
-| Higiena repozytorium | zawartość, język, styl i nagłówki plików | `tools/ci/repo-hygiene.sh`, `hygiene.yml` | zaliczona (wersja 0.1.8, 6 grudnia 2026) |
-| Komunikaty commitów | tematy, treści i podpis `Signed-off-by` commitów zgodne z konwencją | `tools/ci/check-commits.sh`, `hygiene.yml` | stosowana do każdego commitu pull requestu |
+| Higiena repozytorium | zawartość, język, styl i nagłówki plików | `tools/ci/repo-hygiene.sh`, `ci.yml`, zadanie Repository content | zaliczona (wersja 0.1.8, 6 grudnia 2026) |
+| Komunikaty commitów | tematy, treści i podpis `Signed-off-by` commitów zgodne z konwencją | `tools/ci/check-commits.sh`, `ci.yml`, zadanie Commit messages and sign-off | stosowana do każdego commitu pull requestu |
 | Testy pakietów | instalatory, pakiety i manifesty | `packaging/tests`, `packaging.yml` | 275 testów skryptów wydania zaliczonych, 1 pominięty (wersja 0.1.8, 6 grudnia 2026) |
 | Benchmark zadań | zadania i weryfikatory `nurt-bench` mają poprawną postać | `bench/`, `bench-oracles.yml` | 648 zadań zweryfikowanych, 122 testy weryfikatorów zaliczone, 3 pominięte (wersja 0.1.8, 6 grudnia 2026) |
 
@@ -58,9 +58,9 @@ Przestrzeń robocza ma <Fact id="crates" inline /> modułów, a specyfikacja <Fa
 
 ## Ciągła integracja
 
-Przepływ `ci.yml` działa przy wypchnięciach do `main`, pull requestach, grupach scalania oraz codziennie o 04:17 UTC. Jego zadania to Format, Clippy i Test (Clippy i Test na Linuksie, macOS i Windows), Coverage, Documentation, Dependency policy oraz Check dla czterech dodatkowych celów. Przebieg codzienny ustawia `NURT_PROPTEST_FULL=1`, więc testy własności generują pełną liczbę przypadków.
+Przepływ `ci.yml` działa przy wypchnięciach do `main` i do gałęzi `release-*`, przy pull requestach do tych gałęzi, przy grupach scalania oraz codziennie o 04:17 UTC. Jego zadania to Repository content, Shell scripts, Workflow files, Commit messages and sign-off, Format, Clippy i Test (Clippy i Test na Linuksie, macOS i Windows), Coverage, Differential tests, Documentation, Dependency policy, Check dla czterech dodatkowych celów oraz Acceptance Node.js (Linux). Każdy pull request, także pull request z forka, uruchamia wszystkie zadania poza Coverage, które działa po scaleniu. Przebieg codzienny ustawia `NURT_PROPTEST_FULL=1`, więc testy własności generują pełną liczbę przypadków.
 
-Przepływ `hygiene.yml` uruchamia trzy grupy kontroli zawartości, ShellCheck dla każdego skryptu powłoki i `actionlint` dla plików przepływów, a przy pull requestach sprawdza komunikaty commitów i podpis `Signed-off-by` każdego commitu. Przepływy `bindings-go`, `bindings-node`, `bindings-python`, `bindings-dotnet` i `bindings-java` budują i testują każde powiązanie na Linuksie, macOS i Windows (oraz na Linuksie aarch64 dla wszystkich poza Go) i sprawdzają je narzędziami jego języka: `gofmt`, `go vet` i `staticcheck` dla Go, `mypy` i `ruff` dla Pythona. Przepływ `bench-oracles.yml` waliduje zadania benchmarku i uruchamia rozwiązania wzorcowe w bashu na Linuksie oraz w PowerShell na Windows.
+Zadanie Repository content uruchamia trzy grupy kontroli zawartości, zadanie Shell scripts uruchamia ShellCheck dla każdego skryptu powłoki, zadanie Workflow files uruchamia `actionlint` dla plików przepływów, a przy pull requestach zadanie Commit messages and sign-off sprawdza komunikaty commitów i podpis `Signed-off-by` każdego commitu. Przepływy `bindings-go`, `bindings-node`, `bindings-python`, `bindings-dotnet` i `bindings-java` budują i testują każde powiązanie na Linuksie, macOS i Windows (oraz na Linuksie aarch64 dla wszystkich poza Go) i sprawdzają je narzędziami jego języka: `gofmt`, `go vet` i `staticcheck` dla Go, `mypy` i `ruff` dla Pythona. Przepływ `bench-oracles.yml` waliduje zadania benchmarku i uruchamia rozwiązania wzorcowe w bashu na Linuksie oraz w PowerShell na Windows.
 
 Przepływ `packaging.yml` uruchamia testy pakietów, ShellCheck dla instalatorów, budowę pakietów Debian i RPM, `lintian` dla pakietów Debian oraz instalację pakietów w czystych kontenerach. Przepływy `integrations-*` obejmują obrazy kontenerów, funkcję kontenera deweloperskiego, przykłady, akcję instalacyjną i rozszerzenie VS Code. Przepływ `release.yml` publikuje pakiety po powodzeniu `sha256sum --check --strict checksums.txt` i `tools/ci/check-dependencies.sh`. Akcje używane w przepływach są przypięte do skrótów commitów, a przepływy działają z dostępem do odczytu zawartości repozytorium.
 
