@@ -296,10 +296,20 @@ fn get_external_value(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
     scope.bigint_from_u64(0)
 }
 
+/// `defineLazyProperties(target, id, keys, enumerable)`. The argument `id` is
+/// either the identifier of one module whose export `key` each property
+/// returns, or an object that maps each key to the identifier of a module
+/// that exports one value, as the module `stream` passes it; the property
+/// then returns the exports of that module.
 fn define_lazy_properties(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let target = call.arg(scope, 0);
     let id_value = call.arg(scope, 1);
-    let id = scope.to_rust_string(id_value)?;
+    let id_map = scope.kind(id_value) == ValueKind::Object;
+    let shared_id = if id_map {
+        None
+    } else {
+        Some(scope.to_rust_string(id_value)?)
+    };
     let keys = call.arg(scope, 2);
     if !scope.is_array(keys) {
         return Err(errors::invalid_arg_type(scope, "keys", &["Array"], keys));
@@ -312,7 +322,14 @@ fn define_lazy_properties(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
     for index in 0..length {
         let key_value = scope.get(keys, PropertyKey::Index(index))?;
         let key = scope.to_rust_string(key_value)?;
-        let getter = lazy_getter(scope, id.clone(), key.clone(), enumerable)?;
+        let (id, whole_module) = match &shared_id {
+            Some(id) => (id.clone(), false),
+            None => {
+                let value = scope.get_named(id_value, &key)?;
+                (scope.to_rust_string(value)?, true)
+            }
+        };
+        let getter = lazy_getter(scope, id, key.clone(), whole_module, enumerable)?;
         let setter = lazy_setter(scope, key.clone(), enumerable)?;
         let descriptor = PropertyDescriptor::accessor(Some(getter), Some(setter), enumerable, true);
         scope.define_property(target, PropertyKey::Name(&key), &descriptor)?;
@@ -324,6 +341,7 @@ fn lazy_getter(
     scope: &mut dyn Scope,
     id: String,
     key: String,
+    whole_module: bool,
     enumerable: bool,
 ) -> JsResult<Value> {
     let name = key.clone();
@@ -337,7 +355,11 @@ fn lazy_getter(
             let module_id = scope.string(&id)?;
             let receiver = scope.undefined();
             let module = scope.call(require, receiver, &[module_id])?;
-            let value = scope.get_named(module, &key)?;
+            let value = if whole_module {
+                module
+            } else {
+                scope.get_named(module, &key)?
+            };
             let attributes = PropertyAttributes {
                 writable: true,
                 enumerable,

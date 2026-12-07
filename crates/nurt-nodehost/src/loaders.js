@@ -158,7 +158,10 @@
   };
 
   Module._extensions['.node'] = function loadAddon(module, filename) {
-    throw codeError(Error, 'ERR_DLOPEN_FAILED', `Cannot load the native addon ${filename}: addons are not supported by this build`);
+    if (typeof process.dlopen !== 'function') {
+      throw codeError(Error, 'ERR_DLOPEN_FAILED', `Cannot load the native addon ${filename}: addons are not supported by this build`);
+    }
+    return process.dlopen(module, filename);
   };
 
   const timersExports = {};

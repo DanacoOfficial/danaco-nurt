@@ -89,7 +89,26 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_method(exports, "loadEnvFile", 1, load_env_file)?;
     scope.set_method(exports, "patchProcessObject", 1, patch_process_object)?;
     scope.set_method(exports, "createEnv", 0, create_env)?;
+    scope.set_method(exports, "dlopen", 3, dlopen)?;
     Ok(())
+}
+
+/// `process.dlopen(module, filename, flags)`: loads a native add-on through the
+/// loader that the host registered.
+fn dlopen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let module = call.arg(scope, 0);
+    let filename = call.arg(scope, 1);
+    let filename = scope.to_rust_string(filename)?;
+    let flags = call.get(2).and_then(|value| scope.as_number(value)).unwrap_or(0.0) as i32;
+    let Some(loader) = crate::addons::addon_loader() else {
+        return Err(errors::node_error(
+            nurt_js::ErrorKind::Error,
+            "ERR_DLOPEN_FAILED",
+            format!("Cannot load the native addon {filename}: addons are not supported by this build"),
+        ));
+    };
+    loader(scope, module, &filename, flags)?;
+    Ok(scope.undefined())
 }
 
 fn state(scope: &mut dyn Scope) -> JsResult<Rc<ProcessState>> {

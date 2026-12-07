@@ -28,6 +28,7 @@
 
 #![deny(missing_docs)]
 
+pub mod addons;
 pub mod bindings;
 pub mod dotenv;
 pub mod environment;

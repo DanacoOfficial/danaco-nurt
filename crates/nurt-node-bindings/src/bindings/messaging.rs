@@ -283,8 +283,8 @@ fn expose_lazy_dom_exception(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
 }
 
 /// The name of the internal class of an object, as the script of
-/// [`CLONE_SOURCE`] expects it.
-fn class_name(class: Option<ObjectClass>) -> &'static str {
+/// [`CLONE_SOURCE`] expects it. The `serdes` binding uses the same names.
+pub(crate) fn class_name(class: Option<ObjectClass>) -> &'static str {
     match class {
         Some(ObjectClass::Plain) => "Plain",
         Some(ObjectClass::Array) => "Array",

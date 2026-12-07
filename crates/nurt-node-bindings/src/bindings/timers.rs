@@ -23,7 +23,7 @@
 //!   immediates exist.
 //!
 //! Exports: `setupTimers`, `scheduleTimer`, `toggleTimerRef`,
-//! `toggleImmediateRef`, `getLibuvNow`, `immediateInfo` and `timerInfo`.
+//! `toggleImmediateRef`, `getLibuvNow`, `immediateInfo` and `timeoutInfo`.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -180,7 +180,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
     lp.handle_start(check);
     scope.set_host_data(STATE_KEY, timers);
     scope.set_named(exports, "immediateInfo", immediate_info)?;
-    scope.set_named(exports, "timerInfo", timer_info)?;
+    scope.set_named(exports, "timeoutInfo", timer_info)?;
     scope.set_method(exports, "setupTimers", 2, setup_timers)?;
     scope.set_method(exports, "scheduleTimer", 1, schedule_timer)?;
     scope.set_method(exports, "toggleTimerRef", 1, toggle_timer_ref)?;
