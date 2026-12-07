@@ -18,17 +18,17 @@
 //!
 //! | Export | Module | Use |
 //! |---|---|---|
-//! | `Hash`, `Hmac`, `oneShotDigest`, `PBKDF2Job`, `HmacJob` | this module, [`jobs`] | digests `md5`, `sha1`, `sha224`, `sha256`, `sha384`, `sha512`, `sha512-224`, `sha512-256`, `sha3-224`, `sha3-256`, `sha3-384`, `sha3-512`, `shake128`, `shake256`, HMAC, PBKDF2 |
-//! | `HashJob`, `KmacJob`, `TurboShakeJob`, `KangarooTwelveJob` | [`hash_jobs`], [`keccak`] | the digests above with an output length, cSHAKE, KMAC, TurboSHAKE, KangarooTwelve |
-//! | `Argon2Job` | [`argon2_job`] | Argon2d, Argon2i, Argon2id |
-//! | `RandomBytesJob`, `randomFillSync`, `secureBuffer`, `RandomPrimeJob`, `CheckPrimeJob` | this module, [`jobs`] | random bytes and primes |
-//! | `KeyObjectHandle` | [`keys`] | secret keys, RSA, RSA-PSS, EC (P-256, P-384, P-521), Ed25519 and X25519 keys in PEM, DER, JWK and raw form |
-//! | `CipherBase`, `getCipherInfo`, `AESCipherJob`, `ChaCha20Poly1305CipherJob` | [`cipher`] | AES-ECB, CBC, CFB, CFB8, OFB, CTR, GCM, AES-KW, ChaCha20, ChaCha20-Poly1305 |
-//! | `Sign`, `Verify`, `SignJob`, `publicEncrypt`, `privateDecrypt`, `privateEncrypt`, `publicDecrypt`, `RSACipherJob` | [`sign`] | RSA PKCS#1 v1.5 and PSS, ECDSA, Ed25519, OAEP |
-//! | `ScryptJob`, `HKDFJob` | [`jobs`] | scrypt, HKDF |
-//! | `RsaKeyPairGenJob`, `EcKeyPairGenJob`, `NamedKeyPairGenJob`, `SecretKeyGenJob` | [`jobs`] | key generation |
-//! | `DiffieHellman`, `DiffieHellmanGroup`, `ECDH`, `ECDHConvertKey`, `DHBitsJob` | [`jobs`] | Diffie-Hellman and ECDH |
-//! | `createX509CertificateClass` | [`x509`] | `X509Certificate` |
+//! | `Hash`, `Hmac`, `oneShotDigest`, `PBKDF2Job`, `HmacJob` | this module, `jobs` | digests `md5`, `sha1`, `sha224`, `sha256`, `sha384`, `sha512`, `sha512-224`, `sha512-256`, `sha3-224`, `sha3-256`, `sha3-384`, `sha3-512`, `shake128`, `shake256`, HMAC, PBKDF2 |
+//! | `HashJob`, `KmacJob`, `TurboShakeJob`, `KangarooTwelveJob` | `hash_jobs`, `keccak` | the digests above with an output length, cSHAKE, KMAC, TurboSHAKE, KangarooTwelve |
+//! | `Argon2Job` | `argon2_job` | Argon2d, Argon2i, Argon2id |
+//! | `RandomBytesJob`, `randomFillSync`, `secureBuffer`, `RandomPrimeJob`, `CheckPrimeJob` | this module, `jobs` | random bytes and primes |
+//! | `KeyObjectHandle` | `keys` | secret keys, RSA, RSA-PSS, EC (P-256, P-384, P-521), Ed25519 and X25519 keys in PEM, DER, JWK and raw form |
+//! | `CipherBase`, `getCipherInfo`, `AESCipherJob`, `ChaCha20Poly1305CipherJob` | `cipher` | AES-ECB, CBC, CFB, CFB8, OFB, CTR, GCM, AES-KW, ChaCha20, ChaCha20-Poly1305 |
+//! | `Sign`, `Verify`, `SignJob`, `publicEncrypt`, `privateDecrypt`, `privateEncrypt`, `publicDecrypt`, `RSACipherJob` | `sign` | RSA PKCS#1 v1.5 and PSS, ECDSA, Ed25519, OAEP |
+//! | `ScryptJob`, `HKDFJob` | `jobs` | scrypt, HKDF |
+//! | `RsaKeyPairGenJob`, `EcKeyPairGenJob`, `NamedKeyPairGenJob`, `SecretKeyGenJob` | `jobs` | key generation |
+//! | `DiffieHellman`, `DiffieHellmanGroup`, `ECDH`, `ECDHConvertKey`, `DHBitsJob` | `jobs` | Diffie-Hellman and ECDH |
+//! | `createX509CertificateClass` | `x509` | `X509Certificate` |
 //!
 //! A job runs at once with `kCryptoJobSync` and returns `[error, result]`;
 //! with `kCryptoJobAsync` it reports through `job.ondone` from a microtask;

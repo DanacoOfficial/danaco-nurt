@@ -36,7 +36,7 @@ use crate::bindings::js_stream::host_object;
 use crate::environment::Environment;
 
 /// The `StreamPipe` class. It is the body of a function with the parameter
-/// `host` (see [`host_object`]) that returns the members of the binding.
+/// `host` (see `host_object`) that returns the members of the binding.
 pub const STREAM_PIPE_SOURCE: &str = r##"
 'use strict';
 const state = host.state;
