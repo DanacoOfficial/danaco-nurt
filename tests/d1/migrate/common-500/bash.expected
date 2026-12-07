@@ -62,7 +62,7 @@ translated	head -n 20 /srv/app/data.csv	read "/srv/app/data.csv" lines: ..20
 translated	head -5 /etc/passwd	read "/etc/passwd" lines: ..5
 translated	tail /var/log/syslog	read "/var/log/syslog" last: 10
 translated	tail -n 100 /var/log/nginx/access.log	read "/var/log/nginx/access.log" last: 100
-failed	tail -f /var/log/app.log	E_UNCORRECTABLE: Nurt 0.1.7 has no command that follows a file: `read` returns the lines present now; run the program as a job with `run ["tail", "-f", "<absolute path>"] background: true` and read it with `jobs` (tail_follow)
+failed	tail -f /var/log/app.log	E_UNCORRECTABLE: Nurt has no command that follows a file: `read` returns the lines present now; run the program as a job with `run ["tail", "-f", "<absolute path>"] background: true` and read it with `jobs` (tail_follow)
 translated	tail -n 50 /srv/app/logs/error.log	read "/srv/app/logs/error.log" last: 50
 translated	head -n 1 /srv/app/data.csv	read "/srv/app/data.csv" lines: ..1
 failed	tail -n +2 /srv/app/data.csv	E_UNCORRECTABLE: `+2` is not a non-negative integer (invalid_number)

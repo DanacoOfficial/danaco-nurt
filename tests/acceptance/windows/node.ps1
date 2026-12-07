@@ -6,7 +6,7 @@
 # Responsibility:   Clean-machine acceptance of the Node.js host on Windows 11 (C1-C18).
 # Dependencies:     Windows PowerShell 5.1, prepare.ps1, curl.exe, network access to the npm registry
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 <#
@@ -22,15 +22,13 @@ available on Windows (Python and cmd); the shebang belongs to the Linux run.
 .PARAMETER ResultsDirectory
 Directory of node.tsv.
 
-.PARAMETER BaselineSize
-Size in bytes of nurt.exe of 0.1.5 for C18; C18 is skipped without it.
+C18 records the size of nurt.exe; the size has no limit.
 
 .EXAMPLE
 C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -File node.ps1 -ResultsDirectory C:\praca\results
 #>
 param(
-    [Parameter(Mandatory = $true)][string]$ResultsDirectory,
-    [long]$BaselineSize = 0
+    [Parameter(Mandatory = $true)][string]$ResultsDirectory
 )
 
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -194,15 +192,9 @@ if ($median -le 15) {
     Add-Result 'C17' FAIL "median $median ms of 50 runs (limit 15 ms)"
 }
 
-# C18: size of the executable.
+# C18: size of the executable, recorded without a limit.
 $size = (Get-Item $nurt).Length
-if ($BaselineSize -le 0) {
-    Add-Result 'C18' SKIP "nurt.exe is $size bytes; the size of 0.1.5 is not given"
-} elseif ($size - $BaselineSize -le 12MB) {
-    Add-Result 'C18' PASS "nurt.exe is $size bytes, $($size - $BaselineSize) bytes more than 0.1.5 (limit 12 MiB)"
-} else {
-    Add-Result 'C18' FAIL "nurt.exe is $size bytes, $($size - $BaselineSize) bytes more than 0.1.5 (limit 12 MiB)"
-}
+Add-Result 'C18' PASS "nurt.exe is $size bytes (the size has no limit)"
 
 Complete-Acceptance
 

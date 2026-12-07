@@ -6,7 +6,7 @@
 // Responsibility:   The list of internal bindings: one module and one line per binding.
 // Dependencies:     crate::registry
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The list of internal bindings.
@@ -64,6 +64,7 @@ declare_bindings! {
     async_context_frame,
     async_wrap,
     blob,
+    block_list,
     buffer,
     builtins,
     cares_wrap,
@@ -79,9 +80,15 @@ declare_bindings! {
     fs,
     fs_dir,
     fs_event_wrap,
+    heap_utils,
+    http2,
     http_parser,
     icu,
     inspector,
+    internal_only_v8,
+    ipc_serdes,
+    js_stream,
+    locks,
     messaging,
     mksnapshot,
     module_wrap,
@@ -94,15 +101,19 @@ declare_bindings! {
     process_methods,
     process_wrap,
     profiler,
+    report,
     sea,
+    serdes,
     signal_wrap,
     spawn_sync,
+    stream_pipe,
     stream_wrap,
     string_decoder,
     symbols,
     task_queue,
     tcp_wrap,
     timers,
+    tls_wrap,
     trace_events,
     tty_wrap,
     types,
@@ -111,7 +122,12 @@ declare_bindings! {
     url_pattern,
     util,
     uv,
+    v8,
+    wasi,
     wasm_web_api,
+    watchdog,
+    webassembly,
+    webstorage,
     worker,
     zlib,
 }

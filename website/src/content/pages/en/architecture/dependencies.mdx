@@ -5,7 +5,7 @@ section: architecture
 order: 6
 eyebrow: Architecture
 lead: "Dependencies come exclusively from crates.io under permissive licences; every exception is justified in the policy file."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [architecture/crates, architecture/overview, quality/supply-chain, project/license]
 keywords: [dependencies, licences, cargo-deny, gix, sqlite, tree-sitter, musl, glibc]
 ---
@@ -19,7 +19,7 @@ keywords: [dependencies, licences, cargo-deny, gix, sqlite, tree-sitter, musl, g
 The product is licensed under Apache-2.0, and the `NOTICE` file accompanies every distribution. All dependencies are declared in `[workspace.dependencies]` of the root `Cargo.toml` and are checked by the policy file `deny.toml` with `cargo deny --locked check`, described in `docs/conventions/licensing.md`. The check evaluates the dependency graph for eight targets (x86-64 and aarch64 for Linux glibc, Linux musl, macOS and Windows MSVC) with all features enabled. Its rules:
 
 - **Sources.** Dependencies come from the crates.io registry only. An unknown registry and a git dependency are denied.
-- **Advisories.** Vulnerable, unsound and unmaintained crates are errors, and yanked crates are denied. The one ignored advisory in 0.1.7 is RUSTSEC-2026-0543 (`chrono`, unmaintained, no reported vulnerability), with a recorded reason: `macos-unifiedlogs` and `russh-util` require it.
+- **Advisories.** Vulnerable, unsound and unmaintained crates are errors, and yanked crates are denied. The one ignored advisory in 0.1.8 is RUSTSEC-2026-0543 (`chrono`, unmaintained, no reported vulnerability), with a recorded reason: `macos-unifiedlogs` and `russh-util` require it.
 - **Licences.** Only the licences below are allowed. Copyleft licences, GPL, LGPL and AGPL in every version, and licences that restrict the field of use are rejected. An expression with alternatives is accepted when one alternative is allowed, and the permissive alternative is the one used.
 - **Bans.** Wildcard version requirements are denied and multiple versions of one crate produce a warning. Eleven crates are banned by name, each with a reason, among them `openssl` and `openssl-sys` (TLS uses rustls), `git2` and `libgit2-sys` (Git support uses gix), `curl-sys` (HTTP uses ureq), `sequoia-openpgp` (LGPL; OpenPGP signatures are made by GnuPG), `libsystemd-sys` (LGPL; system journal files are read natively, with `zbus` for the bus), `serde_yaml` (unmaintained; documents use `saphyr`) and `unrar` (its licence forbids creating a RAR compressor).
 
@@ -27,13 +27,13 @@ The product is licensed under Apache-2.0, and the `NOTICE` file accompanies ever
 |---|
 | `0BSD`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `BSD-2-Clause`, `BSD-3-Clause`, `BSL-1.0`, `CC0-1.0`, `ISC`, `MIT`, `MIT-0`, `Unicode-3.0`, `Unlicense`, `Zlib` |
 
-Five exceptions apply to one crate each, after an individual review: `webpki-roots` (`CDLA-Permissive-2.0`, Mozilla root certificates as data, a fallback when the operating system store is unavailable), `libbz2-rs-sys` (`bzip2-1.0.6`), `uluru` and `option-ext` (`MPL-2.0`, unmodified transitive dependencies of the Git library and of the WebAssembly runtime cache) and `libfuzzer-sys` (`NCSA`, linked only into fuzzing targets and never into distributed artifacts). The product does not embed or link code of GPL or LGPL programs such as shells, GNU core utilities, Git, BusyBox, GNU Readline or libsystemd.
+Four exceptions apply to one crate each, after an individual review: `webpki-roots` (`CDLA-Permissive-2.0`, Mozilla root certificates as data, a fallback when the operating system store is unavailable), `libbz2-rs-sys` (`bzip2-1.0.6`), and `uluru` and `option-ext` (`MPL-2.0`, unmodified transitive dependencies of the Git library and of the WebAssembly runtime cache). The product does not embed or link code of GPL or LGPL programs such as shells, GNU core utilities, Git, BusyBox, GNU Readline or libsystemd.
 
 Code copied from another project enters the repository when its licence is on the allowed list, its origin and licence are stated at the top of the file, and the notices its licence requires are added to `NOTICE`. The vendored crates `jaq-json` and `nurt-pdf-extract` follow this rule ([the crates](/architecture/crates/)). Every source file in a format with comments starts with the three-line producer header, and the licence of the product is stated in the `LICENSE` file only.
 
 ## Categories of dependencies
 
-Release 0.1.7 locks 1006 packages in `Cargo.lock`, including the workspace crates. The versions below are those of the lock file.
+Release 0.1.8 locks 1007 packages in `Cargo.lock`, including the workspace crates. The versions below are those of the lock file.
 
 | Category | What is used | Notes |
 |---|---|---|
@@ -46,7 +46,7 @@ Release 0.1.7 locks 1006 packages in `Cargo.lock`, including the workspace crate
 | PDF | the vendored `nurt-pdf-extract` on `lopdf` 0.47.0 | text extraction |
 | Network | `ureq` 3.5.2, `rustls` 0.23.46, `hickory-resolver` 0.26.3, `socket2`, `rustls-native-certs` | TLS and HTTP are implemented in Rust |
 | Async runtime | `tokio` 1.54.1, `axum` 0.8.9, `rmcp` 3.12.0 | used by the Model Context Protocol server; the SSH transport uses a current-thread runtime |
-| Extensions | `wasmtime` 51.0.0, `libloading` | WebAssembly host and native libraries |
+| Extensions | `wasmtime` 51.0.1, `libloading` | WebAssembly host and native libraries |
 | Command line | `clap`, `reedline`, `crossterm` | |
 | Operating system | `rustix`, `nix`, `libc`, `windows-sys`, `windows`, `windows-service`, `zbus`, `notify`, `sysinfo` | `macos-unifiedlogs` reads macOS log archives |
 | Node.js addon | `napi` 3.16.2 | crate `nurt-node` |

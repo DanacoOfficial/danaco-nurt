@@ -15,7 +15,7 @@ export const sectionPagesPl: SectionPagesContent = {
     program: {
       eyebrow: 'Produkt',
       title: 'Powłoka poleceń z walidacją programów i wycofywaniem zmian',
-      lead: 'Danaco Nurt łączy w jednym pliku wykonywalnym 228 poleceń do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemów Linux, Windows i macOS.',
+      lead: 'Danaco Nurt łączy w jednym pliku wykonywalnym 229 poleceń do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemów Linux, Windows i macOS.',
       points: [
         { title: 'Walidacja przed wykonaniem', text: 'Nurt weryfikuje nazwy poleceń, parametry i typy wartości przed wprowadzeniem jakichkolwiek zmian. Komunikat błędu zawiera kod, lokalizację w programie i proponowaną poprawkę.' },
         { title: 'Wycofywanie zmian', text: 'Każda modyfikacja plików jest rejestrowana w dzienniku zmian. Polecenie history wyświetla wykonane operacje, undo przywraca stan sprzed wybranej operacji, a redo ponownie ją stosuje.' },
@@ -44,7 +44,7 @@ export const sectionPagesPl: SectionPagesContent = {
     map: {
       eyebrow: 'Polecenia',
       title: 'Polecenia według obszarów zastosowań',
-      lead: '228 poleceń w 11 grupach. Każde polecenie ma w dokumentacji stronę z opisem parametrów i przykładami.',
+      lead: '229 poleceń w 11 grupach. Każde polecenie ma w dokumentacji stronę z opisem parametrów i przykładami.',
       action: 'Wszystkie możliwości',
       cells: [
         { icon: 'folder-tree', title: 'Pliki i katalogi', code: 'list find info read lines write copy move remove rename create attributes', note: 'Każda zmiana, łącznie z usunięciem pliku, jest rejestrowana w dzienniku i może zostać wycofana.' },
@@ -52,7 +52,7 @@ export const sectionPagesPl: SectionPagesContent = {
         { icon: 'table', title: 'Rekordy', code: 'filter select sort first last skip count group summarize distinct', note: 'Filtrowanie, sortowanie, grupowanie i agregacja wyników dowolnego polecenia, na przykład find lub processes.' },
         { icon: 'braces', title: 'Dane strukturalne', code: 'set query sql', note: 'Odczyt i modyfikacja plików JSON, YAML, TOML, XML, INI i CSV według ścieżki klucza z zachowaniem formatowania, filtry jq oraz zapytania SQL do baz SQLite.' },
         { icon: 'file-code', title: 'Kod źródłowy', code: 'code.symbols code.definition code.references code.rename', note: 'Trzynaście poleceń do analizy kodu: wykaz symboli, wyszukiwanie definicji i odwołań oraz zmiana nazw z uwzględnieniem składni języka.' },
-        { icon: 'git-branch', title: 'Kontrola wersji', code: 'git.status git.diff git.commit git.rebase git.push', note: 'Dwadzieścia dwa polecenia Git wbudowane w program, bez zależności od zainstalowanego klienta git.' },
+        { icon: 'git-branch', title: 'Kontrola wersji', code: 'git.status git.diff git.commit git.rebase git.push', note: 'Dwadzieścia trzy polecenia Git wbudowane w program, bez zależności od zainstalowanego klienta git.' },
         { icon: 'archive', title: 'Archiwa', code: 'archive.list archive.extract archive.create compress decompress', note: 'Tworzenie, przeglądanie i rozpakowywanie archiwów oraz kompresja i dekompresja plików.' },
         { icon: 'globe', title: 'Sieć', code: 'http.request http.download network.ping network.resolve', note: 'Pobrany plik może zostać wycofany; żądanie modyfikujące stan serwera jest w raporcie oznaczone jako nieodwracalne.' },
         { icon: 'activity', title: 'Procesy', code: 'run jobs retry stop processes ports suspend resume', note: 'run uruchamia program bez pośrednictwa powłoki systemowej; długotrwały proces przechodzi do pracy w tle.' },
@@ -162,22 +162,22 @@ export const sectionPagesPl: SectionPagesContent = {
   },
 
   quality: {
-    numbers: { eyebrow: 'Wyniki', title: 'Wyniki testów wydania 0.1.7' },
+    numbers: { eyebrow: 'Wyniki', title: 'Wyniki testów wydania 0.1.8' },
     checks: {
       eyebrow: 'Co jest sprawdzane',
-      title: 'Te same kontrole dla każdej zmiany',
-      lead: 'Ciągła integracja sprawdza formatowanie i analizę statyczną kodu, buduje i testuje projekt w systemach Linux, macOS i Windows, mierzy pokrycie kodu testami, buduje dokumentację i weryfikuje zależności.',
+      title: 'Te same kontrole przed każdym wydaniem',
+      lead: 'Kontrola wydania obejmuje formatowanie i analizę statyczną kodu, budowę i testy projektu w systemach Linux i Windows, dokumentację i zależności; przepływy repozytorium definiują te same kontrole, łącznie z macOS i pokryciem kodu testami.',
       action: 'Pełna mapa kontroli',
       table: {
         columns: ['Kontrola', 'Co weryfikuje', 'Wynik'],
         rows: [
-          ['Testy jednostkowe i integracyjne', 'działanie modułów i poleceń zgodnie ze specyfikacją', '20 102 zaliczonych (wersja 0.1.7, Linux, 4 grudnia 2026)'],
-          ['Testy porównawcze z Git', 'polecenia `git.*` dają ten sam stan repozytorium co `git`, a ich wycofanie przywraca stan początkowy', '775 z 775 zgodnych (wersja 0.1.7)'],
-          ['Scenariusze na czystym systemie', 'działanie archiwów wydania w minimalnej instalacji Debian 13', '19 scenariuszy zaliczonych z archiwum `gnu` (wersja 0.1.7)'],
+          ['Testy jednostkowe i integracyjne', 'działanie modułów i poleceń zgodnie ze specyfikacją', '19 274 zaliczone (wersja 0.1.8, Linux, 6 grudnia 2026)'],
+          ['Testy porównawcze z Git', 'polecenia `git.*` dają ten sam stan repozytorium co `git`, a ich wycofanie przywraca stan początkowy', '778 z 778 zgodnych (wersja 0.1.8)'],
+          ['Scenariusze na czystym systemie', 'działanie archiwów wydania w minimalnej instalacji Debian 13', '18 z 19 scenariuszy linuksowych zaliczonych (T12, cofnięcie 3000 plików, przekroczył limit 60 s) z archiwum `gnu` (wersja 0.1.8)'],
           ['Pokrycie kodu', 'udział wierszy kodu wykonywanych przez testy', 'wymagane 80 procent dla całego projektu i 90 procent dla sześciu modułów krytycznych'],
-          ['Analiza statyczna i formatowanie', 'formatowanie kodu, ostrzeżenia kompilatora i clippy', '`fmt` i `clippy -D warnings` bez uwag w Linuksie (wersja 0.1.7)'],
-          ['Polityka zależności', 'licencje, źródła i znane podatności bibliotek zewnętrznych', 'zaliczona, bez uwag (wersja 0.1.7)'],
-          ['Testy pakietów', 'poprawność instalatorów, pakietów i manifestów', '42 testy skryptów wydania zaliczone (wersja 0.1.7)'],
+          ['Analiza statyczna i formatowanie', 'formatowanie kodu, ostrzeżenia kompilatora i clippy', '`fmt` bez zmian; `clippy -D warnings` bez ostrzeżeń na Linuksie i Windows (wersja 0.1.8)'],
+          ['Polityka zależności', 'licencje, źródła i znane podatności bibliotek zewnętrznych', 'zaliczona, bez uwag (wersja 0.1.8)'],
+          ['Testy pakietów', 'poprawność instalatorów, pakietów i manifestów', '275 testów skryptów wydania zaliczonych, 1 pominięty (wersja 0.1.8)'],
         ],
       },
     },
@@ -300,18 +300,18 @@ export const sectionPagesPl: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Bieżące wydanie',
-      title: 'Wersja 0.1.7',
-      version: '0.1.7',
-      date: '4 grudnia 2026',
-      text: 'Nurt wykonuje pliki wsadowe cmd, skrypty PowerShell, programy JavaScript, polecenia npm i npx oraz skrypty sh i bash. Nowe grupy poleceń obejmują Active Directory, Microsoft Defender, IIS, Hyper-V i zdalne wykonywanie poleceń.',
+      title: 'Wersja 0.1.8',
+      version: '0.1.8',
+      date: '6 grudnia 2026',
+      text: 'Dziennik zmian dzieli się na log operacji nurt.log i kosz nurt.trash, które nurt setup może umieścić w katalogach systemowych. Nowości: git.init, argumenty nazwane w wywołaniach funkcji wewnątrz wyrażeń, argument params narzędzia nurt, podpisane rewizje z git.merge, git.rebase i git.pull oraz jeden limit tekstu każdej odpowiedzi.',
       actions: [
         { label: 'Wydania', path: '/project/releases/' },
         { label: 'Stan bieżący', path: '/project/status/' },
       ],
       timeline: [
+        { label: '2026-12-06', title: 'Wersja 0.1.8', text: 'Log operacji i kosz jako dwa magazyny, nurt setup, git.init, argumenty nazwane w wyrażeniach, argument params narzędzia nurt oraz podpisane scalanie, przebazowanie i pobieranie.' },
         { label: '2026-12-04', title: 'Wersja 0.1.7', text: 'Interpretery cmd, pwsh, node, npm i npx, nurt jako sh i bash oraz pięć nowych grup poleceń.' },
         { label: '2026-12-03', title: 'Wersja 0.1.6', text: 'Poprawki: ścieżki chronione, zatwierdzanie, porównania typów, cofnięcie zmienionego pliku i pomoc po polsku.' },
-        { label: '2026-11-30', title: 'Wersja 0.1.5', text: 'Polecenia erase, session, recipe i project.check, verify obejmujące kilka kroków, zatwierdzanie ryzykownych zmian i werdykt w pierwszym wierszu.' },
       ],
     },
     numbers: { eyebrow: 'Repozytorium', title: 'Projekt w liczbach' },
@@ -320,7 +320,7 @@ export const sectionPagesPl: SectionPagesContent = {
       title: 'Linux, Windows i macOS',
       lead: 'nurt w systemach Linux i macOS, nurt.exe w Windows. Plik wykonywalny nie wymaga żadnych bibliotek ani środowisk uruchomieniowych poza systemem operacyjnym.',
       table: {
-        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.7'],
+        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.8'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc i statyczne musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, jako archiwum i jako kreator instalacji'],

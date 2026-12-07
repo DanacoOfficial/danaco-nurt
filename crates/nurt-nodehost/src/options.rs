@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of the command line of the node personality.
 // Dependencies:     nurt_node_bindings, crate::exit_code
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of the command line of the node personality.
@@ -159,6 +159,7 @@ const PASSTHROUGH_FLAGS: &[&str] = &[
     "--no-extra-info-on-fatal-exception",
     "--no-force-async-hooks-checks",
     "--no-global-search-paths",
+    "--no-webstorage",
     "--pending-deprecation",
     "--preserve-symlinks",
     "--preserve-symlinks-main",
@@ -168,6 +169,7 @@ const PASSTHROUGH_FLAGS: &[&str] = &[
     "--use-strict",
     "--watch",
     "--watch-preserve-output",
+    "--webstorage",
     "--zero-fill-buffers",
 ];
 
@@ -186,6 +188,7 @@ const PASSTHROUGH_VALUE_FLAGS: &[&str] = &[
     "--report-signal",
     "--watch-path",
     "--trace-event-categories",
+    "--localstorage-file",
 ];
 
 /// Parses the arguments after the program name.

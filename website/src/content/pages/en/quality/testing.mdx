@@ -5,7 +5,7 @@ section: quality
 order: 2
 eyebrow: Quality
 lead: "The test suites, how they are run, and the results on Linux and on clean installations."
-updated: 2026-12-04
+updated: 2026-12-06
 toc: true
 related: [quality/overview, quality/conformance, quality/performance, project/status]
 keywords: [tests, nextest, ci, root, aarch64, windows, scenarios, packaging]
@@ -32,19 +32,21 @@ cargo test --workspace --doc --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 ```
 
-The job Test of [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/ci.yml) runs on Linux, macOS and Windows. It builds with `--all-targets`, runs `cargo nextest run --workspace --locked --no-fail-fast --no-tests=fail` and uses `cargo test` when nextest cannot be installed. It then runs the documentation tests. On Linux it adds the differential tests of the file commands (`cargo test -p nurt-files --features differential`), which compare the commands with the programs of the system. The workflow runs on pushes to `main`, pull requests, merge groups and daily; the daily run sets `NURT_PROPTEST_FULL=1`, so that the property tests generate their full number of cases (100,000 for most properties, a few hundred in a regular run).
+The job Test of [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) runs on Linux, macOS and Windows. It builds with `--all-targets`, runs `cargo nextest run --workspace --locked --no-fail-fast --no-tests=fail` and uses `cargo test` when nextest cannot be installed. It then runs the documentation tests. On Linux it adds the differential tests of the file commands (`cargo test -p nurt-files --features differential`), which compare the commands with the programs of the system. The workflow runs on pushes to `main`, pull requests, merge groups and daily; the daily run sets `NURT_PROPTEST_FULL=1`, so that the property tests generate their full number of cases (100,000 for most properties, a few hundred in a regular run).
 
 A separate job measures line coverage with `cargo llvm-cov nextest`. It requires at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` and `nurt-ffi`, and uploads the report `lcov.info`.
 
 The file `.config/nextest.toml` runs every test binary named `perf` alone, with all threads of the machine reserved (`threads-required = "num-cpus"`), so that the wall-clock limits asserted by those tests are measured without load from other tests. The three correction test binaries `lexical_regressions`, `lexical_front` and `powershell_translate` run under a runner limit of two minutes.
 
-## Results of version 0.1.7
+## Results of version 0.1.8
 
 | Run | Result |
 |---|---|
-| Workspace tests (version 0.1.7, Linux x86_64, 4 December 2026) | 20,102 passed |
-| Acceptance of `pwsh` on a clean Debian 13 (version 0.1.7, 4 December 2026) | 12 scenarios passed |
-| Packaging tests (version 0.1.7, 4 December 2026) | 42 tests of the release scripts passed |
+| Workspace tests (version 0.1.8, Linux x86_64, 6 December 2026) | 19,274 passed |
+| Tests of `nurt-git-transport`, `clippy -D warnings` (version 0.1.8, Windows 11, 6 December 2026) | 312 passed, 6 skipped; clippy without warnings |
+| Acceptance of `pwsh` on a clean Debian 13 (version 0.1.8, 6 December 2026) | 12 scenarios passed, 1 skipped (Windows only) |
+| Acceptance of `node` on a clean Debian 13 (version 0.1.8, 6 December 2026) | 8 scenarios passed; 8 failed (ES modules, `execSync`, `http.createServer`, packages `debug` and `yargs`, front-end tools, undo of `npm install`) |
+| Packaging tests (version 0.1.8, 6 December 2026) | 275 tests of the release scripts passed, 1 skipped |
 
 The job Test runs the suite on the `macos-latest` runner as well.
 
@@ -69,9 +71,9 @@ The release script `tools/release/build-release.sh` builds Linux x86_64 and aarc
 
 ## Tests of release archives and packages
 
-`tools/release/scenarios.sh` repeats the 22 functional scenarios (T01 to T21 and 2.11) against a built executable, each in its own empty directory with its own `HOME`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME`. Scenario T12 runs `replace` and `undo` over 3,000 files within 60 seconds each; the elevated scenarios T20 and T21 need `sudo` on Linux and an elevated console on Windows. With the `gnu` archive of 0.1.7, 19 scenarios passed (Debian 13, 4 December 2026).
+`tools/release/scenarios.sh` repeats the 22 functional scenarios (T01 to T21 and 2.11) against a built executable, each in its own empty directory with its own `HOME`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME`. Scenario T12 runs `replace` and `undo` over 3,000 files within 60 seconds each; the elevated scenarios T20 and T21 need `sudo` on Linux and an elevated console on Windows. With the `gnu` archive of 0.1.8, 18 of the 19 scenarios that run on Linux passed; T12 exceeded its limit with an undo of 83.4 seconds, and T05, T10 and T21 need Windows (Debian 13 in a virtual machine, 6 December 2026).
 
-`tools/release/clean-linux-check.sh` runs an archive in a container of a minimal image: the `gnu` archive in `debian:stable-slim` and the `musl` archive in `alpine:latest`. It unpacks the archive, runs `nurt version` and `nurt doctor`, changes a file, undoes the change and checks the state after the undo. Both archives of 0.1.7 ended with exit code 0 under podman (Debian 13, 4 December 2026).
+`tools/release/clean-linux-check.sh` runs an archive in a container of a minimal image: the `gnu` archive in `debian:stable-slim` and the `musl` archive in `alpine:latest`. It unpacks the archive, runs `nurt version` and `nurt doctor`, changes a file, undoes the change and checks the state after the undo. Both archives of 0.1.8 ended with exit code 0 under podman (Debian 13, 6 December 2026).
 
 
 The packaging tests in `packaging/tests` cover the installers, the Debian package, the manifests and the checks of dependencies, run by `packaging.yml`; the workflow builds the Debian and RPM packages, runs `lintian` and installs the packages in clean containers.

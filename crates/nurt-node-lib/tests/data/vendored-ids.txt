@@ -91,6 +91,7 @@ internal/crypto/webcrypto_util
 internal/crypto/webidl
 internal/crypto/x509
 internal/data_url
+internal/deps/undici/undici
 internal/dgram
 internal/dns/callback_resolver
 internal/dns/promises

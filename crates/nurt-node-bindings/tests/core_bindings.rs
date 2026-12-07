@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the bootstrap bindings: constants, options, types, util, async_wrap, icu, blob, messaging, contextify, modules and the small bindings.
 // Dependencies:     nurt_js, nurt_node_bindings
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the bindings that the bootstrap of `lib/` reads. Each test starts a
@@ -270,7 +270,7 @@ fn util_constants_and_inspection_helpers_work() {
     );
     assert_eq!(
         text,
-        "[0,2,2,[\"length\",\"extra\"],[\"extra\"],[1,5],[0],\"Foo\",[1,2],[7],\"INVALID\",\
+        "[0,2,2,[\"length\",\"extra\"],[\"extra\"],[1,5],[0],\"Foo\",[1,2],[7],5,\
          {\"A\":\"1\",\"B\":\"two\"},\"symbol\",true,false]"
     );
 }
@@ -426,16 +426,22 @@ fn contextify_compiles_commonjs_and_detects_modules() {
 }
 
 #[test]
-fn contextify_scripts_run_in_the_main_context() {
+fn contextify_scripts_run_in_the_main_context_and_in_contexts() {
     let text = evaluate(
-        "const { ContextifyScript, compileFunction } = bindings.contextify; \
+        "const { ContextifyScript, compileFunction, makeContext } = bindings.contextify; \
          const script = new ContextifyScript('1 + 2\\n//# sourceMappingURL=map.json', 's.js', 0, 0); \
          const compiled = compileFunction('return a + b', 'f.js', 0, 0, undefined, false, undefined, [], ['a', 'b']); \
          let contextError = ''; try { script.runInContext({}, -1, true, false, false); } catch (error) { contextError = error.code; } \
+         const sandbox = { x: 40 }; makeContext(sandbox, 'c', undefined, true, true, false, undefined); \
+         const inContext = new ContextifyScript('y = x + 2; typeof process', 'c.js', 0, 0); \
+         const kind = inContext.runInContext(sandbox, -1, true, false, false); \
          JSON.stringify([script.runInContext(null, -1, true, false, false), script.sourceMapURL, \
-         compiled.function(1, 2), contextError])",
+         compiled.function(1, 2), contextError, kind, sandbox.y])",
     );
-    assert_eq!(text, "[3,\"map.json\",3,\"ERR_METHOD_NOT_IMPLEMENTED\"]");
+    assert_eq!(
+        text,
+        "[3,\"map.json\",3,\"ERR_INVALID_ARG_TYPE\",\"undefined\",42]"
+    );
 }
 
 #[cfg(unix)]
@@ -540,17 +546,25 @@ fn small_bindings_answer_as_node_without_the_feature() {
 
 #[test]
 fn unsupported_features_fail_with_err_method_not_implemented() {
+    // Without a host that registers the entry of worker threads, a Worker
+    // cannot start; the inspector is not part of the runtime.
     let text = evaluate(
         "const codes = []; const attempt = (action) => { try { action(); codes.push('none'); } catch (error) { codes.push(error.code); } }; \
          attempt(() => new bindings.worker.Worker()); \
-         attempt(() => bindings.contextify.makeContext({})); attempt(() => new bindings.messaging.MessageChannel()); \
          attempt(() => new bindings.inspector.Connection()); codes.join(',')",
     );
-    assert_eq!(
-        text,
-        "ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,\
-         ERR_INSPECTOR_NOT_AVAILABLE"
+    assert_eq!(text, "ERR_METHOD_NOT_IMPLEMENTED,ERR_INSPECTOR_NOT_AVAILABLE");
+}
+
+#[test]
+fn message_channels_deliver_messages_between_their_ports() {
+    let text = evaluate(
+        "const { MessageChannel, receiveMessageOnPort } = bindings.messaging; \
+         const { port1, port2 } = new MessageChannel(); port1.postMessage({ a: [1, 2], b: 3n }); \
+         const first = receiveMessageOnPort(port2); const second = receiveMessageOnPort(port2); \
+         JSON.stringify([first.a, typeof first.b, typeof second])",
     );
+    assert_eq!(text, "[[1,2],\"bigint\",\"symbol\"]");
 }
 
 #[test]

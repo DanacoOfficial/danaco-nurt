@@ -5,7 +5,7 @@ section: project
 order: 3
 eyebrow: Projekt
 lead: "Program ma jeden numer wersji, a każdy format, z którego korzystają inne programy, ma własny numer wersji."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [project/status, project/releases, architecture/c-interface, product/effect-reports]
 keywords: [semantic versioning, zgodność, wycofywanie, abi, katalog]
 ---
@@ -16,7 +16,7 @@ keywords: [semantic versioning, zgodność, wycofywanie, abi, katalog]
 
 ## Wersja programu i wersje formatów
 
-Program `nurt` jest wersjonowany według [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji, dzięki czemu program-host zależy od formatu, nie zależąc od wersji programu. Bieżąca wersja programu to 0.1.7; strona [stan bieżący](/pl/project/status/) podaje wersję każdego formatu.
+Program `nurt` jest wersjonowany według [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji, dzięki czemu program-host zależy od formatu, nie zależąc od wersji programu. Bieżąca wersja programu to 0.1.8; strona [stan bieżący](/pl/project/status/) podaje wersję każdego formatu.
 
 ## Zestawienie wersji
 
@@ -33,7 +33,7 @@ Tabela łączy stronę dokumentacji [Versioning and support](/pl/docs/guide/vers
 | Protokół | `nurt-rpc/1` | host sprawdza wersję główną i czyta listę funkcji zwracaną przez `initialize` |
 | Interfejs C | `NURT_ABI_MAJOR.MINOR`, nazwa biblioteki `libnurt.so.<MAJOR>` | funkcje, kody statusu i człony JSON są tylko dodawane, nigdy usuwane ani zmieniane |
 
-Format `nurt-ast/1` ma od wydania 0.1.7 wersję 1.2. Wersja 1.1 z wydania 0.1.1 dodała konstrukcje sterujące (`when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define`, `params`); wersja 1.2 dodaje łańcuch potoków `A && B || C`, `try` z `on_error` i `finally`, `return` z wartością, `exit N`, `import`, blok `with` i opcję `step` źródła zakresu w `each`, a dokumenty w wersji 1.1 są odczytywane bez zmian. Strony specyfikacji to [drzewa składni](/pl/docs/specification/syntax-tree/), [katalog](/pl/docs/specification/catalog/) i [raport](/pl/docs/specification/report/). Wartości interfejsu C to `NURT_ABI_MAJOR` = 1 i `NURT_ABI_MINOR` = 0, podane w [opisie interfejsu C](/pl/docs/reference/c-abi/).
+Format `nurt-ast/1` ma od wydania 0.1.7 wersję 1.2. Wersja 1.1 z wydania 0.1.1 dodała konstrukcje sterujące (`when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define`, `params`); wersja 1.2 dodaje łańcuch potoków `A && B || C`, `try` z `on_error` i `finally`, `return` z wartością, `exit N`, `import`, blok `with` i opcję `step` źródła zakresu w `each`, a dokumenty w wersji 1.1 są odczytywane bez zmian. Wydanie 0.1.8 dodaje w obrębie wersji 1.2 opcjonalną składową `names` węzła `call` z nazwami argumentów nazwanych: wywołanie bez argumentów nazwanych nie ma tej składowej, więc jego drzewo i `ast_hash` pozostają bez zmian. Strony specyfikacji to [drzewa składni](/pl/docs/specification/syntax-tree/), [katalog](/pl/docs/specification/catalog/) i [raport](/pl/docs/specification/report/). Wartości interfejsu C to `NURT_ABI_MAJOR` = 1 i `NURT_ABI_MINOR` = 0, podane w [opisie interfejsu C](/pl/docs/reference/c-abi/).
 
 ## Obsługa nowszych wersji
 
@@ -57,7 +57,7 @@ Dla katalogu specyfikacja jest jednoznaczna: usunięcie lub zmiana nazwy polecen
 | Wycofanie elementu języka | oznaczone w `help`; usunięte najwcześniej po 24 miesiącach, w wersji głównej | [Versioning and support](/pl/docs/guide/versioning/) |
 | Poprzednia wersja główna drzewa składni | przyjmowana przez co najmniej 24 miesiące | [Versioning and support](/pl/docs/guide/versioning/) i [drzewa składni](/pl/docs/specification/syntax-tree/) |
 | Wsparcie długoterminowe | jedno wydanie rocznie jest wydaniem wsparcia długoterminowego; przez 36 miesięcy dostaje poprawki błędów i podatności, bez nowych funkcji | [Versioning and support](/pl/docs/guide/versioning/) |
-| Poprawki bezpieczeństwa | stosowane w gałęzi `main` i publikowane w nowym wydaniu | [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/SECURITY.md) |
+| Poprawki bezpieczeństwa | stosowane w gałęzi `main` i publikowane w nowym wydaniu | [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/SECURITY.md) |
 
 ## Nazwy zawierające numer wersji
 

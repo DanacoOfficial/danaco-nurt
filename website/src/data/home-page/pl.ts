@@ -12,7 +12,7 @@ export const homePl: HomeContent = {
   hero: {
     eyebrow: 'Powłoka poleceń i język',
     title: 'Każdą zmianę można cofnąć.',
-    lead: 'Danaco Nurt to powłoka poleceń i język skryptowy dla systemów Linux, Windows i macOS. Udostępnia 228 poleceń do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemu. Każdy program jest walidowany przed wykonaniem, a każda zmiana w systemie plików jest rejestrowana w dzienniku i może zostać wycofana.',
+    lead: 'Danaco Nurt to powłoka poleceń i język skryptowy dla systemów Linux, Windows i macOS. Udostępnia 229 poleceń do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemu. Każdy program jest walidowany przed wykonaniem, a każda zmiana w systemie plików jest rejestrowana w dzienniku i może zostać wycofana.',
     note: 'Dla administratorów, programistów i agentów AI: w terminalu, przez Model Context Protocol i jako biblioteka.',
     sceneLabel: 'Znak Danaco Nurt ze szczotkowanego srebra i złota: szewron wstecz i szewron naprzód',
     sceneCaption: 'Wstecz i naprzód: zmiana i jej cofnięcie',
@@ -41,20 +41,20 @@ export const homePl: HomeContent = {
     lead: 'Program Nurt to ciąg poleceń połączonych operatorem |>. Każde polecenie przetwarza rekordy zwrócone przez poprzednie i przekazuje wynik dalej.',
     programTitle: 'nurt: 20 największych plików Go zmienionych w ciągu ostatniej doby',
     program: 'find "/home/user/project" glob: "**/*.go"\n  |> filter size > 1mb and modified > ago(24h)\n  |> sort size order: desc\n  |> first 20',
-    sessionTitle: 'nurt 0.1.7: zmiana trzech plików i jej cofnięcie',
+    sessionTitle: 'nurt 0.1.8: zmiana trzech plików i jej cofnięcie',
     sessionReplay: 'Odtwórz ponownie',
-    sessionCaption: 'Z sesji nurt 0.1.7: zamiana w trzech plikach i jej cofnięcie.',
+    sessionCaption: 'Z sesji nurt 0.1.8: zamiana w trzech plikach i jej cofnięcie.',
     points: [
       { title: 'Walidacja', text: 'Nurt analizuje program i porównuje go z definicjami poleceń. Błędna nazwa, parametr lub typ wartości przerywa wykonanie przed wprowadzeniem jakiejkolwiek zmiany.' },
       { title: 'Wykonanie', text: 'Polecenia przekazują sobie rekordy z nazwanymi polami. Wszystkie operacje są wbudowane w program i działają jednakowo w systemach Linux, Windows i macOS.' },
       { title: 'Raport', text: 'Wykonanie kończy się raportem zmian w formacie tekstowym, JSON lub Markdown.' },
-      { title: 'Wycofanie', text: 'Zmiany plików są zapisane w dzienniku: history wyświetla operacje, undo je wycofuje, a redo stosuje ponownie.' },
+      { title: 'Wycofanie', text: 'Zmiany plików są zapisywane w logu operacji i w koszu: history wyświetla operacje, undo je wycofuje, a redo stosuje ponownie.' },
     ],
   },
   numbers: {
     eyebrow: 'W liczbach',
     title: 'Danaco Nurt w liczbach',
-    lead: 'Liczba poleceń, zakres kodu źródłowego oraz wyniki testów i porównania z Git dla wydania 0.1.7.',
+    lead: 'Liczba poleceń, zakres kodu źródłowego oraz wyniki testów i porównania z Git dla wydania 0.1.8.',
   },
   ai: {
     eyebrow: 'Dla laboratoriów AI i silników agentowych',
@@ -84,7 +84,7 @@ export const homePl: HomeContent = {
     lead: 'Wyniki testów, porównań z Git i pomiarów wydajności dla bieżącego wydania, wraz z opisem metod.',
     cards: [
       { icon: 'flask-conical', title: 'Testy', text: 'Testy jednostkowe i integracyjne, obsługiwane platformy oraz scenariusze na czystej instalacji systemu.', path: '/quality/testing/' },
-      { icon: 'scale', title: 'Zgodność', text: 'Porównanie poleceń git.* z Git w 775 scenariuszach, specyfikacja języka i testy zgodności bibliotek.', path: '/quality/conformance/' },
+      { icon: 'scale', title: 'Zgodność', text: 'Porównanie poleceń git.* z Git w 778 scenariuszach, specyfikacja języka i testy zgodności bibliotek.', path: '/quality/conformance/' },
       { icon: 'gauge', title: 'Wydajność', text: 'Koszt dziennika zmian, limity wykonania i wyniki benchmarku zadań.', path: '/quality/performance/' },
       { icon: 'shield-check', title: 'Bezpieczeństwo i łańcuch dostaw', text: 'Zgłaszanie podatności, biuletyny bezpieczeństwa, polityka zależności oraz podpisy commitów i wydań.', path: '/quality/supply-chain/' },
     ],
@@ -96,7 +96,7 @@ export const homePl: HomeContent = {
     cards: [
       { icon: 'rocket', title: 'Przewodnik', text: 'Instalacja, pierwsze kroki, język, wiersz poleceń, raport zmian, dziennik i konfiguracja.', path: '/docs/guide/' },
       { icon: 'book-open', title: 'Książka kucharska', text: 'Gotowe programy do typowych zadań, od edycji wielu plików po administrację.', path: '/docs/cookbook/' },
-      { icon: 'terminal', title: 'Polecenia', text: 'Osobna strona dla każdego z 228 poleceń: parametry, wartości domyślne i przykłady.', path: '/docs/commands/' },
+      { icon: 'terminal', title: 'Polecenia', text: 'Osobna strona dla każdego z 229 poleceń: parametry, wartości domyślne i przykłady.', path: '/docs/commands/' },
       { icon: 'library', title: 'Specyfikacja', text: 'Język, drzewo składni, katalog, raport, dziennik, błędy i konfiguracja.', path: '/docs/specification/' },
     ],
   },

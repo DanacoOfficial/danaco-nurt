@@ -12,7 +12,7 @@
 //! Recording of detected changes in the operation journal and their change
 //! records.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::error::Result;
@@ -31,6 +31,29 @@ const STORE_CREATED: &str = "created";
 
 /// Store name of a change without kept content.
 const STORE_NONE: &str = "none";
+
+/// The journal changes without the created entries inside a directory that
+/// the same run created: the journal records the directory as one target, and
+/// undo removes it together with its content.
+fn without_created_descendants(externals: Vec<ExternalChange>) -> Vec<ExternalChange> {
+    let created: HashSet<PathBuf> = externals
+        .iter()
+        .filter(|change| change.kind == ExternalChangeKind::Created)
+        .map(|change| change.path.as_path().to_path_buf())
+        .collect();
+    externals
+        .into_iter()
+        .filter(|change| {
+            change.kind != ExternalChangeKind::Created
+                || !change
+                    .path
+                    .as_path()
+                    .ancestors()
+                    .skip(1)
+                    .any(|ancestor| created.contains(ancestor))
+        })
+        .collect()
+}
 
 /// Context of recording.
 pub(super) struct Recorder<'a> {
@@ -108,10 +131,12 @@ impl Recorder<'_> {
         detected: &[Detected],
         tx: &mut dyn MutationTx,
     ) -> Result<Vec<Change>> {
-        let externals: Vec<ExternalChange> = detected
-            .iter()
-            .flat_map(|change| self.externals(change))
-            .collect();
+        let externals: Vec<ExternalChange> = without_created_descendants(
+            detected
+                .iter()
+                .flat_map(|change| self.externals(change))
+                .collect(),
+        );
         if detected.is_empty() {
             return Ok(Vec::new());
         }

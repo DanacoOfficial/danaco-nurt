@@ -6,7 +6,7 @@
 // Responsibility:   Implementation of the Scope trait on the QuickJS engine.
 // Dependencies:     std, rquickjs (qjs), crate, crate::quickjs::scope, crate::quickjs::sab
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Implementation of [`Scope`] on the QuickJS engine.
@@ -32,7 +32,35 @@ use crate::{
 
 const FIXED_SIZE: size_t = 0;
 
+/// The context of a realm, as the anchor object of the realm remembers it.
+///
+/// The pointer carries no reference: the anchor holds a function that was
+/// compiled in the context, and that function keeps the context alive for as
+/// long as the anchor lives.
+struct RealmContext(*mut JSContext);
+
 impl QjsScope {
+    /// The context behind the anchor of a realm.
+    fn realm_context(&mut self, anchor: Value) -> JsResult<*mut JSContext> {
+        Scope::wrapped(self, anchor)?
+            .and_then(|data| data.downcast::<RealmContext>().ok())
+            .map(|realm| realm.0)
+            .ok_or_else(|| Thrown::type_error("the value is not the anchor of a realm"))
+    }
+
+    /// Runs `body` with the frame switched to the context of a realm.
+    fn in_realm<T>(
+        &mut self,
+        anchor: Value,
+        body: impl FnOnce(&mut QjsScope) -> T,
+    ) -> JsResult<T> {
+        let ctx = self.realm_context(anchor)?;
+        let saved = std::mem::replace(&mut self.ctx, ctx);
+        let result = body(self);
+        self.ctx = saved;
+        Ok(result)
+    }
+
     fn atom(&self, key: PropertyKey<'_>) -> JsResult<AtomGuard> {
         // SAFETY: creates an atom reference that the guard releases.
         let atom = unsafe {
@@ -1869,6 +1897,82 @@ impl Scope for QjsScope {
         // SAFETY: the evaluation consumes the function value.
         let result = unsafe { JS_EvalFunction(self.ctx, value) };
         self.adopt(result)
+    }
+
+    fn new_realm(&mut self) -> JsResult<Value> {
+        // SAFETY: creates a context of this runtime and compiles one function
+        // in it. The function holds its own reference to the context, so the
+        // reference of this block is released before the block ends.
+        let (ctx, function) = unsafe {
+            let ctx = JS_NewContext(self.sh.rt);
+            if ctx.is_null() {
+                return Err(Thrown::error_with_code(
+                    "ERR_OUT_OF_MEMORY",
+                    "the realm could not be created",
+                ));
+            }
+            let saved = std::mem::replace(&mut self.ctx, ctx);
+            let options = ScriptOptions::new("nurt:realm");
+            let value = self.eval_raw("(function () {})", &options, JS_EVAL_TYPE_GLOBAL as c_int);
+            self.ctx = saved;
+            JS_FreeContext(ctx);
+            (ctx, value)
+        };
+        let function = self.adopt(function)?;
+        let anchor = self.new_object()?;
+        self.set(anchor, PropertyKey::Name("realm"), function)?;
+        self.wrap(anchor, Rc::new(RealmContext(ctx)))?;
+        Ok(anchor)
+    }
+
+    fn realm_global(&mut self, anchor: Value) -> JsResult<Value> {
+        let ctx = self.realm_context(anchor)?;
+        // SAFETY: returns a new reference to the global object of a live realm.
+        let global = unsafe { JS_GetGlobalObject(ctx) };
+        Ok(self.push(global))
+    }
+
+    fn eval_script_in_realm(
+        &mut self,
+        anchor: Value,
+        source: &str,
+        options: &ScriptOptions,
+    ) -> JsResult<Value> {
+        self.in_realm(anchor, |scope| Scope::eval_script(scope, source, options))?
+    }
+
+    fn compile_function_in_realm(
+        &mut self,
+        anchor: Value,
+        parameters: &[&str],
+        body: &str,
+        options: &ScriptOptions,
+    ) -> JsResult<Value> {
+        self.in_realm(anchor, |scope| {
+            Scope::compile_function(scope, parameters, body, options)
+        })?
+    }
+
+    fn interrupt_flag(&mut self) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
+        self.sh.interrupt_flag.clone()
+    }
+
+    fn memory_usage(&mut self) -> crate::MemoryUsage {
+        // SAFETY: fills a plain counter structure; zero is a valid initial state.
+        let usage = unsafe {
+            let mut usage: JSMemoryUsage = std::mem::zeroed();
+            JS_ComputeMemoryUsage(self.sh.rt, &mut usage);
+            usage
+        };
+        let count = |value: i64| u64::try_from(value).unwrap_or(0);
+        crate::MemoryUsage {
+            allocated_bytes: count(usage.malloc_size),
+            allocation_count: count(usage.malloc_count),
+            object_count: count(usage.obj_count),
+            string_count: count(usage.str_count),
+            function_count: count(usage.js_func_count),
+            atom_count: count(usage.atom_count),
+        }
     }
 
     fn eval_module(&mut self, source: &str, url: &str) -> JsResult<Value> {

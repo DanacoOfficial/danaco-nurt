@@ -6,7 +6,7 @@
 // Responsibility:   Build script of the command line program.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Build script of the command line program.
@@ -23,6 +23,16 @@
 //! the main thread on Linux, on which the depth limits of the program were
 //! set.
 //!
+//! The program exports the Node-API symbols (`napi_*`, `node_api_*`, `uv_*`)
+//! that native add-ons import from the running program. On Linux and macOS
+//! the linker takes a glob. On Windows the linker takes names, so the script
+//! reads the exported functions from the sources of `nurt-napi` (see
+//! `build_support/napi_symbols.rs`) and passes `/EXPORT:` for each of them to
+//! the MSVC linker, or a `.def` file to the GNU linker. An add-on of Windows
+//! imports them from the module `node.exe` through its delay-load hook, which
+//! points at the running program, so `nurt.exe` needs no alias of that name;
+//! an add-on without the hook needs a file named `node.exe`.
+//!
 //! The resource compiler is `llvm-rc` or `rc.exe`; the variable `NURT_RC`
 //! names a different one. When no compiler is found the build continues
 //! without the resources, unless `NURT_REQUIRE_RESOURCES` is set to `1`, which
@@ -33,6 +43,10 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+#[path = "build_support/napi_symbols.rs"]
+#[allow(dead_code, reason = "the test of the export list uses the rest of the module")]
+mod napi_symbols;
 
 /// Name of the resource compiler that is searched when `NURT_RC` is not set.
 const COMPILERS: [&str; 2] = ["llvm-rc", "rc"];
@@ -45,6 +59,8 @@ fn main() -> Result<(), String> {
     for directive in [
         "cargo:rerun-if-changed=build.rs",
         "cargo:rerun-if-changed=windows",
+        "cargo:rerun-if-changed=build_support",
+        "cargo:rerun-if-changed=../nurt-napi/src",
         "cargo:rerun-if-env-changed=NURT_RC",
         "cargo:rerun-if-env-changed=NURT_REQUIRE_RESOURCES",
     ] {
@@ -53,6 +69,9 @@ fn main() -> Result<(), String> {
 
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let target_env = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+    for argument in node_api_exports(&target_os, &target_env)? {
+        writeln!(out, "cargo:rustc-link-arg-bins={argument}").map_err(|error| error.to_string())?;
+    }
     if target_os != "windows" || target_env != "msvc" {
         return Ok(());
     }
@@ -76,6 +95,57 @@ fn main() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Prefixes of the Node-API symbols that native add-ons resolve from the
+/// running program.
+const NODE_API_PREFIXES: [&str; 3] = ["napi_", "node_api_", "uv_"];
+
+/// Linker arguments that export the Node-API symbols dynamically: on Linux the
+/// GNU and LLVM linkers take `--export-dynamic-symbol` with a glob, on macOS
+/// `ld64` takes `-exported_symbol` with a glob of the mangled name, and on
+/// Windows the arguments name every function found in `nurt-napi`.
+fn node_api_exports(target_os: &str, target_env: &str) -> Result<Vec<String>, String> {
+    Ok(match target_os {
+        "linux" | "android" | "freebsd" | "netbsd" | "openbsd" => NODE_API_PREFIXES
+            .iter()
+            .map(|prefix| format!("-Wl,--export-dynamic-symbol={prefix}*"))
+            .collect(),
+        "macos" => NODE_API_PREFIXES
+            .iter()
+            .map(|prefix| format!("-Wl,-exported_symbol,_{prefix}*"))
+            .collect(),
+        "windows" => windows_node_api_exports(target_env)?,
+        _ => Vec::new(),
+    })
+}
+
+/// Linker arguments of a Windows target that export the functions of
+/// `nurt-napi` by name. The MSVC linker takes `/EXPORT:name`; the GNU linkers
+/// take a `.def` file and `--undefined` for each name, which pulls the
+/// function out of the static library of the crate.
+fn windows_node_api_exports(target_env: &str) -> Result<Vec<String>, String> {
+    let manifest_dir =
+        PathBuf::from(env::var("CARGO_MANIFEST_DIR").map_err(|error| error.to_string())?);
+    let names = napi_symbols::exported_functions(&manifest_dir.join("../nurt-napi/src"))?;
+    if names.is_empty() {
+        return Err("nurt-napi exports no functions".to_owned());
+    }
+    if target_env == "msvc" {
+        return Ok(names.iter().map(|name| format!("/EXPORT:{name}")).collect());
+    }
+    let out_dir = PathBuf::from(env::var("OUT_DIR").map_err(|error| error.to_string())?);
+    let definition = out_dir.join("nurt-node-api.def");
+    let mut text = String::from("EXPORTS\n");
+    for name in &names {
+        text.push_str("    ");
+        text.push_str(name);
+        text.push('\n');
+    }
+    fs::write(&definition, text).map_err(|error| format!("nurt-node-api.def: {error}"))?;
+    let mut arguments = vec![definition.display().to_string()];
+    arguments.extend(names.iter().map(|name| format!("-Wl,--undefined={name}")));
+    Ok(arguments)
 }
 
 /// Version of the package in the forms the resource files need.

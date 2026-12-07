@@ -6,7 +6,7 @@
 // Responsibility:   Bootstrap stages that need no binding beyond builtins: per-context scripts, process object, process.env, loaders.
 // Dependencies:     nurt_js, nurt_node_bindings, nurt_nodehost
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Bootstrap stages that need no binding beyond `builtins`: the per-context
@@ -139,7 +139,7 @@ fn symbol_tables_are_shared_and_complete() {
         }
         let isolate = builtins::per_isolate_symbols(scope)?;
         for (name, description) in builtins::PER_ISOLATE_SYMBOLS {
-            let symbol = scope.get_named(isolate, name)?;
+            let symbol = scope.get_named(isolate, description)?;
             assert_eq!(scope.kind(symbol), ValueKind::Symbol, "{name}");
             assert_eq!(
                 scope.symbol_description(symbol),

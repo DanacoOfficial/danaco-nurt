@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('util') binding: object inspection helpers, lazy properties, handle type guessing and call sites.
 // Dependencies:     nurt_js, libc, crate::bindings::builtins, crate::dotenv, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `util` binding.
@@ -28,8 +28,10 @@
 //! * `defineLazyProperties(target, id, keys, enumerable)`: accessors that load
 //!   `require(id)[key]` on the first access and replace themselves by a data
 //!   property;
-//! * `guessHandleType(fd)`: `FILE`, `TTY`, `PIPE`, `TCP`, `UDP`, `UNKNOWN` or
-//!   `INVALID`;
+//! * `guessHandleType(fd)`: the index of the kind of the descriptor in the
+//!   list `['TCP', 'TTY', 'UDP', 'FILE', 'PIPE', 'UNKNOWN']` of
+//!   `lib/internal/util.js`, as `GuessHandleType` of Node returns it; an
+//!   invalid descriptor is `UNKNOWN` (5), as `uv_guess_handle` reports it;
 //! * `getCallSites(frames)`, `getCallerLocation()` and `isInsideNodeModules()`,
 //!   read from the stack text of an error that the engine creates;
 //! * `parseEnv(text)` (the dotenv parser of [`crate::dotenv`]), `sleep(ms)`,
@@ -296,10 +298,20 @@ fn get_external_value(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
     scope.bigint_from_u64(0)
 }
 
+/// `defineLazyProperties(target, id, keys, enumerable)`. The argument `id` is
+/// either the identifier of one module whose export `key` each property
+/// returns, or an object that maps each key to the identifier of a module
+/// that exports one value, as the module `stream` passes it; the property
+/// then returns the exports of that module.
 fn define_lazy_properties(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let target = call.arg(scope, 0);
     let id_value = call.arg(scope, 1);
-    let id = scope.to_rust_string(id_value)?;
+    let id_map = scope.kind(id_value) == ValueKind::Object;
+    let shared_id = if id_map {
+        None
+    } else {
+        Some(scope.to_rust_string(id_value)?)
+    };
     let keys = call.arg(scope, 2);
     if !scope.is_array(keys) {
         return Err(errors::invalid_arg_type(scope, "keys", &["Array"], keys));
@@ -312,7 +324,14 @@ fn define_lazy_properties(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
     for index in 0..length {
         let key_value = scope.get(keys, PropertyKey::Index(index))?;
         let key = scope.to_rust_string(key_value)?;
-        let getter = lazy_getter(scope, id.clone(), key.clone(), enumerable)?;
+        let (id, whole_module) = match &shared_id {
+            Some(id) => (id.clone(), false),
+            None => {
+                let value = scope.get_named(id_value, &key)?;
+                (scope.to_rust_string(value)?, true)
+            }
+        };
+        let getter = lazy_getter(scope, id, key.clone(), whole_module, enumerable)?;
         let setter = lazy_setter(scope, key.clone(), enumerable)?;
         let descriptor = PropertyDescriptor::accessor(Some(getter), Some(setter), enumerable, true);
         scope.define_property(target, PropertyKey::Name(&key), &descriptor)?;
@@ -324,6 +343,7 @@ fn lazy_getter(
     scope: &mut dyn Scope,
     id: String,
     key: String,
+    whole_module: bool,
     enumerable: bool,
 ) -> JsResult<Value> {
     let name = key.clone();
@@ -337,7 +357,11 @@ fn lazy_getter(
             let module_id = scope.string(&id)?;
             let receiver = scope.undefined();
             let module = scope.call(require, receiver, &[module_id])?;
-            let value = scope.get_named(module, &key)?;
+            let value = if whole_module {
+                module
+            } else {
+                scope.get_named(module, &key)?
+            };
             let attributes = PropertyAttributes {
                 writable: true,
                 enumerable,
@@ -377,7 +401,15 @@ fn guess_handle_type(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     } else {
         -1
     };
-    scope.string(handle::kind_of(fd))
+    let index = match handle::kind_of(fd) {
+        "TCP" => 0.0,
+        "TTY" => 1.0,
+        "UDP" => 2.0,
+        "FILE" => 3.0,
+        "PIPE" => 4.0,
+        _ => 5.0,
+    };
+    Ok(scope.number(index))
 }
 
 #[cfg(unix)]

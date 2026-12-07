@@ -5,7 +5,7 @@ section: product
 order: 7
 eyebrow: Product
 lead: "One nurt tool, three integration methods, and a structured report of every call that the agent platform processes automatically."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [product/effect-reports, product/journal-and-undo, architecture/protocols, product/integrations, ai/overview]
 keywords: [agents, MCP, JSON-RPC, tool definition, policy, trash]
 ---
@@ -56,7 +56,7 @@ The server implemented in `crates/nurt-mcp` provides three tools and read-only r
 | `nurt_help` | built-in help as text |
 | resources | `nurt://help/{topic}`, `nurt://schema/{name}`, `nurt://describe/core`, `nurt://describe/group/{name}` |
 
-The server supports four protocol versions, from `2024-11-05` to `2025-11-25`. Progress is reported in `notifications/progress` notifications, and the `notifications/cancelled` notification stops the running program. The HTTP transport listens on `127.0.0.1` by default and supports optional bearer token authentication ([module README](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/crates/nurt-mcp/README.md)).
+The server supports four protocol versions, from `2024-11-05` to `2025-11-25`. Progress is reported in `notifications/progress` notifications, and the `notifications/cancelled` notification stops the running program. The HTTP transport listens on `127.0.0.1` by default and supports optional bearer token authentication ([module README](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/crates/nurt-mcp/README.md)).
 
 ## The JSON-RPC server
 

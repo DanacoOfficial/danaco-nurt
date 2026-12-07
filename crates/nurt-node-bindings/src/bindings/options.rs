@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('options') binding: the table of command line options and their current values.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `options` binding.
@@ -118,7 +118,7 @@ pub const OPTIONS: &[(&str, Spec)] = &[
     ("--experimental-vm-modules", Spec::Bool(false)),
     ("--experimental-wasm-modules", Spec::Bool(false)),
     ("--experimental-web-worker", Spec::Bool(false)),
-    ("--experimental-webstorage", Spec::Bool(false)),
+    ("--experimental-webstorage", Spec::Bool(true)),
     ("--experimental-websocket", Spec::Bool(true)),
     ("--expose-internals", Spec::Bool(false)),
     ("--force-context-aware", Spec::Bool(false)),
@@ -182,7 +182,7 @@ pub const OPTIONS: &[(&str, Spec)] = &[
     ("--test-update-snapshots", Spec::Bool(false)),
     ("--throw-deprecation", Spec::Bool(false)),
     ("--title", Spec::Text("")),
-    ("--tls-cipher-list", Spec::Text("")),
+    ("--tls-cipher-list", Spec::Text(crate::bindings::constants::DEFAULT_CIPHER_LIST)),
     ("--tls-keylog", Spec::Text("")),
     ("--trace-deprecation", Spec::Bool(false)),
     ("--trace-exit", Spec::Bool(false)),
@@ -205,8 +205,10 @@ pub const OPTIONS: &[(&str, Spec)] = &[
     ("--watch-preserve-output", Spec::Bool(false)),
 ];
 
-/// Short names and the option that each stands for.
+/// Short names and other names, and the option that each stands for.
 pub const ALIASES: &[(&str, &str)] = &[
+    ("--webstorage", "--experimental-webstorage"),
+    ("--no-webstorage", "--no-experimental-webstorage"),
     ("-r", "--require"),
     ("-e", "--eval"),
     ("-p", "--print"),

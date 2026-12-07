@@ -15,7 +15,7 @@ export const sectionPagesEn: SectionPagesContent = {
     program: {
       eyebrow: 'The product',
       title: 'A command shell with program validation and change rollback',
-      lead: 'Danaco Nurt combines in a single executable 228 commands for files, text, structured data, source code, Git repositories, processes and the configuration of Linux, Windows and macOS.',
+      lead: 'Danaco Nurt combines in a single executable 229 commands for files, text, structured data, source code, Git repositories, processes and the configuration of Linux, Windows and macOS.',
       points: [
         { title: 'Validation before execution', text: 'Nurt verifies command names, parameters and value types before making any change. An error message includes a code, the location in the program and a proposed fix.' },
         { title: 'Rollback of changes', text: 'Every file modification is recorded in a change journal. The history command lists completed operations, undo restores the state before a selected operation, and redo applies it again.' },
@@ -44,7 +44,7 @@ export const sectionPagesEn: SectionPagesContent = {
     map: {
       eyebrow: 'Commands',
       title: 'Commands by area of application',
-      lead: '228 commands in 11 groups. Each command has a documentation page describing its parameters, with examples.',
+      lead: '229 commands in 11 groups. Each command has a documentation page describing its parameters, with examples.',
       action: 'All capabilities',
       cells: [
         { icon: 'folder-tree', title: 'Files and directories', code: 'list find info read lines write copy move remove rename create attributes', note: 'Every change, including the deletion of a file, is recorded in the log and can be rolled back.' },
@@ -52,7 +52,7 @@ export const sectionPagesEn: SectionPagesContent = {
         { icon: 'table', title: 'Records', code: 'filter select sort first last skip count group summarize distinct', note: 'Filtering, sorting, grouping and aggregation of the results of any command, such as find or processes.' },
         { icon: 'braces', title: 'Structured data', code: 'set query sql', note: 'Reading and editing JSON, YAML, TOML, XML, INI and CSV files by key path while preserving formatting, jq filters, and SQL queries on SQLite databases.' },
         { icon: 'file-code', title: 'Source code', code: 'code.symbols code.definition code.references code.rename', note: 'Thirteen code analysis commands: symbol listings, lookup of definitions and references, and syntax-aware renaming.' },
-        { icon: 'git-branch', title: 'Version control', code: 'git.status git.diff git.commit git.rebase git.push', note: 'Twenty-two Git commands built into the program, with no dependency on an installed git client.' },
+        { icon: 'git-branch', title: 'Version control', code: 'git.status git.diff git.commit git.rebase git.push', note: 'Twenty-three Git commands built into the program, with no dependency on an installed git client.' },
         { icon: 'archive', title: 'Archives', code: 'archive.list archive.extract archive.create compress decompress', note: 'Creating, listing and extracting archives, and compressing and decompressing files.' },
         { icon: 'globe', title: 'Network', code: 'http.request http.download network.ping network.resolve', note: 'A downloaded file can be rolled back; a request that modifies server state is marked as irreversible in the report.' },
         { icon: 'activity', title: 'Processes', code: 'run jobs retry stop processes ports suspend resume', note: 'run starts a program without a system shell; a long-running process continues in the background.' },
@@ -162,22 +162,22 @@ export const sectionPagesEn: SectionPagesContent = {
   },
 
   quality: {
-    numbers: { eyebrow: 'Results', title: 'Test results for release 0.1.7' },
+    numbers: { eyebrow: 'Results', title: 'Test results for release 0.1.8' },
     checks: {
       eyebrow: 'Checks',
-      title: 'The same checks for every change',
-      lead: 'Continuous integration checks formatting and static analysis, builds and tests the project on Linux, macOS and Windows, measures test coverage, builds the documentation and verifies the dependencies.',
+      title: 'The same checks before every release',
+      lead: 'The release check covers formatting and static analysis, the build and the tests of the project on Linux and Windows, the documentation and the dependencies; the workflows of the repository define the same checks, together with macOS and test coverage.',
       action: 'The full map of checks',
       table: {
         columns: ['Check', 'What it verifies', 'Result'],
         rows: [
-          ['Unit and integration tests', 'the behaviour of modules and commands against the specification', '20,102 passed (version 0.1.7, Linux, 4 December 2026)'],
-          ['Comparison tests with Git', 'the `git.*` commands produce the same repository state as `git`, and their rollback restores the initial state', '775 of 775 agree (version 0.1.7)'],
-          ['Clean-system scenarios', 'the release archives on a minimal Debian 13 installation', '19 scenarios passed with the `gnu` archive (version 0.1.7)'],
+          ['Unit and integration tests', 'the behaviour of modules and commands against the specification', '19,274 passed (version 0.1.8, Linux, 6 December 2026)'],
+          ['Comparison tests with Git', 'the `git.*` commands produce the same repository state as `git`, and their rollback restores the initial state', '778 of 778 agree (version 0.1.8)'],
+          ['Clean-system scenarios', 'the release archives on a minimal Debian 13 installation', '18 of 19 Linux scenarios passed (T12, the undo of 3000 files, exceeded its 60 s limit) with the `gnu` archive (version 0.1.8)'],
           ['Code coverage', 'the share of code lines executed by the tests', '80 percent required for the whole project and 90 percent for six critical modules'],
-          ['Static analysis and formatting', 'code formatting, compiler and clippy warnings', '`fmt` and `clippy -D warnings` clean on Linux (version 0.1.7)'],
-          ['Dependency policy', 'licences, sources and known vulnerabilities of third-party libraries', 'passed, no findings (version 0.1.7)'],
-          ['Packaging tests', 'the correctness of installers, packages and manifests', '42 tests of the release scripts passed (version 0.1.7)'],
+          ['Static analysis and formatting', 'code formatting, compiler and clippy warnings', '`fmt` without changes; `clippy -D warnings` without warnings on Linux and Windows (version 0.1.8)'],
+          ['Dependency policy', 'licences, sources and known vulnerabilities of third-party libraries', 'passed, no findings (version 0.1.8)'],
+          ['Packaging tests', 'the correctness of installers, packages and manifests', '275 tests of the release scripts passed, 1 skipped (version 0.1.8)'],
         ],
       },
     },
@@ -300,18 +300,18 @@ export const sectionPagesEn: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Current release',
-      title: 'Version 0.1.7',
-      version: '0.1.7',
-      date: '4 December 2026',
-      text: 'Nurt runs cmd batch files, PowerShell scripts, JavaScript programs, npm and npx commands, and sh and bash scripts. New command groups cover Active Directory, Microsoft Defender, IIS, Hyper-V and remote command execution.',
+      title: 'Version 0.1.8',
+      version: '0.1.8',
+      date: '6 December 2026',
+      text: 'The journal of changes is split into the operation log nurt.log and the trash nurt.trash, which nurt setup can place in system directories. New: git.init, named arguments in the calls of functions inside expressions, the params argument of the nurt tool, signed commits of git.merge, git.rebase and git.pull, and one text budget for every response.',
       actions: [
         { label: 'Releases', path: '/project/releases/' },
         { label: 'Current state', path: '/project/status/' },
       ],
       timeline: [
+        { label: '2026-12-06', title: 'Version 0.1.8', text: 'The operation log and the trash as two stores, nurt setup, git.init, named arguments in expressions, the params argument of the nurt tool and signed merge, rebase and pull.' },
         { label: '2026-12-04', title: 'Version 0.1.7', text: 'The interpreters cmd, pwsh, node, npm and npx, nurt as sh and bash, and five new command groups.' },
         { label: '2026-12-03', title: 'Version 0.1.6', text: 'Fixes: protected paths, approvals, comparisons of types, the undo of a changed file and help in Polish.' },
-        { label: '2026-11-30', title: 'Version 0.1.5', text: 'The commands erase, session, recipe and project.check, a verify over several steps, approval of risky changes and the verdict in the first line.' },
       ],
     },
     numbers: { eyebrow: 'The repository', title: 'The project in numbers' },
@@ -320,7 +320,7 @@ export const sectionPagesEn: SectionPagesContent = {
       title: 'Linux, Windows and macOS',
       lead: 'nurt on Linux and macOS, nurt.exe on Windows. The executable requires no libraries or runtimes beyond the operating system.',
       table: {
-        columns: ['System', 'Architectures', 'Archives of release 0.1.7'],
+        columns: ['System', 'Architectures', 'Archives of release 0.1.8'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc and static musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, as an archive and as a setup wizard'],

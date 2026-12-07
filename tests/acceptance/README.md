@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the clean-machine acceptance of the compatibility interpreters. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Clean-machine acceptance
@@ -21,12 +21,12 @@ The machines are disposable. `prepare.sh` removes packages and `prepare.ps1` hid
 |---|---|
 | `linux/prepare.sh <archive.tar.gz>` | As root on Debian 13: removes Node.js, npm and PowerShell, unpacks the archive to `/opt/nurt` and links `nurt`, `pwsh`, `powershell`, `node`, `npm` and `npx` into `/usr/local/bin`. |
 | `linux/ps.sh <results-dir>` | Scenarios B1 to B13; B12 is skipped (Windows only). |
-| `linux/node.sh <results-dir>` | Scenarios C1 to C18; C15 is skipped (Windows only). `NURT_BASELINE_SIZE` gives the size of `nurt` of 0.1.5 for C18. |
+| `linux/node.sh <results-dir>` | Scenarios C1 to C18; C15 is skipped (Windows only). C18 records the size of `nurt` without a limit. |
 | `linux/lib.sh` | Result recording and process helpers. |
 | `windows/prepare.ps1 -Setup <setup.exe> -ResultsDirectory <dir>` | Hides Node.js and PowerShell 7, installs Nurt with `/S --scope machine --replace-cmd`, enables the audit of process creation (event 4688) with the command line and writes the start time to `start.txt`. `cmd.exe` in `System32` and `SysWOW64` stays in place, because MSBuild checks that the file exists before its `Exec` task starts it; A8 checks that no process with the image `cmd.exe` starts. |
 | `windows/cmd.ps1 -ResultsDirectory <dir>` | Scenarios A1 to A9. |
 | `windows/ps.ps1 -ResultsDirectory <dir> -Corpus <scripts>` | Scenarios B1 to B13; `-Corpus` is `crates\nurt-ps\tests\data\scripts`. |
-| `windows/node.ps1 -ResultsDirectory <dir> [-BaselineSize <bytes>]` | Scenarios C1 to C18. |
+| `windows/node.ps1 -ResultsDirectory <dir>` | Scenarios C1 to C18; C18 records the size of `nurt.exe` without a limit. |
 | `windows/common.ps1` | Result recording and process helpers. |
 
 The Windows scripts run in Windows PowerShell 5.1 started by its full path, `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -File <script>`, because after the installation the names `pwsh` and `powershell` in `PATH` lead to Nurt.

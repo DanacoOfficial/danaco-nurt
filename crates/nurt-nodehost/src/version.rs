@@ -6,7 +6,7 @@
 // Responsibility:   Version of Node.js that the node personality reports and the content of process.versions.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Version of Node.js that the node personality reports.
@@ -27,6 +27,12 @@ pub const MODULES_ABI_VERSION: &str = "147";
 /// the value of `process.versions.uv`.
 pub const UV_VERSION: &str = "1.52.1";
 
+/// Version of OpenSSL in the release of Node.js that the library layer
+/// targets, whose behaviour the binding `crypto` follows; the value of
+/// `process.versions.openssl`. The library of Node.js enables the modules
+/// `crypto`, `https` and `tls` when this value is present.
+pub const OPENSSL_VERSION: &str = "3.5.9";
+
 /// `process.version`: the version with the `v` prefix.
 pub fn version_string() -> String {
     format!("v{NODE_VERSION}")
@@ -36,7 +42,7 @@ pub fn version_string() -> String {
 pub const NURT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Content of `process.versions` that the host knows, in the order of Node:
-/// `node`, `nurt`, the engine, `modules`, `uv`. `engine_name` and
+/// `node`, `nurt`, the engine, `modules`, `openssl`, `uv`. `engine_name` and
 /// `engine_version` come from [`nurt_js::EngineInfo`]; the library layer adds
 /// the entries that other components own (`unicode`, `zlib`).
 pub fn process_versions(engine_name: &str, engine_version: &str) -> Vec<(String, String)> {
@@ -45,6 +51,7 @@ pub fn process_versions(engine_name: &str, engine_version: &str) -> Vec<(String,
         ("nurt".to_owned(), NURT_VERSION.to_owned()),
         (engine_key(engine_name), engine_version.to_owned()),
         ("modules".to_owned(), MODULES_ABI_VERSION.to_owned()),
+        ("openssl".to_owned(), OPENSSL_VERSION.to_owned()),
         ("uv".to_owned(), UV_VERSION.to_owned()),
     ]
 }

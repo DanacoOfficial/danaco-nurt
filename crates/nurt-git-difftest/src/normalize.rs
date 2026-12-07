@@ -6,7 +6,7 @@
 // Responsibility:   Normalized state of repositories, read with the `git` program.
 // Dependencies:     sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-06
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Normalized state of repositories, read with the `git` program.
@@ -198,7 +198,16 @@ impl<'a> Normalizer<'a> {
                 baseline.tips.insert(repo, BTreeSet::new());
                 continue;
             }
-            let view = self.view(&dir)?;
+            // A directory that the operation turns into a repository, as the
+            // one of `git init` in an existing directory, has no objects yet.
+            let view = match self.view(&dir) {
+                Ok(view) => view,
+                Err(_) if !holds_repository(&dir) => {
+                    baseline.tips.insert(repo, BTreeSet::new());
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
             let tips = self.tips(&view)?.into_iter().map(|(_, oid)| oid).collect();
             baseline.tips.insert(repo, tips);
         }
@@ -829,6 +838,12 @@ fn locate(repo_root: &Path, repo: Option<&str>) -> PathBuf {
         None => repo_root.to_path_buf(),
         Some(relative) => repo_root.join(relative),
     }
+}
+
+/// Whether `dir` holds a repository: the `.git` entry of a working tree, or
+/// the `HEAD` file and the `objects` directory of a bare repository.
+fn holds_repository(dir: &Path) -> bool {
+    dir.join(".git").exists() || (dir.join("HEAD").is_file() && dir.join("objects").is_dir())
 }
 
 fn worktree(view: &RepoView) -> Result<SectionState> {

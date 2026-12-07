@@ -6,7 +6,7 @@
 // Responsibility:   SSH and X.509 signatures made by the programs that the Git configuration names.
 // Dependencies:     nurt_contracts, openpgp, sshsig
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-06
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! SSH and X.509 signatures made by the programs that the Git configuration
@@ -27,7 +27,8 @@ use super::error::{
     io_error, key_locked, no_key, program_failed, program_unavailable, unsupported_format,
 };
 use super::openpgp::{
-    Runner, armored_lf, execute_with_home, key_spec, path_arg, scratch_dir, sign_failure, statuses,
+    Runner, armored_lf, execute_with_home, key_spec, path_arg, program_dir, scratch_dir,
+    sign_failure, statuses,
 };
 use super::{KeySource, Signature, SignatureFormat, SigningConfig, sshsig};
 
@@ -129,7 +130,8 @@ fn sign_ssh_program(
         args.push(path_arg(&config.key_path(spec)));
     }
     args.push(path_arg(&buffer));
-    let outcome = execute_with_home(runner, program, args, scratch.path(), Vec::new(), None)?;
+    let cwd = program_dir(config, scratch.path());
+    let outcome = execute_with_home(runner, program, args, cwd, Vec::new(), None)?;
     let signature_file = scratch.path().join("payload.sig");
     let armored = match std::fs::read(&signature_file) {
         Ok(armored) if outcome.exit_code == Some(0) => armored_lf(&armored),
@@ -193,7 +195,7 @@ pub(crate) fn sign_x509(
         runner,
         program,
         args,
-        scratch.path(),
+        program_dir(config, scratch.path()),
         payload.to_vec(),
         config.gnupg_home.as_deref(),
     )?;
@@ -370,6 +372,29 @@ printf -- '-----BEGIN SSH SIGNATURE-----\nAAAA\n-----END SSH SIGNATURE-----\n' >
             ["-Y", "sign", "-n", "git", "-f", "/keys/id_ed25519"]
         );
         assert_eq!(calls[0].1.len(), 7);
+    }
+
+    #[test]
+    fn ssh_starts_a_relative_program_in_the_work_tree_as_git_does() {
+        let work = tempfile::tempdir().expect("tempdir");
+        script(work.path(), "ssh-keygen-wrapper", SSH_KEYGEN_OK);
+        let host = ScriptHost::default();
+        let cancel = CancelToken::new();
+        let mut config = SigningConfig::new(SignatureFormat::Ssh, 1).in_work_dir(work.path());
+        config.ssh_program = Some("./ssh-keygen-wrapper".to_owned());
+        config.signing_key = Some("/keys/id_ed25519".to_owned());
+        let signature = sign_ssh(
+            Some(Runner {
+                host: &host,
+                cancel: &cancel,
+            }),
+            b"payload",
+            &config,
+        )
+        .expect("signed");
+        assert_eq!(signature.format, SignatureFormat::Ssh);
+        let calls = host.calls.lock().expect("calls");
+        assert_eq!(calls[0].0, "./ssh-keygen-wrapper");
     }
 
     #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('tcp_wrap') binding: TCP connections and servers as stream handles.
 // Dependencies:     nurt_js, crate::bindings::stream_wrap, crate::environment, crate::loop_api, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `tcp_wrap` binding.
@@ -25,7 +25,11 @@
 //!   `port`;
 //! * `setNoDelay`, `setKeepAlive`, `setTypeOfService`, `reset`.
 //!
-//! `open(fd)` is not implemented and returns `UV_ENOTSUP`.
+//! * `open(fd)` (Unix): takes over a socket descriptor, as `uv_tcp_open`
+//!   does: a listening socket is the listener of the next `listen`, a
+//!   connected socket is the stream of the handle (`new net.Socket({ fd })`,
+//!   `server.listen({ fd })`). A descriptor that is not a stream socket gives
+//!   `UV_ENOTSOCK` or `UV_EINVAL`. On Windows `open` returns `UV_ENOTSUP`.
 
 use std::cell::{Cell, RefCell};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -51,6 +55,9 @@ struct ServerState {
     local: RefCell<Option<SocketAddr>>,
     stop: RefCell<Option<Arc<AtomicBool>>>,
     loop_handle: Cell<Option<HandleId>>,
+    /// A listening socket given to `open`, taken by the next `listen`.
+    #[cfg(unix)]
+    opened: Cell<Option<i32>>,
 }
 
 /// Registers the binding.
@@ -63,9 +70,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     let ok = || native_fn(|scope, _call| Ok(scope.number(0.0)));
     let class = scope.new_class(
         stream_class("TCP", native_fn(construct))
-            .with_member(MemberSpec::method("open", native_fn(|scope, _call| {
-                Ok(scope.number(f64::from(uv::code_of_name("ENOTSUP").unwrap_or(uv::UV_UNKNOWN))))
-            })))
+            .with_member(MemberSpec::method("open", native_fn(open)))
             .with_member(MemberSpec::method("bind", native_fn(bind)))
             .with_member(MemberSpec::method("bind6", native_fn(bind)))
             .with_member(MemberSpec::method("listen", native_fn(listen)))
@@ -141,14 +146,83 @@ fn bind(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
-fn listen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+/// The role of a socket descriptor: `Ok(true)` for a listening stream
+/// socket, `Ok(false)` for another stream socket.
+#[cfg(unix)]
+fn socket_role(fd: i32) -> std::io::Result<bool> {
+    let read_option = |option: libc::c_int| -> std::io::Result<libc::c_int> {
+        let mut value: libc::c_int = 0;
+        let mut length = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+        // SAFETY: `value` and `length` are valid for writes of the size given.
+        #[allow(unsafe_code, reason = "getsockopt on a descriptor given by the script")]
+        let result = unsafe {
+            libc::getsockopt(fd, libc::SOL_SOCKET, option, (&raw mut value).cast(), &raw mut length)
+        };
+        if result == 0 { Ok(value) } else { Err(std::io::Error::last_os_error()) }
+    };
+    if read_option(libc::SO_TYPE)? != libc::SOCK_STREAM {
+        return Err(std::io::Error::from_raw_os_error(libc::EINVAL));
+    }
+    Ok(read_option(libc::SO_ACCEPTCONN)? != 0)
+}
+
+/// `open(fd)`: takes over a socket descriptor, as `uv_tcp_open` does.
+#[cfg(unix)]
+fn open(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    use std::os::fd::FromRawFd as _;
     let handle = server_of(scope, call.this)?;
+    let state = stream_of(scope, call.this)?;
+    let fd = call.arg(scope, 0);
+    let fd = scope.to_number(fd)? as i32;
+    match socket_role(fd) {
+        Err(error) => Ok(scope.number(f64::from(uv::from_io_error(&error)))),
+        Ok(true) => {
+            handle.server.opened.set(Some(fd));
+            Ok(scope.number(0.0))
+        }
+        Ok(false) => {
+            // SAFETY: the script gives the descriptor to the handle, which
+            // owns it from now on, as with `uv_tcp_open`.
+            #[allow(unsafe_code, reason = "the handle takes over the descriptor, as uv_tcp_open does")]
+            let stream = unsafe { TcpStream::from_raw_fd(fd) };
+            if let Err(error) = stream.set_nonblocking(false) {
+                return Ok(scope.number(f64::from(uv::from_io_error(&error))));
+            }
+            *state.endpoint.borrow_mut() = Some(Endpoint::Tcp(stream));
+            Ok(scope.number(0.0))
+        }
+    }
+}
+
+/// `open(fd)` is not available on Windows.
+#[cfg(not(unix))]
+fn open(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
+    Ok(error_number(scope, "ENOTSUP"))
+}
+
+/// The listener of `listen`: the socket given to `open`, or a new socket on
+/// the bound address.
+fn listener_of(handle: &TcpHandle) -> std::io::Result<TcpListener> {
+    #[cfg(unix)]
+    if let Some(fd) = handle.server.opened.take() {
+        use std::os::fd::FromRawFd as _;
+        // SAFETY: `open` checked that the descriptor is a listening stream
+        // socket and gave its ownership to the handle; it is taken once.
+        #[allow(unsafe_code, reason = "the listening descriptor given to open becomes the listener")]
+        let listener = unsafe { TcpListener::from_raw_fd(fd) };
+        return Ok(listener);
+    }
     let address = handle
         .server
         .bound
         .borrow()
         .unwrap_or_else(|| SocketAddr::from(([0, 0, 0, 0], 0)));
-    let listener = match TcpListener::bind(address) {
+    TcpListener::bind(address)
+}
+
+fn listen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let handle = server_of(scope, call.this)?;
+    let listener = match listener_of(&handle) {
         Ok(listener) => listener,
         Err(error) => return Ok(scope.number(f64::from(uv::from_io_error(&error)))),
     };
@@ -344,10 +418,20 @@ fn reset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
+/// Shuts a connected socket down in both directions. The reading thread holds
+/// a duplicate of the descriptor and blocks in `read`, so dropping the
+/// endpoint alone would leave the connection open for the peer.
+fn hang_up_tcp(state: &StreamState) {
+    if let Some(Endpoint::Tcp(stream)) = state.endpoint.borrow().as_ref() {
+        let _ = stream.shutdown(std::net::Shutdown::Both);
+    }
+}
+
 /// Closes a `TCP` handle: the listener of a server and the stream.
 fn close_tcp(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     stop_server(scope, call.this)?;
     let state = stream_of(scope, call.this)?;
+    hang_up_tcp(&state);
     let callback = call.arg(scope, 0);
     close_stream(scope, &state, callback, call.this)?;
     Ok(scope.undefined())

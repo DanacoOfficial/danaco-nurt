@@ -5,7 +5,7 @@ section: quality
 order: 4
 eyebrow: Quality
 lead: "Search and replace performance, the cost of the change trash, execution limits, scale tests and the task benchmark."
-updated: 2026-12-04
+updated: 2026-12-06
 toc: true
 related: [quality/overview, quality/testing, product/journal-and-undo, product/ai-agents]
 keywords: [performance, benchmark, trash, search, replace, spool_max, scale, nurt-bench]
@@ -69,6 +69,6 @@ The test `remove_tree_1e6_is_undone_and_redone` removes a tree of one million fi
 - The entry rule of the protocol supports further work on a Nurt condition when the completion and cost criteria hold pooled over the models and for four of six models, and no run is harmed.
 - The model configurations in `bench/protocol/models` are six: `alibaba-qwen`, `anthropic`, `deepseek`, `google`, `meta-llama` and `openai`. The mock model `--model mock:<file>` runs without network access.
 
-The workflow `bench-oracles.yml` validates the tasks, runs the unit tests of the oracle on Linux, Windows and macOS, and runs the reference solutions in bash on Linux and in PowerShell on Windows. 648 tasks were validated and 122 oracle tests passed, 3 skipped (version 0.1.7, Linux, 4 December 2026).
+The workflow `bench-oracles.yml` validates the tasks, runs the unit tests of the oracle on Linux, Windows and macOS, and runs the reference solutions in bash on Linux and in PowerShell on Windows. 648 tasks were validated and 122 oracle tests passed, 3 skipped (version 0.1.8, Linux, 6 December 2026).
 
 The documentation of the [journal](/docs/guide/journal/) describes the entries whose cost this page measures, and the [testing](/quality/testing/) page lists how the scale tests are run.

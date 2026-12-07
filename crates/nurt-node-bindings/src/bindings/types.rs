@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('types') binding: the type predicates of util.types.
 // Dependencies:     nurt_js, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `types` binding.
@@ -16,7 +16,7 @@
 //! that the engine reports ([`ObjectClass`]); a primitive answers `false`. The
 //! list is the one of `src/node_types.cc`.
 
-use nurt_js::{CallInfo, JsResult, ObjectClass, Scope, ScopeExt, Value, ValueKind};
+use nurt_js::{CallInfo, JsResult, ObjectClass, PropertyKey, Scope, ScopeExt, Value, ValueKind};
 
 use crate::environment::Environment;
 
@@ -86,11 +86,15 @@ fn is_boxed_primitive(class: ObjectClass) -> bool {
 }
 
 /// Defines the predicates of `util.types` on the exports object.
+///
+/// The predicates are own enumerable properties, as `SetMethod` of Node.js
+/// creates them, because the module `internal/util/types` of the library
+/// copies the binding with the spread syntax, which copies only enumerable
+/// properties.
 pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Value) -> JsResult<()> {
     for (name, test) in PREDICATES {
         let test: ClassTest = *test;
-        scope.set_method(
-            exports,
+        let function = scope.function_from(
             name,
             1,
             move |scope: &mut dyn Scope, call: &CallInfo<'_>| {
@@ -99,8 +103,10 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
                 Ok(scope.boolean(answer))
             },
         )?;
+        scope.set(exports, PropertyKey::Name(name), function)?;
     }
-    scope.set_method(exports, "isExternal", 1, is_external)?;
+    let function = scope.function_from("isExternal", 1, is_external)?;
+    scope.set(exports, PropertyKey::Name("isExternal"), function)?;
     Ok(())
 }
 

@@ -5,7 +5,7 @@ section: quality
 order: 7
 eyebrow: Quality
 lead: "The rules for selecting dependencies, the process of building and signing releases, and the verification of downloaded files."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [quality/security, quality/engineering-standards, architecture/dependencies, project/releases]
 keywords: [cargo-deny, licences, signature, checksums, reproducible, release, DCO, fuzz]
 ---
@@ -28,7 +28,7 @@ The policy is the file `deny.toml`, checked by `cargo deny --locked check`. All 
 
 Banned crates include `openssl` and `openssl-sys` (TLS uses rustls), `git2` and `libgit2-sys` (Git support is `gix`), `curl-sys`, `serde_yaml` (unmaintained), `sequoia-openpgp` (LGPL; OpenPGP signatures are made by GnuPG started as a program) and `unrar` (its licence forbids creating a RAR compressor). The workspace code is licensed under Apache-2.0; the crate `nurt-pdf-extract` is a copy of `pdf-extract` 0.12.1 under MIT.
 
-In the workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.7/.github/workflows/ci.yml) the job `deny` runs `bans licenses sources` and `advisories` as separate steps, and the workflow has a daily scheduled run (04:17 UTC) for new security advisories and toolchain regressions. The check of version 0.1.7 passed with no findings (4 December 2026).
+In the workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) the job `deny` runs `bans licenses sources` and `advisories` as separate steps, and the workflow has a daily scheduled run (04:17 UTC) for new security advisories and toolchain regressions. The check of version 0.1.8 passed with no findings (6 December 2026).
 
 ## Lock files and fuzz testing
 
@@ -46,7 +46,7 @@ The targets of `nurt-syntax` cover the parser of program text and the JSON and C
 
 The script `tools/release/build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>]` builds and packs the archives, writes `checksums.txt` and, with `--sign`, a detached armoured signature `checksums.txt.asc`, which it verifies with `gpg --verify`. A key is never read from a default location: `--sign` needs an explicit GnuPG home. A run with `--sign` or `--codesign` builds the full set of targets (Linux gnu and musl, x86_64 and aarch64; Windows x86_64 and aarch64) and, before the first build, stops with the list of every missing Rust target or tool and the command that installs it; it never leaves a target out. `packaging/release/pack.py` assembles each archive: the entries are sorted, owned by root and carry the time given by `SOURCE_DATE_EPOCH` (the commit time of `HEAD` when unset), so that the same inputs give the same archive.
 
-The script builds the executable and the C library for Linux on x86-64 and aarch64 in glibc and musl forms, and for Windows on x86-64 and aarch64 with MSVC. The release of 0.1.7 has the archives of six targets, a program archive and a library archive for each, and the setup wizard for Windows on x86-64 and aarch64. The variable `NURT_MSVC_CLANG` names the clang of the MSVC wrappers of the Windows build. The Linux musl and aarch64 builds use `zig cc` through the wrappers in `packaging/release`.
+The script builds the executable and the C library for Linux on x86-64 and aarch64 in glibc and musl forms, and for Windows on x86-64 and aarch64 with MSVC. The release of 0.1.8 has the archives of six targets, a program archive and a library archive for each, and the setup wizard for Windows on x86-64 and aarch64. The variable `NURT_MSVC_CLANG` names the clang of the MSVC wrappers of the Windows build. The Linux musl and aarch64 builds use `zig cc` through the wrappers in `packaging/release`.
 
 The workflow `release.yml` ("Publish packages", started with a version) builds the musl archive from the tag, downloads the archives of the release and runs `sha256sum --check --strict checksums.txt`. It checks with `tools/ci/check-dependencies.sh` that Linux binaries name no shared library outside `libc.so.6`, `libm.so.6`, `libgcc_s.so.1`, the dynamic loaders and `linux-vdso.so.1`. It then signs the checksums and the apt repository, builds the Debian packages, renders the manifests, updates the Homebrew tap and the Scoop bucket, and installs the published packages on clean systems. Actions used by the workflows are pinned to commit hashes.
 

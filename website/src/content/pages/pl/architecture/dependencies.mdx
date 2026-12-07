@@ -5,7 +5,7 @@ section: architecture
 order: 6
 eyebrow: Architektura
 lead: "Zależności pochodzą wyłącznie z crates.io i mają licencje liberalne; każdy wyjątek jest uzasadniony w pliku polityki."
-updated: 2026-12-04
+updated: 2026-12-06
 related: [architecture/crates, architecture/overview, quality/supply-chain, project/license]
 keywords: [zależności, licencje, cargo-deny, gix, sqlite, tree-sitter, musl, glibc]
 ---
@@ -19,7 +19,7 @@ keywords: [zależności, licencje, cargo-deny, gix, sqlite, tree-sitter, musl, g
 Produkt ma licencję Apache-2.0, a plik `NOTICE` towarzyszy każdej dystrybucji. Wszystkie zależności są zadeklarowane w `[workspace.dependencies]` głównego `Cargo.toml` i sprawdzane polityką z pliku `deny.toml` poleceniem `cargo deny --locked check`, opisaną w `docs/conventions/licensing.md`. Sprawdzenie ocenia graf zależności dla ośmiu celów (x86-64 i aarch64 dla Linuksa glibc, Linuksa musl, macOS i Windows MSVC) przy włączonych wszystkich cechach. Jego reguły:
 
 - **Źródła.** Zależności pochodzą wyłącznie z rejestru crates.io. Nieznany rejestr i zależność git są zabronione.
-- **Ostrzeżenia bezpieczeństwa (advisories).** Pakiety z podatnościami, pakiety niebezpieczne (unsound) i nieutrzymywane (unmaintained) są traktowane jako błędy, a pakiety wycofane (yanked) są zabronione. Jedyne ignorowane ostrzeżenie w 0.1.7 to RUSTSEC-2026-0543 (`chrono`, pakiet nieutrzymywany, bez zgłoszonej podatności), z zapisanym uzasadnieniem: wymagają go `macos-unifiedlogs` i `russh-util`.
+- **Ostrzeżenia bezpieczeństwa (advisories).** Pakiety z podatnościami, pakiety niebezpieczne (unsound) i nieutrzymywane (unmaintained) są traktowane jako błędy, a pakiety wycofane (yanked) są zabronione. Jedyne ignorowane ostrzeżenie w 0.1.8 to RUSTSEC-2026-0543 (`chrono`, pakiet nieutrzymywany, bez zgłoszonej podatności), z zapisanym uzasadnieniem: wymagają go `macos-unifiedlogs` i `russh-util`.
 - **Licencje.** Dozwolone są tylko niżej wymienione licencje. Licencje copyleft, GPL, LGPL i AGPL w każdej wersji, oraz licencje ograniczające pole użycia są odrzucane. Wyrażenie z alternatywami jest przyjmowane, gdy jedna alternatywa jest dozwolona, a używana jest alternatywa liberalna.
 - **Zakazy.** Wymagania wersji z symbolem wieloznacznym są zabronione, a wiele wersji jednego pakietu powoduje ostrzeżenie. Jedenaście pakietów jest zakazanych z nazwy, każdy z podanym uzasadnieniem, wśród nich `openssl` i `openssl-sys` (TLS używa rustls), `git2` i `libgit2-sys` (obsługa Git używa gix), `curl-sys` (HTTP używa ureq), `sequoia-openpgp` (LGPL; podpisy OpenPGP tworzy GnuPG), `libsystemd-sys` (LGPL; pliki kosza systemu są czytane natywnie, a magistralę obsługuje `zbus`), `serde_yaml` (pakiet nieutrzymywany; dokumenty używają `saphyr`) oraz `unrar` (jego licencja zabrania tworzenia kompresora RAR).
 
@@ -27,13 +27,13 @@ Produkt ma licencję Apache-2.0, a plik `NOTICE` towarzyszy każdej dystrybucji.
 |---|
 | `0BSD`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `BSD-2-Clause`, `BSD-3-Clause`, `BSL-1.0`, `CC0-1.0`, `ISC`, `MIT`, `MIT-0`, `Unicode-3.0`, `Unlicense`, `Zlib` |
 
-Pięć wyjątków dotyczy pojedynczych pakietów i wynika z indywidualnej oceny: `webpki-roots` (`CDLA-Permissive-2.0`, certyfikaty główne Mozilli jako dane, rozwiązanie zastępcze, gdy magazyn systemu operacyjnego jest niedostępny), `libbz2-rs-sys` (`bzip2-1.0.6`), `uluru` i `option-ext` (`MPL-2.0`, niezmienione zależności pośrednie biblioteki Git i pamięci podręcznej środowiska WebAssembly) oraz `libfuzzer-sys` (`NCSA`, dołączany tylko do celów fuzzingu i nigdy do dystrybuowanych artefaktów). Produkt nie osadza ani nie dołącza kodu programów GPL i LGPL, takich jak powłoki, narzędzia podstawowe GNU, Git, BusyBox, GNU Readline czy libsystemd.
+Cztery wyjątki dotyczą pojedynczych pakietów i wynikają z indywidualnej oceny: `webpki-roots` (`CDLA-Permissive-2.0`, certyfikaty główne Mozilli jako dane, rozwiązanie zastępcze, gdy magazyn systemu operacyjnego jest niedostępny), `libbz2-rs-sys` (`bzip2-1.0.6`) oraz `uluru` i `option-ext` (`MPL-2.0`, niezmienione zależności pośrednie biblioteki Git i pamięci podręcznej środowiska WebAssembly). Produkt nie osadza ani nie dołącza kodu programów GPL i LGPL, takich jak powłoki, narzędzia podstawowe GNU, Git, BusyBox, GNU Readline czy libsystemd.
 
 Kod skopiowany z innego projektu trafia do repozytorium, gdy jego licencja jest na liście dozwolonych, jego pochodzenie i licencja są podane na początku pliku, a zawiadomienia wymagane przez licencję są dodane do `NOTICE`. Dołączone moduły `jaq-json` i `nurt-pdf-extract` stosują tę regułę ([moduły](/pl/architecture/crates/)). Każdy plik źródłowy w formacie z komentarzami zaczyna się od trzywierszowego nagłówka producenta, a licencja produktu jest podana wyłącznie w pliku `LICENSE`.
 
 ## Kategorie zależności
 
-Wydanie 0.1.7 blokuje w `Cargo.lock` 1006 pakietów, łącznie z modułami przestrzeni roboczej. Poniższe wersje pochodzą z pliku blokady.
+Wydanie 0.1.8 blokuje w `Cargo.lock` 1007 pakietów, łącznie z modułami przestrzeni roboczej. Poniższe wersje pochodzą z pliku blokady.
 
 | Kategoria | Co jest używane | Uwagi |
 |---|---|---|
@@ -46,7 +46,7 @@ Wydanie 0.1.7 blokuje w `Cargo.lock` 1006 pakietów, łącznie z modułami przes
 | PDF | dołączona `nurt-pdf-extract` na `lopdf` 0.47.0 | wyciąganie tekstu |
 | Sieć | `ureq` 3.5.2, `rustls` 0.23.46, `hickory-resolver` 0.26.3, `socket2`, `rustls-native-certs` | TLS i HTTP są zaimplementowane w Rust |
 | Środowisko asynchroniczne | `tokio` 1.54.1, `axum` 0.8.9, `rmcp` 3.12.0 | używane przez serwer Model Context Protocol; transport SSH używa środowiska jednowątkowego |
-| Rozszerzenia | `wasmtime` 51.0.0, `libloading` | host WebAssembly i biblioteki natywne |
+| Rozszerzenia | `wasmtime` 51.0.1, `libloading` | host WebAssembly i biblioteki natywne |
 | Wiersz poleceń | `clap`, `reedline`, `crossterm` | |
 | System operacyjny | `rustix`, `nix`, `libc`, `windows-sys`, `windows`, `windows-service`, `zbus`, `notify`, `sysinfo` | `macos-unifiedlogs` czyta archiwa dzienników macOS |
 | Dodatek Node.js | `napi` 3.16.2 | moduł `nurt-node` |

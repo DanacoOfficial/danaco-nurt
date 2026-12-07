@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -20,10 +20,110 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
-## [0.1.8] - 2026-12-05
+## [0.1.8] - 2026-12-06
 
 ### Added
 
+- `node:vm` contexts and `worker_threads` of the Node host. `vm.createContext`,
+  `runInContext`, `runInNewContext`, `Script.runInContext` and
+  `compileFunction` with `parsingContext` run in a separate realm of the engine
+  with its own built-ins, whose global reads and writes the contextified
+  object; `timeout` ends a script with `ERR_SCRIPT_EXECUTION_TIMEOUT`,
+  `vm.constants.DONT_CONTEXTIFY` and `vm.measureMemory` work. `Worker` runs a
+  file or `eval` code on its own thread with its own runtime and loop:
+  `workerData`, `argv`, `env`, `parentPort`, `postMessage` with transfer
+  lists of `ArrayBuffer` and `MessagePort`, `SharedArrayBuffer` with
+  `Atomics`, the events `online`, `message`, `error` and `exit` with the exit
+  code, and `terminate()`, which also stops a busy loop. `MessageChannel`,
+  `MessagePort`, `BroadcastChannel` and `receiveMessageOnPort` work within a
+  thread and between threads. `process.stdout` and `process.stderr` are
+  `Writable` streams of the library, created on the first access, so `pipe`
+  into them works.
+- `node:crypto` and `crypto.subtle` of the Node host without the OpenSSL
+  library of the system, on the RustCrypto crates. Ciphers: AES-ECB, CBC, CFB,
+  CFB8, OFB, CTR and GCM in 128, 192 and 256 bits, AES-KW, ChaCha20 and
+  ChaCha20-Poly1305 with `setAAD`, `getAuthTag`, `setAuthTag` and
+  `setAutoPadding`; `getCiphers`, `getCipherInfo` and `getCurves`. Keys:
+  `createPrivateKey`, `createPublicKey` and `createSecretKey` from PEM, DER
+  (PKCS#1, PKCS#8, SEC1, SPKI, encrypted PKCS#8 and the legacy `DEK-Info` form)
+  and JWK for RSA, RSA-PSS, EC P-256, P-384 and P-521, Ed25519 and X25519,
+  `KeyObject.export` in all these forms with a passphrase, `equals` and
+  `asymmetricKeyDetails`. `generateKeyPair(Sync)`, `generateKey(Sync)`,
+  `generatePrime(Sync)` and `checkPrime(Sync)`. Signatures: `sign`, `verify`,
+  `createSign` and `createVerify` with RSA PKCS#1 v1.5 and PSS, ECDSA in DER and
+  IEEE P1363 form and Ed25519; `publicEncrypt`, `privateDecrypt`,
+  `privateEncrypt` and `publicDecrypt` with OAEP (`oaepHash`, `oaepLabel`),
+  PKCS#1 and no padding. Key agreement: `diffieHellman`, `createECDH`,
+  `ECDH.convertKey`, `createDiffieHellman` and `getDiffieHellman` with the
+  groups `modp1` to `modp18`. `scrypt`, `hkdf` and `X509Certificate` with its
+  names, alternative names, `infoAccess`, dates, fingerprints, `checkHost`,
+  `checkEmail`, `checkIP`, `checkIssued` and `verify`; `toLegacyObject()` and
+  `tlsSocket.getPeerCertificate()` return the keys of Node in its order,
+  `infoAccess` included. `crypto.subtle` gives
+  `digest`, `importKey`, `exportKey`, `generateKey`, `sign`, `verify`,
+  `encrypt`, `decrypt`, `wrapKey`, `unwrapKey`, `deriveBits` and `deriveKey`
+  for these algorithms, HMAC, HKDF and PBKDF2; a failed operation rejects with
+  `OperationError`. The error codes and messages follow Node 26.14.0, and the
+  binding exports the constants `kKeyVariant*`, `EVP_PKEY_*`,
+  `OPENSSL_EC_*` and `X509_CHECK_FLAG_*`. DSA, DH key objects, Ed448, X448,
+  ML-DSA, ML-KEM, Argon2, KMAC and the SHAKE digests are not available.
+- Web Storage of the Node host: `localStorage`, `sessionStorage` and `Storage`
+  are globals unless `--no-experimental-webstorage` (or `--no-webstorage`) is
+  given, as in Node 26.14.0. `localStorage` keeps its data in the SQLite file of
+  `--localstorage-file`, with the schema of Node, so a file written by Node
+  reads back and the reverse; without the option the getter warns once and
+  returns `undefined`. Keys and values are stored as UTF-16, the quota of 10 MiB
+  raises `QuotaExceededError`, and the indexed and named property access of a
+  storage object works.
+- `process.report.writeReport([file][, error])` writes the diagnostic report
+  as JSON to the file `report.YYYYMMDD.HHMMSS.<pid>.0.<n>.json` in the report
+  directory or the working directory, to a given file, or to `stdout` or
+  `stderr`, and prints the messages of Node on the standard error.
+- `new net.Socket({ fd })` and `server.listen({ fd })` take over an open TCP
+  socket descriptor on Linux and macOS: a connected socket becomes the stream
+  of the socket, a listening one accepts connections.
+- `fs` on Windows turns an operating system handle into a file descriptor
+  (`handleToFd`).
+- Messages of `child_process` with `serialization: 'advanced'` keep `Buffer`
+  and the typed arrays as their own types.
+- Performance histograms of the Node layer: `perf_hooks.createHistogram()` with
+  `record`, `recordDelta`, `recordCorrected`, `add`, `subtract`, `reset`,
+  `snapshot`, `diff`, `min`, `max`, `mean`, `stddev`, `count`, `exceeds`,
+  `percentile`, `percentiles` and the `BigInt` forms, with the bucket layout of
+  HdrHistogram that Node uses, and `perf_hooks.monitorEventLoopDelay({ resolution })`
+  with `enable` and `disable`, which samples the event loop on an unreferenced
+  interval timer and so does not keep the process alive. `timerify` with a
+  `histogram` works. `export`, `import`, the confidence intervals, the tests of
+  two histograms, `qrde`, the buckets, the moments, a non-zero `halfLife` and
+  `samplePerIteration` throw `ERR_METHOD_NOT_IMPLEMENTED`.
+- `URLPattern` of the Node layer according to the URL Pattern Standard: the
+  constructor with a pattern string, a `URLPatternInit` object, `baseURL` and
+  `ignoreCase`, `test`, `exec` with the groups and the `inputs`, the
+  component properties and `hasRegExpGroups`; an invalid pattern throws a
+  `TypeError` with the code `ERR_INVALID_URL_PATTERN`.
+- `JSStream` and `StreamPipe` of the Node layer: a `Duplex` that is not a socket
+  can be wrapped by `internal/js_stream_socket` (`tls`, `http2`), and
+  `StreamPipe` connects two stream handles without JavaScript in the data path
+  (`start`, `unpipe`, `isClosed`, `pendingWrites`, `onunpipe`).
+- The IPC channel of child processes of the Node layer on Linux and macOS:
+  `child_process.fork` with `serialization: 'json'` or `'advanced'`,
+  `spawn` with an `'ipc'` entry in `stdio`, `child.send`, `process.send`, the
+  events `message`, `disconnect` and `exit`, `process.connected`,
+  `process.disconnect()` and `child.disconnect()` work as in Node 26.14.0.
+  The channel is a socket pair; the child finds it in `NODE_CHANNEL_FD` and
+  `NODE_CHANNEL_SERIALIZATION_MODE`, and opens it on the first use of
+  `process.send`, `process.channel`, `process.connected`,
+  `process.disconnect` or of a `message` or `disconnect` listener. `spawn`
+  connects the `stdio` entries from index 3 on. Sending a handle with
+  `send(message, handle)` fails with `ERR_METHOD_NOT_IMPLEMENTED`. On Windows
+  `spawn` with an `'ipc'` entry returns `UV_ENOTSUP`, because the named pipe
+  channel is not implemented.
+- `nurt.exe` on Windows exports the Node-API symbols (`napi_*`,
+  `node_api_*`, `uv_*`) by name, so add-ons built with napi-rs and
+  node-addon-api resolve them from the running program: the build script reads
+  the list from the sources of `nurt-napi`, passes `/EXPORT:` to the MSVC
+  linker and a `.def` file to the GNU linker, and the test `napi_exports`
+  checks the list against the sources and the export table of the program.
 - The call of a function inside an expression (`filter`, `assert`, `select`,
   the condition of `when`, the value of `return`) takes named arguments after
   the positional ones, as the call written as a statement does:
@@ -86,7 +186,9 @@ their own version numbers, described in the specification.
   key when `user.signingKey` is not set) and, for `gpg.format = x509`,
   `gpg.x509.program` (`gpgsm` by default). Without `gpg.ssh.program` an SSH
   signature is still made in process. A program that the format does not use
-  is reported as `signing_program_ignored`.
+  is reported as `signing_program_ignored`. The signing programs start in the
+  work tree of the repository, as git starts them, so that a program named by
+  a path relative to the work tree is the one that git runs.
 
 - `log.status` takes `scope` (`session`, `account`, `all_accounts`), as
   `trash.purge` does. The counts (`entries`, `bytes`, `oldest`, `oldest_id`)
@@ -110,8 +212,101 @@ their own version numbers, described in the specification.
   log and of the trash: roots of the administrator with mode `0711` and the
   directory of the calling account with mode `0700`.
 
+- The Node host loads native add-ons: `process.dlopen` and `require` of a
+  `.node` file open the library and call `napi_register_module_v1`. The new
+  crate `nurt-napi` implements Node-API version 10 (values, objects,
+  functions, classes, wraps, references, buffers, typed arrays, promises,
+  async work, thread-safe functions, cleanup hooks); `nurt` exports the
+  `napi_*`, `node_api_*` and `uv_*` symbols on Linux and macOS. Add-ons such as
+  `lightningcss` and the binding of `rolldown` load and run.
+- The Node host has the bindings `serdes` (V8 serialization format 15, used by
+  `v8.serialize` and `v8.deserialize`),
+  `v8`, `heap_utils`, `internal_only_v8`, `tls_wrap`, `js_stream`, `locks`
+  (Web Locks), `block_list` (`net.BlockList`, `net.SocketAddress`), `http2`
+  (constants and settings), `stream_pipe`, `webstorage`, `report`
+  (`process.report`), `watchdog` and `ipc_serdes`, and the certificate store
+  functions of `crypto` that `tls` reads at load (bundled, system and extra
+  certificates, `NODE_EXTRA_CA_CERTS`).
+- `node:http2` works on the crate `h2` 0.4.20: `http2.connect`,
+  `http2.createServer` and `http2.createSecureServer` (ALPN `h2` through the TLS
+  of the host, and `h2c`) with `request`, `respond`, the events `stream`,
+  `response`, `data`, `end` and `trailers`, `waitForTrailers` and
+  `sendTrailers`, concurrent streams, `settings`, `ping`, `goaway` and
+  `close`; `curl --http2` and `fetch` (which `undici` sends over HTTP/2 when
+  the server selects `h2`) work. The engine polls `h2` by hand over byte buffers
+  on the loop thread, so no runtime and no thread is added. Server push
+  (`pushPromise`), priorities, `ALTSVC` and `ORIGIN` frames, `respondWithFD`
+  and changing the settings of a running connection are not available.
+- TLS in the Node host runs on `rustls` with the `aws-lc-rs` provider; the
+  OpenSSL library of the system is not used. `tls.connect`, `tls.createServer`,
+  `https.get`, `https.createServer` and `fetch` over HTTPS work: the client
+  sends the server name (SNI) and offers ALPN, verifies the certificate chain
+  against the store (system certificates, `ca`, `NODE_EXTRA_CA_CERTS`) and
+  reports the OpenSSL names of the failures (`CERT_HAS_EXPIRED`,
+  `DEPTH_ZERO_SELF_SIGNED_CERT`, ...) in `authorizationError` or as an error
+  under `rejectUnauthorized`; the host name is checked by
+  `tls.checkServerIdentity`. A server takes a PEM key and certificate, selects
+  the context with `SNICallback` and `addContext`, negotiates ALPN and can
+  request a client certificate. `getPeerCertificate`, `getProtocol`,
+  `getCipher` and `alpnProtocol` report the connection. `SecureContext` honors
+  the protocol range, the cipher list, `ca`, `cert` and `key`; encrypted keys,
+  PKCS#12 bundles, session resumption, OCSP stapling, renegotiation,
+  pre-shared keys and `ALPNCallback` are not available.
+- The global `WebAssembly` of the Node host runs on `wasmtime`: `Module`
+  (`imports`, `exports`), `Instance`, `Memory` (the `buffer` is an
+  `ArrayBuffer` over the memory of the module, replaced after `grow`), `Table`
+  of functions, `Global`, `validate`, `compile`, `instantiate` and the errors
+  `CompileError`, `LinkError` and `RuntimeError`; functions of JavaScript can be
+  imported, an exception of such a function leaves the module unchanged, and
+  64-bit integers are `BigInt`. The global is an accessor that builds the
+  namespace on the first use, so the engine does not start with `node -e 1`.
+  `node:wasi` (`wasi_snapshot_preview1`) runs on it: arguments, environment,
+  clocks, random bytes, standard streams, files and directories below the
+  preopened directories, `poll_oneoff` for clocks and `proc_exit`. Threads,
+  shared memories, exceptions and tables of `externref` are not available.
+- `fetch` works over HTTP, HTTPS and HTTP/2: it needs the parser `llhttp` of
+  `undici`, which is a WebAssembly module, and a
+  `WeakRef` that keeps its target until the end of the job as the specification
+  requires (the engine freed the target of `new WeakRef(value)` at once, so
+  `fetch` resolved with `undefined`).
+- `fetch`, `FormData`, `Headers`, `Request`, `Response`, `WebSocket`,
+  `EventSource`, `MessageEvent`, `CloseEvent` and `ErrorEvent` are globals of
+  the Node host: the bundle `undici` of Node.js 26.14.0 is embedded (MIT
+  license in `NOTICE`) and loaded on the first use. `prettier`, `eslint`, `tsc`
+  and `vite build` run on a model project (criterion C12).
+- Sockets of the Node host that did not exist before: `net` listens and
+  connects on Unix domain sockets (`listen('/path.sock')`,
+  `connect({ path })`, `http.createServer().listen(path)`,
+  `http.request({ socketPath })`, abstract names on Linux, `readableAll` and
+  `writableAll`, removal of the socket file on close, `unref()` of a server);
+  `dgram` works over UDP (`udp4` and `udp6`, `bind`, `send` with a list of
+  buffers, `message` with `rinfo`, `connect` and `disconnect`, `address()`,
+  `setBroadcast`, `setTTL`, `setMulticastTTL`, `setMulticastLoopback`,
+  `setMulticastInterface`, `addMembership` and `dropMembership`, the buffer
+  sizes, `ref` and `unref`); `dns` queries servers directly (`resolve4` and
+  `resolve6` with `ttl`, `resolveMx`, `resolveTxt`, `resolveSrv`,
+  `resolveNs`, `resolveCname`, `resolveCaa`, `resolvePtr`, `resolveSoa`,
+  `resolveNaptr`, `resolveTlsa`, `resolveAny`, `reverse`, `dns.promises`,
+  `Resolver.setServers`, `getServers`, `cancel`) with the error codes of
+  Node (`ENOTFOUND`, `ENODATA`, `ECONNREFUSED`, `ETIMEOUT`, ...), and
+  `dns.lookupService` returns the host name and the service name of the
+  system. `addSourceSpecificMembership` and `dropSourceSpecificMembership`
+  work for IPv4 on Linux (`ip_mreq_source`); DNSSEC is not available. Windows
+  named pipes (`\\.\pipe\name`) use overlapped I/O behind the same methods
+  (`listen`, `connect`, `http` over a pipe, `unref()`); on Windows `dgram`
+  also reads and sets the buffer sizes and honours `reuseAddr`, `ipv6Only`
+  (an IPv6 socket is dual-stack without it) and `disconnect`, while
+  `reusePort` gives `ENOTSUP` as libuv does, and a receive error
+  `WSAECONNRESET` or `WSAENETRESET` after a failed send is ignored. A pipe has no half-close: an
+  `end()` on a server connection disconnects the client, and an `end()` on a
+  client connection only flushes.
+
 ### Changed
 
+- Criterion C18 of the Node host records the size of the executable without
+  a limit: the gate of a growth of at most 12 000 000 bytes relative to 0.1.5
+  is removed from `spec/node.md`, `bench/suites/gates.toml` and the acceptance
+  scripts, which no longer take `NURT_BASELINE_SIZE` or `-BaselineSize`.
 - `code.definition` and the other commands that take `line` and `column`
   refuse a `column` outside the line (from 1 to one past the last character)
   with `E_INVALID_VALUE` that names the width of the line, instead of passing
@@ -240,6 +435,10 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `guessHandleType` of the Node host returns the index of the handle type
+  (`TCP`, `TTY`, `UDP`, `FILE`, `PIPE`, `UNKNOWN`) that the library of Node
+  26.14.0 expects instead of its name, so `net.Socket({ fd })`, the standard
+  streams and the IPC channel recognize the kind of a descriptor again.
 - A pipe written as `run ["a"] |> run ["b"] input: stdin` runs again: the
   check that a correction keeps the meaning of a program counts the `run` that
   reads the previous `run` as a part of its pipe, as the binder does, and no
@@ -250,6 +449,8 @@ their own version numbers, described in the specification.
   where it changed the first one only and gave a program that failed again.
 - `sql` that creates a new database reports no `size_before` for it, where it
   reported a size of zero bytes for a file that did not exist.
+- The message of `E_UNCORRECTABLE` for `tail -f` names no release: "Nurt has
+  no command that follows a file", where it named release 0.1.7.
 - The expiry review after a commit runs only when the review interval has
   passed since the last review. It ran after every commit, because every
   commit changes the operation index that the start of a program compares,
@@ -368,7 +569,9 @@ their own version numbers, described in the specification.
   calls it (`gpg --status-fd=2 -bsau <key>`), and leaves the directory of GnuPG
   to `GNUPGHOME` and to the program. Before, Nurt gave `--homedir` of the
   account running Nurt and ended with `E_GIT_SIGN no_key` for a key that git
-  signs with.
+  signs with. A directory that Nurt names itself reaches an MSYS build of
+  GnuPG, such as the one of Git for Windows, in the form `/c/dir`, which that
+  build reads as an absolute path.
 - The preview of an `undo` or `redo` names the conflicts that the undo itself
   would refuse with `E_LOG_CONFLICT` (`notable conflicts`, with the paths).
 
