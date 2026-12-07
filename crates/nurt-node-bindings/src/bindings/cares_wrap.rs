@@ -68,6 +68,15 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_method(exports, "getaddrinfo", 5, getaddrinfo)?;
     scope.set_method(exports, "getnameinfo", 3, getnameinfo)?;
     scope.set_method(exports, "convertIpv6StringToBuffer", 1, convert_ipv6)?;
+    // The canonical text of an IP address, which `tls.checkServerIdentity` compares.
+    scope.set_method(exports, "canonicalizeIP", 1, |scope, call| {
+        let value = call.arg(scope, 0);
+        let text = scope.to_rust_string(value)?;
+        match text.parse::<std::net::IpAddr>() {
+            Ok(address) => scope.string(&address.to_string()),
+            Err(_) => Ok(scope.undefined()),
+        }
+    })?;
     scope.set_method(exports, "strerror", 1, |scope, call| {
         let code = call.arg(scope, 0);
         let code = scope.to_number(code)? as i32;

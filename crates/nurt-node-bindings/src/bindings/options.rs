@@ -182,7 +182,7 @@ pub const OPTIONS: &[(&str, Spec)] = &[
     ("--test-update-snapshots", Spec::Bool(false)),
     ("--throw-deprecation", Spec::Bool(false)),
     ("--title", Spec::Text("")),
-    ("--tls-cipher-list", Spec::Text("")),
+    ("--tls-cipher-list", Spec::Text(crate::bindings::constants::DEFAULT_CIPHER_LIST)),
     ("--tls-keylog", Spec::Text("")),
     ("--trace-deprecation", Spec::Bool(false)),
     ("--trace-exit", Spec::Bool(false)),

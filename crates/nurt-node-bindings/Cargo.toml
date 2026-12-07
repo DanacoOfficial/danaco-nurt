@@ -41,10 +41,19 @@ getrandom = { workspace = true }
 flate2 = { workspace = true }
 crc32fast = { workspace = true }
 rusqlite = { workspace = true }
+rustls = { workspace = true }
+rustls-native-certs = { workspace = true }
+x509-parser = { workspace = true }
+wasmtime = { workspace = true }
+h2 = { workspace = true }
+http = { workspace = true }
+bytes = { workspace = true }
+tokio = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
 nurt-testkit = { workspace = true }
+rcgen = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 signal-hook = "0.3.18"
