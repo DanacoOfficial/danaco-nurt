@@ -3965,6 +3965,7 @@ impl Tx<'_> {
 impl Tx<'_> {
     fn do_observe(&mut self, changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         let mut applied = Vec::new();
+        let mut created = Vec::new();
         for change in changes {
             let declared = change.declared.or_else(|| {
                 self.targets
@@ -3976,8 +3977,11 @@ impl Tx<'_> {
                     .map(Target::index)
             });
             let Some(index) = declared else {
-                // A created entry had no previous content to lose.
-                if change.kind != nurt_contracts::journal::ExternalChangeKind::Created {
+                // A created entry had no previous content to lose; it becomes a
+                // target that was absent before, so undo removes it.
+                if change.kind == nurt_contracts::journal::ExternalChangeKind::Created {
+                    created.push((applied.len(), change.path.clone()));
+                } else {
                     self.irreversible.push(IrreversibleEntry {
                         path: Some(change.path.to_string()),
                         raw_path: change.path.raw_bytes(),
@@ -4009,7 +4013,126 @@ impl Tx<'_> {
             self.targets[position].observed = true;
             applied.push(self.finish(position, hash)?);
         }
+        let paths: Vec<AbsPath> = created.iter().map(|(_, path)| path.clone()).collect();
+        let recorded = self.observe_created(&paths)?;
+        for (inserted, ((slot, _), state)) in created.iter().zip(recorded).enumerate() {
+            applied.insert(slot + inserted, state);
+        }
         Ok(applied)
+    }
+
+    /// Records the entries that a program created without a declared target
+    /// as targets that were absent before, so that undo removes them. The
+    /// targets are planned together and the prepared manifest is written once
+    /// for all of them.
+    fn observe_created(&mut self, paths: &[AbsPath]) -> Result<Vec<Applied>> {
+        if paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        let start = self.targets.len();
+        for (offset, path) in paths.iter().enumerate() {
+            let index = TargetIndex(u32::try_from(start + offset).unwrap_or(u32::MAX));
+            self.targets.push(absent_target(index, path));
+        }
+        if self.number().is_err() {
+            return Err(self.halt());
+        }
+        let range = start..self.targets.len();
+        for position in range.clone() {
+            let planned = if let Some(reason) = self.unavailable.filter(|_| self.op.is_none()) {
+                self.lose(position, reason);
+                Ok(())
+            } else {
+                self.plan_target(position, 0)
+            };
+            if planned.is_err() || self.halt_pending {
+                return Err(self.halt());
+            }
+        }
+        if self.prepare_parts(range.clone()).is_err() || self.halt_pending {
+            return Err(self.halt());
+        }
+        let mut applied = Vec::with_capacity(paths.len());
+        for (position, path) in range.zip(paths) {
+            let index = self.targets[position].index();
+            let file = self
+                .ctx
+                .fs
+                .metadata(path, Follow::NoFollow)
+                .is_ok_and(|meta| meta.kind == FileKind::File);
+            let hash = if file {
+                Some(
+                    self.ctx
+                        .fs
+                        .content_hash(path)
+                        .map_err(|error| target_error(index, error))?,
+                )
+            } else {
+                None
+            };
+            self.targets[position].observed = true;
+            applied.push(self.finish(position, hash)?);
+        }
+        Ok(applied)
+    }
+}
+
+/// Target of an entry that a program created: nothing existed at the path
+/// before the change, so the previous state is absent and nothing is kept.
+fn absent_target(index: TargetIndex, path: &AbsPath) -> Target {
+    let spec = TargetSpec {
+        path: TargetPath::Fs(path.clone()),
+        action: TargetAction::ExternalWrite,
+        expect: Expect::Unchecked,
+        size_hint: None,
+    };
+    Target {
+        record: TargetRecord {
+            index,
+            path: spec.path.clone(),
+            action: spec.action.clone(),
+            role: TargetRole::Whole,
+            before: BeforeRecord {
+                exists: false,
+                kind: None,
+                size: None,
+                mode: None,
+                uid: None,
+                gid: None,
+                modified_ns: None,
+                hash: None,
+                links: None,
+                file_id: None,
+                store: PreserveMode::None,
+                blob: None,
+                meta: None,
+                inline: None,
+            },
+            replaced: None,
+            after: None,
+            in_place: false,
+            bytes_held: 0,
+            irreversible: None,
+            notable: Vec::new(),
+        },
+        spec,
+        path: Some(path.clone()),
+        part: None,
+        old_meta: None,
+        plan: None,
+        snapshot: None,
+        staged: None,
+        prefix: None,
+        dest: None,
+        changed: true,
+        created: false,
+        copied_on_move: false,
+        observed: false,
+        restored: false,
+        inline: false,
+        rescued: None,
+        adopted: false,
+        attempts: Vec::new(),
     }
 }
 
