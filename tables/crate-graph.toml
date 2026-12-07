@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/crate-graph.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Allowed dependencies between the crates of the workspace.
@@ -284,11 +284,17 @@ area = "process"
 summary = "Internal bindings and the event loop of the node personality."
 deps = ["nurt-contracts", "nurt-fs", "nurt-js", "nurt-node-lib"]
 
+[crate.nurt-napi]
+layer = "host"
+area = "process"
+summary = "Node-API layer: the napi_* functions and the loader of native add-ons."
+deps = ["nurt-js", "nurt-node-bindings"]
+
 [crate.nurt-nodehost]
 layer = "host"
 area = "process"
 summary = "Host of the node personality: bootstrap, loaders and the process object."
-deps = ["nurt-interp-host", "nurt-js", "nurt-node-bindings", "nurt-node-resolve"]
+deps = ["nurt-interp-host", "nurt-js", "nurt-napi", "nurt-node-bindings", "nurt-node-resolve"]
 
 [crate.nurt-ps-syntax]
 layer = "library"
