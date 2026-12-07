@@ -40,6 +40,7 @@ sha2 = { workspace = true }
 getrandom = { workspace = true }
 flate2 = { workspace = true }
 crc32fast = { workspace = true }
+rusqlite = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

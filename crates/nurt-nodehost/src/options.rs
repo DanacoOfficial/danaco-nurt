@@ -159,6 +159,7 @@ const PASSTHROUGH_FLAGS: &[&str] = &[
     "--no-extra-info-on-fatal-exception",
     "--no-force-async-hooks-checks",
     "--no-global-search-paths",
+    "--no-webstorage",
     "--pending-deprecation",
     "--preserve-symlinks",
     "--preserve-symlinks-main",
@@ -168,6 +169,7 @@ const PASSTHROUGH_FLAGS: &[&str] = &[
     "--use-strict",
     "--watch",
     "--watch-preserve-output",
+    "--webstorage",
     "--zero-fill-buffers",
 ];
 
@@ -186,6 +188,7 @@ const PASSTHROUGH_VALUE_FLAGS: &[&str] = &[
     "--report-signal",
     "--watch-path",
     "--trace-event-categories",
+    "--localstorage-file",
 ];
 
 /// Parses the arguments after the program name.

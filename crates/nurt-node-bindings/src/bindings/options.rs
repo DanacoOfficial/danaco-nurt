@@ -118,7 +118,7 @@ pub const OPTIONS: &[(&str, Spec)] = &[
     ("--experimental-vm-modules", Spec::Bool(false)),
     ("--experimental-wasm-modules", Spec::Bool(false)),
     ("--experimental-web-worker", Spec::Bool(false)),
-    ("--experimental-webstorage", Spec::Bool(false)),
+    ("--experimental-webstorage", Spec::Bool(true)),
     ("--experimental-websocket", Spec::Bool(true)),
     ("--expose-internals", Spec::Bool(false)),
     ("--force-context-aware", Spec::Bool(false)),
@@ -205,8 +205,10 @@ pub const OPTIONS: &[(&str, Spec)] = &[
     ("--watch-preserve-output", Spec::Bool(false)),
 ];
 
-/// Short names and the option that each stands for.
+/// Short names and other names, and the option that each stands for.
 pub const ALIASES: &[(&str, &str)] = &[
+    ("--webstorage", "--experimental-webstorage"),
+    ("--no-webstorage", "--no-experimental-webstorage"),
     ("-r", "--require"),
     ("-e", "--eval"),
     ("-p", "--print"),

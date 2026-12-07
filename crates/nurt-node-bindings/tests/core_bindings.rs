@@ -270,7 +270,7 @@ fn util_constants_and_inspection_helpers_work() {
     );
     assert_eq!(
         text,
-        "[0,2,2,[\"length\",\"extra\"],[\"extra\"],[1,5],[0],\"Foo\",[1,2],[7],\"INVALID\",\
+        "[0,2,2,[\"length\",\"extra\"],[\"extra\"],[1,5],[0],\"Foo\",[1,2],[7],5,\
          {\"A\":\"1\",\"B\":\"two\"},\"symbol\",true,false]"
     );
 }

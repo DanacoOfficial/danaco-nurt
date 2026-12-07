@@ -16,7 +16,10 @@
 //! channel. Both use the `Serializer` and `Deserializer` of the `serdes`
 //! binding: a message is its length as a 32-bit big-endian number, then the
 //! V8 header and the value. `deserialize` receives the message without the
-//! length. A `Buffer` arrives as a `Uint8Array`.
+//! length. Array buffer views are host objects written as `DefaultSerializer`
+//! of `lib/v8.js` writes them: the index of the type (10 for a `Buffer`), the
+//! byte length and the bytes, so a `Buffer` arrives as a `Buffer` and a typed
+//! array as a typed array of the same type.
 
 use nurt_js::{JsResult, Scope, ScopeExt, ScriptOptions, Value};
 
@@ -24,8 +27,58 @@ use crate::environment::Environment;
 
 const IPC_SERDES_SOURCE: &str = r##"
 'use strict';
+const TYPES = [
+  Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array,
+  Float32Array, Float64Array, DataView, undefined, BigInt64Array, BigUint64Array,
+  typeof Float16Array === 'function' ? Float16Array : undefined,
+];
+const TAGS = TYPES.map((type) => (type === undefined ? undefined : `[object ${type.name}]`));
+const toTag = Object.prototype.toString;
+const kBufferIndex = 10;
+class IpcSerializer extends Serializer {
+  constructor(BufferClass) {
+    super();
+    this.bufferClass = BufferClass;
+    this._setTreatArrayBufferViewsAsHostObjects(true);
+  }
+  _writeHostObject(view) {
+    let index = kBufferIndex;
+    if (view.constructor !== this.bufferClass) {
+      index = TAGS.indexOf(toTag.call(view));
+      if (index === -1 || index === kBufferIndex) {
+        const DataCloneError = this._getDataCloneError;
+        const message = `Unserializable host object: ${toTag.call(view)}`;
+        throw typeof DataCloneError === 'function' ? new DataCloneError(message) : new Error(message);
+      }
+    }
+    this.writeUint32(index);
+    this.writeUint32(view.byteLength);
+    this.writeRawBytes(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
+  }
+}
+class IpcDeserializer extends Deserializer {
+  _readHostObject() {
+    const index = this.readUint32();
+    const BufferClass = globalThis.Buffer;
+    const type = index === kBufferIndex ? BufferClass : TYPES[index];
+    if (type === undefined) throw new Error('Unable to deserialize cloned data.');
+    const byteLength = this.readUint32();
+    const position = this._readRawBytes(byteLength);
+    const size = type.BYTES_PER_ELEMENT || 1;
+    const offset = this.buffer.byteOffset + position;
+    let source = this.buffer.buffer;
+    let start = offset;
+    if (offset % size !== 0) {
+      source = source.slice(offset, offset + byteLength);
+      start = 0;
+    }
+    if (type === BufferClass) return BufferClass.from(source, start, byteLength);
+    if (type === DataView) return new DataView(source, start, byteLength);
+    return new type(source, start, byteLength / size);
+  }
+}
 const serialize = (message, BufferClass) => {
-  const serializer = new Serializer();
+  const serializer = new IpcSerializer(BufferClass);
   serializer.writeHeader();
   serializer.writeValue(message);
   const payload = serializer.releaseBuffer();
@@ -35,7 +88,7 @@ const serialize = (message, BufferClass) => {
   return framed;
 };
 const deserialize = (buffer) => {
-  const deserializer = new Deserializer(buffer);
+  const deserializer = new IpcDeserializer(buffer);
   deserializer.readHeader();
   return deserializer.readValue();
 };

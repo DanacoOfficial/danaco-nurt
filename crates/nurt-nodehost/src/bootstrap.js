@@ -1071,6 +1071,54 @@
     configurable: true,
   });
 
+  // `Storage`, `localStorage` and `sessionStorage` come from
+  // `internal/webstorage` unless `--no-experimental-webstorage` (or
+  // `--no-webstorage`) is given, as `setupWebStorage` of
+  // `internal/process/pre_execution` defines them. Without `--localstorage-file`
+  // `localStorage` is not enumerable, and its getter warns once and returns
+  // `undefined`. The library starts on the first use.
+  const optionValues = internalBinding('options').getCLIOptionsValues();
+  if (optionValues['--experimental-webstorage']) {
+    const webstorage = () => host.startLibrary()('internal/webstorage');
+    ObjectDefineProperty(global, 'Storage', {
+      get() {
+        const value = webstorage().Storage;
+        defineGlobal('Storage', value, false);
+        return value;
+      },
+      set(value) {
+        defineGlobal('Storage', value, false);
+      },
+      enumerable: false,
+      configurable: true,
+    });
+    let localStorageValue;
+    let localStorageReplaced = false;
+    ObjectDefineProperty(global, 'localStorage', {
+      get() {
+        return localStorageReplaced ? localStorageValue : webstorage().localStorage;
+      },
+      set(value) {
+        localStorageReplaced = true;
+        localStorageValue = value;
+      },
+      enumerable: optionValues['--localstorage-file'] !== '',
+      configurable: true,
+    });
+    ObjectDefineProperty(global, 'sessionStorage', {
+      get() {
+        const value = webstorage().sessionStorage;
+        defineGlobal('sessionStorage', value, true);
+        return value;
+      },
+      set(value) {
+        defineGlobal('sessionStorage', value, true);
+      },
+      enumerable: true,
+      configurable: true,
+    });
+  }
+
   // ------------------------------------------------------------------ hooks
 
   function isError(value) {
