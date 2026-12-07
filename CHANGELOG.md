@@ -24,6 +24,25 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Performance histograms of the Node layer: `perf_hooks.createHistogram()` with
+  `record`, `recordDelta`, `recordCorrected`, `add`, `subtract`, `reset`,
+  `snapshot`, `diff`, `min`, `max`, `mean`, `stddev`, `count`, `exceeds`,
+  `percentile`, `percentiles` and the `BigInt` forms, with the bucket layout of
+  HdrHistogram that Node uses, and `perf_hooks.monitorEventLoopDelay({ resolution })`
+  with `enable` and `disable`, which samples the event loop on an unreferenced
+  interval timer and so does not keep the process alive. `timerify` with a
+  `histogram` works. `export`, `import`, the confidence intervals, the tests of
+  two histograms, `qrde`, the buckets, the moments, a non-zero `halfLife` and
+  `samplePerIteration` throw `ERR_METHOD_NOT_IMPLEMENTED`.
+- `URLPattern` of the Node layer according to the URL Pattern Standard: the
+  constructor with a pattern string, a `URLPatternInit` object, `baseURL` and
+  `ignoreCase`, `test`, `exec` with the groups and the `inputs`, the
+  component properties and `hasRegExpGroups`; an invalid pattern throws a
+  `TypeError` with the code `ERR_INVALID_URL_PATTERN`.
+- `JSStream` and `StreamPipe` of the Node layer: a `Duplex` that is not a socket
+  can be wrapped by `internal/js_stream_socket` (`tls`, `http2`), and
+  `StreamPipe` connects two stream handles without JavaScript in the data path
+  (`start`, `unpipe`, `isClosed`, `pendingWrites`, `onunpipe`).
 - Web Storage of the Node host: `localStorage`, `sessionStorage` and `Storage`
   are globals unless `--no-experimental-webstorage` (or `--no-webstorage`) is
   given, as in Node 26.14.0. `localStorage` keeps its data in the SQLite file of

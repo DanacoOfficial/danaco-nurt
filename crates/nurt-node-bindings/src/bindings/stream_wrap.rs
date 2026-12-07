@@ -47,10 +47,10 @@ use crate::uv;
 
 /// Host data key of `streamBaseState`.
 const STATE_KEY: &str = "stream.state";
-const READ_BYTES_OR_ERROR: usize = 0;
-const ARRAY_BUFFER_OFFSET: usize = 1;
-const BYTES_WRITTEN: usize = 2;
-const LAST_WRITE_ERROR: usize = 3;
+pub(crate) const READ_BYTES_OR_ERROR: usize = 0;
+pub(crate) const ARRAY_BUFFER_OFFSET: usize = 1;
+pub(crate) const BYTES_WRITTEN: usize = 2;
+pub(crate) const LAST_WRITE_ERROR: usize = 3;
 const STATE_FIELDS: usize = 5;
 /// Size of one read.
 const READ_CHUNK: usize = 64 * 1024;

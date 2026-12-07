@@ -3,15 +3,16 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-node-bindings/src/bindings/performance.rs
-// Responsibility:   The internalBinding('performance') binding: the clock, the milestones and the observer counters.
+// Responsibility:   The internalBinding('performance') binding: the clock, the milestones, the observer counters and the histograms.
 // Dependencies:     nurt_js, crate::bindings::process_methods, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `performance` binding.
 //!
-//! What `lib/internal/perf/*` reads from `src/node_perf.cc`:
+//! What `lib/internal/perf/*` and `lib/internal/histogram.js` read from
+//! `src/node_perf.cc` and `src/histogram.cc`:
 //!
 //! * `now()`: the milliseconds since the start of the process, as a fraction;
 //! * `getTimeOrigin()` and `getTimeOriginTimestamp()`: the origin of the clock
@@ -27,14 +28,37 @@
 //!   `removeGarbageCollectionTracking`, `notify` and `loopIdleTime`: the engine
 //!   reports no garbage collection events, so they store nothing and
 //!   `loopIdleTime()` is zero;
-//! * `Histogram`, `SlidingWindowHistogram` and `createELDHistogram` exist so that
-//!   `lib/internal/histogram.js` loads; creating a histogram fails with
-//!   `ERR_METHOD_NOT_IMPLEMENTED`.
+//! * `Histogram`, `SlidingWindowHistogram` and `createELDHistogram`: the
+//!   histogram handles, written in JavaScript (see [`HISTOGRAM_SOURCE`]).
+//!
+//! # Histograms
+//!
+//! A `Histogram` handle is a High Dynamic Range histogram with the bucket
+//! layout of the HdrHistogram library that Node uses: values are counted in
+//! buckets whose width doubles with the magnitude, so that the relative error
+//! stays below the number of significant `figures`. The handle implements
+//! `record`, `recordDelta`, `recordCorrected`, `add`, `subtract`, `reset`,
+//! `snapshot` and `diff`, and the readers `count`, `min`, `max`, `mean`,
+//! `stddev`, `exceeds`, `percentile` and `percentiles` with their `BigInt`
+//! forms. Values above 2^53 are held as double-precision numbers. The readers
+//! that need statistics beyond these (`export`, `import`, the confidence
+//! intervals, the tests of two histograms, `qrde`, the buckets and the moments)
+//! and a non-zero `halfLife` throw `ERR_METHOD_NOT_IMPLEMENTED`. Cloning a
+//! histogram with `structuredClone` or `postMessage` needs the clone hooks of
+//! `lib/internal/worker/js_transferable.js` in the `messaging` binding, which
+//! it does not honour yet, so such a clone throws `DataCloneError`.
+//!
+//! `createELDHistogram(resolution, samplePerIteration, lowest, highest,
+//! figures)` returns a handle with `start()` and `stop()`. `start()` arms an
+//! interval timer of `resolution` milliseconds that is unreferenced, so it does
+//! not keep the process alive; every tick records the nanoseconds since the
+//! previous tick, which is the resolution plus the delay of the event loop.
+//! Sampling once per loop iteration (`samplePerIteration`) is not implemented.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use nurt_js::{
-    CallInfo, ClassSpec, JsResult, Persistent, Scope, ScopeExt, TypedArrayKind, Value, native_fn,
+    CallInfo, JsResult, Persistent, Scope, ScopeExt, ScriptOptions, TypedArrayKind, Value,
 };
 
 use crate::bindings::process_methods::process_uptime_seconds;
@@ -50,6 +74,420 @@ const STATE_KEY: &str = "nurt.node.performance";
 struct PerformanceState {
     milestones: Persistent,
 }
+
+/// The histogram handles. It is the body of a function with the parameter
+/// `host` (an object with `now()`, the milliseconds since the start of the
+/// process, and `notImplemented(name)`, which throws) that returns the
+/// members of the binding.
+pub const HISTOGRAM_SOURCE: &str = r##"
+'use strict';
+const INT64_MAX = 9223372036854775807;
+const INT64_MAX_BIG = 9223372036854775807n;
+const nowNs = () => Math.round(host.now() * 1e6);
+const toNumber = (value) => (typeof value === 'bigint' ? Number(value) : value);
+const toBig = (value) => (value >= INT64_MAX ? INT64_MAX_BIG : BigInt(Math.trunc(value)));
+
+class Histogram {
+  #lowest;
+  #highest;
+  #figures;
+  #unit;
+  #halfMagnitude;
+  #subCount;
+  #half;
+  #countsLength;
+  #counts = new Map();
+  #total = 0;
+  #minValue = INT64_MAX;
+  #maxValue = 0;
+  #exceeds = 0;
+  #resets = 0;
+  #previous = 0;
+
+  constructor(lowest, highest, figures, halfLife, threshold) {
+    if (halfLife !== undefined && halfLife > 0) host.notImplemented('Histogram halfLife');
+    this.#lowest = Math.max(1, toNumber(lowest));
+    this.#highest = toNumber(highest);
+    this.#figures = figures;
+    const largest = 2 * 10 ** figures;
+    const subCountMagnitude = Math.ceil(Math.log2(largest));
+    this.#halfMagnitude = Math.max(subCountMagnitude, 1) - 1;
+    this.#unit = Math.floor(Math.log2(this.#lowest));
+    this.#subCount = 2 ** (this.#halfMagnitude + 1);
+    this.#half = this.#subCount / 2;
+    let untrackable = this.#subCount * 2 ** this.#unit;
+    let buckets = 1;
+    while (untrackable <= this.#highest) {
+      if (untrackable > INT64_MAX / 2) {
+        buckets++;
+        break;
+      }
+      untrackable *= 2;
+      buckets++;
+    }
+    this.#countsLength = (buckets + 1) * this.#half;
+  }
+
+  static import() {
+    return host.notImplemented('Histogram.import');
+  }
+
+  #bucketOf(value) {
+    let bucket = 0;
+    let limit = this.#subCount * 2 ** this.#unit;
+    while (value >= limit) {
+      limit *= 2;
+      bucket++;
+    }
+    return bucket;
+  }
+
+  #indexOf(value) {
+    const bucket = this.#bucketOf(value);
+    const sub = Math.floor(value / 2 ** (bucket + this.#unit));
+    return (bucket + 1) * this.#half + (sub - this.#half);
+  }
+
+  #valueAt(index) {
+    let bucket = Math.floor(index / this.#half) - 1;
+    let sub = (index % this.#half) + this.#half;
+    if (bucket < 0) {
+      sub -= this.#half;
+      bucket = 0;
+    }
+    return sub * 2 ** (bucket + this.#unit);
+  }
+
+  #rangeSize(value) {
+    return 2 ** (this.#unit + this.#bucketOf(value));
+  }
+
+  #lowestEquivalent(value) {
+    const bucket = this.#bucketOf(value);
+    const width = 2 ** (bucket + this.#unit);
+    return Math.floor(value / width) * width;
+  }
+
+  #highestEquivalent(value) {
+    return this.#lowestEquivalent(value) + this.#rangeSize(value) - 1;
+  }
+
+  #medianEquivalent(value) {
+    return this.#lowestEquivalent(value) + Math.floor(this.#rangeSize(value) / 2);
+  }
+
+  #sorted() {
+    return [...this.#counts].sort((a, b) => a[0] - b[0]);
+  }
+
+  #add(value, count) {
+    if (value < 0 || value > this.#highest) return false;
+    const index = this.#indexOf(value);
+    if (index >= this.#countsLength) return false;
+    this.#counts.set(index, (this.#counts.get(index) ?? 0) + count);
+    this.#total += count;
+    if (value < this.#minValue && value !== 0) this.#minValue = value;
+    if (value > this.#maxValue) this.#maxValue = value;
+    return true;
+  }
+
+  record(value) {
+    if (!this.#add(toNumber(value), 1)) this.#exceeds++;
+  }
+
+  recordCorrected(value, expectedInterval) {
+    value = toNumber(value);
+    expectedInterval = toNumber(expectedInterval);
+    this.record(value);
+    if (expectedInterval > 0 && value > expectedInterval) {
+      let missing = value - expectedInterval;
+      while (missing >= expectedInterval) {
+        this.record(missing);
+        missing -= expectedInterval;
+      }
+    }
+  }
+
+  recordDelta() {
+    const time = nowNs();
+    const previous = this.#previous;
+    this.#previous = time;
+    if (previous > 0) this.record(time - previous);
+  }
+
+  #refresh() {
+    this.#total = 0;
+    this.#minValue = INT64_MAX;
+    this.#maxValue = 0;
+    for (const [index, count] of this.#counts) {
+      this.#total += count;
+      const value = this.#valueAt(index);
+      if (value < this.#minValue && value !== 0) this.#minValue = value;
+      if (value > this.#maxValue) this.#maxValue = value;
+    }
+  }
+
+  add(other) {
+    for (const [index, count] of other.#counts) {
+      this.#counts.set(index, (this.#counts.get(index) ?? 0) + count);
+    }
+    this.#exceeds += other.#exceeds;
+    const minValue = this.#minValue;
+    const maxValue = this.#maxValue;
+    this.#refresh();
+    this.#minValue = Math.min(this.#minValue, minValue);
+    this.#maxValue = Math.max(this.#maxValue, maxValue);
+  }
+
+  subtract(other) {
+    for (const [index, count] of other.#counts) {
+      const rest = (this.#counts.get(index) ?? 0) - count;
+      if (rest > 0) this.#counts.set(index, rest);
+      else this.#counts.delete(index);
+    }
+    this.#refresh();
+    this.#resets++;
+  }
+
+  reset() {
+    this.#counts.clear();
+    this.#total = 0;
+    this.#minValue = INT64_MAX;
+    this.#maxValue = 0;
+    this.#exceeds = 0;
+    this.#previous = 0;
+    this.#resets++;
+  }
+
+  resetCount() {
+    return this.#resets;
+  }
+
+  snapshot() {
+    const copy = new Histogram(this.#lowest, this.#highest, this.#figures, 0, 0);
+    copy.#counts = new Map(this.#counts);
+    copy.#total = this.#total;
+    copy.#minValue = this.#minValue;
+    copy.#maxValue = this.#maxValue;
+    copy.#exceeds = this.#exceeds;
+    return copy;
+  }
+
+  diff(other) {
+    const copy = this.snapshot();
+    copy.subtract(other);
+    copy.#resets = 0;
+    return copy;
+  }
+
+  count() {
+    return this.#total;
+  }
+
+  countBigInt() {
+    return BigInt(this.#total);
+  }
+
+  min() {
+    if (this.#counts.get(0) > 0) return 0;
+    if (this.#minValue === INT64_MAX) return INT64_MAX;
+    return this.#lowestEquivalent(this.#minValue);
+  }
+
+  minBigInt() {
+    return toBig(this.min());
+  }
+
+  max() {
+    return this.#maxValue === 0 ? 0 : this.#highestEquivalent(this.#maxValue);
+  }
+
+  maxBigInt() {
+    return toBig(this.max());
+  }
+
+  exceeds() {
+    return this.#exceeds;
+  }
+
+  exceedsBigInt() {
+    return BigInt(this.#exceeds);
+  }
+
+  mean() {
+    let sum = 0;
+    for (const [index, count] of this.#sorted()) {
+      sum += count * this.#medianEquivalent(this.#valueAt(index));
+    }
+    return sum / this.#total;
+  }
+
+  stddev() {
+    if (this.#total === 0) return NaN;
+    const mean = this.mean();
+    let sum = 0;
+    for (const [index, count] of this.#sorted()) {
+      const deviation = this.#medianEquivalent(this.#valueAt(index)) - mean;
+      sum += deviation * deviation * count;
+    }
+    return Math.sqrt(sum / this.#total);
+  }
+
+  percentile(percentile) {
+    const requested = Math.min(percentile, 100);
+    const target = Math.max(Math.trunc((requested / 100) * this.#total + 0.5), 1);
+    let cumulative = 0;
+    for (const [index, count] of this.#sorted()) {
+      cumulative += count;
+      if (cumulative >= target) return this.#highestEquivalent(this.#valueAt(index));
+    }
+    return this.#highestEquivalent(0);
+  }
+
+  percentileBigInt(percentile) {
+    return toBig(this.percentile(percentile));
+  }
+
+  #eachPercentile(visit) {
+    const entries = this.#sorted();
+    let position = -1;
+    let cumulative = 0;
+    let value = 0;
+    let next = 0;
+    let seenLast = false;
+    for (;;) {
+      if (cumulative >= this.#total) {
+        if (seenLast) return;
+        seenLast = true;
+        visit(100, value);
+        continue;
+      }
+      if (position === -1) {
+        position = 0;
+        cumulative += entries[0][1];
+        value = this.#valueAt(entries[0][0]);
+      }
+      for (;;) {
+        const current = (100 * cumulative) / this.#total;
+        if (next <= current) {
+          visit(next, value);
+          const half = 2 ** (Math.trunc(Math.log(100 / (100 - next)) / Math.log(2)) + 1);
+          next += 100 / half;
+          break;
+        }
+        position++;
+        cumulative += entries[position][1];
+        value = this.#valueAt(entries[position][0]);
+      }
+    }
+  }
+
+  percentiles(map) {
+    this.#eachPercentile((percentile, value) => map.set(percentile, value));
+  }
+
+  percentilesBigInt(map) {
+    this.#eachPercentile((percentile, value) => map.set(percentile, toBig(value)));
+  }
+}
+
+for (const name of [
+  'cdf', 'countAt', 'meanCI', 'export', 'ewmaMean', 'ewmaStddev', 'ewmaErrorRate', 'ksTest',
+  'welchTest', 'mannWhitneyTest', 'cohensD', 'cliffsD', 'kurtosis', 'skewness', 'linearBuckets',
+  'logBuckets', 'percentileCI', 'percentilesAt', 'qrde',
+]) {
+  Object.defineProperty(Histogram.prototype, name, {
+    __proto__: null,
+    value: { [name]() { return host.notImplemented(`Histogram.${name}`); } }[name],
+    writable: true,
+    configurable: true,
+  });
+}
+
+class SlidingWindowHistogram {
+  #chunks;
+  #timeBased;
+  #rotateAt;
+  #lowest;
+  #highest;
+  #figures;
+  #windows = [];
+  #filled = 0;
+  #started = 0;
+
+  constructor(lowest, highest, figures, chunks, timeBased, rotateAt) {
+    this.#lowest = lowest;
+    this.#highest = highest;
+    this.#figures = figures;
+    this.#chunks = chunks;
+    this.#timeBased = timeBased;
+    this.#rotateAt = Number(rotateAt);
+    this.#windows.push(this.#fresh());
+    this.#started = nowNs();
+  }
+
+  #fresh() {
+    return new Histogram(this.#lowest, this.#highest, this.#figures, 0, 0);
+  }
+
+  #rotate() {
+    const current = this.#windows[this.#windows.length - 1];
+    const due = this.#timeBased ? nowNs() - this.#started >= this.#rotateAt : current.count() >= this.#rotateAt;
+    if (!due) return;
+    this.#windows.push(this.#fresh());
+    if (this.#windows.length > this.#chunks) this.#windows.shift();
+    this.#started = nowNs();
+  }
+
+  record(value) {
+    this.#rotate();
+    this.#windows[this.#windows.length - 1].record(value);
+  }
+
+  snapshot() {
+    const merged = this.#fresh();
+    for (const window of this.#windows) merged.add(window);
+    return merged;
+  }
+
+  reset() {
+    this.#windows = [this.#fresh()];
+    this.#started = nowNs();
+  }
+}
+
+class EventLoopDelayHistogram extends Histogram {
+  #resolution;
+  #timer;
+
+  constructor(resolution, lowest, highest, figures) {
+    super(lowest, highest, figures, 0, 0);
+    this.#resolution = resolution;
+  }
+
+  start() {
+    if (this.#timer !== undefined) return false;
+    this.recordDelta();
+    this.#timer = globalThis.setInterval(() => this.recordDelta(), this.#resolution);
+    this.#timer.unref();
+    return true;
+  }
+
+  stop() {
+    if (this.#timer === undefined) return false;
+    clearInterval(this.#timer);
+    this.#timer = undefined;
+    return true;
+  }
+}
+
+const createELDHistogram = (resolution, samplePerIteration, lowest, highest, figures) => {
+  if (samplePerIteration) host.notImplemented('monitorEventLoopDelay samplePerIteration');
+  return new EventLoopDelayHistogram(resolution, lowest, highest, figures);
+};
+
+return { Histogram, SlidingWindowHistogram, createELDHistogram };
+"##;
 
 const CONSTANTS: [(&str, f64); 24] = [
     ("NODE_PERFORMANCE_ENTRY_TYPE_GC", 0.0),
@@ -120,13 +558,24 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     ] {
         scope.set_method(exports, name, 1, ignore)?;
     }
-    scope.set_method(exports, "createELDHistogram", 1, create_histogram)?;
-    for name in ["Histogram", "SlidingWindowHistogram"] {
-        let constructor = native_fn(|_scope: &mut dyn Scope, _call: &CallInfo<'_>| {
-            Err(errors::method_not_implemented("Histogram"))
-        });
-        let class = scope.new_class(ClassSpec::new(name, 0, constructor))?;
-        scope.set_named(exports, name, class)?;
+    define_histograms(scope, exports)
+}
+
+/// Compiles the histogram handles and defines them on the exports object.
+fn define_histograms(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
+    let host = scope.new_object()?;
+    scope.set_method(host, "now", 0, now)?;
+    scope.set_method(host, "notImplemented", 1, not_implemented)?;
+    let factory = scope.compile_function(
+        &["host"],
+        HISTOGRAM_SOURCE,
+        &ScriptOptions::new("node:internal/nurt/histogram").strict(),
+    )?;
+    let receiver = scope.undefined();
+    let members = scope.call(factory, receiver, &[host])?;
+    for name in ["Histogram", "SlidingWindowHistogram", "createELDHistogram"] {
+        let value = scope.get_named(members, name)?;
+        scope.set_named(exports, name, value)?;
     }
     Ok(())
 }
@@ -175,8 +624,11 @@ fn ignore(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
-fn create_histogram(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
-    Err(errors::method_not_implemented("createELDHistogram"))
+/// Throws `ERR_METHOD_NOT_IMPLEMENTED` for the feature named by the argument.
+fn not_implemented(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let name = call.arg(scope, 0);
+    let name = scope.to_rust_string(name)?;
+    Err(errors::method_not_implemented(&name))
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
