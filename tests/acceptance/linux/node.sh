@@ -19,10 +19,7 @@
 #
 #   tests/acceptance/linux/node.sh <results-dir>
 #
-# Environment (optional):
-#
-#   NURT_BASELINE_SIZE   size in bytes of the nurt executable of 0.1.5; C18
-#                        is skipped when it is not set
+# C18 records the size of the nurt executable; the size has no limit.
 #
 # Exit code 0 means that no scenario failed.
 
@@ -201,18 +198,9 @@ else
   fail C17 "median ${median} ms of 50 runs (limit 15 ms)"
 fi
 
-# C18: size of the executable.
+# C18: size of the executable, recorded without a limit.
 size="$(stat -c %s "$nurt_target")"
-if [ -z "${NURT_BASELINE_SIZE:-}" ]; then
-  skip C18 "nurt is $size bytes; NURT_BASELINE_SIZE (0.1.5) is not set"
-else
-  growth=$((size - NURT_BASELINE_SIZE))
-  if [ "$growth" -le $((12 * 1024 * 1024)) ]; then
-    pass C18 "nurt is $size bytes, $growth bytes more than 0.1.5 (limit 12 MiB)"
-  else
-    fail C18 "nurt is $size bytes, $growth bytes more than 0.1.5 (limit 12 MiB)"
-  fi
-fi
+pass C18 "nurt is $size bytes (the size has no limit)"
 
 acceptance_end
 

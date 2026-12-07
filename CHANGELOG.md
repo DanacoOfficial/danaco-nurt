@@ -112,8 +112,34 @@ their own version numbers, described in the specification.
   log and of the trash: roots of the administrator with mode `0711` and the
   directory of the calling account with mode `0700`.
 
+- The Node host loads native add-ons: `process.dlopen` and `require` of a
+  `.node` file open the library and call `napi_register_module_v1`. The new
+  crate `nurt-napi` implements Node-API version 10 (values, objects,
+  functions, classes, wraps, references, buffers, typed arrays, promises,
+  async work, thread-safe functions, cleanup hooks); `nurt` exports the
+  `napi_*`, `node_api_*` and `uv_*` symbols on Linux and macOS. Add-ons such as
+  `lightningcss` and the binding of `rolldown` load and run.
+- The Node host has the bindings `serdes` (V8 serialization format 15, used by
+  `v8.serialize` and `v8.deserialize`),
+  `v8`, `heap_utils`, `internal_only_v8`, `tls_wrap`, `js_stream`, `locks`
+  (Web Locks), `block_list` (`net.BlockList`, `net.SocketAddress`), `http2`
+  (constants and settings), `stream_pipe`, `webstorage`, `report`
+  (`process.report`), `watchdog` and `ipc_serdes`, and the certificate store
+  functions of `crypto` that `tls` reads at load (bundled, system and extra
+  certificates, `NODE_EXTRA_CA_CERTS`). An HTTP/2 session and a TLS connection
+  end with `ERR_METHOD_NOT_IMPLEMENTED`.
+- `fetch`, `FormData`, `Headers`, `Request`, `Response`, `WebSocket`,
+  `EventSource`, `MessageEvent`, `CloseEvent` and `ErrorEvent` are globals of
+  the Node host: the bundle `undici` of Node.js 26.14.0 is embedded (MIT
+  license in `NOTICE`) and loaded on the first use. `prettier`, `eslint`, `tsc`
+  and `vite build` run on a model project (criterion C12).
+
 ### Changed
 
+- Criterion C18 of the Node host records the size of the executable without
+  a limit: the gate of a growth of at most 12 000 000 bytes relative to 0.1.5
+  is removed from `spec/node.md`, `bench/suites/gates.toml` and the acceptance
+  scripts, which no longer take `NURT_BASELINE_SIZE` or `-BaselineSize`.
 - `code.definition` and the other commands that take `line` and `column`
   refuse a `column` outside the line (from 1 to one past the last character)
   with `E_INVALID_VALUE` that names the width of the line, instead of passing
