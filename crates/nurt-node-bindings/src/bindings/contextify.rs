@@ -3,56 +3,160 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-node-bindings/src/bindings/contextify.rs
-// Responsibility:   The internalBinding('contextify') binding: script and function compilation in the main context and syntax detection.
-// Dependencies:     nurt_js, crate::environment, crate::errors
+// Responsibility:   The internalBinding('contextify') binding: script and function compilation, vm contexts and syntax detection.
+// Dependencies:     nurt_js, crate::environment, crate::errors, crate::bindings::builtins
 // Author:           Danaco Official
 // Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `contextify` binding.
 //!
-//! The runtime has one JavaScript context, so the binding implements what runs
-//! in it and rejects what needs a second one:
+//! The binding implements what runs in the main context and the contexts of
+//! `vm`:
 //!
 //! * `ContextifyScript(code, filename, lineOffset, columnOffset, cachedData,
 //!   produceCachedData, parsingContext)`: compiles `code` as a script (a
 //!   `SyntaxError` is thrown from the constructor). `runInContext(null, ...)`
-//!   runs it in the main context, which is `vm.runInThisContext`. The object has
-//!   `sourceMapURL` and `sourceURL` (from the `//# sourceMappingURL=` and
-//!   `//# sourceURL=` comments) and `cachedDataRejected` when cached data was
-//!   given (always `true`, because the engine's bytecode is not accepted here);
-//!   `createCachedData()` returns an empty buffer. Running the script in a
-//!   contextified object fails with `ERR_METHOD_NOT_IMPLEMENTED`;
+//!   runs it in the main context, which is `vm.runInThisContext`;
+//!   `runInContext(sandbox, timeout, ...)` runs it in the realm of a
+//!   contextified object. The object has `sourceMapURL` and `sourceURL` (from
+//!   the `//# sourceMappingURL=` and `//# sourceURL=` comments) and
+//!   `cachedDataRejected` when cached data was given (always `true`, because
+//!   the engine's bytecode is not accepted here); `createCachedData()` returns
+//!   an empty buffer;
 //! * `compileFunction(code, filename, lineOffset, columnOffset, cachedData,
 //!   produceCachedData, parsingContext, contextExtensions, params,
 //!   hostDefinedOptionId)`: `{ function, sourceMapURL, sourceURL }` for the body
-//!   `code` with the parameters `params`; a parsing context or context
-//!   extensions fail with `ERR_METHOD_NOT_IMPLEMENTED`;
+//!   `code` with the parameters `params`. A parsing context compiles the
+//!   function in the realm of that context; each context extension is an
+//!   object whose properties are in scope of the body, as with `with`;
 //! * `compileFunctionForCJSLoader(content, filename, isSeaMain, shouldDetectModule)`:
 //!   the wrapper of a CommonJS module (`exports`, `require`, `module`,
 //!   `__filename`, `__dirname`). When the source does not compile as CommonJS
 //!   but parses as an ES module (and detection is on), the result has
 //!   `canParseAsESM: true` and no function;
 //! * `containsModuleSyntax(code, filename)`: the same test as a boolean;
-//! * `makeContext` fails with `ERR_METHOD_NOT_IMPLEMENTED` (package W16.15 adds
-//!   `vm` contexts), `measureMemory` too;
+//! * `makeContext(sandbox, ...)`: contextifies `sandbox` (see below) or, when
+//!   the first argument is the symbol `vm.constants.DONT_CONTEXTIFY`, returns
+//!   the global object of a fresh realm;
+//! * `measureMemory(mode, execution)`: a resolved promise of the shape that V8
+//!   reports, filled from the counters of the engine heap (an estimate of the
+//!   whole runtime, not of one context);
 //! * `startSigintWatchdog()`, `stopSigintWatchdog()` and
 //!   `watchdogHasPendingSigint()`: no watchdog exists, so the last two answer
 //!   `false`;
 //! * `constants.measureMemory`: the numbers of the modes.
 //!
+//! # Contexts
+//!
+//! A context is a second `JSContext` of the same runtime (a realm) with its own
+//! global object and built-ins. The realm hangs on the sandbox under the
+//! private symbol `contextify_context_private_symbol`, which is what
+//! `vm.isContext` tests, in an anchor object that keeps it alive. The engine
+//! has no interceptor for the global object, so the sandbox and the global
+//! object are kept in step by a helper that runs in the realm, before and
+//! after every run of code in it:
+//!
+//! * every own string key of the sandbox becomes an accessor of the global
+//!   object that reads and writes the sandbox, so later reads and writes are
+//!   live, also from closures that run outside a call of `runInContext`;
+//! * a name that the script creates on the global object (an implicit global,
+//!   `globalThis.x = 1`, `var`, a function declaration) is copied to the
+//!   sandbox after the run; an implicit global becomes an accessor, a `var` or
+//!   function declaration (which the engine makes non-configurable) is copied
+//!   in both directions at the next run;
+//! * a name that the script deletes is deleted from the sandbox.
+//!
+//! Limits: properties that the sandbox inherits from its prototype are not
+//! visible as globals; a `var` or function declaration does not see a change of
+//! the sandbox that happens between two runs until the next run; `this` at the
+//! top level of a script is the global object of the realm, not the sandbox;
+//! `microtaskMode`, `codeGeneration` and `importModuleDynamically` of the
+//! context are not applied. Objects of the sandbox keep the prototypes of the
+//! main context, the objects that a script creates have the prototypes of the
+//! realm, as in V8. `timeout` is enforced with the interrupt flag of the
+//! runtime and fails with `ERR_SCRIPT_EXECUTION_TIMEOUT`.
+//!
 //! A `#!` line at the start of a module is turned into a comment of the same
 //! length, so that line numbers do not change.
 
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
+use std::thread::JoinHandle;
+use std::time::Duration;
 
 use nurt_js::{
-    CallInfo, ClassSpec, CodeKind, JsResult, MemberSpec, Scope, ScopeExt, ScriptOptions, Thrown,
-    Value, ValueKind, native_fn,
+    CallInfo, ClassSpec, CodeKind, ErrorKind, JsResult, MemberSpec, PropertyAttributes,
+    PropertyDescriptor, PropertyKey, Scope, ScopeExt, ScriptOptions, Thrown, Value, ValueKind,
+    native_fn,
 };
 
+use crate::bindings::builtins;
 use crate::environment::Environment;
 use crate::errors;
+
+/// The name of the private symbol that marks a contextified object.
+const CONTEXT_SYMBOL: &str = "contextify_context_private_symbol";
+
+/// The helper that runs in a realm and keeps the sandbox and the global object
+/// in step; see the module documentation. It is called with the sandbox and
+/// returns `sync(entering)`.
+const SYNC_SOURCE: &str = r#"(function (sandbox) {
+  'use strict';
+  const global = globalThis;
+  const baseline = new Set(Reflect.ownKeys(global));
+  const live = new Set();
+  const copied = new Set();
+  const descriptorOf = (object, name) => Reflect.getOwnPropertyDescriptor(object, name);
+  const bind = (name) => {
+    Reflect.defineProperty(global, name, {
+      configurable: true,
+      enumerable: true,
+      get() { return sandbox[name]; },
+      set(value) { sandbox[name] = value; },
+    });
+    live.add(name);
+    copied.delete(name);
+  };
+  return function sync(entering) {
+    if (entering) {
+      for (const name of Reflect.ownKeys(sandbox)) {
+        if (typeof name !== 'string' || live.has(name)) continue;
+        const descriptor = descriptorOf(global, name);
+        if (descriptor === undefined || descriptor.configurable) {
+          bind(name);
+        } else if (descriptor.writable) {
+          global[name] = sandbox[name];
+          copied.add(name);
+        }
+      }
+      for (const name of copied) {
+        if (descriptorOf(sandbox, name) !== undefined) global[name] = sandbox[name];
+      }
+      return;
+    }
+    for (const name of live) {
+      if (descriptorOf(global, name) === undefined) {
+        live.delete(name);
+        Reflect.deleteProperty(sandbox, name);
+      }
+    }
+    for (const name of Reflect.ownKeys(global)) {
+      if (typeof name !== 'string' || live.has(name)) continue;
+      const descriptor = descriptorOf(global, name);
+      if (descriptor === undefined || !('value' in descriptor)) continue;
+      if (copied.has(name)) {
+        sandbox[name] = descriptor.value;
+        continue;
+      }
+      if (baseline.has(name)) continue;
+      sandbox[name] = descriptor.value;
+      if (descriptor.configurable) bind(name); else copied.add(name);
+    }
+  };
+})"#;
 
 const CJS_PARAMETERS: [&str; 5] = ["exports", "require", "module", "__filename", "__dirname"];
 
@@ -114,12 +218,158 @@ fn start_watchdog(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value
     Ok(scope.undefined())
 }
 
-fn make_context(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
-    Err(errors::method_not_implemented("vm.createContext"))
+/// The private symbol that marks contextified objects.
+fn context_symbol(scope: &mut dyn Scope) -> JsResult<Value> {
+    let table = builtins::private_symbols(scope)?;
+    scope.get_named(table, CONTEXT_SYMBOL)
 }
 
-fn measure_memory(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
-    Err(errors::method_not_implemented("vm.measureMemory"))
+/// The anchor of the realm of a contextified object.
+fn context_anchor(scope: &mut dyn Scope, context: Value, name: &str) -> JsResult<Value> {
+    if !matches!(scope.kind(context), ValueKind::Object | ValueKind::Function) {
+        return Err(errors::invalid_arg_type(scope, name, &["vm.Context"], context));
+    }
+    let symbol = context_symbol(scope)?;
+    let anchor = scope.get(context, PropertyKey::Value(symbol))?;
+    if scope.kind(anchor) != ValueKind::Object {
+        return Err(errors::invalid_arg_type(scope, name, &["vm.Context"], context));
+    }
+    Ok(anchor)
+}
+
+/// Calls the helper of an anchor that keeps the sandbox and the global object
+/// in step.
+fn sync_context(scope: &mut dyn Scope, anchor: Value, entering: bool) -> JsResult<()> {
+    let sync = scope.get_named(anchor, "sync")?;
+    let undefined = scope.undefined();
+    let flag = scope.boolean(entering);
+    scope.call(sync, undefined, &[flag])?;
+    Ok(())
+}
+
+/// `makeContext(sandbox, name, origin, strings, wasm, microtaskQueue,
+/// hostDefinedOptionId)`.
+fn make_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let target = call.arg(scope, 0);
+    let symbol = context_symbol(scope)?;
+    let anchor = scope.new_realm()?;
+    let (result, sync) = if scope.kind(target) == ValueKind::Symbol {
+        let global = scope.realm_global(anchor)?;
+        let sync = scope.function_from("sync", 1, |scope, _call| Ok(scope.undefined()))?;
+        (global, sync)
+    } else {
+        let options = ScriptOptions::new("node:vm");
+        let factory = scope.eval_script_in_realm(anchor, SYNC_SOURCE, &options)?;
+        let undefined = scope.undefined();
+        let sync = scope.call(factory, undefined, &[target])?;
+        (target, sync)
+    };
+    scope.set_named(anchor, "sync", sync)?;
+    let marker = PropertyDescriptor::data(
+        anchor,
+        PropertyAttributes {
+            writable: false,
+            enumerable: false,
+            configurable: false,
+        },
+    );
+    if !scope.define_property(result, PropertyKey::Value(symbol), &marker)? {
+        return Err(errors::invalid_arg_value(
+            "contextObject",
+            Some("must be an extensible object"),
+            "the object",
+        ));
+    }
+    sync_context(scope, anchor, true)?;
+    Ok(result)
+}
+
+/// `measureMemory(mode, execution)`: a resolved promise with the estimate of
+/// the memory of the runtime.
+fn measure_memory(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let mode = call.arg(scope, 0);
+    let detailed = scope.as_number(mode).is_some_and(|mode| mode == 1.0);
+    let estimate = scope.memory_usage().allocated_bytes as f64;
+    let shape = |scope: &mut dyn Scope| -> JsResult<Value> {
+        let entry = scope.new_object()?;
+        scope.set_number(entry, "jsMemoryEstimate", estimate)?;
+        let low = scope.number(estimate);
+        let high = scope.number(estimate);
+        let range = scope.new_array_from(&[low, high])?;
+        scope.set_named(entry, "jsMemoryRange", range)?;
+        Ok(entry)
+    };
+    let result = scope.new_object()?;
+    let total = shape(scope)?;
+    scope.set_named(result, "total", total)?;
+    if detailed {
+        let current = shape(scope)?;
+        scope.set_named(result, "current", current)?;
+        let other = scope.new_array()?;
+        scope.set_named(result, "other", other)?;
+    }
+    scope.promise_resolve(result)
+}
+
+/// Stops a script after a time limit by setting the interrupt flag of the
+/// runtime from a second thread.
+struct Watchdog {
+    cancel: mpsc::Sender<()>,
+    fired: Arc<AtomicBool>,
+    thread: JoinHandle<()>,
+}
+
+impl Watchdog {
+    fn start(flag: Arc<AtomicBool>, millis: u64) -> Watchdog {
+        let (cancel, receiver) = mpsc::channel::<()>();
+        let fired = Arc::new(AtomicBool::new(false));
+        let mark = fired.clone();
+        let thread = std::thread::spawn(move || {
+            if receiver.recv_timeout(Duration::from_millis(millis))
+                == Err(mpsc::RecvTimeoutError::Timeout)
+            {
+                mark.store(true, Ordering::SeqCst);
+                flag.store(true, Ordering::SeqCst);
+            }
+        });
+        Watchdog { cancel, fired, thread }
+    }
+
+    /// Ends the watchdog; `true` when it stopped the script.
+    fn stop(self) -> bool {
+        let _ = self.cancel.send(());
+        let _ = self.thread.join();
+        self.fired.load(Ordering::SeqCst)
+    }
+}
+
+/// Runs `run` between the two synchronisations of a realm, with the time limit
+/// `timeout` in milliseconds when it is positive.
+fn run_synced(
+    scope: &mut dyn Scope,
+    anchor: Value,
+    timeout: Option<u64>,
+    run: impl FnOnce(&mut dyn Scope) -> JsResult<Value>,
+) -> JsResult<Value> {
+    sync_context(scope, anchor, true)?;
+    let flag = scope.interrupt_flag();
+    let watchdog = timeout.map(|millis| Watchdog::start(flag.clone(), millis));
+    let outcome = run(scope);
+    let timed_out = watchdog.is_some_and(Watchdog::stop);
+    if timed_out {
+        flag.store(false, Ordering::SeqCst);
+    }
+    let synced = sync_context(scope, anchor, false);
+    if timed_out && outcome.is_err() {
+        return Err(errors::node_error(
+            ErrorKind::Error,
+            "ERR_SCRIPT_EXECUTION_TIMEOUT",
+            format!("Script execution timed out after {}ms", timeout.unwrap_or(0)),
+        ));
+    }
+    let value = outcome?;
+    synced?;
+    Ok(value)
 }
 
 /// The text after `marker` up to the end of its line, for the last comment of
@@ -213,11 +463,19 @@ fn run_in_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
         .and_then(|data| data.downcast::<ScriptState>().ok())
         .ok_or_else(|| errors::invalid_this("ContextifyScript"))?;
     let context = call.arg(scope, 0);
-    if !matches!(scope.kind(context), ValueKind::Null | ValueKind::Undefined) {
-        return Err(errors::method_not_implemented("vm.runInContext"));
-    }
     let options = ScriptOptions::new(state.filename.clone()).with_first_line(state.first_line);
-    scope.eval_script(&state.code, &options)
+    if matches!(scope.kind(context), ValueKind::Null | ValueKind::Undefined) {
+        return scope.eval_script(&state.code, &options);
+    }
+    let anchor = context_anchor(scope, context, "contextifiedObject")?;
+    let timeout = call.arg(scope, 1);
+    let timeout = scope
+        .as_number(timeout)
+        .filter(|millis| *millis > 0.0)
+        .map(|millis| millis as u64);
+    run_synced(scope, anchor, timeout, |scope| {
+        scope.eval_script_in_realm(anchor, &state.code, &options)
+    })
 }
 
 fn create_cached_data(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
@@ -240,11 +498,17 @@ fn compile_function(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
     let parsing_context = call.arg(scope, 6);
     let extensions = call.arg(scope, 7);
     let params_value = call.arg(scope, 8);
-    if scope.kind(parsing_context) != ValueKind::Undefined {
-        return Err(errors::method_not_implemented("vm parsing contexts"));
-    }
-    if scope.is_array(extensions) && scope.array_length(extensions)? > 0 {
-        return Err(errors::method_not_implemented("vm context extensions"));
+    let anchor = if matches!(scope.kind(parsing_context), ValueKind::Object | ValueKind::Function) {
+        Some(context_anchor(scope, parsing_context, "parsingContext")?)
+    } else {
+        None
+    };
+    let mut extension_values = Vec::new();
+    if scope.is_array(extensions) {
+        let count = scope.array_length(extensions)?;
+        for index in 0..count {
+            extension_values.push(scope.get(extensions, PropertyKey::Index(index))?);
+        }
     }
     let mut parameters = Vec::new();
     if scope.is_array(params_value) {
@@ -256,7 +520,38 @@ fn compile_function(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
     }
     let names: Vec<&str> = parameters.iter().map(String::as_str).collect();
     let options = ScriptOptions::new(filename).with_first_line(first_line);
-    let function = scope.compile_function(&names, &code, &options)?;
+    if let Some(anchor) = anchor {
+        sync_context(scope, anchor, true)?;
+    }
+    let function = if extension_values.is_empty() {
+        match anchor {
+            Some(anchor) => scope.compile_function_in_realm(anchor, &names, &code, &options)?,
+            None => scope.compile_function(&names, &code, &options)?,
+        }
+    } else {
+        // Each extension is an object in scope of the body, as with `with`; the
+        // wrapper stays on the first line, so line numbers do not change.
+        let extension_names: Vec<String> = (0..extension_values.len())
+            .map(|index| format!("__nurt_extension_{index}"))
+            .collect();
+        let mut body = String::new();
+        for name in &extension_names {
+            body.push_str(&format!("with ({name}) {{"));
+        }
+        body.push_str(&format!("return function ({}) {{", names.join(", ")));
+        body.push_str(&code);
+        body.push_str("\n}");
+        body.push_str(&"}".repeat(extension_names.len()));
+        let outer_names: Vec<&str> = extension_names.iter().map(String::as_str).collect();
+        let outer = match anchor {
+            Some(anchor) => {
+                scope.compile_function_in_realm(anchor, &outer_names, &body, &options)?
+            }
+            None => scope.compile_function(&outer_names, &body, &options)?,
+        };
+        let undefined = scope.undefined();
+        scope.call(outer, undefined, &extension_values)?
+    };
     let result = scope.new_object()?;
     scope.set_named(result, "function", function)?;
     set_comment_properties(scope, result, &code)?;

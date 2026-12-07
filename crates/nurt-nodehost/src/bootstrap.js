@@ -616,28 +616,53 @@
   };
   let warningHintShown = false;
 
-  function makeStream(fd) {
-    const stream = {
-      fd,
-      isTTY: false,
-      writable: true,
+  // The standard output streams. Node creates them lazily in the thread
+  // switch module of its bootstrap; that module also installs its own signal
+  // listeners, which the host handles itself, so the streams are built here.
+  // Each one is a `Writable` of the library whose writes go synchronously
+  // through `host.write`, the path of `console`, so the order of the output
+  // does not change. The library starts on the first access, and the
+  // descriptor is never closed.
+  function makeStdioStream(fd) {
+    const require = host.startLibrary();
+    const { Writable } = require('stream');
+    const { Buffer } = require('buffer');
+    const stream = new Writable({
+      decodeStrings: false,
       write(chunk, encoding, callback) {
-        if (typeof encoding === 'function') callback = encoding;
-        host.write(fd, typeof chunk === 'string' ? chunk : String.fromCharCode(...chunk));
-        if (typeof callback === 'function') process.nextTick(callback);
-        return true;
+        let text;
+        if (typeof chunk !== 'string') {
+          text = Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength).toString('utf8');
+        } else if (encoding === 'utf8' || encoding === 'utf-8') {
+          text = chunk;
+        } else {
+          text = Buffer.from(chunk, encoding).toString('utf8');
+        }
+        host.write(fd, text);
+        callback();
       },
-      end(chunk) { if (chunk !== undefined) stream.write(chunk); },
-      on() { return stream; },
-      once() { return stream; },
-      off() { return stream; },
-      removeListener() { return stream; },
-      emit() { return false; },
+    });
+    stream.fd = fd;
+    stream.isTTY = false;
+    stream._type = 'fs';
+    stream._isStdio = true;
+    stream.destroySoon = stream.destroy;
+    stream._destroy = function destroy(error, callback) {
+      callback(error);
+      this._undestroy();
     };
     return stream;
   }
-  process.stdout = makeStream(1);
-  process.stderr = makeStream(2);
+  for (const [name, fd] of [['stdout', 1], ['stderr', 2]]) {
+    let stream;
+    Object.defineProperty(process, name, {
+      __proto__: null,
+      configurable: true,
+      enumerable: true,
+      get() { return stream ??= makeStdioStream(fd); },
+      set(value) { stream = value; },
+    });
+  }
 
   // ------------------------------------------------------------------ ipc
 

@@ -27,6 +27,8 @@
 
 use std::any::Any;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use crate::error::{EngineError, ErrorSpec, JsException, JsResult, Thrown};
 use crate::module::ImportAttributes;
@@ -455,6 +457,47 @@ pub trait Scope {
     /// Runs bytecode of a script and returns its completion value. A bytecode
     /// of a module throws a `TypeError`.
     fn eval_bytecode(&mut self, bytecode: &[u8]) -> JsResult<Value>;
+
+    // ----- realms -----------------------------------------------------------
+
+    /// Creates a realm: a second context of the same runtime, with its own
+    /// global object and its own built-ins. The result is an anchor object.
+    /// The anchor keeps the realm alive and is the argument of the other
+    /// `realm` methods; the engine collects the realm together with the anchor
+    /// and every object that refers to it, so a realm that the program drops
+    /// does not leak. Host functions, classes and persistent handles are shared
+    /// by all realms of the runtime.
+    fn new_realm(&mut self) -> JsResult<Value>;
+
+    /// The global object of the realm of `anchor`.
+    fn realm_global(&mut self, anchor: Value) -> JsResult<Value>;
+
+    /// Runs the text as a script in the global scope of the realm of `anchor`
+    /// and returns the completion value.
+    fn eval_script_in_realm(
+        &mut self,
+        anchor: Value,
+        source: &str,
+        options: &ScriptOptions,
+    ) -> JsResult<Value>;
+
+    /// Compiles a function in the realm of `anchor`, as
+    /// [`compile_function`](Scope::compile_function) does in the current one.
+    fn compile_function_in_realm(
+        &mut self,
+        anchor: Value,
+        parameters: &[&str],
+        body: &str,
+        options: &ScriptOptions,
+    ) -> JsResult<Value>;
+
+    /// The flag behind the interrupt handle of the runtime; while it is set the
+    /// engine terminates the running script.
+    fn interrupt_flag(&mut self) -> Arc<AtomicBool>;
+
+    /// Counters of the memory of the runtime, as
+    /// [`Runtime::memory_usage`](crate::Runtime::memory_usage) reports them.
+    fn memory_usage(&mut self) -> crate::MemoryUsage;
 
     // ----- modules ----------------------------------------------------------
 

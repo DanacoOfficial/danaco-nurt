@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-node-bindings/src/bindings/messaging.rs
-// Responsibility:   The internalBinding('messaging') binding: structuredClone, DOMException access and the message port classes without ports.
-// Dependencies:     nurt_js, crate::bindings::builtins, crate::environment, crate::errors
+// Responsibility:   The internalBinding('messaging') binding: structuredClone, DOMException access, MessageChannel, MessagePort and BroadcastChannel.
+// Dependencies:     nurt_js, crate::bindings::builtins, crate::bindings::serdes, crate::environment, crate::errors, crate::loop_api
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `messaging` binding.
@@ -27,22 +27,25 @@
 //!   `exposeLazyDOMExceptionProperty(target)` defines `target.DOMException` as a
 //!   lazy accessor.
 //! * `setDeserializerCreateObjectFunction(fn)` accepts a function and ignores it.
-//! * `MessageChannel` and `MessagePort` are classes that make `lib/internal/worker/io.js`
-//!   load; constructing a channel fails with `ERR_METHOD_NOT_IMPLEMENTED`, and
-//!   constructing a port fails with `ERR_CONSTRUCT_CALL_INVALID`, because ports
-//!   come with `worker_threads` (package W16.15). The functions
-//!   `broadcastChannel`, `drainMessagePort`, `moveMessagePortToContext`,
-//!   `receiveMessageOnPort`, `stopMessagePort` and `checkMessagePort` fail with
-//!   `ERR_METHOD_NOT_IMPLEMENTED` as well.
+//! * `MessageChannel` and `MessagePort` (module [`ports`]): a channel creates two
+//!   entangled ports. A port serializes a message with the V8 wire format of the
+//!   `serdes` binding, so a message can cross to another thread; the contents of
+//!   transferred `ArrayBuffer` objects move, `SharedArrayBuffer` objects are
+//!   shared and transferred ports change their owner. The binding provides
+//!   `broadcastChannel`, `drainMessagePort`, `receiveMessageOnPort`,
+//!   `stopMessagePort` and `checkMessagePort`; `moveMessagePortToContext` returns
+//!   the port itself, because a port is not bound to a vm context here.
 
 use nurt_js::{
-    CallInfo, ClassSpec, ErrorKind, JsResult, ObjectClass, Persistent, PropertyDescriptor,
-    PropertyKey, Scope, ScopeExt, ScriptOptions, TypedArrayKind, Value, ValueKind, native_fn,
+    CallInfo, JsResult, ObjectClass, Persistent, PropertyDescriptor, PropertyKey, Scope, ScopeExt,
+    ScriptOptions, TypedArrayKind, Value, ValueKind,
 };
 
 use crate::bindings::builtins;
 use crate::environment::Environment;
 use crate::errors;
+
+pub mod ports;
 
 const CLONE_KEY: &str = "nurt.node.structured_clone";
 
@@ -202,39 +205,11 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     define_lazy_export(scope, exports, "DOMException")?;
     define_lazy_export(scope, exports, "QuotaExceededError")?;
 
-    for name in [
-        "broadcastChannel",
-        "drainMessagePort",
-        "moveMessagePortToContext",
-        "receiveMessageOnPort",
-        "stopMessagePort",
-        "checkMessagePort",
-    ] {
-        scope.set_method(exports, name, 1, not_implemented)?;
-    }
-    let channel = native_fn(|_scope: &mut dyn Scope, _call: &CallInfo<'_>| {
-        Err(errors::method_not_implemented("MessageChannel"))
-    });
-    let channel_class = scope.new_class(ClassSpec::new("MessageChannel", 0, channel))?;
-    scope.set_named(exports, "MessageChannel", channel_class)?;
-    let port = native_fn(|_scope: &mut dyn Scope, _call: &CallInfo<'_>| {
-        Err(errors::node_error(
-            ErrorKind::TypeError,
-            "ERR_CONSTRUCT_CALL_INVALID",
-            "Constructor cannot be called",
-        ))
-    });
-    let port_class = scope.new_class(ClassSpec::new("MessagePort", 0, port))?;
-    scope.set_named(exports, "MessagePort", port_class)?;
-    Ok(())
+    ports::register(scope, exports)
 }
 
 fn ignore(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
-}
-
-fn not_implemented(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
-    Err(errors::method_not_implemented("MessagePort"))
 }
 
 /// Defines an enumerable accessor that reads a per-context export on access.
