@@ -49,7 +49,7 @@ use crate::environment::Environment;
 use crate::uv;
 
 /// The `JSStream` class. It is the body of a function with the parameter
-/// `host` (see [`host_object`]) that returns the members of the binding.
+/// `host` (see `host_object`) that returns the members of the binding.
 pub const JS_STREAM_SOURCE: &str = r##"
 'use strict';
 const state = host.state;

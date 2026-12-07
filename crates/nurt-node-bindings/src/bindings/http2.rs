@@ -26,7 +26,7 @@
 //! * the field indices `kBitfield` to `kSessionHasAltsvcListeners`.
 //!
 //! `Http2Session` and `Http2Stream` are written in JavaScript on the `H2Engine`
-//! class of [`crate::h2engine`], which drives the `h2` crate over byte buffers.
+//! class of `crate::h2engine`, which drives the `h2` crate over byte buffers.
 //! A session takes over the stream handle of its socket (`consume`): the data
 //! that the handle reads goes to the engine, and the bytes of the engine are
 //! written to the handle, so the same code serves a plain TCP socket (`h2c`)

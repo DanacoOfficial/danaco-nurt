@@ -15,7 +15,7 @@
 //! object as the import namespace `wasi_snapshot_preview1` of a WebAssembly
 //! instance: every own enumerable function of the object is a system call. The
 //! system calls read and write the linear memory that `_setMemory(memory)`
-//! received, through [`crate::bindings::webassembly::with_memory`].
+//! received, through `crate::bindings::webassembly::with_memory`.
 //!
 //! Implemented: the arguments and the environment, the clocks, random bytes,
 //! `proc_exit`, `sched_yield`, `poll_oneoff` (clock subscriptions; descriptor

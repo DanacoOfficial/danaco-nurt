@@ -19,7 +19,7 @@
 //! `getPeerCertificate`, `getProtocol`, `getALPNNegotiatedProtocol`, ...).
 //!
 //! The class is written in JavaScript on top of the `TlsEngine` class of
-//! [`crate::tls::engine`], which holds the rustls session. The stream follows
+//! `crate::tls::engine`, which holds the rustls session. The stream follows
 //! the contract of `stream_base_commons`: it reports reads through
 //! `streamBaseState` and `onread`, completes writes synchronously (a write
 //! method returns 0 or a negative error code) and returns 1 from `shutdown`.

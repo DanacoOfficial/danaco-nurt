@@ -25,7 +25,7 @@
 //! * `ChannelWrap`: the class behind `dns.Resolver`. `queryA`, `queryAaaa`,
 //!   `queryAny`, `queryCaa`, `queryCname`, `queryMx`, `queryNs`, `queryNaptr`,
 //!   `queryPtr`, `querySoa`, `querySrv`, `queryTlsa` and `queryTxt` send one
-//!   query to the servers of the channel through [`crate::dns_client`] on the
+//!   query to the servers of the channel through `crate::dns_client` on the
 //!   thread pool and call `req.oncomplete(0, result[, ttls])`, or
 //!   `req.oncomplete(code)` with the c-ares code of the failure (`ENOTFOUND`,
 //!   `ENODATA`, `ECONNREFUSED`, `ETIMEOUT`, ...). `getHostByAddr` looks the
