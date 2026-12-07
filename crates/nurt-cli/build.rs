@@ -53,6 +53,9 @@ fn main() -> Result<(), String> {
 
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let target_env = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+    for argument in node_api_exports(&target_os) {
+        writeln!(out, "cargo:rustc-link-arg-bins={argument}").map_err(|error| error.to_string())?;
+    }
     if target_os != "windows" || target_env != "msvc" {
         return Ok(());
     }
@@ -76,6 +79,27 @@ fn main() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Prefixes of the Node-API symbols that native add-ons resolve from the
+/// running program.
+const NODE_API_PREFIXES: [&str; 3] = ["napi_", "node_api_", "uv_"];
+
+/// Linker arguments that export the Node-API symbols dynamically: on Linux the
+/// GNU and LLVM linkers take `--export-dynamic-symbol` with a glob, on macOS
+/// `ld64` takes `-exported_symbol` with a glob of the mangled name.
+fn node_api_exports(target_os: &str) -> Vec<String> {
+    match target_os {
+        "linux" | "android" | "freebsd" | "netbsd" | "openbsd" => NODE_API_PREFIXES
+            .iter()
+            .map(|prefix| format!("-Wl,--export-dynamic-symbol={prefix}*"))
+            .collect(),
+        "macos" => NODE_API_PREFIXES
+            .iter()
+            .map(|prefix| format!("-Wl,-exported_symbol,_{prefix}*"))
+            .collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// Version of the package in the forms the resource files need.

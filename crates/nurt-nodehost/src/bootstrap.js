@@ -52,6 +52,88 @@
       `The "${name}" argument must be ${expected}. Received ${describeReceived(value)}`);
   }
 
+  // The engine builds `error.stack` from the frames alone, without the line
+  // `Name: message` that V8 puts first, and its call sites have no
+  // `toString`. The host gives the call sites the methods of the V8 stack
+  // trace API and installs the default `Error.prepareStackTrace` of V8, so
+  // that `error.stack` starts with `Error: message` as in Node.js. The realm
+  // of the library replaces the function with its own, which formats the call
+  // sites with the same `toString`.
+  function callSitePrototype() {
+    const savedPrepare = Error.prepareStackTrace;
+    const savedLimit = Error.stackTraceLimit;
+    let sites;
+    try {
+      Error.stackTraceLimit = 1;
+      Error.prepareStackTrace = (_, trace) => trace;
+      sites = new Error().stack;
+    } finally {
+      Error.prepareStackTrace = savedPrepare;
+      Error.stackTraceLimit = savedLimit;
+    }
+    return Array.isArray(sites) && sites.length > 0 ? Object.getPrototypeOf(sites[0]) : null;
+  }
+
+  function callSiteLocation(site) {
+    if (site.isNative()) return 'native';
+    let location = site.getFileName() || '<anonymous>';
+    const line = site.getLineNumber();
+    if (typeof line === 'number' && line > 0) {
+      location += `:${line}`;
+      const column = site.getColumnNumber();
+      if (typeof column === 'number' && column > 0) location += `:${column}`;
+    }
+    return location;
+  }
+
+  const callSiteMethods = {
+    toString() {
+      const location = callSiteLocation(this);
+      const name = this.getFunctionName();
+      if (this.isConstructor()) return `new ${name || '<anonymous>'} (${location})`;
+      return name ? `${name} (${location})` : location;
+    },
+    getTypeName() { return null; },
+    getMethodName() { return null; },
+    getEvalOrigin() { return undefined; },
+    getScriptNameOrSourceURL() { return this.getFileName(); },
+    getScriptHash() { return ''; },
+    getThis() { return undefined; },
+    getEnclosingLineNumber() { return this.getLineNumber(); },
+    getEnclosingColumnNumber() { return this.getColumnNumber(); },
+    getPosition() { return 0; },
+    getPromiseIndex() { return null; },
+    isToplevel() { return this.getFunction() === undefined || this.getFunctionName() === null; },
+    isEval() { return false; },
+    isAsync() { return false; },
+    isPromiseAll() { return false; },
+  };
+
+  const siteProto = callSitePrototype();
+  if (siteProto !== null) {
+    for (const [name, method] of Object.entries(callSiteMethods)) {
+      if (!Object.prototype.hasOwnProperty.call(siteProto, name)) hide(siteProto, name, method);
+    }
+  }
+
+  const ErrorPrototypeToString = Error.prototype.toString;
+
+  function prepareStackTrace(error, trace) {
+    let head;
+    try {
+      head = ErrorPrototypeToString.call(error);
+    } catch {
+      head = 'Error';
+    }
+    return trace.length === 0 ? head : `${head}\n    at ${trace.join('\n    at ')}`;
+  }
+
+  // The engine reads the function through the accessor `prepareStackTrace` of
+  // `Error`; a data property with the same name hides the accessor, so the
+  // function is assigned and the accessor is kept for `adoptLibrary`.
+  const prepareStackTraceAccessor = Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace');
+  Error.prepareStackTrace = prepareStackTrace;
+
   // ------------------------------------------------------------------ inspect
 
   function quote(text) {
@@ -449,6 +531,17 @@
     return pm.umask(mask);
   };
   process.uptime = pm.uptime;
+  process.dlopen = pm.dlopen;
+  // `process.report` comes from `internal/process/report`, which starts the
+  // library, so the getter loads it on the first use, as `initializeReport`
+  // of `internal/process/pre_execution` does.
+  ObjectDefineProperty(process, 'report', {
+    get() {
+      return host.startLibrary()('internal/process/report').report;
+    },
+    enumerable: true,
+    configurable: true,
+  });
   process.memoryUsage = function memoryUsage() {
     const values = new Float64Array(5);
     pm.memoryUsage(values);
@@ -606,6 +699,44 @@
 
   function runNextTicks() { host.runTicks(); }
 
+  // The timers of the library (the modules `timers` and `internal/timers`)
+  // keep their own lists and reach the binding through `libraryTimers`. The
+  // binding has one timer handle and one pair of callbacks, so the host arms
+  // the handle for the earlier expiry of both sides, references it while
+  // either side holds a referenced timer and calls the callbacks of the
+  // library from its own. The counters of `immediateInfo` are shared, so the
+  // reference of the check handle follows the immediates of both sides.
+  const library = { processTimers: null, processImmediate: null, expiry: 0, refed: false };
+
+  function nextExpiry() {
+    let expiry = timerList.length > 0 ? timerList[0]._expiry : 0;
+    if (library.expiry > 0 && (expiry === 0 || library.expiry < expiry)) expiry = library.expiry;
+    return expiry;
+  }
+
+  const libraryTimers = {
+    setupTimers(processImmediate, processTimers) {
+      library.processImmediate = processImmediate;
+      library.processTimers = processTimers;
+    },
+    scheduleTimer(duration) {
+      library.expiry = timersBinding.getLibuvNow() + Math.max(duration, 1);
+      reschedule();
+    },
+    toggleTimerRef(value) {
+      library.refed = Boolean(value);
+      reschedule();
+    },
+    toggleImmediateRef(value) {
+      timersBinding.toggleImmediateRef(value);
+    },
+    getLibuvNow() {
+      return timersBinding.getLibuvNow();
+    },
+    immediateInfo: timersBinding.immediateInfo,
+    timeoutInfo: timersBinding.timeoutInfo,
+  };
+
   function compareTimers(left, right) {
     return left._expiry !== right._expiry ? left._expiry - right._expiry : left._sequence - right._sequence;
   }
@@ -636,17 +767,17 @@
   }
 
   function reschedule() {
-    if (timerList.length === 0) {
+    const expiry = nextExpiry();
+    if (expiry === 0) {
       scheduledExpiry = -1;
       timersBinding.toggleTimerRef(false);
       return;
     }
-    const first = timerList[0];
-    if (scheduledExpiry !== first._expiry) {
-      scheduledExpiry = first._expiry;
-      timersBinding.scheduleTimer(Math.max(first._expiry - timersBinding.getLibuvNow(), 1));
+    if (scheduledExpiry !== expiry) {
+      scheduledExpiry = expiry;
+      timersBinding.scheduleTimer(Math.max(expiry - timersBinding.getLibuvNow(), 1));
     }
-    timersBinding.toggleTimerRef(refedTimers > 0);
+    timersBinding.toggleTimerRef(refedTimers > 0 || library.refed);
   }
 
   function processTimers(now) {
@@ -668,13 +799,21 @@
       }
       now = Math.max(now, timersBinding.getLibuvNow());
     }
-    if (timerList.length === 0) {
+    if (library.processTimers !== null && library.expiry > 0 && library.expiry <= now) {
+      if (ranAny) runNextTicks();
+      // The expiry stays due until the library returns, so that a timer that
+      // threw leaves the lists of the library for the next run of the handle.
+      const next = library.processTimers(now);
+      library.expiry = next === 0 ? 0 : Math.abs(next);
+      library.refed = next > 0;
+    }
+    const expiry = nextExpiry();
+    if (expiry === 0) {
       scheduledExpiry = -1;
       return 0;
     }
-    const first = timerList[0];
-    scheduledExpiry = first._expiry;
-    return refedTimers > 0 ? first._expiry : -first._expiry;
+    scheduledExpiry = expiry;
+    return refedTimers > 0 || library.refed ? expiry : -expiry;
   }
 
   class Timeout {
@@ -824,6 +963,10 @@
       }
     }
     immediateInfo[2] = 0;
+    if (library.processImmediate !== null) {
+      if (ranAny) runNextTicks();
+      library.processImmediate();
+    }
   }
 
   timersBinding.setupTimers(processImmediate, processTimers);
@@ -839,6 +982,94 @@
   })) {
     hide(global, name, value);
   }
+
+  // The globals that Node defines in `setupBuffer` of `internal/bootstrap/node`
+  // and in the scripts `internal/bootstrap/web/exposed-*`, except the console,
+  // the timers and `queueMicrotask`, which stay those of the host. `fetch` and
+  // the classes of `undici` come from the bundle `internal/deps/undici/undici`.
+  // Each global is an accessor that starts the library on the first use and
+  // then replaces itself with the value, so `node -e 1` does not load the
+  // library. The third
+  // member of an entry tells whether the global is enumerable, as in Node.
+  const libraryGlobals = [
+    ['buffer', ['Buffer'], false],
+    ['internal/url', ['URL', 'URLSearchParams', 'URLPattern'], false],
+    ['internal/worker/clone_dom_exception', ['QuotaExceededError'], false],
+    ['internal/abort_controller', ['AbortController', 'AbortSignal'], false],
+    ['internal/event_target', ['Event', 'EventTarget', 'CustomEvent'], false],
+    ['internal/encoding', ['TextEncoder', 'TextDecoder'], false],
+    ['internal/webstreams/transformstream', ['TransformStream', 'TransformStreamDefaultController'], false],
+    ['internal/webstreams/writablestream',
+      ['WritableStream', 'WritableStreamDefaultController', 'WritableStreamDefaultWriter'], false],
+    ['internal/webstreams/readablestream', [
+      'ReadableStream', 'ReadableStreamDefaultReader', 'ReadableStreamBYOBReader', 'ReadableStreamBYOBRequest',
+      'ReadableByteStreamController', 'ReadableStreamDefaultController',
+    ], false],
+    ['internal/webstreams/queuingstrategies', ['ByteLengthQueuingStrategy', 'CountQueuingStrategy'], false],
+    ['internal/webstreams/encoding', ['TextEncoderStream', 'TextDecoderStream'], false],
+    ['internal/webstreams/compression', ['CompressionStream', 'DecompressionStream'], false],
+    ['internal/worker/js_transferable', ['structuredClone'], true],
+    ['buffer', ['atob', 'btoa'], true],
+    ['internal/worker/io', ['BroadcastChannel', 'MessageChannel', 'MessagePort'], false],
+    ['internal/webworker', ['Worker'], false],
+    ['internal/blob', ['Blob'], false],
+    ['internal/file', ['File'], false],
+    ['perf_hooks', [
+      'Performance', 'PerformanceEntry', 'PerformanceMark', 'PerformanceMeasure', 'PerformanceObserver',
+      'PerformanceObserverEntryList', 'PerformanceResourceTiming',
+    ], false],
+    ['perf_hooks', ['performance'], true],
+    ['internal/crypto/webcrypto', ['crypto'], true],
+    ['internal/crypto/webcrypto', ['Crypto', 'CryptoKey', 'SubtleCrypto'], false],
+    ['internal/deps/undici/undici', ['fetch'], true],
+    ['internal/deps/undici/undici', [
+      'FormData', 'Headers', 'Request', 'Response', 'MessageEvent', 'CloseEvent', 'ErrorEvent',
+      'EventSource', 'WebSocket',
+    ], false],
+  ];
+
+  function defineGlobal(name, value, enumerable) {
+    ObjectDefineProperty(global, name, { value, writable: true, enumerable, configurable: true });
+  }
+
+  function libraryValue(requireBuiltin, id, name) {
+    const exports = requireBuiltin(id);
+    if (id === 'internal/url' && name === 'URL') exports.installObjectURLMethods();
+    return exports[name];
+  }
+
+  for (const [id, names, enumerable] of libraryGlobals) {
+    for (const name of names) {
+      ObjectDefineProperty(global, name, {
+        get() {
+          const value = libraryValue(host.startLibrary(), id, name);
+          defineGlobal(name, value, enumerable);
+          return value;
+        },
+        set(value) {
+          defineGlobal(name, value, enumerable);
+        },
+        enumerable,
+        configurable: true,
+      });
+    }
+  }
+
+  // `DOMException` comes from the per-context scripts through the binding
+  // `messaging`, which defines the global itself.
+  ObjectDefineProperty(global, 'DOMException', {
+    get() {
+      host.startLibrary();
+      delete global.DOMException;
+      internalBinding('messaging').exposeLazyDOMExceptionProperty(global);
+      return global.DOMException;
+    },
+    set(value) {
+      defineGlobal('DOMException', value, false);
+    },
+    enumerable: false,
+    configurable: true,
+  });
 
   // ------------------------------------------------------------------ hooks
 
@@ -925,5 +1156,33 @@
     formatError,
     processRejection,
     print(value) { console.log(value); },
+    // `getInternalBinding` of the realm of the library: the bindings of the
+    // host, with the timers of the library connected through `libraryTimers`.
+    libraryInternalBinding(name) {
+      return name === 'timers' ? libraryTimers : internalBinding(name);
+    },
+    // Called once after the realm of the library started: the callbacks of
+    // `internal/timers` join the callbacks of the host.
+    adoptLibrary(requireBuiltin) {
+      // The realm defines `Error.prepareStackTrace` as a data property, which
+      // hides the accessor of the engine; the accessor is put back and the
+      // function of the realm is passed through it.
+      const defined = Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace');
+      if (prepareStackTraceAccessor !== undefined && prepareStackTraceAccessor.set !== undefined &&
+          defined !== undefined && 'value' in defined) {
+        Object.defineProperty(Error, 'prepareStackTrace', prepareStackTraceAccessor);
+        Error.prepareStackTrace = defined.value;
+      }
+      // `setupDebugEnv` of `internal/process/pre_execution`: the loggers of
+      // `debuglog` fail until the value of `NODE_DEBUG` is known.
+      requireBuiltin('internal/util/debuglog').initializeDebugEnv(process.env.NODE_DEBUG);
+      // `setupBuffer` of `internal/bootstrap/node`: the bindings create the
+      // buffers that they return with the prototype of `Buffer`.
+      internalBinding('buffer').setBufferPrototype(requireBuiltin('buffer').Buffer.prototype);
+      const { getTimerCallbacks } = requireBuiltin('internal/timers');
+      const callbacks = getTimerCallbacks(runNextTicks);
+      library.processImmediate = callbacks.processImmediate;
+      library.processTimers = callbacks.processTimers;
+    },
   };
 })

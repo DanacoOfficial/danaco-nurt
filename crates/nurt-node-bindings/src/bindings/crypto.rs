@@ -57,6 +57,67 @@ const HASH_NAMES: [&str; 8] = [
     "md5", "sha1", "sha224", "sha256", "sha384", "sha512", "sha512-224", "sha512-256",
 ];
 
+/// The TLS cipher suites of the TLS layer, in the lower-case OpenSSL names that
+/// `tls.getCiphers()` reports.
+const TLS_CIPHERS: [&str; 9] = [
+    "tls_aes_256_gcm_sha384",
+    "tls_aes_128_gcm_sha256",
+    "tls_chacha20_poly1305_sha256",
+    "ecdhe-ecdsa-aes256-gcm-sha384",
+    "ecdhe-ecdsa-aes128-gcm-sha256",
+    "ecdhe-ecdsa-chacha20-poly1305",
+    "ecdhe-rsa-aes256-gcm-sha384",
+    "ecdhe-rsa-aes128-gcm-sha256",
+    "ecdhe-rsa-chacha20-poly1305",
+];
+
+/// The files of the system certificate store, the first existing one is read.
+const SYSTEM_CA_FILES: [&str; 4] = [
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+    "/etc/ssl/cert.pem",
+    "/etc/ssl/ca-bundle.pem",
+];
+
+/// The PEM blocks `-----BEGIN CERTIFICATE-----` of a text, each with its end line.
+fn pem_certificates(text: &str) -> Vec<String> {
+    const BEGIN: &str = "-----BEGIN CERTIFICATE-----";
+    const END: &str = "-----END CERTIFICATE-----";
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find(BEGIN) {
+        let tail = &rest[start..];
+        let Some(stop) = tail.find(END) else { break };
+        found.push(format!("{}\n", &tail[..stop + END.len()]));
+        rest = &tail[stop + END.len()..];
+    }
+    found
+}
+
+fn certificates_array(scope: &mut dyn Scope, certificates: &[String]) -> JsResult<Value> {
+    let names: Vec<&str> = certificates.iter().map(String::as_str).collect();
+    string_array(scope, &names)
+}
+
+/// The certificates of the system store; an empty list when no store file exists.
+fn system_certificates(scope: &mut dyn Scope) -> JsResult<Value> {
+    let certificates = SYSTEM_CA_FILES
+        .iter()
+        .find_map(|path| std::fs::read_to_string(path).ok())
+        .map(|text| pem_certificates(&text))
+        .unwrap_or_default();
+    certificates_array(scope, &certificates)
+}
+
+/// The certificates of the file named by `NODE_EXTRA_CA_CERTS`.
+fn extra_certificates(scope: &mut dyn Scope) -> JsResult<Value> {
+    let certificates = std::env::var_os("NODE_EXTRA_CA_CERTS")
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .map(|text| pem_certificates(&text))
+        .unwrap_or_default();
+    certificates_array(scope, &certificates)
+}
+
 /// Registers the binding.
 pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Value) -> JsResult<()> {
     for (name, value) in [
@@ -124,6 +185,14 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
         Ok(scope.boolean(found))
     })?;
     scope.set_method(exports, "isX509Certificate", 1, |scope, _call| Ok(scope.boolean(false)))?;
+    scope.set_method(exports, "getBundledRootCertificates", 0, |scope, _call| system_certificates(scope))?;
+    scope.set_method(exports, "getSystemCACertificates", 0, |scope, _call| system_certificates(scope))?;
+    scope.set_method(exports, "getExtraCACertificates", 0, |scope, _call| extra_certificates(scope))?;
+    scope.set_method(exports, "getUserRootCertificates", 0, |scope, _call| string_array(scope, &[]))?;
+    scope.set_method(exports, "resetRootCertStore", 0, |scope, _call| Ok(scope.undefined()))?;
+    scope.set_method(exports, "startLoadingCertificatesOffThread", 0, |scope, _call| Ok(scope.undefined()))?;
+    scope.set_method(exports, "getSSLCiphers", 0, |scope, _call| string_array(scope, &TLS_CIPHERS))?;
+    scope.set_method(exports, "getCertificateCompressionAlgorithms", 0, |scope, _call| string_array(scope, &[]))?;
 
     let hash = scope.new_class(
         ClassSpec::new("Hash", 4, native_fn(hash_construct))

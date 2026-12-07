@@ -25,7 +25,7 @@ use nurt_js::{
     PromiseHook, PromiseState, RejectionEvent, Runtime, RuntimeOptions, Scope, ScopeExt,
     ScriptOptions, Termination, Thrown, Value, ValueKind, native_fn,
 };
-use nurt_node_bindings::bindings::async_wrap;
+use nurt_node_bindings::bindings::{async_wrap, builtins};
 use nurt_node_bindings::bindings::errors::ErrorCallbacks;
 use nurt_node_bindings::bindings::task_queue::{PromiseRejectEvent, TaskQueueHooks};
 use nurt_node_bindings::{
@@ -385,6 +385,16 @@ fn install_host_object(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult
         }
         Ok(scope.undefined())
     })?;
+    // `startLibrary()` starts the library of Node when it has not run yet and
+    // returns its `require` of built-in modules.
+    let library = state.clone();
+    scope.set_method(host, "startLibrary", 0, move |scope, _call| {
+        library.loaders.ensure_library(scope)?;
+        match builtins::internal_loaders(scope) {
+            Some((_, require)) => Ok(require),
+            None => Err(Thrown::error("the library of Node is not available")),
+        }
+    })?;
     let table = scope.new_object()?;
     for (name, number) in signals::TABLE {
         scope.set_number(table, name, f64::from(*number))?;
@@ -424,7 +434,39 @@ fn setup(scope: &mut dyn Scope, state: &Rc<HostState>, config: ProcessConfig) ->
     let receiver = scope.undefined();
     let internals = scope.call(bootstrap, receiver, &[host, internal, settings])?;
     state.internals.set(Some(scope.persist(internals, 1)?));
-    loaders::install(scope, &state.loaders)
+    loaders::install(scope, &state.loaders)?;
+    let starter = Rc::downgrade(state);
+    state.loaders.set_library_starter(Rc::new(move |scope: &mut dyn Scope| {
+        let Some(state) = starter.upgrade() else {
+            return Err(Thrown::error("the host state was released"));
+        };
+        start_library(scope, &state)
+    }));
+    Ok(())
+}
+
+/// Starts the JavaScript library of Node on the context of the host: the
+/// per-context scripts and `internal/bootstrap/realm` with the `process`
+/// object of the host, then the hook `adoptLibrary` of the bootstrap script,
+/// which connects the timers of the library to the event loop.
+///
+/// The loader calls this function once, before the first built-in module that
+/// the bootstrap script does not provide, so that `node -e 1` does not pay for
+/// the library.
+fn start_library(scope: &mut dyn Scope, state: &HostState) -> JsResult<()> {
+    let Some(internals) = state.internals(scope) else {
+        return Err(Thrown::error("the bootstrap hooks are not installed"));
+    };
+    let binding = scope.get_named(internals, "libraryInternalBinding")?;
+    let global = scope.global();
+    let process = scope.get_named(global, "process")?;
+    crate::bootstrap::run_host_realm(scope, process, binding)?;
+    let Some((_, require)) = builtins::internal_loaders(scope) else {
+        return Err(Thrown::error("internal/bootstrap/realm did not set the loaders"));
+    };
+    let adopt = scope.get_named(internals, "adoptLibrary")?;
+    scope.call(adopt, internals, &[require])?;
+    Ok(())
 }
 
 fn file_url(path: &str) -> String {
@@ -679,6 +721,7 @@ fn report_stop(stop: Stop, state: &HostState) -> i32 {
 /// exit code of the process.
 pub(crate) fn execute(options: NodeOptions, program: &str) -> i32 {
     mark_process_start();
+    nurt_napi::install();
     for file in &options.env_files {
         if nurt_node_bindings::dotenv::apply_file(file).is_err() {
             write_stream(2, &format!("node: {file}: not found\n"));

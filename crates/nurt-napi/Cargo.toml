@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           crates/nurt-napi/Cargo.toml
+# Responsibility:   Package manifest of the Node-API layer that loads native add-ons.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+[package]
+name = "nurt-napi"
+description = "Node-API layer of Danaco Nurt: the napi_* functions and the loader of native add-ons (.node files)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nurt-js = { path = "../nurt-js", version = "0.1.6" }
+nurt-node-bindings = { path = "../nurt-node-bindings", version = "0.1.6" }
+libloading = { workspace = true }
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -35,7 +35,7 @@
 //! `setInitializeImportMetaObjectCallback` when the library registered one;
 //! every other module gets `url`, `dirname`, `filename` and `resolve`.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use nurt_js::{
@@ -62,11 +62,16 @@ const WRAPPER_PARAMETERS: [&str; 5] = ["exports", "require", "module", "__filena
 /// Depth limit of the search for re-exported names of a CommonJS module.
 const MAX_REEXPORT_DEPTH: usize = 8;
 
+/// Function that starts the JavaScript library of Node on the context.
+pub(crate) type LibraryStarter = Rc<dyn Fn(&mut dyn Scope) -> JsResult<()>>;
+
 /// The resolver and the loader object of one runtime.
 pub(crate) struct LoaderState {
     resolver: Rc<Resolver>,
     cwd: String,
     object: Cell<Option<Persistent>>,
+    library_starter: RefCell<Option<LibraryStarter>>,
+    library_starting: Cell<bool>,
 }
 
 impl LoaderState {
@@ -87,7 +92,30 @@ impl LoaderState {
             resolver: Rc::new(Resolver::with_std_fs(resolve_options)),
             cwd,
             object: Cell::new(None),
+            library_starter: RefCell::new(None),
+            library_starting: Cell::new(false),
         })
+    }
+
+    /// Sets the function that starts the library before the first built-in
+    /// module of the library.
+    pub(crate) fn set_library_starter(&self, starter: LibraryStarter) {
+        *self.library_starter.borrow_mut() = Some(starter);
+    }
+
+    /// Starts the library once, unless its loaders exist already or the
+    /// start is in progress.
+    pub(crate) fn ensure_library(&self, scope: &mut dyn Scope) -> JsResult<()> {
+        if builtins::internal_loaders(scope).is_some() || self.library_starting.get() {
+            return Ok(());
+        }
+        let Some(starter) = self.library_starter.borrow().clone() else {
+            return Ok(());
+        };
+        self.library_starting.set(true);
+        let outcome = starter(scope);
+        self.library_starting.set(false);
+        outcome
     }
 
     /// The module host of the engine.
@@ -856,8 +884,10 @@ fn install_source_natives(
         let path = text_arg(scope, call, 0, "path")?;
         require_esm(scope, &resolver, &path)
     })?;
-    scope.set_method(native, "requireBuiltin", 1, |scope, call| {
+    let library = state.clone();
+    scope.set_method(native, "requireBuiltin", 1, move |scope, call| {
         let id = text_arg(scope, call, 0, "id")?;
+        library.ensure_library(scope)?;
         let Some((_, require)) = builtins::internal_loaders(scope) else {
             return Ok(scope.undefined());
         };

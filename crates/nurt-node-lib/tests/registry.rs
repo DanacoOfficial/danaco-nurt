@@ -184,11 +184,14 @@ fn ids_are_sorted_unique_and_equal_to_the_directory() {
     assert_eq!(ids, expected);
 }
 
+/// The bundle of `undici` is the only module of `deps/` that is embedded: it
+/// provides `fetch`, `WebSocket` and the classes of the Fetch standard.
 #[test]
-fn nothing_from_deps_is_embedded() {
-    for id in nurt_node_lib::builtin_ids() {
-        assert!(!id.starts_with("internal/deps/"), "{id} comes from deps/");
-    }
+fn only_undici_is_embedded_from_deps() {
+    let from_deps: Vec<&str> = nurt_node_lib::builtin_ids()
+        .filter(|id| id.starts_with("internal/deps/"))
+        .collect();
+    assert_eq!(from_deps, ["internal/deps/undici/undici"]);
 }
 
 #[test]

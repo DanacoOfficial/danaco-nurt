@@ -422,6 +422,13 @@ arbitrary = { version = "1.5.0", features = ["derive"] }
 libfuzzer-sys = "0.4.13"
 rcgen = { version = "0.14.10", default-features = false, features = ["aws_lc_rs", "pem"] }
 
+# The engine QuickJS-NG of rquickjs-sys 0.15.0 with the referrer of `import()`
+# in eval and Function code taken from the script that creates the code
+# (ECMA-262 PerformEval, CreateDynamicFunction). The fork carries one commit on
+# top of rquickjs 0.15.0; the fix is proposed upstream in quickjs-ng/quickjs#1988.
+[patch.crates-io]
+rquickjs-sys = { git = "https://github.com/DanacoGroup/rquickjs", rev = "baf82e6264c3e35ae64a2f768e2c6daf37996e55" }
+
 [profile.dev]
 debug = "line-tables-only"
 

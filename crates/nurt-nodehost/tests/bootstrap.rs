@@ -139,7 +139,7 @@ fn symbol_tables_are_shared_and_complete() {
         }
         let isolate = builtins::per_isolate_symbols(scope)?;
         for (name, description) in builtins::PER_ISOLATE_SYMBOLS {
-            let symbol = scope.get_named(isolate, name)?;
+            let symbol = scope.get_named(isolate, description)?;
             assert_eq!(scope.kind(symbol), ValueKind::Symbol, "{name}");
             assert_eq!(
                 scope.symbol_description(symbol),

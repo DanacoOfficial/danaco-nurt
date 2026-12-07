@@ -148,7 +148,8 @@ pub const PRIVATE_SYMBOLS: [(&str, &str); 22] = [
 ];
 
 /// Per-isolate symbols of Node (`PER_ISOLATE_SYMBOL_PROPERTIES`): the name
-/// of the property and the description of the symbol.
+/// of the property and the description of the symbol. The table that
+/// [`per_isolate_symbols`] returns holds each symbol under its description.
 pub const PER_ISOLATE_SYMBOLS: [(&str, &str); 27] = [
     ("fs_use_promises_symbol", "fs_use_promises_symbol"),
     ("async_id_symbol", "async_id_symbol"),
@@ -441,8 +442,8 @@ fn symbol_tables(scope: &mut dyn Scope) -> JsResult<Rc<SymbolTables>> {
     if let Some(tables) = scope.host_data_as::<SymbolTables>(SYMBOLS_KEY) {
         return Ok(tables);
     }
-    let private_symbols = symbol_table(scope, &PRIVATE_SYMBOLS)?;
-    let per_isolate_symbols = symbol_table(scope, &PER_ISOLATE_SYMBOLS)?;
+    let private_symbols = symbol_table(scope, &PRIVATE_SYMBOLS, SymbolKey::Name)?;
+    let per_isolate_symbols = symbol_table(scope, &PER_ISOLATE_SYMBOLS, SymbolKey::Description)?;
     let tables = SymbolTables {
         private_symbols: scope.persist(private_symbols, 1)?,
         per_isolate_symbols: scope.persist(per_isolate_symbols, 1)?,
@@ -453,12 +454,28 @@ fn symbol_tables(scope: &mut dyn Scope) -> JsResult<Rc<SymbolTables>> {
         .ok_or_else(|| errors::invalid_state("the symbol tables were not stored"))
 }
 
-/// An object with a null prototype that holds one new symbol per entry.
-fn symbol_table(scope: &mut dyn Scope, entries: &[(&str, &str)]) -> JsResult<Value> {
+/// The property under which a symbol table holds a symbol. Node keys the
+/// private symbols by the name of the property (`arrow_message_private_symbol`)
+/// and the per-isolate symbols by the description of the symbol
+/// (`handle_onclose`, `oninit`), and the library destructures both tables
+/// by these keys.
+#[derive(Clone, Copy)]
+enum SymbolKey {
+    Name,
+    Description,
+}
+
+/// An object with a null prototype that holds one new symbol per entry under
+/// the key that `key` selects.
+fn symbol_table(scope: &mut dyn Scope, entries: &[(&str, &str)], key: SymbolKey) -> JsResult<Value> {
     let table = scope.new_object_with_prototype(None)?;
     for &(name, description) in entries {
         let symbol = scope.symbol(Some(description))?;
-        scope.set_named(table, name, symbol)?;
+        let property = match key {
+            SymbolKey::Name => name,
+            SymbolKey::Description => description,
+        };
+        scope.set_named(table, property, symbol)?;
     }
     Ok(table)
 }

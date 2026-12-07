@@ -6066,6 +6066,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nurt-napi"
+version = "0.1.8"
+dependencies = [
+ "libloading 0.9.1",
+ "nurt-js",
+ "nurt-node-bindings",
+]
+
+[[package]]
 name = "nurt-net"
 version = "0.1.8"
 dependencies = [
@@ -6176,6 +6185,7 @@ dependencies = [
  "libc",
  "nurt-interp-host",
  "nurt-js",
+ "nurt-napi",
  "nurt-node-bindings",
  "nurt-node-resolve",
  "thiserror",
@@ -7843,8 +7853,7 @@ dependencies = [
 [[package]]
 name = "rquickjs-sys"
 version = "0.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0204d8d85764c3e52c58764a91cfcd962d4f3eeb7cba6f37f570e86d4c3a940"
+source = "git+https://github.com/DanacoGroup/rquickjs?rev=baf82e6264c3e35ae64a2f768e2c6daf37996e55#baf82e6264c3e35ae64a2f768e2c6daf37996e55"
 dependencies = [
  "cc",
 ]

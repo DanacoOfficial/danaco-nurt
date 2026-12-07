@@ -28,6 +28,7 @@ workspace = true
 nurt-interp-host = { workspace = true }
 nurt-js = { path = "../nurt-js", version = "0.1.6" }
 nurt-node-bindings = { path = "../nurt-node-bindings", version = "0.1.6" }
+nurt-napi = { path = "../nurt-napi", version = "0.1.8" }
 nurt-node-resolve = { path = "../nurt-node-resolve", version = "0.1.6" }
 libc = { workspace = true }
 url = { workspace = true }

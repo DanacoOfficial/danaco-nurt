@@ -229,8 +229,14 @@ fn get_linked_binding(scope: &mut dyn Scope, call: &nurt_js::CallInfo<'_>) -> Js
 
 /// Runs `internal/bootstrap/realm` with `process`.
 fn run_realm(scope: &mut dyn Scope, process: Value) -> JsResult<Value> {
-    let linked = scope.function_from("getLinkedBinding", 1, get_linked_binding)?;
     let internal = scope.function_from("getInternalBinding", 1, get_internal_binding)?;
+    run_realm_with(scope, process, internal)
+}
+
+/// Runs `internal/bootstrap/realm` with `process` and the function
+/// `getInternalBinding` that the caller supplies.
+fn run_realm_with(scope: &mut dyn Scope, process: Value, internal: Value) -> JsResult<Value> {
+    let linked = scope.function_from("getLinkedBinding", 1, get_linked_binding)?;
     let primordials = primordials_value(scope)?;
     let function = builtins::compile_builtin(scope, REALM_SCRIPT)?;
     let receiver = scope.undefined();
@@ -277,6 +283,18 @@ fn install_env(scope: &mut dyn Scope, process: Value) -> JsResult<()> {
     scope
         .define_property(process, PropertyKey::Name("env"), &descriptor)
         .map(|_| ())
+}
+
+/// Runs the per-context scripts and `internal/bootstrap/realm` on a context
+/// whose `process` object the host of the node personality built.
+///
+/// `internal_binding` is the function `getInternalBinding` of the realm; the
+/// host passes its own, so that the library and the host share the bindings
+/// that both use. After the call the loaders of the library are available
+/// through `builtins::internal_loaders`.
+pub fn run_host_realm(scope: &mut dyn Scope, process: Value, internal_binding: Value) -> JsResult<()> {
+    builtins::initialize_per_context(scope)?;
+    run_realm_with(scope, process, internal_binding).map(|_| ())
 }
 
 /// Runs the bootstrap sequence on the context that `scope` belongs to.
