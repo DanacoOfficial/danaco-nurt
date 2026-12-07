@@ -664,6 +664,79 @@
     });
   }
 
+  // The standard input stream. Node builds it in `getStdin` of the same
+  // switch module, and the kind of descriptor 0 decides on the class: a
+  // terminal gives a `tty.ReadStream`, a pipe or a socket a `net.Socket`, a
+  // file an `fs.ReadStream`, and any other descriptor a `Readable` that ends
+  // at once. The stream is created on the first access, so a script that does
+  // not touch `process.stdin` never starts the library for it and never keeps
+  // the loop alive on its account.
+  function makeStdin() {
+    const require = host.startLibrary();
+    const fd = 0;
+    let stdin;
+    switch (require('internal/util').guessHandleType(fd)) {
+      case 'TTY': {
+        stdin = new (require('tty').ReadStream)(fd);
+        break;
+      }
+      case 'FILE': {
+        stdin = new (require('fs').ReadStream)(null, { fd, autoClose: false });
+        break;
+      }
+      case 'PIPE':
+      case 'TCP': {
+        const net = require('net');
+        // The descriptor may be the IPC channel, whose handle already exists.
+        if (process.channel && process.channel.fd === fd) {
+          stdin = new net.Socket({ handle: process.channel, readable: true, writable: false, manualStart: true });
+        } else {
+          stdin = new net.Socket({ fd, readable: true, writable: false, manualStart: true });
+        }
+        // The input stream must never be ended from the writing side.
+        stdin._writableState.ended = true;
+        break;
+      }
+      default: {
+        const { Readable } = require('stream');
+        stdin = new Readable({ read() {} });
+        stdin.push(null);
+      }
+    }
+    stdin.fd = fd;
+
+    // The stream starts paused although the handle has not been told so yet,
+    // so reading is stopped explicitly and the loop is free to end.
+    if (stdin._handle?.readStop) {
+      stdin._handle.reading = false;
+      stdin._readableState.reading = false;
+      stdin._handle.readStop();
+    }
+
+    // A call of `pause` stops the reading one tick later, which lets the
+    // process end when nobody consumes the input any longer.
+    const onpause = () => {
+      if (!stdin._handle) return;
+      if (stdin._handle.reading && !stdin.readableFlowing) {
+        stdin._readableState.reading = false;
+        stdin._handle.reading = false;
+        stdin._handle.readStop();
+      }
+    };
+    stdin.on('pause', () => { process.nextTick(onpause); });
+    return stdin;
+  }
+  {
+    let stdin;
+    Object.defineProperty(process, 'stdin', {
+      __proto__: null,
+      configurable: true,
+      enumerable: true,
+      get() { return stdin ??= makeStdin(); },
+      set(value) { stdin = value; },
+    });
+  }
+
   // ------------------------------------------------------------------ ipc
 
   // A process that `fork` or a `spawn` with an `ipc` entry started finds the

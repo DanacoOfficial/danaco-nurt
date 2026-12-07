@@ -33,6 +33,7 @@ use rsa::BoxedUint;
 use rsa::traits::{PrivateKeyParts, PublicKeyParts};
 
 use super::der::{self, Reader};
+use super::other_keys::{self, OtherKey};
 use super::{Digest, data_bytes, pbkdf2, wrapped};
 use crate::bindings::fs::codec;
 use crate::errors;
@@ -213,6 +214,8 @@ pub(crate) enum Asymmetric {
         public: [u8; 32],
         secret: Option<[u8; 32]>,
     },
+    /// Ed448, X448, DSA, DH, ML-DSA or ML-KEM.
+    Other(OtherKey),
 }
 
 impl Asymmetric {
@@ -224,6 +227,7 @@ impl Asymmetric {
             Asymmetric::Ec { .. } => "ec",
             Asymmetric::Ed25519 { .. } => "ed25519",
             Asymmetric::X25519 { .. } => "x25519",
+            Asymmetric::Other(key) => key.type_name(),
         }
     }
 
@@ -234,6 +238,7 @@ impl Asymmetric {
             Asymmetric::Ec { secret, .. } => secret.is_some(),
             Asymmetric::Ed25519 { seed, .. } => seed.is_some(),
             Asymmetric::X25519 { secret, .. } => secret.is_some(),
+            Asymmetric::Other(key) => key.is_private(),
         }
     }
 
@@ -248,6 +253,7 @@ impl Asymmetric {
             }
             Asymmetric::Ed25519 { public, .. } => Asymmetric::Ed25519 { public: *public, seed: None },
             Asymmetric::X25519 { public, .. } => Asymmetric::X25519 { public: *public, secret: None },
+            Asymmetric::Other(key) => Asymmetric::Other(key.to_public()),
         }
     }
 }
@@ -302,7 +308,7 @@ pub(crate) fn ossl_error(code: &str, message: &str) -> Thrown {
     errors::node_error(ErrorKind::Error, code, message)
 }
 
-fn unsupported() -> Thrown {
+pub(crate) fn unsupported() -> Thrown {
     ossl_error("ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported")
 }
 
@@ -584,7 +590,10 @@ pub(crate) fn parse_pkcs8_der(bytes: &[u8]) -> JsResult<Asymmetric> {
             let seed = array32(seed)?;
             Ok(if oid == OID_ED25519 { ed25519_from_seed(seed) } else { x25519_from_secret(seed) })
         }
-        _ => Err(unsupported()),
+        other => match other_keys::from_pkcs8(other, params.as_ref(), &key) {
+            Some(result) => result.map(Asymmetric::Other),
+            None => Err(unsupported()),
+        },
     }
 }
 
@@ -628,7 +637,10 @@ pub(crate) fn parse_spki_der(bytes: &[u8]) -> JsResult<Asymmetric> {
             Ok(Asymmetric::Ed25519 { public, seed: None })
         }
         OID_X25519 => Ok(Asymmetric::X25519 { public: array32(&key)?, secret: None }),
-        _ => Err(unsupported()),
+        other => match other_keys::from_spki(other, params.as_ref(), &key) {
+            Some(result) => result.map(Asymmetric::Other),
+            None => Err(unsupported()),
+        },
     }
 }
 
@@ -761,14 +773,14 @@ fn legacy_decrypt(block: &PemBlock, passphrase: Option<&[u8]>) -> JsResult<Vec<u
     super::cipher::aes_cbc_decrypt(&key, &iv, &block.bytes).ok_or_else(bad_decrypt)
 }
 
-fn hex_decode(text: &str) -> Option<Vec<u8>> {
+pub(crate) fn hex_decode(text: &str) -> Option<Vec<u8>> {
     if !text.len().is_multiple_of(2) {
         return None;
     }
     (0..text.len()).step_by(2).map(|index| u8::from_str_radix(&text[index..index + 2], 16).ok()).collect()
 }
 
-fn hex_encode(bytes: &[u8]) -> String {
+pub(crate) fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02X}")).collect()
 }
 
@@ -925,6 +937,9 @@ fn jwk_text(scope: &mut dyn Scope, jwk: Value, name: &str) -> JsResult<Option<St
 pub(crate) fn parse_jwk(scope: &mut dyn Scope, jwk: Value, want: f64) -> JsResult<Material> {
     let kty = jwk_text(scope, jwk, "kty")?.unwrap_or_default();
     let private = want == KEY_PRIVATE;
+    if let Some(key) = other_jwk(scope, jwk, &kty, private)? {
+        return Ok(Material::Asymmetric(Asymmetric::Other(key)));
+    }
     match kty.as_str() {
         "oct" => {
             let key = jwk_field(scope, jwk, "k")?.ok_or_else(|| invalid_jwk("secret"))?;
@@ -1051,8 +1066,33 @@ pub(crate) fn write_jwk(scope: &mut dyn Scope, data: &KeyData, target: Value) ->
             scope.set_string(target, "x", &b64(public))?;
             scope.set_string(target, "kty", "OKP")?;
         }
+        Material::Asymmetric(Asymmetric::Other(key)) => {
+            if !key.write_jwk(scope, target, private)? {
+                return Err(errors::node_error(
+                    ErrorKind::Error,
+                    "ERR_CRYPTO_JWK_UNSUPPORTED_KEY_TYPE",
+                    "Unsupported JWK Key Type.",
+                ));
+            }
+        }
     }
     Ok(())
+}
+
+/// The key of a JWK of Ed448, X448, ML-DSA or ML-KEM; `None` for another JWK.
+fn other_jwk(scope: &mut dyn Scope, jwk: Value, kty: &str, private: bool) -> JsResult<Option<OtherKey>> {
+    let crv = jwk_text(scope, jwk, "crv")?;
+    let alg = jwk_text(scope, jwk, "alg")?;
+    let (public_name, private_name) = if kty == "AKP" { ("pub", "priv") } else { ("x", "d") };
+    let public = jwk_field(scope, jwk, public_name)?;
+    let secret = if private { jwk_field(scope, jwk, private_name)? } else { None };
+    if private && secret.is_none() && (kty == "AKP" || matches!(crv.as_deref(), Some("Ed448" | "X448"))) {
+        return Err(invalid_jwk(kty));
+    }
+    match other_keys::from_jwk(kty, crv.as_deref(), alg.as_deref(), public, secret) {
+        Some(result) => Ok(Some(result?)),
+        None => Ok(None),
+    }
 }
 
 // The export of keys follows.
@@ -1122,6 +1162,7 @@ pub(crate) fn spki_der(key: &Asymmetric) -> Vec<u8> {
         Asymmetric::X25519 { public, .. } => {
             der::sequence(&[&der::sequence(&[&der::oid(OID_X25519)]), &der::bit_string(public)])
         }
+        Asymmetric::Other(key) => der::sequence(&[&key.algorithm_der(), &der::bit_string(&key.public_bits())]),
     }
 }
 
@@ -1145,6 +1186,7 @@ pub(crate) fn pkcs8_der(key: &Asymmetric) -> Option<Vec<u8>> {
         Asymmetric::X25519 { secret: Some(secret), .. } => {
             (der::sequence(&[&der::oid(OID_X25519)]), der::octet_string(secret))
         }
+        Asymmetric::Other(key) => (key.algorithm_der(), key.private_octets()?),
         _ => return None,
     };
     Some(der::sequence(&[&der::small(0), &algorithm, &der::octet_string(&inner)]))
@@ -1252,6 +1294,11 @@ pub(crate) fn key_from_arguments(
     let key = match format {
         Some(FORMAT_RAW_PUBLIC | FORMAT_RAW_PRIVATE | FORMAT_RAW_SEED) => {
             let name = arguments_type_name(scope, arguments[2])?;
+            if let Some(result) = other_keys::from_raw(&name, &bytes, format.unwrap_or_default()) {
+                let key = Asymmetric::Other(result?);
+                let kind = if key.is_private() { KEY_PRIVATE } else { KEY_PUBLIC };
+                return Ok(adjust_kind(KeyData { kind, material: Material::Asymmetric(key) }, want));
+            }
             let curve = if matches!(scope.kind(named_curve), ValueKind::String) {
                 Curve::from_name(&scope.to_rust_string(named_curve)?)
             } else {
@@ -1415,6 +1462,7 @@ pub(crate) fn key_detail(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
         Some(Asymmetric::Ec { curve, .. }) => {
             scope.set_string(target, "namedCurve", curve.node_name())?;
         }
+        Some(Asymmetric::Other(key)) => key.write_details(scope, target)?,
         _ => {}
     }
     Ok(target)
@@ -1494,7 +1542,8 @@ pub(crate) fn raw_public_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
         Some(Asymmetric::Ed25519 { public, .. }) | Some(Asymmetric::X25519 { public, .. }) => public.to_vec(),
         Some(Asymmetric::Ec { point, .. }) => point.clone(),
         Some(Asymmetric::Rsa { public, .. }) => rsa_public_der(public),
-        None => return Err(unsupported()),
+        Some(Asymmetric::Other(key)) => key.raw_public().ok_or_else(incompatible_raw)?,
+        None => return Err(incompatible_raw()),
     };
     codec::make_buffer(scope, bytes)
 }
@@ -1506,14 +1555,29 @@ pub(crate) fn raw_private_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsR
         Some(Asymmetric::Ed25519 { seed: Some(seed), .. }) => seed.to_vec(),
         Some(Asymmetric::X25519 { secret: Some(secret), .. }) => secret.to_vec(),
         Some(Asymmetric::Ec { secret: Some(secret), .. }) => secret.clone(),
-        _ => return Err(unsupported()),
+        Some(Asymmetric::Other(key)) => key.raw_private().ok_or_else(incompatible_raw)?,
+        _ => return Err(incompatible_raw()),
     };
     codec::make_buffer(scope, bytes)
 }
 
-/// `rawSeed()`: no supported key type has a separate seed.
-pub(crate) fn raw_seed(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
-    Err(unsupported())
+/// `rawSeed()`: the seed of an ML-DSA or ML-KEM key.
+pub(crate) fn raw_seed(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let handle = this_key(scope, call)?;
+    let seed = match handle.data.borrow().asymmetric() {
+        Some(Asymmetric::Other(key)) => key.raw_seed(),
+        _ => None,
+    };
+    codec::make_buffer(scope, seed.ok_or_else(incompatible_raw)?)
+}
+
+/// The error of a raw export that the key type does not have.
+fn incompatible_raw() -> Thrown {
+    errors::node_error(
+        ErrorKind::Error,
+        "ERR_CRYPTO_INCOMPATIBLE_KEY_OPTIONS",
+        "The selected key encoding is incompatible with the key type",
+    )
 }
 
 /// `exportECPublicRaw(form)`.

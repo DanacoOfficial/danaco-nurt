@@ -39,6 +39,12 @@ their own version numbers, described in the specification.
   thread and between threads. `process.stdout` and `process.stderr` are
   `Writable` streams of the library, created on the first access, so `pipe`
   into them works.
+- `process.stdin` of the Node host, created on the first access as in Node
+  and typed by descriptor 0: `tty.ReadStream` for a terminal, `net.Socket`
+  for a pipe or a socket, `fs.ReadStream` for a file and a `Readable` that
+  ends at once otherwise. `data`, `end`, `readable`, `for await`, `pipe`,
+  `setEncoding`, `pause`, `resume`, `unref` and `readline` work on Linux and
+  Windows, and a script that never reads `process.stdin` ends at once.
 - `node:crypto` and `crypto.subtle` of the Node host without the OpenSSL
   library of the system, on the RustCrypto crates. Ciphers: AES-ECB, CBC, CFB,
   CFB8, OFB, CTR and GCM in 128, 192 and 256 bits, AES-KW, ChaCha20 and
@@ -65,8 +71,22 @@ their own version numbers, described in the specification.
   for these algorithms, HMAC, HKDF and PBKDF2; a failed operation rejects with
   `OperationError`. The error codes and messages follow Node 26.14.0, and the
   binding exports the constants `kKeyVariant*`, `EVP_PKEY_*`,
-  `OPENSSL_EC_*` and `X509_CHECK_FLAG_*`. DSA, DH key objects, Ed448, X448,
-  ML-DSA, ML-KEM, Argon2, KMAC and the SHAKE digests are not available.
+  `OPENSSL_EC_*` and `X509_CHECK_FLAG_*`. DSA (`dsa` crate, FIPS 186-4
+  parameter generation, DER and IEEE P1363 signatures), DH key objects
+  (`generateKeyPair('dh')` with a group, a prime or a prime length, and
+  `diffieHellman` with the result padded to the prime length), Ed448 and X448
+  (`ed448-goldilocks` crate, Ed448 with a context), ML-DSA-44, ML-DSA-65 and
+  ML-DSA-87 (`aws-lc-rs` crate) and ML-KEM-512, ML-KEM-768 and ML-KEM-1024
+  (`ml-kem` crate, `encapsulate`, `decapsulate` and the `subtle` methods of
+  encapsulation) work in PEM, DER, JWK (OKP and AKP) and the raw formats that
+  Node accepts for each type. ML-DSA signs only with an empty context; a
+  non-empty `context` gives `ERR_CRYPTO_OPERATION_FAILED`. Digests: SHA3-224,
+  SHA3-256, SHA3-384 and SHA3-512, SHAKE128 and SHAKE256 with
+  `outputLength`, cSHAKE, KMAC128 and KMAC256, TurboSHAKE128 and
+  TurboSHAKE256 and KangarooTwelve (KT128, KT256) on the permutation of the
+  `keccak` crate, also in HMAC, PBKDF2 and HKDF; `crypto.argon2`,
+  `argon2Sync` and Argon2d, Argon2i and Argon2id of `subtle` on the `argon2`
+  crate, with associated data up to 32 bytes.
 - Web Storage of the Node host: `localStorage`, `sessionStorage` and `Storage`
   are globals unless `--no-experimental-webstorage` (or `--no-webstorage`) is
   given, as in Node 26.14.0. `localStorage` keeps its data in the SQLite file of
@@ -303,6 +323,25 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- README: added the badges for the version, the license and the status of the
+  `ci.yml` workflow, a maintainer line, an animation of an undo recorded with
+  the `nurt` executable (`branding/readme/`, reproducible with
+  `branding/readme/record-undo-demo.py`) and the section "Installation" with
+  the commands of the installation instructions on the website (installation
+  scripts, package managers, release archives) before "Building from source".
+- Continuous integration on GitHub Actions runs the same checks as the local
+  checks of a release. Every pull request, including a pull request from a
+  fork, runs repository hygiene, ShellCheck, actionlint, the commit check,
+  formatting, Clippy with `-D warnings`, the tests of the workspace on Linux,
+  Windows and macOS, the documentation build, the dependency policy, the
+  cross-target checks and the clean-machine acceptance of the Node.js host on
+  Linux (`tests/acceptance/linux/node.sh`) instead of deferring them to the
+  merge queue. The workflows of the bindings, of the integrations and of the
+  benchmark oracles run for a pull request that changes their paths. All
+  workflows use the toolchain of `rust-toolchain.toml`, a cache of the cargo
+  registry and of the build directory, a `concurrency` group that cancels an
+  older run of the same pull request, and read-only permissions. The
+  workflow `hygiene.yml` is merged into `ci.yml`.
 - Criterion C18 of the Node host records the size of the executable without
   a limit: the gate of a growth of at most 12 000 000 bytes relative to 0.1.5
   is removed from `spec/node.md`, `bench/suites/gates.toml` and the acceptance

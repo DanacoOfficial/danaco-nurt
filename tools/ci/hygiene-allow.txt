@@ -40,6 +40,13 @@ user-path crates/nurt-service/tests/golden/nurt-service.user.service
 # word; the test uses it as an identifier.
 promotional-word crates/nurt-types/tests/order.rs
 
+# The names of the NIST elliptic curves are namedCurve values of the Node and
+# Web Crypto interfaces and have the form of a process identifier.
+process-id CHANGELOG.md
+process-id crates/nurt-node-bindings/src/bindings/crypto.rs
+process-id crates/nurt-node-bindings/src/bindings/crypto/*.rs
+process-id crates/nurt-node-bindings/src/tls/certificate.rs
+
 # Entries below were derived from the findings of the check on the first release.
 
 # Corpora of third parties kept verbatim.
