@@ -65,8 +65,22 @@ their own version numbers, described in the specification.
   for these algorithms, HMAC, HKDF and PBKDF2; a failed operation rejects with
   `OperationError`. The error codes and messages follow Node 26.14.0, and the
   binding exports the constants `kKeyVariant*`, `EVP_PKEY_*`,
-  `OPENSSL_EC_*` and `X509_CHECK_FLAG_*`. DSA, DH key objects, Ed448, X448,
-  ML-DSA, ML-KEM, Argon2, KMAC and the SHAKE digests are not available.
+  `OPENSSL_EC_*` and `X509_CHECK_FLAG_*`. DSA (`dsa` crate, FIPS 186-4
+  parameter generation, DER and IEEE P1363 signatures), DH key objects
+  (`generateKeyPair('dh')` with a group, a prime or a prime length, and
+  `diffieHellman` with the result padded to the prime length), Ed448 and X448
+  (`ed448-goldilocks` crate, Ed448 with a context), ML-DSA-44, ML-DSA-65 and
+  ML-DSA-87 (`aws-lc-rs` crate) and ML-KEM-512, ML-KEM-768 and ML-KEM-1024
+  (`ml-kem` crate, `encapsulate`, `decapsulate` and the `subtle` methods of
+  encapsulation) work in PEM, DER, JWK (OKP and AKP) and the raw formats that
+  Node accepts for each type. ML-DSA signs only with an empty context; a
+  non-empty `context` gives `ERR_CRYPTO_OPERATION_FAILED`. Digests: SHA3-224,
+  SHA3-256, SHA3-384 and SHA3-512, SHAKE128 and SHAKE256 with
+  `outputLength`, cSHAKE, KMAC128 and KMAC256, TurboSHAKE128 and
+  TurboSHAKE256 and KangarooTwelve (KT128, KT256) on the permutation of the
+  `keccak` crate, also in HMAC, PBKDF2 and HKDF; `crypto.argon2`,
+  `argon2Sync` and Argon2d, Argon2i and Argon2id of `subtle` on the `argon2`
+  crate, with associated data up to 32 bytes.
 - Web Storage of the Node host: `localStorage`, `sessionStorage` and `Storage`
   are globals unless `--no-experimental-webstorage` (or `--no-webstorage`) is
   given, as in Node 26.14.0. `localStorage` keeps its data in the SQLite file of

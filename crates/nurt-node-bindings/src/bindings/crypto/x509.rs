@@ -112,7 +112,7 @@ fn verify_with(bytes: &[u8], key: &Asymmetric) -> bool {
         "1.3.101.112" => sign::verify(key, None, parts.tbs, parts.signature, &SignOptions::default()),
         "1.2.840.113549.1.1.10" => {
             let (hash, salt) = pss_parameters(parts.parameters);
-            let options = SignOptions { padding: Some(sign::PADDING_PSS), salt_length: Some(salt), p1363: false };
+            let options = SignOptions { padding: Some(sign::PADDING_PSS), salt_length: Some(salt), p1363: false, context: None };
             sign::verify(key, Some(hash), parts.tbs, parts.signature, &options)
         }
         _ => match digest {

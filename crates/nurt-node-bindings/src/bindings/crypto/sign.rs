@@ -27,6 +27,7 @@ use rsa::traits::PublicKeyParts;
 
 use super::der;
 use super::keys::{self, Asymmetric, KEY_PRIVATE, KEY_PUBLIC, KeyData, left_pad, on_curve};
+use super::other_keys;
 use super::{Digest, data_bytes, wrapped};
 use crate::bindings::fs::codec;
 use crate::errors;
@@ -249,12 +250,14 @@ fn pss_verify(name: &str, hashed: &[u8], em: &[u8], bits: usize, salt_length: Op
 // The signatures follow.
 
 /// The options of a signature.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct SignOptions {
     pub(crate) padding: Option<i32>,
     pub(crate) salt_length: Option<i32>,
-    /// IEEE P1363 (`r || s`) instead of DER for ECDSA.
+    /// IEEE P1363 (`r || s`) instead of DER for ECDSA and DSA.
     pub(crate) p1363: bool,
+    /// The context of Ed448 and ML-DSA.
+    pub(crate) context: Option<Vec<u8>>,
 }
 
 /// The digest of a signature: the given one, or the one of an RSA-PSS key,
@@ -334,6 +337,7 @@ pub(crate) fn sign(key: &Asymmetric, digest: Option<&str>, data: &[u8], options:
             use ed25519_dalek::Signer;
             Ok(ed25519_dalek::SigningKey::from_bytes(seed).sign(data).to_bytes().to_vec())
         }
+        Asymmetric::Other(key) => other_keys::sign(key, digest, data, options.p1363, options.context.as_deref()),
         _ => Err(operation_failed()),
     }
 }
@@ -408,7 +412,17 @@ pub(crate) fn verify(
             Ok(verifier.verify(data, &ed25519_dalek::Signature::from_bytes(&bytes)).is_ok())
         }
         Asymmetric::X25519 { .. } => Err(operation_failed()),
+        Asymmetric::Other(key) => {
+            other_keys::verify(key, digest, data, signature, options.p1363, options.context.as_deref())
+        }
     }
+}
+
+/// `true` for a key type that signs the message itself and so has no
+/// streaming `Sign` and `Verify`.
+fn signs_message(key: &Asymmetric) -> bool {
+    matches!(key, Asymmetric::Ed25519 { .. })
+        || matches!(key, Asymmetric::Other(other) if matches!(other.type_name(), "ed448" | "ml-dsa-44" | "ml-dsa-65" | "ml-dsa-87"))
 }
 
 // The RSA encryption follows.
@@ -637,9 +651,10 @@ pub(crate) fn sign_final(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
         padding: optional_int(scope, padding),
         salt_length: optional_int(scope, salt),
         p1363: scope.as_number(encoding) == Some(1.0),
+        context: None,
     };
     let asymmetric = asymmetric_of(&key)?;
-    if matches!(asymmetric, Asymmetric::Ed25519 { .. }) {
+    if signs_message(asymmetric) {
         return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_UNSUPPORTED_OPERATION", "Unsupported crypto operation"));
     }
     let digest = state.digest.borrow().clone();
@@ -663,9 +678,10 @@ pub(crate) fn verify_final(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
         padding: optional_int(scope, padding),
         salt_length: optional_int(scope, salt),
         p1363: scope.as_number(encoding) == Some(1.0),
+        context: None,
     };
     let asymmetric = asymmetric_of(&key)?;
-    if matches!(asymmetric, Asymmetric::Ed25519 { .. }) {
+    if signs_message(asymmetric) {
         return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_UNSUPPORTED_OPERATION", "Unsupported crypto operation"));
     }
     let digest = state.digest.borrow().clone();
@@ -699,10 +715,17 @@ pub(crate) fn sign_job_work(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRes
     let salt = call.arg(scope, 9);
     let padding = call.arg(scope, 10);
     let encoding = call.arg(scope, 11);
+    let context = call.arg(scope, 12);
+    let context = if matches!(scope.kind(context), ValueKind::Undefined | ValueKind::Null) {
+        None
+    } else {
+        Some(data_bytes(scope, context, undefined)?)
+    };
     let options = SignOptions {
         padding: optional_int(scope, padding),
         salt_length: optional_int(scope, salt),
         p1363: scope.as_number(encoding) == Some(1.0),
+        context,
     };
     let signature = call.arg(scope, 13);
     let signature = if verify { data_bytes(scope, signature, undefined)? } else { Vec::new() };
