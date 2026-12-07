@@ -292,7 +292,11 @@ fn install_env(scope: &mut dyn Scope, process: Value) -> JsResult<()> {
 /// host passes its own, so that the library and the host share the bindings
 /// that both use. After the call the loaders of the library are available
 /// through `builtins::internal_loaders`.
-pub fn run_host_realm(scope: &mut dyn Scope, process: Value, internal_binding: Value) -> JsResult<()> {
+pub fn run_host_realm(
+    scope: &mut dyn Scope,
+    process: Value,
+    internal_binding: Value,
+) -> JsResult<()> {
     builtins::initialize_per_context(scope)?;
     run_realm_with(scope, process, internal_binding).map(|_| ())
 }

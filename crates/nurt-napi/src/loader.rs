@@ -28,9 +28,7 @@ use nurt_js::{ErrorKind, JsResult, PropertyKey, Scope, Thrown, Value};
 use nurt_node_bindings::Environment;
 
 use crate::env::{Env, to_napi};
-use crate::types::{
-    NAPI_VERSION_DEFAULT, NAPI_VERSION_MAX, napi_env, napi_module, napi_value,
-};
+use crate::types::{NAPI_VERSION_DEFAULT, NAPI_VERSION_MAX, napi_env, napi_module, napi_value};
 
 thread_local! {
     /// The module that `napi_module_register` recorded while a file loads.
@@ -75,11 +73,12 @@ fn registration(library: &libloading::Library, filename: &str) -> JsResult<(Regi
     let direct = unsafe { library.get::<RegisterFn>(b"napi_register_module_v1\0") };
     if let Ok(symbol) = direct {
         // SAFETY: the symbol has the signature that Node-API defines.
-        let version = match unsafe { library.get::<VersionFn>(b"node_api_module_get_api_version_v1\0") } {
-            // SAFETY: the function takes no arguments and returns the version.
-            Ok(get_version) => unsafe { get_version() },
-            Err(_) => NAPI_VERSION_DEFAULT,
-        };
+        let version =
+            match unsafe { library.get::<VersionFn>(b"node_api_module_get_api_version_v1\0") } {
+                // SAFETY: the function takes no arguments and returns the version.
+                Ok(get_version) => unsafe { get_version() },
+                Err(_) => NAPI_VERSION_DEFAULT,
+            };
         return Ok((*symbol, version));
     }
     let module = REGISTERED.with(|cell| cell.replace(ptr::null_mut()));
@@ -87,13 +86,20 @@ fn registration(library: &libloading::Library, filename: &str) -> JsResult<(Regi
     let register = unsafe { module.as_ref() }.and_then(|record| record.nm_register_func);
     match register {
         Some(register) => Ok((register, NAPI_VERSION_DEFAULT)),
-        None => Err(dlopen_failed(format!("Module did not self-register: '{filename}'."))),
+        None => Err(dlopen_failed(format!(
+            "Module did not self-register: '{filename}'."
+        ))),
     }
 }
 
 /// Loads the add-on `filename` into `module`: the registration function
 /// receives `module.exports`, and a different returned object replaces it.
-pub fn load_addon(scope: &mut dyn Scope, module: Value, filename: &str, _flags: i32) -> JsResult<()> {
+pub fn load_addon(
+    scope: &mut dyn Scope,
+    module: Value,
+    filename: &str,
+    _flags: i32,
+) -> JsResult<()> {
     REGISTERED.with(|cell| cell.set(ptr::null_mut()));
     let library = open_library(filename).map_err(|error| dlopen_failed(error.to_string()))?;
     let (register, version) = registration(&library, filename)?;

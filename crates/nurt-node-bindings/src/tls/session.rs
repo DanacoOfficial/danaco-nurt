@@ -32,7 +32,9 @@ use std::rc::Rc;
 
 use rustls::pki_types::{CertificateDer, ServerName};
 use rustls::server::{Accepted, Acceptor};
-use rustls::{AlertDescription, ClientConnection, Connection, Error, PeerIncompatible, ProtocolVersion};
+use rustls::{
+    AlertDescription, ClientConnection, Connection, Error, PeerIncompatible, ProtocolVersion,
+};
 
 use crate::tls::context::{ContextData, suite_names};
 use crate::tls::verify::{SharedOutcome, VerifyFailure};
@@ -140,20 +142,34 @@ fn describe_error(error: &Error) -> Failure {
             );
             make(&format!("ERR_SSL_{family}_{upper}"), "0A000418", &reason)
         }
-        Error::InvalidMessage(_) => {
-            make("ERR_SSL_WRONG_VERSION_NUMBER", "0A00010B", "wrong version number")
-        }
+        Error::InvalidMessage(_) => make(
+            "ERR_SSL_WRONG_VERSION_NUMBER",
+            "0A00010B",
+            "wrong version number",
+        ),
         Error::PeerIncompatible(PeerIncompatible::NoCipherSuitesInCommon) => {
             make("ERR_SSL_NO_SHARED_CIPHER", "0A0000C1", "no shared cipher")
         }
-        Error::PeerIncompatible(_) => make("ERR_SSL_UNSUPPORTED_PROTOCOL", "0A000102", "unsupported protocol"),
-        Error::NoApplicationProtocol => {
-            make("ERR_SSL_TLSV1_ALERT_NO_APPLICATION_PROTOCOL", "0A000460", "tlsv1 alert no application protocol")
-        }
-        Error::NoCertificatesPresented => {
-            make("ERR_SSL_PEER_DID_NOT_RETURN_A_CERTIFICATE", "0A0000C7", "peer did not return a certificate")
-        }
-        other => make("ERR_SSL_HANDSHAKE_FAILURE", "0A000410", &format!("sslv3 alert handshake failure ({other})")),
+        Error::PeerIncompatible(_) => make(
+            "ERR_SSL_UNSUPPORTED_PROTOCOL",
+            "0A000102",
+            "unsupported protocol",
+        ),
+        Error::NoApplicationProtocol => make(
+            "ERR_SSL_TLSV1_ALERT_NO_APPLICATION_PROTOCOL",
+            "0A000460",
+            "tlsv1 alert no application protocol",
+        ),
+        Error::NoCertificatesPresented => make(
+            "ERR_SSL_PEER_DID_NOT_RETURN_A_CERTIFICATE",
+            "0A0000C7",
+            "peer did not return a certificate",
+        ),
+        other => make(
+            "ERR_SSL_HANDSHAKE_FAILURE",
+            "0A000410",
+            &format!("sslv3 alert handshake failure ({other})"),
+        ),
     }
 }
 
@@ -169,7 +185,11 @@ impl Session {
     /// A session over `context`; a server waits for a ClientHello, a client
     /// waits for `start`.
     pub(crate) fn new(context: SharedContext, server: bool) -> Session {
-        let stage = if server { Stage::Hello(Box::default()) } else { Stage::Idle };
+        let stage = if server {
+            Stage::Hello(Box::default())
+        } else {
+            Stage::Idle
+        };
         Session {
             server,
             stage,
@@ -236,7 +256,10 @@ impl Session {
         if !matches!(self.stage, Stage::Idle) || self.server {
             return 0;
         }
-        let config = self.context.borrow().client_config(&self.alpn, self.outcome.clone());
+        let config = self
+            .context
+            .borrow()
+            .client_config(&self.alpn, self.outcome.clone());
         let config = match config {
             Ok(config) => config,
             Err(error) => {
@@ -251,7 +274,9 @@ impl Session {
             .servername
             .as_deref()
             .and_then(|text| ServerName::try_from(text.to_owned()).ok())
-            .unwrap_or(ServerName::IpAddress(IpAddr::V4(Ipv4Addr::UNSPECIFIED).into()));
+            .unwrap_or(ServerName::IpAddress(
+                IpAddr::V4(Ipv4Addr::UNSPECIFIED).into(),
+            ));
         match ClientConnection::new(config, name) {
             Ok(connection) => {
                 let mut connection = Connection::Client(connection);
@@ -297,7 +322,8 @@ impl Session {
                 Ok(None) => {}
                 Ok(Some(accepted)) => {
                     let consumed = usize::try_from(cursor.position()).unwrap_or(data.len());
-                    self.leftover.extend_from_slice(data.get(consumed..).unwrap_or_default());
+                    self.leftover
+                        .extend_from_slice(data.get(consumed..).unwrap_or_default());
                     return self.on_hello(accepted);
                 }
                 Err((error, mut alert)) => {
@@ -334,10 +360,14 @@ impl Session {
     }
 
     fn proceed(&mut self, accepted: Accepted) -> u32 {
-        let context = self.sni_context.clone().unwrap_or_else(|| self.context.clone());
-        let config = context
-            .borrow()
-            .server_config(&self.alpn, self.request_cert, self.outcome.clone());
+        let context = self
+            .sni_context
+            .clone()
+            .unwrap_or_else(|| self.context.clone());
+        let config =
+            context
+                .borrow()
+                .server_config(&self.alpn, self.request_cert, self.outcome.clone());
         let config = match config {
             Ok(config) => config,
             Err(error) => {
@@ -354,7 +384,11 @@ impl Session {
                 drain_output(&mut connection, &mut self.out);
                 self.stage = Stage::Active(Box::new(connection));
                 let leftover = std::mem::take(&mut self.leftover);
-                if leftover.is_empty() { 0 } else { self.feed_active(&leftover) }
+                if leftover.is_empty() {
+                    0
+                } else {
+                    self.feed_active(&leftover)
+                }
             }
             Err((error, mut alert)) => {
                 while alert.write(&mut self.out).is_ok_and(|written| written > 0) {}

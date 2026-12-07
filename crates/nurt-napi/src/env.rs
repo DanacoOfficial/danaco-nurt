@@ -31,8 +31,8 @@ use nurt_js::{CallInfo, JsResult, NativeFn, Persistent, Scope, Thrown, Value, na
 use nurt_node_bindings::{LoopCore, LoopRemote};
 
 use crate::types::{
-    napi_callback_info, napi_env, napi_extended_error_info, napi_finalize, napi_ref, napi_status,
-    napi_value, status, STATUS_MESSAGES, NAPI_AUTO_LENGTH,
+    NAPI_AUTO_LENGTH, STATUS_MESSAGES, napi_callback_info, napi_env, napi_extended_error_info,
+    napi_finalize, napi_ref, napi_status, napi_value, status,
 };
 
 #[cfg(not(target_pointer_width = "64"))]
@@ -47,7 +47,10 @@ pub(crate) type RawCallback = unsafe extern "C" fn(napi_env, napi_callback_info)
 /// Data of `napi_set_instance_data`. The finalizer and the hint are kept for
 /// the teardown of the environment, which happens only at the end of the process.
 #[derive(Clone, Copy)]
-#[allow(dead_code, reason = "environments live until the process ends, so the finalizer is never called")]
+#[allow(
+    dead_code,
+    reason = "environments live until the process ends, so the finalizer is never called"
+)]
 struct InstanceData {
     data: *mut c_void,
     finalize: napi_finalize,
@@ -72,7 +75,10 @@ pub struct Env {
 
 impl std::fmt::Debug for Env {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("Env").field("module_version", &self.module_version).finish()
+        formatter
+            .debug_struct("Env")
+            .field("module_version", &self.module_version)
+            .finish()
     }
 }
 
@@ -117,11 +123,16 @@ impl Env {
     }
 
     /// The scope of the frame that called into the add-on.
-    #[allow(clippy::mut_from_ref, reason = "the scope belongs to the calling frame, not to the environment")]
+    #[allow(
+        clippy::mut_from_ref,
+        reason = "the scope belongs to the calling frame, not to the environment"
+    )]
     pub(crate) fn current_scope(&self) -> Option<&mut dyn Scope> {
         // SAFETY: the pointer was set by `enter` for a frame that is still
         // running; native code calls back only from inside that frame.
-        self.scope.get().map(|pointer| unsafe { &mut *pointer.as_ptr() })
+        self.scope
+            .get()
+            .map(|pointer| unsafe { &mut *pointer.as_ptr() })
     }
 
     /// Records the status of the last call and returns it.
@@ -135,7 +146,11 @@ impl Env {
         let mut info = self.last_error.borrow_mut();
         let index = usize::try_from(info.error_code).unwrap_or(0);
         let message = STATUS_MESSAGES.get(index).copied().unwrap_or(b"\0");
-        info.error_message = if index == 0 { ptr::null() } else { message.as_ptr().cast() };
+        info.error_message = if index == 0 {
+            ptr::null()
+        } else {
+            message.as_ptr().cast()
+        };
         &*info
     }
 
@@ -150,7 +165,11 @@ impl Env {
 
     /// Fails with `napi_pending_exception` while an exception is pending.
     pub(crate) fn check_pending(&self) -> Outcome {
-        if self.pending.borrow().is_some() { Err(status::PENDING_EXCEPTION) } else { Ok(()) }
+        if self.pending.borrow().is_some() {
+            Err(status::PENDING_EXCEPTION)
+        } else {
+            Ok(())
+        }
     }
 
     /// Sets the pending exception.
@@ -206,8 +225,17 @@ impl Env {
     }
 
     /// Stores the instance data and returns the previous one.
-    pub(crate) fn set_instance(&self, data: *mut c_void, finalize: napi_finalize, hint: *mut c_void) {
-        self.instance.set(InstanceData { data, finalize, hint });
+    pub(crate) fn set_instance(
+        &self,
+        data: *mut c_void,
+        finalize: napi_finalize,
+        hint: *mut c_void,
+    ) {
+        self.instance.set(InstanceData {
+            data,
+            finalize,
+            hint,
+        });
     }
 
     /// The instance data.
@@ -228,11 +256,15 @@ impl Env {
     }
 
     /// Removes a cleanup hook; `false` when it was not registered.
-    pub(crate) fn remove_cleanup_hook(&self, hook: crate::types::napi_cleanup_hook, arg: *mut c_void) -> bool {
+    pub(crate) fn remove_cleanup_hook(
+        &self,
+        hook: crate::types::napi_cleanup_hook,
+        arg: *mut c_void,
+    ) -> bool {
         let mut hooks = self.cleanup_hooks.borrow_mut();
-        let position = hooks
-            .iter()
-            .position(|(known, known_arg)| known.map(|f| f as usize) == hook.map(|f| f as usize) && *known_arg == arg);
+        let position = hooks.iter().position(|(known, known_arg)| {
+            known.map(|f| f as usize) == hook.map(|f| f as usize) && *known_arg == arg
+        });
         match position {
             Some(index) => {
                 hooks.remove(index);
@@ -308,7 +340,11 @@ pub(crate) fn ref_to_napi(handle: Persistent) -> napi_ref {
 /// Decodes a persistent handle; `napi_invalid_arg` for `NULL`.
 pub(crate) fn ref_arg(raw: napi_ref) -> Result<Persistent, napi_status> {
     let id = raw as usize as u64;
-    if id == 0 { Err(status::INVALID_ARG) } else { Ok(Persistent::from_raw(id - 1)) }
+    if id == 0 {
+        Err(status::INVALID_ARG)
+    } else {
+        Ok(Persistent::from_raw(id - 1))
+    }
 }
 
 /// Writes an output parameter; `napi_invalid_arg` for a null pointer.
@@ -331,15 +367,25 @@ pub(crate) fn out_opt<T>(pointer: *mut T, value: T) {
 
 /// Reads a text argument of the given length in bytes, or up to the NUL when
 /// the length is `NAPI_AUTO_LENGTH`.
-pub(crate) fn text_arg<'a>(pointer: *const c_char, length: usize) -> Result<Cow<'a, str>, napi_status> {
+pub(crate) fn text_arg<'a>(
+    pointer: *const c_char,
+    length: usize,
+) -> Result<Cow<'a, str>, napi_status> {
     Ok(String::from_utf8_lossy(bytes_arg(pointer, length)?))
 }
 
 /// Reads bytes of the given length, or up to the NUL when the length is
 /// `NAPI_AUTO_LENGTH`. A null pointer with length zero is the empty text.
-pub(crate) fn bytes_arg<'a>(pointer: *const c_char, length: usize) -> Result<&'a [u8], napi_status> {
+pub(crate) fn bytes_arg<'a>(
+    pointer: *const c_char,
+    length: usize,
+) -> Result<&'a [u8], napi_status> {
     if pointer.is_null() {
-        return if length == 0 || length == NAPI_AUTO_LENGTH { Ok(&[]) } else { Err(status::INVALID_ARG) };
+        return if length == 0 || length == NAPI_AUTO_LENGTH {
+            Ok(&[])
+        } else {
+            Err(status::INVALID_ARG)
+        };
     }
     if length == NAPI_AUTO_LENGTH {
         // SAFETY: the add-on passed a NUL-terminated string.
@@ -354,10 +400,17 @@ pub(crate) fn bytes_arg<'a>(pointer: *const c_char, length: usize) -> Result<&'a
 
 /// The body of every exported function: resolves the environment and the
 /// scope, runs `body` and records the status.
-pub(crate) fn entry(env: napi_env, body: impl FnOnce(&Env, &mut dyn Scope) -> Outcome) -> napi_status {
+pub(crate) fn entry(
+    env: napi_env,
+    body: impl FnOnce(&Env, &mut dyn Scope) -> Outcome,
+) -> napi_status {
     // SAFETY: a non-null `napi_env` is an environment of this layer.
-    let Some(env_ref) = (unsafe { env.as_ref() }) else { return status::INVALID_ARG };
-    let Some(scope) = env_ref.current_scope() else { return env_ref.set_last(status::CANNOT_RUN_JS) };
+    let Some(env_ref) = (unsafe { env.as_ref() }) else {
+        return status::INVALID_ARG;
+    };
+    let Some(scope) = env_ref.current_scope() else {
+        return env_ref.set_last(status::CANNOT_RUN_JS);
+    };
     let code = match body(env_ref, scope) {
         Ok(()) => status::OK,
         Err(code) => code,
@@ -367,7 +420,10 @@ pub(crate) fn entry(env: napi_env, body: impl FnOnce(&Env, &mut dyn Scope) -> Ou
 
 /// The body of an exported function that may run JavaScript: fails while an
 /// exception is pending.
-pub(crate) fn entry_js(env: napi_env, body: impl FnOnce(&Env, &mut dyn Scope) -> Outcome) -> napi_status {
+pub(crate) fn entry_js(
+    env: napi_env,
+    body: impl FnOnce(&Env, &mut dyn Scope) -> Outcome,
+) -> napi_status {
     entry(env, |env_ref, scope| {
         env_ref.check_pending()?;
         body(env_ref, scope)
@@ -377,7 +433,9 @@ pub(crate) fn entry_js(env: napi_env, body: impl FnOnce(&Env, &mut dyn Scope) ->
 /// The body of an exported function that needs no scope.
 pub(crate) fn entry_plain(env: napi_env, body: impl FnOnce(&Env) -> Outcome) -> napi_status {
     // SAFETY: a non-null `napi_env` is an environment of this layer.
-    let Some(env_ref) = (unsafe { env.as_ref() }) else { return status::INVALID_ARG };
+    let Some(env_ref) = (unsafe { env.as_ref() }) else {
+        return status::INVALID_ARG;
+    };
     let code = match body(env_ref) {
         Ok(()) => status::OK,
         Err(code) => code,

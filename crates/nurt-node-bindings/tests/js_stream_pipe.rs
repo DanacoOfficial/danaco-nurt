@@ -78,7 +78,8 @@ fn evaluate(source: &str) -> String {
             let global = scope.global();
             scope.set_named(global, "bindings", holder)?;
             let script = format!("(() => {{ {PRELUDE}\nreturn eval({source:?}); }})()");
-            let value = scope.eval_script(&script, &ScriptOptions::new("js-stream-pipe-test.js"))?;
+            let value =
+                scope.eval_script(&script, &ScriptOptions::new("js-stream-pipe-test.js"))?;
             scope.to_rust_string(value)
         })
         .unwrap()
@@ -169,7 +170,10 @@ fn js_stream_shutdown_and_read_control_use_the_callbacks() {
          log.push(handle.isStreamBase + ':' + handle.fd);
          log.join('|')",
     );
-    assert_eq!(text, "00|start|stop|shutdown:true|0|shutdown-done:0:true|true:-1");
+    assert_eq!(
+        text,
+        "00|start|stop|shutdown:true|0|shutdown-done:0:true|true:-1"
+    );
 }
 
 #[test]
@@ -193,7 +197,10 @@ fn stream_pipe_copies_every_chunk_and_unpipes_after_the_end() {
          log.push(String(pipe.source) + ':' + String(pipe.sink));
          log.join('|')",
     );
-    assert_eq!(text, "false:0:true|onunpipe|one-two-three|true:0:1|undefined:undefined");
+    assert_eq!(
+        text,
+        "false:0:true|onunpipe|one-two-three|true:0:1|undefined:undefined"
+    );
 }
 
 #[test]

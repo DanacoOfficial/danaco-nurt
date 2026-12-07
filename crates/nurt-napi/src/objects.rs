@@ -22,8 +22,8 @@ use nurt_js::{
 };
 
 use crate::env::{
-    CallbackInfo, Env, Outcome, arg, entry, entry_js, entry_plain, native_callback, out,
-    out_opt, ref_arg, ref_to_napi, text_arg, to_napi,
+    CallbackInfo, Env, Outcome, arg, entry, entry_js, entry_plain, native_callback, out, out_opt,
+    ref_arg, ref_to_napi, text_arg, to_napi,
 };
 use crate::types::{
     NAPI_CONFIGURABLE, NAPI_ENUMERABLE, NAPI_KEY_CONFIGURABLE, NAPI_KEY_ENUMERABLE,
@@ -56,7 +56,11 @@ pub extern "C" fn napi_create_array(env: napi_env, result: *mut napi_value) -> n
 
 /// `napi_create_array_with_length`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_array_with_length(env: napi_env, length: usize, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_array_with_length(
+    env: napi_env,
+    length: usize,
+    result: *mut napi_value,
+) -> napi_status {
     entry(env, |env_ref, scope| {
         let array = env_ref.js(scope.new_array())?;
         let length = u32::try_from(length).unwrap_or(0);
@@ -68,7 +72,11 @@ pub extern "C" fn napi_create_array_with_length(env: napi_env, length: usize, re
 
 /// `napi_get_array_length`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_array_length(env: napi_env, value: napi_value, result: *mut u32) -> napi_status {
+pub extern "C" fn napi_get_array_length(
+    env: napi_env,
+    value: napi_value,
+    result: *mut u32,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let value = arg(value)?;
         if !scope.is_array(value) {
@@ -87,7 +95,12 @@ fn object_arg(scope: &mut dyn Scope, value: napi_value) -> Result<Value, napi_st
 
 /// `napi_set_property`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_set_property(env: napi_env, object: napi_value, key: napi_value, value: napi_value) -> napi_status {
+pub extern "C" fn napi_set_property(
+    env: napi_env,
+    object: napi_value,
+    key: napi_value,
+    value: napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let (key, value) = (arg(key)?, arg(value)?);
@@ -97,7 +110,12 @@ pub extern "C" fn napi_set_property(env: napi_env, object: napi_value, key: napi
 
 /// `napi_get_property`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_property(env: napi_env, object: napi_value, key: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_get_property(
+    env: napi_env,
+    object: napi_value,
+    key: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let key = arg(key)?;
@@ -108,7 +126,12 @@ pub extern "C" fn napi_get_property(env: napi_env, object: napi_value, key: napi
 
 /// `napi_has_property`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_has_property(env: napi_env, object: napi_value, key: napi_value, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_has_property(
+    env: napi_env,
+    object: napi_value,
+    key: napi_value,
+    result: *mut bool,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let key = arg(key)?;
@@ -119,7 +142,12 @@ pub extern "C" fn napi_has_property(env: napi_env, object: napi_value, key: napi
 
 /// `napi_has_own_property`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_has_own_property(env: napi_env, object: napi_value, key: napi_value, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_has_own_property(
+    env: napi_env,
+    object: napi_value,
+    key: napi_value,
+    result: *mut bool,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let key = arg(key)?;
@@ -133,7 +161,12 @@ pub extern "C" fn napi_has_own_property(env: napi_env, object: napi_value, key: 
 
 /// `napi_delete_property`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_delete_property(env: napi_env, object: napi_value, key: napi_value, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_delete_property(
+    env: napi_env,
+    object: napi_value,
+    key: napi_value,
+    result: *mut bool,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let key = arg(key)?;
@@ -148,12 +181,19 @@ fn name_arg<'a>(name: *const c_char) -> Result<&'a str, napi_status> {
         return Err(status::INVALID_ARG);
     }
     // SAFETY: the add-on passed a NUL-terminated string.
-    unsafe { CStr::from_ptr(name) }.to_str().map_err(|_| status::INVALID_ARG)
+    unsafe { CStr::from_ptr(name) }
+        .to_str()
+        .map_err(|_| status::INVALID_ARG)
 }
 
 /// `napi_set_named_property`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_set_named_property(env: napi_env, object: napi_value, name: *const c_char, value: napi_value) -> napi_status {
+pub extern "C" fn napi_set_named_property(
+    env: napi_env,
+    object: napi_value,
+    name: *const c_char,
+    value: napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let name = name_arg(name)?;
@@ -164,7 +204,12 @@ pub extern "C" fn napi_set_named_property(env: napi_env, object: napi_value, nam
 
 /// `napi_get_named_property`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_named_property(env: napi_env, object: napi_value, name: *const c_char, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_get_named_property(
+    env: napi_env,
+    object: napi_value,
+    name: *const c_char,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let name = name_arg(name)?;
@@ -175,7 +220,12 @@ pub extern "C" fn napi_get_named_property(env: napi_env, object: napi_value, nam
 
 /// `napi_has_named_property`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_has_named_property(env: napi_env, object: napi_value, name: *const c_char, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_has_named_property(
+    env: napi_env,
+    object: napi_value,
+    name: *const c_char,
+    result: *mut bool,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let name = name_arg(name)?;
@@ -186,7 +236,12 @@ pub extern "C" fn napi_has_named_property(env: napi_env, object: napi_value, nam
 
 /// `napi_set_element`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_set_element(env: napi_env, object: napi_value, index: u32, value: napi_value) -> napi_status {
+pub extern "C" fn napi_set_element(
+    env: napi_env,
+    object: napi_value,
+    index: u32,
+    value: napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let value = arg(value)?;
@@ -196,7 +251,12 @@ pub extern "C" fn napi_set_element(env: napi_env, object: napi_value, index: u32
 
 /// `napi_get_element`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_element(env: napi_env, object: napi_value, index: u32, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_get_element(
+    env: napi_env,
+    object: napi_value,
+    index: u32,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let value = env_ref.js(scope.get(object, PropertyKey::Index(index)))?;
@@ -206,7 +266,12 @@ pub extern "C" fn napi_get_element(env: napi_env, object: napi_value, index: u32
 
 /// `napi_has_element`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_has_element(env: napi_env, object: napi_value, index: u32, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_has_element(
+    env: napi_env,
+    object: napi_value,
+    index: u32,
+    result: *mut bool,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let found = env_ref.js(scope.has(object, PropertyKey::Index(index)))?;
@@ -216,7 +281,12 @@ pub extern "C" fn napi_has_element(env: napi_env, object: napi_value, index: u32
 
 /// `napi_delete_element`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_delete_element(env: napi_env, object: napi_value, index: u32, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_delete_element(
+    env: napi_env,
+    object: napi_value,
+    index: u32,
+    result: *mut bool,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let deleted = env_ref.js(scope.delete(object, PropertyKey::Index(index)))?;
@@ -225,7 +295,13 @@ pub extern "C" fn napi_delete_element(env: napi_env, object: napi_value, index: 
     })
 }
 
-fn keys_array(env_ref: &Env, scope: &mut dyn Scope, object: Value, filter: KeyFilter, result: *mut napi_value) -> Outcome {
+fn keys_array(
+    env_ref: &Env,
+    scope: &mut dyn Scope,
+    object: Value,
+    filter: KeyFilter,
+    result: *mut napi_value,
+) -> Outcome {
     let keys = env_ref.js(scope.own_keys(object, filter))?;
     let array = env_ref.js(scope.new_array_from(&keys))?;
     out(result, to_napi(array))
@@ -234,7 +310,11 @@ fn keys_array(env_ref: &Env, scope: &mut dyn Scope, object: Value, filter: KeyFi
 /// `napi_get_property_names`: enumerable string keys along the prototype
 /// chain, numbers as strings.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_property_names(env: napi_env, object: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_get_property_names(
+    env: napi_env,
+    object: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         keys_array(env_ref, scope, object, KeyFilter::FOR_IN, result)
@@ -268,7 +348,11 @@ pub extern "C" fn napi_get_all_property_names(
 
 /// `napi_get_prototype`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_prototype(env: napi_env, object: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_get_prototype(
+    env: napi_env,
+    object: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let prototype = env_ref.js(scope.get_prototype(object))?;
@@ -295,10 +379,17 @@ pub extern "C" fn napi_object_seal(env: napi_env, object: napi_value) -> napi_st
 }
 
 fn attributes_of(flags: c_int) -> PropertyAttributes {
-    PropertyAttributes::new(flags & NAPI_WRITABLE != 0, flags & NAPI_ENUMERABLE != 0, flags & NAPI_CONFIGURABLE != 0)
+    PropertyAttributes::new(
+        flags & NAPI_WRITABLE != 0,
+        flags & NAPI_ENUMERABLE != 0,
+        flags & NAPI_CONFIGURABLE != 0,
+    )
 }
 
-fn descriptors<'a>(count: usize, properties: *const napi_property_descriptor) -> Result<&'a [napi_property_descriptor], napi_status> {
+fn descriptors<'a>(
+    count: usize,
+    properties: *const napi_property_descriptor,
+) -> Result<&'a [napi_property_descriptor], napi_status> {
     if count == 0 {
         return Ok(&[]);
     }
@@ -310,17 +401,33 @@ fn descriptors<'a>(count: usize, properties: *const napi_property_descriptor) ->
 }
 
 /// The key of a descriptor: the UTF-8 name, or the name value.
-fn descriptor_key(scope: &mut dyn Scope, descriptor: &napi_property_descriptor) -> Result<Value, napi_status> {
+fn descriptor_key(
+    scope: &mut dyn Scope,
+    descriptor: &napi_property_descriptor,
+) -> Result<Value, napi_status> {
     if !descriptor.utf8name.is_null() {
         let name = name_arg(descriptor.utf8name)?;
         return scope.string(name).map_err(|_| status::GENERIC_FAILURE);
     }
     let name = arg(descriptor.name).map_err(|_| status::NAME_EXPECTED)?;
-    if matches!(scope.kind(name), ValueKind::String | ValueKind::Symbol) { Ok(name) } else { Err(status::NAME_EXPECTED) }
+    if matches!(scope.kind(name), ValueKind::String | ValueKind::Symbol) {
+        Ok(name)
+    } else {
+        Err(status::NAME_EXPECTED)
+    }
 }
 
-fn function_value(env: napi_env, env_ref: &Env, scope: &mut dyn Scope, name: &str, callback: napi_callback, data: *mut c_void) -> Result<Option<Value>, napi_status> {
-    let Some(callback) = callback else { return Ok(None) };
+fn function_value(
+    env: napi_env,
+    env_ref: &Env,
+    scope: &mut dyn Scope,
+    name: &str,
+    callback: napi_callback,
+    data: *mut c_void,
+) -> Result<Option<Value>, napi_status> {
+    let Some(callback) = callback else {
+        return Ok(None);
+    };
     let spec = FunctionSpec::new(name, 0, native_callback(env, callback, data));
     env_ref.js(scope.new_function(spec)).map(Some)
 }
@@ -340,11 +447,37 @@ pub extern "C" fn napi_define_properties(
             let label = scope.as_string(key).unwrap_or_default();
             let attributes = attributes_of(descriptor.attributes);
             let property = if descriptor.getter.is_some() || descriptor.setter.is_some() {
-                let get = function_value(env, env_ref, scope, &label, descriptor.getter, descriptor.data)?;
-                let set = function_value(env, env_ref, scope, &label, descriptor.setter, descriptor.data)?;
-                PropertyDescriptor::accessor(get, set, attributes.enumerable, attributes.configurable)
+                let get = function_value(
+                    env,
+                    env_ref,
+                    scope,
+                    &label,
+                    descriptor.getter,
+                    descriptor.data,
+                )?;
+                let set = function_value(
+                    env,
+                    env_ref,
+                    scope,
+                    &label,
+                    descriptor.setter,
+                    descriptor.data,
+                )?;
+                PropertyDescriptor::accessor(
+                    get,
+                    set,
+                    attributes.enumerable,
+                    attributes.configurable,
+                )
             } else if descriptor.method.is_some() {
-                let method = function_value(env, env_ref, scope, &label, descriptor.method, descriptor.data)?;
+                let method = function_value(
+                    env,
+                    env_ref,
+                    scope,
+                    &label,
+                    descriptor.method,
+                    descriptor.data,
+                )?;
                 let method = method.ok_or(status::INVALID_ARG)?;
                 PropertyDescriptor::data(method, attributes)
             } else {
@@ -418,14 +551,21 @@ pub extern "C" fn napi_get_cb_info(
 
 /// `napi_get_new_target`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_new_target(env: napi_env, info: napi_callback_info, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_get_new_target(
+    env: napi_env,
+    info: napi_callback_info,
+    result: *mut napi_value,
+) -> napi_status {
     entry(env, |_env_ref, _scope| {
         if info.is_null() {
             return Err(status::INVALID_ARG);
         }
         // SAFETY: `info` is a `CallbackInfo` of a running call of this layer.
         let info = unsafe { &*info.cast::<CallbackInfo>() };
-        out(result, info.new_target.map_or(std::ptr::null_mut(), to_napi))
+        out(
+            result,
+            info.new_target.map_or(std::ptr::null_mut(), to_napi),
+        )
     })
 }
 
@@ -486,12 +626,19 @@ pub extern "C" fn napi_new_instance(
 
 /// `napi_instanceof`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_instanceof(env: napi_env, object: napi_value, constructor: napi_value, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_instanceof(
+    env: napi_env,
+    object: napi_value,
+    constructor: napi_value,
+    result: *mut bool,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = arg(object)?;
         let constructor = arg(constructor)?;
         if !scope.is_callable(constructor) {
-            env_ref.throw(nurt_js::Thrown::type_error("Constructor must be a function"));
+            env_ref.throw(nurt_js::Thrown::type_error(
+                "Constructor must be a function",
+            ));
             return Err(status::FUNCTION_EXPECTED);
         }
         let flag = env_ref.js(scope.instance_of(object, constructor))?;
@@ -523,8 +670,12 @@ pub extern "C" fn napi_define_class(
             };
             let kind = if descriptor.getter.is_some() || descriptor.setter.is_some() {
                 MemberKind::Accessor {
-                    get: descriptor.getter.map(|getter| native_callback(env, getter, descriptor.data)),
-                    set: descriptor.setter.map(|setter| native_callback(env, setter, descriptor.data)),
+                    get: descriptor
+                        .getter
+                        .map(|getter| native_callback(env, getter, descriptor.data)),
+                    set: descriptor
+                        .setter
+                        .map(|setter| native_callback(env, setter, descriptor.data)),
                 }
             } else if let Some(method) = descriptor.method {
                 MemberKind::Method(native_callback(env, method, descriptor.data))
@@ -574,7 +725,11 @@ fn register_finalizer(
     finalizer: Finalizer,
     live: Rc<Cell<bool>>,
 ) -> Outcome {
-    let Finalizer { callback: finalize, data, hint } = finalizer;
+    let Finalizer {
+        callback: finalize,
+        data,
+        hint,
+    } = finalizer;
     if finalize.is_none() {
         return Ok(());
     }
@@ -583,7 +738,13 @@ fn register_finalizer(
         object,
         Box::new(move |scope: &mut dyn Scope| {
             if live.get() {
-                Env::run_finalizer(env_address as napi_env, scope, finalize, data_address as *mut c_void, hint_address as *mut c_void);
+                Env::run_finalizer(
+                    env_address as napi_env,
+                    scope,
+                    finalize,
+                    data_address as *mut c_void,
+                    hint_address as *mut c_void,
+                );
             }
         }),
     ))
@@ -605,9 +766,23 @@ pub extern "C" fn napi_wrap(
             return Err(status::INVALID_ARG);
         }
         let live = Rc::new(Cell::new(true));
-        let data: Rc<dyn Any> = Rc::new(WrapData { data: native, live: live.clone() });
+        let data: Rc<dyn Any> = Rc::new(WrapData {
+            data: native,
+            live: live.clone(),
+        });
         env_ref.js(scope.wrap(object, data))?;
-        register_finalizer(env, env_ref, scope, object, Finalizer { callback: finalize, data: native, hint }, live)?;
+        register_finalizer(
+            env,
+            env_ref,
+            scope,
+            object,
+            Finalizer {
+                callback: finalize,
+                data: native,
+                hint,
+            },
+            live,
+        )?;
         if !result.is_null() {
             let handle = env_ref.js(scope.persist(object, 0))?;
             out(result, ref_to_napi(handle))?;
@@ -616,10 +791,21 @@ pub extern "C" fn napi_wrap(
     })
 }
 
-fn wrapped_data(env_ref: &Env, scope: &mut dyn Scope, object: Value, remove: bool) -> Result<*mut c_void, napi_status> {
-    let found = if remove { env_ref.js(scope.remove_wrap(object))? } else { env_ref.js(scope.wrapped(object))? };
+fn wrapped_data(
+    env_ref: &Env,
+    scope: &mut dyn Scope,
+    object: Value,
+    remove: bool,
+) -> Result<*mut c_void, napi_status> {
+    let found = if remove {
+        env_ref.js(scope.remove_wrap(object))?
+    } else {
+        env_ref.js(scope.wrapped(object))?
+    };
     let found = found.ok_or(status::INVALID_ARG)?;
-    let wrap = found.downcast_ref::<WrapData>().ok_or(status::INVALID_ARG)?;
+    let wrap = found
+        .downcast_ref::<WrapData>()
+        .ok_or(status::INVALID_ARG)?;
     if remove {
         wrap.live.set(false);
     }
@@ -628,7 +814,11 @@ fn wrapped_data(env_ref: &Env, scope: &mut dyn Scope, object: Value, remove: boo
 
 /// `napi_unwrap`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_unwrap(env: napi_env, object: napi_value, result: *mut *mut c_void) -> napi_status {
+pub extern "C" fn napi_unwrap(
+    env: napi_env,
+    object: napi_value,
+    result: *mut *mut c_void,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let data = wrapped_data(env_ref, scope, object, false)?;
@@ -638,7 +828,11 @@ pub extern "C" fn napi_unwrap(env: napi_env, object: napi_value, result: *mut *m
 
 /// `napi_remove_wrap`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_remove_wrap(env: napi_env, object: napi_value, result: *mut *mut c_void) -> napi_status {
+pub extern "C" fn napi_remove_wrap(
+    env: napi_env,
+    object: napi_value,
+    result: *mut *mut c_void,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         let data = wrapped_data(env_ref, scope, object, true)?;
@@ -659,18 +853,35 @@ pub extern "C" fn napi_create_external(
     entry(env, |env_ref, scope| {
         let holder: Rc<dyn Any> = Rc::new(ExternalData { data });
         let external = env_ref.js(scope.new_external(holder))?;
-        register_finalizer(env, env_ref, scope, external, Finalizer { callback: finalize, data, hint }, Rc::new(Cell::new(true)))?;
+        register_finalizer(
+            env,
+            env_ref,
+            scope,
+            external,
+            Finalizer {
+                callback: finalize,
+                data,
+                hint,
+            },
+            Rc::new(Cell::new(true)),
+        )?;
         out(result, to_napi(external))
     })
 }
 
 /// `napi_get_value_external`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_value_external(env: napi_env, value: napi_value, result: *mut *mut c_void) -> napi_status {
+pub extern "C" fn napi_get_value_external(
+    env: napi_env,
+    value: napi_value,
+    result: *mut *mut c_void,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
         let holder = scope.external_data(value).ok_or(status::INVALID_ARG)?;
-        let external = holder.downcast_ref::<ExternalData>().ok_or(status::INVALID_ARG)?;
+        let external = holder
+            .downcast_ref::<ExternalData>()
+            .ok_or(status::INVALID_ARG)?;
         out(result, external.data)
     })
 }
@@ -690,7 +901,18 @@ pub extern "C" fn napi_add_finalizer(
         if finalize.is_none() {
             return Err(status::INVALID_ARG);
         }
-        register_finalizer(env, env_ref, scope, object, Finalizer { callback: finalize, data, hint }, Rc::new(Cell::new(true)))?;
+        register_finalizer(
+            env,
+            env_ref,
+            scope,
+            object,
+            Finalizer {
+                callback: finalize,
+                data,
+                hint,
+            },
+            Rc::new(Cell::new(true)),
+        )?;
         if !result.is_null() {
             let handle = env_ref.js(scope.persist(object, 0))?;
             out(result, ref_to_napi(handle))?;
@@ -702,7 +924,12 @@ pub extern "C" fn napi_add_finalizer(
 /// `node_api_post_finalizer`: the finalizer runs at once, the engine already
 /// runs finalizers outside the collector.
 #[unsafe(no_mangle)]
-pub extern "C" fn node_api_post_finalizer(env: napi_env, finalize: napi_finalize, data: *mut c_void, hint: *mut c_void) -> napi_status {
+pub extern "C" fn node_api_post_finalizer(
+    env: napi_env,
+    finalize: napi_finalize,
+    data: *mut c_void,
+    hint: *mut c_void,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         Env::run_finalizer(env, scope, finalize, data, hint);
         Ok(())
@@ -711,7 +938,11 @@ pub extern "C" fn node_api_post_finalizer(env: napi_env, finalize: napi_finalize
 
 /// `napi_type_tag_object`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_type_tag_object(env: napi_env, object: napi_value, tag: *const napi_type_tag) -> napi_status {
+pub extern "C" fn napi_type_tag_object(
+    env: napi_env,
+    object: napi_value,
+    tag: *const napi_type_tag,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         if tag.is_null() {
@@ -719,13 +950,22 @@ pub extern "C" fn napi_type_tag_object(env: napi_env, object: napi_value, tag: *
         }
         // SAFETY: checked for null.
         let tag = unsafe { tag.read() };
-        if env_ref.js(scope.type_tag(object, [tag.lower, tag.upper]))? { Ok(()) } else { Err(status::INVALID_ARG) }
+        if env_ref.js(scope.type_tag(object, [tag.lower, tag.upper]))? {
+            Ok(())
+        } else {
+            Err(status::INVALID_ARG)
+        }
     })
 }
 
 /// `napi_check_object_type_tag`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_check_object_type_tag(env: napi_env, object: napi_value, tag: *const napi_type_tag, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_check_object_type_tag(
+    env: napi_env,
+    object: napi_value,
+    tag: *const napi_type_tag,
+    result: *mut bool,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let object = object_arg(scope, object)?;
         if tag.is_null() {
@@ -742,7 +982,12 @@ pub extern "C" fn napi_check_object_type_tag(env: napi_env, object: napi_value, 
 
 /// `napi_create_reference`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_reference(env: napi_env, value: napi_value, initial_refcount: u32, result: *mut napi_ref) -> napi_status {
+pub extern "C" fn napi_create_reference(
+    env: napi_env,
+    value: napi_value,
+    initial_refcount: u32,
+    result: *mut napi_ref,
+) -> napi_status {
     entry(env, |env_ref, scope| {
         let value = arg(value)?;
         let handle = env_ref.js(scope.persist(value, initial_refcount))?;
@@ -762,7 +1007,11 @@ pub extern "C" fn napi_delete_reference(env: napi_env, reference: napi_ref) -> n
 
 /// `napi_reference_ref`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_reference_ref(env: napi_env, reference: napi_ref, result: *mut u32) -> napi_status {
+pub extern "C" fn napi_reference_ref(
+    env: napi_env,
+    reference: napi_ref,
+    result: *mut u32,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let handle = ref_arg(reference)?;
         let count = scope.persistent_ref(handle).ok_or(status::INVALID_ARG)?;
@@ -773,10 +1022,16 @@ pub extern "C" fn napi_reference_ref(env: napi_env, reference: napi_ref, result:
 
 /// `napi_reference_unref`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_reference_unref(env: napi_env, reference: napi_ref, result: *mut u32) -> napi_status {
+pub extern "C" fn napi_reference_unref(
+    env: napi_env,
+    reference: napi_ref,
+    result: *mut u32,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let handle = ref_arg(reference)?;
-        let count = scope.persistent_unref(handle).ok_or(status::GENERIC_FAILURE)?;
+        let count = scope
+            .persistent_unref(handle)
+            .ok_or(status::GENERIC_FAILURE)?;
         out_opt(result, count);
         Ok(())
     })
@@ -784,7 +1039,11 @@ pub extern "C" fn napi_reference_unref(env: napi_env, reference: napi_ref, resul
 
 /// `napi_get_reference_value`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_reference_value(env: napi_env, reference: napi_ref, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_get_reference_value(
+    env: napi_env,
+    reference: napi_ref,
+    result: *mut napi_value,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let handle = ref_arg(reference)?;
         let value = scope.persistent_get(handle);
@@ -800,16 +1059,25 @@ struct EscapableScope {
 
 /// `napi_open_handle_scope`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_open_handle_scope(env: napi_env, result: *mut napi_handle_scope) -> napi_status {
+pub extern "C" fn napi_open_handle_scope(
+    env: napi_env,
+    result: *mut napi_handle_scope,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let handle_scope = scope.handle_scope_open();
-        out(result, (u64::from(handle_scope.mark()) + 1) as usize as napi_handle_scope)
+        out(
+            result,
+            (u64::from(handle_scope.mark()) + 1) as usize as napi_handle_scope,
+        )
     })
 }
 
 /// `napi_close_handle_scope`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_close_handle_scope(env: napi_env, handle_scope: napi_handle_scope) -> napi_status {
+pub extern "C" fn napi_close_handle_scope(
+    env: napi_env,
+    handle_scope: napi_handle_scope,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let mark = handle_scope as usize as u64;
         if mark == 0 {
@@ -822,17 +1090,26 @@ pub extern "C" fn napi_close_handle_scope(env: napi_env, handle_scope: napi_hand
 
 /// `napi_open_escapable_handle_scope`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_open_escapable_handle_scope(env: napi_env, result: *mut napi_escapable_handle_scope) -> napi_status {
+pub extern "C" fn napi_open_escapable_handle_scope(
+    env: napi_env,
+    result: *mut napi_escapable_handle_scope,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let handle_scope = scope.handle_scope_open();
-        let state = Box::new(EscapableScope { mark: handle_scope.mark(), escaped: Cell::new(false) });
+        let state = Box::new(EscapableScope {
+            mark: handle_scope.mark(),
+            escaped: Cell::new(false),
+        });
         out(result, Box::into_raw(state).cast::<c_void>())
     })
 }
 
 /// `napi_close_escapable_handle_scope`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_close_escapable_handle_scope(env: napi_env, handle_scope: napi_escapable_handle_scope) -> napi_status {
+pub extern "C" fn napi_close_escapable_handle_scope(
+    env: napi_env,
+    handle_scope: napi_escapable_handle_scope,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         if handle_scope.is_null() {
             return Err(status::INVALID_ARG);
@@ -862,7 +1139,8 @@ pub extern "C" fn napi_escape_handle(
             return Err(status::ESCAPE_CALLED_TWICE);
         }
         let value = arg(escapee)?;
-        let escaped = env_ref.js(scope.handle_scope_escape(nurt_js::HandleScope::from_raw(state.mark), value))?;
+        let escaped = env_ref
+            .js(scope.handle_scope_escape(nurt_js::HandleScope::from_raw(state.mark), value))?;
         out(result, to_napi(escaped))
     })
 }
@@ -877,7 +1155,11 @@ struct Deferred {
 
 /// `napi_create_promise`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_promise(env: napi_env, deferred: *mut napi_deferred, promise: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_promise(
+    env: napi_env,
+    deferred: *mut napi_deferred,
+    promise: *mut napi_value,
+) -> napi_status {
     entry(env, |env_ref, scope| {
         if deferred.is_null() || promise.is_null() {
             return Err(status::INVALID_ARG);
@@ -891,7 +1173,12 @@ pub extern "C" fn napi_create_promise(env: napi_env, deferred: *mut napi_deferre
     })
 }
 
-fn conclude(env: napi_env, deferred: napi_deferred, value: napi_value, fulfil: bool) -> napi_status {
+fn conclude(
+    env: napi_env,
+    deferred: napi_deferred,
+    value: napi_value,
+    fulfil: bool,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         if deferred.is_null() {
             return Err(status::INVALID_ARG);
@@ -911,19 +1198,31 @@ fn conclude(env: napi_env, deferred: napi_deferred, value: napi_value, fulfil: b
 
 /// `napi_resolve_deferred`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_resolve_deferred(env: napi_env, deferred: napi_deferred, value: napi_value) -> napi_status {
+pub extern "C" fn napi_resolve_deferred(
+    env: napi_env,
+    deferred: napi_deferred,
+    value: napi_value,
+) -> napi_status {
     conclude(env, deferred, value, true)
 }
 
 /// `napi_reject_deferred`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_reject_deferred(env: napi_env, deferred: napi_deferred, value: napi_value) -> napi_status {
+pub extern "C" fn napi_reject_deferred(
+    env: napi_env,
+    deferred: napi_deferred,
+    value: napi_value,
+) -> napi_status {
     conclude(env, deferred, value, false)
 }
 
 /// `napi_create_date`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_date(env: napi_env, time: f64, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_date(
+    env: napi_env,
+    time: f64,
+    result: *mut napi_value,
+) -> napi_status {
     entry(env, |env_ref, scope| {
         let date = env_ref.js(scope.new_date(time))?;
         out(result, to_napi(date))
@@ -932,7 +1231,11 @@ pub extern "C" fn napi_create_date(env: napi_env, time: f64, result: *mut napi_v
 
 /// `napi_get_date_value`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_date_value(env: napi_env, value: napi_value, result: *mut f64) -> napi_status {
+pub extern "C" fn napi_get_date_value(
+    env: napi_env,
+    value: napi_value,
+    result: *mut f64,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
         let time = scope.date_value(value).ok_or(status::DATE_EXPECTED)?;
@@ -942,11 +1245,16 @@ pub extern "C" fn napi_get_date_value(env: napi_env, value: napi_value, result: 
 
 /// `napi_run_script`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_run_script(env: napi_env, script: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_run_script(
+    env: napi_env,
+    script: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let script = arg(script)?;
         let source = scope.as_string(script).ok_or(status::STRING_EXPECTED)?;
-        let value = env_ref.js(scope.eval_script(&source, &ScriptOptions::new("napi_run_script")))?;
+        let value =
+            env_ref.js(scope.eval_script(&source, &ScriptOptions::new("napi_run_script")))?;
         out(result, to_napi(value))
     })
 }
@@ -955,7 +1263,12 @@ pub extern "C" fn napi_run_script(env: napi_env, script: napi_value, result: *mu
 
 /// `napi_set_instance_data`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_set_instance_data(env: napi_env, data: *mut c_void, finalize: napi_finalize, hint: *mut c_void) -> napi_status {
+pub extern "C" fn napi_set_instance_data(
+    env: napi_env,
+    data: *mut c_void,
+    finalize: napi_finalize,
+    hint: *mut c_void,
+) -> napi_status {
     entry_plain(env, |env_ref| {
         env_ref.set_instance(data, finalize, hint);
         Ok(())
@@ -970,7 +1283,11 @@ pub extern "C" fn napi_get_instance_data(env: napi_env, data: *mut *mut c_void) 
 
 /// `napi_adjust_external_memory`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_adjust_external_memory(env: napi_env, change: i64, result: *mut i64) -> napi_status {
+pub extern "C" fn napi_adjust_external_memory(
+    env: napi_env,
+    change: i64,
+    result: *mut i64,
+) -> napi_status {
     entry_plain(env, |env_ref| {
         let total = env_ref.adjust_external_memory(change);
         out_opt(result, total);

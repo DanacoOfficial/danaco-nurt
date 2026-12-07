@@ -72,7 +72,11 @@ fn hex_upper(bytes: &[u8]) -> String {
 }
 
 fn fingerprint(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02X}")).collect::<Vec<_>>().join(":")
+    bytes
+        .iter()
+        .map(|byte| format!("{byte:02X}"))
+        .collect::<Vec<_>>()
+        .join(":")
 }
 
 fn attribute_name(oid: &str) -> String {
@@ -97,7 +101,10 @@ fn attributes(name: &X509Name<'_>) -> Vec<(String, String)> {
     name.iter_attributes()
         .filter_map(|attribute| {
             let value = attribute.as_str().ok()?;
-            Some((attribute_name(&attribute.attr_type().to_id_string()), value.to_owned()))
+            Some((
+                attribute_name(&attribute.attr_type().to_id_string()),
+                value.to_owned(),
+            ))
         })
         .collect()
 }
@@ -118,9 +125,14 @@ fn ip_text(bytes: &[u8]) -> String {
 
 /// A date in the format of OpenSSL: `Jan  1 00:00:00 2024 GMT`.
 fn date_text(time: x509_parser::time::ASN1Time) -> String {
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
     let date = time.to_datetime();
-    let month = MONTHS.get(usize::from(date.month() as u8).saturating_sub(1)).copied().unwrap_or("Jan");
+    let month = MONTHS
+        .get(usize::from(date.month() as u8).saturating_sub(1))
+        .copied()
+        .unwrap_or("Jan");
     format!(
         "{month} {:>2} {:02}:{:02}:{:02} {} GMT",
         date.day(),
@@ -174,9 +186,12 @@ fn key_info(certificate: &x509_parser::certificate::X509Certificate<'_>) -> KeyI
                 .and_then(|parameters| parameters.as_oid().ok())
                 .and_then(|oid| curve_of(&oid.to_id_string()));
             match curve {
-                Some((asn1_curve, nist_curve, bits)) => {
-                    KeyInfo::Ec { bits, asn1_curve, nist_curve, point: point.data().to_vec() }
-                }
+                Some((asn1_curve, nist_curve, bits)) => KeyInfo::Ec {
+                    bits,
+                    asn1_curve,
+                    nist_curve,
+                    point: point.data().to_vec(),
+                },
                 None => KeyInfo::Other,
             }
         }

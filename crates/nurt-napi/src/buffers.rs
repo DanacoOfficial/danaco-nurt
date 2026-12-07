@@ -28,7 +28,10 @@ struct AddonMemory {
 
 // SAFETY: the add-on guarantees that the memory stays valid and fixed until
 // its finalizer runs, which happens after the buffer was collected.
-#[allow(unsafe_code, reason = "the add-on owns the memory and keeps it at a fixed address")]
+#[allow(
+    unsafe_code,
+    reason = "the add-on owns the memory and keeps it at a fixed address"
+)]
 unsafe impl ExternalBytes for AddonMemory {
     fn bytes(&mut self) -> &mut [u8] {
         if self.length == 0 || self.pointer.is_null() {
@@ -41,7 +44,9 @@ unsafe impl ExternalBytes for AddonMemory {
 
 /// Address of the bytes of a buffer or a view; null for an empty one.
 fn data_pointer(scope: &mut dyn Scope, value: Value) -> *mut c_void {
-    scope.raw_bytes(value).map_or(std::ptr::null_mut(), |raw| raw.ptr.cast::<c_void>())
+    scope
+        .raw_bytes(value)
+        .map_or(std::ptr::null_mut(), |raw| raw.ptr.cast::<c_void>())
 }
 
 fn typed_kind(code: c_int) -> Option<TypedArrayKind> {
@@ -89,16 +94,26 @@ fn external_array_buffer(
     finalize: napi_finalize,
     hint: *mut c_void,
 ) -> Result<Value, napi_status> {
-    let memory = AddonMemory { pointer: data.cast::<u8>(), length };
+    let memory = AddonMemory {
+        pointer: data.cast::<u8>(),
+        length,
+    };
     let buffer = env_ref.js(scope.new_external_array_buffer(Box::new(memory)))?;
     if finalize.is_some() {
-        let (env_address, data_address, hint_address) = (env as usize, data as usize, hint as usize);
+        let (env_address, data_address, hint_address) =
+            (env as usize, data as usize, hint as usize);
         let live = Rc::new(Cell::new(true));
         env_ref.js(scope.add_finalizer(
             buffer,
             Box::new(move |scope: &mut dyn Scope| {
                 if live.get() {
-                    Env::run_finalizer(env_address as napi_env, scope, finalize, data_address as *mut c_void, hint_address as *mut c_void);
+                    Env::run_finalizer(
+                        env_address as napi_env,
+                        scope,
+                        finalize,
+                        data_address as *mut c_void,
+                        hint_address as *mut c_void,
+                    );
                 }
             }),
         ))?;
@@ -110,7 +125,12 @@ fn external_array_buffer(
 
 /// `napi_create_arraybuffer`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_arraybuffer(env: napi_env, length: usize, data: *mut *mut c_void, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_arraybuffer(
+    env: napi_env,
+    length: usize,
+    data: *mut *mut c_void,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let buffer = env_ref.js(scope.new_array_buffer(length))?;
         out_opt(data, data_pointer(scope, buffer));
@@ -136,10 +156,18 @@ pub extern "C" fn napi_create_external_arraybuffer(
 
 /// `napi_get_arraybuffer_info`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_arraybuffer_info(env: napi_env, value: napi_value, data: *mut *mut c_void, length: *mut usize) -> napi_status {
+pub extern "C" fn napi_get_arraybuffer_info(
+    env: napi_env,
+    value: napi_value,
+    data: *mut *mut c_void,
+    length: *mut usize,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
-        if !matches!(scope.object_class(value), Some(ObjectClass::ArrayBuffer | ObjectClass::SharedArrayBuffer)) {
+        if !matches!(
+            scope.object_class(value),
+            Some(ObjectClass::ArrayBuffer | ObjectClass::SharedArrayBuffer)
+        ) {
             return Err(status::INVALID_ARG);
         }
         let size = scope.buffer_length(value).unwrap_or(0);
@@ -157,16 +185,23 @@ pub extern "C" fn napi_detach_arraybuffer(env: napi_env, value: napi_value) -> n
         if scope.object_class(value) != Some(ObjectClass::ArrayBuffer) {
             return Err(status::ARRAYBUFFER_EXPECTED);
         }
-        env_ref.js(scope.detach_array_buffer(value)).map_err(|_| status::DETACHABLE_ARRAYBUFFER_EXPECTED)
+        env_ref
+            .js(scope.detach_array_buffer(value))
+            .map_err(|_| status::DETACHABLE_ARRAYBUFFER_EXPECTED)
     })
 }
 
 /// `napi_is_detached_arraybuffer`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_is_detached_arraybuffer(env: napi_env, value: napi_value, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_is_detached_arraybuffer(
+    env: napi_env,
+    value: napi_value,
+    result: *mut bool,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
-        let detached = scope.object_class(value) == Some(ObjectClass::ArrayBuffer) && scope.is_detached(value);
+        let detached =
+            scope.object_class(value) == Some(ObjectClass::ArrayBuffer) && scope.is_detached(value);
         out(result, detached)
     })
 }
@@ -185,7 +220,10 @@ pub extern "C" fn napi_create_typedarray(
 ) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let buffer = arg(buffer)?;
-        if !matches!(scope.object_class(buffer), Some(ObjectClass::ArrayBuffer | ObjectClass::SharedArrayBuffer)) {
+        if !matches!(
+            scope.object_class(buffer),
+            Some(ObjectClass::ArrayBuffer | ObjectClass::SharedArrayBuffer)
+        ) {
             return Err(status::INVALID_ARG);
         }
         let kind = typed_kind(kind).ok_or(status::INVALID_ARG)?;
@@ -193,13 +231,23 @@ pub extern "C" fn napi_create_typedarray(
         if !byte_offset.is_multiple_of(size) {
             env_ref.throw(Thrown::range_error_with_code(
                 "ERR_NAPI_INVALID_TYPEDARRAY_ALIGNMENT",
-                format!("start offset of {} should be a multiple of {size}", kind.constructor_name()),
+                format!(
+                    "start offset of {} should be a multiple of {size}",
+                    kind.constructor_name()
+                ),
             ));
             return Err(status::PENDING_EXCEPTION);
         }
         let total = scope.buffer_length(buffer).unwrap_or(0);
-        if length.checked_mul(size).and_then(|bytes| bytes.checked_add(byte_offset)).is_none_or(|end| end > total) {
-            env_ref.throw(Thrown::range_error_with_code("ERR_NAPI_INVALID_TYPEDARRAY_LENGTH", "Invalid typed array length"));
+        if length
+            .checked_mul(size)
+            .and_then(|bytes| bytes.checked_add(byte_offset))
+            .is_none_or(|end| end > total)
+        {
+            env_ref.throw(Thrown::range_error_with_code(
+                "ERR_NAPI_INVALID_TYPEDARRAY_LENGTH",
+                "Invalid typed array length",
+            ));
             return Err(status::PENDING_EXCEPTION);
         }
         let array = env_ref.js(scope.new_typed_array(kind, buffer, byte_offset, length))?;
@@ -242,11 +290,17 @@ pub extern "C" fn napi_create_dataview(
 ) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let buffer = arg(buffer)?;
-        if !matches!(scope.object_class(buffer), Some(ObjectClass::ArrayBuffer | ObjectClass::SharedArrayBuffer)) {
+        if !matches!(
+            scope.object_class(buffer),
+            Some(ObjectClass::ArrayBuffer | ObjectClass::SharedArrayBuffer)
+        ) {
             return Err(status::INVALID_ARG);
         }
         let total = scope.buffer_length(buffer).unwrap_or(0);
-        if byte_offset.checked_add(byte_length).is_none_or(|end| end > total) {
+        if byte_offset
+            .checked_add(byte_length)
+            .is_none_or(|end| end > total)
+        {
             env_ref.throw(Thrown::range_error_with_code(
                 "ERR_NAPI_INVALID_DATAVIEW_ARGS",
                 "byte_offset + byte_length should be less than or equal to the size in bytes of the array passed in",
@@ -286,7 +340,12 @@ pub extern "C" fn napi_get_dataview_info(
 
 /// A `Buffer` over the whole of `array_buffer`: `Buffer.from(arrayBuffer, 0, length)`,
 /// or a `Uint8Array` before the `Buffer` global exists.
-fn buffer_over(env_ref: &Env, scope: &mut dyn Scope, array_buffer: Value, length: usize) -> Result<Value, napi_status> {
+fn buffer_over(
+    env_ref: &Env,
+    scope: &mut dyn Scope,
+    array_buffer: Value,
+    length: usize,
+) -> Result<Value, napi_status> {
     let global = scope.global();
     let constructor = env_ref.js(scope.get(global, PropertyKey::Name("Buffer")))?;
     if scope.is_callable(constructor) {
@@ -302,7 +361,12 @@ fn buffer_over(env_ref: &Env, scope: &mut dyn Scope, array_buffer: Value, length
 
 /// `napi_create_buffer`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_buffer(env: napi_env, length: usize, data: *mut *mut c_void, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_buffer(
+    env: napi_env,
+    length: usize,
+    data: *mut *mut c_void,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let array_buffer = env_ref.js(scope.new_array_buffer(length))?;
         let buffer = buffer_over(env_ref, scope, array_buffer, length)?;
@@ -348,7 +412,8 @@ pub extern "C" fn napi_create_external_buffer(
     result: *mut napi_value,
 ) -> napi_status {
     entry_js(env, |env_ref, scope| {
-        let array_buffer = external_array_buffer(env, env_ref, scope, data, length, finalize, hint)?;
+        let array_buffer =
+            external_array_buffer(env, env_ref, scope, data, length, finalize, hint)?;
         let buffer = buffer_over(env_ref, scope, array_buffer, length)?;
         out(result, to_napi(buffer))
     })
@@ -369,11 +434,22 @@ pub extern "C" fn node_api_create_buffer_from_arraybuffer(
             return Err(status::ARRAYBUFFER_EXPECTED);
         }
         let total = scope.buffer_length(array_buffer).unwrap_or(0);
-        if byte_offset.checked_add(byte_length).is_none_or(|end| end > total) {
-            env_ref.throw(Thrown::range_error_with_code("ERR_OUT_OF_RANGE", "The byte offset + length is out of range"));
+        if byte_offset
+            .checked_add(byte_length)
+            .is_none_or(|end| end > total)
+        {
+            env_ref.throw(Thrown::range_error_with_code(
+                "ERR_OUT_OF_RANGE",
+                "The byte offset + length is out of range",
+            ));
             return Err(status::PENDING_EXCEPTION);
         }
-        let view = env_ref.js(scope.new_typed_array(TypedArrayKind::Uint8, array_buffer, byte_offset, byte_length))?;
+        let view = env_ref.js(scope.new_typed_array(
+            TypedArrayKind::Uint8,
+            array_buffer,
+            byte_offset,
+            byte_length,
+        ))?;
         let global = scope.global();
         let constructor = env_ref.js(scope.get(global, PropertyKey::Name("Buffer")))?;
         let result_value = if scope.is_callable(constructor) {
@@ -389,7 +465,12 @@ pub extern "C" fn node_api_create_buffer_from_arraybuffer(
 
 /// `napi_get_buffer_info`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_buffer_info(env: napi_env, value: napi_value, data: *mut *mut c_void, length: *mut usize) -> napi_status {
+pub extern "C" fn napi_get_buffer_info(
+    env: napi_env,
+    value: napi_value,
+    data: *mut *mut c_void,
+    length: *mut usize,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
         let info = scope.view_info(value).ok_or(status::INVALID_ARG)?;

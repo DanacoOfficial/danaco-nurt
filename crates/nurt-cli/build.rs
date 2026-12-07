@@ -45,7 +45,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[path = "build_support/napi_symbols.rs"]
-#[allow(dead_code, reason = "the test of the export list uses the rest of the module")]
+#[allow(
+    dead_code,
+    reason = "the test of the export list uses the rest of the module"
+)]
 mod napi_symbols;
 
 /// Name of the resource compiler that is searched when `NURT_RC` is not set.

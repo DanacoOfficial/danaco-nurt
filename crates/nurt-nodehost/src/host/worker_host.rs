@@ -40,7 +40,10 @@ fn failed(message: &str) -> WorkerOutcome {
 }
 
 fn outcome(exit_code: i32) -> WorkerOutcome {
-    WorkerOutcome { exit_code, error: None }
+    WorkerOutcome {
+        exit_code,
+        error: None,
+    }
 }
 
 /// The object `context` of `worker_main.js`.
@@ -73,7 +76,11 @@ fn start_worker_script(
     state: &Rc<HostState>,
     context: &WorkerContext,
 ) -> JsResult<()> {
-    let Some(host) = state.host_object.get().and_then(|handle| scope.persistent_get(handle)) else {
+    let Some(host) = state
+        .host_object
+        .get()
+        .and_then(|handle| scope.persistent_get(handle))
+    else {
         return Err(Thrown::error("the host object is not installed"));
     };
     let run_state = state.clone();
@@ -83,7 +90,15 @@ fn start_worker_script(
         let text = scope.to_rust_string(text)?;
         let classic = scope.as_string(kind).is_some_and(|kind| kind == "classic");
         if classic {
-            evaluate(scope, &run_state, "[worker eval]", &text, false, false, false)?;
+            evaluate(
+                scope,
+                &run_state,
+                "[worker eval]",
+                &text,
+                false,
+                false,
+                false,
+            )?;
         } else if let Some(promise) = run_state.loaders.run_main(scope, &text)? {
             run_state.main_promise.set(Some(scope.persist(promise, 1)?));
         }
@@ -153,7 +168,9 @@ fn run_worker(launch: WorkerLaunch) -> WorkerOutcome {
     if let Some(exec_argv) = &launch.exec_argv {
         config.exec_argv.clone_from(exec_argv);
     }
-    let role = ThreadRole::Worker { thread_id: launch.thread_id };
+    let role = ThreadRole::Worker {
+        thread_id: launch.thread_id,
+    };
     let worker_context = WorkerContext {
         thread_id: launch.thread_id,
         name: launch.name.clone(),
@@ -162,13 +179,16 @@ fn run_worker(launch: WorkerLaunch) -> WorkerOutcome {
         exec_argv: launch.exec_argv.clone(),
     };
     let first = context.with(|scope| -> Result<(), Stop> {
-        scope.store_host_data(WORKER_CONTEXT_KEY, WorkerContext {
-            thread_id: worker_context.thread_id,
-            name: worker_context.name.clone(),
-            env_port: worker_context.env_port.clone(),
-            env: worker_context.env.clone(),
-            exec_argv: worker_context.exec_argv.clone(),
-        });
+        scope.store_host_data(
+            WORKER_CONTEXT_KEY,
+            WorkerContext {
+                thread_id: worker_context.thread_id,
+                name: worker_context.name.clone(),
+                env_port: worker_context.env_port.clone(),
+                env: worker_context.env.clone(),
+                exec_argv: worker_context.exec_argv.clone(),
+            },
+        );
         if let Err(thrown) = setup(scope, &state, config.clone(), role) {
             return Err(Stop::Fatal(scope.describe_thrown(&thrown).to_string()));
         }

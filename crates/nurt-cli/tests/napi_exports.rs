@@ -28,7 +28,10 @@ fn napi_sources() -> PathBuf {
 #[test]
 fn scanner_reads_both_attribute_forms() {
     let text = "#[unsafe(no_mangle)]\npub extern \"C\" fn napi_a(x: i32) {}\n\n#[no_mangle]\n/// Docs.\n#[allow(clippy::all)]\npub unsafe extern \"C\" fn uv_b() {}\n";
-    assert_eq!(napi_symbols::scan(text), Ok(vec!["napi_a".to_owned(), "uv_b".to_owned()]));
+    assert_eq!(
+        napi_symbols::scan(text),
+        Ok(vec!["napi_a".to_owned(), "uv_b".to_owned()])
+    );
 }
 
 #[test]
@@ -57,7 +60,8 @@ fn scanner_rejects_a_name_without_a_node_api_prefix() {
 
 #[test]
 fn list_matches_the_sources_of_nurt_napi() {
-    let names = napi_symbols::exported_functions(&napi_sources()).expect("the sources of nurt-napi are scanned");
+    let names = napi_symbols::exported_functions(&napi_sources())
+        .expect("the sources of nurt-napi are scanned");
     for anchor in [
         "napi_create_object",
         "napi_module_register",
@@ -65,7 +69,10 @@ fn list_matches_the_sources_of_nurt_napi() {
         "node_api_get_module_file_name",
         "uv_default_loop",
     ] {
-        assert!(names.iter().any(|name| name == anchor), "{anchor} is missing from the list");
+        assert!(
+            names.iter().any(|name| name == anchor),
+            "{anchor} is missing from the list"
+        );
     }
     // Every definition of an extern "C" function in the sources is in the list.
     let mut definitions = 0;
@@ -80,7 +87,10 @@ fn list_matches_the_sources_of_nurt_napi() {
         }
     }
     assert_eq!(names.len(), definitions);
-    assert!(names.windows(2).all(|pair| pair[0] < pair[1]), "the list is sorted without duplicates");
+    assert!(
+        names.windows(2).all(|pair| pair[0] < pair[1]),
+        "the list is sorted without duplicates"
+    );
 }
 
 /// The names in the export table of the PE file `image`.
@@ -123,7 +133,11 @@ fn pe_exports(image: &[u8]) -> Vec<String> {
     (0..count)
         .map(|index| {
             let start = to_offset(u32_at(image, names + index * 4));
-            let end = image[start..].iter().position(|byte| *byte == 0).expect("the name ends") + start;
+            let end = image[start..]
+                .iter()
+                .position(|byte| *byte == 0)
+                .expect("the name ends")
+                + start;
             String::from_utf8_lossy(&image[start..end]).into_owned()
         })
         .collect()
@@ -134,8 +148,12 @@ fn pe_exports(image: &[u8]) -> Vec<String> {
 fn nurt_exe_exports_every_node_api_function() {
     let image = std::fs::read(env!("CARGO_BIN_EXE_nurt")).expect("nurt.exe is read");
     let exported = pe_exports(&image);
-    let expected = napi_symbols::exported_functions(&napi_sources()).expect("the sources of nurt-napi are scanned");
-    let missing: Vec<&String> = expected.iter().filter(|name| !exported.contains(name)).collect();
+    let expected = napi_symbols::exported_functions(&napi_sources())
+        .expect("the sources of nurt-napi are scanned");
+    let missing: Vec<&String> = expected
+        .iter()
+        .filter(|name| !exported.contains(name))
+        .collect();
     assert!(missing.is_empty(), "nurt.exe does not export: {missing:?}");
 }
 

@@ -50,11 +50,31 @@ struct SuiteEntry {
 
 fn suite_table() -> Vec<SuiteEntry> {
     use aws_lc_rs::cipher_suite as cs;
-    let entry = |openssl, standard, tls13, suite| SuiteEntry { openssl, standard, tls13, suite };
+    let entry = |openssl, standard, tls13, suite| SuiteEntry {
+        openssl,
+        standard,
+        tls13,
+        suite,
+    };
     vec![
-        entry("TLS_AES_256_GCM_SHA384", "TLS_AES_256_GCM_SHA384", true, cs::TLS13_AES_256_GCM_SHA384),
-        entry("TLS_CHACHA20_POLY1305_SHA256", "TLS_CHACHA20_POLY1305_SHA256", true, cs::TLS13_CHACHA20_POLY1305_SHA256),
-        entry("TLS_AES_128_GCM_SHA256", "TLS_AES_128_GCM_SHA256", true, cs::TLS13_AES_128_GCM_SHA256),
+        entry(
+            "TLS_AES_256_GCM_SHA384",
+            "TLS_AES_256_GCM_SHA384",
+            true,
+            cs::TLS13_AES_256_GCM_SHA384,
+        ),
+        entry(
+            "TLS_CHACHA20_POLY1305_SHA256",
+            "TLS_CHACHA20_POLY1305_SHA256",
+            true,
+            cs::TLS13_CHACHA20_POLY1305_SHA256,
+        ),
+        entry(
+            "TLS_AES_128_GCM_SHA256",
+            "TLS_AES_128_GCM_SHA256",
+            true,
+            cs::TLS13_AES_128_GCM_SHA256,
+        ),
         entry(
             "ECDHE-ECDSA-AES256-GCM-SHA384",
             "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
@@ -108,17 +128,29 @@ pub(crate) fn suite_names(suite: CipherSuite) -> Option<(&'static str, &'static 
 /// and a group word (`HIGH`, `DEFAULT`, `ALL`) enables every remaining suite;
 /// the other words of the OpenSSL syntax are ignored.
 fn select_suites(list: &str, tls13: bool) -> Vec<SupportedCipherSuite> {
-    let table: Vec<SuiteEntry> = suite_table().into_iter().filter(|entry| entry.tls13 == tls13).collect();
+    let table: Vec<SuiteEntry> = suite_table()
+        .into_iter()
+        .filter(|entry| entry.tls13 == tls13)
+        .collect();
     let mut chosen: Vec<&str> = Vec::new();
     let mut denied: Vec<String> = Vec::new();
     let mut group = false;
-    for token in list.split(':').map(str::trim).filter(|token| !token.is_empty()) {
+    for token in list
+        .split(':')
+        .map(str::trim)
+        .filter(|token| !token.is_empty())
+    {
         if let Some(name) = token.strip_prefix(['!', '-']) {
             denied.push(name.to_ascii_uppercase());
-        } else if let Some(entry) = table.iter().find(|entry| entry.openssl.eq_ignore_ascii_case(token)) {
-            chosen.push(entry.openssl);
-        } else if matches!(token.to_ascii_uppercase().as_str(), "HIGH" | "DEFAULT" | "ALL" | "MEDIUM" | "COMPLEMENTOFDEFAULT")
+        } else if let Some(entry) = table
+            .iter()
+            .find(|entry| entry.openssl.eq_ignore_ascii_case(token))
         {
+            chosen.push(entry.openssl);
+        } else if matches!(
+            token.to_ascii_uppercase().as_str(),
+            "HIGH" | "DEFAULT" | "ALL" | "MEDIUM" | "COMPLEMENTOFDEFAULT"
+        ) {
             group = true;
         }
     }
@@ -137,7 +169,11 @@ fn select_suites(list: &str, tls13: bool) -> Vec<SupportedCipherSuite> {
     }
     suites
         .into_iter()
-        .filter(|entry| !denied.iter().any(|name| entry.openssl.eq_ignore_ascii_case(name)))
+        .filter(|entry| {
+            !denied
+                .iter()
+                .any(|name| entry.openssl.eq_ignore_ascii_case(name))
+        })
         .map(|entry| entry.suite)
         .collect()
 }
@@ -166,7 +202,10 @@ fn default_trust() -> Trust {
             }
             let mut store = RootCertStore::empty();
             store.add_parsable_certificates(certificates.iter().cloned());
-            Trust { store: Arc::new(store), certificates: Arc::new(certificates) }
+            Trust {
+                store: Arc::new(store),
+                certificates: Arc::new(certificates),
+            }
         })
         .clone()
 }
@@ -264,14 +303,21 @@ impl ContextData {
     }
 
     /// Sets the private key of the context from a PEM text.
-    pub(crate) fn set_key(&mut self, text: &[u8], passphrase: Option<&str>) -> Result<(), OsslError> {
+    pub(crate) fn set_key(
+        &mut self,
+        text: &[u8],
+        passphrase: Option<&str>,
+    ) -> Result<(), OsslError> {
         self.key = Some(pem::private_key(text, passphrase)?);
         self.certified = None;
         self.rebuild_certified()
     }
 
     fn invalidate(&mut self) {
-        *self.trust.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        *self
+            .trust
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     }
 
     fn rebuild_certified(&mut self) -> Result<(), OsslError> {
@@ -282,7 +328,12 @@ impl ContextData {
         let signing = provider
             .key_provider
             .load_private_key(key.clone_key())
-            .map_err(|_| OsslError::new("ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported"))?;
+            .map_err(|_| {
+                OsslError::new(
+                    "ERR_OSSL_UNSUPPORTED",
+                    "error:1E08010C:DECODER routines::unsupported",
+                )
+            })?;
         let certified = CertifiedKey::new(self.chain.clone(), signing);
         if certified.keys_match().is_err() {
             self.certified = None;
@@ -297,7 +348,10 @@ impl ContextData {
 
     /// The trusted certificates.
     fn trust(&self) -> Trust {
-        let mut cached = self.trust.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut cached = self
+            .trust
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(trust) = cached.as_ref() {
             return trust.clone();
         }
@@ -312,7 +366,10 @@ impl ContextData {
                 certificates.extend(defaults.certificates.iter().cloned());
             }
             store.add_parsable_certificates(self.ca.clone());
-            Trust { store: Arc::new(store), certificates: Arc::new(certificates) }
+            Trust {
+                store: Arc::new(store),
+                certificates: Arc::new(certificates),
+            }
         };
         *cached = Some(trust.clone());
         trust
@@ -323,9 +380,15 @@ impl ContextData {
         let mut provider = aws_lc_rs::default_provider();
         if self.cipher_list.is_some() || self.cipher_suites.is_some() {
             let mut suites = select_suites(self.cipher_suites.as_deref().unwrap_or(""), true);
-            suites.extend(select_suites(self.cipher_list.as_deref().unwrap_or(""), false));
+            suites.extend(select_suites(
+                self.cipher_list.as_deref().unwrap_or(""),
+                false,
+            ));
             if suites.is_empty() {
-                return Err(OsslError::new("ERR_SSL_NO_CIPHER_MATCH", "error:0A0000B9:SSL routines::no cipher match"));
+                return Err(OsslError::new(
+                    "ERR_SSL_NO_CIPHER_MATCH",
+                    "error:0A0000B9:SSL routines::no cipher match",
+                ));
             }
             provider.cipher_suites = suites;
         }
@@ -351,11 +414,16 @@ impl ContextData {
 
     /// The configuration of a client connection that records the verification
     /// in `outcome` and offers `alpn`.
-    pub(crate) fn client_config(&self, alpn: &[Vec<u8>], outcome: SharedOutcome) -> Result<Arc<ClientConfig>, OsslError> {
+    pub(crate) fn client_config(
+        &self,
+        alpn: &[Vec<u8>],
+        outcome: SharedOutcome,
+    ) -> Result<Arc<ClientConfig>, OsslError> {
         let provider = self.provider()?;
         let versions = self.versions()?;
         let trust = self.trust();
-        let verifier = NodeServerVerifier::new(&trust.store, trust.certificates, &provider, outcome);
+        let verifier =
+            NodeServerVerifier::new(&trust.store, trust.certificates, &provider, outcome);
         let builder = ClientConfig::builder_with_provider(provider)
             .with_protocol_versions(&versions)
             .map_err(internal)?
@@ -387,12 +455,14 @@ impl ContextData {
             .map_err(internal)?;
         let builder = if request_cert {
             let trust = self.trust();
-            let verifier = NodeClientVerifier::new(&trust.store, trust.certificates, &provider, outcome);
+            let verifier =
+                NodeClientVerifier::new(&trust.store, trust.certificates, &provider, outcome);
             builder.with_client_cert_verifier(Arc::new(verifier))
         } else {
             builder.with_no_client_auth()
         };
-        let mut config = builder.with_cert_resolver(Arc::new(SingleCertificate(self.certified.clone())));
+        let mut config =
+            builder.with_cert_resolver(Arc::new(SingleCertificate(self.certified.clone())));
         config.alpn_protocols = alpn.to_vec();
         config.ignore_client_order = self.options & OPTION_SERVER_PREFERENCE != 0;
         Ok(Arc::new(config))
@@ -405,7 +475,10 @@ impl ContextData {
 }
 
 fn internal(error: rustls::Error) -> OsslError {
-    OsslError { code: "ERR_SSL_INTERNAL_ERROR", message: format!("error:0A000438:SSL routines::{error}") }
+    OsslError {
+        code: "ERR_SSL_INTERNAL_ERROR",
+        message: format!("error:0A000438:SSL routines::{error}"),
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

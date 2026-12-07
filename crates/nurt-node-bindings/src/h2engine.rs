@@ -45,7 +45,9 @@ use h2::client::{self, ResponseFuture, SendRequest};
 use h2::server::{self, SendResponse};
 use h2::{Ping, PingPong, Reason, RecvStream, SendStream};
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Response, StatusCode, Uri};
-use nurt_js::{CallInfo, ClassSpec, JsResult, MemberSpec, PropertyKey, Scope, ScopeExt, Value, native_fn};
+use nurt_js::{
+    CallInfo, ClassSpec, JsResult, MemberSpec, PropertyKey, Scope, ScopeExt, Value, native_fn,
+};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 use crate::bindings::fs::codec;
@@ -62,10 +64,18 @@ struct Buffers {
 struct MemoryIo(Rc<RefCell<Buffers>>);
 
 impl AsyncRead for MemoryIo {
-    fn poll_read(self: Pin<&mut Self>, _cx: &mut Context<'_>, buffer: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        _cx: &mut Context<'_>,
+        buffer: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
         let mut shared = self.0.borrow_mut();
         if shared.inbound.is_empty() {
-            return if shared.closed { Poll::Ready(Ok(())) } else { Poll::Pending };
+            return if shared.closed {
+                Poll::Ready(Ok(()))
+            } else {
+                Poll::Pending
+            };
         }
         let count = shared.inbound.len().min(buffer.remaining());
         let chunk: Vec<u8> = shared.inbound.drain(..count).collect();
@@ -75,7 +85,11 @@ impl AsyncRead for MemoryIo {
 }
 
 impl AsyncWrite for MemoryIo {
-    fn poll_write(self: Pin<&mut Self>, _cx: &mut Context<'_>, data: &[u8]) -> Poll<std::io::Result<usize>> {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        _cx: &mut Context<'_>,
+        data: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
         self.0.borrow_mut().outbound.extend_from_slice(data);
         Poll::Ready(Ok(data.len()))
     }
@@ -101,13 +115,22 @@ impl Wake for Flag {
     }
 }
 
-type ClientHandshake =
-    Pin<Box<dyn Future<Output = Result<(SendRequest<Bytes>, client::Connection<MemoryIo, Bytes>), h2::Error>>>>;
-type ServerHandshake = Pin<Box<dyn Future<Output = Result<server::Connection<MemoryIo, Bytes>, h2::Error>>>>;
+type ClientHandshake = Pin<
+    Box<
+        dyn Future<
+            Output = Result<(SendRequest<Bytes>, client::Connection<MemoryIo, Bytes>), h2::Error>,
+        >,
+    >,
+>;
+type ServerHandshake =
+    Pin<Box<dyn Future<Output = Result<server::Connection<MemoryIo, Bytes>, h2::Error>>>>;
 
 enum Connection {
     ClientHandshake(ClientHandshake),
-    Client { connection: Box<client::Connection<MemoryIo, Bytes>>, sender: SendRequest<Bytes> },
+    Client {
+        connection: Box<client::Connection<MemoryIo, Bytes>>,
+        sender: SendRequest<Bytes>,
+    },
     ServerHandshake(ServerHandshake),
     Server(Box<server::Connection<MemoryIo, Bytes>>),
     Closed,
@@ -115,15 +138,39 @@ enum Connection {
 
 /// An event for the script.
 pub(crate) enum Event {
-    Headers { id: u32, category: u32, end: bool, headers: Vec<(String, String)> },
-    Data { id: u32, data: Vec<u8> },
-    End { id: u32 },
-    Trailers { id: u32, headers: Vec<(String, String)> },
-    Close { id: u32, code: u32, peer: bool },
-    Ping { payload: Vec<u8> },
-    Goaway { code: u32 },
+    Headers {
+        id: u32,
+        category: u32,
+        end: bool,
+        headers: Vec<(String, String)>,
+    },
+    Data {
+        id: u32,
+        data: Vec<u8>,
+    },
+    End {
+        id: u32,
+    },
+    Trailers {
+        id: u32,
+        headers: Vec<(String, String)>,
+    },
+    Close {
+        id: u32,
+        code: u32,
+        peer: bool,
+    },
+    Ping {
+        payload: Vec<u8>,
+    },
+    Goaway {
+        code: u32,
+    },
     Settings,
-    Error { message: String, code: u32 },
+    Error {
+        message: String,
+        code: u32,
+    },
 }
 
 #[derive(Default)]
@@ -152,13 +199,21 @@ pub(crate) struct Engine {
 
 fn header_pairs(map: &HeaderMap) -> Vec<(String, String)> {
     map.iter()
-        .map(|(name, value)| (name.as_str().to_owned(), String::from_utf8_lossy(value.as_bytes()).into_owned()))
+        .map(|(name, value)| {
+            (
+                name.as_str().to_owned(),
+                String::from_utf8_lossy(value.as_bytes()).into_owned(),
+            )
+        })
         .collect()
 }
 
 fn fill(map: &mut HeaderMap, pairs: &[(String, String)]) {
     for (name, value) in pairs {
-        if let (Ok(name), Ok(value)) = (HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(value)) {
+        if let (Ok(name), Ok(value)) = (
+            HeaderName::from_bytes(name.as_bytes()),
+            HeaderValue::from_str(value),
+        ) {
             map.append(name, value);
         }
     }
@@ -240,7 +295,10 @@ impl Engine {
         }
         self.ended = true;
         let code = error.reason().map_or(2, u32::from);
-        self.events.push(Event::Error { message: error.to_string(), code });
+        self.events.push(Event::Error {
+            message: error.to_string(),
+            code,
+        });
     }
 
     /// Polls every source of events until none makes progress.
@@ -262,13 +320,19 @@ impl Engine {
             Connection::ClientHandshake(mut future) => match future.as_mut().poll(context) {
                 Poll::Ready(Ok((sender, mut connection))) => {
                     self.pings = connection.ping_pong();
-                    self.connection = Connection::Client { connection: Box::new(connection), sender };
+                    self.connection = Connection::Client {
+                        connection: Box::new(connection),
+                        sender,
+                    };
                     self.flag.0.store(true, Ordering::SeqCst);
                 }
                 Poll::Ready(Err(error)) => self.fail(&error),
                 Poll::Pending => self.connection = Connection::ClientHandshake(future),
             },
-            Connection::Client { mut connection, sender } => {
+            Connection::Client {
+                mut connection,
+                sender,
+            } => {
                 match Pin::new(&mut *connection).poll(context) {
                     Poll::Ready(Ok(())) => self.finish(),
                     Poll::Ready(Err(error)) => self.fail(&error),
@@ -289,7 +353,9 @@ impl Engine {
                 let mut open = true;
                 loop {
                     match connection.poll_accept(context) {
-                        Poll::Ready(Some(Ok((request, responder)))) => self.accept(request, responder),
+                        Poll::Ready(Some(Ok((request, responder)))) => {
+                            self.accept(request, responder)
+                        }
                         Poll::Ready(Some(Err(error))) => {
                             self.fail(&error);
                             open = false;
@@ -313,7 +379,12 @@ impl Engine {
     }
 
     fn announce_settings(&mut self) {
-        if !self.announced_settings && matches!(self.connection, Connection::Client { .. } | Connection::Server(_)) {
+        if !self.announced_settings
+            && matches!(
+                self.connection,
+                Connection::Client { .. } | Connection::Server(_)
+            )
+        {
             self.announced_settings = true;
             self.events.push(Event::Settings);
         }
@@ -336,31 +407,56 @@ impl Engine {
         if let Some(authority) = parts.uri.authority() {
             headers.push((":authority".to_owned(), authority.as_str().to_owned()));
         }
-        headers.push((":path".to_owned(), parts.uri.path_and_query().map_or("/", |path| path.as_str()).to_owned()));
+        headers.push((
+            ":path".to_owned(),
+            parts
+                .uri
+                .path_and_query()
+                .map_or("/", |path| path.as_str())
+                .to_owned(),
+        ));
         headers.extend(header_pairs(&parts.headers));
         let end = receiver.is_end_stream();
-        self.events.push(Event::Headers { id, category: 0, end, headers });
+        self.events.push(Event::Headers {
+            id,
+            category: 0,
+            end,
+            headers,
+        });
         self.streams.insert(
             id,
-            StreamParts { receiver: Some(receiver), responder: Some(responder), remote_ended: end, ..StreamParts::default() },
+            StreamParts {
+                receiver: Some(receiver),
+                responder: Some(responder),
+                remote_ended: end,
+                ..StreamParts::default()
+            },
         );
     }
 
     fn poll_streams(&mut self, context: &mut Context<'_>) {
         let ids: Vec<u32> = self.streams.keys().copied().collect();
         for id in ids {
-            let Some(parts) = self.streams.get_mut(&id) else { continue };
+            let Some(parts) = self.streams.get_mut(&id) else {
+                continue;
+            };
             if let Some(response) = parts.response.as_mut() {
                 match Pin::new(response).poll(context) {
                     Poll::Ready(Ok(response)) => {
                         let (head, receiver) = response.into_parts();
-                        let mut headers = vec![(":status".to_owned(), head.status.as_u16().to_string())];
+                        let mut headers =
+                            vec![(":status".to_owned(), head.status.as_u16().to_string())];
                         headers.extend(header_pairs(&head.headers));
                         let end = receiver.is_end_stream();
                         parts.response = None;
                         parts.receiver = Some(receiver);
                         parts.remote_ended = end;
-                        self.events.push(Event::Headers { id, category: 1, end, headers });
+                        self.events.push(Event::Headers {
+                            id,
+                            category: 1,
+                            end,
+                            headers,
+                        });
                     }
                     Poll::Ready(Err(error)) => {
                         parts.response = None;
@@ -373,7 +469,9 @@ impl Engine {
                     Poll::Pending => {}
                 }
             }
-            let Some(parts) = self.streams.get_mut(&id) else { continue };
+            let Some(parts) = self.streams.get_mut(&id) else {
+                continue;
+            };
             if !parts.remote_ended {
                 let mut reset = None;
                 if let Some(receiver) = parts.receiver.as_mut() {
@@ -382,7 +480,10 @@ impl Engine {
                             Poll::Ready(Some(Ok(data))) => {
                                 let length = data.len();
                                 let _ = receiver.flow_control().release_capacity(length);
-                                self.events.push(Event::Data { id, data: data.to_vec() });
+                                self.events.push(Event::Data {
+                                    id,
+                                    data: data.to_vec(),
+                                });
                             }
                             Poll::Ready(Some(Err(error))) => {
                                 reset = Some(error);
@@ -391,7 +492,10 @@ impl Engine {
                             Poll::Ready(None) => {
                                 match receiver.poll_trailers(context) {
                                     Poll::Ready(Ok(Some(trailers))) => {
-                                        self.events.push(Event::Trailers { id, headers: header_pairs(&trailers) });
+                                        self.events.push(Event::Trailers {
+                                            id,
+                                            headers: header_pairs(&trailers),
+                                        });
                                         parts.remote_ended = true;
                                     }
                                     Poll::Ready(Ok(None)) => {
@@ -409,7 +513,11 @@ impl Engine {
                 }
                 if let Some(error) = reset {
                     let code = error.reason().map_or(2, u32::from);
-                    self.events.push(Event::Close { id, code, peer: error.is_remote() });
+                    self.events.push(Event::Close {
+                        id,
+                        code,
+                        peer: error.is_remote(),
+                    });
                     self.streams.remove(&id);
                     continue;
                 }
@@ -418,7 +526,11 @@ impl Engine {
                 && parts.remote_ended
                 && parts.local_ended
             {
-                self.events.push(Event::Close { id, code: 0, peer: false });
+                self.events.push(Event::Close {
+                    id,
+                    code: 0,
+                    peer: false,
+                });
                 self.streams.remove(&id);
             }
         }
@@ -427,7 +539,9 @@ impl Engine {
             if let Some(Poll::Ready(result)) = answer {
                 self.awaiting_pong = false;
                 if result.is_ok() {
-                    self.events.push(Event::Ping { payload: vec![0; 8] });
+                    self.events.push(Event::Ping {
+                        payload: vec![0; 8],
+                    });
                 }
             }
         }
@@ -438,21 +552,41 @@ impl Engine {
         let Connection::Client { sender, .. } = &mut self.connection else {
             return -501;
         };
-        let find = |name: &str| headers.iter().find(|(key, _)| key == name).map(|(_, value)| value.clone());
-        let method = find(":method").and_then(|text| Method::from_bytes(text.as_bytes()).ok()).unwrap_or(Method::GET);
+        let find = |name: &str| {
+            headers
+                .iter()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.clone())
+        };
+        let method = find(":method")
+            .and_then(|text| Method::from_bytes(text.as_bytes()).ok())
+            .unwrap_or(Method::GET);
         let uri = Uri::builder()
-            .scheme(find(":scheme").unwrap_or_else(|| "https".to_owned()).as_str())
-            .authority(find(":authority").unwrap_or_else(|| "localhost".to_owned()).as_str())
+            .scheme(
+                find(":scheme")
+                    .unwrap_or_else(|| "https".to_owned())
+                    .as_str(),
+            )
+            .authority(
+                find(":authority")
+                    .unwrap_or_else(|| "localhost".to_owned())
+                    .as_str(),
+            )
             .path_and_query(find(":path").unwrap_or_else(|| "/".to_owned()).as_str())
             .build();
         let Ok(uri) = uri else { return -501 };
         let mut builder = Request::builder().method(method).uri(uri);
         if let Some(map) = builder.headers_mut() {
-            let regular: Vec<(String, String)> =
-                headers.iter().filter(|(key, _)| !key.starts_with(':')).cloned().collect();
+            let regular: Vec<(String, String)> = headers
+                .iter()
+                .filter(|(key, _)| !key.starts_with(':'))
+                .cloned()
+                .collect();
             fill(map, &regular);
         }
-        let Ok(request) = builder.body(()) else { return -501 };
+        let Ok(request) = builder.body(()) else {
+            return -501;
+        };
         match sender.send_request(request, end) {
             Ok((response, sender_stream)) => {
                 let id = sender_stream.stream_id().as_u32();
@@ -474,8 +608,12 @@ impl Engine {
 
     /// Sends the response headers of a server stream.
     pub(crate) fn respond(&mut self, id: u32, headers: &[(String, String)], end: bool) -> i64 {
-        let Some(parts) = self.streams.get_mut(&id) else { return -510 };
-        let Some(mut responder) = parts.responder.take() else { return -510 };
+        let Some(parts) = self.streams.get_mut(&id) else {
+            return -510;
+        };
+        let Some(mut responder) = parts.responder.take() else {
+            return -510;
+        };
         let status = headers
             .iter()
             .find(|(key, _)| key == ":status")
@@ -484,7 +622,11 @@ impl Engine {
             .unwrap_or(StatusCode::OK);
         let mut response = Response::new(());
         *response.status_mut() = status;
-        let regular: Vec<(String, String)> = headers.iter().filter(|(key, _)| !key.starts_with(':')).cloned().collect();
+        let regular: Vec<(String, String)> = headers
+            .iter()
+            .filter(|(key, _)| !key.starts_with(':'))
+            .cloned()
+            .collect();
         fill(response.headers_mut(), &regular);
         match responder.send_response(response, end) {
             Ok(sender) => {
@@ -499,8 +641,12 @@ impl Engine {
 
     /// Sends informational headers (1xx) of a server stream.
     pub(crate) fn info(&mut self, id: u32, headers: &[(String, String)]) -> i64 {
-        let Some(parts) = self.streams.get_mut(&id) else { return -510 };
-        let Some(responder) = parts.responder.as_mut() else { return -510 };
+        let Some(parts) = self.streams.get_mut(&id) else {
+            return -510;
+        };
+        let Some(responder) = parts.responder.as_mut() else {
+            return -510;
+        };
         let status = headers
             .iter()
             .find(|(key, _)| key == ":status")
@@ -520,8 +666,12 @@ impl Engine {
 
     /// Sends body data; `end` ends the stream.
     pub(crate) fn data(&mut self, id: u32, data: &[u8], end: bool) -> i64 {
-        let Some(parts) = self.streams.get_mut(&id) else { return -510 };
-        let Some(sender) = parts.sender.as_mut() else { return -510 };
+        let Some(parts) = self.streams.get_mut(&id) else {
+            return -510;
+        };
+        let Some(sender) = parts.sender.as_mut() else {
+            return -510;
+        };
         sender.reserve_capacity(data.len());
         if sender.send_data(Bytes::copy_from_slice(data), end).is_err() {
             return -510;
@@ -536,12 +686,20 @@ impl Engine {
 
     /// Sends the trailers of a stream and ends it.
     pub(crate) fn trailers(&mut self, id: u32, headers: &[(String, String)]) -> i64 {
-        let Some(parts) = self.streams.get_mut(&id) else { return -510 };
-        let Some(mut sender) = parts.sender.take() else { return -510 };
+        let Some(parts) = self.streams.get_mut(&id) else {
+            return -510;
+        };
+        let Some(mut sender) = parts.sender.take() else {
+            return -510;
+        };
         let mut map = HeaderMap::new();
         fill(&mut map, headers);
         parts.local_ended = true;
-        let result = if map.is_empty() { sender.send_data(Bytes::new(), true) } else { sender.send_trailers(map) };
+        let result = if map.is_empty() {
+            sender.send_data(Bytes::new(), true)
+        } else {
+            sender.send_trailers(map)
+        };
         self.pump();
         if result.is_ok() { 0 } else { -510 }
     }
@@ -555,7 +713,11 @@ impl Engine {
             } else if let Some(responder) = parts.responder.as_mut() {
                 responder.send_reset(reason);
             }
-            self.events.push(Event::Close { id, code, peer: false });
+            self.events.push(Event::Close {
+                id,
+                code,
+                peer: false,
+            });
         }
         self.pump();
     }
@@ -565,7 +727,10 @@ impl Engine {
         if self.awaiting_pong {
             return false;
         }
-        let sent = self.pings.as_mut().is_some_and(|pings| pings.send_ping(Ping::opaque()).is_ok());
+        let sent = self
+            .pings
+            .as_mut()
+            .is_some_and(|pings| pings.send_ping(Ping::opaque()).is_ok());
         if sent {
             self.awaiting_pong = true;
             self.pump();
@@ -629,17 +794,25 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let server = call.arg(scope, 0);
     let server = scope.to_boolean(server);
     let options = call.arg(scope, 1);
-    let read = |scope: &mut dyn Scope, name: &str, default: f64| number_property(scope, options, name).unwrap_or(default);
+    let read = |scope: &mut dyn Scope, name: &str, default: f64| {
+        number_property(scope, options, name).unwrap_or(default)
+    };
     let settings = Settings {
         initial_window_size: read(scope, "initialWindowSize", 65_535.0) as u32,
         max_frame_size: read(scope, "maxFrameSize", 16_384.0) as u32,
         max_concurrent_streams: read(scope, "maxConcurrentStreams", 4_294_967_295.0) as u32,
-        max_header_list_size: number_property(scope, options, "maxHeaderListSize").map(|size| size as u32),
+        max_header_list_size: number_property(scope, options, "maxHeaderListSize")
+            .map(|size| size as u32),
         enable_push: read(scope, "enablePush", 1.0) != 0.0,
         enable_connect_protocol: read(scope, "enableConnectProtocol", 0.0) != 0.0,
     };
     let engine = Engine::new(server, &settings);
-    scope.wrap(call.this, Rc::new(Handle { engine: RefCell::new(engine) }))?;
+    scope.wrap(
+        call.this,
+        Rc::new(Handle {
+            engine: RefCell::new(engine),
+        }),
+    )?;
     Ok(call.this)
 }
 
@@ -670,14 +843,24 @@ fn bytes_of(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {
     if scope.with_bytes(value, &mut |bytes: &mut [u8]| out.extend_from_slice(bytes)) {
         Ok(out)
     } else {
-        Err(errors::invalid_arg_type(scope, "data", &["Buffer", "TypedArray", "ArrayBuffer"], value))
+        Err(errors::invalid_arg_type(
+            scope,
+            "data",
+            &["Buffer", "TypedArray", "ArrayBuffer"],
+            value,
+        ))
     }
 }
 
 fn event_object(scope: &mut dyn Scope, event: Event) -> JsResult<Value> {
     let object = scope.new_object()?;
     match event {
-        Event::Headers { id, category, end, headers } => {
+        Event::Headers {
+            id,
+            category,
+            end,
+            headers,
+        } => {
             scope.set_string(object, "type", "headers")?;
             scope.set_number(object, "id", f64::from(id))?;
             scope.set_number(object, "category", f64::from(category))?;
@@ -733,110 +916,159 @@ fn this_engine(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<Handle
 /// Defines `H2Engine` on `exports`.
 pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
     let methods: Vec<(&str, nurt_js::NativeFn)> = vec![
-        ("feed", native_fn(|scope, call| {
-            let handle = this_engine(scope, call)?;
-            let value = call.arg(scope, 0);
-            let bytes = bytes_of(scope, value)?;
-            handle.engine.borrow_mut().feed(&bytes);
-            Ok(scope.undefined())
-        })),
-        ("closeInput", native_fn(|scope, call| {
-            this_engine(scope, call)?.engine.borrow_mut().close_input();
-            Ok(scope.undefined())
-        })),
-        ("output", native_fn(|scope, call| {
-            let bytes = this_engine(scope, call)?.engine.borrow_mut().output();
-            if bytes.is_empty() { Ok(scope.null()) } else { codec::make_buffer(scope, bytes) }
-        })),
-        ("events", native_fn(|scope, call| {
-            let events = this_engine(scope, call)?.engine.borrow_mut().take_events();
-            let mut items = Vec::with_capacity(events.len());
-            for event in events {
-                items.push(event_object(scope, event)?);
-            }
-            scope.new_array_from(&items)
-        })),
-        ("request", native_fn(|scope, call| {
-            let handle = this_engine(scope, call)?;
-            let list = call.arg(scope, 0);
-            let headers = pairs_of(scope, list)?;
-            let end = call.arg(scope, 1);
-            let end = scope.to_boolean(end);
-            let result = handle.engine.borrow_mut().request(&headers, end);
-            Ok(scope.number(result as f64))
-        })),
-        ("respond", native_fn(|scope, call| {
-            let handle = this_engine(scope, call)?;
-            let id = call.arg(scope, 0);
-            let id = scope.to_number(id)? as u32;
-            let list = call.arg(scope, 1);
-            let headers = pairs_of(scope, list)?;
-            let end = call.arg(scope, 2);
-            let end = scope.to_boolean(end);
-            let result = handle.engine.borrow_mut().respond(id, &headers, end);
-            Ok(scope.number(result as f64))
-        })),
-        ("info", native_fn(|scope, call| {
-            let handle = this_engine(scope, call)?;
-            let id = call.arg(scope, 0);
-            let id = scope.to_number(id)? as u32;
-            let list = call.arg(scope, 1);
-            let headers = pairs_of(scope, list)?;
-            let result = handle.engine.borrow_mut().info(id, &headers);
-            Ok(scope.number(result as f64))
-        })),
-        ("data", native_fn(|scope, call| {
-            let handle = this_engine(scope, call)?;
-            let id = call.arg(scope, 0);
-            let id = scope.to_number(id)? as u32;
-            let value = call.arg(scope, 1);
-            let bytes = bytes_of(scope, value)?;
-            let end = call.arg(scope, 2);
-            let end = scope.to_boolean(end);
-            let result = handle.engine.borrow_mut().data(id, &bytes, end);
-            Ok(scope.number(result as f64))
-        })),
-        ("trailers", native_fn(|scope, call| {
-            let handle = this_engine(scope, call)?;
-            let id = call.arg(scope, 0);
-            let id = scope.to_number(id)? as u32;
-            let list = call.arg(scope, 1);
-            let headers = pairs_of(scope, list)?;
-            let result = handle.engine.borrow_mut().trailers(id, &headers);
-            Ok(scope.number(result as f64))
-        })),
-        ("reset", native_fn(|scope, call| {
-            let handle = this_engine(scope, call)?;
-            let id = call.arg(scope, 0);
-            let id = scope.to_number(id)? as u32;
-            let code = call.arg(scope, 1);
-            let code = scope.to_number(code)? as u32;
-            handle.engine.borrow_mut().reset(id, code);
-            Ok(scope.undefined())
-        })),
-        ("ping", native_fn(|scope, call| {
-            let sent = this_engine(scope, call)?.engine.borrow_mut().ping();
-            Ok(scope.boolean(sent))
-        })),
-        ("goaway", native_fn(|scope, call| {
-            let handle = this_engine(scope, call)?;
-            let code = call.arg(scope, 0);
-            let code = scope.to_number(code)? as u32;
-            handle.engine.borrow_mut().goaway(code);
-            Ok(scope.undefined())
-        })),
-        ("streamCount", native_fn(|scope, call| {
-            let count = this_engine(scope, call)?.engine.borrow().stream_count();
-            Ok(scope.number(count as f64))
-        })),
-        ("shutdown", native_fn(|scope, call| {
-            this_engine(scope, call)?.engine.borrow_mut().shutdown();
-            Ok(scope.undefined())
-        })),
-        ("isServer", native_fn(|scope, call| {
-            let server = this_engine(scope, call)?.engine.borrow().is_server();
-            Ok(scope.boolean(server))
-        })),
+        (
+            "feed",
+            native_fn(|scope, call| {
+                let handle = this_engine(scope, call)?;
+                let value = call.arg(scope, 0);
+                let bytes = bytes_of(scope, value)?;
+                handle.engine.borrow_mut().feed(&bytes);
+                Ok(scope.undefined())
+            }),
+        ),
+        (
+            "closeInput",
+            native_fn(|scope, call| {
+                this_engine(scope, call)?.engine.borrow_mut().close_input();
+                Ok(scope.undefined())
+            }),
+        ),
+        (
+            "output",
+            native_fn(|scope, call| {
+                let bytes = this_engine(scope, call)?.engine.borrow_mut().output();
+                if bytes.is_empty() {
+                    Ok(scope.null())
+                } else {
+                    codec::make_buffer(scope, bytes)
+                }
+            }),
+        ),
+        (
+            "events",
+            native_fn(|scope, call| {
+                let events = this_engine(scope, call)?.engine.borrow_mut().take_events();
+                let mut items = Vec::with_capacity(events.len());
+                for event in events {
+                    items.push(event_object(scope, event)?);
+                }
+                scope.new_array_from(&items)
+            }),
+        ),
+        (
+            "request",
+            native_fn(|scope, call| {
+                let handle = this_engine(scope, call)?;
+                let list = call.arg(scope, 0);
+                let headers = pairs_of(scope, list)?;
+                let end = call.arg(scope, 1);
+                let end = scope.to_boolean(end);
+                let result = handle.engine.borrow_mut().request(&headers, end);
+                Ok(scope.number(result as f64))
+            }),
+        ),
+        (
+            "respond",
+            native_fn(|scope, call| {
+                let handle = this_engine(scope, call)?;
+                let id = call.arg(scope, 0);
+                let id = scope.to_number(id)? as u32;
+                let list = call.arg(scope, 1);
+                let headers = pairs_of(scope, list)?;
+                let end = call.arg(scope, 2);
+                let end = scope.to_boolean(end);
+                let result = handle.engine.borrow_mut().respond(id, &headers, end);
+                Ok(scope.number(result as f64))
+            }),
+        ),
+        (
+            "info",
+            native_fn(|scope, call| {
+                let handle = this_engine(scope, call)?;
+                let id = call.arg(scope, 0);
+                let id = scope.to_number(id)? as u32;
+                let list = call.arg(scope, 1);
+                let headers = pairs_of(scope, list)?;
+                let result = handle.engine.borrow_mut().info(id, &headers);
+                Ok(scope.number(result as f64))
+            }),
+        ),
+        (
+            "data",
+            native_fn(|scope, call| {
+                let handle = this_engine(scope, call)?;
+                let id = call.arg(scope, 0);
+                let id = scope.to_number(id)? as u32;
+                let value = call.arg(scope, 1);
+                let bytes = bytes_of(scope, value)?;
+                let end = call.arg(scope, 2);
+                let end = scope.to_boolean(end);
+                let result = handle.engine.borrow_mut().data(id, &bytes, end);
+                Ok(scope.number(result as f64))
+            }),
+        ),
+        (
+            "trailers",
+            native_fn(|scope, call| {
+                let handle = this_engine(scope, call)?;
+                let id = call.arg(scope, 0);
+                let id = scope.to_number(id)? as u32;
+                let list = call.arg(scope, 1);
+                let headers = pairs_of(scope, list)?;
+                let result = handle.engine.borrow_mut().trailers(id, &headers);
+                Ok(scope.number(result as f64))
+            }),
+        ),
+        (
+            "reset",
+            native_fn(|scope, call| {
+                let handle = this_engine(scope, call)?;
+                let id = call.arg(scope, 0);
+                let id = scope.to_number(id)? as u32;
+                let code = call.arg(scope, 1);
+                let code = scope.to_number(code)? as u32;
+                handle.engine.borrow_mut().reset(id, code);
+                Ok(scope.undefined())
+            }),
+        ),
+        (
+            "ping",
+            native_fn(|scope, call| {
+                let sent = this_engine(scope, call)?.engine.borrow_mut().ping();
+                Ok(scope.boolean(sent))
+            }),
+        ),
+        (
+            "goaway",
+            native_fn(|scope, call| {
+                let handle = this_engine(scope, call)?;
+                let code = call.arg(scope, 0);
+                let code = scope.to_number(code)? as u32;
+                handle.engine.borrow_mut().goaway(code);
+                Ok(scope.undefined())
+            }),
+        ),
+        (
+            "streamCount",
+            native_fn(|scope, call| {
+                let count = this_engine(scope, call)?.engine.borrow().stream_count();
+                Ok(scope.number(count as f64))
+            }),
+        ),
+        (
+            "shutdown",
+            native_fn(|scope, call| {
+                this_engine(scope, call)?.engine.borrow_mut().shutdown();
+                Ok(scope.undefined())
+            }),
+        ),
+        (
+            "isServer",
+            native_fn(|scope, call| {
+                let server = this_engine(scope, call)?.engine.borrow().is_server();
+                Ok(scope.boolean(server))
+            }),
+        ),
     ];
     let mut spec = ClassSpec::new("H2Engine", 2, native_fn(construct));
     for (name, callback) in methods {
@@ -847,7 +1079,12 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a failed step must fail the test")]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a failed step must fail the test"
+)]
 mod tests {
     use super::*;
 
@@ -884,7 +1121,10 @@ mod tests {
     }
 
     fn pairs(items: &[(&str, &str)]) -> Vec<(String, String)> {
-        items.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+        items
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect()
     }
 
     #[test]
@@ -892,7 +1132,13 @@ mod tests {
         let mut client = Engine::new(false, &defaults());
         let mut server = Engine::new(true, &defaults());
         exchange(&mut client, &mut server);
-        let request = pairs(&[(":method", "POST"), (":scheme", "http"), (":authority", "localhost"), (":path", "/x"), ("x-a", "1")]);
+        let request = pairs(&[
+            (":method", "POST"),
+            (":scheme", "http"),
+            (":authority", "localhost"),
+            (":path", "/x"),
+            ("x-a", "1"),
+        ]);
         let id = client.request(&request, false);
         assert!(id > 0, "stream id {id}");
         let id = u32::try_from(id).unwrap();
@@ -901,7 +1147,11 @@ mod tests {
         let headers = server_events
             .iter()
             .find_map(|event| match event {
-                Event::Headers { headers, category: 0, .. } => Some(headers.clone()),
+                Event::Headers {
+                    headers,
+                    category: 0,
+                    ..
+                } => Some(headers.clone()),
                 _ => None,
             })
             .expect("the request headers reach the server");
@@ -916,18 +1166,35 @@ mod tests {
             .flatten()
             .collect();
         assert_eq!(body, b"hello");
-        assert_eq!(server.respond(id, &pairs(&[(":status", "201"), ("x-b", "2")]), false), 0);
+        assert_eq!(
+            server.respond(id, &pairs(&[(":status", "201"), ("x-b", "2")]), false),
+            0
+        );
         assert_eq!(server.data(id, b"world", false), 0);
         assert_eq!(server.trailers(id, &pairs(&[("x-t", "done")])), 0);
         let (client_events, _) = exchange(&mut client, &mut server);
         let status = client_events.iter().find_map(|event| match event {
-            Event::Headers { headers, category: 1, .. } => headers.first().cloned(),
+            Event::Headers {
+                headers,
+                category: 1,
+                ..
+            } => headers.first().cloned(),
             _ => None,
         });
         assert_eq!(status, Some((":status".to_owned(), "201".to_owned())));
-        assert!(client_events.iter().any(|event| matches!(event, Event::Data { data, .. } if data == b"world")));
-        assert!(client_events.iter().any(|event| matches!(event, Event::Trailers { headers, .. } if headers[0].0 == "x-t")));
-        assert!(client_events.iter().any(|event| matches!(event, Event::Close { code: 0, .. })));
+        assert!(
+            client_events
+                .iter()
+                .any(|event| matches!(event, Event::Data { data, .. } if data == b"world"))
+        );
+        assert!(client_events.iter().any(
+            |event| matches!(event, Event::Trailers { headers, .. } if headers[0].0 == "x-t")
+        ));
+        assert!(
+            client_events
+                .iter()
+                .any(|event| matches!(event, Event::Close { code: 0, .. }))
+        );
     }
 
     #[test]
@@ -935,12 +1202,24 @@ mod tests {
         let mut client = Engine::new(false, &defaults());
         let mut server = Engine::new(true, &defaults());
         exchange(&mut client, &mut server);
-        let request = pairs(&[(":method", "GET"), (":scheme", "http"), (":authority", "localhost"), (":path", "/")]);
+        let request = pairs(&[
+            (":method", "GET"),
+            (":scheme", "http"),
+            (":authority", "localhost"),
+            (":path", "/"),
+        ]);
         let id = u32::try_from(client.request(&request, true)).unwrap();
         exchange(&mut client, &mut server);
         server.reset(id, 8);
         let (client_events, _) = exchange(&mut client, &mut server);
-        assert!(client_events.iter().any(|event| matches!(event, Event::Close { code: 8, peer: true, .. })));
+        assert!(client_events.iter().any(|event| matches!(
+            event,
+            Event::Close {
+                code: 8,
+                peer: true,
+                ..
+            }
+        )));
     }
 }
 
