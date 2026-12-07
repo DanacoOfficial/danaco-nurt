@@ -6,21 +6,38 @@
 # Responsibility:   Configuration or workflow definition of integrations/devcontainer/ci/devcontainer.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: devcontainer-feature
 
+# The jobs offline and feature run for a push and for a pull request, including
+# a pull request from a fork, that changes the Feature. The job publish runs only
+# for a release. The event pull_request gives a fork a read-only token and no
+# secrets.
 on:
-  pull_request:
+  push:
+    branches: [main, "release-*"]
     paths:
       - integrations/devcontainer/**
+      - .github/workflows/integrations-devcontainer.yml
+  pull_request:
+    branches: [main, "release-*"]
+    paths:
+      - integrations/devcontainer/**
+      - .github/workflows/integrations-devcontainer.yml
   release:
     types: [published]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A newer run for the same pull request or branch cancels the older one. A run
+# for a release is never cancelled.
+concurrency:
+  group: devcontainer-feature-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
 
 jobs:
   offline:

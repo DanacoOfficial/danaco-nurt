@@ -342,6 +342,9 @@ their own version numbers, described in the specification.
   registry and of the build directory, a `concurrency` group that cancels an
   older run of the same pull request, and read-only permissions. The
   workflow `hygiene.yml` is merged into `ci.yml`.
+- The source copies of the workflows in `bindings/*/ci`, `integrations/*/ci`
+  and `bench/oracles/ci` equal the installed files in `.github/workflows`
+  except their `Module` and `Responsibility` lines.
 - Criterion C18 of the Node host records the size of the executable without
   a limit: the gate of a growth of at most 12 000 000 bytes relative to 0.1.5
   is removed from `spec/node.md`, `bench/suites/gates.toml` and the acceptance

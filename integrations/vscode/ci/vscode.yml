@@ -6,22 +6,40 @@
 # Responsibility:   Configuration or workflow definition of integrations/vscode/ci/vscode.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: vscode-extension
 
+# The jobs test and package run for a push and for a pull request, including a
+# pull request from a fork, that changes the extension or the grammar. The job
+# publish runs only for a release and reads secrets that a pull request never
+# receives. The event pull_request gives a fork a read-only token.
 on:
-  pull_request:
+  push:
+    branches: [main, "release-*"]
     paths:
       - integrations/vscode/**
       - editors/textmate/**
+      - .github/workflows/integrations-vscode.yml
+  pull_request:
+    branches: [main, "release-*"]
+    paths:
+      - integrations/vscode/**
+      - editors/textmate/**
+      - .github/workflows/integrations-vscode.yml
   release:
     types: [published]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A newer run for the same pull request or branch cancels the older one. A run
+# for a release is never cancelled.
+concurrency:
+  group: vscode-extension-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
 
 defaults:
   run:
@@ -88,7 +106,11 @@ jobs:
 
   publish:
     name: Publish
-    if: github.event_name == 'release'
+    # Publishing is disabled until the Marketplace token is valid: the releases
+    # 0.1.1 to 0.1.3 ended with "Personal Access Token verification has failed".
+    # Set the repository variable VSCODE_PUBLISH to "true" after renewing the
+    # secrets VSCE_PAT and OVSX_PAT.
+    if: github.event_name == 'release' && vars.VSCODE_PUBLISH == 'true'
     needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -6,32 +6,45 @@
 # Responsibility:   Configuration or workflow definition of bindings/java/ci/workflow.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: java-binding
 
+# The workflow runs for a push and for a pull request, including a pull request
+# from a fork, that changes the binding, the library or the schemas. The event
+# pull_request gives a fork a read-only token and no secrets.
 on:
   push:
-    branches: [main]
+    branches: [main, "release-*"]
     paths:
       - "bindings/java/**"
       - "crates/nurt-ffi/**"
       - "crates/nurt-conformance/**"
       - "conformance/bindings/**"
       - "spec/schemas/**"
+      - ".github/workflows/bindings-java.yml"
   pull_request:
+    branches: [main, "release-*"]
     paths:
       - "bindings/java/**"
       - "crates/nurt-ffi/**"
       - "crates/nurt-conformance/**"
       - "conformance/bindings/**"
       - "spec/schemas/**"
+      - ".github/workflows/bindings-java.yml"
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# A newer run for the same pull request or branch cancels the older one. A run
+# for a release is never cancelled.
+concurrency:
+  group: java-binding-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
 
 defaults:
   run:
@@ -42,7 +55,9 @@ jobs:
   metadata:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Project version matches the workspace version
         run: |
           workspace=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' ../../Cargo.toml)
@@ -58,17 +73,22 @@ jobs:
         java: ["17", "21"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          toolchain: stable
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+          persist-credentials: false
+      - name: Install toolchain
+        working-directory: .
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Cache dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ~/.cargo/registry
-            ~/.cargo/git
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-java-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: cargo-${{ runner.os }}-${{ runner.arch }}-java-
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -91,17 +111,22 @@ jobs:
         java: ["22", "25"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          toolchain: stable
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+          persist-credentials: false
+      - name: Install toolchain
+        working-directory: .
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Cache dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ~/.cargo/registry
-            ~/.cargo/git
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-java-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: cargo-${{ runner.os }}-${{ runner.arch }}-java-
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -125,14 +150,20 @@ jobs:
           mvn -B -ntp verify
 
   package:
-    if: github.event_name == 'release'
+    # Bundling needs the archives of every platform of the package. The releases up
+    # to 0.1.3 carry no macOS archives, so the bundling fails there. The job runs
+    # only when the repository variable NURT_NATIVE_BINDINGS is "true", which is
+    # set once the release archives are complete.
+    if: github.event_name == 'release' && vars.NURT_NATIVE_BINDINGS == 'true'
     needs: [metadata, process, library]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.event.release.tag_name }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -167,7 +198,7 @@ jobs:
           }
           for triple in "${!platforms[@]}"; do
             platform="${platforms[$triple]}"
-            archive=$(ls downloads/nurt-"$version"-"$triple".* 2>/dev/null | head -n 1)
+            archive=$(find downloads -maxdepth 1 -name "nurt-$version-$triple.*" | sort | head -n 1)
             test -n "$archive"
             unpacked="unpacked/$triple"
             mkdir -p "$unpacked"
