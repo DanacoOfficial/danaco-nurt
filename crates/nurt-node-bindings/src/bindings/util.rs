@@ -28,8 +28,10 @@
 //! * `defineLazyProperties(target, id, keys, enumerable)`: accessors that load
 //!   `require(id)[key]` on the first access and replace themselves by a data
 //!   property;
-//! * `guessHandleType(fd)`: `FILE`, `TTY`, `PIPE`, `TCP`, `UDP`, `UNKNOWN` or
-//!   `INVALID`;
+//! * `guessHandleType(fd)`: the index of the kind of the descriptor in the
+//!   list `['TCP', 'TTY', 'UDP', 'FILE', 'PIPE', 'UNKNOWN']` of
+//!   `lib/internal/util.js`, as `GuessHandleType` of Node returns it; an
+//!   invalid descriptor is `UNKNOWN` (5), as `uv_guess_handle` reports it;
 //! * `getCallSites(frames)`, `getCallerLocation()` and `isInsideNodeModules()`,
 //!   read from the stack text of an error that the engine creates;
 //! * `parseEnv(text)` (the dotenv parser of [`crate::dotenv`]), `sleep(ms)`,
@@ -399,7 +401,15 @@ fn guess_handle_type(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     } else {
         -1
     };
-    scope.string(handle::kind_of(fd))
+    let index = match handle::kind_of(fd) {
+        "TCP" => 0.0,
+        "TTY" => 1.0,
+        "UDP" => 2.0,
+        "FILE" => 3.0,
+        "PIPE" => 4.0,
+        _ => 5.0,
+    };
+    Ok(scope.number(index))
 }
 
 #[cfg(unix)]

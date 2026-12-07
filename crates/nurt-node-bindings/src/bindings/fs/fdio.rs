@@ -405,6 +405,28 @@ mod imp {
         Ok(fd)
     }
 
+    /// Takes over a `HANDLE` of the operating system as a descriptor of the
+    /// table, as `_open_osfhandle` does for `fs.createReadStream` with
+    /// `windowsHandle`: closing the descriptor closes the handle.
+    pub(crate) fn adopt_handle(handle: isize) -> io::Result<i32> {
+        use std::os::windows::io::{FromRawHandle, RawHandle};
+        // 0 and INVALID_HANDLE_VALUE (-1) name no object; ERROR_INVALID_HANDLE.
+        if handle == 0 || handle == -1 {
+            return Err(io::Error::from_raw_os_error(6));
+        }
+        // SAFETY: the caller gives the ownership of an open handle to the
+        // descriptor, as `_open_osfhandle` requires; the table closes it once.
+        #[allow(unsafe_code, reason = "the handle of `windowsHandle` becomes a file, as `_open_osfhandle` does")]
+        let file = unsafe { File::from_raw_handle(handle as RawHandle) };
+        let mut guard = table().lock().unwrap_or_else(PoisonError::into_inner);
+        let mut fd = FIRST_DESCRIPTOR;
+        while guard.contains_key(&fd) {
+            fd += 1;
+        }
+        guard.insert(fd, Arc::new(file));
+        Ok(fd)
+    }
+
     /// Closes a descriptor of the table.
     pub(crate) fn close(fd: i32) -> io::Result<()> {
         let mut guard = table().lock().unwrap_or_else(PoisonError::into_inner);

@@ -1026,13 +1026,28 @@ fn legacy_main_resolve(
     ))
 }
 
+/// `handleToFd(handle, flags)`: the descriptor of a `HANDLE` given as a
+/// bigint by `windowsHandle` of `fs.createReadStream` and
+/// `fs.createWriteStream`. The descriptor owns the handle, as with
+/// `_open_osfhandle`; `flags` is not needed by the table of descriptors.
 #[cfg(windows)]
 fn handle_to_fd(
-    _scope: &mut dyn Scope,
+    scope: &mut dyn Scope,
     _state: &Rc<FsState>,
-    _call: &CallInfo<'_>,
+    call: &CallInfo<'_>,
 ) -> JsResult<Value> {
-    Err(errors::method_not_implemented("fs.handleToFd"))
+    let value = call.arg(scope, 0);
+    let Some((handle, _exact)) = scope.as_bigint_i64(value) else {
+        return Err(errors::invalid_arg_type(scope, "handle", &["bigint"], value));
+    };
+    match super::fdio::adopt_handle(handle as isize) {
+        Ok(fd) => Ok(scope.number(f64::from(fd))),
+        Err(error) => Err(errors::node_error(
+            nurt_js::ErrorKind::Error,
+            "EBADF",
+            format!("EBADF: bad file descriptor, handleToFd ({error})"),
+        )),
+    }
 }
 
 /// Defines the functions on `exports`.

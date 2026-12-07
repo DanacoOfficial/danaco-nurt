@@ -24,6 +24,25 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Web Storage of the Node host: `localStorage`, `sessionStorage` and `Storage`
+  are globals unless `--no-experimental-webstorage` (or `--no-webstorage`) is
+  given, as in Node 26.14.0. `localStorage` keeps its data in the SQLite file of
+  `--localstorage-file`, with the schema of Node, so a file written by Node
+  reads back and the reverse; without the option the getter warns once and
+  returns `undefined`. Keys and values are stored as UTF-16, the quota of 10 MiB
+  raises `QuotaExceededError`, and the indexed and named property access of a
+  storage object works.
+- `process.report.writeReport([file][, error])` writes the diagnostic report
+  as JSON to the file `report.YYYYMMDD.HHMMSS.<pid>.0.<n>.json` in the report
+  directory or the working directory, to a given file, or to `stdout` or
+  `stderr`, and prints the messages of Node on the standard error.
+- `new net.Socket({ fd })` and `server.listen({ fd })` take over an open TCP
+  socket descriptor on Linux and macOS: a connected socket becomes the stream
+  of the socket, a listening one accepts connections.
+- `fs` on Windows turns an operating system handle into a file descriptor
+  (`handleToFd`).
+- Messages of `child_process` with `serialization: 'advanced'` keep `Buffer`
+  and the typed arrays as their own types.
 - The call of a function inside an expression (`filter`, `assert`, `select`,
   the condition of `when`, the value of `return`) takes named arguments after
   the positional ones, as the call written as a statement does:
@@ -268,6 +287,10 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `guessHandleType` of the Node host returns the index of the handle type
+  (`TCP`, `TTY`, `UDP`, `FILE`, `PIPE`, `UNKNOWN`) that the library of Node
+  26.14.0 expects instead of its name, so `net.Socket({ fd })`, the standard
+  streams and the IPC channel recognize the kind of a descriptor again.
 - A pipe written as `run ["a"] |> run ["b"] input: stdin` runs again: the
   check that a correction keeps the meaning of a program counts the `run` that
   reads the previous `run` as a part of its pipe, as the binder does, and no
