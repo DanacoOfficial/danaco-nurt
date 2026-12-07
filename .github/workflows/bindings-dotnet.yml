@@ -6,14 +6,15 @@
 # Responsibility:   Configuration or workflow definition of .github/workflows/bindings-dotnet.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: dotnet-binding
 
+# The workflow runs for a push and for a pull request, including a pull request
+# from a fork, that changes the binding, the library or the schemas. The event
+# pull_request gives a fork a read-only token and no secrets.
 on:
-  # Pull requests do not run this workflow, so their checks finish in seconds;
-  # it runs after a merge into main or a release branch.
   push:
     branches: [main, "release-*"]
     paths:
@@ -21,6 +22,15 @@ on:
       - "crates/nurt-ffi/**"
       - "conformance/bindings/**"
       - "spec/schemas/**"
+      - ".github/workflows/bindings-dotnet.yml"
+  pull_request:
+    branches: [main, "release-*"]
+    paths:
+      - "bindings/dotnet/**"
+      - "crates/nurt-ffi/**"
+      - "conformance/bindings/**"
+      - "spec/schemas/**"
+      - ".github/workflows/bindings-dotnet.yml"
   release:
     types: [published]
   workflow_dispatch:
@@ -31,6 +41,12 @@ on:
 
 permissions:
   contents: read
+
+# A newer run for the same pull request or branch cancels the older one. A run
+# for a release is never cancelled.
+concurrency:
+  group: dotnet-binding-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' && github.event_name != 'workflow_dispatch' }}
 
 env:
   DOTNET_NOLOGO: "true"
@@ -46,7 +62,9 @@ jobs:
   version:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Package version matches the workspace version
         run: |
           workspace=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' ../../Cargo.toml)
@@ -60,7 +78,9 @@ jobs:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           global-json-file: bindings/dotnet/global.json
@@ -83,13 +103,25 @@ jobs:
   native:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           global-json-file: bindings/dotnet/global.json
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+      - name: Install toolchain
+        working-directory: .
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Cache dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          toolchain: stable
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-${{ runner.os }}-dotnet-native-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: cargo-${{ runner.os }}-dotnet-native-
       - name: Build the libnurt stub and nurt-conformance
         working-directory: .
         run: |
@@ -116,7 +148,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           global-json-file: bindings/dotnet/global.json

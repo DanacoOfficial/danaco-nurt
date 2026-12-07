@@ -6,18 +6,26 @@
 # Responsibility:   Configuration or workflow definition of .github/workflows/integrations-containers.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: containers
 
+# The lint job runs for a push and for a pull request, including a pull request
+# from a fork, that changes the image definitions. The job publish runs only for
+# a release or a manual dispatch. The event pull_request gives a fork a
+# read-only token and no secrets.
 on:
-  # Pull requests do not run this workflow, so their checks finish in seconds;
-  # it runs after a merge into main or a release branch.
   push:
     branches: [main, "release-*"]
     paths:
       - integrations/containers/**
+      - .github/workflows/integrations-containers.yml
+  pull_request:
+    branches: [main, "release-*"]
+    paths:
+      - integrations/containers/**
+      - .github/workflows/integrations-containers.yml
   release:
     types: [published]
   workflow_dispatch:
@@ -28,6 +36,12 @@ on:
 
 permissions:
   contents: read
+
+# A newer run for the same pull request or branch cancels the older one. A run
+# for a release or a manual dispatch is never cancelled.
+concurrency:
+  group: containers-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 env:
   REGISTRY: ghcr.io

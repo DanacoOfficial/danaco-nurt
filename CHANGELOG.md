@@ -329,6 +329,19 @@ their own version numbers, described in the specification.
   `branding/readme/record-undo-demo.py`) and the section "Installation" with
   the commands of the installation instructions on the website (installation
   scripts, package managers, release archives) before "Building from source".
+- Continuous integration on GitHub Actions runs the same checks as the local
+  checks of a release. Every pull request, including a pull request from a
+  fork, runs repository hygiene, ShellCheck, actionlint, the commit check,
+  formatting, Clippy with `-D warnings`, the tests of the workspace on Linux,
+  Windows and macOS, the documentation build, the dependency policy, the
+  cross-target checks and the clean-machine acceptance of the Node.js host on
+  Linux (`tests/acceptance/linux/node.sh`) instead of deferring them to the
+  merge queue. The workflows of the bindings, of the integrations and of the
+  benchmark oracles run for a pull request that changes their paths. All
+  workflows use the toolchain of `rust-toolchain.toml`, a cache of the cargo
+  registry and of the build directory, a `concurrency` group that cancels an
+  older run of the same pull request, and read-only permissions. The
+  workflow `hygiene.yml` is merged into `ci.yml`.
 - Criterion C18 of the Node host records the size of the executable without
   a limit: the gate of a growth of at most 12 000 000 bytes relative to 0.1.5
   is removed from `spec/node.md`, `bench/suites/gates.toml` and the acceptance
