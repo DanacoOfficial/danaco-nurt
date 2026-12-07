@@ -762,7 +762,7 @@ pub(crate) fn with_memory<R>(id: usize, action: impl FnOnce(&mut [u8]) -> R) -> 
     let length = memory.data_size(&*store());
     let pointer = memory.data_ptr(&*store());
     // SAFETY: the base address of a memory does not move and the length was
-    // read just above; the caller does not call into the module meanwhile.
+    // read on the previous lines; the caller does not call into the module meanwhile.
     let bytes = unsafe { std::slice::from_raw_parts_mut(pointer, length) };
     Some(action(bytes))
 }

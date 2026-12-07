@@ -101,7 +101,7 @@ fn pe_exports(image: &[u8]) -> Vec<String> {
     let directories = match u16_at(image, optional) {
         0x10b => optional + 96,
         0x20b => optional + 112,
-        other => panic!("unknown optional header magic {other:#x}"),
+        other => panic!("unknown optional header signature {other:#x}"),
     };
     let export_rva = u32_at(image, directories);
     assert_ne!(export_rva, 0, "the image has no export table");
