@@ -6156,6 +6156,7 @@ dependencies = [
  "flate2",
  "getrandom 0.4.3",
  "h2",
+ "hickory-resolver",
  "http",
  "libc",
  "md-5",

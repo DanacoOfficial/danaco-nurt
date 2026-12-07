@@ -16,8 +16,13 @@
 //! returns 0 or an error code; it sets `pid`. The entries of `stdio` are
 //! `ignore`, `inherit`, `fd` (a descriptor of this process), `pipe` (the
 //! `Pipe` handle of the entry gets the end of a new pipe) and `wrap` (the
-//! endpoint of another stream handle); only the descriptors 0, 1 and 2 of
-//! the child are connected. A thread waits for the child and calls
+//! endpoint of another stream handle). The descriptors 0, 1 and 2 of the
+//! child are connected through the standard library; on Unix the entries from
+//! index 3 on are connected too: a `pipe` entry (the IPC channel of `fork`,
+//! or an extra pipe) is a socket pair whose one end becomes the endpoint of
+//! the `Pipe` handle, `fd` and `inherit` entries copy a descriptor of this
+//! process, and `ignore` leaves the descriptor closed. Elsewhere a `pipe`
+//! entry from index 3 on makes `spawn` return `UV_ENOTSUP`. A thread waits for the child and calls
 //! `onexit(exitCode, signalCode)` on the loop. `kill(signal)` sends a signal.
 //!
 //! The program `node` (and the path of the running executable) starts this
@@ -149,7 +154,14 @@ pub(crate) fn resolve_program(file: &str, args: &[String]) -> (PathBuf, Vec<Stri
     } else {
         None
     };
+    // A program named `node` or `nodejs` already chooses the Node personality
+    // by its name, so the name of the personality is not passed again.
+    let named_node = executable.as_deref().and_then(Path::file_stem).is_some_and(|stem| {
+        let stem = stem.to_string_lossy().to_lowercase();
+        stem == "node" || stem == "nodejs"
+    });
     match (personality, executable) {
+        (Some("node"), Some(exe)) if named_node => (exe, rest),
         (Some(name), Some(exe)) if !is_self || name == "node" => {
             let mut arguments = vec![name.to_owned()];
             arguments.extend(rest);
@@ -317,6 +329,94 @@ where
     std::fs::File::from(std::os::windows::io::OwnedHandle::from(end))
 }
 
+/// The descriptors of the entries of `stdio` from index 3 on, prepared for
+/// the child of a spawn.
+#[cfg(unix)]
+struct ExtraStdio {
+    /// The ends of the socket pairs that the child gets; closed here after
+    /// the spawn.
+    child_ends: Vec<std::os::fd::OwnedFd>,
+    /// The handles of the `pipe` entries with the ends that stay here.
+    parent_ends: Vec<(Value, std::os::unix::net::UnixStream)>,
+}
+
+/// Prepares the entries of `stdio` from index 3 on and makes the child copy
+/// them to their descriptor numbers before it starts the program.
+#[cfg(unix)]
+#[allow(unsafe_code, reason = "the hook between fork and exec calls fcntl and dup2 on descriptor numbers")]
+fn extra_stdio(command: &mut Command, entries: &[StdioEntry]) -> std::io::Result<ExtraStdio> {
+    use std::os::fd::{AsRawFd, OwnedFd};
+    use std::os::unix::net::UnixStream;
+    use std::os::unix::process::CommandExt;
+    let mut extra = ExtraStdio { child_ends: Vec::new(), parent_ends: Vec::new() };
+    // Pairs of the descriptor in this process and its number in the child.
+    let mut mappings: Vec<(i32, i32)> = Vec::new();
+    for (index, entry) in entries.iter().enumerate().skip(3) {
+        let target = index as i32;
+        match entry {
+            StdioEntry::Pipe(handle) => {
+                let (parent, child) = UnixStream::pair()?;
+                mappings.push((child.as_raw_fd(), target));
+                extra.child_ends.push(OwnedFd::from(child));
+                if let Some(handle) = handle {
+                    extra.parent_ends.push((*handle, parent));
+                }
+            }
+            StdioEntry::Fd(fd) => mappings.push((*fd, target)),
+            StdioEntry::Inherit => mappings.push((target, target)),
+            StdioEntry::Ignore | StdioEntry::Wrap(_) => {}
+        }
+    }
+    let Some(floor) = mappings.iter().map(|&(_, target)| target + 1).max() else {
+        return Ok(extra);
+    };
+    let mut staged = vec![-1_i32; mappings.len()];
+    // SAFETY: the hook runs in the child between fork and exec and calls only
+    // fcntl, dup2 and last_os_error, which neither allocate nor take locks. Every
+    // source is first copied above all target numbers, so a target cannot
+    // overwrite a source that is still to be copied; dup2 clears the
+    // close-on-exec flag of the target.
+    unsafe {
+        command.pre_exec(move || {
+            for (slot, &(source, _)) in staged.iter_mut().zip(&mappings) {
+                let moved = libc::fcntl(source, libc::F_DUPFD_CLOEXEC, floor);
+                if moved < 0 {
+                    let error = std::io::Error::last_os_error();
+                    // A descriptor that is not open in this process stays closed in the child.
+                    if error.raw_os_error() == Some(libc::EBADF) {
+                        continue;
+                    }
+                    return Err(error);
+                }
+                *slot = moved;
+            }
+            for (&moved, &(_, target)) in staged.iter().zip(&mappings) {
+                if moved >= 0 && libc::dup2(moved, target) < 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+            }
+            Ok(())
+        });
+    }
+    Ok(extra)
+}
+
+/// Closes the ends of the child and gives the `Pipe` handles of the `pipe`
+/// entries their ends.
+#[cfg(unix)]
+fn attach_extra_stdio(scope: &mut dyn Scope, extra: ExtraStdio) -> JsResult<()> {
+    use std::os::fd::AsRawFd;
+    let ExtraStdio { child_ends, parent_ends } = extra;
+    drop(child_ends);
+    for (handle, end) in parent_ends {
+        if let Ok(pipe) = stream_of(scope, handle) {
+            pipe.fd.set(end.as_raw_fd());
+            *pipe.endpoint.borrow_mut() = Some(Endpoint::Unix(end));
+        }
+    }
+    Ok(())
+}
+
 /// The name of a signal number, `SIGTERM` for 15.
 #[cfg_attr(
     not(unix),
@@ -370,10 +470,21 @@ fn spawn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let flags = call.arg(scope, 5);
     let flags = scope.to_number(flags).unwrap_or(0.0) as u32;
     let mut command = build_command(scope, &file, &args, cwd, env_pairs, &entries, flags, false)?;
+    #[cfg(unix)]
+    let extra = match extra_stdio(&mut command, &entries) {
+        Ok(extra) => extra,
+        Err(error) => return Ok(scope.number(f64::from(uv::from_io_error(&error)))),
+    };
+    #[cfg(not(unix))]
+    if entries.iter().skip(3).any(|entry| matches!(entry, StdioEntry::Pipe(_))) {
+        return Ok(scope.number(f64::from(uv::code_of_name("ENOTSUP").unwrap_or(uv::UV_UNKNOWN))));
+    }
     let mut child: Child = match command.spawn() {
         Ok(child) => child,
         Err(error) => return Ok(scope.number(f64::from(uv::from_io_error(&error)))),
     };
+    #[cfg(unix)]
+    attach_extra_stdio(scope, extra)?;
     let pid = child.id();
     state.pid.set(pid);
     scope.set_number(call.this, "pid", f64::from(pid))?;

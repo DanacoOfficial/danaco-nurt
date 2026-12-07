@@ -24,25 +24,6 @@ their own version numbers, described in the specification.
 
 ### Added
 
-- Performance histograms of the Node layer: `perf_hooks.createHistogram()` with
-  `record`, `recordDelta`, `recordCorrected`, `add`, `subtract`, `reset`,
-  `snapshot`, `diff`, `min`, `max`, `mean`, `stddev`, `count`, `exceeds`,
-  `percentile`, `percentiles` and the `BigInt` forms, with the bucket layout of
-  HdrHistogram that Node uses, and `perf_hooks.monitorEventLoopDelay({ resolution })`
-  with `enable` and `disable`, which samples the event loop on an unreferenced
-  interval timer and so does not keep the process alive. `timerify` with a
-  `histogram` works. `export`, `import`, the confidence intervals, the tests of
-  two histograms, `qrde`, the buckets, the moments, a non-zero `halfLife` and
-  `samplePerIteration` throw `ERR_METHOD_NOT_IMPLEMENTED`.
-- `URLPattern` of the Node layer according to the URL Pattern Standard: the
-  constructor with a pattern string, a `URLPatternInit` object, `baseURL` and
-  `ignoreCase`, `test`, `exec` with the groups and the `inputs`, the
-  component properties and `hasRegExpGroups`; an invalid pattern throws a
-  `TypeError` with the code `ERR_INVALID_URL_PATTERN`.
-- `JSStream` and `StreamPipe` of the Node layer: a `Duplex` that is not a socket
-  can be wrapped by `internal/js_stream_socket` (`tls`, `http2`), and
-  `StreamPipe` connects two stream handles without JavaScript in the data path
-  (`start`, `unpipe`, `isClosed`, `pendingWrites`, `onunpipe`).
 - Web Storage of the Node host: `localStorage`, `sessionStorage` and `Storage`
   are globals unless `--no-experimental-webstorage` (or `--no-webstorage`) is
   given, as in Node 26.14.0. `localStorage` keeps its data in the SQLite file of
@@ -62,6 +43,44 @@ their own version numbers, described in the specification.
   (`handleToFd`).
 - Messages of `child_process` with `serialization: 'advanced'` keep `Buffer`
   and the typed arrays as their own types.
+- Performance histograms of the Node layer: `perf_hooks.createHistogram()` with
+  `record`, `recordDelta`, `recordCorrected`, `add`, `subtract`, `reset`,
+  `snapshot`, `diff`, `min`, `max`, `mean`, `stddev`, `count`, `exceeds`,
+  `percentile`, `percentiles` and the `BigInt` forms, with the bucket layout of
+  HdrHistogram that Node uses, and `perf_hooks.monitorEventLoopDelay({ resolution })`
+  with `enable` and `disable`, which samples the event loop on an unreferenced
+  interval timer and so does not keep the process alive. `timerify` with a
+  `histogram` works. `export`, `import`, the confidence intervals, the tests of
+  two histograms, `qrde`, the buckets, the moments, a non-zero `halfLife` and
+  `samplePerIteration` throw `ERR_METHOD_NOT_IMPLEMENTED`.
+- `URLPattern` of the Node layer according to the URL Pattern Standard: the
+  constructor with a pattern string, a `URLPatternInit` object, `baseURL` and
+  `ignoreCase`, `test`, `exec` with the groups and the `inputs`, the
+  component properties and `hasRegExpGroups`; an invalid pattern throws a
+  `TypeError` with the code `ERR_INVALID_URL_PATTERN`.
+- `JSStream` and `StreamPipe` of the Node layer: a `Duplex` that is not a socket
+  can be wrapped by `internal/js_stream_socket` (`tls`, `http2`), and
+  `StreamPipe` connects two stream handles without JavaScript in the data path
+  (`start`, `unpipe`, `isClosed`, `pendingWrites`, `onunpipe`).
+- The IPC channel of child processes of the Node layer on Linux and macOS:
+  `child_process.fork` with `serialization: 'json'` or `'advanced'`,
+  `spawn` with an `'ipc'` entry in `stdio`, `child.send`, `process.send`, the
+  events `message`, `disconnect` and `exit`, `process.connected`,
+  `process.disconnect()` and `child.disconnect()` work as in Node 26.14.0.
+  The channel is a socket pair; the child finds it in `NODE_CHANNEL_FD` and
+  `NODE_CHANNEL_SERIALIZATION_MODE`, and opens it on the first use of
+  `process.send`, `process.channel`, `process.connected`,
+  `process.disconnect` or of a `message` or `disconnect` listener. `spawn`
+  connects the `stdio` entries from index 3 on. Sending a handle with
+  `send(message, handle)` fails with `ERR_METHOD_NOT_IMPLEMENTED`. On Windows
+  `spawn` with an `'ipc'` entry returns `UV_ENOTSUP`, because the named pipe
+  channel is not implemented.
+- `nurt.exe` on Windows exports the Node-API symbols (`napi_*`,
+  `node_api_*`, `uv_*`) by name, so add-ons built with napi-rs and
+  node-addon-api resolve them from the running program: the build script reads
+  the list from the sources of `nurt-napi`, passes `/EXPORT:` to the MSVC
+  linker and a `.def` file to the GNU linker, and the test `napi_exports`
+  checks the list against the sources and the export table of the program.
 - The call of a function inside an expression (`filter`, `assert`, `select`,
   the condition of `when`, the value of `return`) takes named arguments after
   the positional ones, as the call written as a statement does:
@@ -212,6 +231,30 @@ their own version numbers, described in the specification.
   the Node host: the bundle `undici` of Node.js 26.14.0 is embedded (MIT
   license in `NOTICE`) and loaded on the first use. `prettier`, `eslint`, `tsc`
   and `vite build` run on a model project (criterion C12).
+- Sockets of the Node host that did not exist before: `net` listens and
+  connects on Unix domain sockets (`listen('/path.sock')`,
+  `connect({ path })`, `http.createServer().listen(path)`,
+  `http.request({ socketPath })`, abstract names on Linux, `readableAll` and
+  `writableAll`, removal of the socket file on close, `unref()` of a server);
+  `dgram` works over UDP (`udp4` and `udp6`, `bind`, `send` with a list of
+  buffers, `message` with `rinfo`, `connect` and `disconnect`, `address()`,
+  `setBroadcast`, `setTTL`, `setMulticastTTL`, `setMulticastLoopback`,
+  `setMulticastInterface`, `addMembership` and `dropMembership`, the buffer
+  sizes, `ref` and `unref`); `dns` queries servers directly (`resolve4` and
+  `resolve6` with `ttl`, `resolveMx`, `resolveTxt`, `resolveSrv`,
+  `resolveNs`, `resolveCname`, `resolveCaa`, `resolvePtr`, `resolveSoa`,
+  `resolveNaptr`, `resolveTlsa`, `resolveAny`, `reverse`, `dns.promises`,
+  `Resolver.setServers`, `getServers`, `cancel`) with the error codes of
+  Node (`ENOTFOUND`, `ENODATA`, `ECONNREFUSED`, `ETIMEOUT`, ...), and
+  `dns.lookupService` returns the host name and the service name of the
+  system. `addSourceSpecificMembership` and `dropSourceSpecificMembership`
+  work for IPv4 on Linux (`ip_mreq_source`); DNSSEC is not available. Windows
+  named pipes (`\\.\pipe\name`) use overlapped I/O behind the same methods
+  (`listen`, `connect`, `http` over a pipe, `unref()`); on Windows `dgram`
+  also reads and sets the buffer sizes, while `reuseAddr`, `reusePort`,
+  `ipv6Only` and `disconnect` are Unix only. A pipe has no half-close: an
+  `end()` on a server connection disconnects the client, and an `end()` on a
+  client connection only flushes.
 
 ### Changed
 
