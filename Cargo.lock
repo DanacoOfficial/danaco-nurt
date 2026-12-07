@@ -3524,6 +3524,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "h2"
+version = "0.4.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d29020232d6aa3fb1daca64c1127cf662cf97f254ae16c18c05b8ab635fc118"
+dependencies = [
+ "atomic-waker",
+ "bytes",
+ "fnv",
+ "futures-core",
+ "futures-sink",
+ "http",
+ "indexmap",
+ "slab",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "half"
 version = "2.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6131,10 +6150,13 @@ dependencies = [
 name = "nurt-node-bindings"
 version = "0.1.8"
 dependencies = [
+ "bytes",
  "crc32fast",
  "ctrlc",
  "flate2",
  "getrandom 0.4.3",
+ "h2",
+ "http",
  "libc",
  "md-5",
  "mio",
@@ -6144,14 +6166,20 @@ dependencies = [
  "nurt-js",
  "nurt-node-lib",
  "nurt-testkit",
+ "rcgen",
  "rusqlite",
+ "rustls",
+ "rustls-native-certs",
  "sha1 0.11.0",
  "sha2 0.11.1",
  "signal-hook",
  "tempfile",
  "thiserror",
+ "tokio",
  "url",
+ "wasmtime",
  "windows-sys 0.61.2",
+ "x509-parser",
 ]
 
 [[package]]

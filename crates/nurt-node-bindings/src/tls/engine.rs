@@ -1,0 +1,413 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-node-bindings/src/tls/engine.rs
+// Responsibility:   The TlsEngine class that the TLSWrap of tls_wrap drives: the script-facing side of a TLS session.
+// Dependencies:     nurt_js, crate::tls::session, crate::tls::certificate, crate::tls::secure_context
+// Author:           Danaco Official
+// Version:          0.1.8
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! The `TlsEngine` class.
+//!
+//! The class wraps one [`Session`]. The `TLSWrap` of `internalBinding('tls_wrap')`
+//! is written in JavaScript; it reads ciphertext from the underlying stream,
+//! passes it to `feed`, writes what `output` returns to the underlying stream
+//! and delivers what `plain` returns to the reader of the socket.
+//!
+//! | Method | Use |
+//! |---|---|
+//! | `new TlsEngine(context, isServer)` | a session over a native `SecureContext` |
+//! | `setServername`, `setAlpn`, `setVerifyMode`, `setSniContext`, `enableCertCb` | configuration before the handshake |
+//! | `start()` | starts a client; returns the flags |
+//! | `feed(bytes)`, `helloDone()` | advance the session; return the flags |
+//! | `write(bytes)`, `shutdown()` | application data and `close_notify` |
+//! | `output()`, `plain()` | the bytes for the peer (a `Buffer`) and the decrypted data (an `ArrayBuffer`), or `null` |
+//! | `failure()`, `verifyError()` | `{ code, reason, message }` or `null` |
+//! | `servername()`, `protocol()`, `cipher()`, `alpn()` | the negotiated values |
+//! | `hasPeerCertificate()`, `peerCertificate(detailed)` | the certificate of the peer |
+//! | `close()` | releases the session |
+//!
+//! The flags are `1` handshake done, `2` the peer closed, `4` the ClientHello
+//! of a server arrived, `8` the connection failed.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use nurt_js::{
+    CallInfo, ClassSpec, ErrorKind, JsResult, MemberSpec, Scope, ScopeExt, Value, ValueKind, native_fn,
+};
+
+use crate::bindings::fs::codec;
+use crate::errors;
+use crate::tls::certificate::{CertInfo, KeyInfo, describe};
+use crate::tls::secure_context::{bytes_arg, context_of};
+use crate::tls::session::{HANDSHAKE_DONE, PEER_CLOSED, Session, CLIENT_HELLO, FAILED};
+use crate::tls::verify::is_self_signed;
+
+struct EngineHandle {
+    session: RefCell<Session>,
+}
+
+fn engine_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<EngineHandle>> {
+    if !matches!(scope.kind(value), ValueKind::Object) {
+        return Err(errors::invalid_this("TlsEngine"));
+    }
+    scope
+        .wrapped(value)?
+        .and_then(|data| data.downcast::<EngineHandle>().ok())
+        .ok_or_else(|| errors::invalid_this("TlsEngine"))
+}
+
+fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let context = call.arg(scope, 0);
+    let Some(context) = context_of(scope, context)? else {
+        return Err(errors::node_error(ErrorKind::TypeError, "ERR_TLS_INVALID_CONTEXT", "context must be a SecureContext"));
+    };
+    let server = call.arg(scope, 1);
+    let server = scope.to_boolean(server);
+    scope.wrap(call.this, Rc::new(EngineHandle { session: RefCell::new(Session::new(context, server)) }))?;
+    Ok(call.this)
+}
+
+fn flags(scope: &mut dyn Scope, value: u32) -> JsResult<Value> {
+    Ok(scope.number(f64::from(value)))
+}
+
+fn parse_alpn(bytes: &[u8]) -> Vec<Vec<u8>> {
+    let mut protocols = Vec::new();
+    let mut index = 0;
+    while let Some(length) = bytes.get(index).copied() {
+        let end = index + 1 + usize::from(length);
+        match bytes.get(index + 1..end) {
+            Some(name) => protocols.push(name.to_vec()),
+            None => break,
+        }
+        index = end;
+    }
+    protocols
+}
+
+fn set_servername(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let name = call.arg(scope, 0);
+    let name = scope.to_rust_string(name)?;
+    engine.session.borrow_mut().set_servername(&name);
+    Ok(scope.undefined())
+}
+
+fn set_alpn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let value = call.arg(scope, 0);
+    let bytes = bytes_arg(scope, value, "ALPNProtocols")?;
+    engine.session.borrow_mut().set_alpn(parse_alpn(&bytes));
+    Ok(scope.undefined())
+}
+
+fn set_verify_mode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let request = call.arg(scope, 0);
+    let request = scope.to_boolean(request);
+    engine.session.borrow_mut().set_request_cert(request);
+    Ok(scope.undefined())
+}
+
+fn set_sni_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let value = call.arg(scope, 0);
+    if let Some(context) = context_of(scope, value)? {
+        engine.session.borrow_mut().set_sni_context(context);
+    }
+    Ok(scope.undefined())
+}
+
+fn enable_cert_cb(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    engine.session.borrow_mut().set_cert_callback(true);
+    Ok(scope.undefined())
+}
+
+fn start(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let result = engine.session.borrow_mut().start();
+    flags(scope, result)
+}
+
+fn feed(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let value = call.arg(scope, 0);
+    let bytes = bytes_arg(scope, value, "data")?;
+    let result = engine.session.borrow_mut().feed(&bytes);
+    flags(scope, result)
+}
+
+fn hello_done(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let result = engine.session.borrow_mut().client_hello_done();
+    flags(scope, result)
+}
+
+fn write(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let value = call.arg(scope, 0);
+    let bytes = bytes_arg(scope, value, "data")?;
+    engine.session.borrow_mut().write_plain(&bytes);
+    Ok(scope.undefined())
+}
+
+fn shutdown(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    engine.session.borrow_mut().shutdown();
+    Ok(scope.undefined())
+}
+
+fn output(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let bytes = engine.session.borrow_mut().take_output();
+    if bytes.is_empty() {
+        return Ok(scope.null());
+    }
+    codec::make_buffer(scope, bytes)
+}
+
+fn plain(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let bytes = engine.session.borrow_mut().take_plain();
+    if bytes.is_empty() {
+        return Ok(scope.null());
+    }
+    scope.new_array_buffer_from_vec(bytes)
+}
+
+fn problem_object(scope: &mut dyn Scope, code: &str, reason: &str, message: &str) -> JsResult<Value> {
+    let object = scope.new_object()?;
+    scope.set_string(object, "code", code)?;
+    scope.set_string(object, "reason", reason)?;
+    scope.set_string(object, "message", message)?;
+    Ok(object)
+}
+
+fn failure(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let found = engine.session.borrow().failure().cloned();
+    match found {
+        Some(found) => problem_object(scope, &found.code, &found.reason, &found.message),
+        None => Ok(scope.null()),
+    }
+}
+
+fn verify_error(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let found = engine.session.borrow().verify_failure();
+    match found {
+        Some(found) => problem_object(scope, found.code, found.reason, found.reason),
+        None => Ok(scope.null()),
+    }
+}
+
+fn text_or_null(scope: &mut dyn Scope, text: Option<&str>) -> JsResult<Value> {
+    match text {
+        Some(text) => scope.string(text),
+        None => Ok(scope.null()),
+    }
+}
+
+fn servername(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let name = engine.session.borrow().servername().map(str::to_owned);
+    text_or_null(scope, name.as_deref())
+}
+
+fn protocol(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let name = engine.session.borrow().protocol();
+    text_or_null(scope, name)
+}
+
+fn cipher(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let names = engine.session.borrow().cipher();
+    let protocol = engine.session.borrow().protocol();
+    let (Some((name, standard)), Some(protocol)) = (names, protocol) else {
+        return Ok(scope.null());
+    };
+    let object = scope.new_object()?;
+    scope.set_string(object, "name", name)?;
+    scope.set_string(object, "standardName", standard)?;
+    scope.set_string(object, "version", protocol)?;
+    Ok(object)
+}
+
+fn alpn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let negotiated = engine.session.borrow().alpn_protocol();
+    match negotiated {
+        Some(name) => {
+            let text = String::from_utf8_lossy(&name).into_owned();
+            scope.string(&text)
+        }
+        None => Ok(scope.boolean(false)),
+    }
+}
+
+fn has_peer_certificate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let present = !engine.session.borrow().peer_certificates().is_empty();
+    Ok(scope.boolean(present))
+}
+
+/// An object of attributes; a repeated key becomes an array.
+fn attributes_object(scope: &mut dyn Scope, attributes: &[(String, String)]) -> JsResult<Value> {
+    let object = scope.new_object_with_prototype(None)?;
+    let mut seen: Vec<&str> = Vec::new();
+    for (name, _) in attributes {
+        if seen.contains(&name.as_str()) {
+            continue;
+        }
+        seen.push(name);
+        let values: Vec<&String> = attributes.iter().filter(|(other, _)| other == name).map(|(_, value)| value).collect();
+        if let [single] = values.as_slice() {
+            scope.set_string(object, name, single)?;
+        } else {
+            let mut items = Vec::new();
+            for value in values {
+                items.push(scope.string(value)?);
+            }
+            let array = scope.new_array_from(&items)?;
+            scope.set_named(object, name, array)?;
+        }
+    }
+    Ok(object)
+}
+
+fn certificate_object(scope: &mut dyn Scope, info: &CertInfo) -> JsResult<Value> {
+    let object = scope.new_object()?;
+    let subject = attributes_object(scope, &info.subject)?;
+    scope.set_named(object, "subject", subject)?;
+    let issuer = attributes_object(scope, &info.issuer)?;
+    scope.set_named(object, "issuer", issuer)?;
+    if let Some(names) = &info.alt_names {
+        scope.set_string(object, "subjectaltname", names)?;
+    }
+    scope.set_bool(object, "ca", info.ca)?;
+    match &info.key {
+        KeyInfo::Rsa { modulus, exponent, bits, der } => {
+            scope.set_string(object, "modulus", modulus)?;
+            scope.set_number(object, "bits", f64::from(*bits))?;
+            scope.set_string(object, "exponent", exponent)?;
+            let key = codec::make_buffer(scope, der.clone())?;
+            scope.set_named(object, "pubkey", key)?;
+        }
+        KeyInfo::Ec { bits, asn1_curve, nist_curve, point } => {
+            scope.set_number(object, "bits", f64::from(*bits))?;
+            let key = codec::make_buffer(scope, point.clone())?;
+            scope.set_named(object, "pubkey", key)?;
+            scope.set_string(object, "asn1Curve", asn1_curve)?;
+            scope.set_string(object, "nistCurve", nist_curve)?;
+        }
+        KeyInfo::Other => {}
+    }
+    scope.set_string(object, "valid_from", &info.valid_from)?;
+    scope.set_string(object, "valid_to", &info.valid_to)?;
+    scope.set_string(object, "fingerprint", &info.fingerprint)?;
+    scope.set_string(object, "fingerprint256", &info.fingerprint256)?;
+    scope.set_string(object, "fingerprint512", &info.fingerprint512)?;
+    if !info.ext_key_usage.is_empty() {
+        let mut items = Vec::new();
+        for oid in &info.ext_key_usage {
+            items.push(scope.string(oid)?);
+        }
+        let array = scope.new_array_from(&items)?;
+        scope.set_named(object, "ext_key_usage", array)?;
+    }
+    scope.set_string(object, "serialNumber", &info.serial)?;
+    let raw = codec::make_buffer(scope, info.raw.clone())?;
+    scope.set_named(object, "raw", raw)?;
+    Ok(object)
+}
+
+fn peer_certificate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let detailed = call.arg(scope, 0);
+    let detailed = scope.to_boolean(detailed);
+    let chain = engine.session.borrow().peer_certificates();
+    let mut infos = Vec::new();
+    for der in &chain {
+        match describe(der.as_ref()) {
+            Some(info) => infos.push(info),
+            None => break,
+        }
+        if !detailed {
+            break;
+        }
+    }
+    let mut next: Option<Value> = None;
+    let mut first = None;
+    for (index, info) in infos.iter().enumerate().rev() {
+        let object = certificate_object(scope, info)?;
+        if detailed {
+            match next {
+                Some(issuer) => scope.set_named(object, "issuerCertificate", issuer)?,
+                None if chain.get(index).is_some_and(|der| is_self_signed(der.as_ref())) => {
+                    scope.set_named(object, "issuerCertificate", object)?;
+                }
+                None => {}
+            }
+        }
+        next = Some(object);
+        first = Some(object);
+    }
+    match first {
+        Some(object) => Ok(object),
+        None => Ok(scope.undefined()),
+    }
+}
+
+fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    engine.session.borrow_mut().close();
+    Ok(scope.undefined())
+}
+
+/// Defines `TlsEngine` and the flag constants on `exports`.
+pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
+    let methods: [(&str, nurt_js::NativeFn); 21] = [
+        ("setServername", native_fn(set_servername)),
+        ("setAlpn", native_fn(set_alpn)),
+        ("setVerifyMode", native_fn(set_verify_mode)),
+        ("setSniContext", native_fn(set_sni_context)),
+        ("enableCertCb", native_fn(enable_cert_cb)),
+        ("start", native_fn(start)),
+        ("feed", native_fn(feed)),
+        ("helloDone", native_fn(hello_done)),
+        ("write", native_fn(write)),
+        ("shutdown", native_fn(shutdown)),
+        ("output", native_fn(output)),
+        ("plain", native_fn(plain)),
+        ("failure", native_fn(failure)),
+        ("verifyError", native_fn(verify_error)),
+        ("servername", native_fn(servername)),
+        ("protocol", native_fn(protocol)),
+        ("cipher", native_fn(cipher)),
+        ("alpn", native_fn(alpn)),
+        ("hasPeerCertificate", native_fn(has_peer_certificate)),
+        ("peerCertificate", native_fn(peer_certificate)),
+        ("close", native_fn(close)),
+    ];
+    let mut spec = ClassSpec::new("TlsEngine", 2, native_fn(construct));
+    for (name, callback) in methods {
+        spec = spec.with_member(MemberSpec::method(name, callback));
+    }
+    let class = scope.new_class(spec)?;
+    scope.set_named(exports, "TlsEngine", class)?;
+    scope.set_number(exports, "TLS_HANDSHAKE_DONE", f64::from(HANDSHAKE_DONE))?;
+    scope.set_number(exports, "TLS_PEER_CLOSED", f64::from(PEER_CLOSED))?;
+    scope.set_number(exports, "TLS_CLIENT_HELLO", f64::from(CLIENT_HELLO))?;
+    scope.set_number(exports, "TLS_FAILED", f64::from(FAILED))?;
+    Ok(())
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

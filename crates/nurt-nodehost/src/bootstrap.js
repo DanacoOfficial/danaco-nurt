@@ -1071,6 +1071,50 @@
     configurable: true,
   });
 
+  // The specification keeps the target of a `WeakRef` alive until the end of the
+  // job that created the reference or read it. The engine frees the target as
+  // soon as its last strong reference goes, so `new WeakRef(value).deref()`
+  // returned `undefined` and `fetch` (which `undici` builds that way) resolved
+  // with no response. This subclass keeps the targets in a list that the next
+  // turn of the loop empties.
+  {
+    const NativeWeakRef = global.WeakRef;
+    const kept = [];
+    class WeakRef extends NativeWeakRef {
+      constructor(target) {
+        super(target);
+        if (kept.push(target) === 1) {
+          setImmediate(() => { kept.length = 0; }).unref();
+        }
+      }
+
+      deref() {
+        const target = super.deref();
+        if (target !== undefined && kept.push(target) === 1) {
+          setImmediate(() => { kept.length = 0; }).unref();
+        }
+        return target;
+      }
+    }
+    hide(global, 'WeakRef', WeakRef);
+  }
+
+  // `WebAssembly` comes from the binding `webassembly` (the engine `wasmtime`).
+  // The accessor builds the namespace on the first use and then replaces
+  // itself with the value, so `node -e 1` neither loads nor starts the engine.
+  ObjectDefineProperty(global, 'WebAssembly', {
+    get() {
+      const value = internalBinding('webassembly').WebAssembly;
+      defineGlobal('WebAssembly', value, false);
+      return value;
+    },
+    set(value) {
+      defineGlobal('WebAssembly', value, false);
+    },
+    enumerable: false,
+    configurable: true,
+  });
+
   // `Storage`, `localStorage` and `sessionStorage` come from
   // `internal/webstorage` unless `--no-experimental-webstorage` (or
   // `--no-webstorage`) is given, as `setupWebStorage` of

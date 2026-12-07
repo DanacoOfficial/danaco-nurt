@@ -34,6 +34,7 @@ pub mod dotenv;
 pub mod environment;
 pub mod errors;
 pub mod esm_scan;
+mod h2engine;
 pub mod event_loop;
 pub mod loop_api;
 pub mod registry;
@@ -41,6 +42,7 @@ mod signals;
 mod sys;
 pub mod tasks;
 pub mod thread_pool;
+mod tls;
 pub mod uv;
 
 pub use bindings::process_methods::{

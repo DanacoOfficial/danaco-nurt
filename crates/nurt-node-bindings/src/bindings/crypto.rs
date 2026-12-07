@@ -193,6 +193,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_method(exports, "startLoadingCertificatesOffThread", 0, |scope, _call| Ok(scope.undefined()))?;
     scope.set_method(exports, "getSSLCiphers", 0, |scope, _call| string_array(scope, &TLS_CIPHERS))?;
     scope.set_method(exports, "getCertificateCompressionAlgorithms", 0, |scope, _call| string_array(scope, &[]))?;
+    crate::tls::secure_context::register(scope, exports)?;
 
     let hash = scope.new_class(
         ClassSpec::new("Hash", 4, native_fn(hash_construct))

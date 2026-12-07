@@ -3,8 +3,8 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-node-bindings/src/bindings/http2.rs
-// Responsibility:   The internalBinding('http2') binding: the constants, settings buffers and helpers that node:http2 reads at load time; HTTP/2 sessions are not available.
-// Dependencies:     nurt_js, crate::environment
+// Responsibility:   The internalBinding('http2') binding: the constants, settings buffers and helpers of node:http2, and the Http2Session and Http2Stream handles on the h2 engine.
+// Dependencies:     nurt_js, crate::environment, crate::h2engine, crate::bindings::stream_wrap
 // Author:           Danaco Official
 // Version:          0.1.8
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -25,15 +25,28 @@
 //!   `http2.getDefaultSettings()` and `http2.getPackedSettings()` work;
 //! * the field indices `kBitfield` to `kSessionHasAltsvcListeners`.
 //!
-//! Creating a session (`new Http2Session`) fails with
-//! `ERR_METHOD_NOT_IMPLEMENTED`: the binding has no HTTP/2 protocol engine.
+//! `Http2Session` and `Http2Stream` are written in JavaScript on the `H2Engine`
+//! class of [`crate::h2engine`], which drives the `h2` crate over byte buffers.
+//! A session takes over the stream handle of its socket (`consume`): the data
+//! that the handle reads goes to the engine, and the bytes of the engine are
+//! written to the handle, so the same code serves a plain TCP socket (`h2c`)
+//! and a TLS socket (`h2` by ALPN). The engine reports what happens as a list
+//! of events, and the session turns each event into the call of the callbacks
+//! that `lib/internal/http2/core.js` registers with `setCallbackFunctions`.
+//!
+//! Not implemented: server push (`pushPromise` answers an error code),
+//! priorities, `ALTSVC` and `ORIGIN` frames, sending a file with `respondWithFD`
+//! and changing the settings of a running connection (`settings()` is
+//! acknowledged at once and the settings that were given at the start apply).
 
 use nurt_js::{JsResult, Scope, ScopeExt, ScriptOptions, Value};
 
+use crate::bindings::stream_wrap::state_array;
 use crate::environment::Environment;
 
-/// The members of the binding. It is the body of a function without
-/// parameters that returns the exports.
+/// The members of the binding. It is the body of a function with the
+/// parameters `H2Engine`, `state` (the shared `streamBaseState`) and `UV_EOF`
+/// that returns the exports.
 pub const HTTP2_SOURCE: &str = r##"
 'use strict';
 const constants = { __proto__: null };
@@ -137,6 +150,8 @@ Object.assign(constants, {
   NGHTTP2_ERR_INVALID_ARGUMENT: -501,
   NGHTTP2_ERR_STREAM_CLOSED: -510,
   NGHTTP2_ERR_NOMEM: -901,
+  STREAM_OPTION_EMPTY_PAYLOAD: 1,
+  STREAM_OPTION_GET_TRAILERS: 2,
 });
 const nameForErrorCode = errorNames.slice();
 const errorStrings = {
@@ -187,12 +202,375 @@ const packSettings = () => {
   const B = globalThis.Buffer;
   return typeof B === 'function' ? B.from(bytes) : new Uint8Array(bytes);
 };
-class Http2Session {
-  constructor() {
-    const error = new Error('The http2 session is not implemented');
-    error.code = 'ERR_METHOD_NOT_IMPLEMENTED';
-    throw error;
+let callbacks = {};
+const kBytesWritten = 2;
+const kLastWriteErr = 3;
+const B = () => globalThis.Buffer;
+
+// Parses the header list of `buildNgHeaderString`: `name NUL value NUL flag`.
+function parseHeaders(list) {
+  const text = list[0];
+  const out = [];
+  let position = 0;
+  while (position < text.length) {
+    const nameEnd = text.indexOf('\0', position);
+    if (nameEnd < 0) break;
+    const valueEnd = text.indexOf('\0', nameEnd + 1);
+    if (valueEnd < 0) break;
+    out.push(text.slice(position, nameEnd), text.slice(nameEnd + 1, valueEnd));
+    position = valueEnd + 2;
   }
+  return out;
+}
+
+class Http2Stream {
+  constructor(session, id) {
+    this.session_ = session;
+    this.streamId_ = id;
+    this.isStreamBase = true;
+    this.onread = null;
+    this.queue_ = [];
+    this.reading_ = false;
+    this.wantTrailers_ = false;
+    this.bytesRead = 0;
+    this.bytesWritten = 0;
+  }
+
+  id() { return this.streamId_; }
+  getAsyncId() { return 0; }
+  getProviderType() { return 0; }
+  get fd() { return -1; }
+  get writeQueueSize() { return 0; }
+  useUserBuffer() {}
+  priority() { return 0; }
+  destroy() { this.session_.streams_.delete(this.streamId_); this.queue_.length = 0; }
+  hasRef() { return true; }
+  ref() {}
+  unref() {}
+
+  readStart() {
+    this.reading_ = true;
+    this.flush_();
+    return 0;
+  }
+
+  readStop() {
+    this.reading_ = false;
+    return 0;
+  }
+
+  push_(chunk) {
+    this.queue_.push(chunk);
+    this.flush_();
+  }
+
+  flush_() {
+    while (this.reading_ && this.queue_.length > 0 && typeof this.onread === 'function') {
+      const chunk = this.queue_.shift();
+      if (chunk === null) {
+        state[0] = UV_EOF;
+        this.onread(undefined);
+      } else {
+        state[0] = chunk.byteLength;
+        state[1] = 0;
+        this.bytesRead += chunk.byteLength;
+        this.onread(chunk);
+      }
+    }
+  }
+
+  write_(bytes) {
+    const code = this.session_.engine_.data(this.streamId_, bytes, false);
+    state[kBytesWritten] = code < 0 ? 0 : bytes.byteLength;
+    state[kLastWriteErr] = code < 0 ? code : 0;
+    this.bytesWritten += bytes.byteLength;
+    this.session_.drain_();
+    return code < 0 ? code : 0;
+  }
+
+  writeBuffer(req, buffer) { return this.write_(buffer); }
+  writeUtf8String(req, text) { return this.write_(B().from(text, 'utf8')); }
+  writeAsciiString(req, text) { return this.write_(B().from(text, 'latin1')); }
+  writeLatin1String(req, text) { return this.write_(B().from(text, 'latin1')); }
+  writeUcs2String(req, text) { return this.write_(B().from(text, 'utf16le')); }
+
+  writev(req, chunks, allBuffers) {
+    const parts = [];
+    if (allBuffers) {
+      for (let i = 0; i < chunks.length; i++) parts.push(chunks[i]);
+    } else {
+      for (let i = 0; i < chunks.length; i += 2) {
+        parts.push(typeof chunks[i] === 'string' ? B().from(chunks[i], chunks[i + 1]) : chunks[i]);
+      }
+    }
+    return this.write_(B().concat(parts));
+  }
+
+  shutdown() {
+    if (this.wantTrailers_) {
+      Promise.resolve().then(() => {
+        if (typeof callbacks.trailers === 'function') callbacks.trailers.call(this);
+      });
+    } else {
+      this.session_.engine_.data(this.streamId_, B().alloc(0), true);
+      this.session_.drain_();
+    }
+    return 1;
+  }
+
+  respond(list, options) {
+    this.wantTrailers_ = (options & 2) !== 0;
+    const code = this.session_.engine_.respond(this.streamId_, parseHeaders(list), (options & 1) !== 0);
+    this.session_.drain_();
+    return code;
+  }
+
+  info(list) {
+    const code = this.session_.engine_.info(this.streamId_, parseHeaders(list));
+    this.session_.drain_();
+    return code;
+  }
+
+  trailers(list) {
+    const code = this.session_.engine_.trailers(this.streamId_, parseHeaders(list));
+    this.session_.drain_();
+    return code;
+  }
+
+  pushPromise() { return -501; }
+
+  rstStream(code) {
+    this.session_.engine_.reset(this.streamId_, code);
+    this.session_.drain_();
+  }
+
+  refreshState() {
+    streamState[0] = 2;
+    streamState[1] = 16;
+    streamState[2] = 0;
+    streamState[3] = 0;
+    streamState[4] = 0;
+    streamState[5] = 65535;
+  }
+}
+
+class Http2Session {
+  constructor(type) {
+    this.type_ = type;
+    this.fields = new Uint8Array(12);
+    this.engine_ = null;
+    this.socket_ = null;
+    this.streams_ = new Map();
+    this.pings_ = [];
+    this.graceful_ = false;
+    this.destroyed_ = false;
+    this.chunksSentSinceLastWrite = 0;
+  }
+
+  getAsyncId() { return 0; }
+  ref() {}
+  unref() {}
+  hasPendingData() { return false; }
+  updateChunksSent() { return 0; }
+  setNextStreamID() { return true; }
+  setLocalWindowSize() { return 0; }
+  origin() {}
+  altsvc() {}
+  setGracefulClose() { this.graceful_ = true; this.checkGraceful_(); }
+
+  consume(handle) {
+    this.socket_ = handle;
+    this.previousRead_ = handle.onread;
+    handle.onread = (buffer) => this.onSocketRead_(buffer);
+    handle.readStart();
+  }
+
+  ensureEngine_() {
+    if (this.engine_ !== null) return this.engine_;
+    const flags = settingsBuffer[7];
+    const options = {};
+    const names = ['headerTableSize', 'enablePush', 'initialWindowSize', 'maxFrameSize', 'maxConcurrentStreams',
+      'maxHeaderListSize', 'enableConnectProtocol'];
+    names.forEach((name, index) => {
+      if ((flags & (1 << index)) !== 0) options[name] = settingsBuffer[index];
+    });
+    this.engine_ = new H2Engine(this.type_ === 0, options);
+    this.drain_();
+    return this.engine_;
+  }
+
+  onSocketRead_(buffer) {
+    const count = state[0];
+    if (this.destroyed_) return;
+    const engine = this.ensureEngine_();
+    if (count > 0) {
+      engine.feed(new Uint8Array(buffer, 0, count));
+    } else if (count < 0) {
+      engine.closeInput();
+    }
+    this.drain_();
+    // The end of the stream also reaches the socket, which then ends and closes.
+    if (count < 0 && typeof this.previousRead_ === 'function') {
+      state[0] = count;
+      this.previousRead_.call(this.socket_, undefined);
+    }
+  }
+
+  receive(buffer) {
+    this.ensureEngine_().feed(buffer);
+    this.drain_();
+  }
+
+  // Writes what the engine produced and delivers its events, until both are empty.
+  drain_() {
+    if (this.engine_ === null || this.draining_) return;
+    this.draining_ = true;
+    try {
+      for (let round = 0; round < 16; round++) {
+        const output = this.engine_.output();
+        if (output !== null && this.socket_ !== null) this.socket_.writeBuffer({}, output);
+        const events = this.engine_.events();
+        if (events.length === 0 && output === null) break;
+        for (const event of events) this.dispatch_(event);
+        if (this.destroyed_) break;
+      }
+    } finally {
+      this.draining_ = false;
+    }
+    this.checkGraceful_();
+  }
+
+  checkGraceful_() {
+    if (this.graceful_ && !this.destroyed_ && this.engine_ !== null && this.engine_.streamCount() === 0 &&
+        typeof this.ongracefulclosecomplete === 'function') {
+      this.graceful_ = false;
+      this.ongracefulclosecomplete();
+    }
+  }
+
+  dispatch_(event) {
+    switch (event.type) {
+      case 'headers': {
+        let stream = this.streams_.get(event.id);
+        if (stream === undefined) {
+          stream = new Http2Stream(this, event.id);
+          this.streams_.set(event.id, stream);
+        }
+        callbacks.headers.call(this, stream, event.id, event.category, event.end ? 1 : 0, event.headers, []);
+        break;
+      }
+      case 'data': {
+        const stream = this.streams_.get(event.id);
+        if (stream !== undefined) stream.push_(event.data);
+        break;
+      }
+      case 'end': {
+        const stream = this.streams_.get(event.id);
+        if (stream !== undefined) stream.push_(null);
+        break;
+      }
+      case 'trailers': {
+        const stream = this.streams_.get(event.id);
+        if (stream !== undefined) callbacks.headers.call(this, stream, event.id, 3, 1, event.headers, []);
+        break;
+      }
+      case 'close': {
+        const stream = this.streams_.get(event.id);
+        if (stream !== undefined) {
+          this.streams_.delete(event.id);
+          callbacks.streamClose.call(stream, event.code, event.peer);
+        }
+        break;
+      }
+      case 'ping': {
+        const pending = this.pings_.shift();
+        if (pending !== undefined) pending.callback(true, Date.now() - pending.start, event.payload);
+        break;
+      }
+      case 'settings':
+        callbacks.settings.call(this);
+        break;
+      case 'goaway':
+      case 'error':
+        callbacks.goaway.call(this, event.type === 'error' && event.code === 0 ? 2 : event.code, 0, undefined);
+        break;
+      default:
+        break;
+    }
+  }
+
+  settings(callback) {
+    this.ensureEngine_();
+    Promise.resolve().then(() => callback(true, 0));
+    return true;
+  }
+
+  localSettings() { this.fillSettings_(); }
+  remoteSettings() { this.fillSettings_(); }
+
+  fillSettings_() {
+    const values = [4096, 1, 65535, 16384, 4294967295, 65535, 0];
+    values.forEach((value, index) => { settingsBuffer[index] = value; });
+    settingsBuffer[7] = 127;
+    settingsBuffer[8] = 0;
+  }
+
+  refreshState() {
+    sessionState[0] = 65535;
+    sessionState[1] = 0;
+    sessionState[2] = 1;
+    sessionState[3] = 65535;
+    sessionState[4] = 0;
+    sessionState[5] = 65535;
+    sessionState[6] = 0;
+    sessionState[7] = 0;
+    sessionState[8] = 0;
+  }
+
+  request(list, options) {
+    const engine = this.ensureEngine_();
+    const id = engine.request(parseHeaders(list), (options & 1) !== 0);
+    if (id < 0) return id;
+    const stream = new Http2Stream(this, id);
+    stream.wantTrailers_ = (options & 2) !== 0;
+    this.streams_.set(id, stream);
+    this.drain_();
+    return stream;
+  }
+
+  goaway(code) {
+    if (this.engine_ !== null) {
+      this.engine_.goaway(code);
+      this.drain_();
+    }
+  }
+
+  ping(payload, callback) {
+    if (this.engine_ === null || !this.engine_.ping()) return false;
+    this.pings_.push({ callback, start: Date.now() });
+    this.drain_();
+    return true;
+  }
+
+  destroy() {
+    if (this.destroyed_) return;
+    this.destroyed_ = true;
+    if (this.engine_ !== null) {
+      this.engine_.shutdown();
+      this.drain_();
+    }
+    // The socket reads for itself again, so that it sees the end of the connection.
+    if (this.socket_ !== null) this.socket_.onread = this.previousRead_;
+    this.streams_.clear();
+    Promise.resolve().then(() => {
+      if (typeof this.ondone === 'function') this.ondone();
+    });
+  }
+}
+
+function setCallbackFunctions(internalError, priority, settings, ping, headers, frameError, goaway, altsvc, origin,
+  trailers, streamClose) {
+  callbacks = { internalError, priority, settings, ping, headers, frameError, goaway, altsvc, origin, trailers, streamClose };
 }
 return {
   constants,
@@ -204,14 +582,14 @@ return {
   streamState,
   refreshDefaultSettings,
   packSettings,
-  setCallbackFunctions() {},
+  setCallbackFunctions,
   Http2Session,
   kBitfield: 0,
   kSessionPriorityListenerCount: 1,
   kSessionFrameErrorListenerCount: 2,
-  kSessionMaxInvalidFrames: 3,
-  kSessionMaxRejectedStreams: 4,
-  kSessionUint8FieldCount: 5,
+  kSessionMaxInvalidFrames: 4,
+  kSessionMaxRejectedStreams: 8,
+  kSessionUint8FieldCount: 12,
   kSessionHasRemoteSettingsListeners: 0,
   kSessionRemoteSettingsIsUpToDate: 1,
   kSessionHasPingListeners: 2,
@@ -221,9 +599,18 @@ return {
 
 /// Defines the members of the binding on the exports object.
 pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Value) -> JsResult<()> {
-    let factory = scope.compile_function(&[], HTTP2_SOURCE, &ScriptOptions::new("node:internal/nurt/http2").strict())?;
+    let engine_exports = scope.new_object()?;
+    crate::h2engine::register(scope, engine_exports)?;
+    let engine_class = scope.get_named(engine_exports, "H2Engine")?;
+    let state = state_array(scope)?;
+    let factory = scope.compile_function(
+        &["H2Engine", "state", "UV_EOF"],
+        HTTP2_SOURCE,
+        &ScriptOptions::new("node:internal/nurt/http2").strict(),
+    )?;
     let receiver = scope.undefined();
-    let members = scope.call(factory, receiver, &[])?;
+    let eof = scope.number(f64::from(crate::uv::UV_EOF));
+    let members = scope.call(factory, receiver, &[engine_class, state, eof])?;
     for name in [
         "constants",
         "nameForErrorCode",

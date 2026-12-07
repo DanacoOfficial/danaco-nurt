@@ -164,8 +164,49 @@ their own version numbers, described in the specification.
   (constants and settings), `stream_pipe`, `webstorage`, `report`
   (`process.report`), `watchdog` and `ipc_serdes`, and the certificate store
   functions of `crypto` that `tls` reads at load (bundled, system and extra
-  certificates, `NODE_EXTRA_CA_CERTS`). An HTTP/2 session and a TLS connection
-  end with `ERR_METHOD_NOT_IMPLEMENTED`.
+  certificates, `NODE_EXTRA_CA_CERTS`).
+- `node:http2` works on the crate `h2` 0.4.20: `http2.connect`,
+  `http2.createServer` and `http2.createSecureServer` (ALPN `h2` through the TLS
+  of the host, and `h2c`) with `request`, `respond`, the events `stream`,
+  `response`, `data`, `end` and `trailers`, `waitForTrailers` and
+  `sendTrailers`, concurrent streams, `settings`, `ping`, `goaway` and
+  `close`; `curl --http2` and `fetch` (which `undici` sends over HTTP/2 when
+  the server selects `h2`) work. The engine polls `h2` by hand over byte buffers
+  on the loop thread, so no runtime and no thread is added. Server push
+  (`pushPromise`), priorities, `ALTSVC` and `ORIGIN` frames, `respondWithFD`
+  and changing the settings of a running connection are not available.
+- TLS in the Node host runs on `rustls` with the `aws-lc-rs` provider; the
+  OpenSSL library of the system is not used. `tls.connect`, `tls.createServer`,
+  `https.get`, `https.createServer` and `fetch` over HTTPS work: the client
+  sends the server name (SNI) and offers ALPN, verifies the certificate chain
+  against the store (system certificates, `ca`, `NODE_EXTRA_CA_CERTS`) and
+  reports the OpenSSL names of the failures (`CERT_HAS_EXPIRED`,
+  `DEPTH_ZERO_SELF_SIGNED_CERT`, ...) in `authorizationError` or as an error
+  under `rejectUnauthorized`; the host name is checked by
+  `tls.checkServerIdentity`. A server takes a PEM key and certificate, selects
+  the context with `SNICallback` and `addContext`, negotiates ALPN and can
+  request a client certificate. `getPeerCertificate`, `getProtocol`,
+  `getCipher` and `alpnProtocol` report the connection. `SecureContext` honors
+  the protocol range, the cipher list, `ca`, `cert` and `key`; encrypted keys,
+  PKCS#12 bundles, session resumption, OCSP stapling, renegotiation,
+  pre-shared keys and `ALPNCallback` are not available.
+- The global `WebAssembly` of the Node host runs on `wasmtime`: `Module`
+  (`imports`, `exports`), `Instance`, `Memory` (the `buffer` is an
+  `ArrayBuffer` over the memory of the module, replaced after `grow`), `Table`
+  of functions, `Global`, `validate`, `compile`, `instantiate` and the errors
+  `CompileError`, `LinkError` and `RuntimeError`; functions of JavaScript can be
+  imported, an exception of such a function leaves the module unchanged, and
+  64-bit integers are `BigInt`. The global is an accessor that builds the
+  namespace on the first use, so the engine does not start with `node -e 1`.
+  `node:wasi` (`wasi_snapshot_preview1`) runs on it: arguments, environment,
+  clocks, random bytes, standard streams, files and directories below the
+  preopened directories, `poll_oneoff` for clocks and `proc_exit`. Threads,
+  shared memories, exceptions and tables of `externref` are not available.
+- `fetch` works over HTTP, HTTPS and HTTP/2: it needs the parser `llhttp` of
+  `undici`, which is a WebAssembly module, and a
+  `WeakRef` that keeps its target until the end of the job as the specification
+  requires (the engine freed the target of `new WeakRef(value)` at once, so
+  `fetch` resolved with `undefined`).
 - `fetch`, `FormData`, `Headers`, `Request`, `Response`, `WebSocket`,
   `EventSource`, `MessageEvent`, `CloseEvent` and `ErrorEvent` are globals of
   the Node host: the bundle `undici` of Node.js 26.14.0 is embedded (MIT

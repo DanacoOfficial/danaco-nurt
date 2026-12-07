@@ -418,10 +418,20 @@ fn reset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
+/// Shuts a connected socket down in both directions. The reading thread holds
+/// a duplicate of the descriptor and blocks in `read`, so dropping the
+/// endpoint alone would leave the connection open for the peer.
+fn hang_up_tcp(state: &StreamState) {
+    if let Some(Endpoint::Tcp(stream)) = state.endpoint.borrow().as_ref() {
+        let _ = stream.shutdown(std::net::Shutdown::Both);
+    }
+}
+
 /// Closes a `TCP` handle: the listener of a server and the stream.
 fn close_tcp(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     stop_server(scope, call.this)?;
     let state = stream_of(scope, call.this)?;
+    hang_up_tcp(&state);
     let callback = call.arg(scope, 0);
     close_stream(scope, &state, callback, call.this)?;
     Ok(scope.undefined())
