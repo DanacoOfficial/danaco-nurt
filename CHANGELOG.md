@@ -39,6 +39,12 @@ their own version numbers, described in the specification.
   thread and between threads. `process.stdout` and `process.stderr` are
   `Writable` streams of the library, created on the first access, so `pipe`
   into them works.
+- `process.stdin` of the Node host, created on the first access as in Node
+  and typed by descriptor 0: `tty.ReadStream` for a terminal, `net.Socket`
+  for a pipe or a socket, `fs.ReadStream` for a file and a `Readable` that
+  ends at once otherwise. `data`, `end`, `readable`, `for await`, `pipe`,
+  `setEncoding`, `pause`, `resume`, `unref` and `readline` work on Linux and
+  Windows, and a script that never reads `process.stdin` ends at once.
 - `node:crypto` and `crypto.subtle` of the Node host without the OpenSSL
   library of the system, on the RustCrypto crates. Ciphers: AES-ECB, CBC, CFB,
   CFB8, OFB, CTR and GCM in 128, 192 and 256 bits, AES-KW, ChaCha20 and
