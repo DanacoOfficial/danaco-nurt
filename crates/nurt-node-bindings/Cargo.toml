@@ -49,6 +49,7 @@ h2 = { workspace = true }
 http = { workspace = true }
 bytes = { workspace = true }
 tokio = { workspace = true }
+hickory-resolver = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
@@ -62,8 +63,12 @@ signal-hook = "0.3.18"
 ctrlc = { workspace = true }
 windows-sys = { workspace = true, features = [
   "Win32_Foundation",
+  "Win32_Networking_WinSock",
+  "Win32_Security",
   "Win32_Storage_FileSystem",
   "Win32_System_Console",
+  "Win32_System_IO",
+  "Win32_System_Pipes",
   "Win32_System_ProcessStatus",
   "Win32_System_Registry",
   "Win32_System_SystemInformation",

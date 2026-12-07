@@ -346,6 +346,10 @@
   const eventStore = new WeakMap();
   const signalWatchers = new Map();
   const MAX_LISTENERS_DEFAULT = 10;
+  // The IPC channel of a child process, see `openIpcChannel`.
+  let channelPending = false;
+  let channelFd;
+  let channelMode;
 
   function listenersOf(emitter, name, create) {
     let events = eventStore.get(emitter);
@@ -364,6 +368,7 @@
 
   function addListener(emitter, name, listener, once, prepend) {
     if (typeof listener !== 'function') throw invalidArgType('listener', 'of type function', listener);
+    if (channelPending && emitter === process && (name === 'message' || name === 'disconnect')) openIpcChannel();
     if (listenersOf(emitter, 'newListener', false) !== undefined && name !== 'newListener') {
       emitter.emit('newListener', name, listener);
     }
@@ -633,6 +638,45 @@
   }
   process.stdout = makeStream(1);
   process.stderr = makeStream(2);
+
+  // ------------------------------------------------------------------ ipc
+
+  // A process that `fork` or a `spawn` with an `ipc` entry started finds the
+  // descriptor of the channel in `NODE_CHANNEL_FD` and the serialization in
+  // `NODE_CHANNEL_SERIALIZATION_MODE`. Node removes both variables and opens
+  // the channel in `setupChildProcessIpcChannel` before any user code runs.
+  // The library starts lazily here, so the variables are removed at once and
+  // the channel opens on the first use of `process.send`, `process.channel`,
+  // `process.connected`, `process.disconnect` or of a `message` or
+  // `disconnect` listener of `process`.
+  const channelMembers = ['send', 'channel', 'connected', 'disconnect'];
+
+  function openIpcChannel() {
+    if (!channelPending) return;
+    channelPending = false;
+    for (const name of channelMembers) delete process[name];
+    host.startLibrary()('child_process')._forkChild(channelFd, channelMode);
+  }
+
+  {
+    const fd = Number.parseInt(process.env.NODE_CHANNEL_FD, 10);
+    const mode = process.env.NODE_CHANNEL_SERIALIZATION_MODE;
+    delete process.env.NODE_CHANNEL_FD;
+    delete process.env.NODE_CHANNEL_SERIALIZATION_MODE;
+    if (Number.isInteger(fd) && fd >= 0) {
+      channelPending = true;
+      channelFd = fd;
+      channelMode = mode === 'advanced' ? 'advanced' : 'json';
+      for (const name of channelMembers) {
+        ObjectDefineProperty(process, name, {
+          get() { openIpcChannel(); return process[name]; },
+          set(value) { openIpcChannel(); process[name] = value; },
+          enumerable: true,
+          configurable: true,
+        });
+      }
+    }
+  }
 
   // ------------------------------------------------------------------ console
 
