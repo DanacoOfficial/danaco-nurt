@@ -6,7 +6,7 @@
 # Responsibility:   Records the expected results of the batch interpreter corpus from the cmd.exe of a Windows runner.
 # Dependencies:     tools/cmd-oracle/record.cmd, tools/cmd-oracle/record.ps1
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: cmd-oracle
@@ -26,6 +26,11 @@ on:
 
 permissions:
   contents: read
+
+# The recording runs only on a manual dispatch and never from a pull request.
+concurrency:
+  group: cmd-oracle-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   record:

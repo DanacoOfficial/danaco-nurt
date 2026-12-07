@@ -6,19 +6,29 @@
 # Responsibility:   Configuration or workflow definition of .github/workflows/bindings-node.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: node-binding
 
+# The workflow runs for a push and for a pull request, including a pull request
+# from a fork, that changes the binding or the schemas. The event pull_request
+# gives a fork a read-only token and no secrets.
 on:
-  # Pull requests do not run this workflow, so their checks finish in seconds;
-  # it runs after a merge into main or a release branch.
   push:
     branches: [main, "release-*"]
     paths:
       - "bindings/node/**"
       - "spec/schemas/**"
+      - "conformance/bindings/**"
+      - ".github/workflows/bindings-node.yml"
+  pull_request:
+    branches: [main, "release-*"]
+    paths:
+      - "bindings/node/**"
+      - "spec/schemas/**"
+      - "conformance/bindings/**"
+      - ".github/workflows/bindings-node.yml"
   workflow_dispatch:
     inputs:
       release:
@@ -28,6 +38,11 @@ on:
 
 permissions:
   contents: read
+
+# A newer run for the same pull request or branch cancels the older one.
+concurrency:
+  group: node-binding-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 defaults:
   run:
@@ -44,7 +59,9 @@ jobs:
         node: ["18", "20", "22"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ matrix.node }}
@@ -58,7 +75,9 @@ jobs:
   coverage:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
@@ -75,7 +94,9 @@ jobs:
         runtime: [bun, deno]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
@@ -97,7 +118,9 @@ jobs:
   conformance:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Install the Rust toolchain of rust-toolchain.toml
         working-directory: .
         run: rustup show active-toolchain || rustup toolchain install
@@ -118,7 +141,9 @@ jobs:
     needs: [test, runtimes]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
