@@ -39,6 +39,34 @@ their own version numbers, described in the specification.
   thread and between threads. `process.stdout` and `process.stderr` are
   `Writable` streams of the library, created on the first access, so `pipe`
   into them works.
+- `node:crypto` and `crypto.subtle` of the Node host without the OpenSSL
+  library of the system, on the RustCrypto crates. Ciphers: AES-ECB, CBC, CFB,
+  CFB8, OFB, CTR and GCM in 128, 192 and 256 bits, AES-KW, ChaCha20 and
+  ChaCha20-Poly1305 with `setAAD`, `getAuthTag`, `setAuthTag` and
+  `setAutoPadding`; `getCiphers`, `getCipherInfo` and `getCurves`. Keys:
+  `createPrivateKey`, `createPublicKey` and `createSecretKey` from PEM, DER
+  (PKCS#1, PKCS#8, SEC1, SPKI, encrypted PKCS#8 and the legacy `DEK-Info` form)
+  and JWK for RSA, RSA-PSS, EC P-256, P-384 and P-521, Ed25519 and X25519,
+  `KeyObject.export` in all these forms with a passphrase, `equals` and
+  `asymmetricKeyDetails`. `generateKeyPair(Sync)`, `generateKey(Sync)`,
+  `generatePrime(Sync)` and `checkPrime(Sync)`. Signatures: `sign`, `verify`,
+  `createSign` and `createVerify` with RSA PKCS#1 v1.5 and PSS, ECDSA in DER and
+  IEEE P1363 form and Ed25519; `publicEncrypt`, `privateDecrypt`,
+  `privateEncrypt` and `publicDecrypt` with OAEP (`oaepHash`, `oaepLabel`),
+  PKCS#1 and no padding. Key agreement: `diffieHellman`, `createECDH`,
+  `ECDH.convertKey`, `createDiffieHellman` and `getDiffieHellman` with the
+  groups `modp1` to `modp18`. `scrypt`, `hkdf` and `X509Certificate` with its
+  names, alternative names, `infoAccess`, dates, fingerprints, `checkHost`,
+  `checkEmail`, `checkIP`, `checkIssued` and `verify`; `toLegacyObject()` and
+  `tlsSocket.getPeerCertificate()` return the keys of Node in its order,
+  `infoAccess` included. `crypto.subtle` gives
+  `digest`, `importKey`, `exportKey`, `generateKey`, `sign`, `verify`,
+  `encrypt`, `decrypt`, `wrapKey`, `unwrapKey`, `deriveBits` and `deriveKey`
+  for these algorithms, HMAC, HKDF and PBKDF2; a failed operation rejects with
+  `OperationError`. The error codes and messages follow Node 26.14.0, and the
+  binding exports the constants `kKeyVariant*`, `EVP_PKEY_*`,
+  `OPENSSL_EC_*` and `X509_CHECK_FLAG_*`. DSA, DH key objects, Ed448, X448,
+  ML-DSA, ML-KEM, Argon2, KMAC and the SHAKE digests are not available.
 - Web Storage of the Node host: `localStorage`, `sessionStorage` and `Storage`
   are globals unless `--no-experimental-webstorage` (or `--no-webstorage`) is
   given, as in Node 26.14.0. `localStorage` keeps its data in the SQLite file of

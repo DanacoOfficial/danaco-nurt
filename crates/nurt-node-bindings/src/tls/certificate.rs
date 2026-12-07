@@ -18,7 +18,7 @@
 
 use sha1::Sha1;
 use sha2::{Digest as _, Sha256, Sha512};
-use x509_parser::extensions::GeneralName;
+use x509_parser::extensions::{GeneralName, ParsedExtension};
 use x509_parser::public_key::PublicKey;
 use x509_parser::x509::X509Name;
 
@@ -221,6 +221,31 @@ fn ext_key_usage(certificate: &x509_parser::certificate::X509Certificate<'_>) ->
     }
     found.extend(usage.other.iter().map(|oid| oid.to_id_string()));
     found
+}
+
+/// The entries of the Authority Information Access extension of a DER
+/// certificate as pairs of the OpenSSL label (`OCSP - URI`, `CA Issuers - URI`)
+/// and the address.
+pub(crate) fn info_access(der: &[u8]) -> Vec<(String, String)> {
+    let mut entries = Vec::new();
+    let Ok((_, certificate)) = x509_parser::parse_x509_certificate(der) else {
+        return entries;
+    };
+    for extension in certificate.extensions() {
+        if let ParsedExtension::AuthorityInfoAccess(access) = extension.parsed_extension() {
+            for description in &access.accessdescs {
+                let method = match description.access_method.to_id_string().as_str() {
+                    "1.3.6.1.5.5.7.48.1" => "OCSP".to_owned(),
+                    "1.3.6.1.5.5.7.48.2" => "CA Issuers".to_owned(),
+                    other => other.to_owned(),
+                };
+                if let GeneralName::URI(uri) = &description.access_location {
+                    entries.push((format!("{method} - URI"), (*uri).to_owned()));
+                }
+            }
+        }
+    }
+    entries
 }
 
 /// The description of a DER certificate, or `None` when it does not parse.
