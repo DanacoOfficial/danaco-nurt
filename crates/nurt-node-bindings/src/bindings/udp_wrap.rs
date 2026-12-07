@@ -18,10 +18,14 @@
 //!
 //! * `bind(address, port, flags)` and `bind6`: create the socket of the
 //!   family of the address, apply `UV_UDP_REUSEADDR`, `UV_UDP_REUSEPORT` and
-//!   `UV_UDP_IPV6ONLY` before the bind (Unix; Windows ignores the flags), and
-//!   return 0 or a libuv error code;
+//!   `UV_UDP_IPV6ONLY` before the bind, and return 0 or a libuv error code.
+//!   On Windows `UV_UDP_REUSEADDR` sets `SO_REUSEADDR`, `UV_UDP_REUSEPORT`
+//!   returns `UV_ENOTSUP` as libuv does, `UV_UDP_IPV6ONLY` on an IPv4 address
+//!   returns `UV_EINVAL`, and an IPv6 socket is dual-stack unless
+//!   `UV_UDP_IPV6ONLY` is given;
 //! * `connect(address, port)`, `connect6` and `disconnect()`: fix the peer
-//!   of the socket (`disconnect` is not available on Windows);
+//!   of the socket, or dissolve it again (on Windows by a connect to an
+//!   address of the family `AF_UNSPEC`);
 //! * `send(req, list, count, port, address, hasCallback)` and `send6`, or
 //!   `send(req, list, count, hasCallback)` for a connected socket: send the
 //!   buffers of `list` as one datagram. A datagram that the system accepts at
@@ -248,7 +252,9 @@ fn address_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, first: usize) -> JsRe
 fn create_socket(address: &SocketAddr, flags: u32) -> io::Result<UdpSocket> {
     #[cfg(unix)]
     let socket = crate::sockets::udp_socket(address, flags)?;
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    let socket = windows_udp_socket(address, flags)?;
+    #[cfg(not(any(unix, windows)))]
     let socket = {
         let _ = flags;
         let socket = std::net::UdpSocket::bind(address)?;
@@ -384,9 +390,9 @@ fn disconnect(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     if !state.connected.get() {
         return Ok(code_value(scope, "ENOTCONN"));
     }
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     {
-        let result = state.socket.borrow().as_ref().map(|socket| crate::sockets::udp_disconnect(std::os::fd::AsRawFd::as_raw_fd(socket)));
+        let result = state.socket.borrow().as_ref().map(disconnect_socket);
         match result {
             Some(Ok(())) => {
                 state.connected.set(false);
@@ -396,9 +402,22 @@ fn disconnect(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
             None => Ok(code_value(scope, "EBADF")),
         }
     }
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     {
         Ok(code_value(scope, "ENOTSUP"))
+    }
+}
+
+/// Dissolves the association of a connected datagram socket with its peer.
+#[cfg(any(unix, windows))]
+fn disconnect_socket(socket: &UdpSocket) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        crate::sockets::udp_disconnect(std::os::fd::AsRawFd::as_raw_fd(socket))
+    }
+    #[cfg(windows)]
+    {
+        windows_disconnect(socket)
     }
 }
 
@@ -566,6 +585,10 @@ fn drain(scope: &mut dyn Scope, state: &Rc<UdpState>) -> JsResult<()> {
             Ok((length, from)) => deliver(scope, state, Ok((&buffer[..length], from)))?,
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(()),
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            // Windows reports an earlier failed send (an ICMP port unreachable message) as a
+            // reset on the next receive; libuv skips WSAECONNRESET and WSAENETRESET there.
+            #[cfg(windows)]
+            Err(error) if matches!(error.raw_os_error(), Some(WINDOWS_ECONNRESET | WINDOWS_ENETRESET)) => {}
             Err(error) => {
                 let refused = error.kind() == io::ErrorKind::ConnectionRefused;
                 deliver(scope, state, Err(uv::from_io_error(&error)))?;
@@ -877,6 +900,158 @@ fn windows_buffer(socket: &UdpSocket, receive: bool, size: i32) -> io::Result<i3
         }
     };
     if status == 0 { Ok(value) } else { Err(io::Error::last_os_error()) }
+}
+
+/// `flags` of a UDP bind on Windows: the socket accepts IPv6 traffic only.
+#[cfg(windows)]
+const WINDOWS_UDP_IPV6ONLY: u32 = 1;
+/// `flags` of a UDP bind on Windows: another socket may bind the same address.
+#[cfg(windows)]
+const WINDOWS_UDP_REUSEADDR: u32 = 4;
+/// `flags` of a UDP bind on Windows: not supported by the system.
+#[cfg(windows)]
+const WINDOWS_UDP_REUSEPORT: u32 = 8;
+/// `WSAECONNRESET`: a receive reports that an earlier send reached a closed port.
+#[cfg(windows)]
+const WINDOWS_ECONNRESET: i32 = 10054;
+/// `WSAENETRESET`: a receive reports that an earlier send hit a reset network.
+#[cfg(windows)]
+const WINDOWS_ENETRESET: i32 = 10052;
+/// `ERROR_NOT_SUPPORTED`, which `uv::from_windows_error` translates to `UV_ENOTSUP`.
+#[cfg(windows)]
+const ERROR_NOT_SUPPORTED: i32 = 50;
+/// `ERROR_INVALID_PARAMETER`, which `uv::from_windows_error` translates to `UV_EINVAL`.
+#[cfg(windows)]
+const ERROR_INVALID_PARAMETER: i32 = 87;
+
+/// A socket address in the layout of `SOCKADDR_IN` or `SOCKADDR_IN6`.
+#[cfg(windows)]
+#[repr(C, align(8))]
+struct WindowsAddress {
+    bytes: [u8; 28],
+    length: i32,
+}
+
+#[cfg(windows)]
+impl WindowsAddress {
+    fn of(address: &SocketAddr) -> WindowsAddress {
+        use windows_sys::Win32::Networking::WinSock::{AF_INET, AF_INET6};
+        let mut bytes = [0_u8; 28];
+        let length = match address {
+            SocketAddr::V4(v4) => {
+                bytes[0..2].copy_from_slice(&AF_INET.to_ne_bytes());
+                bytes[2..4].copy_from_slice(&v4.port().to_be_bytes());
+                bytes[4..8].copy_from_slice(&v4.ip().octets());
+                16
+            }
+            SocketAddr::V6(v6) => {
+                bytes[0..2].copy_from_slice(&AF_INET6.to_ne_bytes());
+                bytes[2..4].copy_from_slice(&v6.port().to_be_bytes());
+                bytes[4..8].copy_from_slice(&v6.flowinfo().to_ne_bytes());
+                bytes[8..24].copy_from_slice(&v6.ip().octets());
+                bytes[24..28].copy_from_slice(&v6.scope_id().to_ne_bytes());
+                28
+            }
+        };
+        WindowsAddress { bytes, length }
+    }
+}
+
+/// Initializes WinSock once, because the socket calls below run before the
+/// standard library has created any socket.
+#[cfg(windows)]
+#[allow(unsafe_code, reason = "WSAStartup takes a pointer to a structure on the stack")]
+fn windows_startup() {
+    use std::sync::Once;
+    use windows_sys::Win32::Networking::WinSock::{WSADATA, WSAStartup};
+    static STARTED: Once = Once::new();
+    STARTED.call_once(|| {
+        // SAFETY: an all-zero WSADATA is a valid value of the type, and the pointer
+        // describes it for the duration of the call.
+        unsafe {
+            let mut data: WSADATA = std::mem::zeroed();
+            WSAStartup(0x0202, &mut data);
+        }
+    });
+}
+
+/// Sets an integer option of a Windows socket.
+#[cfg(windows)]
+#[allow(unsafe_code, reason = "setsockopt takes a pointer to an integer on the stack")]
+fn windows_set_int(socket: &std::net::UdpSocket, level: i32, name: i32, value: i32) -> io::Result<()> {
+    use std::os::windows::io::AsRawSocket;
+    use windows_sys::Win32::Networking::WinSock::{SOCKET, setsockopt};
+    let raw = socket.as_raw_socket() as SOCKET;
+    // SAFETY: the socket is open while the reference lives, and the pointer and the
+    // length describe the integer on the stack.
+    let status = unsafe { setsockopt(raw, level, name, std::ptr::addr_of!(value).cast::<u8>(), std::mem::size_of::<i32>() as i32) };
+    if status == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
+}
+
+/// Creates a nonblocking UDP socket of the family of `address` the way libuv
+/// does on Windows: the options are set before the bind, `UV_UDP_REUSEPORT` is
+/// not supported, and an IPv6 socket is dual-stack unless `UV_UDP_IPV6ONLY` is set.
+#[cfg(windows)]
+#[allow(unsafe_code, reason = "WSASocketW, from_raw_socket and bind take raw sockets and pointers to addresses")]
+fn windows_udp_socket(address: &SocketAddr, flags: u32) -> io::Result<std::net::UdpSocket> {
+    use std::os::windows::io::{FromRawSocket, RawSocket};
+    use std::ptr::null;
+    use windows_sys::Win32::Networking::WinSock::{
+        AF_INET, AF_INET6, INVALID_SOCKET, IPPROTO_IPV6, IPV6_V6ONLY, SO_REUSEADDR, SOCK_DGRAM, SOCKADDR, SOL_SOCKET, WSA_FLAG_NO_HANDLE_INHERIT, WSA_FLAG_OVERLAPPED,
+        WSASocketW, bind,
+    };
+    if flags & WINDOWS_UDP_REUSEPORT != 0 {
+        return Err(io::Error::from_raw_os_error(ERROR_NOT_SUPPORTED));
+    }
+    if flags & WINDOWS_UDP_IPV6ONLY != 0 && !address.is_ipv6() {
+        return Err(io::Error::from_raw_os_error(ERROR_INVALID_PARAMETER));
+    }
+    windows_startup();
+    let family = if address.is_ipv4() { AF_INET } else { AF_INET6 };
+    // SAFETY: the protocol information is null, which WSASocketW accepts.
+    let raw = unsafe { WSASocketW(i32::from(family), SOCK_DGRAM, 0, null(), 0, WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT) };
+    if raw == INVALID_SOCKET {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: raw is a new socket that nothing else owns; the standard library socket
+    // closes it on every path below.
+    let socket = unsafe { std::net::UdpSocket::from_raw_socket(raw as RawSocket) };
+    if flags & WINDOWS_UDP_REUSEADDR != 0 {
+        windows_set_int(&socket, SOL_SOCKET, SO_REUSEADDR, 1)?;
+    }
+    if address.is_ipv6() {
+        if flags & WINDOWS_UDP_IPV6ONLY != 0 {
+            windows_set_int(&socket, IPPROTO_IPV6, IPV6_V6ONLY, 1)?;
+        } else {
+            // libuv ignores a failure here, which happens when the host has no IPv4 stack.
+            let _ = windows_set_int(&socket, IPPROTO_IPV6, IPV6_V6ONLY, 0);
+        }
+    }
+    let raw_address = WindowsAddress::of(address);
+    // SAFETY: the pointer and the length describe the address that raw_address owns.
+    let status = unsafe { bind(raw, raw_address.bytes.as_ptr().cast::<SOCKADDR>(), raw_address.length) };
+    if status != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    socket.set_nonblocking(true)?;
+    Ok(socket)
+}
+
+/// Dissolves the association of a connected datagram socket by a connect to an
+/// address of the family `AF_UNSPEC`, the call that libuv makes on Windows.
+#[cfg(windows)]
+#[allow(unsafe_code, reason = "connect takes a pointer to an address on the stack")]
+fn windows_disconnect(socket: &UdpSocket) -> io::Result<()> {
+    use std::os::windows::io::AsRawSocket;
+    use windows_sys::Win32::Networking::WinSock::{SOCKADDR, SOCKADDR_STORAGE, SOCKET, connect};
+    let raw = socket.as_raw_socket() as SOCKET;
+    // SAFETY: an all-zero SOCKADDR_STORAGE is a valid value of the type and has the
+    // family AF_UNSPEC.
+    let unspecified: SOCKADDR_STORAGE = unsafe { std::mem::zeroed() };
+    // SAFETY: the socket is open while the reference lives, and the pointer and the
+    // length describe the address on the stack.
+    let status = unsafe { connect(raw, std::ptr::addr_of!(unspecified).cast::<SOCKADDR>(), std::mem::size_of::<SOCKADDR_STORAGE>() as i32) };
+    if status == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
 }
 
 /// `bufferSize(size, isRecv, ctx)`.
