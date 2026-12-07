@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Changelog. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-06 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -294,8 +294,10 @@ their own version numbers, described in the specification.
   work for IPv4 on Linux (`ip_mreq_source`); DNSSEC is not available. Windows
   named pipes (`\\.\pipe\name`) use overlapped I/O behind the same methods
   (`listen`, `connect`, `http` over a pipe, `unref()`); on Windows `dgram`
-  also reads and sets the buffer sizes, while `reuseAddr`, `reusePort`,
-  `ipv6Only` and `disconnect` are Unix only. A pipe has no half-close: an
+  also reads and sets the buffer sizes and honours `reuseAddr`, `ipv6Only`
+  (an IPv6 socket is dual-stack without it) and `disconnect`, while
+  `reusePort` gives `ENOTSUP` as libuv does, and a receive error
+  `WSAECONNRESET` or `WSAENETRESET` after a failed send is ignored. A pipe has no half-close: an
   `end()` on a server connection disconnects the client, and an `end()` on a
   client connection only flushes.
 
