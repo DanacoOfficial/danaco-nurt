@@ -190,7 +190,7 @@ pub extern "C" fn napi_create_typedarray(
         }
         let kind = typed_kind(kind).ok_or(status::INVALID_ARG)?;
         let size = kind.element_size();
-        if byte_offset % size != 0 {
+        if !byte_offset.is_multiple_of(size) {
             env_ref.throw(Thrown::range_error_with_code(
                 "ERR_NAPI_INVALID_TYPEDARRAY_ALIGNMENT",
                 format!("start offset of {} should be a multiple of {size}", kind.constructor_name()),

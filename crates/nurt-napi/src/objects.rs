@@ -557,6 +557,13 @@ struct ExternalData {
     data: *mut c_void,
 }
 
+/// A finalizer of the add-on: the callback with its data and hint.
+struct Finalizer {
+    callback: napi_finalize,
+    data: *mut c_void,
+    hint: *mut c_void,
+}
+
 /// Registers the finalizer of the add-on on `object`; it runs while `live`
 /// stays `true`.
 fn register_finalizer(
@@ -564,11 +571,10 @@ fn register_finalizer(
     env_ref: &Env,
     scope: &mut dyn Scope,
     object: Value,
-    finalize: napi_finalize,
-    data: *mut c_void,
-    hint: *mut c_void,
+    finalizer: Finalizer,
     live: Rc<Cell<bool>>,
 ) -> Outcome {
+    let Finalizer { callback: finalize, data, hint } = finalizer;
     if finalize.is_none() {
         return Ok(());
     }
@@ -601,7 +607,7 @@ pub extern "C" fn napi_wrap(
         let live = Rc::new(Cell::new(true));
         let data: Rc<dyn Any> = Rc::new(WrapData { data: native, live: live.clone() });
         env_ref.js(scope.wrap(object, data))?;
-        register_finalizer(env, env_ref, scope, object, finalize, native, hint, live)?;
+        register_finalizer(env, env_ref, scope, object, Finalizer { callback: finalize, data: native, hint }, live)?;
         if !result.is_null() {
             let handle = env_ref.js(scope.persist(object, 0))?;
             out(result, ref_to_napi(handle))?;
@@ -653,7 +659,7 @@ pub extern "C" fn napi_create_external(
     entry(env, |env_ref, scope| {
         let holder: Rc<dyn Any> = Rc::new(ExternalData { data });
         let external = env_ref.js(scope.new_external(holder))?;
-        register_finalizer(env, env_ref, scope, external, finalize, data, hint, Rc::new(Cell::new(true)))?;
+        register_finalizer(env, env_ref, scope, external, Finalizer { callback: finalize, data, hint }, Rc::new(Cell::new(true)))?;
         out(result, to_napi(external))
     })
 }
@@ -684,7 +690,7 @@ pub extern "C" fn napi_add_finalizer(
         if finalize.is_none() {
             return Err(status::INVALID_ARG);
         }
-        register_finalizer(env, env_ref, scope, object, finalize, data, hint, Rc::new(Cell::new(true)))?;
+        register_finalizer(env, env_ref, scope, object, Finalizer { callback: finalize, data, hint }, Rc::new(Cell::new(true)))?;
         if !result.is_null() {
             let handle = env_ref.js(scope.persist(object, 0))?;
             out(result, ref_to_napi(handle))?;
