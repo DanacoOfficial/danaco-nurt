@@ -24,6 +24,21 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `node:vm` contexts and `worker_threads` of the Node host. `vm.createContext`,
+  `runInContext`, `runInNewContext`, `Script.runInContext` and
+  `compileFunction` with `parsingContext` run in a separate realm of the engine
+  with its own built-ins, whose global reads and writes the contextified
+  object; `timeout` ends a script with `ERR_SCRIPT_EXECUTION_TIMEOUT`,
+  `vm.constants.DONT_CONTEXTIFY` and `vm.measureMemory` work. `Worker` runs a
+  file or `eval` code on its own thread with its own runtime and loop:
+  `workerData`, `argv`, `env`, `parentPort`, `postMessage` with transfer
+  lists of `ArrayBuffer` and `MessagePort`, `SharedArrayBuffer` with
+  `Atomics`, the events `online`, `message`, `error` and `exit` with the exit
+  code, and `terminate()`, which also stops a busy loop. `MessageChannel`,
+  `MessagePort`, `BroadcastChannel` and `receiveMessageOnPort` work within a
+  thread and between threads. `process.stdout` and `process.stderr` are
+  `Writable` streams of the library, created on the first access, so `pipe`
+  into them works.
 - Web Storage of the Node host: `localStorage`, `sessionStorage` and `Storage`
   are globals unless `--no-experimental-webstorage` (or `--no-webstorage`) is
   given, as in Node 26.14.0. `localStorage` keeps its data in the SQLite file of

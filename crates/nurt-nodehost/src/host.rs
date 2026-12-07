@@ -40,6 +40,8 @@ use crate::options::{InputType, NodeOptions};
 use crate::signals;
 use crate::version;
 
+mod worker_host;
+
 const BOOTSTRAP_SOURCE: &str = include_str!("bootstrap.js");
 
 /// State that the closures of the host share.
@@ -292,6 +294,10 @@ pub(crate) fn report_uncaught(
     if verdict == -1 {
         return Ok(());
     }
+    if verdict == -4 {
+        // A worker thread reported the error to its parent; the thread ends.
+        return Err(env.request_exit(exit_code::UNCAUGHT_EXCEPTION));
+    }
     if verdict == -2 {
         let failure = scope
             .get_named(internals, "listenerFailure")
@@ -403,9 +409,14 @@ fn install_host_object(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult
     Ok(host)
 }
 
-fn setup(scope: &mut dyn Scope, state: &Rc<HostState>, config: ProcessConfig) -> JsResult<()> {
+fn setup(
+    scope: &mut dyn Scope,
+    state: &Rc<HostState>,
+    config: ProcessConfig,
+    role: ThreadRole,
+) -> JsResult<()> {
     let flags = config.flags.clone();
-    let env = Environment::new(config, state.lp.clone(), ThreadRole::Main).install(scope);
+    let env = Environment::new(config, state.lp.clone(), role).install(scope);
     let _ = state.env.set(env.clone());
     let runtime = state.runtime.clone();
     scope.store_host_data(
@@ -722,6 +733,7 @@ fn report_stop(stop: Stop, state: &HostState) -> i32 {
 pub(crate) fn execute(options: NodeOptions, program: &str) -> i32 {
     mark_process_start();
     nurt_napi::install();
+    nurt_node_bindings::bindings::worker::set_entry(worker_host::run);
     for file in &options.env_files {
         if nurt_node_bindings::dotenv::apply_file(file).is_err() {
             write_stream(2, &format!("node: {file}: not found\n"));
@@ -782,7 +794,7 @@ pub(crate) fn execute(options: NodeOptions, program: &str) -> i32 {
     install_loop_hooks(&state);
     let config = build_config(&options, program, &runtime.info());
     let first = context.with(|scope| -> Result<(), Stop> {
-        if let Err(thrown) = setup(scope, &state, config) {
+        if let Err(thrown) = setup(scope, &state, config, ThreadRole::Main) {
             return Err(Stop::Fatal(scope.describe_thrown(&thrown).to_string()));
         }
         let main = run_main(scope, &state, &options);
