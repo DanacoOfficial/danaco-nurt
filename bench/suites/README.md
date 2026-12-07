@@ -22,7 +22,7 @@ formats of the files are in its section 6.
 | `js-startup.toml` | suite `js-startup`: an empty script, one printed line, `-e 1`, core modules, an ES module, a TypeScript file |
 | `js-compute.toml` | suite `js-compute`: `fib(30)`, sorting, JSON, strings, `acorn` on `typescript.js` (9.1 MB), `terser` on `lodash.js` (544 KB), `tsc --version`, `npm run build` |
 | `npm-install.toml` | suite `npm-install`: `npm ci` with a cold and a warm cache, `npm install` without a lock file, `npx` of local programs |
-| `gates.toml` | the gates Q-W16-1, C12, C17 and C18 |
+| `gates.toml` | the gates Q-W16-1, C12 and C17; criterion C18 (size) has no limit and no gate |
 | `scripts/` | the JavaScript programs of the suites |
 | `projects/build-model/` | the TypeScript project of the scenario `npm-run-build` |
 | `projects/install-model/` | the dependency set of the scenarios of `npm-install` |

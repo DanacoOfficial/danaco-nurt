@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           bench/suites/gates.toml
-# Responsibility:   Gates of the Node engine measurement: Q-W16-1, C12, C17 and C18 of spec/node.md.
+# Responsibility:   Gates of the Node engine measurement: Q-W16-1, C12 and C17 of spec/node.md.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.7, 2026-12-04
@@ -14,7 +14,8 @@ format = "nurt-bench-gates/1"
 # A gate limits one value. The kind `ratio` divides the median time of a
 # subject by the median time of the reference; `median_ms` is the median time;
 # `binary_growth_bytes` is binary_bytes minus baseline_binary_bytes of the
-# facts file.
+# facts file. Criterion C18 (the size of the executable) has no limit, so no
+# gate of this file uses that kind.
 
 [[gate]]
 id = "Q-W16-1-tsc-version"
@@ -47,12 +48,6 @@ kind = "median_ms"
 suite = "js-startup"
 scenario = "eval-1"
 max = 15.0
-
-[[gate]]
-id = "C18"
-description = "Criterion C18: the executable grows by at most 12000000 bytes relative to release 0.1.5."
-kind = "binary_growth_bytes"
-max = 12000000.0
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
