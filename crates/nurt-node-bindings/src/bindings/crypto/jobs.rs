@@ -23,6 +23,7 @@ use nurt_js::{CallInfo, ErrorKind, JsResult, Scope, ScopeExt, Thrown, Value, Val
 use num_bigint::BigUint;
 
 use super::cipher;
+use super::other_keys;
 use super::keys::{
     self, Asymmetric, Curve, KEY_PRIVATE, KEY_PUBLIC, KEY_SECRET, KeyData, Material, on_curve,
 };
@@ -121,6 +122,9 @@ pub(crate) fn hkdf_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<N
         return Err(errors::node_error(ErrorKind::TypeError, "ERR_CRYPTO_INVALID_DIGEST", format!("Invalid digest: {hash}")));
     }
     Ok(Box::new(move |scope| {
+        if Digest::new(&hash).is_some_and(|digest| digest.is_xof()) {
+            return Err(errors::node_error(ErrorKind::Error, "ERR_OSSL_XOF_DIGESTS_NOT_ALLOWED", "HKDF derivation failed"));
+        }
         let out = hkdf(&hash, &key, &salt, &info, length)
             .ok_or_else(|| errors::node_error(ErrorKind::RangeError, "ERR_CRYPTO_INVALID_KEYLEN", "Invalid key length"))?;
         scope.new_array_buffer_from_vec(out)
@@ -163,22 +167,7 @@ pub(crate) fn scrypt_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
     }))
 }
 
-// The digests and HMAC of crypto.subtle follow.
-
-/// `new HashJob(mode, algorithm, data[, outputLength])`.
-pub(crate) fn hash_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
-    let name = call.arg(scope, 1);
-    let name = scope.to_rust_string(name)?;
-    let data = call.arg(scope, 2);
-    let data = bytes(scope, data)?;
-    let Some(mut digest) = Digest::new(&name) else {
-        return Err(errors::node_error(ErrorKind::Error, "ERR_OSSL_EVP_UNSUPPORTED", "Digest method not supported"));
-    };
-    Ok(Box::new(move |scope| {
-        digest.update(&data);
-        scope.new_array_buffer_from_vec(digest.finish())
-    }))
-}
+// The HMAC of crypto.subtle follows.
 
 /// `new HmacJob(mode, signMode, hash, key, data, signature)`.
 pub(crate) fn hmac_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
@@ -503,11 +492,19 @@ pub(crate) fn ec_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
     }))
 }
 
-/// `new NamedKeyPairGenJob(mode, name, ...encoding)` for Ed25519 and X25519.
+/// `new NamedKeyPairGenJob(mode, name, ...encoding)` for Ed25519, X25519,
+/// Ed448, X448, ML-DSA and ML-KEM.
 pub(crate) fn named_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
     let name = call.arg(scope, 1);
     let name = scope.to_rust_string(name)?;
     let lower = name.to_ascii_lowercase();
+    if other_keys::is_named(&lower) {
+        let (_, output) = pair_output(scope, call, 2)?;
+        return Ok(Box::new(move |scope| {
+            let key = other_keys::generate_named(&lower).unwrap_or_else(|| Err(keys::unsupported()))?;
+            finish_pair(scope, Asymmetric::Other(key), output)
+        }));
+    }
     if lower != "ed25519" && lower != "x25519" {
         return Err(errors::node_error(
             ErrorKind::TypeError,
@@ -521,6 +518,104 @@ pub(crate) fn named_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
         let raw = if lower == "ed25519" { "ed25519" } else { "x25519" };
         let key = keys::raw_private(raw, &seed)?;
         finish_pair(scope, key, output)
+    }))
+}
+
+/// `new DsaKeyPairGenJob(mode, modulusLength, divisorLength, ...encoding)`;
+/// a divisor length of -1 takes the default of OpenSSL.
+pub(crate) fn dsa_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
+    let modulus = call.arg(scope, 1);
+    let modulus = number(scope, modulus).unwrap_or(0.0) as u64;
+    let divisor = call.arg(scope, 2);
+    let divisor = number(scope, divisor).unwrap_or(-1.0);
+    let divisor = if divisor < 0.0 { if modulus >= 2048 { 256 } else { 224 } } else { divisor as u64 };
+    let (_, output) = pair_output(scope, call, 3)?;
+    Ok(Box::new(move |scope| {
+        let key = other_keys::generate_dsa(modulus, divisor)?;
+        finish_pair(scope, Asymmetric::Other(key), output)
+    }))
+}
+
+/// `new DhKeyPairGenJob(mode, group, ...encoding)` or `new
+/// DhKeyPairGenJob(mode, prime | primeLength, generator, ...encoding)`.
+pub(crate) fn dh_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
+    let first = call.arg(scope, 1);
+    if let Some(group) = text(scope, first)? {
+        let Some((prime, generator)) = other_keys::dh_group(&group) else {
+            return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_UNKNOWN_DH_GROUP", "Unknown DH group"));
+        };
+        let (_, output) = pair_output(scope, call, 2)?;
+        return Ok(Box::new(move |scope| {
+            let key = other_keys::generate_dh(prime, generator, true)?;
+            finish_pair(scope, Asymmetric::Other(key), output)
+        }));
+    }
+    let length = number(scope, first);
+    let prime = if length.is_some() { None } else { Some(BigUint::from_bytes_be(&bytes(scope, first)?)) };
+    let generator = call.arg(scope, 2);
+    let generator = BigUint::from(number(scope, generator).unwrap_or(2.0) as u64);
+    let (_, output) = pair_output(scope, call, 3)?;
+    Ok(Box::new(move |scope| {
+        let prime = match prime {
+            Some(prime) => prime,
+            None => {
+                let bits = length.unwrap_or(0.0) as u64;
+                if bits < 512 {
+                    return Err(keys::ossl_error(
+                        "ERR_OSSL_DH_MODULUS_TOO_SMALL",
+                        "error:0280006F:Diffie-Hellman routines::modulus too small",
+                    ));
+                }
+                let twenty_four = BigUint::from(24_u32);
+                let rem = BigUint::from(23_u32);
+                generate_prime(bits, true, Some(&twenty_four), Some(&rem))
+                    .ok_or_else(|| operation_failed("prime generation"))?
+            }
+        };
+        let key = other_keys::generate_dh(prime, generator, false)?;
+        finish_pair(scope, Asymmetric::Other(key), output)
+    }))
+}
+
+/// `new KEMEncapsulateJob(mode, key...)`: the shared key and the ciphertext.
+pub(crate) fn kem_encapsulate_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
+    let mode = call.arg(scope, 0);
+    let web = number(scope, mode) == Some(2.0);
+    let arguments = [call.arg(scope, 1), call.arg(scope, 2), call.arg(scope, 3), call.arg(scope, 4), call.arg(scope, 5)];
+    let key = keys::key_from_arguments(scope, arguments, KEY_PUBLIC)?;
+    Ok(Box::new(move |scope| {
+        let Some(Asymmetric::Other(key)) = key.asymmetric() else {
+            return Err(keys::unsupported());
+        };
+        let (shared, ciphertext) = other_keys::encapsulate(key)?;
+        if web {
+            let result = scope.new_object()?;
+            let shared = scope.new_array_buffer_from_vec(shared)?;
+            scope.set_named(result, "sharedKey", shared)?;
+            let ciphertext = scope.new_array_buffer_from_vec(ciphertext)?;
+            scope.set_named(result, "ciphertext", ciphertext)?;
+            return Ok(result);
+        }
+        let shared = codec::make_buffer(scope, shared)?;
+        let ciphertext = codec::make_buffer(scope, ciphertext)?;
+        scope.new_array_from(&[shared, ciphertext])
+    }))
+}
+
+/// `new KEMDecapsulateJob(mode, key..., ciphertext)`: the shared key.
+pub(crate) fn kem_decapsulate_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
+    let mode = call.arg(scope, 0);
+    let web = number(scope, mode) == Some(2.0);
+    let arguments = [call.arg(scope, 1), call.arg(scope, 2), call.arg(scope, 3), call.arg(scope, 4), call.arg(scope, 5)];
+    let key = keys::key_from_arguments(scope, arguments, KEY_PRIVATE)?;
+    let ciphertext = call.arg(scope, 6);
+    let ciphertext = bytes(scope, ciphertext)?;
+    Ok(Box::new(move |scope| {
+        let Some(Asymmetric::Other(key)) = key.asymmetric() else {
+            return Err(keys::unsupported());
+        };
+        let shared = other_keys::decapsulate(key, &ciphertext)?;
+        if web { scope.new_array_buffer_from_vec(shared) } else { codec::make_buffer(scope, shared) }
     }))
 }
 
@@ -577,6 +672,9 @@ pub(crate) fn shared_secret(private: &Asymmetric, public: &Asymmetric) -> JsResu
                 return Err(keys::ossl_error("ERR_OSSL_FAILED_DURING_DERIVATION", "error:1C80006F:Provider routines::failed during derivation"));
             }
             Ok(shared.to_vec())
+        }
+        (Asymmetric::Other(private), Asymmetric::Other(public)) => {
+            other_keys::shared_secret(private, public).unwrap_or_else(|| Err(incompatible()))
         }
         _ => Err(incompatible()),
     }
