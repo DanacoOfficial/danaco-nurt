@@ -6,7 +6,7 @@
 // Responsibility:   A small reader and writer of DER, the encoding of the key, signature and certificate structures of the crypto binding.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! DER (X.690) for the structures of the crypto binding.

@@ -6,7 +6,7 @@
 // Responsibility:   The HTTP/2 engine of the Node layer: the h2 crate driven by hand over byte buffers, and the H2Engine class that exposes it to scripts.
 // Dependencies:     h2, http, bytes, tokio, nurt_js, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The HTTP/2 engine.

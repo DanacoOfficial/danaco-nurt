@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the list of Node-API symbols that the nurt executable exports.
 // Dependencies:     build_support/napi_symbols.rs, the nurt binary
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the export list of Node-API symbols.

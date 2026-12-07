@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of PEM certificates and private keys for the TLS engine.
 // Dependencies:     rustls
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! PEM parsing shared by the code that loads certificates and keys.

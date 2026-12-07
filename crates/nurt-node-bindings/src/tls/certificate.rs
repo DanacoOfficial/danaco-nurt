@@ -6,7 +6,7 @@
 // Responsibility:   The description of an X.509 certificate for getPeerCertificate().
 // Dependencies:     x509-parser, sha1, sha2
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The description of a certificate.

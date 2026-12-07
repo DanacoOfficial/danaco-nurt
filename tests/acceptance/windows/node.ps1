@@ -6,7 +6,7 @@
 # Responsibility:   Clean-machine acceptance of the Node.js host on Windows 11 (C1-C18).
 # Dependencies:     Windows PowerShell 5.1, prepare.ps1, curl.exe, network access to the npm registry
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 <#

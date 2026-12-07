@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the IPC channel of child processes of the node personality: fork, spawn with an ipc entry, send and disconnect.
 // Dependencies:     the nurt binary
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the IPC channel between a process of the node personality and the

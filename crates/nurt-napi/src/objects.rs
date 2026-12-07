@@ -6,7 +6,7 @@
 // Responsibility:   Node-API functions of objects: properties, arrays, functions, classes, wrapping, external values, references, handle scopes, promises, dates and scripts.
 // Dependencies:     std, nurt_js, crate::env, crate::types, crate::values
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Objects, functions, classes and the lifetime of values.

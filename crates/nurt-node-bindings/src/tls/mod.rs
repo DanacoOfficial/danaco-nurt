@@ -6,7 +6,7 @@
 // Responsibility:   The TLS engine of the Node layer on rustls: secure contexts, certificate verification and the handshake state machine.
 // Dependencies:     rustls, rustls-native-certs, x509-parser
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The TLS engine behind `internalBinding('tls_wrap')` and the `SecureContext`

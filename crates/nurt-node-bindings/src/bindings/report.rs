@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('report') binding: the settings of process.report and a diagnostic report built in JavaScript.
 // Dependencies:     nurt_js, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.8
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `report` binding.

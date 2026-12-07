@@ -7,7 +7,7 @@
 # Responsibility:   Clean-machine acceptance of the Node.js host on Linux (C1-C18).
 # Dependencies:     bash, coreutils, curl, python3, network access to the npm registry
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Runs the scenarios C1 to C18 of the clean-machine criteria of the Node.js
