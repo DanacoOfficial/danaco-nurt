@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Release scripts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-06 -->
+<!-- Version:          0.1.8, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Release scripts
@@ -17,7 +17,7 @@ The order of a release, the branches and the rule that `main` equals the current
 
 | Script | Purpose |
 |---|---|
-| `full-check.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--allow-dirty] [--list]` | Runs every check of the continuous integration, of the hygiene workflow and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
+| `full-check.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--allow-dirty] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |
 | `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--no-windows] [--no-setup]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
 | `clean-linux-check.sh <archive.tar.gz>` | Runs a Linux archive in a container of a minimal image. |
@@ -31,7 +31,7 @@ tools/release/full-check.sh --only fmt,commits --base origin/main
 tools/release/full-check.sh --list
 ```
 
-The pull requests of a release are checked in seconds; the builds, the tests and the workflows of the bindings (`bindings-*.yml`) run in full only after a merge into `main` or a release branch. The full check runs them before the merge, on a clean tree of the head of `release-X.Y.Z` (`--allow-dirty` records a tree with changes and does not fail on it). The release is merged into `main` only after the full check is green: the summary has no `FAIL` and the exit code is 0. The rule is part of [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md#the-full-check).
+Every pull request runs the whole workflow `ci.yml`, and the workflows of the bindings (`bindings-*.yml`) run for a pull request that changes their paths. The full check repeats these checks, adds the refresh of the patterns and the checks of every binding, and runs them before the merge, on a clean tree of the head of `release-X.Y.Z` (`--allow-dirty` records a tree with changes and does not fail on it). The release is merged into `main` only after the full check is green: the summary has no `FAIL` and the exit code is 0. The rule is part of [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md#the-full-check).
 
 The steps run in this order and all of them run even when one fails, so that one run lists every fault:
 
@@ -50,7 +50,7 @@ The steps run in this order and all of them run even when one fails, so that one
 | `deny`, `advisories` | `cargo deny check bans licenses sources` and `cargo deny check advisories` |
 | `hygiene-content`, `hygiene-style`, `hygiene-headers` | `tools/ci/repo-hygiene.sh --only content`, `--only style` and `--only headers` |
 | `commits` | `tools/ci/check-commits.sh <base>..HEAD` (`--base`, default `origin/main`) |
-| `shell-scripts` | ShellCheck of the tracked `*.sh` files, as in the job Shell scripts of `hygiene.yml`: without the test inputs under `tests/d1/migrate` and `tests/d5/code` and without the frozen copies under `tests/corpus/scripts` |
+| `shell-scripts` | ShellCheck of the tracked `*.sh` files, as in the job Shell scripts of `ci.yml`: without the test inputs under `tests/d1/migrate` and `tests/d5/code` and without the frozen copies under `tests/corpus/scripts` |
 | `actionlint` | `actionlint` on the workflow files |
 | `release-tests` | `python3 -I -m unittest discover -s packaging/tests -p 'test_*.py'`: the release scripts, the Windows resources, the setup wizard, the manifests and this script |
 | `bindings-python-types`, `bindings-python-test`, `bindings-python-mypy`, `bindings-python-ruff` | `python3 tools/gen_types.py --check`, the unit tests, `mypy` and `ruff` of `bindings/python` (the checks of `bindings-python.yml`) |

@@ -5,7 +5,7 @@ section: quality
 order: 8
 eyebrow: Quality
 lead: "Rules for code, commits and files in the repository, and the automated checks that enforce them."
-updated: 2026-12-06
+updated: 2026-12-07
 related: [quality/supply-chain, project/contributing, quality/testing]
 keywords: [clippy, rustfmt, conventional commits, DCO, hygiene, headers, CI, review]
 ---
@@ -42,7 +42,7 @@ Commit messages follow Conventional Commits 1.0.0: `<type>(<scope>)[!]: <summary
 feat(trash): record the pre-image of truncated files
 ```
 
-Every commit carries the sign-off of the Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <range>` checks the subject and the trailer of each commit in a range and exits with 1 when any commit is invalid. The job `commits` of `hygiene.yml` runs it on every pull request except those of the dependency bot. The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them.
+Every commit carries the sign-off of the Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <range>` checks the subject and the trailer of each commit in a range and exits with 1 when any commit is invalid. The job Commit messages and sign-off of `ci.yml` runs it on every pull request except those of the dependency bot. The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them.
 
 ## Licence headers
 
@@ -50,7 +50,7 @@ The licence of the product is stated only in `LICENSE` (Apache-2.0). Source file
 
 ## Automated checks
 
-`tools/ci/repo-hygiene.sh` has three groups of checks, run by the job `content` of the workflow `hygiene.yml` as three steps; the other jobs of that workflow check shell scripts with ShellCheck, workflow files with `actionlint`, and commits. The script runs a single check or a group with `--only` and lists them with `--list`; the allow list `tools/ci/hygiene-allow.txt` holds lines of the form `<check> <glob>`.
+`tools/ci/repo-hygiene.sh` has three groups of checks, run by the job Repository content of the workflow `ci.yml` as three steps; the jobs Shell scripts, Workflow files and Commit messages and sign-off of the same workflow check shell scripts with ShellCheck, workflow files with `actionlint`, and commits. The script runs a single check or a group with `--only` and lists them with `--list`; the allow list `tools/ci/hygiene-allow.txt` holds lines of the form `<check> <glob>`.
 
 | Group | Checks |
 |---|---|
