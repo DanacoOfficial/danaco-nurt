@@ -323,6 +323,12 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- README: added the badges for the version, the license and the status of the
+  `ci.yml` workflow, a maintainer line, an animation of an undo recorded with
+  the `nurt` executable (`branding/readme/`, reproducible with
+  `branding/readme/record-undo-demo.py`) and the section "Installation" with
+  the commands of the installation instructions on the website (installation
+  scripts, package managers, release archives) before "Building from source".
 - Criterion C18 of the Node host records the size of the executable without
   a limit: the gate of a growth of at most 12 000 000 bytes relative to 0.1.5
   is removed from `spec/node.md`, `bench/suites/gates.toml` and the acceptance
