@@ -15,14 +15,25 @@ use std::ffi::{c_char, c_int, c_void};
 
 use nurt_js::{ErrorKind, ErrorSpec, ObjectClass, PropertyKey, Scope, Thrown, Value, ValueKind};
 
-use crate::env::{arg, bytes_arg, entry, entry_js, entry_plain, out, out_opt, text_arg, to_napi, Outcome};
+use crate::env::{
+    Outcome, arg, bytes_arg, entry, entry_js, entry_plain, out, out_opt, text_arg, to_napi,
+};
 use crate::types::{
     napi_env, napi_extended_error_info, napi_status, napi_value, status, valuetype,
 };
 
 /// Fails with `expected` unless `value` has the kind `kind`.
-pub(crate) fn expect_kind(scope: &mut dyn Scope, value: Value, kind: ValueKind, expected: napi_status) -> Outcome {
-    if scope.kind(value) == kind { Ok(()) } else { Err(expected) }
+pub(crate) fn expect_kind(
+    scope: &mut dyn Scope,
+    value: Value,
+    kind: ValueKind,
+    expected: napi_status,
+) -> Outcome {
+    if scope.kind(value) == kind {
+        Ok(())
+    } else {
+        Err(expected)
+    }
 }
 
 /// Fails with `napi_object_expected` unless `value` is an object or a function.
@@ -33,7 +44,11 @@ pub(crate) fn expect_object(scope: &mut dyn Scope, value: Value) -> Outcome {
     }
 }
 
-fn create(env: napi_env, result: *mut napi_value, make: impl FnOnce(&mut dyn Scope) -> nurt_js::JsResult<Value>) -> napi_status {
+fn create(
+    env: napi_env,
+    result: *mut napi_value,
+    make: impl FnOnce(&mut dyn Scope) -> nurt_js::JsResult<Value>,
+) -> napi_status {
     entry(env, |env_ref, scope| {
         let value = env_ref.js(make(scope))?;
         out(result, to_napi(value))
@@ -62,7 +77,11 @@ pub extern "C" fn napi_get_global(env: napi_env, result: *mut napi_value) -> nap
 
 /// `napi_get_boolean`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_boolean(env: napi_env, value: bool, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_get_boolean(
+    env: napi_env,
+    value: bool,
+    result: *mut napi_value,
+) -> napi_status {
     create(env, result, |scope| Ok(scope.boolean(value)))
 }
 
@@ -70,25 +89,41 @@ pub extern "C" fn napi_get_boolean(env: napi_env, value: bool, result: *mut napi
 
 /// `napi_create_int32`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_int32(env: napi_env, value: i32, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_int32(
+    env: napi_env,
+    value: i32,
+    result: *mut napi_value,
+) -> napi_status {
     create(env, result, |scope| Ok(scope.number(f64::from(value))))
 }
 
 /// `napi_create_uint32`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_uint32(env: napi_env, value: u32, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_uint32(
+    env: napi_env,
+    value: u32,
+    result: *mut napi_value,
+) -> napi_status {
     create(env, result, |scope| Ok(scope.number(f64::from(value))))
 }
 
 /// `napi_create_int64`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_int64(env: napi_env, value: i64, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_int64(
+    env: napi_env,
+    value: i64,
+    result: *mut napi_value,
+) -> napi_status {
     create(env, result, |scope| Ok(scope.number(value as f64)))
 }
 
 /// `napi_create_double`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_double(env: napi_env, value: f64, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_double(
+    env: napi_env,
+    value: f64,
+    result: *mut napi_value,
+) -> napi_status {
     create(env, result, |scope| Ok(scope.number(value)))
 }
 
@@ -118,31 +153,53 @@ fn to_uint32(number: f64) -> u32 {
 
 /// `napi_get_value_double`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_value_double(env: napi_env, value: napi_value, result: *mut f64) -> napi_status {
+pub extern "C" fn napi_get_value_double(
+    env: napi_env,
+    value: napi_value,
+    result: *mut f64,
+) -> napi_status {
     number_of(env, value, |number| out(result, number))
 }
 
 /// `napi_get_value_int32`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_value_int32(env: napi_env, value: napi_value, result: *mut i32) -> napi_status {
+pub extern "C" fn napi_get_value_int32(
+    env: napi_env,
+    value: napi_value,
+    result: *mut i32,
+) -> napi_status {
     number_of(env, value, |number| out(result, to_int32(number)))
 }
 
 /// `napi_get_value_uint32`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_value_uint32(env: napi_env, value: napi_value, result: *mut u32) -> napi_status {
+pub extern "C" fn napi_get_value_uint32(
+    env: napi_env,
+    value: napi_value,
+    result: *mut u32,
+) -> napi_status {
     number_of(env, value, |number| out(result, to_uint32(number)))
 }
 
 /// `napi_get_value_int64`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_value_int64(env: napi_env, value: napi_value, result: *mut i64) -> napi_status {
-    number_of(env, value, |number| out(result, if number.is_finite() { number as i64 } else { 0 }))
+pub extern "C" fn napi_get_value_int64(
+    env: napi_env,
+    value: napi_value,
+    result: *mut i64,
+) -> napi_status {
+    number_of(env, value, |number| {
+        out(result, if number.is_finite() { number as i64 } else { 0 })
+    })
 }
 
 /// `napi_get_value_bool`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_value_bool(env: napi_env, value: napi_value, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_get_value_bool(
+    env: napi_env,
+    value: napi_value,
+    result: *mut bool,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
         let flag = scope.as_bool(value).ok_or(status::BOOLEAN_EXPECTED)?;
@@ -154,13 +211,21 @@ pub extern "C" fn napi_get_value_bool(env: napi_env, value: napi_value, result: 
 
 /// `napi_create_bigint_int64`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_bigint_int64(env: napi_env, value: i64, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_bigint_int64(
+    env: napi_env,
+    value: i64,
+    result: *mut napi_value,
+) -> napi_status {
     create(env, result, |scope| scope.bigint_from_i64(value))
 }
 
 /// `napi_create_bigint_uint64`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_bigint_uint64(env: napi_env, value: u64, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_bigint_uint64(
+    env: napi_env,
+    value: u64,
+    result: *mut napi_value,
+) -> napi_status {
     create(env, result, |scope| scope.bigint_from_u64(value))
 }
 
@@ -313,7 +378,11 @@ pub extern "C" fn node_api_create_property_key_latin1(
 
 fn units_arg<'a>(text: *const u16, length: usize) -> Result<&'a [u16], napi_status> {
     if text.is_null() {
-        return if length == 0 || length == crate::types::NAPI_AUTO_LENGTH { Ok(&[]) } else { Err(status::INVALID_ARG) };
+        return if length == 0 || length == crate::types::NAPI_AUTO_LENGTH {
+            Ok(&[])
+        } else {
+            Err(status::INVALID_ARG)
+        };
     }
     let count = if length == crate::types::NAPI_AUTO_LENGTH {
         let mut count = 0;
@@ -388,7 +457,12 @@ pub extern "C" fn node_api_create_external_string_utf16(
 /// Copies `units` into a buffer of `capacity` units with a terminating zero
 /// and reports the count; the protocol of the `napi_get_value_string_*`
 /// functions.
-fn copy_out<T: Copy + Default>(units: &[T], buffer: *mut T, capacity: usize, result: *mut usize) -> Outcome {
+fn copy_out<T: Copy + Default>(
+    units: &[T],
+    buffer: *mut T,
+    capacity: usize,
+    result: *mut usize,
+) -> Outcome {
     if buffer.is_null() {
         return out(result, units.len());
     }
@@ -468,7 +542,11 @@ pub extern "C" fn napi_get_value_string_utf16(
 
 /// `napi_create_symbol`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_symbol(env: napi_env, description: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_symbol(
+    env: napi_env,
+    description: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     entry(env, |env_ref, scope| {
         let text = match crate::env::from_napi(description) {
             None => None,
@@ -517,7 +595,12 @@ pub extern "C" fn napi_typeof(env: napi_env, value: napi_value, result: *mut c_i
     })
 }
 
-fn class_check(env: napi_env, value: napi_value, result: *mut bool, test: impl FnOnce(Option<ObjectClass>) -> bool) -> napi_status {
+fn class_check(
+    env: napi_env,
+    value: napi_value,
+    result: *mut bool,
+    test: impl FnOnce(Option<ObjectClass>) -> bool,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
         let class = scope.object_class(value);
@@ -527,7 +610,11 @@ fn class_check(env: napi_env, value: napi_value, result: *mut bool, test: impl F
 
 /// `napi_is_array`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_is_array(env: napi_env, value: napi_value, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_is_array(
+    env: napi_env,
+    value: napi_value,
+    result: *mut bool,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
         let flag = scope.is_array(value);
@@ -537,7 +624,11 @@ pub extern "C" fn napi_is_array(env: napi_env, value: napi_value, result: *mut b
 
 /// `napi_is_error`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_is_error(env: napi_env, value: napi_value, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_is_error(
+    env: napi_env,
+    value: napi_value,
+    result: *mut bool,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
         let flag = scope.is_error(value);
@@ -553,43 +644,87 @@ pub extern "C" fn napi_is_date(env: napi_env, value: napi_value, result: *mut bo
 
 /// `napi_is_promise`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_is_promise(env: napi_env, value: napi_value, result: *mut bool) -> napi_status {
-    class_check(env, value, result, |class| class == Some(ObjectClass::Promise))
+pub extern "C" fn napi_is_promise(
+    env: napi_env,
+    value: napi_value,
+    result: *mut bool,
+) -> napi_status {
+    class_check(env, value, result, |class| {
+        class == Some(ObjectClass::Promise)
+    })
 }
 
 /// `napi_is_arraybuffer`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_is_arraybuffer(env: napi_env, value: napi_value, result: *mut bool) -> napi_status {
-    class_check(env, value, result, |class| class == Some(ObjectClass::ArrayBuffer))
+pub extern "C" fn napi_is_arraybuffer(
+    env: napi_env,
+    value: napi_value,
+    result: *mut bool,
+) -> napi_status {
+    class_check(env, value, result, |class| {
+        class == Some(ObjectClass::ArrayBuffer)
+    })
 }
 
 /// `node_api_is_sharedarraybuffer`.
 #[unsafe(no_mangle)]
-pub extern "C" fn node_api_is_sharedarraybuffer(env: napi_env, value: napi_value, result: *mut bool) -> napi_status {
-    class_check(env, value, result, |class| class == Some(ObjectClass::SharedArrayBuffer))
+pub extern "C" fn node_api_is_sharedarraybuffer(
+    env: napi_env,
+    value: napi_value,
+    result: *mut bool,
+) -> napi_status {
+    class_check(env, value, result, |class| {
+        class == Some(ObjectClass::SharedArrayBuffer)
+    })
 }
 
 /// `napi_is_typedarray`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_is_typedarray(env: napi_env, value: napi_value, result: *mut bool) -> napi_status {
-    class_check(env, value, result, |class| matches!(class, Some(ObjectClass::TypedArray(_))))
+pub extern "C" fn napi_is_typedarray(
+    env: napi_env,
+    value: napi_value,
+    result: *mut bool,
+) -> napi_status {
+    class_check(env, value, result, |class| {
+        matches!(class, Some(ObjectClass::TypedArray(_)))
+    })
 }
 
 /// `napi_is_dataview`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_is_dataview(env: napi_env, value: napi_value, result: *mut bool) -> napi_status {
-    class_check(env, value, result, |class| class == Some(ObjectClass::DataView))
+pub extern "C" fn napi_is_dataview(
+    env: napi_env,
+    value: napi_value,
+    result: *mut bool,
+) -> napi_status {
+    class_check(env, value, result, |class| {
+        class == Some(ObjectClass::DataView)
+    })
 }
 
 /// `napi_is_buffer`: every `ArrayBuffer` view counts, as in Node.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_is_buffer(env: napi_env, value: napi_value, result: *mut bool) -> napi_status {
-    class_check(env, value, result, |class| matches!(class, Some(ObjectClass::TypedArray(_) | ObjectClass::DataView)))
+pub extern "C" fn napi_is_buffer(
+    env: napi_env,
+    value: napi_value,
+    result: *mut bool,
+) -> napi_status {
+    class_check(env, value, result, |class| {
+        matches!(
+            class,
+            Some(ObjectClass::TypedArray(_) | ObjectClass::DataView)
+        )
+    })
 }
 
 /// `napi_strict_equals`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_strict_equals(env: napi_env, a: napi_value, b: napi_value, result: *mut bool) -> napi_status {
+pub extern "C" fn napi_strict_equals(
+    env: napi_env,
+    a: napi_value,
+    b: napi_value,
+    result: *mut bool,
+) -> napi_status {
     entry(env, |_env_ref, scope| {
         let (a, b) = (arg(a)?, arg(b)?);
         let flag = scope.strict_equals(a, b);
@@ -601,7 +736,11 @@ pub extern "C" fn napi_strict_equals(env: napi_env, a: napi_value, b: napi_value
 
 /// `napi_coerce_to_bool`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_coerce_to_bool(env: napi_env, value: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_coerce_to_bool(
+    env: napi_env,
+    value: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |_env_ref, scope| {
         let value = arg(value)?;
         let flag = scope.to_boolean(value);
@@ -611,7 +750,11 @@ pub extern "C" fn napi_coerce_to_bool(env: napi_env, value: napi_value, result: 
 
 /// `napi_coerce_to_number`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_coerce_to_number(env: napi_env, value: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_coerce_to_number(
+    env: napi_env,
+    value: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let value = arg(value)?;
         let number = env_ref.js(scope.to_number(value))?;
@@ -621,7 +764,11 @@ pub extern "C" fn napi_coerce_to_number(env: napi_env, value: napi_value, result
 
 /// `napi_coerce_to_string`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_coerce_to_string(env: napi_env, value: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_coerce_to_string(
+    env: napi_env,
+    value: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let value = arg(value)?;
         let text = env_ref.js(scope.to_string(value))?;
@@ -631,7 +778,11 @@ pub extern "C" fn napi_coerce_to_string(env: napi_env, value: napi_value, result
 
 /// `napi_coerce_to_object`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_coerce_to_object(env: napi_env, value: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_coerce_to_object(
+    env: napi_env,
+    value: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     entry_js(env, |env_ref, scope| {
         let value = arg(value)?;
         let object = env_ref.js(scope.to_object(value))?;
@@ -641,7 +792,13 @@ pub extern "C" fn napi_coerce_to_object(env: napi_env, value: napi_value, result
 
 // The section holds the errors and the exceptions.
 
-fn create_error(env: napi_env, kind: ErrorKind, code: napi_value, message: napi_value, result: *mut napi_value) -> napi_status {
+fn create_error(
+    env: napi_env,
+    kind: ErrorKind,
+    code: napi_value,
+    message: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     entry(env, |env_ref, scope| {
         let message = arg(message)?;
         let text = scope.as_string(message).ok_or(status::STRING_EXPECTED)?;
@@ -656,29 +813,54 @@ fn create_error(env: napi_env, kind: ErrorKind, code: napi_value, message: napi_
 
 /// `napi_create_error`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_error(env: napi_env, code: napi_value, msg: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_error(
+    env: napi_env,
+    code: napi_value,
+    msg: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     create_error(env, ErrorKind::Error, code, msg, result)
 }
 
 /// `napi_create_type_error`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_type_error(env: napi_env, code: napi_value, msg: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_type_error(
+    env: napi_env,
+    code: napi_value,
+    msg: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     create_error(env, ErrorKind::TypeError, code, msg, result)
 }
 
 /// `napi_create_range_error`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_create_range_error(env: napi_env, code: napi_value, msg: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_create_range_error(
+    env: napi_env,
+    code: napi_value,
+    msg: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     create_error(env, ErrorKind::RangeError, code, msg, result)
 }
 
 /// `node_api_create_syntax_error`.
 #[unsafe(no_mangle)]
-pub extern "C" fn node_api_create_syntax_error(env: napi_env, code: napi_value, msg: napi_value, result: *mut napi_value) -> napi_status {
+pub extern "C" fn node_api_create_syntax_error(
+    env: napi_env,
+    code: napi_value,
+    msg: napi_value,
+    result: *mut napi_value,
+) -> napi_status {
     create_error(env, ErrorKind::SyntaxError, code, msg, result)
 }
 
-fn throw_error(env: napi_env, kind: ErrorKind, code: *const c_char, message: *const c_char) -> napi_status {
+fn throw_error(
+    env: napi_env,
+    kind: ErrorKind,
+    code: *const c_char,
+    message: *const c_char,
+) -> napi_status {
     entry_plain(env, |env_ref| {
         let text = text_arg(message, crate::types::NAPI_AUTO_LENGTH)?.into_owned();
         let mut spec = ErrorSpec::new(kind, text);
@@ -702,25 +884,41 @@ pub extern "C" fn napi_throw(env: napi_env, error: napi_value) -> napi_status {
 
 /// `napi_throw_error`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_throw_error(env: napi_env, code: *const c_char, msg: *const c_char) -> napi_status {
+pub extern "C" fn napi_throw_error(
+    env: napi_env,
+    code: *const c_char,
+    msg: *const c_char,
+) -> napi_status {
     throw_error(env, ErrorKind::Error, code, msg)
 }
 
 /// `napi_throw_type_error`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_throw_type_error(env: napi_env, code: *const c_char, msg: *const c_char) -> napi_status {
+pub extern "C" fn napi_throw_type_error(
+    env: napi_env,
+    code: *const c_char,
+    msg: *const c_char,
+) -> napi_status {
     throw_error(env, ErrorKind::TypeError, code, msg)
 }
 
 /// `napi_throw_range_error`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_throw_range_error(env: napi_env, code: *const c_char, msg: *const c_char) -> napi_status {
+pub extern "C" fn napi_throw_range_error(
+    env: napi_env,
+    code: *const c_char,
+    msg: *const c_char,
+) -> napi_status {
     throw_error(env, ErrorKind::RangeError, code, msg)
 }
 
 /// `node_api_throw_syntax_error`.
 #[unsafe(no_mangle)]
-pub extern "C" fn node_api_throw_syntax_error(env: napi_env, code: *const c_char, msg: *const c_char) -> napi_status {
+pub extern "C" fn node_api_throw_syntax_error(
+    env: napi_env,
+    code: *const c_char,
+    msg: *const c_char,
+) -> napi_status {
     throw_error(env, ErrorKind::SyntaxError, code, msg)
 }
 
@@ -732,18 +930,28 @@ pub extern "C" fn napi_is_exception_pending(env: napi_env, result: *mut bool) ->
 
 /// `napi_get_and_clear_last_exception`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_and_clear_last_exception(env: napi_env, result: *mut napi_value) -> napi_status {
+pub extern "C" fn napi_get_and_clear_last_exception(
+    env: napi_env,
+    result: *mut napi_value,
+) -> napi_status {
     entry(env, |env_ref, scope| {
-        let value = env_ref.take_pending_value(scope).unwrap_or_else(|| scope.undefined());
+        let value = env_ref
+            .take_pending_value(scope)
+            .unwrap_or_else(|| scope.undefined());
         out(result, to_napi(value))
     })
 }
 
 /// `napi_get_last_error_info`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_last_error_info(env: napi_env, result: *mut *const napi_extended_error_info) -> napi_status {
+pub extern "C" fn napi_get_last_error_info(
+    env: napi_env,
+    result: *mut *const napi_extended_error_info,
+) -> napi_status {
     // SAFETY: a non-null `napi_env` is an environment of this layer.
-    let Some(env_ref) = (unsafe { env.as_ref() }) else { return status::INVALID_ARG };
+    let Some(env_ref) = (unsafe { env.as_ref() }) else {
+        return status::INVALID_ARG;
+    };
     match out(result, env_ref.last_error_info()) {
         Ok(()) => status::OK,
         Err(code) => code,
@@ -752,10 +960,18 @@ pub extern "C" fn napi_get_last_error_info(env: napi_env, result: *mut *const na
 
 /// `napi_fatal_error`: prints the message and aborts the process.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_fatal_error(location: *const c_char, location_len: usize, message: *const c_char, message_len: usize) -> ! {
+pub extern "C" fn napi_fatal_error(
+    location: *const c_char,
+    location_len: usize,
+    message: *const c_char,
+    message_len: usize,
+) -> ! {
     let location = text_arg(location, location_len).unwrap_or_default();
     let message = text_arg(message, message_len).unwrap_or_default();
-    #[allow(clippy::print_stderr, reason = "a fatal error of an add-on is reported on the standard error before the abort")]
+    #[allow(
+        clippy::print_stderr,
+        reason = "a fatal error of an add-on is reported on the standard error before the abort"
+    )]
     {
         eprintln!("FATAL ERROR: {location} {message}");
     }

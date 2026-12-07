@@ -29,7 +29,10 @@ pub(crate) struct OsslError {
 
 impl OsslError {
     pub(crate) fn new(code: &'static str, message: &str) -> OsslError {
-        OsslError { code, message: message.to_owned() }
+        OsslError {
+            code,
+            message: message.to_owned(),
+        }
     }
 }
 
@@ -60,19 +63,32 @@ pub(crate) fn certificates(text: &[u8]) -> Result<Vec<CertificateDer<'static>>, 
 /// The first private key of a PEM text (PKCS#8, PKCS#1 or SEC1).
 ///
 /// An encrypted key is rejected: the passphrase is not applied.
-pub(crate) fn private_key(text: &[u8], passphrase: Option<&str>) -> Result<PrivateKeyDer<'static>, OsslError> {
+pub(crate) fn private_key(
+    text: &[u8],
+    passphrase: Option<&str>,
+) -> Result<PrivateKeyDer<'static>, OsslError> {
     let encrypted = text
         .windows(10)
         .any(|window| window == b"ENCRYPTED " || window == b"Proc-Type:");
     if encrypted {
         return Err(if passphrase.is_some() {
-            OsslError::new("ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported")
+            OsslError::new(
+                "ERR_OSSL_UNSUPPORTED",
+                "error:1E08010C:DECODER routines::unsupported",
+            )
         } else {
-            OsslError::new("ERR_MISSING_PASSPHRASE", "Passphrase required for encrypted key")
+            OsslError::new(
+                "ERR_MISSING_PASSPHRASE",
+                "Passphrase required for encrypted key",
+            )
         });
     }
-    PrivateKeyDer::from_pem_slice(text)
-        .map_err(|_| OsslError::new("ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported"))
+    PrivateKeyDer::from_pem_slice(text).map_err(|_| {
+        OsslError::new(
+            "ERR_OSSL_UNSUPPORTED",
+            "error:1E08010C:DECODER routines::unsupported",
+        )
+    })
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -48,9 +48,13 @@ use std::time::Duration;
 
 use nurt_js::{CallInfo, JsResult, Persistent, PropertyKey, Scope, ScopeExt, Value, ValueKind};
 
-use crate::bindings::stream_wrap::{Endpoint, StreamState, close_stream, set_referenced, stream_of};
+use crate::bindings::stream_wrap::{
+    Endpoint, StreamState, close_stream, set_referenced, stream_of,
+};
 use crate::environment::Environment;
-use crate::loop_api::{HandleCallback, HandleId, HandleKind, LoopRemote, WorkCompletion, WorkFn, WorkOutput};
+use crate::loop_api::{
+    HandleCallback, HandleId, HandleKind, LoopRemote, WorkCompletion, WorkFn, WorkOutput,
+};
 use crate::uv;
 
 #[cfg(unix)]
@@ -130,11 +134,17 @@ fn code_of(name: &str) -> i32 {
 }
 
 /// The state of the handle `this`; `create` makes it when it is missing.
-fn local_state(scope: &mut dyn Scope, this: Value, create: bool) -> JsResult<Option<Rc<LocalState>>> {
+fn local_state(
+    scope: &mut dyn Scope,
+    this: Value,
+    create: bool,
+) -> JsResult<Option<Rc<LocalState>>> {
     let key = scope.symbol_for(STATE_SYMBOL)?;
     let marker = scope.get(this, PropertyKey::Value(key))?;
     if matches!(scope.kind(marker), ValueKind::Object) {
-        return Ok(scope.wrapped(marker)?.and_then(|data| data.downcast::<LocalState>().ok()));
+        return Ok(scope
+            .wrapped(marker)?
+            .and_then(|data| data.downcast::<LocalState>().ok()));
     }
     if !create {
         return Ok(None);
@@ -163,11 +173,15 @@ fn bind_path(local: &LocalState, stream: &StreamState, path: &str) -> i32 {
     if local.bound.borrow().is_some() {
         return code_of("EINVAL");
     }
-    let created = crate::sockets::unix_socket().and_then(|fd| crate::sockets::unix_bind(fd.as_raw_fd(), path).map(|()| fd));
+    let created = crate::sockets::unix_socket()
+        .and_then(|fd| crate::sockets::unix_bind(fd.as_raw_fd(), path).map(|()| fd));
     match created {
         Ok(fd) => {
             stream.fd.set(fd.as_raw_fd());
-            *local.bound.borrow_mut() = Some(Bound { fd, path: path.to_owned() });
+            *local.bound.borrow_mut() = Some(Bound {
+                fd,
+                path: path.to_owned(),
+            });
             0
         }
         Err(error) => uv::from_io_error(&error),
@@ -181,7 +195,10 @@ fn bind_path(local: &LocalState, _stream: &StreamState, path: &str) -> i32 {
     }
     match crate::windows_pipe::create_instance(path, true) {
         Ok(first) => {
-            *local.bound.borrow_mut() = Some(Bound { name: path.to_owned(), first: Some(first) });
+            *local.bound.borrow_mut() = Some(Bound {
+                name: path.to_owned(),
+                first: Some(first),
+            });
             0
         }
         Err(error) => uv::from_io_error(&error),
@@ -214,11 +231,17 @@ pub(crate) fn listen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
         .name("nurt-pipe-accept".to_owned())
         .spawn(move || accept_loop(accepting, &thread_stop, &remote, target_id));
     if let Err(error) = spawned {
-        Environment::from_scope(scope)?.loop_core().handle_close(started.handle, None);
+        Environment::from_scope(scope)?
+            .loop_core()
+            .handle_close(started.handle, None);
         scope.persistent_delete(started.target);
         return Ok(code_value(scope, uv::from_io_error(&error)));
     }
-    *local.listener.borrow_mut() = Some(Listener { stop: started.stop, handle: started.handle, target: started.target });
+    *local.listener.borrow_mut() = Some(Listener {
+        stop: started.stop,
+        handle: started.handle,
+        target: started.target,
+    });
     Ok(scope.number(0.0))
 }
 
@@ -266,7 +289,12 @@ fn begin_listener(scope: &mut dyn Scope, this: Value, local: &LocalState) -> JsR
         core.handle_unref(handle);
     }
     let target = scope.persist(this, 1)?;
-    Ok(Started { stop: Arc::new(AtomicBool::new(false)), handle, target, remote: core.remote() })
+    Ok(Started {
+        stop: Arc::new(AtomicBool::new(false)),
+        handle,
+        target,
+        remote: core.remote(),
+    })
 }
 
 /// Accepts connections until `stop` is set; every result goes to the loop.
@@ -325,9 +353,16 @@ fn accept_loop(accepting: Accepting, stop: &AtomicBool, remote: &LoopRemote, tar
 
 /// Posts one accepted stream or failure to the loop; `false` when the loop is
 /// gone. A failure makes the thread rest before it tries again.
-fn post_connection(remote: &LoopRemote, target_id: u64, result: Result<Stream, i32>, stop: &AtomicBool) -> bool {
+fn post_connection(
+    remote: &LoopRemote,
+    target_id: u64,
+    result: Result<Stream, i32>,
+    stop: &AtomicBool,
+) -> bool {
     let failed = result.is_err();
-    let posted = remote.post(Box::new(move |scope: &mut dyn Scope| deliver(scope, Persistent::from_raw(target_id), result)));
+    let posted = remote.post(Box::new(move |scope: &mut dyn Scope| {
+        deliver(scope, Persistent::from_raw(target_id), result)
+    }));
     if posted && failed && !stop.load(Ordering::Relaxed) {
         std::thread::sleep(ACCEPT_REST);
     }
@@ -349,10 +384,14 @@ fn attach_stream(state: &StreamState, stream: Stream) {
 /// A new `Pipe` handle over an accepted or connected stream.
 fn new_handle(scope: &mut dyn Scope, stream: Stream) -> JsResult<Value> {
     let Some(kept) = scope.host_data_as::<Persistent>(CLASS_KEY) else {
-        return Err(crate::errors::invalid_state("the Pipe class is not registered"));
+        return Err(crate::errors::invalid_state(
+            "the Pipe class is not registered",
+        ));
     };
     let Some(class) = scope.persistent_get(*kept) else {
-        return Err(crate::errors::invalid_state("the Pipe class is not registered"));
+        return Err(crate::errors::invalid_state(
+            "the Pipe class is not registered",
+        ));
     };
     let kind = scope.number(0.0);
     let handle = scope.construct(class, &[kind])?;
@@ -388,14 +427,21 @@ fn deliver(scope: &mut dyn Scope, target: Persistent, result: Result<Stream, i32
 /// The work of a connect: the connected stream to `path`.
 #[cfg(unix)]
 fn connect_work(local: Option<&LocalState>, path: String) -> WorkFn {
-    let bound = local.and_then(|local| local.bound.borrow().as_ref().and_then(|bound| bound.fd.try_clone().ok()));
+    let bound = local.and_then(|local| {
+        local
+            .bound
+            .borrow()
+            .as_ref()
+            .and_then(|bound| bound.fd.try_clone().ok())
+    });
     Box::new(move || -> WorkOutput {
         let connected: Result<Stream, i32> = (|| {
             let fd = match bound {
                 Some(fd) => fd,
                 None => crate::sockets::unix_socket().map_err(|error| uv::from_io_error(&error))?,
             };
-            crate::sockets::unix_connect(fd.as_raw_fd(), &path).map_err(|error| uv::from_io_error(&error))?;
+            crate::sockets::unix_connect(fd.as_raw_fd(), &path)
+                .map_err(|error| uv::from_io_error(&error))?;
             Ok(UnixStream::from(fd))
         })();
         Box::new(connected)
@@ -405,7 +451,8 @@ fn connect_work(local: Option<&LocalState>, path: String) -> WorkFn {
 #[cfg(windows)]
 fn connect_work(_local: Option<&LocalState>, path: String) -> WorkFn {
     Box::new(move || -> WorkOutput {
-        let connected: Result<Stream, i32> = crate::windows_pipe::connect(&path).map_err(|error| uv::from_io_error(&error));
+        let connected: Result<Stream, i32> =
+            crate::windows_pipe::connect(&path).map_err(|error| uv::from_io_error(&error));
         Box::new(connected)
     })
 }
@@ -451,7 +498,11 @@ pub(crate) fn connect(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
             if scope.is_callable(callback) {
                 let status = scope.number(f64::from(status));
                 let yes = scope.boolean(true);
-                scope.call(callback, request_value, &[status, handle, request_value, yes, yes])?;
+                scope.call(
+                    callback,
+                    request_value,
+                    &[status, handle, request_value, yes, yes],
+                )?;
             }
             Ok(())
         }),
@@ -493,7 +544,10 @@ fn change_mode(local: &LocalState, mode: i32) -> i32 {
         if current & wanted == wanted {
             Ok(())
         } else {
-            std::fs::set_permissions(&bound.path, std::fs::Permissions::from_mode(current | wanted))
+            std::fs::set_permissions(
+                &bound.path,
+                std::fs::Permissions::from_mode(current | wanted),
+            )
         }
     });
     match outcome {
@@ -509,7 +563,10 @@ fn change_mode(_local: &LocalState, _mode: i32) -> i32 {
 
 /// `setPendingInstances(count)`: a pipe server takes as many instances as
 /// clients connect, so the call has no effect.
-pub(crate) fn set_pending_instances(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
+pub(crate) fn set_pending_instances(
+    scope: &mut dyn Scope,
+    _call: &CallInfo<'_>,
+) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
@@ -521,7 +578,9 @@ fn release(scope: &mut dyn Scope, this: Value) -> JsResult<()> {
     let listener = local.listener.borrow_mut().take();
     if let Some(listener) = listener {
         listener.stop.store(true, Ordering::Relaxed);
-        Environment::from_scope(scope)?.loop_core().handle_close(listener.handle, None);
+        Environment::from_scope(scope)?
+            .loop_core()
+            .handle_close(listener.handle, None);
         scope.persistent_delete(listener.target);
     }
     let bound = local.bound.borrow_mut().take();
@@ -546,7 +605,11 @@ pub(crate) fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
 }
 
 /// `ref()` and `unref()`: the listener and the stream follow the same flag.
-pub(crate) fn reference(scope: &mut dyn Scope, call: &CallInfo<'_>, referenced: bool) -> JsResult<Value> {
+pub(crate) fn reference(
+    scope: &mut dyn Scope,
+    call: &CallInfo<'_>,
+    referenced: bool,
+) -> JsResult<Value> {
     if let Some(local) = local_state(scope, call.this, false)? {
         local.unreferenced.set(!referenced);
         if let Some(listener) = local.listener.borrow().as_ref() {

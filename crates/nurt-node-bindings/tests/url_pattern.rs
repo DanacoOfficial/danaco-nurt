@@ -85,7 +85,9 @@ fn constructor_resolves_a_relative_pattern_against_the_base_url() {
 
 #[test]
 fn constructor_drops_the_default_port_of_a_special_scheme() {
-    let text = evaluate("new URLPattern({ protocol: 'http', port: '80' }).port + '|' + new URLPattern({ protocol: 'http', port: '8080' }).port");
+    let text = evaluate(
+        "new URLPattern({ protocol: 'http', port: '80' }).port + '|' + new URLPattern({ protocol: 'http', port: '8080' }).port",
+    );
     assert_eq!(text, "|8080");
 }
 
@@ -97,7 +99,10 @@ fn constructor_reports_invalid_patterns_as_type_errors() {
           show(() => new URLPattern({ pathname: '/:a(?<x>b)' }))].join('|')",
     );
     let error = "TypeError:ERR_INVALID_URL_PATTERN";
-    assert_eq!(text, format!("{error}|{error}|{error}|{error}|{error}|{error}"));
+    assert_eq!(
+        text,
+        format!("{error}|{error}|{error}|{error}|{error}|{error}")
+    );
 }
 
 #[test]
@@ -120,7 +125,10 @@ fn exec_with_an_init_object_keeps_the_object_in_the_inputs() {
          const s = p.exec({ pathname: '/b' });
          [show(() => p.exec({ pathname: '/b' }, 'https://x/')), JSON.stringify(s.inputs), JSON.stringify(s.pathname.groups), String(p.exec('http://x/b', 'x')), String(p.exec(undefined))].join('|')",
     );
-    assert_eq!(text, "TypeError:ERR_OPERATION_FAILED|[{\"pathname\":\"/b\"}]|{\"a\":\"b\"}|null|null");
+    assert_eq!(
+        text,
+        "TypeError:ERR_OPERATION_FAILED|[{\"pathname\":\"/b\"}]|{\"a\":\"b\"}|null|null"
+    );
 }
 
 #[test]

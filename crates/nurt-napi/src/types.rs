@@ -17,7 +17,10 @@
 //! did not create.
 
 #![allow(non_camel_case_types, reason = "the names are those of the C headers")]
-#![allow(dead_code, reason = "the module mirrors the complete C headers, including codes that the layer does not return")]
+#![allow(
+    dead_code,
+    reason = "the module mirrors the complete C headers, including codes that the layer does not return"
+)]
 
 use std::ffi::{c_char, c_int, c_uint, c_void};
 
@@ -161,18 +164,25 @@ pub struct napi_node_version {
 }
 
 /// Native callback (`napi_callback`).
-pub type napi_callback = Option<unsafe extern "C" fn(env: napi_env, info: napi_callback_info) -> napi_value>;
+pub type napi_callback =
+    Option<unsafe extern "C" fn(env: napi_env, info: napi_callback_info) -> napi_value>;
 /// Finalizer (`napi_finalize`).
 pub type napi_finalize =
     Option<unsafe extern "C" fn(env: napi_env, data: *mut c_void, hint: *mut c_void)>;
 /// Body of asynchronous work (`napi_async_execute_callback`).
-pub type napi_async_execute_callback = Option<unsafe extern "C" fn(env: napi_env, data: *mut c_void)>;
+pub type napi_async_execute_callback =
+    Option<unsafe extern "C" fn(env: napi_env, data: *mut c_void)>;
 /// Completion of asynchronous work (`napi_async_complete_callback`).
 pub type napi_async_complete_callback =
     Option<unsafe extern "C" fn(env: napi_env, status: napi_status, data: *mut c_void)>;
 /// Call of a threadsafe function on the main thread (`napi_threadsafe_function_call_js`).
 pub type napi_threadsafe_function_call_js = Option<
-    unsafe extern "C" fn(env: napi_env, js_callback: napi_value, context: *mut c_void, data: *mut c_void),
+    unsafe extern "C" fn(
+        env: napi_env,
+        js_callback: napi_value,
+        context: *mut c_void,
+        data: *mut c_void,
+    ),
 >;
 /// Cleanup hook (`napi_cleanup_hook`).
 pub type napi_cleanup_hook = Option<unsafe extern "C" fn(arg: *mut c_void)>;

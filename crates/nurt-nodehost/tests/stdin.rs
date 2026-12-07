@@ -21,7 +21,10 @@
 #![cfg(unix)]
 // Tests stop at the first unexpected value by unwrapping or panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(unsafe_code, reason = "the tests replace descriptor 0 with dup and dup2")]
+#![allow(
+    unsafe_code,
+    reason = "the tests replace descriptor 0 with dup and dup2"
+)]
 
 use std::ffi::OsString;
 use std::fs::File;
@@ -52,7 +55,9 @@ enum Input {
 }
 
 fn run_script(source: &str, input: &Input, name: &str) -> i32 {
-    let _exclusive = DESCRIPTOR_ZERO.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _exclusive = DESCRIPTOR_ZERO
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("stdin-{name}"));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
@@ -70,7 +75,8 @@ fn run_script(source: &str, input: &Input, name: &str) -> i32 {
             // SAFETY: the array has room for the two descriptors of pipe.
             assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
             // SAFETY: both descriptors are new and owned only here.
-            let (reader, mut writer) = unsafe { (File::from_raw_fd(fds[0]), File::from_raw_fd(fds[1])) };
+            let (reader, mut writer) =
+                unsafe { (File::from_raw_fd(fds[0]), File::from_raw_fd(fds[1])) };
             if let Input::ClosedPipe(bytes) = input {
                 writer.write_all(bytes).unwrap();
                 drop(writer);
@@ -185,7 +191,6 @@ fn process_stdin_reads_pipes() {
         });\n\
         process.stdin.pipe(sink);";
     assert_eq!(run_script(piped, &pipe, "pipe-pipe"), 0);
-
 }
 
 #[test]
@@ -216,7 +221,6 @@ fn process_stdin_reads_files_and_the_empty_device() {
           if (seen !== 0) process.exit(2);\n\
         });";
     assert_eq!(run_script(empty, &Input::Null, "null"), 0);
-
 }
 
 #[test]
@@ -231,7 +235,14 @@ fn process_stdin_has_one_kind_and_never_keeps_the_process_alive() {
 
     let unread = "if (process.stdin.fd !== 0) process.exit(2);";
     assert_eq!(run_script(unread, &Input::SilentPipe, "unread-touched"), 0);
-    assert_eq!(run_script("process.stdout.write('');", &Input::SilentPipe, "unread-ignored"), 0);
+    assert_eq!(
+        run_script(
+            "process.stdout.write('');",
+            &Input::SilentPipe,
+            "unread-ignored"
+        ),
+        0
+    );
 
     let unref = "process.stdin.on('data', () => {});\n\
         process.stdin.unref();";

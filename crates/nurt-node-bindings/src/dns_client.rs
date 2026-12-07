@@ -121,7 +121,10 @@ impl Settings {
             .ok()
             .filter(|millis| *millis > 0)
             .map_or(DEFAULT_TIMEOUT, Duration::from_millis);
-        let tries = u32::try_from(tries).ok().filter(|count| *count > 0).unwrap_or(DEFAULT_TRIES);
+        let tries = u32::try_from(tries)
+            .ok()
+            .filter(|count| *count > 0)
+            .unwrap_or(DEFAULT_TRIES);
         let max_timeout = u64::try_from(max_timeout_ms)
             .ok()
             .filter(|millis| *millis > 0)
@@ -140,7 +143,8 @@ impl Settings {
     /// doubled for every earlier round, bounded by `max_timeout`.
     fn wait_for(&self, round: u32) -> Duration {
         let wait = self.timeout.saturating_mul(1 << round.min(MAX_DOUBLINGS));
-        self.max_timeout.map_or(wait, |bound| wait.min(bound.max(self.timeout)))
+        self.max_timeout
+            .map_or(wait, |bound| wait.min(bound.max(self.timeout)))
     }
 }
 
@@ -238,7 +242,10 @@ pub(crate) fn reverse_name(ip: IpAddr) -> Result<Name, Failure> {
     let text = match ip {
         IpAddr::V4(address) => {
             let octets = address.octets();
-            format!("{}.{}.{}.{}.in-addr.arpa.", octets[3], octets[2], octets[1], octets[0])
+            format!(
+                "{}.{}.{}.{}.in-addr.arpa.",
+                octets[3], octets[2], octets[1], octets[0]
+            )
         }
         IpAddr::V6(address) => {
             let mut text = String::with_capacity(73);
@@ -279,7 +286,11 @@ pub(crate) fn system_hosts_path() -> std::path::PathBuf {
     #[cfg(windows)]
     {
         let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
-        Path::new(&root).join("System32").join("drivers").join("etc").join("hosts")
+        Path::new(&root)
+            .join("System32")
+            .join("drivers")
+            .join("etc")
+            .join("hosts")
     }
     #[cfg(not(windows))]
     {
@@ -291,13 +302,21 @@ pub(crate) fn system_hosts_path() -> std::path::PathBuf {
 /// and returns the first usable answer: a message with the code `NoError` or
 /// `NXDomain`. A server that fails, refuses or stays silent is skipped; the
 /// failure of the last attempt is the result when no server gives an answer.
-pub(crate) fn lookup(settings: &Settings, name: &Name, record_type: RecordType, cancel: &Cancel) -> Result<Message, Failure> {
+pub(crate) fn lookup(
+    settings: &Settings,
+    name: &Name,
+    record_type: RecordType,
+    cancel: &Cancel,
+) -> Result<Message, Failure> {
     let mut query = Message::query();
     query.metadata.recursion_desired = true;
     query.add_query(Query::query(name.clone(), record_type));
     let id = query.metadata.id;
     let bytes = query.to_vec().map_err(|_| Failure::BadName)?;
-    let question = Question { name: name.clone(), record_type };
+    let question = Question {
+        name: name.clone(),
+        record_type,
+    };
     let mut last = Failure::ConnRefused;
     for round in 0..settings.tries.max(1) {
         let wait = settings.wait_for(round);
@@ -335,7 +354,11 @@ pub(crate) fn answers(message: &Message, wanted: &[RecordType]) -> Result<Vec<Re
         .filter(|record| wanted.contains(&record.record_type()))
         .cloned()
         .collect();
-    if found.is_empty() { Err(Failure::NoData) } else { Ok(found) }
+    if found.is_empty() {
+        Err(Failure::NoData)
+    } else {
+        Ok(found)
+    }
 }
 
 fn exchange(
@@ -356,7 +379,9 @@ fn exchange(
 
 fn failure_of(error: &io::Error) -> Failure {
     match error.kind() {
-        io::ErrorKind::ConnectionRefused | io::ErrorKind::ConnectionReset | io::ErrorKind::NotFound => Failure::ConnRefused,
+        io::ErrorKind::ConnectionRefused
+        | io::ErrorKind::ConnectionReset
+        | io::ErrorKind::NotFound => Failure::ConnRefused,
         io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => Failure::Timeout,
         _ => Failure::ConnRefused,
     }
@@ -372,8 +397,18 @@ fn udp_exchange(
     cancel: &Cancel,
 ) -> Result<Message, Failure> {
     let local = match server {
-        SocketAddr::V4(_) => SocketAddr::new(settings.local_v4.map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), IpAddr::V4), 0),
-        SocketAddr::V6(_) => SocketAddr::new(settings.local_v6.map_or(IpAddr::V6(Ipv6Addr::UNSPECIFIED), IpAddr::V6), 0),
+        SocketAddr::V4(_) => SocketAddr::new(
+            settings
+                .local_v4
+                .map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), IpAddr::V4),
+            0,
+        ),
+        SocketAddr::V6(_) => SocketAddr::new(
+            settings
+                .local_v6
+                .map_or(IpAddr::V6(Ipv6Addr::UNSPECIFIED), IpAddr::V6),
+            0,
+        ),
     };
     let socket = UdpSocket::bind(local).map_err(|error| failure_of(&error))?;
     socket.connect(server).map_err(|error| failure_of(&error))?;
@@ -393,12 +428,19 @@ fn udp_exchange(
             .map_err(|error| failure_of(&error))?;
         match socket.recv(&mut buffer) {
             Ok(length) => {
-                let message = buffer.get(..length).and_then(|bytes| Message::from_vec(bytes).ok());
-                if let Some(message) = message.filter(|message| is_answer_to(message, id, question)) {
+                let message = buffer
+                    .get(..length)
+                    .and_then(|bytes| Message::from_vec(bytes).ok());
+                if let Some(message) = message.filter(|message| is_answer_to(message, id, question))
+                {
                     return Ok(message);
                 }
             }
-            Err(error) if matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) => {}
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                ) => {}
             Err(error) => return Err(failure_of(&error)),
         }
     }
@@ -416,16 +458,27 @@ fn tcp_exchange(
         return Err(Failure::Cancelled);
     }
     let length = u16::try_from(query.len()).map_err(|_| Failure::BadName)?;
-    let mut stream = TcpStream::connect_timeout(&server, wait).map_err(|error| failure_of(&error))?;
-    stream.set_read_timeout(Some(wait)).map_err(|error| failure_of(&error))?;
-    stream.set_write_timeout(Some(wait)).map_err(|error| failure_of(&error))?;
+    let mut stream =
+        TcpStream::connect_timeout(&server, wait).map_err(|error| failure_of(&error))?;
+    stream
+        .set_read_timeout(Some(wait))
+        .map_err(|error| failure_of(&error))?;
+    stream
+        .set_write_timeout(Some(wait))
+        .map_err(|error| failure_of(&error))?;
     let mut framed = length.to_be_bytes().to_vec();
     framed.extend_from_slice(query);
-    stream.write_all(&framed).map_err(|error| failure_of(&error))?;
+    stream
+        .write_all(&framed)
+        .map_err(|error| failure_of(&error))?;
     let mut prefix = [0_u8; 2];
-    stream.read_exact(&mut prefix).map_err(|error| failure_of(&error))?;
+    stream
+        .read_exact(&mut prefix)
+        .map_err(|error| failure_of(&error))?;
     let mut body = vec![0_u8; usize::from(u16::from_be_bytes(prefix))];
-    stream.read_exact(&mut body).map_err(|error| failure_of(&error))?;
+    stream
+        .read_exact(&mut body)
+        .map_err(|error| failure_of(&error))?;
     Message::from_vec(&body)
         .ok()
         .filter(|message| is_answer_to(message, id, question))
@@ -469,7 +522,11 @@ mod tests {
                 message.metadata.response_code = code;
                 if with_record {
                     let name = message.queries[0].name().clone();
-                    message.add_answer(Record::from_rdata(name, 42, RData::A(A(Ipv4Addr::new(192, 0, 2, 7)))));
+                    message.add_answer(Record::from_rdata(
+                        name,
+                        42,
+                        RData::A(A(Ipv4Addr::new(192, 0, 2, 7))),
+                    ));
                 }
                 if let Ok(bytes) = message.to_vec() {
                     let _ = socket.send_to(&bytes, peer);
@@ -496,8 +553,16 @@ mod tests {
 
     #[test]
     fn resolv_conf_lists_nameservers() {
-        let servers = parse_resolv_conf("# comment\nnameserver 192.0.2.1\nsearch example.org\nnameserver fe80::1%eth0 # tail\nnameserver bad\n");
-        assert_eq!(servers, ["192.0.2.1:53".parse().unwrap(), "[fe80::1]:53".parse().unwrap()]);
+        let servers = parse_resolv_conf(
+            "# comment\nnameserver 192.0.2.1\nsearch example.org\nnameserver fe80::1%eth0 # tail\nnameserver bad\n",
+        );
+        assert_eq!(
+            servers,
+            [
+                "192.0.2.1:53".parse().unwrap(),
+                "[fe80::1]:53".parse().unwrap()
+            ]
+        );
     }
 
     #[test]
@@ -524,20 +589,28 @@ mod tests {
         let name = domain_name("example.test").unwrap();
         let server = serve(1, ResponseCode::NoError, false);
         let message = lookup(&settings_for(server), &name, RecordType::A, &cancel_token()).unwrap();
-        assert_eq!(answers(&message, &[RecordType::A]).unwrap_err(), Failure::NoData);
+        assert_eq!(
+            answers(&message, &[RecordType::A]).unwrap_err(),
+            Failure::NoData
+        );
         let server = serve(1, ResponseCode::NXDomain, false);
         let message = lookup(&settings_for(server), &name, RecordType::A, &cancel_token()).unwrap();
-        assert_eq!(answers(&message, &[RecordType::A]).unwrap_err(), Failure::NotFound);
+        assert_eq!(
+            answers(&message, &[RecordType::A]).unwrap_err(),
+            Failure::NotFound
+        );
     }
 
     #[test]
     fn server_failure_and_refusal_are_reported() {
         let name = domain_name("example.test").unwrap();
         let server = serve(2, ResponseCode::ServFail, false);
-        let failure = lookup(&settings_for(server), &name, RecordType::A, &cancel_token()).unwrap_err();
+        let failure =
+            lookup(&settings_for(server), &name, RecordType::A, &cancel_token()).unwrap_err();
         assert_eq!(failure, Failure::ServFail);
         let server = serve(2, ResponseCode::Refused, false);
-        let failure = lookup(&settings_for(server), &name, RecordType::A, &cancel_token()).unwrap_err();
+        let failure =
+            lookup(&settings_for(server), &name, RecordType::A, &cancel_token()).unwrap_err();
         assert_eq!(failure, Failure::Refused);
     }
 
@@ -547,13 +620,22 @@ mod tests {
         let closed = UdpSocket::bind("127.0.0.1:0").unwrap();
         let address = closed.local_addr().unwrap();
         drop(closed);
-        let failure = lookup(&settings_for(address), &name, RecordType::A, &cancel_token()).unwrap_err();
+        let failure = lookup(
+            &settings_for(address),
+            &name,
+            RecordType::A,
+            &cancel_token(),
+        )
+        .unwrap_err();
         assert_eq!(failure, Failure::ConnRefused);
         let silent = UdpSocket::bind("127.0.0.1:0").unwrap();
         let mut settings = settings_for(silent.local_addr().unwrap());
         settings.timeout = Duration::from_millis(100);
         settings.tries = 1;
-        assert_eq!(lookup(&settings, &name, RecordType::A, &cancel_token()).unwrap_err(), Failure::Timeout);
+        assert_eq!(
+            lookup(&settings, &name, RecordType::A, &cancel_token()).unwrap_err(),
+            Failure::Timeout
+        );
     }
 
     #[test]
@@ -564,7 +646,10 @@ mod tests {
         let token = Cancel::new(&epoch);
         epoch.fetch_add(1, Ordering::SeqCst);
         let name = domain_name("example.test").unwrap();
-        assert_eq!(lookup(&settings, &name, RecordType::A, &token).unwrap_err(), Failure::Cancelled);
+        assert_eq!(
+            lookup(&settings, &name, RecordType::A, &token).unwrap_err(),
+            Failure::Cancelled
+        );
     }
 
     #[test]

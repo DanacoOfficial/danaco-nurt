@@ -25,9 +25,9 @@ use nurt_js::{
     PromiseHook, PromiseState, RejectionEvent, Runtime, RuntimeOptions, Scope, ScopeExt,
     ScriptOptions, Termination, Thrown, Value, ValueKind, native_fn,
 };
-use nurt_node_bindings::bindings::{async_wrap, builtins};
 use nurt_node_bindings::bindings::errors::ErrorCallbacks;
 use nurt_node_bindings::bindings::task_queue::{PromiseRejectEvent, TaskQueueHooks};
+use nurt_node_bindings::bindings::{async_wrap, builtins};
 use nurt_node_bindings::{
     Environment, EventLoop, HandleId, LoopConfig, LoopCore, MEMORY_PROBE_HOST_KEY, MemoryProbe,
     ProcessConfig, RunMode, RunOutcome, SignalCallback, TaskQueue, ThreadRole, internal_binding,
@@ -447,12 +447,14 @@ fn setup(
     state.internals.set(Some(scope.persist(internals, 1)?));
     loaders::install(scope, &state.loaders)?;
     let starter = Rc::downgrade(state);
-    state.loaders.set_library_starter(Rc::new(move |scope: &mut dyn Scope| {
-        let Some(state) = starter.upgrade() else {
-            return Err(Thrown::error("the host state was released"));
-        };
-        start_library(scope, &state)
-    }));
+    state
+        .loaders
+        .set_library_starter(Rc::new(move |scope: &mut dyn Scope| {
+            let Some(state) = starter.upgrade() else {
+                return Err(Thrown::error("the host state was released"));
+            };
+            start_library(scope, &state)
+        }));
     Ok(())
 }
 
@@ -473,7 +475,9 @@ fn start_library(scope: &mut dyn Scope, state: &HostState) -> JsResult<()> {
     let process = scope.get_named(global, "process")?;
     crate::bootstrap::run_host_realm(scope, process, binding)?;
     let Some((_, require)) = builtins::internal_loaders(scope) else {
-        return Err(Thrown::error("internal/bootstrap/realm did not set the loaders"));
+        return Err(Thrown::error(
+            "internal/bootstrap/realm did not set the loaders",
+        ));
     };
     let adopt = scope.get_named(internals, "adoptLibrary")?;
     scope.call(adopt, internals, &[require])?;

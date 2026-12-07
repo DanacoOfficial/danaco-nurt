@@ -31,7 +31,8 @@ pub(crate) const PREFIXES: [&str; 3] = ["napi_", "node_api_", "uv_"];
 
 /// The sorted names of the exported functions of the Rust files in `directory`.
 pub(crate) fn exported_functions(directory: &Path) -> Result<Vec<String>, String> {
-    let entries = fs::read_dir(directory).map_err(|error| format!("{}: {error}", directory.display()))?;
+    let entries =
+        fs::read_dir(directory).map_err(|error| format!("{}: {error}", directory.display()))?;
     let mut files: Vec<_> = entries
         .filter_map(Result::ok)
         .map(|entry| entry.path())
@@ -40,7 +41,8 @@ pub(crate) fn exported_functions(directory: &Path) -> Result<Vec<String>, String
     files.sort();
     let mut names = Vec::new();
     for file in files {
-        let text = fs::read_to_string(&file).map_err(|error| format!("{}: {error}", file.display()))?;
+        let text =
+            fs::read_to_string(&file).map_err(|error| format!("{}: {error}", file.display()))?;
         let found = scan(&text).map_err(|message| format!("{}: {message}", file.display()))?;
         names.extend(found);
     }
@@ -68,15 +70,21 @@ pub(crate) fn scan(text: &str) -> Result<Vec<String>, String> {
         match (marked, definition_name(line)) {
             (true, Some(name)) => {
                 if !PREFIXES.iter().any(|prefix| name.starts_with(prefix)) {
-                    return Err(format!("line {number}: `{name}` is exported but has no Node-API prefix"));
+                    return Err(format!(
+                        "line {number}: `{name}` is exported but has no Node-API prefix"
+                    ));
                 }
                 names.push(name.to_owned());
             }
             (true, None) => {
-                return Err(format!("line {number}: no_mangle is not followed by a public extern \"C\" function"));
+                return Err(format!(
+                    "line {number}: no_mangle is not followed by a public extern \"C\" function"
+                ));
             }
             (false, Some(name)) => {
-                return Err(format!("line {number}: the extern \"C\" function `{name}` has no no_mangle attribute"));
+                return Err(format!(
+                    "line {number}: the extern \"C\" function `{name}` has no no_mangle attribute"
+                ));
             }
             (false, None) => {}
         }

@@ -477,6 +477,8 @@ their own version numbers, described in the specification.
 - `cargo doc` with `-D warnings` passes again: the documentation of
   `nurt-node-bindings` names its private modules and functions as code spans
   instead of links that rustdoc cannot resolve.
+- `cargo fmt --all --check` passes again for the crates `nurt-cli`,
+  `nurt-js`, `nurt-napi`, `nurt-node-bindings` and `nurt-nodehost`.
 - `guessHandleType` of the Node host returns the index of the handle type
   (`TCP`, `TTY`, `UDP`, `FILE`, `PIPE`, `UNKNOWN`) that the library of Node
   26.14.0 expects instead of its name, so `net.Socket({ fd })`, the standard

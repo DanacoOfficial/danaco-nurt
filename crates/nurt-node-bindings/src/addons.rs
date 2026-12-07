@@ -22,7 +22,8 @@ use nurt_js::{JsResult, Scope, Value};
 
 /// Loads the add-on at `filename` into the module object `module`; `flags` are
 /// the `dlopen` flags of the caller.
-pub type AddonLoader = fn(scope: &mut dyn Scope, module: Value, filename: &str, flags: i32) -> JsResult<()>;
+pub type AddonLoader =
+    fn(scope: &mut dyn Scope, module: Value, filename: &str, flags: i32) -> JsResult<()>;
 
 static LOADER: OnceLock<AddonLoader> = OnceLock::new();
 

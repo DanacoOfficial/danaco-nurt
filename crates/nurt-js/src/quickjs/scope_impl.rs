@@ -49,11 +49,7 @@ impl QjsScope {
     }
 
     /// Runs `body` with the frame switched to the context of a realm.
-    fn in_realm<T>(
-        &mut self,
-        anchor: Value,
-        body: impl FnOnce(&mut QjsScope) -> T,
-    ) -> JsResult<T> {
+    fn in_realm<T>(&mut self, anchor: Value, body: impl FnOnce(&mut QjsScope) -> T) -> JsResult<T> {
         let ctx = self.realm_context(anchor)?;
         let saved = std::mem::replace(&mut self.ctx, ctx);
         let result = body(self);

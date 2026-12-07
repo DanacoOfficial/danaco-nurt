@@ -31,7 +31,10 @@ use rustls::crypto::{CryptoProvider, WebPkiSupportedAlgorithms};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::server::WebPkiClientVerifier;
 use rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
-use rustls::{CertificateError, DigitallySignedStruct, DistinguishedName, Error, RootCertStore, SignatureScheme};
+use rustls::{
+    CertificateError, DigitallySignedStruct, DistinguishedName, Error, RootCertStore,
+    SignatureScheme,
+};
 
 /// A failed verification, named as OpenSSL names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,32 +74,46 @@ pub(crate) fn is_self_signed(der: &[u8]) -> bool {
 fn classify(error: &Error, chain: &[CertificateDer<'_>]) -> VerifyFailure {
     let failure = |code, reason| VerifyFailure { code, reason };
     match error {
-        Error::InvalidCertificate(CertificateError::Expired | CertificateError::ExpiredContext { .. }) => {
-            failure("CERT_HAS_EXPIRED", "certificate has expired")
-        }
-        Error::InvalidCertificate(CertificateError::NotValidYet | CertificateError::NotValidYetContext { .. }) => {
-            failure("CERT_NOT_YET_VALID", "certificate is not yet valid")
-        }
+        Error::InvalidCertificate(
+            CertificateError::Expired | CertificateError::ExpiredContext { .. },
+        ) => failure("CERT_HAS_EXPIRED", "certificate has expired"),
+        Error::InvalidCertificate(
+            CertificateError::NotValidYet | CertificateError::NotValidYetContext { .. },
+        ) => failure("CERT_NOT_YET_VALID", "certificate is not yet valid"),
         // A certificate that is a CA used as the end entity (`Other`) and an unknown
         // issuer are told apart by the chain, as OpenSSL does.
-        Error::InvalidCertificate(CertificateError::UnknownIssuer | CertificateError::Other(_)) => match chain {
-            [only] if is_self_signed(only) => failure("DEPTH_ZERO_SELF_SIGNED_CERT", "self-signed certificate"),
-            [_] => failure("UNABLE_TO_VERIFY_LEAF_SIGNATURE", "unable to verify the first certificate"),
-            [.., last] if is_self_signed(last) => {
-                failure("SELF_SIGNED_CERT_IN_CHAIN", "self-signed certificate in certificate chain")
+        Error::InvalidCertificate(CertificateError::UnknownIssuer | CertificateError::Other(_)) => {
+            match chain {
+                [only] if is_self_signed(only) => {
+                    failure("DEPTH_ZERO_SELF_SIGNED_CERT", "self-signed certificate")
+                }
+                [_] => failure(
+                    "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+                    "unable to verify the first certificate",
+                ),
+                [.., last] if is_self_signed(last) => failure(
+                    "SELF_SIGNED_CERT_IN_CHAIN",
+                    "self-signed certificate in certificate chain",
+                ),
+                _ => failure(
+                    "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+                    "unable to get local issuer certificate",
+                ),
             }
-            _ => failure("UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "unable to get local issuer certificate"),
-        },
+        }
         Error::InvalidCertificate(CertificateError::BadSignature) => {
             failure("CERT_SIGNATURE_FAILURE", "certificate signature failure")
         }
-        Error::InvalidCertificate(CertificateError::Revoked) => failure("CERT_REVOKED", "certificate revoked"),
-        Error::InvalidCertificate(CertificateError::InvalidPurpose | CertificateError::InvalidPurposeContext { .. }) => {
-            failure("INVALID_PURPOSE", "unsupported certificate purpose")
+        Error::InvalidCertificate(CertificateError::Revoked) => {
+            failure("CERT_REVOKED", "certificate revoked")
         }
-        Error::InvalidCertificate(CertificateError::BadEncoding) => {
-            failure("ERROR_IN_CERT_NOT_BEFORE_FIELD", "format error in certificate")
-        }
+        Error::InvalidCertificate(
+            CertificateError::InvalidPurpose | CertificateError::InvalidPurposeContext { .. },
+        ) => failure("INVALID_PURPOSE", "unsupported certificate purpose"),
+        Error::InvalidCertificate(CertificateError::BadEncoding) => failure(
+            "ERROR_IN_CERT_NOT_BEFORE_FIELD",
+            "format error in certificate",
+        ),
         _ => failure("CERT_REJECTED", "certificate rejected"),
     }
 }
@@ -117,7 +134,10 @@ fn within_validity(der: &[u8], now: UnixTime) -> Result<(), Error> {
     Ok(())
 }
 
-fn chain_of(end_entity: &CertificateDer<'_>, intermediates: &[CertificateDer<'_>]) -> Vec<CertificateDer<'static>> {
+fn chain_of(
+    end_entity: &CertificateDer<'_>,
+    intermediates: &[CertificateDer<'_>],
+) -> Vec<CertificateDer<'static>> {
     let mut chain = vec![end_entity.clone().into_owned()];
     chain.extend(intermediates.iter().map(|item| item.clone().into_owned()));
     chain
@@ -148,7 +168,12 @@ impl NodeServerVerifier {
                 .build()
                 .ok()
         };
-        NodeServerVerifier { inner, trusted, algorithms: provider.signature_verification_algorithms, outcome }
+        NodeServerVerifier {
+            inner,
+            trusted,
+            algorithms: provider.signature_verification_algorithms,
+            outcome,
+        }
     }
 
     fn check(
@@ -159,7 +184,11 @@ impl NodeServerVerifier {
         ocsp_response: &[u8],
         now: UnixTime,
     ) -> Result<(), Error> {
-        if self.trusted.iter().any(|item| item.as_ref() == end_entity.as_ref()) {
+        if self
+            .trusted
+            .iter()
+            .any(|item| item.as_ref() == end_entity.as_ref())
+        {
             return within_validity(end_entity.as_ref(), now);
         }
         let Some(inner) = &self.inner else {
@@ -185,7 +214,10 @@ impl ServerCertVerifier for NodeServerVerifier {
         now: UnixTime,
     ) -> Result<ServerCertVerified, Error> {
         if let Err(error) = self.check(end_entity, intermediates, server_name, ocsp_response, now) {
-            record(&self.outcome, classify(&error, &chain_of(end_entity, intermediates)));
+            record(
+                &self.outcome,
+                classify(&error, &chain_of(end_entity, intermediates)),
+            );
         }
         Ok(ServerCertVerified::assertion())
     }
@@ -239,7 +271,12 @@ impl NodeClientVerifier {
                 .build()
                 .ok()
         };
-        NodeClientVerifier { inner, trusted, algorithms: provider.signature_verification_algorithms, outcome }
+        NodeClientVerifier {
+            inner,
+            trusted,
+            algorithms: provider.signature_verification_algorithms,
+            outcome,
+        }
     }
 
     fn check(
@@ -248,13 +285,19 @@ impl NodeClientVerifier {
         intermediates: &[CertificateDer<'_>],
         now: UnixTime,
     ) -> Result<(), Error> {
-        if self.trusted.iter().any(|item| item.as_ref() == end_entity.as_ref()) {
+        if self
+            .trusted
+            .iter()
+            .any(|item| item.as_ref() == end_entity.as_ref())
+        {
             return within_validity(end_entity.as_ref(), now);
         }
         let Some(inner) = &self.inner else {
             return Err(Error::InvalidCertificate(CertificateError::UnknownIssuer));
         };
-        inner.verify_client_cert(end_entity, intermediates, now).map(|_| ())
+        inner
+            .verify_client_cert(end_entity, intermediates, now)
+            .map(|_| ())
     }
 }
 
@@ -281,7 +324,10 @@ impl ClientCertVerifier for NodeClientVerifier {
         now: UnixTime,
     ) -> Result<ClientCertVerified, Error> {
         if let Err(error) = self.check(end_entity, intermediates, now) {
-            record(&self.outcome, classify(&error, &chain_of(end_entity, intermediates)));
+            record(
+                &self.outcome,
+                classify(&error, &chain_of(end_entity, intermediates)),
+            );
         }
         Ok(ClientCertVerified::assertion())
     }

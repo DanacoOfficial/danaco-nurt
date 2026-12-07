@@ -36,14 +36,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use nurt_js::{
-    CallInfo, ClassSpec, ErrorKind, JsResult, MemberSpec, Scope, ScopeExt, Value, ValueKind, native_fn,
+    CallInfo, ClassSpec, ErrorKind, JsResult, MemberSpec, Scope, ScopeExt, Value, ValueKind,
+    native_fn,
 };
 
 use crate::bindings::fs::codec;
 use crate::errors;
 use crate::tls::certificate::{CertInfo, KeyInfo, describe, info_access};
 use crate::tls::secure_context::{bytes_arg, context_of};
-use crate::tls::session::{HANDSHAKE_DONE, PEER_CLOSED, Session, CLIENT_HELLO, FAILED};
+use crate::tls::session::{CLIENT_HELLO, FAILED, HANDSHAKE_DONE, PEER_CLOSED, Session};
 use crate::tls::verify::is_self_signed;
 
 struct EngineHandle {
@@ -63,11 +64,20 @@ fn engine_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<EngineHandle>> 
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = call.arg(scope, 0);
     let Some(context) = context_of(scope, context)? else {
-        return Err(errors::node_error(ErrorKind::TypeError, "ERR_TLS_INVALID_CONTEXT", "context must be a SecureContext"));
+        return Err(errors::node_error(
+            ErrorKind::TypeError,
+            "ERR_TLS_INVALID_CONTEXT",
+            "context must be a SecureContext",
+        ));
     };
     let server = call.arg(scope, 1);
     let server = scope.to_boolean(server);
-    scope.wrap(call.this, Rc::new(EngineHandle { session: RefCell::new(Session::new(context, server)) }))?;
+    scope.wrap(
+        call.this,
+        Rc::new(EngineHandle {
+            session: RefCell::new(Session::new(context, server)),
+        }),
+    )?;
     Ok(call.this)
 }
 
@@ -180,7 +190,12 @@ fn plain(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.new_array_buffer_from_vec(bytes)
 }
 
-fn problem_object(scope: &mut dyn Scope, code: &str, reason: &str, message: &str) -> JsResult<Value> {
+fn problem_object(
+    scope: &mut dyn Scope,
+    code: &str,
+    reason: &str,
+    message: &str,
+) -> JsResult<Value> {
     let object = scope.new_object()?;
     scope.set_string(object, "code", code)?;
     scope.set_string(object, "reason", reason)?;
@@ -266,7 +281,11 @@ fn attributes_object(scope: &mut dyn Scope, attributes: &[(String, String)]) -> 
             continue;
         }
         seen.push(name);
-        let values: Vec<&String> = attributes.iter().filter(|(other, _)| other == name).map(|(_, value)| value).collect();
+        let values: Vec<&String> = attributes
+            .iter()
+            .filter(|(other, _)| other == name)
+            .map(|(_, value)| value)
+            .collect();
         if let [single] = values.as_slice() {
             scope.set_string(object, name, single)?;
         } else {
@@ -288,9 +307,25 @@ pub(crate) fn certificate_object(scope: &mut dyn Scope, info: &CertInfo) -> JsRe
     let object = scope.new_object()?;
     let undefined = scope.undefined();
     for name in [
-        "subject", "issuer", "subjectaltname", "infoAccess", "ca", "modulus", "exponent", "pubkey", "bits",
-        "valid_from", "valid_to", "fingerprint", "fingerprint256", "fingerprint512", "ext_key_usage",
-        "serialNumber", "raw", "asn1Curve", "nistCurve",
+        "subject",
+        "issuer",
+        "subjectaltname",
+        "infoAccess",
+        "ca",
+        "modulus",
+        "exponent",
+        "pubkey",
+        "bits",
+        "valid_from",
+        "valid_to",
+        "fingerprint",
+        "fingerprint256",
+        "fingerprint512",
+        "ext_key_usage",
+        "serialNumber",
+        "raw",
+        "asn1Curve",
+        "nistCurve",
     ] {
         scope.set_named(object, name, undefined)?;
     }
@@ -304,19 +339,32 @@ pub(crate) fn certificate_object(scope: &mut dyn Scope, info: &CertInfo) -> JsRe
     // `translatePeerCertificate` of the library turns the text into an object.
     let access = info_access(&info.raw);
     if !access.is_empty() {
-        let lines: Vec<String> = access.iter().map(|(method, uri)| format!("{method}:{uri}")).collect();
+        let lines: Vec<String> = access
+            .iter()
+            .map(|(method, uri)| format!("{method}:{uri}"))
+            .collect();
         scope.set_string(object, "infoAccess", &lines.join("\n"))?;
     }
     scope.set_bool(object, "ca", info.ca)?;
     match &info.key {
-        KeyInfo::Rsa { modulus, exponent, bits, der } => {
+        KeyInfo::Rsa {
+            modulus,
+            exponent,
+            bits,
+            der,
+        } => {
             scope.set_string(object, "modulus", modulus)?;
             scope.set_number(object, "bits", f64::from(*bits))?;
             scope.set_string(object, "exponent", exponent)?;
             let key = codec::make_buffer(scope, der.clone())?;
             scope.set_named(object, "pubkey", key)?;
         }
-        KeyInfo::Ec { bits, asn1_curve, nist_curve, point } => {
+        KeyInfo::Ec {
+            bits,
+            asn1_curve,
+            nist_curve,
+            point,
+        } => {
             scope.set_number(object, "bits", f64::from(*bits))?;
             let key = codec::make_buffer(scope, point.clone())?;
             scope.set_named(object, "pubkey", key)?;
@@ -366,7 +414,10 @@ fn peer_certificate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
         if detailed {
             match next {
                 Some(issuer) => scope.set_named(object, "issuerCertificate", issuer)?,
-                None if chain.get(index).is_some_and(|der| is_self_signed(der.as_ref())) => {
+                None if chain
+                    .get(index)
+                    .is_some_and(|der| is_self_signed(der.as_ref())) =>
+                {
                     scope.set_named(object, "issuerCertificate", object)?;
                 }
                 None => {}

@@ -553,7 +553,10 @@ fn unsupported_features_fail_with_err_method_not_implemented() {
          attempt(() => new bindings.worker.Worker()); \
          attempt(() => new bindings.inspector.Connection()); codes.join(',')",
     );
-    assert_eq!(text, "ERR_METHOD_NOT_IMPLEMENTED,ERR_INSPECTOR_NOT_AVAILABLE");
+    assert_eq!(
+        text,
+        "ERR_METHOD_NOT_IMPLEMENTED,ERR_INSPECTOR_NOT_AVAILABLE"
+    );
 }
 
 #[test]

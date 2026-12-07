@@ -24,7 +24,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use nurt_js::{
-    CallInfo, ClassSpec, ErrorKind, JsResult, MemberSpec, Scope, ScopeExt, Value, ValueKind, native_fn,
+    CallInfo, ClassSpec, ErrorKind, JsResult, MemberSpec, Scope, ScopeExt, Value, ValueKind,
+    native_fn,
 };
 
 use crate::bindings::fs::codec;
@@ -68,7 +69,12 @@ pub(crate) fn bytes_arg(scope: &mut dyn Scope, value: Value, name: &str) -> JsRe
     if scope.with_bytes(value, &mut |bytes: &mut [u8]| out.extend_from_slice(bytes)) {
         return Ok(out);
     }
-    Err(errors::invalid_arg_type(scope, name, &["string", "Buffer", "TypedArray", "DataView"], value))
+    Err(errors::invalid_arg_type(
+        scope,
+        name,
+        &["string", "Buffer", "TypedArray", "DataView"],
+        value,
+    ))
 }
 
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
@@ -129,7 +135,11 @@ fn set_cipher_suites(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
 
 fn get_proto(scope: &mut dyn Scope, call: &CallInfo<'_>, max: bool) -> JsResult<Value> {
     let context = this_context(scope, call)?;
-    let version = if max { context.borrow().max_version() } else { context.borrow().min_version() };
+    let version = if max {
+        context.borrow().max_version()
+    } else {
+        context.borrow().min_version()
+    };
     Ok(scope.number(f64::from(version)))
 }
 
@@ -187,7 +197,9 @@ fn ticket_keys(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
 }
 
 fn unavailable(name: &'static str) -> nurt_js::NativeFn {
-    native_fn(move |_scope: &mut dyn Scope, _call: &CallInfo<'_>| Err(errors::method_not_implemented(name)))
+    native_fn(move |_scope: &mut dyn Scope, _call: &CallInfo<'_>| {
+        Err(errors::method_not_implemented(name))
+    })
 }
 
 fn accepted(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
@@ -200,19 +212,46 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
         .with_member(MemberSpec::method("init", native_fn(init)))
         .with_member(MemberSpec::method("setOptions", native_fn(set_options)))
         .with_member(MemberSpec::method("setCiphers", native_fn(set_ciphers)))
-        .with_member(MemberSpec::method("setCipherSuites", native_fn(set_cipher_suites)))
-        .with_member(MemberSpec::method("getMinProto", native_fn(|scope, call| get_proto(scope, call, false))))
-        .with_member(MemberSpec::method("getMaxProto", native_fn(|scope, call| get_proto(scope, call, true))))
-        .with_member(MemberSpec::method("setMinProto", native_fn(|scope, call| set_proto(scope, call, false))))
-        .with_member(MemberSpec::method("setMaxProto", native_fn(|scope, call| set_proto(scope, call, true))))
+        .with_member(MemberSpec::method(
+            "setCipherSuites",
+            native_fn(set_cipher_suites),
+        ))
+        .with_member(MemberSpec::method(
+            "getMinProto",
+            native_fn(|scope, call| get_proto(scope, call, false)),
+        ))
+        .with_member(MemberSpec::method(
+            "getMaxProto",
+            native_fn(|scope, call| get_proto(scope, call, true)),
+        ))
+        .with_member(MemberSpec::method(
+            "setMinProto",
+            native_fn(|scope, call| set_proto(scope, call, false)),
+        ))
+        .with_member(MemberSpec::method(
+            "setMaxProto",
+            native_fn(|scope, call| set_proto(scope, call, true)),
+        ))
         .with_member(MemberSpec::method("addCACert", native_fn(add_ca_cert)))
-        .with_member(MemberSpec::method("addRootCerts", native_fn(add_root_certs)))
+        .with_member(MemberSpec::method(
+            "addRootCerts",
+            native_fn(add_root_certs),
+        ))
         .with_member(MemberSpec::method("setCert", native_fn(set_cert)))
         .with_member(MemberSpec::method("setKey", native_fn(set_key)))
         .with_member(MemberSpec::method("getTicketKeys", native_fn(ticket_keys)))
-        .with_member(MemberSpec::method("loadPKCS12", unavailable("SecureContext.loadPKCS12")))
-        .with_member(MemberSpec::method("setClientCertEngine", unavailable("SecureContext.setClientCertEngine")))
-        .with_member(MemberSpec::method("setEngineKey", unavailable("SecureContext.setEngineKey")));
+        .with_member(MemberSpec::method(
+            "loadPKCS12",
+            unavailable("SecureContext.loadPKCS12"),
+        ))
+        .with_member(MemberSpec::method(
+            "setClientCertEngine",
+            unavailable("SecureContext.setClientCertEngine"),
+        ))
+        .with_member(MemberSpec::method(
+            "setEngineKey",
+            unavailable("SecureContext.setEngineKey"),
+        ));
     for name in [
         "setAllowPartialTrustChain",
         "setSigalgs",

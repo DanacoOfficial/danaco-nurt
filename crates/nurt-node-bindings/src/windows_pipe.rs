@@ -29,18 +29,19 @@ use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_OPERATION_ABORTED, ERROR_PIPE_BUSY,
-    ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED, GENERIC_READ, GENERIC_WRITE, GetLastError, HANDLE,
-    INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+    CloseHandle, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_OPERATION_ABORTED,
+    ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED, GENERIC_READ, GENERIC_WRITE,
+    GetLastError, HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, FlushFileBuffers, OPEN_EXISTING,
-    PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
+    CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, FlushFileBuffers,
+    OPEN_EXISTING, PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
 };
 use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 use windows_sys::Win32::System::Pipes::{
-    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
-    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT, WaitNamedPipeW,
+    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
+    PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+    WaitNamedPipeW,
 };
 use windows_sys::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 
@@ -61,7 +62,11 @@ impl Event {
         // SAFETY: null attributes and name ask for an unnamed event with default
         // security; the event is manual-reset and starts unsignaled.
         let handle = unsafe { CreateEventW(null(), 1, 0, null()) };
-        if handle.is_null() { Err(io::Error::last_os_error()) } else { Ok(Event(handle)) }
+        if handle.is_null() {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(Event(handle))
+        }
     }
 }
 
@@ -127,9 +132,17 @@ pub(crate) fn create_instance(name: &str, first: bool) -> io::Result<Pipe> {
         // SAFETY: GetLastError reads the error of the calling thread.
         let code = unsafe { GetLastError() };
         // The name of a first instance is taken when the system denies access.
-        return Err(if first && code == 5 { io::Error::from(io::ErrorKind::AddrInUse) } else { os_error(code) });
+        return Err(if first && code == 5 {
+            io::Error::from(io::ErrorKind::AddrInUse)
+        } else {
+            os_error(code)
+        });
     }
-    Ok(Pipe { handle, closed: AtomicBool::new(false), server: true })
+    Ok(Pipe {
+        handle,
+        closed: AtomicBool::new(false),
+        server: true,
+    })
 }
 
 /// Opens the client end of the pipe `name`; a busy server is waited for.
@@ -150,7 +163,11 @@ pub(crate) fn connect(name: &str) -> io::Result<Pipe> {
             )
         };
         if handle != INVALID_HANDLE_VALUE {
-            return Ok(Pipe { handle, closed: AtomicBool::new(false), server: false });
+            return Ok(Pipe {
+                handle,
+                closed: AtomicBool::new(false),
+                server: false,
+            });
         }
         // SAFETY: GetLastError reads the error of the calling thread.
         let code = unsafe { GetLastError() };
@@ -203,7 +220,11 @@ impl Pipe {
         // SAFETY: the OVERLAPPED belongs to an operation on this handle; waiting is
         // allowed because the operation completes or was canceled.
         let done = unsafe { GetOverlappedResult(self.handle, overlapped, &mut transferred, 1) };
-        if done == 0 { Err(io::Error::last_os_error()) } else { Ok(transferred as usize) }
+        if done == 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(transferred as usize)
+        }
     }
 
     /// Runs one overlapped operation to completion.
@@ -242,12 +263,19 @@ impl Pipe {
         let length = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
         let pointer = buffer.as_mut_ptr();
         // SAFETY: the buffer outlives the operation, which `run` waits for.
-        let result = self.run(|overlapped| unsafe { ReadFile(self.handle, pointer.cast(), length, null_mut(), overlapped) });
+        let result = self.run(|overlapped| unsafe {
+            ReadFile(self.handle, pointer.cast(), length, null_mut(), overlapped)
+        });
         match result {
             Err(error)
                 if matches!(
                     error.raw_os_error().map(|code| code as u32),
-                    Some(ERROR_BROKEN_PIPE | ERROR_PIPE_NOT_CONNECTED | ERROR_OPERATION_ABORTED | ERROR_NO_DATA)
+                    Some(
+                        ERROR_BROKEN_PIPE
+                            | ERROR_PIPE_NOT_CONNECTED
+                            | ERROR_OPERATION_ABORTED
+                            | ERROR_NO_DATA
+                    )
                 ) =>
             {
                 Ok(0)
@@ -262,7 +290,9 @@ impl Pipe {
             let length = u32::try_from(data.len()).unwrap_or(u32::MAX);
             let pointer = data.as_ptr();
             // SAFETY: the data outlives the operation, which `run` waits for.
-            let written = self.run(|overlapped| unsafe { WriteFile(self.handle, pointer.cast(), length, null_mut(), overlapped) })?;
+            let written = self.run(|overlapped| unsafe {
+                WriteFile(self.handle, pointer.cast(), length, null_mut(), overlapped)
+            })?;
             if written == 0 {
                 return Err(io::Error::from(io::ErrorKind::WriteZero));
             }

@@ -150,7 +150,10 @@ fn unsupported_statistics_throw_not_implemented() {
          try { new Histogram(1, 9007199254740991, 3, 10, 0); } catch (error) { codes.push(error.code); }
          codes.join(',')",
     );
-    assert_eq!(text, "ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED");
+    assert_eq!(
+        text,
+        "ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED"
+    );
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -107,29 +107,31 @@ pub extern "C" fn napi_queue_async_work(env: napi_env, work: napi_async_work) ->
             }
             Box::new(()) as nurt_node_bindings::WorkOutput
         });
-        let completion = Box::new(move |scope: &mut dyn Scope, outcome: WorkCompletion| -> JsResult<()> {
-            // SAFETY: the add-on deletes the work only after `complete` ran.
-            let state = unsafe { &*(work_address as *const AsyncWork) };
-            state.request.set(None);
-            let code = match outcome {
-                WorkCompletion::Done(_) => status::OK,
-                WorkCompletion::Canceled => status::CANCELLED,
-            };
-            let env = state.env as napi_env;
-            // SAFETY: environments are never freed.
-            let env_ref = unsafe { &*env };
-            if let Some(complete) = state.complete {
-                let data = state.data as *mut c_void;
-                env_ref.enter(scope, || {
-                    // SAFETY: the add-on gave the callback together with its data.
-                    unsafe { complete(env, code, data) };
-                });
-            }
-            match env_ref.take_pending() {
-                Some(thrown) => Err(thrown),
-                None => Ok(()),
-            }
-        });
+        let completion = Box::new(
+            move |scope: &mut dyn Scope, outcome: WorkCompletion| -> JsResult<()> {
+                // SAFETY: the add-on deletes the work only after `complete` ran.
+                let state = unsafe { &*(work_address as *const AsyncWork) };
+                state.request.set(None);
+                let code = match outcome {
+                    WorkCompletion::Done(_) => status::OK,
+                    WorkCompletion::Canceled => status::CANCELLED,
+                };
+                let env = state.env as napi_env;
+                // SAFETY: environments are never freed.
+                let env_ref = unsafe { &*env };
+                if let Some(complete) = state.complete {
+                    let data = state.data as *mut c_void;
+                    env_ref.enter(scope, || {
+                        // SAFETY: the add-on gave the callback together with its data.
+                        unsafe { complete(env, code, data) };
+                    });
+                }
+                match env_ref.take_pending() {
+                    Some(thrown) => Err(thrown),
+                    None => Ok(()),
+                }
+            },
+        );
         let id = env_ref.loop_core.submit_work(body, completion);
         state.request.set(Some(id));
         Ok(())
@@ -146,7 +148,11 @@ pub extern "C" fn napi_cancel_async_work(env: napi_env, work: napi_async_work) -
         // SAFETY: the pointer came from `napi_create_async_work`.
         let state = unsafe { &*work.cast::<AsyncWork>() };
         let id = state.request.get().ok_or(status::GENERIC_FAILURE)?;
-        if env_ref.loop_core.cancel_request(id) { Ok(()) } else { Err(status::GENERIC_FAILURE) }
+        if env_ref.loop_core.cancel_request(id) {
+            Ok(())
+        } else {
+            Err(status::GENERIC_FAILURE)
+        }
     })
 }
 
@@ -188,15 +194,23 @@ struct LoopOnly<T>(T);
 
 // SAFETY: the content is accessed only from tasks that run on the thread of
 // the loop (creation, the drain task, ref and unref).
-#[allow(unsafe_code, reason = "the state is confined to the thread of the loop by construction")]
+#[allow(
+    unsafe_code,
+    reason = "the state is confined to the thread of the loop by construction"
+)]
 unsafe impl<T> Send for LoopOnly<T> {}
 // SAFETY: see the `Send` implementation.
-#[allow(unsafe_code, reason = "the state is confined to the thread of the loop by construction")]
+#[allow(
+    unsafe_code,
+    reason = "the state is confined to the thread of the loop by construction"
+)]
 unsafe impl<T> Sync for LoopOnly<T> {}
 
 impl Tsfn {
     fn lock(&self) -> MutexGuard<'_, TsfnQueue> {
-        self.queue.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// The function behind a handle, with a new strong count.
@@ -220,7 +234,9 @@ impl Tsfn {
         }
         queue.scheduled = true;
         let tsfn = Arc::clone(self);
-        let posted = self.remote.post(Box::new(move |scope: &mut dyn Scope| tsfn.drain(scope)));
+        let posted = self
+            .remote
+            .post(Box::new(move |scope: &mut dyn Scope| tsfn.drain(scope)));
         if !posted {
             queue.scheduled = false;
         }
@@ -305,7 +321,13 @@ impl Tsfn {
             request: None,
         });
         let env = side.env as napi_env;
-        Env::run_finalizer(env, scope, side.finalize, side.finalize_data as *mut c_void, self.context as *mut c_void);
+        Env::run_finalizer(
+            env,
+            scope,
+            side.finalize,
+            side.finalize_data as *mut c_void,
+            self.context as *mut c_void,
+        );
         if let Some(handle) = side.function {
             scope.persistent_delete(handle);
         }
@@ -372,8 +394,13 @@ pub extern "C" fn napi_create_threadsafe_function(
 
 /// `napi_get_threadsafe_function_context`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_threadsafe_function_context(function: napi_threadsafe_function, result: *mut *mut c_void) -> napi_status {
-    let Some(tsfn) = Tsfn::from_handle(function) else { return status::INVALID_ARG };
+pub extern "C" fn napi_get_threadsafe_function_context(
+    function: napi_threadsafe_function,
+    result: *mut *mut c_void,
+) -> napi_status {
+    let Some(tsfn) = Tsfn::from_handle(function) else {
+        return status::INVALID_ARG;
+    };
     match out(result, tsfn.context as *mut c_void) {
         Ok(()) => status::OK,
         Err(code) => code,
@@ -382,12 +409,22 @@ pub extern "C" fn napi_get_threadsafe_function_context(function: napi_threadsafe
 
 /// `napi_call_threadsafe_function`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_call_threadsafe_function(function: napi_threadsafe_function, data: *mut c_void, mode: c_int) -> napi_status {
-    let Some(tsfn) = Tsfn::from_handle(function) else { return status::INVALID_ARG };
+pub extern "C" fn napi_call_threadsafe_function(
+    function: napi_threadsafe_function,
+    data: *mut c_void,
+    mode: c_int,
+) -> napi_status {
+    let Some(tsfn) = Tsfn::from_handle(function) else {
+        return status::INVALID_ARG;
+    };
     let mut queue = tsfn.lock();
     loop {
         if queue.closing || queue.finalized {
-            return if queue.threads == 0 { status::INVALID_ARG } else { status::CLOSING };
+            return if queue.threads == 0 {
+                status::INVALID_ARG
+            } else {
+                status::CLOSING
+            };
         }
         if queue.max_queue == 0 || queue.items.len() < queue.max_queue {
             break;
@@ -395,7 +432,10 @@ pub extern "C" fn napi_call_threadsafe_function(function: napi_threadsafe_functi
         if mode != NAPI_TSFN_BLOCKING {
             return status::QUEUE_FULL;
         }
-        queue = tsfn.space.wait(queue).unwrap_or_else(std::sync::PoisonError::into_inner);
+        queue = tsfn
+            .space
+            .wait(queue)
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
     }
     queue.items.push_back(data as usize);
     tsfn.schedule(&mut queue);
@@ -404,8 +444,12 @@ pub extern "C" fn napi_call_threadsafe_function(function: napi_threadsafe_functi
 
 /// `napi_acquire_threadsafe_function`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_acquire_threadsafe_function(function: napi_threadsafe_function) -> napi_status {
-    let Some(tsfn) = Tsfn::from_handle(function) else { return status::INVALID_ARG };
+pub extern "C" fn napi_acquire_threadsafe_function(
+    function: napi_threadsafe_function,
+) -> napi_status {
+    let Some(tsfn) = Tsfn::from_handle(function) else {
+        return status::INVALID_ARG;
+    };
     let mut queue = tsfn.lock();
     if queue.closing || queue.finalized {
         return status::CLOSING;
@@ -416,8 +460,13 @@ pub extern "C" fn napi_acquire_threadsafe_function(function: napi_threadsafe_fun
 
 /// `napi_release_threadsafe_function`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_release_threadsafe_function(function: napi_threadsafe_function, mode: c_int) -> napi_status {
-    let Some(tsfn) = Tsfn::from_handle(function) else { return status::INVALID_ARG };
+pub extern "C" fn napi_release_threadsafe_function(
+    function: napi_threadsafe_function,
+    mode: c_int,
+) -> napi_status {
+    let Some(tsfn) = Tsfn::from_handle(function) else {
+        return status::INVALID_ARG;
+    };
     let mut queue = tsfn.lock();
     if queue.threads == 0 {
         return status::INVALID_ARG;
@@ -435,7 +484,11 @@ pub extern "C" fn napi_release_threadsafe_function(function: napi_threadsafe_fun
     status::OK
 }
 
-fn with_loop_side(env: napi_env, function: napi_threadsafe_function, body: impl FnOnce(&Env, &mut TsfnLoopSide)) -> napi_status {
+fn with_loop_side(
+    env: napi_env,
+    function: napi_threadsafe_function,
+    body: impl FnOnce(&Env, &mut TsfnLoopSide),
+) -> napi_status {
     entry_plain(env, |env_ref| {
         let tsfn = Tsfn::from_handle(function).ok_or(status::INVALID_ARG)?;
         let mut side = tsfn.loop_side.0.borrow_mut();
@@ -446,7 +499,10 @@ fn with_loop_side(env: napi_env, function: napi_threadsafe_function, body: impl 
 
 /// `napi_ref_threadsafe_function`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_ref_threadsafe_function(env: napi_env, function: napi_threadsafe_function) -> napi_status {
+pub extern "C" fn napi_ref_threadsafe_function(
+    env: napi_env,
+    function: napi_threadsafe_function,
+) -> napi_status {
     with_loop_side(env, function, |env_ref, side| {
         if side.request.is_none() && side.env != 0 {
             side.request = Some(env_ref.loop_core.request_begin());
@@ -456,7 +512,10 @@ pub extern "C" fn napi_ref_threadsafe_function(env: napi_env, function: napi_thr
 
 /// `napi_unref_threadsafe_function`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_unref_threadsafe_function(env: napi_env, function: napi_threadsafe_function) -> napi_status {
+pub extern "C" fn napi_unref_threadsafe_function(
+    env: napi_env,
+    function: napi_threadsafe_function,
+) -> napi_status {
     with_loop_side(env, function, |env_ref, side| {
         if let Some(request) = side.request.take() {
             env_ref.loop_core.request_end(request);
@@ -477,7 +536,14 @@ pub extern "C" fn napi_async_init(
     _async_resource_name: napi_value,
     result: *mut napi_async_context,
 ) -> napi_status {
-    entry_plain(env, |_env_ref| out(result, std::ptr::from_ref(&ASYNC_CONTEXT_MARKER).cast_mut().cast::<c_void>()))
+    entry_plain(env, |_env_ref| {
+        out(
+            result,
+            std::ptr::from_ref(&ASYNC_CONTEXT_MARKER)
+                .cast_mut()
+                .cast::<c_void>(),
+        )
+    })
 }
 
 /// `napi_async_destroy`.
@@ -508,12 +574,22 @@ pub extern "C" fn napi_open_callback_scope(
     _context: napi_async_context,
     result: *mut napi_callback_scope,
 ) -> napi_status {
-    entry_plain(env, |_env_ref| out(result, std::ptr::from_ref(&ASYNC_CONTEXT_MARKER).cast_mut().cast::<c_void>()))
+    entry_plain(env, |_env_ref| {
+        out(
+            result,
+            std::ptr::from_ref(&ASYNC_CONTEXT_MARKER)
+                .cast_mut()
+                .cast::<c_void>(),
+        )
+    })
 }
 
 /// `napi_close_callback_scope`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_close_callback_scope(env: napi_env, _scope: napi_callback_scope) -> napi_status {
+pub extern "C" fn napi_close_callback_scope(
+    env: napi_env,
+    _scope: napi_callback_scope,
+) -> napi_status {
     entry_plain(env, |_env_ref| Ok(()))
 }
 
@@ -524,14 +600,16 @@ pub extern "C" fn napi_fatal_exception(env: napi_env, error: napi_value) -> napi
     entry_js(env, |env_ref, scope| {
         let error = arg(error)?;
         let handle = env_ref.js(scope.persist(error, 1))?;
-        env_ref.loop_core.post_pending(Box::new(move |scope: &mut dyn Scope| {
-            let value = scope.persistent_get(handle);
-            scope.persistent_delete(handle);
-            match value {
-                Some(value) => Err(Thrown::Value(value)),
-                None => Ok(()),
-            }
-        }));
+        env_ref
+            .loop_core
+            .post_pending(Box::new(move |scope: &mut dyn Scope| {
+                let value = scope.persistent_get(handle);
+                scope.persistent_delete(handle);
+                match value {
+                    Some(value) => Err(Thrown::Value(value)),
+                    None => Ok(()),
+                }
+            }));
         Ok(())
     })
 }
@@ -540,7 +618,11 @@ pub extern "C" fn napi_fatal_exception(env: napi_env, error: napi_value) -> napi
 
 /// `napi_add_env_cleanup_hook`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_add_env_cleanup_hook(env: napi_env, hook: napi_cleanup_hook, arg: *mut c_void) -> napi_status {
+pub extern "C" fn napi_add_env_cleanup_hook(
+    env: napi_env,
+    hook: napi_cleanup_hook,
+    arg: *mut c_void,
+) -> napi_status {
     entry_plain(env, |env_ref| {
         if hook.is_none() {
             return Err(status::INVALID_ARG);
@@ -552,7 +634,11 @@ pub extern "C" fn napi_add_env_cleanup_hook(env: napi_env, hook: napi_cleanup_ho
 
 /// `napi_remove_env_cleanup_hook`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_remove_env_cleanup_hook(env: napi_env, hook: napi_cleanup_hook, arg: *mut c_void) -> napi_status {
+pub extern "C" fn napi_remove_env_cleanup_hook(
+    env: napi_env,
+    hook: napi_cleanup_hook,
+    arg: *mut c_void,
+) -> napi_status {
     entry_plain(env, |env_ref| {
         env_ref.remove_cleanup_hook(hook, arg);
         Ok(())
@@ -577,7 +663,11 @@ pub extern "C" fn napi_add_async_cleanup_hook(
         if hook.is_none() {
             return Err(status::INVALID_ARG);
         }
-        let handle = Box::into_raw(Box::new(AsyncCleanupHook { _hook: hook, _arg: arg })).cast::<c_void>();
+        let handle = Box::into_raw(Box::new(AsyncCleanupHook {
+            _hook: hook,
+            _arg: arg,
+        }))
+        .cast::<c_void>();
         out_opt(remove_handle, handle);
         Ok(())
     })
@@ -585,7 +675,9 @@ pub extern "C" fn napi_add_async_cleanup_hook(
 
 /// `napi_remove_async_cleanup_hook`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_remove_async_cleanup_hook(remove_handle: napi_async_cleanup_hook_handle) -> napi_status {
+pub extern "C" fn napi_remove_async_cleanup_hook(
+    remove_handle: napi_async_cleanup_hook_handle,
+) -> napi_status {
     if remove_handle.is_null() {
         return status::INVALID_ARG;
     }
@@ -606,7 +698,10 @@ pub extern "C" fn napi_get_version(env: napi_env, result: *mut u32) -> napi_stat
 struct NodeVersion(napi_node_version);
 
 // SAFETY: the record is immutable and points to a static string.
-#[allow(unsafe_code, reason = "an immutable record with a pointer to static text")]
+#[allow(
+    unsafe_code,
+    reason = "an immutable record with a pointer to static text"
+)]
 unsafe impl Sync for NodeVersion {}
 
 static NODE_VERSION: NodeVersion = NodeVersion(napi_node_version {
@@ -618,7 +713,10 @@ static NODE_VERSION: NodeVersion = NodeVersion(napi_node_version {
 
 /// `napi_get_node_version`.
 #[unsafe(no_mangle)]
-pub extern "C" fn napi_get_node_version(env: napi_env, result: *mut *const napi_node_version) -> napi_status {
+pub extern "C" fn napi_get_node_version(
+    env: napi_env,
+    result: *mut *const napi_node_version,
+) -> napi_status {
     entry_plain(env, |_env_ref| out(result, &raw const NODE_VERSION.0))
 }
 
@@ -643,7 +741,10 @@ pub extern "C" fn napi_get_uv_event_loop(env: napi_env, result: *mut *mut c_void
 
 /// `node_api_get_module_file_name`: the layer does not record the file name.
 #[unsafe(no_mangle)]
-pub extern "C" fn node_api_get_module_file_name(env: napi_env, result: *mut *const c_char) -> napi_status {
+pub extern "C" fn node_api_get_module_file_name(
+    env: napi_env,
+    result: *mut *const c_char,
+) -> napi_status {
     entry_plain(env, |_env_ref| out(result, c"".as_ptr()))
 }
 
