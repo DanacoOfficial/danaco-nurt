@@ -11,7 +11,7 @@ commands: [history, undo, redo, log.status, trash.space, trash.limits, trash.pin
 <!-- Responsibility:   Documents trash-undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # trash-undo
@@ -45,6 +45,12 @@ undo on_conflict: partial
 ## Partial and irreversible entries
 
 An entry is `partial` when the previous state of some targets could not be kept. `history state: partial` lists such entries, and `undo on_conflict: partial` restores what was kept. Effects outside the file system, such as the start of a service or a push to a remote, are recorded as irreversible and are reported separately. The error `E_LOG_PARTIAL` marks an undo that restored only part of an operation.
+
+## Kinds of files and metadata
+
+Undo and redo restore the kind of an entry and its metadata, not only its content. A file with several hard links gets its content back under the removed name and stays one file with the other names. Permission bits, the account and group of the file, the modification time, extended attributes and the ACL come back as they were. A sparse file keeps its holes. A removed named pipe, socket or device node is moved into the trash and moved back; a change of the content of such a node is not kept (`special_file`). A symbolic link is restored by its target text, also when it dangles, points outside the tree or forms a loop, and a copied or moved tree with links is restored link by link, also across volumes.
+
+An operation with `privilege: elevated` keeps its copies in the trash of the account that asked for it, owned by that account and readable only by it, whoever owned the file. Such an operation is undone with `undo <id> privilege: elevated`.
 
 ## Limits and space
 

@@ -6,7 +6,7 @@
 // Responsibility:   File system of a process that runs with elevated rights and keeps the journal of an ordinary account (Unix systems).
 // Dependencies:     account_secure, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system of a process that runs with elevated rights and keeps the
@@ -308,6 +308,27 @@ impl AccountFs {
     }
 
     /// Whether `path` is handled through descriptors.
+    /// Wraps the handle of a file of the account so that metadata applied to
+    /// it never gives the file to another user. A copy of a file of the
+    /// administrator that lands in the journal keeps its permission bits, times
+    /// and attributes, but belongs to the account: the account reads the copy
+    /// when it undoes the change, and nobody else can.
+    fn kept_by_account(
+        &self,
+        path: &AbsPath,
+        handle: Box<dyn WriteHandle>,
+    ) -> Box<dyn WriteHandle> {
+        if self.mode == Mode::FsIdentity && self.mine(path) {
+            Box::new(AccountHandle {
+                inner: handle,
+                uid: self.identity.uid,
+                gid: self.identity.gid,
+            })
+        } else {
+            handle
+        }
+    }
+
     fn secure(&self, path: &AbsPath) -> bool {
         self.mode == Mode::Descriptors && self.mine(path)
     }
@@ -693,6 +714,51 @@ impl FileLock for FdLock {
     }
 }
 
+/// Write handle of a file of the account in the mode of the file system
+/// identity: metadata is applied with the account as owner and group.
+struct AccountHandle {
+    inner: Box<dyn WriteHandle>,
+    uid: u32,
+    gid: u32,
+}
+
+impl Write for AccountHandle {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.inner.write(buf)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+impl Seek for AccountHandle {
+    fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
+        self.inner.seek(pos)
+    }
+}
+
+impl WriteHandle for AccountHandle {
+    fn path(&self) -> &AbsPath {
+        self.inner.path()
+    }
+
+    fn sync(&mut self, durability: Durability) -> FsResult<()> {
+        self.inner.sync(durability)
+    }
+
+    fn set_length(&mut self, length: u64) -> FsResult<()> {
+        self.inner.set_length(length)
+    }
+
+    fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
+        let mut owned = meta.clone();
+        owned.basic.uid = Some(self.uid);
+        owned.basic.gid = Some(self.gid);
+        self.inner.apply_meta(&owned)
+    }
+}
+
 /// Write handle of a file that was created through a descriptor.
 struct FdWriter {
     file: std::fs::File,
@@ -955,6 +1021,7 @@ impl FsWrite for AccountFs {
         self.at("create_temp_in", dir, || {
             self.inner.create_temp_in(scope, dir, name_hint)
         })
+        .map(|handle| self.kept_by_account(dir, handle))
     }
 
     fn create_new(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
@@ -962,6 +1029,7 @@ impl FsWrite for AccountFs {
             return self.create_secure("create_new", path);
         }
         self.at("create_new", path, || self.inner.create_new(scope, path))
+            .map(|handle| self.kept_by_account(path, handle))
     }
 
     fn open_in_place(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
@@ -977,6 +1045,7 @@ impl FsWrite for AccountFs {
         self.at("open_in_place", path, || {
             self.inner.open_in_place(scope, path)
         })
+        .map(|handle| self.kept_by_account(path, handle))
     }
 
     fn open_stream_write(
@@ -1283,6 +1352,73 @@ mod tests {
             gid: 1000,
             state_dir: AbsPath::new("/home/user/.local/state/nurt").unwrap(),
         }
+    }
+
+    /// Handle that records the metadata it is asked to apply.
+    struct Recording {
+        path: AbsPath,
+        applied: std::sync::Arc<std::sync::Mutex<Vec<ExtendedMeta>>>,
+    }
+
+    impl Write for Recording {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Seek for Recording {
+        fn seek(&mut self, _pos: SeekFrom) -> std::io::Result<u64> {
+            Ok(0)
+        }
+    }
+
+    impl WriteHandle for Recording {
+        fn path(&self) -> &AbsPath {
+            &self.path
+        }
+
+        fn sync(&mut self, _durability: Durability) -> FsResult<()> {
+            Ok(())
+        }
+
+        fn set_length(&mut self, _length: u64) -> FsResult<()> {
+            Ok(())
+        }
+
+        fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
+            self.applied.lock().unwrap().push(meta.clone());
+            Ok(MetaTransferReport::default())
+        }
+    }
+
+    #[test]
+    fn metadata_applied_to_a_file_of_the_account_keeps_the_account_as_owner() {
+        let applied = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let path = AbsPath::new("/home/user/.local/state/nurt/.nurt/ops/1/blobs/0.blob").unwrap();
+        let mut handle = AccountHandle {
+            inner: Box::new(Recording {
+                path: path.clone(),
+                applied: applied.clone(),
+            }),
+            uid: 1000,
+            gid: 1000,
+        };
+        let source = tempfile::NamedTempFile::new().unwrap();
+        let source_path = AbsPath::new(source.path()).unwrap();
+        let mut meta = crate::linux::LinuxFs::default()
+            .extended_metadata(&source_path, Follow::NoFollow)
+            .unwrap();
+        meta.basic.uid = Some(0);
+        meta.basic.gid = Some(0);
+        handle.apply_meta(&meta).unwrap();
+        let seen = applied.lock().unwrap();
+        assert_eq!(seen[0].basic.uid, Some(1000));
+        assert_eq!(seen[0].basic.gid, Some(1000));
+        assert_eq!(seen[0].basic.mode, meta.basic.mode);
     }
 
     #[test]
