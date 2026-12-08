@@ -6,7 +6,7 @@
 // Responsibility:   Checks of all targets of a file operation before the first change.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of all targets of a file operation before the first change.
@@ -373,6 +373,16 @@ impl Checker<'_> {
         };
         let (code, problem, message) = match state {
             Parent::Writable | Parent::Unknown => return,
+            Parent::NotWritable if self.fs.volume(&parent).is_ok_and(|volume| volume.read_only) => {
+                (
+                    ErrorCode::Permission,
+                    "parent_not_writable",
+                    format!(
+                        "the directory {} of the {role} is on a read-only volume, so nothing can be changed there",
+                        display(&parent)
+                    ),
+                )
+            }
             Parent::NotWritable => (
                 ErrorCode::Permission,
                 "parent_not_writable",
@@ -590,6 +600,26 @@ mod tests {
                 .iter()
                 .all(|finding| finding.code == ErrorCode::NotFound)
         );
+    }
+
+    #[test]
+    fn a_directory_on_a_read_only_volume_says_so() {
+        let fs = world();
+        let config = nurt_testkit::vfs::VolumeConfig {
+            read_only: true,
+            ..nurt_testkit::vfs::VolumeConfig::default()
+        };
+        fs.add_volume(&abs("/ro"), config).unwrap();
+        let specs = [FileOp::create(abs("/ro/a.txt"), Vec::new()).target];
+        let findings = check_posix(&fs, &specs);
+        assert_eq!(problems(&findings), ["parent_not_writable"]);
+        assert!(
+            findings[0].message.contains("read-only volume"),
+            "{}",
+            findings[0].message
+        );
+        let plain = [FileOp::create(abs("/data/a.txt"), Vec::new()).target];
+        assert!(check_posix(&fs, &plain).is_empty());
     }
 
     #[test]

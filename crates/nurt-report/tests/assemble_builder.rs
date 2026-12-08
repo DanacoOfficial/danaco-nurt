@@ -126,6 +126,24 @@ fn preview_drops_the_operation_number_and_keeps_notable_effects() {
 }
 
 #[test]
+fn a_recorded_operation_without_a_listed_target_keeps_its_number() {
+    // `git.reset` with `soft` moves a reference: the journal records an entry,
+    // no file is listed, and `undo` needs the number.
+    let ctx = ctx();
+    let report = ReportBuilder::changing(&ctx, "git.reset", ReportStatus::Ok)
+        .lists_targets(false)
+        .op(12)
+        .build()
+        .unwrap();
+    assert_eq!(report.op, Some(12));
+    let planned = ReportBuilder::changing(&ctx, "git.reset", ReportStatus::Planned)
+        .op(12)
+        .build()
+        .unwrap();
+    assert_eq!(planned.op, None);
+}
+
+#[test]
 fn plan_stopped_for_approval_lists_the_changes_with_its_error() {
     // A large change that the executor did not apply: the status stays
     // `planned`, the changes are listed, and the error tells how to approve.
