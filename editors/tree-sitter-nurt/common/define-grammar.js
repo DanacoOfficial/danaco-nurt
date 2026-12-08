@@ -132,7 +132,7 @@ function stageRules(variant) {
 
       _stage_pipeline: ($) => seq($.stage, repeat($._continuation)),
 
-      _call_open: (_) => '(',
+      _call_open: () => '(',
     };
   }
   return {
@@ -165,7 +165,7 @@ function stageRules(variant) {
 
     _stage_pipeline: ($) => seq($.stage, repeat($._continuation)),
 
-    _call_open: (_) => token.immediate(prec(GLUED, '(')),
+    _call_open: () => token.immediate(prec(GLUED, '(')),
   };
 }
 
@@ -243,9 +243,9 @@ module.exports = function defineGrammar(variant) {
 
       _newlines: ($) => repeat1($._newline),
 
-      _newline: (_) => /\r?\n/,
+      _newline: () => /\r?\n/,
 
-      comment: (_) => token(seq('#', /[^\r\n]*/)),
+      comment: () => token(seq('#', /[^\r\n]*/)),
 
       _statement: ($) => choice($.let_statement, $.pipeline),
 
@@ -267,7 +267,7 @@ module.exports = function defineGrammar(variant) {
       _continuation: ($) =>
         seq(optional($._newlines), $.pipe, optional($._newlines), $.stage),
 
-      pipe: (_) => '|>',
+      pipe: () => '|>',
 
       ...variantRules,
 
@@ -298,7 +298,7 @@ module.exports = function defineGrammar(variant) {
         );
       },
 
-      _glued_slash: (_) => token.immediate(prec(GLUED, '/')),
+      _glued_slash: () => token.immediate(prec(GLUED, '/')),
 
       not_expression: ($) => prec(PREC.not, seq('not', $._expression)),
 
@@ -354,9 +354,9 @@ module.exports = function defineGrammar(variant) {
           choice(seq($.integer, '..', optional($.integer)), seq('..', $.integer)),
         ),
 
-      string: (_) => token(/"(?:[^"\\]|\\[\s\S])*"/),
+      string: () => token(/"(?:[^"\\]|\\[\s\S])*"/),
 
-      raw_string: (_) =>
+      raw_string: () =>
         token(
           choice(
             ...Array.from({ length: MAX_RAW_STRING_HASHES + 1 }, (_value, hashes) =>
@@ -367,31 +367,31 @@ module.exports = function defineGrammar(variant) {
 
       regex: ($) => seq($.regex_pattern, optional($.regex_flags)),
 
-      regex_pattern: (_) =>
-        token(/\/(?:[^\s\/\\]|\\[^\r\n])(?:[^\r\n\/\\]|\\[^\r\n])*\//),
+      regex_pattern: () =>
+        token(/\/(?:[^\s/\\]|\\[^\r\n])(?:[^\r\n/\\]|\\[^\r\n])*\//),
 
-      regex_flags: (_) => token.immediate(prec(GLUED, /[imsx]+/)),
+      regex_flags: () => token.immediate(prec(GLUED, /[imsx]+/)),
 
-      integer: (_) => token(/(?:0x[0-9A-Fa-f_]+|[0-9][0-9_]*)/),
+      integer: () => token(/(?:0x[0-9A-Fa-f_]+|[0-9][0-9_]*)/),
 
-      number: (_) => token(/[0-9][0-9_]*\.[0-9][0-9_]*/),
+      number: () => token(/[0-9][0-9_]*\.[0-9][0-9_]*/),
 
-      size: (_) =>
+      size: () =>
         token(/[0-9][0-9_]*(?:\.[0-9][0-9_]*)?(?:kib|mib|gib|tib|kb|mb|gb|tb|b)/),
 
-      duration: (_) => token(/(?:[0-9][0-9_]*(?:ms|s|m|h|d|w))+/),
+      duration: () => token(/(?:[0-9][0-9_]*(?:ms|s|m|h|d|w))+/),
 
-      boolean: (_) => choice('true', 'false'),
+      boolean: () => choice('true', 'false'),
 
-      null: (_) => 'null',
+      null: () => 'null',
 
-      reference: (_) => token(seq('@', IDENTIFIER)),
+      reference: () => token(seq('@', IDENTIFIER)),
 
-      identifier: (_) => IDENTIFIER,
+      identifier: () => IDENTIFIER,
 
       _field_name: ($) => alias($._immediate_identifier, $.identifier),
 
-      _immediate_identifier: (_) => token.immediate(IDENTIFIER),
+      _immediate_identifier: () => token.immediate(IDENTIFIER),
 
       argument_name: ($) =>
         seq(

@@ -281,7 +281,7 @@ fn kernel_port(port: u16) -> i32 {
 /// Value the checked layout file asserts for `label`: the sum after `==` on
 /// the line that names the label.
 fn asserted_layout(label: &str) -> usize {
-    let source = include_str!("../../tests/fixtures/macos/socket_layout.c");
+    let source = include_str!("../../../tests/fixtures/macos/socket_layout.c");
     let line = source
         .lines()
         .find(|line| line.contains("_Static_assert") && line.contains(&format!("\"{label}\"")))

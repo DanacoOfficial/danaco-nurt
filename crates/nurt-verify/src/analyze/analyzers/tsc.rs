@@ -16,19 +16,13 @@ use std::sync::LazyLock;
 
 use nurt_contracts::record::{Finding, FindingKind, FindingSeverity};
 
-use crate::analyze::output::{Place, ToolOutput, finding, local_path};
+use crate::analyze::output::{Place, ToolOutput, constant_pattern, finding, local_path};
 
 /// Tool name in findings.
 pub(crate) const TOOL: &str = "tsc";
 
-#[allow(
-    clippy::expect_used,
-    reason = "the pattern is a constant checked by the tests"
-)]
-static DIAGNOSTIC: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"^(.+?)\((\d+),(\d+)\): (error|warning) (TS\d+): (.+)$")
-        .expect("constant pattern")
-});
+static DIAGNOSTIC: LazyLock<regex::Regex> =
+    LazyLock::new(|| constant_pattern(r"^(.+?)\((\d+),(\d+)\): (error|warning) (TS\d+): (.+)$"));
 
 /// Diagnostics of the type checker.
 pub(crate) fn parse(output: &ToolOutput, dir: &Path) -> Vec<Finding> {

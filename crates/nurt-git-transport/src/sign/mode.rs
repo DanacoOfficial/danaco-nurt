@@ -209,7 +209,7 @@ impl CommitSigning {
     #[cfg(any(test, feature = "testutil"))]
     #[must_use]
     #[allow(
-        clippy::expect_used,
+        clippy::panic,
         reason = "a helper of tests: a key that cannot be made stops the test"
     )]
     pub fn for_tests(dir: &Path) -> Self {
@@ -220,11 +220,12 @@ impl CommitSigning {
             )),
             "test@example.test",
         )
-        .expect("the key of the tests");
+        .unwrap_or_else(|error| panic!("the key of the tests: {error:?}"));
         let pem = private
             .to_openssh(ssh_key::LineEnding::LF)
-            .expect("encode the key");
-        std::fs::write(&key, pem.as_bytes()).expect("write the key");
+            .unwrap_or_else(|error| panic!("encode the key: {error:?}"));
+        std::fs::write(&key, pem.as_bytes())
+            .unwrap_or_else(|error| panic!("write the key: {error:?}"));
         let mut config = SigningConfig::new(super::SignatureFormat::Ssh, 1_767_225_600);
         config.signing_key = Some(key.to_string_lossy().into_owned());
         Self {

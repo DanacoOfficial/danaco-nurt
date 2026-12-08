@@ -3,11 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           bench/suites/scripts/empty.js
-// Responsibility:   Script without statements that measures the start and the exit of an engine.
+// Responsibility:   Script with one declaration and no other statement that measures the start and the exit of an engine.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
+
+var _emptyScript = 0;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

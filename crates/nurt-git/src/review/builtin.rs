@@ -192,11 +192,12 @@ pub(crate) fn parse_table(text: &str) -> Result<Vec<ContentRule>, TableError> {
 }
 
 #[expect(
-    clippy::expect_used,
+    clippy::panic,
     reason = "the table is a constant checked by the tests of this module"
 )]
-static BUILTIN: LazyLock<Vec<ContentRule>> =
-    LazyLock::new(|| parse_table(RULES).expect("valid table of review rules"));
+static BUILTIN: LazyLock<Vec<ContentRule>> = LazyLock::new(|| {
+    parse_table(RULES).unwrap_or_else(|error| panic!("invalid table of review rules: {error:?}"))
+});
 
 /// The built-in rules, in the order of the table.
 pub(crate) fn builtin() -> &'static [ContentRule] {

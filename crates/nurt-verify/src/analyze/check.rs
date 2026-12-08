@@ -25,6 +25,7 @@ use nurt_contracts::stage::ExecCtx;
 use nurt_contracts::value::{Duration, Instant, Path as RecordPath};
 
 use crate::analyze::execute::run_captured;
+use crate::analyze::output::constant_pattern;
 use crate::analyze::scope::Scope;
 use crate::analyze::tools::{PATH_ARGUMENTS_MAX, Tool, candidates, resolve_program, search_path};
 use crate::analyze::verdict::{
@@ -37,15 +38,10 @@ use crate::progress::Tracker;
 /// Largest source file read by the built-in checks, in bytes.
 const SOURCE_MAX_BYTES: u64 = 512_000;
 
-#[allow(
-    clippy::expect_used,
-    reason = "the pattern is a constant checked by the tests"
-)]
 static TEST_FILE: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(
+    constant_pattern(
         r"(^|/)(tests?|__tests__|fixtures)/|\.(test|spec)\.[a-z]+$|(^|/)test_[^/]*\.py$|_test\.(go|py)$",
     )
-    .expect("constant pattern")
 });
 
 /// Parameters of a check run.

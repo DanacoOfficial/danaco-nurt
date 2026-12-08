@@ -98,7 +98,7 @@ impl Num {
     pub(crate) fn as_f64(&self) -> f64 {
         match self {
             Self::Int(n) => *n as f64,
-            Self::BigInt(n) => n.to_f64().unwrap(),
+            Self::BigInt(n) => n.to_f64().unwrap_or(f64::NAN),
             Self::Float(n) => *n,
             Self::Dec(n) => n.parse().unwrap_or(f64::NAN),
         }
@@ -184,7 +184,9 @@ impl core::ops::Add for Num {
             (Int(i), BigInt(b)) | (BigInt(b), Int(i)) => Self::big_int(&BigInt::from(i) + &*b),
             (Int(i), Float(f)) | (Float(f), Int(i)) => Float(f + i as f64),
             (BigInt(x), BigInt(y)) => Self::big_int(&*x + &*y),
-            (BigInt(i), Float(f)) | (Float(f), BigInt(i)) => Float(f + i.to_f64().unwrap()),
+            (BigInt(i), Float(f)) | (Float(f), BigInt(i)) => {
+                Float(f + i.to_f64().unwrap_or(f64::NAN))
+            }
             (Float(x), Float(y)) => Float(x + y),
             (Dec(n), r) => Self::from_dec_str(&n) + r,
             (l, Dec(n)) => l + Self::from_dec_str(&n),
@@ -204,8 +206,8 @@ impl core::ops::Sub for Num {
             (BigInt(x), BigInt(y)) => Self::big_int(&*x - &*y),
             (Float(f), Int(i)) => Float(f - i as f64),
             (Int(i), Float(f)) => Float(i as f64 - f),
-            (Float(f), BigInt(i)) => Float(f - i.to_f64().unwrap()),
-            (BigInt(i), Float(f)) => Float(i.to_f64().unwrap() - f),
+            (Float(f), BigInt(i)) => Float(f - i.to_f64().unwrap_or(f64::NAN)),
+            (BigInt(i), Float(f)) => Float(i.to_f64().unwrap_or(f64::NAN) - f),
             (Float(x), Float(y)) => Float(x - y),
             (Dec(n), r) => Self::from_dec_str(&n) - r,
             (l, Dec(n)) => l - Self::from_dec_str(&n),
@@ -223,7 +225,9 @@ impl core::ops::Mul for Num {
 
             (Int(i), BigInt(b)) | (BigInt(b), Int(i)) => Self::big_int(&BigInt::from(i) * &*b),
             (BigInt(x), BigInt(y)) => Self::big_int(&*x * &*y),
-            (BigInt(i), Float(f)) | (Float(f), BigInt(i)) => Float(f * i.to_f64().unwrap()),
+            (BigInt(i), Float(f)) | (Float(f), BigInt(i)) => {
+                Float(f * i.to_f64().unwrap_or(f64::NAN))
+            }
             (Float(f), Int(i)) | (Int(i), Float(f)) => Float(f * i as f64),
             (Float(x), Float(y)) => Float(x * y),
             (Dec(n), r) => Self::from_dec_str(&n) * r,
@@ -239,8 +243,8 @@ impl core::ops::Div for Num {
         match (self, rhs) {
             (Int(l), r) => Float(l as f64) / r,
             (l, Int(r)) => l / Float(r as f64),
-            (BigInt(l), r) => Float(l.to_f64().unwrap()) / r,
-            (l, BigInt(r)) => l / Float(r.to_f64().unwrap()),
+            (BigInt(l), r) => Float(l.to_f64().unwrap_or(f64::NAN)) / r,
+            (l, BigInt(r)) => l / Float(r.to_f64().unwrap_or(f64::NAN)),
             (Float(x), Float(y)) => Float(x / y),
             (Dec(n), r) => Self::from_dec_str(&n) / r,
             (l, Dec(n)) => l / Self::from_dec_str(&n),
@@ -264,8 +268,8 @@ impl core::ops::Rem for Num {
             (BigInt(b), Int(i)) => Num::big_int(&*b % &BigInt::from(i)),
             (Int(i), Float(f)) => Float(i as f64 % f),
             (Float(f), Int(i)) => Float(f % i as f64),
-            (BigInt(i), Float(f)) => Float(i.to_f64().unwrap() % f),
-            (Float(f), BigInt(i)) => Float(f % i.to_f64().unwrap()),
+            (BigInt(i), Float(f)) => Float(i.to_f64().unwrap_or(f64::NAN) % f),
+            (Float(f), BigInt(i)) => Float(f % i.to_f64().unwrap_or(f64::NAN)),
             (Float(x), Float(y)) => Float(x % y),
             (Dec(n), r) => Self::from_dec_str(&n) % r,
             (l, Dec(n)) => l % Self::from_dec_str(&n),
@@ -307,7 +311,7 @@ impl Hash for Num {
             }
             Self::Dec(d) => Self::from_dec_str(d).hash(state),
             Self::BigInt(i) => {
-                let f = i.to_f64().unwrap();
+                let f = i.to_f64().unwrap_or(f64::NAN);
                 if f.is_finite() {
                     Self::Float(f).hash(state)
                 } else {
@@ -355,7 +359,7 @@ impl PartialEq for Num {
                 **b == BigInt::from(*i)
             }
             (Self::BigInt(i), Self::Float(f)) | (Self::Float(f), Self::BigInt(i)) => {
-                f.is_finite() && float_eq(i.to_f64().unwrap(), *f)
+                f.is_finite() && float_eq(i.to_f64().unwrap_or(f64::NAN), *f)
             }
             (Self::Float(x), Self::Float(y)) => float_eq(*x, *y),
             (Self::Dec(x), Self::Dec(y)) if Rc::ptr_eq(x, y) => true,
@@ -382,9 +386,9 @@ impl Ord for Num {
             (Self::BigInt(x), Self::Int(y)) => (**x).cmp(&BigInt::from(*y)),
             (Self::BigInt(x), Self::BigInt(y)) => x.cmp(y),
             // BigInt::to_f64 always yields Some, large values become f64::INFINITY
-            (Self::BigInt(x), Self::Float(y)) => float_cmp(x.to_f64().unwrap(), *y),
+            (Self::BigInt(x), Self::Float(y)) => float_cmp(x.to_f64().unwrap_or(f64::NAN), *y),
             (Self::Float(f), Self::Int(i)) => float_cmp(*f, *i as f64),
-            (Self::Float(x), Self::BigInt(y)) => float_cmp(*x, y.to_f64().unwrap()),
+            (Self::Float(x), Self::BigInt(y)) => float_cmp(*x, y.to_f64().unwrap_or(f64::NAN)),
             (Self::Float(x), Self::Float(y)) => float_cmp(*x, *y),
             (Self::Dec(x), Self::Dec(y)) if Rc::ptr_eq(x, y) => Ordering::Equal,
             (Self::Dec(n), y) => Self::from_dec_str(n).cmp(y),

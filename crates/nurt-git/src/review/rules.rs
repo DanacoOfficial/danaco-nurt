@@ -51,11 +51,12 @@ const MARKER_LEN: usize = 7;
 const MARKDOWN_EXTENSIONS: [&str; 2] = ["md", "markdown"];
 
 #[expect(
-    clippy::expect_used,
+    clippy::panic,
     reason = "the pattern is a constant checked by the tests of this module"
 )]
-static DEBUG: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(DEBUG_PATTERN).expect("valid debug pattern"));
+static DEBUG: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(DEBUG_PATTERN).unwrap_or_else(|error| panic!("invalid debug pattern: {error}"))
+});
 
 /// Settings shared by the checks of one review.
 pub(crate) struct Settings<'a> {

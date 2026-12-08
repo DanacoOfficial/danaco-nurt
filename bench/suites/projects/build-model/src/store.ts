@@ -90,7 +90,7 @@ export class Store<T extends Entity> {
   }
 
   private emit(event: StoreEvent<T>): void {
-    for (const listener of [...this.listeners]) {
+    for (const listener of this.listeners.slice()) {
       listener(event);
     }
   }

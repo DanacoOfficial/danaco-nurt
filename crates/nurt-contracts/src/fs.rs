@@ -81,7 +81,7 @@ impl AbsPath {
     /// Panics when the literal is not an absolute path.
     #[doc(hidden)]
     #[must_use]
-    #[allow(clippy::expect_used)] // test-support constructor; a wrong literal is a defect of the test
+    #[allow(clippy::panic)] // test-support constructor; a wrong literal is a defect of the test
     pub fn for_test(text: &str) -> Self {
         #[cfg(windows)]
         let text = if text.starts_with('/') && !text.starts_with("//") {
@@ -91,7 +91,7 @@ impl AbsPath {
         };
         #[cfg(not(windows))]
         let text = text.to_owned();
-        Self::new(text).expect("absolute test path")
+        Self::new(text).unwrap_or_else(|error| panic!("the test path is not absolute: {error:?}"))
     }
 
     /// Creates an absolute path after lexical normalisation.

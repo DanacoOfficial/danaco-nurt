@@ -12,7 +12,7 @@
     if (stored === 'dark' || stored === 'light') {
       document.documentElement.setAttribute('data-theme', stored);
     }
-  } catch (error) {
+  } catch {
     document.documentElement.removeAttribute('data-theme');
   }
 })();

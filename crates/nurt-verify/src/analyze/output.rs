@@ -17,25 +17,27 @@ use std::sync::LazyLock;
 use nurt_contracts::record::{Finding, FindingKind, FindingSeverity};
 use nurt_contracts::value::Path as RecordPath;
 
-/// Line of the form `file:line:column: severity: message`.
+/// Compiles a pattern written in the source of this crate; the tests of the
+/// analyzers run every pattern, so an invalid one never reaches a release.
 #[allow(
-    clippy::expect_used,
+    clippy::panic,
     reason = "the pattern is a constant checked by the tests"
 )]
+pub(crate) fn constant_pattern(pattern: &str) -> regex::Regex {
+    regex::Regex::new(pattern)
+        .unwrap_or_else(|error| panic!("invalid constant pattern {pattern}: {error}"))
+}
+
+/// Line of the form `file:line:column: severity: message`.
 static COLON_LINE: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(
+    constant_pattern(
         r"^(.+?):(\d+):(?:(\d+):)?\s*(?:(error|warning|note)(?:\[[^\]]*\])?:\s*)?(.+)$",
     )
-    .expect("constant pattern")
 });
 
 /// Rule name in square brackets at the end of a message.
-#[allow(
-    clippy::expect_used,
-    reason = "the pattern is a constant checked by the tests"
-)]
 static RULE_SUFFIX: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r"\s*\[([\w-]+)\]\s*$").expect("constant pattern"));
+    LazyLock::new(|| constant_pattern(r"\s*\[([\w-]+)\]\s*$"));
 
 /// Longest message kept in a finding, in characters.
 const MESSAGE_MAX_CHARS: usize = 300;

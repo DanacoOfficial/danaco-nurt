@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           packaging/windows-installer/src/core/engine_tests.rs
+// Module:           packaging/windows-installer/src/core/engine_test.rs
 // Responsibility:   Tests of the engine on Windows: install, undo, repair and the rollback of failed runs with injected faults.
 // Dependencies:     none
 // Author:           Danaco Official

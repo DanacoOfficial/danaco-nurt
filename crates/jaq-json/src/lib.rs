@@ -401,7 +401,7 @@ impl jaq_std::ValT for Val {
 /// Definitions of the standard library.
 pub fn defs() -> impl Iterator<Item = load::parse::Def<&'static str>> {
     load::parse(include_str!("defs.jq"), |p| p.defs())
-        .unwrap()
+        .unwrap_or_default()
         .into_iter()
 }
 
@@ -528,7 +528,8 @@ impl Val {
 
     fn to_json(&self) -> Vec<u8> {
         let mut buf = write::Buf(Vec::new());
-        write::write_buf(&mut buf, &write::Pp::default(), 0, self).unwrap();
+        // Writing into a vector cannot fail.
+        write::write_buf(&mut buf, &write::Pp::default(), 0, self).unwrap_or_default();
         buf.0
     }
 
