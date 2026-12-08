@@ -25,4 +25,3 @@ args = ["reset", "-q", "later"]
 [nurt]
 command = "git.reset"
 params = { revision = "later" }
-

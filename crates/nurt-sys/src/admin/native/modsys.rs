@@ -427,7 +427,7 @@ snd_hda_intel 61440 0 - Live 0x0000000000000000
 kernel/fs/xfs/xfs.ko.xz: kernel/lib/libcrc32c.ko.xz kernel/lib/crc32.ko.xz
 kernel/lib/libcrc32c.ko.xz: kernel/lib/crc32.ko.xz
 kernel/lib/crc32.ko.xz:
-kernel/sound/pci/hda/snd-hda-intel.ko: 
+kernel/sound/pci/hda/snd-hda-intel.ko:\x20
 ";
 
     fn tree() -> (tempfile::TempDir, Paths) {

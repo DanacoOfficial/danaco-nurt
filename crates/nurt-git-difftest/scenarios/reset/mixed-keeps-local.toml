@@ -26,4 +26,3 @@ args = ["reset", "-q", "HEAD"]
 [nurt]
 command = "git.reset"
 params = { revision = "HEAD" }
-

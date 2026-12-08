@@ -11,4 +11,3 @@ args = ["tag", "-d", "v0.1"]
 [nurt]
 command = "git.tag"
 params = { delete = "v0.1" }
-

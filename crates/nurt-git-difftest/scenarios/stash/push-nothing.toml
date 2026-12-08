@@ -18,5 +18,3 @@ args = ["stash", "push", "-q"]
 [nurt]
 command = "git.stash"
 params = { action = "push" }
-
-

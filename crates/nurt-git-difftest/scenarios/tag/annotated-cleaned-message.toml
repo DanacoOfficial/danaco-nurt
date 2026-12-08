@@ -11,4 +11,3 @@ args = ["tag", "-a", "rel", "-m", "release\n\n\nnotes  \n\n"]
 [nurt]
 command = "git.tag"
 params = { name = "rel", message = "release\n\n\nnotes  \n\n" }
-

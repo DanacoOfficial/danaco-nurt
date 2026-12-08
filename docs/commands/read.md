@@ -270,12 +270,12 @@ read "/srv/app/main.go" around: /func main/ context: 3 line_numbers: true
 
 ```text expected
 41  func helper() {}
-42  
+42
 43  // main starts the server.
 44  func main() {
 45  	helper()
 46  }
-47  
+47
 ```
 
 Read the file again only when it changed since the version with the content

@@ -6,7 +6,7 @@
 # Responsibility:   Attributes of the files of the repository: line endings and treatment of generated files.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Text files are stored with LF line endings and checked out with LF on every
@@ -62,3 +62,12 @@ Cargo.lock text linguist-generated=true
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl
+
+# Captured output and data files whose trailing spaces and final blank lines are
+# part of the content are excluded from the whitespace check.
+branding/terminal/*.ansi -whitespace
+crates/nurt-pdf-extract/src/glyphlist-extended.txt -whitespace
+crates/nurt-proc/tests/data/output/download_progress.txt -whitespace
+crates/nurt-verify/tests/data/test/cargo/**/*.txt -whitespace
+tests/d1/migrate/**/*.expected -whitespace
+tests/d1/migrate/*.expected -whitespace
