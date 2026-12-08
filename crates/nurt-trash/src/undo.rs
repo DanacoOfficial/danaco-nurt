@@ -2084,8 +2084,12 @@ fn restore_step(
                 return Ok(restored);
             }
             let data = preserved_path(entry, record, op)?;
+            // A pipe, a socket or a device node cannot be copied; the node
+            // that was moved into the journal is moved back.
+            let node =
+                target.mode == PreserveMode::Moved && record.before.kind == Some(FileKind::Special);
             if let (true, Expect::Absent, TargetPath::Fs(path)) =
-                (shared, &item.expect, &target.path)
+                (shared || node, &item.expect, &target.path)
             {
                 return Ok(rename_step(&data, path, false, Expect::Unchecked));
             }

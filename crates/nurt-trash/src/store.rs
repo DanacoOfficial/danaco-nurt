@@ -6,7 +6,7 @@
 // Responsibility:   Journal store: construction, shared context and services.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal store: construction, shared context and services.
@@ -1926,6 +1926,18 @@ pub(crate) mod test_support {
             self.record("set_meta", &[path.as_path()])?;
             if let Some(mode) = change.mode {
                 set_path_mode(path.as_path(), mode)
+                    .map_err(|error| fs_error("set_meta", path.as_path(), &error))?;
+            }
+            if let Some(modified_ns) = change.modified_ns
+                && let Ok(file) = std::fs::File::options().write(true).open(path.as_path())
+            {
+                let time = if modified_ns >= 0 {
+                    std::time::UNIX_EPOCH
+                        + std::time::Duration::from_nanos(modified_ns.unsigned_abs())
+                } else {
+                    std::time::UNIX_EPOCH
+                };
+                file.set_modified(time)
                     .map_err(|error| fs_error("set_meta", path.as_path(), &error))?;
             }
             Ok(())

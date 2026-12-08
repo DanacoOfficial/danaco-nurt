@@ -35,6 +35,13 @@ their own version numbers, described in the specification.
   file in them, and `remove` and `erase` accept an empty `.nurt-rescue`
   directory left by an earlier version, also inside a tree.
 
+- `undo` and `redo` keep what the first version lost: the modification time of
+  a file written in place (a file with several names), the holes of a sparse
+  file, a removed pipe, socket or device node, and the modification time of a
+  symbolic link they recreate. A dangling symbolic link belongs to the volume of
+  its directory, so removing it and redoing the copy of a tree that holds it no
+  longer fail.
+
 ## [0.1.8] - 2026-12-06
 
 ### Added
