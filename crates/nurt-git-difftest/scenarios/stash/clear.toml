@@ -24,5 +24,3 @@ args = ["stash", "clear"]
 [nurt]
 command = "git.stash"
 params = { action = "clear" }
-
-

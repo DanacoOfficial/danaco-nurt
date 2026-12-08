@@ -437,7 +437,7 @@ impl<'a> PdfSimpleFont<'a> {
                         let table = cff_parser::Table::parse(&s).unwrap();
                         //use std::io::Write;
                         //File::create(format!("/tmp/{}", base_name)).unwrap().write_all(&s);
-                        
+
                         let encoding = table.encoding.get_code_to_sid_table(&table.charset);
 
                         let mapping: HashMap<u32, String> = encoding.into_iter().filter_map(|(cid, sid)| {

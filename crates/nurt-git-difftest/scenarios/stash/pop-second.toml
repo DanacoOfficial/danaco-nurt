@@ -25,5 +25,3 @@ args = ["stash", "pop", "-q", "stash@{1}"]
 [nurt]
 command = "git.stash"
 params = { action = "pop", stash = "stash@{1}" }
-
-

@@ -136,12 +136,12 @@ read "/srv/app/main.go" around: /func main/ context: 3 line_numbers: true
 
 ```text expected
 41  func helper() {}
-42  
+42
 43  // main starts the server.
 44  func main() {
 45  	helper()
 46  }
-47  
+47
 ```
 
 Ponowny odczyt pliku tylko wtedy, gdy zmienił się od wersji, której skrót zawartości zaczyna się od `1a2b3c4d`.

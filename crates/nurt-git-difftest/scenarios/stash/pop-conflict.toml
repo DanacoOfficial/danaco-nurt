@@ -23,4 +23,3 @@ expect_exit = 1
 command = "git.stash"
 params = { action = "pop" }
 expect = "error:E_GIT_CONFLICT"
-

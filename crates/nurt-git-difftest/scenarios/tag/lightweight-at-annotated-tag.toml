@@ -11,4 +11,3 @@ args = ["tag", "copy", "v1.0"]
 [nurt]
 command = "git.tag"
 params = { name = "copy", revision = "v1.0" }
-
