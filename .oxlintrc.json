@@ -1,0 +1,3 @@
+{
+  "ignorePatterns": ["crates/third_party/**", "**/golden/**", "**/corpus/**", "**/node_modules/**"]
+}
