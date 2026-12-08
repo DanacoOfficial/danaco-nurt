@@ -231,7 +231,7 @@ export class NativeChannel implements Channel {
 
   terminate(error: NurtError): void {
     this.#closed = true;
-    for (const running of [...this.#running]) {
+    for (const running of Array.from(this.#running)) {
       running.reject(error);
       running.cancel();
     }
