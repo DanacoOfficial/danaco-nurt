@@ -10,12 +10,14 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import type { Channel, ChannelEvents } from "./channel.js";
+import type { CallHooks, Channel, ChannelEvents, ConnectionLimits } from "./channel.js";
 import { NurtError, type StatusName } from "./errors.js";
 import { encodeMessage, MessageDecoder, ProtocolError } from "./framing.js";
 import { isObject, type JsonObject } from "./json.js";
 import { toResponse } from "./response.js";
 import type { NurtEvent } from "./types.js";
+
+export type { CallHooks, ConnectionLimits } from "./channel.js";
 
 /** Largest message accepted from the server, in bytes. */
 const MAX_INCOMING_MESSAGE_BYTES = 256 * 1024 * 1024;
@@ -71,34 +73,6 @@ export interface ConnectionOptions extends ChannelEvents {
   readonly env: NodeJS.ProcessEnv;
   /** Working directory of the server. */
   readonly cwd: string | undefined;
-}
-
-/** Options of {@link Connection.call}. */
-export interface CallHooks {
-  /** Cancels the call when aborted. */
-  readonly signal?: AbortSignal | undefined;
-  /**
-   * Keeps the call open when the signal is aborted: the request is sent if it
-   * has not been, the server is asked to cancel it and the call ends with its
-   * answer, which for a cancelled `run` is an error with the response that
-   * carries `E_CANCELLED`.
-   */
-  readonly awaitCancel?: boolean | undefined;
-  /** Called with the request identifier before the request is written. */
-  readonly onSent?: ((id: number) => void) | undefined;
-  /**
-   * Receives the events of a `run` call. Only channels that do not carry the
-   * request identifier of the events in notifications use it.
-   */
-  readonly onEvent?: ((event: NurtEvent) => void) | undefined;
-}
-
-/** Limits announced by the server in the result of `initialize`. */
-export interface ConnectionLimits {
-  /** Largest number of requests in progress. */
-  readonly maxInFlight?: number | undefined;
-  /** Largest request, in bytes. */
-  readonly maxMessageBytes?: number | undefined;
 }
 
 interface Call {

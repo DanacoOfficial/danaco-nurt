@@ -9,8 +9,36 @@
 // Version:          0.1.8, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-import type { CallHooks, ConnectionLimits } from "./connection.js";
 import type { NurtError } from "./errors.js";
+import type { NurtEvent } from "./types.js";
+
+/** Options of {@link Channel.call}. */
+export interface CallHooks {
+  /** Cancels the call when aborted. */
+  readonly signal?: AbortSignal | undefined;
+  /**
+   * Keeps the call open when the signal is aborted: the request is sent if it
+   * has not been, the server is asked to cancel it and the call ends with its
+   * answer, which for a cancelled `run` is an error with the response that
+   * carries `E_CANCELLED`.
+   */
+  readonly awaitCancel?: boolean | undefined;
+  /** Called with the request identifier before the request is written. */
+  readonly onSent?: ((id: number) => void) | undefined;
+  /**
+   * Receives the events of a `run` call. Only channels that do not carry the
+   * request identifier of the events in notifications use it.
+   */
+  readonly onEvent?: ((event: NurtEvent) => void) | undefined;
+}
+
+/** Limits announced by the server in the result of `initialize`. */
+export interface ConnectionLimits {
+  /** Largest number of requests in progress. */
+  readonly maxInFlight?: number | undefined;
+  /** Largest request, in bytes. */
+  readonly maxMessageBytes?: number | undefined;
+}
 
 /** Receivers of what a channel reports on its own. */
 export interface ChannelEvents {
