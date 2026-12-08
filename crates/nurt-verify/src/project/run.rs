@@ -294,7 +294,7 @@ pub(crate) fn check_aware(other: Arc<dyn JobFinisher>) -> Arc<dyn JobFinisher> {
 }
 
 #[cfg(test)]
-#[path = "run_tests.rs"]
+#[path = "tests/run.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

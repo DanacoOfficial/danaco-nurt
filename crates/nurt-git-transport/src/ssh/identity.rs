@@ -298,7 +298,7 @@ pub(crate) async fn agent_keys(agent: &mut Agent) -> Vec<(PublicKey, String)> {
 }
 
 #[cfg(test)]
-#[path = "identity_tests.rs"]
+#[path = "tests/identity.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

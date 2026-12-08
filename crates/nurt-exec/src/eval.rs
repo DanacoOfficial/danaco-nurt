@@ -385,7 +385,7 @@ pub fn is_per_record(expr: &BoundExpr) -> bool {
 }
 
 #[cfg(test)]
-#[path = "eval_tests.rs"]
+#[path = "tests/eval.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

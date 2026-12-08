@@ -380,7 +380,7 @@ pub fn parse_envelope(bytes: &[u8]) -> Result<ElevatedEnvelope, String> {
 }
 
 #[cfg(test)]
-#[path = "elevation_tests.rs"]
+#[path = "tests/elevation.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

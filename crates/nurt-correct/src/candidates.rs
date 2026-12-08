@@ -326,7 +326,7 @@ pub fn ambiguous(message: impl Into<String>, offered: Vec<error::Candidate>) -> 
 }
 
 #[cfg(test)]
-#[path = "candidates_tests.rs"]
+#[path = "tests/candidates.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

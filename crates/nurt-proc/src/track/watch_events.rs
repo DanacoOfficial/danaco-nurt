@@ -357,7 +357,7 @@ impl EventWatch {
 }
 
 #[cfg(test)]
-#[path = "watch_events_tests.rs"]
+#[path = "tests/watch_events.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

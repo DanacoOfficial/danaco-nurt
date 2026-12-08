@@ -297,7 +297,7 @@ fn saturate(value: usize) -> u32 {
 }
 
 #[cfg(test)]
-#[path = "positions_tests.rs"]
+#[path = "tests/positions.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

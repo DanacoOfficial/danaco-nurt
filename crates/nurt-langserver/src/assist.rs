@@ -264,7 +264,7 @@ fn field_item(input: InputField<'_>, text_edit: Option<CompletionTextEdit>) -> C
 }
 
 #[cfg(test)]
-#[path = "assist_tests.rs"]
+#[path = "tests/assist.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

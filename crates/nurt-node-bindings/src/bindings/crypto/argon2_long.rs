@@ -345,7 +345,7 @@ pub(super) fn derive(input: &Argon2Input, kind: u64, version: u32) -> Option<Vec
 }
 
 #[cfg(test)]
-#[path = "argon2_long_tests.rs"]
+#[path = "tests/argon2_long.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

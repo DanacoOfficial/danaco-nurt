@@ -270,7 +270,7 @@ impl EffectStage for GitTagCommand {
 }
 
 #[cfg(test)]
-#[path = "command_tests.rs"]
+#[path = "tests/command.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

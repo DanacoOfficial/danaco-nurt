@@ -333,7 +333,7 @@ pub(crate) fn is_missing(error: &Error) -> bool {
 }
 
 #[cfg(test)]
-#[path = "hints_tests.rs"]
+#[path = "tests/hints.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

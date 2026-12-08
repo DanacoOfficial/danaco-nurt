@@ -255,7 +255,7 @@ pub(crate) mod testing {
 }
 
 #[cfg(test)]
-#[path = "heartbeat_tests.rs"]
+#[path = "tests/heartbeat.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

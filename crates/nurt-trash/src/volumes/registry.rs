@@ -394,7 +394,7 @@ fn absolute_var(host: &dyn Host, name: &str) -> Option<PathBuf> {
 }
 
 #[cfg(test)]
-#[path = "registry_tests.rs"]
+#[path = "tests/registry.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

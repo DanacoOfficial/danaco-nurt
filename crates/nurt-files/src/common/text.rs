@@ -242,7 +242,7 @@ pub fn record_line_ending(ending: LineEnding) -> record::LineEnding {
 }
 
 #[cfg(test)]
-#[path = "text_tests.rs"]
+#[path = "tests/text.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

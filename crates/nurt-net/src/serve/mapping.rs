@@ -339,7 +339,7 @@ pub(super) fn ws_outputs(records: &[Record], max_message: usize) -> Vec<WsOut> {
 }
 
 #[cfg(test)]
-#[path = "mapping_tests.rs"]
+#[path = "tests/mapping.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

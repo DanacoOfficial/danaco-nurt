@@ -363,7 +363,7 @@ pub(super) fn preview_path(path: &Path, platform: Platform) -> value::Value {
 }
 
 #[cfg(test)]
-#[path = "record_tests.rs"]
+#[path = "tests/record.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

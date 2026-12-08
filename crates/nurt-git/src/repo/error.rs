@@ -316,7 +316,7 @@ fn first_line(text: &str) -> &str {
 }
 
 #[cfg(test)]
-#[path = "error_tests.rs"]
+#[path = "tests/error.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

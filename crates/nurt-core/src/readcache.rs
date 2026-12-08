@@ -319,7 +319,7 @@ impl ReadCache {
 }
 
 #[cfg(test)]
-#[path = "readcache_tests.rs"]
+#[path = "tests/readcache.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

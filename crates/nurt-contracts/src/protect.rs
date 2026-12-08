@@ -305,7 +305,7 @@ fn journal(facts: &Facts<'_>, canon: &Canon, fold: bool) -> Option<Protection> {
 }
 
 #[cfg(test)]
-#[path = "protect_tests.rs"]
+#[path = "tests/protect.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -269,7 +269,7 @@ fn record_targets(
 }
 
 #[cfg(test)]
-#[path = "insert_tests.rs"]
+#[path = "tests/insert.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

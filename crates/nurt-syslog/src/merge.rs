@@ -305,7 +305,7 @@ impl<T: MergeItem> fmt::Debug for Merge<'_, T> {
 }
 
 #[cfg(test)]
-#[path = "merge_tests.rs"]
+#[path = "tests/merge.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

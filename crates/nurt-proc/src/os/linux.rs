@@ -374,7 +374,7 @@ fn keyed_value(content: &str, key: &str) -> Option<u64> {
 }
 
 #[cfg(test)]
-#[path = "linux_tests.rs"]
+#[path = "tests/linux.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

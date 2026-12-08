@@ -248,7 +248,7 @@ fn object_error(what: &str, err: impl std::fmt::Display) -> Error {
 }
 
 #[cfg(test)]
-#[path = "hunks_tests.rs"]
+#[path = "tests/hunks.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

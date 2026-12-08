@@ -298,7 +298,7 @@ impl Event {
 }
 
 #[cfg(test)]
-#[path = "response_tests.rs"]
+#[path = "tests/response.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

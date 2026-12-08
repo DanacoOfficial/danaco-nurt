@@ -328,7 +328,7 @@ fn json_value<T: serde::Serialize>(value: &T) -> Result<Value, Error> {
 }
 
 #[cfg(test)]
-#[path = "backend_tests.rs"]
+#[path = "tests/backend.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

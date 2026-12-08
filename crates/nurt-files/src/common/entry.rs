@@ -201,7 +201,7 @@ fn split_extension(name: &str) -> (Option<String>, Option<String>) {
 }
 
 #[cfg(test)]
-#[path = "entry_tests.rs"]
+#[path = "tests/entry.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

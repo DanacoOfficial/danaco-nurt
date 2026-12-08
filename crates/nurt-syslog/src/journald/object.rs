@@ -354,7 +354,7 @@ fn le_u32(bytes: &[u8], offset: usize) -> Result<u32, Fault> {
 }
 
 #[cfg(test)]
-#[path = "object_tests.rs"]
+#[path = "tests/object.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

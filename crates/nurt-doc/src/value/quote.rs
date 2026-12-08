@@ -320,7 +320,7 @@ fn is_time_part(text: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "quote_tests.rs"]
+#[path = "tests/quote.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

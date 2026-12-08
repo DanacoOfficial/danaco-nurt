@@ -380,7 +380,7 @@ impl fmt::Display for TemplateError {
 impl Error for TemplateError {}
 
 #[cfg(test)]
-#[path = "template_tests.rs"]
+#[path = "tests/template.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

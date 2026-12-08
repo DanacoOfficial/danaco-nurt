@@ -295,7 +295,7 @@ fn single_field(record: &Record) -> Value {
 }
 
 #[cfg(test)]
-#[path = "substitute_tests.rs"]
+#[path = "tests/substitute.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

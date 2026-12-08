@@ -378,7 +378,7 @@ fn apply_markup(markup: Markup, stack: &mut Vec<String>, problems: &mut Vec<Stri
 }
 
 #[cfg(test)]
-#[path = "html_tests.rs"]
+#[path = "tests/html.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

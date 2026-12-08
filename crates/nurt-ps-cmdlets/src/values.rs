@@ -384,7 +384,7 @@ pub(crate) fn fingerprint(cx: &mut dyn CallContext, value: &Value) -> String {
 }
 
 #[cfg(test)]
-#[path = "values_tests.rs"]
+#[path = "tests/values.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

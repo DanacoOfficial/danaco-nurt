@@ -363,7 +363,7 @@ pub fn mode_text(mode: gix::index::entry::Mode) -> String {
 }
 
 #[cfg(test)]
-#[path = "records_tests.rs"]
+#[path = "tests/records.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

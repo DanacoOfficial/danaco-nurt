@@ -247,7 +247,7 @@ fn trim_line_end(line: &mut Vec<u8>) {
 }
 
 #[cfg(test)]
-#[path = "framing_tests.rs"]
+#[path = "tests/framing.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

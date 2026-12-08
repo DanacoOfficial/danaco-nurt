@@ -361,7 +361,7 @@ pub(crate) fn checksum(bytes: &[u8]) -> u16 {
 }
 
 #[cfg(test)]
-#[path = "ping_tests.rs"]
+#[path = "tests/ping.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

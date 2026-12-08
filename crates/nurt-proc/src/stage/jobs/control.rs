@@ -311,7 +311,7 @@ pub(crate) fn effect(command: &str, job: Job, entry: IrreversibleEntry) -> Effec
 }
 
 #[cfg(test)]
-#[path = "control_tests.rs"]
+#[path = "tests/control.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

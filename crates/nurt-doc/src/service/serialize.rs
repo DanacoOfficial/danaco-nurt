@@ -385,7 +385,7 @@ fn cell(value: &Value) -> String {
 }
 
 #[cfg(test)]
-#[path = "serialize_tests.rs"]
+#[path = "tests/serialize.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

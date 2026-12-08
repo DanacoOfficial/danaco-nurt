@@ -379,7 +379,7 @@ impl Bus {
 }
 
 #[cfg(test)]
-#[path = "dbus_tests.rs"]
+#[path = "tests/dbus.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

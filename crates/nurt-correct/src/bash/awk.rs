@@ -387,7 +387,7 @@ fn parse_condition(text: &str) -> Option<Condition> {
 }
 
 #[cfg(test)]
-#[path = "awk_tests.rs"]
+#[path = "tests/awk.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

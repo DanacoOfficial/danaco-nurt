@@ -372,7 +372,7 @@ fn duration_text(duration: Duration) -> String {
 const NANOS_PER_MILLI: u128 = 1_000_000;
 
 #[cfg(test)]
-#[path = "request_tests.rs"]
+#[path = "tests/request.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

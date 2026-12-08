@@ -317,7 +317,7 @@ fn describe(failure: &Failure) -> String {
 }
 
 #[cfg(test)]
-#[path = "report_tests.rs"]
+#[path = "tests/report.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

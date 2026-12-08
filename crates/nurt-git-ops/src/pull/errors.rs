@@ -320,7 +320,7 @@ pub(crate) fn after_transfer(error: Error, ref_updates: &[GitRefUpdate]) -> Erro
 }
 
 #[cfg(test)]
-#[path = "errors_tests.rs"]
+#[path = "tests/errors.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

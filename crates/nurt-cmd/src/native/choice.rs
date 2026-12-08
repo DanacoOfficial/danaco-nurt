@@ -338,7 +338,7 @@ pub(crate) fn run(args: &[String], ctx: &NativeContext<'_>, io: &mut NativeIo<'_
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, reason = "tests assert on known inputs")]
-#[path = "choice_tests.rs"]
+#[path = "tests/choice.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

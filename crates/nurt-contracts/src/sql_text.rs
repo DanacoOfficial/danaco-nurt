@@ -374,7 +374,7 @@ fn is_word_char(character: char) -> bool {
 }
 
 #[cfg(test)]
-#[path = "sql_text_tests.rs"]
+#[path = "tests/sql_text.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

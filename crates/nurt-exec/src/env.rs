@@ -318,7 +318,7 @@ impl fmt::Debug for ExecEnv {
 }
 
 #[cfg(test)]
-#[path = "env_tests.rs"]
+#[path = "tests/env.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

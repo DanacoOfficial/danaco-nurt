@@ -364,7 +364,7 @@ pub static RULES: [RuleInfo; 25] = [
 ];
 
 #[cfg(test)]
-#[path = "rules_tests.rs"]
+#[path = "tests/rules.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

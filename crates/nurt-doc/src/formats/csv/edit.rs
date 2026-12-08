@@ -391,7 +391,7 @@ pub(crate) fn encode(table: &Table, value: &str, sole: bool) -> String {
 }
 
 #[cfg(test)]
-#[path = "edit_tests.rs"]
+#[path = "tests/edit.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

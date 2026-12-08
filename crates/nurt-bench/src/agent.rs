@@ -246,7 +246,7 @@ pub fn run_agent(
 }
 
 #[cfg(test)]
-#[path = "agent_tests.rs"]
+#[path = "tests/agent.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

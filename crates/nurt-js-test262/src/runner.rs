@@ -342,7 +342,7 @@ pub fn run_test(root: &Path, path: &Path, limit: Duration) -> Outcome {
 }
 
 #[cfg(test)]
-#[path = "runner_tests.rs"]
+#[path = "tests/runner.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

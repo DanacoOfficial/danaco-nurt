@@ -297,7 +297,7 @@ impl Pattern {
 }
 
 #[cfg(test)]
-#[path = "pattern_tests.rs"]
+#[path = "tests/pattern.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

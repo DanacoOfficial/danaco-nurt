@@ -394,7 +394,7 @@ pub(crate) fn files(repo: &GitRepo, id: ObjectId) -> Result<Vec<StashFile>> {
 }
 
 #[cfg(test)]
-#[path = "entries_tests.rs"]
+#[path = "tests/entries.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

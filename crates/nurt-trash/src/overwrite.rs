@@ -192,7 +192,7 @@ fn stream_names(meta: &ExtendedMeta) -> Vec<&str> {
 }
 
 #[cfg(test)]
-#[path = "overwrite_tests.rs"]
+#[path = "tests/overwrite.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -264,7 +264,7 @@ impl OutputSink for Prompter {
 }
 
 #[cfg(test)]
-#[path = "answers_tests.rs"]
+#[path = "tests/answers.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

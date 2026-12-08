@@ -377,7 +377,7 @@ fn parse_todo(
 }
 
 #[cfg(test)]
-#[path = "state_dir_tests.rs"]
+#[path = "tests/state_dir.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

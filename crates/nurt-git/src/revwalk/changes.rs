@@ -373,7 +373,7 @@ fn exact_copy(
 }
 
 #[cfg(test)]
-#[path = "changes_tests.rs"]
+#[path = "tests/changes.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

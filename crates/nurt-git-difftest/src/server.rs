@@ -382,7 +382,7 @@ fn percent_decode(text: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "server_tests.rs"]
+#[path = "tests/server.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
