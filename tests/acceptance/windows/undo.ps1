@@ -68,6 +68,9 @@ function Compare-Snapshot($Want, $Have) {
 
 function Invoke-Nurt([string[]]$Arguments) {
     $env:NURT_APPROVE = '1'
+    # Windows PowerShell 5.1 drops the double quotes inside an argument of a native
+    # program unless each of them is escaped with a backslash.
+    $Arguments = @($Arguments | ForEach-Object { $_ -replace '"', '\"' })
     $output = & $Nurt @Arguments 2>&1 | Out-String
     return @{ Code = $LASTEXITCODE; Output = $output }
 }

@@ -299,7 +299,7 @@ impl Drop for ConsoleInput {
         let end = if self.line_open {
             END_OF_INPUT
         } else {
-            &END_OF_INPUT[..1]
+            END_OF_INPUT.get(..1).unwrap_or_default()
         };
         // A program that has gone no longer reads; the failure is of no use.
         self.file.write_all(end).ok();
@@ -534,7 +534,11 @@ pub(crate) fn run(parts: PumpParts) {
         if raw.is_some() && input_ready(std_handle(STD_INPUT_HANDLE), TICK_MILLISECONDS) {
             match console_input.read(&mut buffer) {
                 Ok(count) if count > 0 => {
-                    forward(&buffer[..count], &mut keys, &attachment);
+                    forward(
+                        buffer.get(..count).unwrap_or_default(),
+                        &mut keys,
+                        &attachment,
+                    );
                 }
                 _ => {}
             }
@@ -563,11 +567,15 @@ fn lock(modes: &Mutex<ModeTracker>) -> std::sync::MutexGuard<'_, ModeTracker> {
 /// instead when the session has job control; the keys after it are dropped.
 fn forward(keys: &[u8], input: &mut ConsoleInput, attachment: &super::Attachment) {
     if let Some(position) = keys.iter().position(|key| *key == CTRL_Z) {
-        input.write_all(&keys[..position]).ok();
+        input
+            .write_all(keys.get(..position).unwrap_or_default())
+            .ok();
         if attachment.stop_from_keyboard() {
             return;
         }
-        input.write_all(&keys[position..]).ok();
+        input
+            .write_all(keys.get(position..).unwrap_or_default())
+            .ok();
         return;
     }
     input.write_all(keys).ok();
@@ -592,7 +600,7 @@ fn copy_screen(
         match screen.read(&mut buffer) {
             Ok(0) | Err(_) => break,
             Ok(count) => {
-                let data = &buffer[..count];
+                let data = buffer.get(..count).unwrap_or_default();
                 lock(modes).feed(data);
                 if attachment.is_foreground() {
                     show(&mut console_output, data);

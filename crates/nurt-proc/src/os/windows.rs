@@ -573,7 +573,9 @@ impl Tree {
             if status != 0 && assigned <= capacity {
                 let listed = usize::try_from(list.NumberOfProcessIdsInList).unwrap_or(0);
                 let first = header / entry;
-                return Ok(buffer[first..first + listed.min(capacity)]
+                return Ok(buffer
+                    .get(first..first + listed.min(capacity))
+                    .unwrap_or_default()
                     .iter()
                     .filter_map(|id| u32::try_from(*id).ok())
                     .collect());
@@ -596,7 +598,7 @@ fn console_has(pid: u32) -> bool {
     // SAFETY: the buffer holds `capacity` writable identifiers.
     let count = unsafe { GetConsoleProcessList(ids.as_mut_ptr(), capacity) };
     let count = usize::try_from(count).unwrap_or(0).min(ids.len());
-    ids[..count].contains(&pid)
+    ids.get(..count).is_some_and(|listed| listed.contains(&pid))
 }
 
 /// Process named by identifier and start time. The handle keeps the
@@ -1234,8 +1236,12 @@ fn runtime_table(extra: &[ExtraHandle]) -> io::Result<Vec<u8>> {
     for file in extra {
         let index = usize::try_from(file.number)
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "descriptor too large"))?;
-        flags[index] = file.flags;
-        handles[index] = raw(&file.handle) as isize;
+        if let Some(slot) = flags.get_mut(index) {
+            *slot = file.flags;
+        }
+        if let Some(slot) = handles.get_mut(index) {
+            *slot = raw(&file.handle) as isize;
+        }
     }
     let mut table = Vec::with_capacity(4 + count + count * std::mem::size_of::<isize>());
     table.extend_from_slice(&i32::try_from(count).unwrap_or(i32::MAX).to_le_bytes());

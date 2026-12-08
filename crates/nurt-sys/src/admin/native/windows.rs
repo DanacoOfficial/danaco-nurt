@@ -274,7 +274,8 @@ fn users_group_name() -> Option<String> {
     };
     // SAFETY: `sid` was allocated by `ConvertStringSidToSidW`.
     unsafe { LocalFree(sid) };
-    (found != 0).then(|| String::from_utf16_lossy(&name[..name_length as usize]))
+    (found != 0)
+        .then(|| String::from_utf16_lossy(name.get(..name_length as usize).unwrap_or_default()))
 }
 
 fn read_account(name: &str) -> NativeResult<Option<AccountState>> {
