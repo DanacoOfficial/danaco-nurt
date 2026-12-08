@@ -70,8 +70,6 @@ core-foundation = { workspace = true }
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
-nurt-syslog = { workspace = true }
 nurt-programs = { workspace = true }
 sysinfo = { workspace = true }
 serde = { workspace = true }
@@ -96,7 +94,6 @@ indexmap = { workspace = true }
 [dev-dependencies]
 nurt-testkit = { workspace = true }
 tempfile = { workspace = true }
-proptest = { workspace = true }
 toml = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]

@@ -26,7 +26,6 @@ workspace = true
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
 croner = { workspace = true }
 jiff = { workspace = true }
 serde = { workspace = true }

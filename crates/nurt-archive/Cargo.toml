@@ -26,7 +26,6 @@ workspace = true
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
 tar = { workspace = true }
 zip = { workspace = true }
 sevenz-rust2 = { workspace = true }
@@ -35,7 +34,6 @@ zstd = { workspace = true }
 liblzma = { workspace = true }
 bzip2 = { workspace = true }
 lz4_flex = { workspace = true }
-cap-primitives = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

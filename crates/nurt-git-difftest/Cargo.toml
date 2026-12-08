@@ -26,11 +26,8 @@ workspace = true
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
-nurt-testkit = { workspace = true }
 nurt-git = { workspace = true, features = ["testutil"] }
 nurt-git-ops = { workspace = true }
-nurt-git-transport = { workspace = true }
 gix = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
