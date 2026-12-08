@@ -97,7 +97,7 @@ def _stem_columns(glyph):
     best = None
     top = glyph.getBounds().top()
     for contour in T.flatten(glyph):
-        for (xa, ya), (xb, yb) in zip(contour, contour[1:] + contour[:1]):
+        for (xa, ya), (xb, yb) in zip(contour, contour[1:] + contour[:1], strict=False):
             if abs(ya - top) < 0.5 and abs(yb - top) < 0.5 and xa != xb:
                 lo, hi = min(xa, xb), max(xa, xb)
                 if best is None or hi - lo > best[1] - best[0]:

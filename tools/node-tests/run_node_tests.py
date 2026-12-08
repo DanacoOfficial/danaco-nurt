@@ -94,7 +94,7 @@ def run_one(nurt, path, timeout):
     options = " ".join(flags).split()
     command = [nurt, "node", *options, path.name]
     try:
-        completed = subprocess.run(command, cwd=path.parent, capture_output=True, timeout=timeout,
+        completed = subprocess.run(command, cwd=path.parent, capture_output=True, timeout=timeout, check=False,
                                    env={**os.environ, "NODE_TEST_DIR": str(path.parent.parent)})
     except subprocess.TimeoutExpired:
         return "timeout"

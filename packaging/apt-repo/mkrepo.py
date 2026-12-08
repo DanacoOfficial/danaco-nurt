@@ -134,9 +134,11 @@ def write_indices(by_arch, suite_dir, component):
         for suffix, kind in COMPRESSIONS:
             path = directory / f"Packages{suffix}"
             if kind == "gz":
-                with open(path, "wb") as raw:
-                    with gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, compresslevel=9) as out:
-                        out.write(text)
+                with (
+                    open(path, "wb") as raw,
+                    gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, compresslevel=9) as out,
+                ):
+                    out.write(text)
             elif kind == "xz":
                 path.write_bytes(lzma.compress(text, preset=9))
             else:

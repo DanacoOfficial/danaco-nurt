@@ -118,7 +118,6 @@ def cleanup_system():
 def scenarios():
     """Return the change scenarios: (name, setup, state, program, available)."""
     service = 'services name: "%s.service" |> ' % UNIT
-    passwd = "getent passwd nurtu1; getent group nurtg1; getent group nurtg2; id -Gn nurtu2 2>&1"
     return [
         ("service-start", unit_present, unit_state, service + "start", None),
         ("service-stop", unit_running, unit_state, service + "stop", None),
@@ -271,7 +270,7 @@ def scenarios():
         (
             "schedule-create",
             lambda: None,
-            lambda: nurt_schedule_ids(),
+            nurt_schedule_ids,
             'schedule.create "nurt-undo-test" every: 1h action: (run ["true"])',
             None,
         ),

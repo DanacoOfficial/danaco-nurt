@@ -31,6 +31,7 @@ import unittest
 import zipfile
 from collections import Counter
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 import generate_cases
@@ -455,7 +456,7 @@ def part_cases(part: str) -> list[dict]:
 class ErrorAndBindCases(unittest.TestCase):
     """The cases of ``errors/`` and ``bind/`` follow the case format, apart from the run of the executable."""
 
-    PARTS = {"errors": "error", "bind": "bind"}
+    PARTS: ClassVar[dict] = {"errors": "error", "bind": "bind"}
     KEYS = HEADER_KEYS | STEP_KEYS | {"file"}
 
     def test_cases_have_known_keys_and_required_members(self) -> None:

@@ -301,7 +301,6 @@ def main(argv):
 
 
 def board():
-    rows = []
     specs = [
         ("two weights 0.85 / 1.35", (0.85, 1.35)),
         ("two weights 0.75 / 1.45", (0.75, 1.45)),

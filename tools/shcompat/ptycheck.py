@@ -269,8 +269,8 @@ def strip(text):
 def interesting(text):
     """Keeps the lines that the commands of a scenario print."""
     kept = []
-    for line in strip(text).split("\n"):
-        line = line.rstrip()
+    for raw_line in strip(text).split("\n"):
+        line = raw_line.rstrip()
         # The prompt and a repainted line can come in front of an output line.
         index = line.rfind(">>")
         if index >= 0 and not line.lstrip().startswith(PROMPT.strip()):

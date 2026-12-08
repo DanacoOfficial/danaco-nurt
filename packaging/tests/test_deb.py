@@ -169,7 +169,7 @@ class DebBuildTest(unittest.TestCase):
     def test_build_is_reproducible(self):
         first = self.build("first")
         second = self.build("second")
-        for one, two in zip(first, second):
+        for one, two in zip(first, second, strict=False):
             self.assertEqual(
                 hashlib.sha256(one.read_bytes()).hexdigest(),
                 hashlib.sha256(two.read_bytes()).hexdigest(),

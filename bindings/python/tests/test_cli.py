@@ -35,6 +35,7 @@ def run_console(arguments: List[str], executable: str) -> "subprocess.CompletedP
         text=True,
         env=environment,
         timeout=60,
+        check=False,
     )
 
 

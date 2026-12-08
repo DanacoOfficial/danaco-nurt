@@ -147,10 +147,12 @@ class BashTests(unittest.TestCase):
 
     def test_leftovers_are_stopped_when_a_probe_fails(self) -> None:
         failure = subprocess.TimeoutExpired("probe", 1)
-        with mock.patch.object(reference, "collect_probes", side_effect=failure):
-            with mock.patch.object(reference, "stop_leftovers") as stop:
-                with self.assertRaises(subprocess.TimeoutExpired):
-                    reference.execute(sort_task(), "bash", "true\n", TIMEOUT)
+        with (
+            mock.patch.object(reference, "collect_probes", side_effect=failure),
+            mock.patch.object(reference, "stop_leftovers") as stop,
+            self.assertRaises(subprocess.TimeoutExpired),
+        ):
+            reference.execute(sort_task(), "bash", "true\n", TIMEOUT)
         stop.assert_called_once()
 
     def test_time_limit_stops_the_solution(self) -> None:
@@ -206,25 +208,31 @@ class ProcessTableTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "POSIX systems only")
     def test_leftovers_below_the_task_directory_are_stopped_without_proc(self) -> None:
         listing = "p101\nn/tmp/task/sub\np202\nn/home/user\np303\nn/tmp/taskother\n"
-        with mock.patch.object(reference.subprocess, "run", return_value=self.answer(listing)):
-            with mock.patch.object(reference.os, "kill") as kill:
-                reference.stop_leftovers(Path("/tmp/task"))
+        with (
+            mock.patch.object(reference.subprocess, "run", return_value=self.answer(listing)),
+            mock.patch.object(reference.os, "kill") as kill,
+        ):
+            reference.stop_leftovers(Path("/tmp/task"))
         kill.assert_called_once_with(101, reference.signal.SIGKILL)
 
 
 class WindowsProbeTests(unittest.TestCase):
     def test_a_probe_that_fails_is_an_error_and_not_an_empty_result(self) -> None:
         failed = mock.Mock(returncode=1, stdout="", stderr="pwsh: access denied")
-        with mock.patch.object(reference.subprocess, "run", return_value=failed):
-            with self.assertRaisesRegex(RuntimeError, "access denied"):
-                reference.windows_probe({"kind": "registry", "key": "HKCU\\Software\\X", "value": "v"})
+        with (
+            mock.patch.object(reference.subprocess, "run", return_value=failed),
+            self.assertRaisesRegex(RuntimeError, "access denied"),
+        ):
+            reference.windows_probe({"kind": "registry", "key": "HKCU\\Software\\X", "value": "v"})
 
     def test_a_process_probe_on_windows_checks_the_exit_code(self) -> None:
         failed = mock.Mock(returncode=2, stdout="", stderr="no cim")
-        with mock.patch.object(reference.os, "name", "nt"):
-            with mock.patch.object(reference.subprocess, "run", return_value=failed):
-                with self.assertRaisesRegex(RuntimeError, "no cim"):
-                    reference.count_processes("anything")
+        with (
+            mock.patch.object(reference.os, "name", "nt"),
+            mock.patch.object(reference.subprocess, "run", return_value=failed),
+            self.assertRaisesRegex(RuntimeError, "no cim"),
+        ):
+            reference.count_processes("anything")
 
     def test_stopping_a_process_on_windows_ends_its_tree(self) -> None:
         process = mock.Mock(pid=4321)

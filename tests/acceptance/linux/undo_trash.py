@@ -369,11 +369,10 @@ def scenario_full_volume(binary, session, d):
         if HARNESS.failure(done):
             return "change: " + HARNESS.failure(done)
         filler = mount + "/filler"
-        with open(filler, "wb") as handle:
-            with contextlib.suppress(OSError):
-                while True:
-                    handle.write(b"\0" * 4096)
-                    handle.flush()
+        with open(filler, "wb") as handle, contextlib.suppress(OSError):
+            while True:
+                handle.write(b"\0" * 4096)
+                handle.flush()
         state = HARNESS.snapshot([mount])
         source = d + "/replacement.txt"
         HARNESS.write_file(source, "z" * 200000)
