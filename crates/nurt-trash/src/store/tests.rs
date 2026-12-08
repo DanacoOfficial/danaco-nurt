@@ -6,7 +6,7 @@
 // Responsibility:   Journal store on the in-memory file system, driven through the journal interface and the entry catalog.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal store on the in-memory file system, driven through the journal
@@ -1653,4 +1653,42 @@ fn undo_restores_a_move_across_two_volumes_with_a_trash() {
     journal.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&from), b"a");
     assert!(!env.exists(&to));
+}
+
+#[test]
+fn undo_of_a_move_over_a_file_across_two_volumes_keeps_each_content_at_its_own_address() {
+    let env = Env::new(&json!({}));
+    for dir in JournalLayout::new(path("/nurt.trash")).structure().unwrap() {
+        env.fs.seed_dir(&dir).unwrap();
+    }
+    env.fs.seed_dir(&path("/scratch")).unwrap();
+    let from = env.seed("/scratch/a.txt", b"moved content");
+    let to = env.seed("/home/user/docs/a.txt", b"displaced content");
+    let limits =
+        ConfiguredLimits::new(&env.layers, false, env.fs.clone(), &path(STATE_DIR)).unwrap();
+    let journal = JournalBuilder::new(
+        env.fs.clone(),
+        env.admission.clone(),
+        env.clock.clone(),
+        Arc::new(BothTrashes),
+        Arc::new(limits),
+        path(STATE_DIR),
+    )
+    .lock_timeout(LOCK_TIMEOUT)
+    .build()
+    .unwrap();
+
+    let mut tx = journal.begin(request("move"));
+    apply_ops(
+        tx.as_mut(),
+        vec![FileOp::rename(from.clone(), to.clone(), true)],
+    )
+    .unwrap();
+    tx.commit().unwrap();
+    assert!(!env.exists(&from));
+    assert_eq!(env.read(&to), b"moved content");
+
+    journal.undo(&undo_last()).unwrap();
+    assert_eq!(env.read(&from), b"moved content");
+    assert_eq!(env.read(&to), b"displaced content");
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Undo, redo and the rollback of committed entries.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo, redo and the rollback of committed entries.
@@ -54,8 +54,8 @@ use sha2::{Digest, Sha256};
 use crate::blob;
 use crate::conflict::{self, Expected, ItemKey, MergeSource, Refusal, Refused, TargetProbe};
 use crate::history::{
-    EntryItem, EntrySource, ItemSource, JournalEntry, RecordIndex, StoredPart, record_index,
-    stored_parts,
+    EntryItem, EntrySource, ItemSource, JournalEntry, RecordIndex, StoredPart, record_for,
+    record_index, stored_parts,
 };
 use crate::layout::EntryLayout;
 use crate::manifest::{
@@ -1697,10 +1697,18 @@ impl<'a> RestoreTx for CtxRestore<'a> {
         let mut steps = Vec::with_capacity(self.plan.items.len());
         let mut spans = Vec::with_capacity(self.plan.items.len());
         for item in &self.plan.items {
-            let found = records
+            // A rename across volumes keeps one record per role under one
+            // index; the role of the item selects the record whose preserved
+            // content belongs to the address being restored.
+            let found = sources
                 .get(&item.source.op)
-                .and_then(|records| records.get(&item.source.index))
-                .copied();
+                .and_then(|parts| record_for(parts, item.source.index, item.role))
+                .or_else(|| {
+                    records
+                        .get(&item.source.op)
+                        .and_then(|records| records.get(&item.source.index))
+                        .copied()
+                });
             let first = steps.len();
             steps.extend(restore_steps(self.ctx, found, item)?);
             spans.push(first..steps.len());
