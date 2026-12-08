@@ -116,7 +116,7 @@ class WheelTest(unittest.TestCase):
         environment: Dict[str, str] = {k: v for k, v in os.environ.items() if not k.startswith("NURT_")}
         environment["PYTHONPATH"] = str(self.site)
         result = subprocess.run(
-            [sys.executable, "-c", code], capture_output=True, text=True, env=environment, timeout=60
+            [sys.executable, "-c", code], capture_output=True, text=True, env=environment, timeout=60, check=False
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.strip()

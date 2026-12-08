@@ -134,7 +134,7 @@ class Face:
         hb.shape(self.font, buf, self.features)
         out = []
         x = 0
-        for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
+        for info, pos in zip(buf.glyph_infos, buf.glyph_positions, strict=False):
             cp = ord(text[info.cluster])
             out.append([cp, x + pos.x_offset, info.codepoint])
             x += pos.x_advance
@@ -160,9 +160,7 @@ def path_to_d(path, places=3, scale=1.0, dx=0.0, dy=0.0):
             out.append("M" + p(pts[0]))
         elif verb == skia.Path.kLine_Verb:
             out.append("L" + p(pts[1]))
-        elif verb == skia.Path.kQuad_Verb:
-            out.append("Q" + p(pts[1]) + " " + p(pts[2]))
-        elif verb == skia.Path.kConic_Verb:
+        elif verb == skia.Path.kQuad_Verb or verb == skia.Path.kConic_Verb:
             out.append("Q" + p(pts[1]) + " " + p(pts[2]))
         elif verb == skia.Path.kCubic_Verb:
             out.append("C" + p(pts[1]) + " " + p(pts[2]) + " " + p(pts[3]))
@@ -216,14 +214,12 @@ def flatten(path, tol=0.25):
     contours = []
     cur = []
     it = skia.Path.Iter(path, False)
-    last = None
     while True:
         verb, pts = it.next()
         if verb == skia.Path.kMove_Verb:
             if cur:
                 contours.append(cur)
             cur = [(pts[0].x(), pts[0].y())]
-            last = pts[0]
         elif verb == skia.Path.kLine_Verb:
             cur.append((pts[1].x(), pts[1].y()))
         elif verb == skia.Path.kQuad_Verb:
@@ -254,7 +250,6 @@ def flatten(path, tol=0.25):
 def profile(path, y0, y1, steps=48):
     """Left and right ink profile of a path between two heights: lists of (y, xmin, xmax) with None where there is no ink."""
     from shapely.geometry import LineString, Polygon
-    from shapely.ops import unary_union
 
     polys = []
     for c in flatten(path):
@@ -285,7 +280,7 @@ def optical_gap(left_path, right_path, right_dx, y0, y1, cap=None, steps=48):
     pr = profile(right_path, y0, y1, steps)
     total = 0.0
     n = 0
-    for (y, _, xr), (_, xl, _) in zip(pl, pr):
+    for (_y, _, xr), (_, xl, _) in zip(pl, pr, strict=False):
         if xr is None or xl is None:
             g = cap
         else:

@@ -48,7 +48,7 @@ def json_equal(first: Any, second: Any) -> bool:
     if isinstance(first, bool) or isinstance(second, bool):
         return isinstance(first, bool) and isinstance(second, bool) and first == second
     if isinstance(first, list) and isinstance(second, list):
-        return len(first) == len(second) and all(json_equal(a, b) for a, b in zip(first, second))
+        return len(first) == len(second) and all(json_equal(a, b) for a, b in zip(first, second, strict=False))
     if isinstance(first, dict) and isinstance(second, dict):
         return first.keys() == second.keys() and all(json_equal(first[key], second[key]) for key in first)
     return bool(first == second)

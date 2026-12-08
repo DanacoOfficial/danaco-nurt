@@ -55,6 +55,7 @@ def run(command, home):
             env=env,
             cwd=home,
             timeout=TIMEOUT,
+            check=False,
         )
         return process.returncode, process.stdout.decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
@@ -71,7 +72,7 @@ def check(shell, path):
 
 def first_difference(left, right):
     """Returns the first line where two texts differ."""
-    for a, b in zip(left.splitlines(), right.splitlines()):
+    for a, b in zip(left.splitlines(), right.splitlines(), strict=False):
         if a != b:
             return a[:160], b[:160]
     return (f"{len(left.splitlines())} lines", f"{len(right.splitlines())} lines")

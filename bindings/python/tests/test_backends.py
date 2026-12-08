@@ -218,9 +218,11 @@ class BackendContract:
         def on_event(event: Dict[str, Any]) -> None:
             raise ValueError("rejected event")
 
-        with self.nurt.start("events 1", on_event=on_event) as execution:
-            with self.assertRaises(ValueError):
-                execution.wait()
+        with (
+            self.nurt.start("events 1", on_event=on_event) as execution,
+            self.assertRaises(ValueError),
+        ):
+            execution.wait()
 
     def test_wait_timeout_then_cancel(self) -> None:
         with self.nurt.start(LONG_SLEEP) as execution:
@@ -252,9 +254,11 @@ class BackendContract:
             self.assertEqual(execution.wait().text, "done")
 
     def test_raise_on_error_applies_to_execution(self) -> None:
-        with self.nurt.start("fail", raise_on_error=True) as execution:
-            with self.assertRaises(NurtLanguageError):
-                execution.wait()
+        with (
+            self.nurt.start("fail", raise_on_error=True) as execution,
+            self.assertRaises(NurtLanguageError),
+        ):
+            execution.wait()
 
     def test_parallel_calls_from_many_threads(self) -> None:
         failures: List[str] = []
@@ -334,9 +338,8 @@ class ProcessBackendTest(BackendContract, unittest.TestCase):
     def test_protocol_mismatch_is_abi_error(self) -> None:
         os.environ["NURT_MOCK_PROTOCOL"] = "nurt-rpc/2"
         try:
-            with self.make() as nurt:
-                with self.assertRaises(NurtError) as caught:
-                    nurt.info()
+            with self.make() as nurt, self.assertRaises(NurtError) as caught:
+                nurt.info()
         finally:
             del os.environ["NURT_MOCK_PROTOCOL"]
         self.assertEqual(caught.exception.status, "NURT_E_ABI")

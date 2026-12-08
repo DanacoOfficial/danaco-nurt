@@ -95,10 +95,7 @@ def sample_segments(segments, steps=24):
     pts = []
     cur = None
     for seg in segments:
-        if seg[0] == "M":
-            cur = seg[1]
-            pts.append(cur)
-        elif seg[0] == "L":
+        if seg[0] == "M" or seg[0] == "L":
             cur = seg[1]
             pts.append(cur)
         else:

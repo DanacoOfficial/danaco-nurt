@@ -106,7 +106,7 @@ class CompatScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         lines = self.log.read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), len(NAMES))
-        for name, line in zip(NAMES, lines):
+        for name, line in zip(NAMES, lines, strict=False):
             self.assertEqual(
                 line, f"--install {self.bindir / name} {name} {self.libdir / 'compat' / 'bin' / name} 10"
             )

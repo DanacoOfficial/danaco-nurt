@@ -139,6 +139,7 @@ def check(shell, path):
                 stderr=subprocess.PIPE,
                 env=env,
                 timeout=TIMEOUT,
+                check=False,
             )
             result[key] = (process.returncode, process.stderr.decode("utf-8", "replace")[:300])
         except subprocess.TimeoutExpired:

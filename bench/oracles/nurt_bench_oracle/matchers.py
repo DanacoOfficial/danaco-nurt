@@ -197,11 +197,12 @@ def probe_failures(
             continue
         for name, value in fields.items():
             actual = result.get(name)
+            wanted = value
             if name == "stdout" and isinstance(actual, str):
                 actual = normalize_stdout(actual)
-                value = normalize_stdout(str(value))
-            if actual != value:
-                failures.append(f"probe {probe_id}: {name} is {actual!r}, expected {value!r}")
+                wanted = normalize_stdout(str(value))
+            if actual != wanted:
+                failures.append(f"probe {probe_id}: {name} is {actual!r}, expected {wanted!r}")
     return failures
 
 

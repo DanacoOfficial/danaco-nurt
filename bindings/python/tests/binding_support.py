@@ -131,7 +131,7 @@ def build_mock_library(directory: Path) -> str:
         str(output),
         str(MOCK_DIR / "mock_libnurt.c"),
     ]
-    result = subprocess.run(command, capture_output=True, text=True)
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         raise AssertionError(f"mock library does not compile:\n{result.stderr}")
     return str(output)

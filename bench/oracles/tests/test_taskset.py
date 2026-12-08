@@ -185,7 +185,7 @@ class PublishedSetTests(unittest.TestCase):
     def test_identifiers_cover_each_domain_without_gaps(self) -> None:
         ids = [task["id"] for task in self.tasks] + [item["id"] for item in self.holdout["tasks"]]
         self.assertEqual(len(ids), len(set(ids)))
-        for domain, (_, slug) in DOMAINS.items():
+        for _domain, (_, slug) in DOMAINS.items():
             expected = {f"{slug}-{number:03d}" for number in range(1, TASKS_PER_DOMAIN + 1)}
             self.assertEqual({i for i in ids if i.rsplit("-", 1)[0] == slug}, expected)
 

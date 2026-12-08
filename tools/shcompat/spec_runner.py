@@ -464,6 +464,7 @@ def package_version(name):
             capture_output=True,
             text=True,
             timeout=10,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
         return "unknown"
@@ -487,7 +488,7 @@ def write_report(path, summary, args):
         "| Shell | Version | Cases | Pass | Pass rate |",
         "| --- | --- | ---: | ---: | ---: |",
     ]
-    for name, data in summary.items():
+    for _name, data in summary.items():
         reference = data["reference"]
         lines.append(
             "| `%s` | %s | %d | %d | %s%% |"
