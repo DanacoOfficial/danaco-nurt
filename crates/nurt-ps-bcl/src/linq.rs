@@ -187,420 +187,18 @@ impl Module for EnumerableModule {
         if argc == 0 {
             return Ok(None);
         }
-        let known = matches!(
-            name,
-            "where"
-                | "select"
-                | "selectmany"
-                | "first"
-                | "firstordefault"
-                | "last"
-                | "lastordefault"
-                | "single"
-                | "singleordefault"
-                | "count"
-                | "longcount"
-                | "any"
-                | "all"
-                | "toarray"
-                | "tolist"
-                | "todictionary"
-                | "tohashset"
-                | "distinct"
-                | "orderby"
-                | "orderbydescending"
-                | "order"
-                | "orderdescending"
-                | "sum"
-                | "max"
-                | "min"
-                | "average"
-                | "reverse"
-                | "skip"
-                | "take"
-                | "skipwhile"
-                | "takewhile"
-                | "concat"
-                | "union"
-                | "intersect"
-                | "except"
-                | "zip"
-                | "contains"
-                | "sequenceequal"
-                | "elementat"
-                | "elementatordefault"
-                | "defaultifempty"
-                | "aggregate"
-                | "cast"
-                | "oftype"
-                | "append"
-                | "prepend"
-                | "chunk"
-                | "skiplast"
-                | "takelast"
-                | "distinctby"
-                | "maxby"
-                | "minby"
-                | "asenumerable"
-        );
+        let known = is_known_member(name);
         if !known {
             return Ok(None);
         }
-        let items = source_of(cx, &arg(args, 0))?;
-        let delegate = args.get(1);
-        let result: Value = match (name, argc) {
-            ("where", 2) => {
-                let mut out = Vec::new();
-                for (i, item) in items.iter().enumerate() {
-                    let verdict = call_with_index(cx, &arg(args, 1), item, i)?;
-                    if cx.to_bool(&verdict) {
-                        out.push(item.clone());
-                    }
-                }
-                Value::array(out)
+        let mut items = source_of(cx, &arg(args, 0))?;
+        for group in LINQ_GROUPS {
+            match group(cx, name, args, items)? {
+                Ok(value) => return Ok(value),
+                Err(unused) => items = unused,
             }
-            ("select", 2) => {
-                let mut out = Vec::with_capacity(items.len());
-                for (i, item) in items.iter().enumerate() {
-                    out.push(call_with_index(cx, &arg(args, 1), item, i)?);
-                }
-                Value::array(out)
-            }
-            ("selectmany", 2) => {
-                let mut out = Vec::new();
-                for item in &items {
-                    let inner = call_value(cx, &arg(args, 1), vec![item.clone()])?;
-                    out.extend(value_list(cx, &inner));
-                }
-                Value::array(out)
-            }
-            (
-                "first" | "firstordefault" | "last" | "lastordefault" | "single"
-                | "singleordefault",
-                1 | 2,
-            ) => {
-                let mut matched = Vec::new();
-                for item in &items {
-                    let keep = match delegate {
-                        Some(d) => call_bool(cx, d, vec![item.clone()])?,
-                        None => true,
-                    };
-                    if keep {
-                        matched.push(item.clone());
-                    }
-                }
-                let or_default = name.ends_with("ordefault");
-                let base = name.trim_end_matches("ordefault");
-                match (base, matched.as_slice()) {
-                    (_, []) if or_default => Value::Null,
-                    (_, []) => {
-                        return Err(no_match(if delegate.is_some() {
-                            "Sequence contains no matching element"
-                        } else {
-                            "Sequence contains no elements"
-                        }));
-                    }
-                    ("first", [first, ..]) => first.clone(),
-                    ("last", [.., last]) => last.clone(),
-                    (_, [only]) => only.clone(),
-                    _ => return Err(no_match("Sequence contains more than one matching element")),
-                }
-            }
-            ("count" | "longcount", 1) => {
-                if name == "count" {
-                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(items.len()))
-                } else {
-                    Value::Int64(num_traits::AsPrimitive::<i64>::as_(items.len()))
-                }
-            }
-            ("count" | "longcount", 2) => {
-                let mut n = 0i64;
-                for item in &items {
-                    if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
-                        n += 1;
-                    }
-                }
-                if name == "count" {
-                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(n))
-                } else {
-                    Value::Int64(n)
-                }
-            }
-            ("any", 1) => Value::Bool(!items.is_empty()),
-            ("any", 2) => {
-                for item in &items {
-                    if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
-                        return Ok(Some(Value::Bool(true)));
-                    }
-                }
-                Value::Bool(false)
-            }
-            ("all", 2) => {
-                for item in &items {
-                    if !call_bool(cx, &arg(args, 1), vec![item.clone()])? {
-                        return Ok(Some(Value::Bool(false)));
-                    }
-                }
-                Value::Bool(true)
-            }
-            ("toarray" | "asenumerable" | "cast" | "oftype", 1) => Value::array(items),
-            ("tolist", 1) => list_of(items)?,
-            ("tohashset", 1) => {
-                let object = type_ref("System.Object")
-                    .ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
-                let unique = distinct(items);
-                make_generic(
-                    "System.Collections.Generic.HashSet`1",
-                    &[object],
-                    crate::collections::set_state(unique),
-                )?
-            }
-            ("todictionary", 2 | 3) => {
-                let object = type_ref("System.Object")
-                    .ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
-                let mut pairs = Vec::with_capacity(items.len());
-                for item in &items {
-                    let key = call_value(cx, &arg(args, 1), vec![item.clone()])?;
-                    let value = if argc == 3 {
-                        call_value(cx, &arg(args, 2), vec![item.clone()])?
-                    } else {
-                        item.clone()
-                    };
-                    pairs.push((key, value));
-                }
-                make_generic(
-                    "System.Collections.Generic.Dictionary`2",
-                    &[object.clone(), object],
-                    crate::collections::map_state(pairs),
-                )?
-            }
-            ("distinct", 1) => Value::array(distinct(items)),
-            ("distinctby", 2) => {
-                let mut seen: HashSet<HashKey> = HashSet::new();
-                let mut out = Vec::new();
-                for item in items {
-                    let key = call_value(cx, &arg(args, 1), vec![item.clone()])?;
-                    if seen.insert(HashKey::from_value(&key, true)) {
-                        out.push(item);
-                    }
-                }
-                Value::array(out)
-            }
-            ("orderby", 2) => Value::array(sorted(cx, &items, Some(&arg(args, 1)), false)?),
-            ("orderbydescending", 2) => {
-                Value::array(sorted(cx, &items, Some(&arg(args, 1)), true)?)
-            }
-            ("order", 1) => Value::array(sorted(cx, &items, None, false)?),
-            ("orderdescending", 1) => Value::array(sorted(cx, &items, None, true)?),
-            ("sum", 1) => numeric_total(cx, &items)?,
-            ("sum", 2) => {
-                let mut mapped = Vec::with_capacity(items.len());
-                for item in &items {
-                    mapped.push(call_value(cx, &arg(args, 1), vec![item.clone()])?);
-                }
-                numeric_total(cx, &mapped)?
-            }
-            ("average", 1 | 2) => {
-                let mut mapped = Vec::with_capacity(items.len());
-                for item in &items {
-                    mapped.push(match delegate {
-                        Some(d) => call_value(cx, d, vec![item.clone()])?,
-                        None => item.clone(),
-                    });
-                }
-                if mapped.is_empty() {
-                    return Err(no_match("Sequence contains no elements"));
-                }
-                let mut total = 0.0;
-                for v in &mapped {
-                    total += to_f64(cx, v)?;
-                }
-                Value::Double(total / mapped.len() as f64)
-            }
-            ("max" | "min", 1 | 2) => {
-                let mut mapped = Vec::with_capacity(items.len());
-                for item in &items {
-                    mapped.push(match delegate {
-                        Some(d) => call_value(cx, d, vec![item.clone()])?,
-                        None => item.clone(),
-                    });
-                }
-                let Some(mut best) = mapped.first().cloned() else {
-                    return Err(no_match("Sequence contains no elements"));
-                };
-                for v in mapped.iter().skip(1) {
-                    let order = compare(cx, v, &best);
-                    if (name == "max" && order == Ordering::Greater)
-                        || (name == "min" && order == Ordering::Less)
-                    {
-                        best = v.clone();
-                    }
-                }
-                best
-            }
-            ("maxby" | "minby", 2) => {
-                let pairs = keyed(cx, &items, Some(&arg(args, 1)))?;
-                let Some(mut best) = pairs.first().cloned() else {
-                    return Err(no_match("Sequence contains no elements"));
-                };
-                for p in pairs.iter().skip(1) {
-                    let order = compare(cx, &p.0, &best.0);
-                    if (name == "maxby" && order == Ordering::Greater)
-                        || (name == "minby" && order == Ordering::Less)
-                    {
-                        best = p.clone();
-                    }
-                }
-                best.1
-            }
-            ("reverse", 1) => {
-                let mut r = items;
-                r.reverse();
-                Value::array(r)
-            }
-            ("skip", 2) => {
-                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
-                Value::array(items.into_iter().skip(n).collect())
-            }
-            ("take", 2) => {
-                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
-                Value::array(items.into_iter().take(n).collect())
-            }
-            ("skiplast", 2) => {
-                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
-                let keep = items.len().saturating_sub(n);
-                Value::array(items.into_iter().take(keep).collect())
-            }
-            ("takelast", 2) => {
-                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
-                let skip = items.len().saturating_sub(n);
-                Value::array(items.into_iter().skip(skip).collect())
-            }
-            ("skipwhile" | "takewhile", 2) => {
-                let mut cut = items.len();
-                for (i, item) in items.iter().enumerate() {
-                    if !call_bool(cx, &arg(args, 1), vec![item.clone()])? {
-                        cut = i;
-                        break;
-                    }
-                }
-                if name == "skipwhile" {
-                    Value::array(items.into_iter().skip(cut).collect())
-                } else {
-                    Value::array(items.into_iter().take(cut).collect())
-                }
-            }
-            ("concat", 2) => {
-                let mut all = items;
-                all.extend(source_of(cx, &arg(args, 1))?);
-                Value::array(all)
-            }
-            ("append", 2) => {
-                let mut all = items;
-                all.push(arg(args, 1));
-                Value::array(all)
-            }
-            ("prepend", 2) => {
-                let mut all = vec![arg(args, 1)];
-                all.extend(items);
-                Value::array(all)
-            }
-            ("union", 2) => {
-                let mut all = items;
-                all.extend(source_of(cx, &arg(args, 1))?);
-                Value::array(distinct(all))
-            }
-            ("intersect" | "except", 2) => {
-                let other: HashSet<HashKey> = source_of(cx, &arg(args, 1))?
-                    .iter()
-                    .map(|v| HashKey::from_value(v, true))
-                    .collect();
-                let keep_if_present = name == "intersect";
-                let filtered: Vec<Value> = items
-                    .into_iter()
-                    .filter(|v| other.contains(&HashKey::from_value(v, true)) == keep_if_present)
-                    .collect();
-                Value::array(distinct(filtered))
-            }
-            ("zip", 2 | 3) => {
-                let second = source_of(cx, &arg(args, 1))?;
-                let mut out = Vec::new();
-                for (a, b) in items.iter().zip(second.iter()) {
-                    if argc == 3 {
-                        out.push(call_value(cx, &arg(args, 2), vec![a.clone(), b.clone()])?);
-                    } else {
-                        out.push(Value::array(vec![a.clone(), b.clone()]));
-                    }
-                }
-                Value::array(out)
-            }
-            ("contains", 2) => {
-                for item in &items {
-                    if cx.equals(item, &arg(args, 1), true) {
-                        return Ok(Some(Value::Bool(true)));
-                    }
-                }
-                Value::Bool(false)
-            }
-            ("sequenceequal", 2) => {
-                let other = source_of(cx, &arg(args, 1))?;
-                if other.len() != items.len() {
-                    return Ok(Some(Value::Bool(false)));
-                }
-                for (a, b) in items.iter().zip(other.iter()) {
-                    if !cx.equals(a, b, true) {
-                        return Ok(Some(Value::Bool(false)));
-                    }
-                }
-                Value::Bool(true)
-            }
-            ("elementat" | "elementatordefault", 2) => {
-                let i = to_i64(cx, &arg(args, 1))?;
-                match usize::try_from(i).ok().and_then(|i| items.get(i)) {
-                    Some(v) => v.clone(),
-                    None if name == "elementatordefault" => Value::Null,
-                    None => return Err(arg_range("index")),
-                }
-            }
-            ("defaultifempty", 1 | 2) => {
-                if items.is_empty() {
-                    Value::array(vec![args.get(1).cloned().unwrap_or(Value::Null)])
-                } else {
-                    Value::array(items)
-                }
-            }
-            ("aggregate", 2) => {
-                let mut iter = items.into_iter();
-                let Some(mut acc) = iter.next() else {
-                    return Err(no_match("Sequence contains no elements"));
-                };
-                for item in iter {
-                    acc = call_value(cx, &arg(args, 1), vec![acc, item])?;
-                }
-                acc
-            }
-            ("aggregate", 3) => {
-                let mut acc = arg(args, 1);
-                for item in items {
-                    acc = call_value(cx, &arg(args, 2), vec![acc, item])?;
-                }
-                acc
-            }
-            ("chunk", 2) => {
-                let size = to_usize(cx, &arg(args, 1), "size")?;
-                if size == 0 {
-                    return Err(arg_range("size"));
-                }
-                Value::array(
-                    items
-                        .chunks(size)
-                        .map(|c| Value::array(c.to_vec()))
-                        .collect(),
-                )
-            }
-            _ => return Err(no_overload(name, argc)),
-        };
-        Ok(Some(result))
+        }
+        Err(no_overload(name, argc))
     }
 
     fn static_members(&self) -> Vec<MemberInfo> {
@@ -735,6 +333,588 @@ impl Module for EnumerableModule {
             true,
         )
     }
+}
+
+/// Handles the members of `linq` from `where` onward that belong to this group.
+fn linq_where(
+    cx: &mut dyn CallContext,
+    name: &str,
+    args: &[Value],
+    items: Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError> {
+    let argc = args.len();
+    let result: Value = match (name, argc) {
+        ("where", 2) => {
+            let mut out = Vec::new();
+            for (i, item) in items.iter().enumerate() {
+                let verdict = call_with_index(cx, &arg(args, 1), item, i)?;
+                if cx.to_bool(&verdict) {
+                    out.push(item.clone());
+                }
+            }
+            Value::array(out)
+        }
+        ("select", 2) => {
+            let mut out = Vec::with_capacity(items.len());
+            for (i, item) in items.iter().enumerate() {
+                out.push(call_with_index(cx, &arg(args, 1), item, i)?);
+            }
+            Value::array(out)
+        }
+        ("selectmany", 2) => {
+            let mut out = Vec::new();
+            for item in &items {
+                let inner = call_value(cx, &arg(args, 1), vec![item.clone()])?;
+                out.extend(value_list(cx, &inner));
+            }
+            Value::array(out)
+        }
+        _ => return Ok(Err(items)),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `linq` from `first` onward that belong to this group.
+fn linq_first(
+    cx: &mut dyn CallContext,
+    name: &str,
+    args: &[Value],
+    items: Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError> {
+    let argc = args.len();
+    let delegate = args.get(1);
+    let result: Value = match (name, argc) {
+        (
+            "first" | "firstordefault" | "last" | "lastordefault" | "single" | "singleordefault",
+            1 | 2,
+        ) => {
+            let mut matched = Vec::new();
+            for item in &items {
+                let keep = match delegate {
+                    Some(d) => call_bool(cx, d, vec![item.clone()])?,
+                    None => true,
+                };
+                if keep {
+                    matched.push(item.clone());
+                }
+            }
+            let or_default = name.ends_with("ordefault");
+            let base = name.trim_end_matches("ordefault");
+            match (base, matched.as_slice()) {
+                (_, []) if or_default => Value::Null,
+                (_, []) => {
+                    return Err(no_match(if delegate.is_some() {
+                        "Sequence contains no matching element"
+                    } else {
+                        "Sequence contains no elements"
+                    }));
+                }
+                ("first", [first, ..]) => first.clone(),
+                ("last", [.., last]) => last.clone(),
+                (_, [only]) => only.clone(),
+                _ => return Err(no_match("Sequence contains more than one matching element")),
+            }
+        }
+        ("count" | "longcount", 1) => {
+            if name == "count" {
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(items.len()))
+            } else {
+                Value::Int64(num_traits::AsPrimitive::<i64>::as_(items.len()))
+            }
+        }
+        _ => return Ok(Err(items)),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `linq` from `count` onward that belong to this group.
+fn linq_count(
+    cx: &mut dyn CallContext,
+    name: &str,
+    args: &[Value],
+    items: Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError> {
+    let argc = args.len();
+    let result: Value = match (name, argc) {
+        ("count" | "longcount", 2) => {
+            let mut n = 0i64;
+            for item in &items {
+                if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
+                    n += 1;
+                }
+            }
+            if name == "count" {
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(n))
+            } else {
+                Value::Int64(n)
+            }
+        }
+        ("any", 1) => Value::Bool(!items.is_empty()),
+        ("any", 2) => {
+            for item in &items {
+                if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
+                    return Ok(Ok(Some(Value::Bool(true))));
+                }
+            }
+            Value::Bool(false)
+        }
+        ("all", 2) => {
+            for item in &items {
+                if !call_bool(cx, &arg(args, 1), vec![item.clone()])? {
+                    return Ok(Ok(Some(Value::Bool(false))));
+                }
+            }
+            Value::Bool(true)
+        }
+        ("toarray" | "asenumerable" | "cast" | "oftype", 1) => Value::array(items),
+        ("tolist", 1) => list_of(items)?,
+        _ => return Ok(Err(items)),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `linq` from `tohashset` onward that belong to this group.
+fn linq_tohashset(
+    cx: &mut dyn CallContext,
+    name: &str,
+    args: &[Value],
+    items: Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError> {
+    let argc = args.len();
+    let result: Value = match (name, argc) {
+        ("tohashset", 1) => {
+            let object = type_ref("System.Object")
+                .ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
+            let unique = distinct(items);
+            make_generic(
+                "System.Collections.Generic.HashSet`1",
+                &[object],
+                crate::collections::set_state(unique),
+            )?
+        }
+        ("todictionary", 2 | 3) => {
+            let object = type_ref("System.Object")
+                .ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
+            let mut pairs = Vec::with_capacity(items.len());
+            for item in &items {
+                let key = call_value(cx, &arg(args, 1), vec![item.clone()])?;
+                let value = if argc == 3 {
+                    call_value(cx, &arg(args, 2), vec![item.clone()])?
+                } else {
+                    item.clone()
+                };
+                pairs.push((key, value));
+            }
+            make_generic(
+                "System.Collections.Generic.Dictionary`2",
+                &[object.clone(), object],
+                crate::collections::map_state(pairs),
+            )?
+        }
+        ("distinct", 1) => Value::array(distinct(items)),
+        _ => return Ok(Err(items)),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `linq` from `distinctby` onward that belong to this group.
+fn linq_distinctby(
+    cx: &mut dyn CallContext,
+    name: &str,
+    args: &[Value],
+    items: Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError> {
+    let argc = args.len();
+    let result: Value = match (name, argc) {
+        ("distinctby", 2) => {
+            let mut seen: HashSet<HashKey> = HashSet::new();
+            let mut out = Vec::new();
+            for item in items {
+                let key = call_value(cx, &arg(args, 1), vec![item.clone()])?;
+                if seen.insert(HashKey::from_value(&key, true)) {
+                    out.push(item);
+                }
+            }
+            Value::array(out)
+        }
+        ("orderby", 2) => Value::array(sorted(cx, &items, Some(&arg(args, 1)), false)?),
+        ("orderbydescending", 2) => Value::array(sorted(cx, &items, Some(&arg(args, 1)), true)?),
+        ("order", 1) => Value::array(sorted(cx, &items, None, false)?),
+        ("orderdescending", 1) => Value::array(sorted(cx, &items, None, true)?),
+        ("sum", 1) => numeric_total(cx, &items)?,
+        ("sum", 2) => {
+            let mut mapped = Vec::with_capacity(items.len());
+            for item in &items {
+                mapped.push(call_value(cx, &arg(args, 1), vec![item.clone()])?);
+            }
+            numeric_total(cx, &mapped)?
+        }
+        _ => return Ok(Err(items)),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `linq` from `average` onward that belong to this group.
+fn linq_average(
+    cx: &mut dyn CallContext,
+    name: &str,
+    args: &[Value],
+    items: Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError> {
+    let argc = args.len();
+    let delegate = args.get(1);
+    let result: Value = match (name, argc) {
+        ("average", 1 | 2) => {
+            let mut mapped = Vec::with_capacity(items.len());
+            for item in &items {
+                mapped.push(match delegate {
+                    Some(d) => call_value(cx, d, vec![item.clone()])?,
+                    None => item.clone(),
+                });
+            }
+            if mapped.is_empty() {
+                return Err(no_match("Sequence contains no elements"));
+            }
+            let mut total = 0.0;
+            for v in &mapped {
+                total += to_f64(cx, v)?;
+            }
+            Value::Double(total / mapped.len() as f64)
+        }
+        ("max" | "min", 1 | 2) => {
+            let mut mapped = Vec::with_capacity(items.len());
+            for item in &items {
+                mapped.push(match delegate {
+                    Some(d) => call_value(cx, d, vec![item.clone()])?,
+                    None => item.clone(),
+                });
+            }
+            let Some(mut best) = mapped.first().cloned() else {
+                return Err(no_match("Sequence contains no elements"));
+            };
+            for v in mapped.iter().skip(1) {
+                let order = compare(cx, v, &best);
+                if (name == "max" && order == Ordering::Greater)
+                    || (name == "min" && order == Ordering::Less)
+                {
+                    best = v.clone();
+                }
+            }
+            best
+        }
+        _ => return Ok(Err(items)),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `linq` from `maxby` onward that belong to this group.
+fn linq_maxby(
+    cx: &mut dyn CallContext,
+    name: &str,
+    args: &[Value],
+    items: Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError> {
+    let argc = args.len();
+    let result: Value = match (name, argc) {
+        ("maxby" | "minby", 2) => {
+            let pairs = keyed(cx, &items, Some(&arg(args, 1)))?;
+            let Some(mut best) = pairs.first().cloned() else {
+                return Err(no_match("Sequence contains no elements"));
+            };
+            for p in pairs.iter().skip(1) {
+                let order = compare(cx, &p.0, &best.0);
+                if (name == "maxby" && order == Ordering::Greater)
+                    || (name == "minby" && order == Ordering::Less)
+                {
+                    best = p.clone();
+                }
+            }
+            best.1
+        }
+        ("reverse", 1) => {
+            let mut r = items;
+            r.reverse();
+            Value::array(r)
+        }
+        ("skip", 2) => {
+            let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
+            Value::array(items.into_iter().skip(n).collect())
+        }
+        ("take", 2) => {
+            let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
+            Value::array(items.into_iter().take(n).collect())
+        }
+        ("skiplast", 2) => {
+            let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
+            let keep = items.len().saturating_sub(n);
+            Value::array(items.into_iter().take(keep).collect())
+        }
+        ("takelast", 2) => {
+            let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
+            let skip = items.len().saturating_sub(n);
+            Value::array(items.into_iter().skip(skip).collect())
+        }
+        _ => return Ok(Err(items)),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `linq` from `skipwhile` onward that belong to this group.
+fn linq_skipwhile(
+    cx: &mut dyn CallContext,
+    name: &str,
+    args: &[Value],
+    items: Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError> {
+    let argc = args.len();
+    let result: Value = match (name, argc) {
+        ("skipwhile" | "takewhile", 2) => {
+            let mut cut = items.len();
+            for (i, item) in items.iter().enumerate() {
+                if !call_bool(cx, &arg(args, 1), vec![item.clone()])? {
+                    cut = i;
+                    break;
+                }
+            }
+            if name == "skipwhile" {
+                Value::array(items.into_iter().skip(cut).collect())
+            } else {
+                Value::array(items.into_iter().take(cut).collect())
+            }
+        }
+        ("concat", 2) => {
+            let mut all = items;
+            all.extend(source_of(cx, &arg(args, 1))?);
+            Value::array(all)
+        }
+        ("append", 2) => {
+            let mut all = items;
+            all.push(arg(args, 1));
+            Value::array(all)
+        }
+        ("prepend", 2) => {
+            let mut all = vec![arg(args, 1)];
+            all.extend(items);
+            Value::array(all)
+        }
+        ("union", 2) => {
+            let mut all = items;
+            all.extend(source_of(cx, &arg(args, 1))?);
+            Value::array(distinct(all))
+        }
+        _ => return Ok(Err(items)),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `linq` from `intersect` onward that belong to this group.
+fn linq_intersect(
+    cx: &mut dyn CallContext,
+    name: &str,
+    args: &[Value],
+    items: Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError> {
+    let argc = args.len();
+    let result: Value = match (name, argc) {
+        ("intersect" | "except", 2) => {
+            let other: HashSet<HashKey> = source_of(cx, &arg(args, 1))?
+                .iter()
+                .map(|v| HashKey::from_value(v, true))
+                .collect();
+            let keep_if_present = name == "intersect";
+            let filtered: Vec<Value> = items
+                .into_iter()
+                .filter(|v| other.contains(&HashKey::from_value(v, true)) == keep_if_present)
+                .collect();
+            Value::array(distinct(filtered))
+        }
+        ("zip", 2 | 3) => {
+            let second = source_of(cx, &arg(args, 1))?;
+            let mut out = Vec::new();
+            for (a, b) in items.iter().zip(second.iter()) {
+                if argc == 3 {
+                    out.push(call_value(cx, &arg(args, 2), vec![a.clone(), b.clone()])?);
+                } else {
+                    out.push(Value::array(vec![a.clone(), b.clone()]));
+                }
+            }
+            Value::array(out)
+        }
+        ("contains", 2) => {
+            for item in &items {
+                if cx.equals(item, &arg(args, 1), true) {
+                    return Ok(Ok(Some(Value::Bool(true))));
+                }
+            }
+            Value::Bool(false)
+        }
+        _ => return Ok(Err(items)),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `linq` from `sequenceequal` onward that belong to this group.
+fn linq_sequenceequal(
+    cx: &mut dyn CallContext,
+    name: &str,
+    args: &[Value],
+    items: Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError> {
+    let argc = args.len();
+    let result: Value = match (name, argc) {
+        ("sequenceequal", 2) => {
+            let other = source_of(cx, &arg(args, 1))?;
+            if other.len() != items.len() {
+                return Ok(Ok(Some(Value::Bool(false))));
+            }
+            for (a, b) in items.iter().zip(other.iter()) {
+                if !cx.equals(a, b, true) {
+                    return Ok(Ok(Some(Value::Bool(false))));
+                }
+            }
+            Value::Bool(true)
+        }
+        ("elementat" | "elementatordefault", 2) => {
+            let i = to_i64(cx, &arg(args, 1))?;
+            match usize::try_from(i).ok().and_then(|i| items.get(i)) {
+                Some(v) => v.clone(),
+                None if name == "elementatordefault" => Value::Null,
+                None => return Err(arg_range("index")),
+            }
+        }
+        ("defaultifempty", 1 | 2) => {
+            if items.is_empty() {
+                Value::array(vec![args.get(1).cloned().unwrap_or(Value::Null)])
+            } else {
+                Value::array(items)
+            }
+        }
+        ("aggregate", 2) => {
+            let mut iter = items.into_iter();
+            let Some(mut acc) = iter.next() else {
+                return Err(no_match("Sequence contains no elements"));
+            };
+            for item in iter {
+                acc = call_value(cx, &arg(args, 1), vec![acc, item])?;
+            }
+            acc
+        }
+        _ => return Ok(Err(items)),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `linq` from `aggregate` onward that belong to this group.
+fn linq_aggregate(
+    cx: &mut dyn CallContext,
+    name: &str,
+    args: &[Value],
+    items: Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError> {
+    let argc = args.len();
+    let result: Value = match (name, argc) {
+        ("aggregate", 3) => {
+            let mut acc = arg(args, 1);
+            for item in items {
+                acc = call_value(cx, &arg(args, 2), vec![acc, item])?;
+            }
+            acc
+        }
+        ("chunk", 2) => {
+            let size = to_usize(cx, &arg(args, 1), "size")?;
+            if size == 0 {
+                return Err(arg_range("size"));
+            }
+            Value::array(
+                items
+                    .chunks(size)
+                    .map(|c| Value::array(c.to_vec()))
+                    .collect(),
+            )
+        }
+        _ => return Ok(Err(items)),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// The groups of `linq`, tried in order until one handles the call.
+const LINQ_GROUPS: [fn(
+    &mut dyn CallContext,
+    &str,
+    &[Value],
+    Vec<Value>,
+) -> Result<Result<Option<Value>, Vec<Value>>, RuntimeError>; 11] = [
+    linq_where,
+    linq_first,
+    linq_count,
+    linq_tohashset,
+    linq_distinctby,
+    linq_average,
+    linq_maxby,
+    linq_skipwhile,
+    linq_intersect,
+    linq_sequenceequal,
+    linq_aggregate,
+];
+
+/// Tells whether `name` is a member of `System.Linq.Enumerable` that takes a source sequence as its first argument.
+fn is_known_member(name: &str) -> bool {
+    matches!(
+        name,
+        "where"
+            | "select"
+            | "selectmany"
+            | "first"
+            | "firstordefault"
+            | "last"
+            | "lastordefault"
+            | "single"
+            | "singleordefault"
+            | "count"
+            | "longcount"
+            | "any"
+            | "all"
+            | "toarray"
+            | "tolist"
+            | "todictionary"
+            | "tohashset"
+            | "distinct"
+            | "orderby"
+            | "orderbydescending"
+            | "order"
+            | "orderdescending"
+            | "sum"
+            | "max"
+            | "min"
+            | "average"
+            | "reverse"
+            | "skip"
+            | "take"
+            | "skipwhile"
+            | "takewhile"
+            | "concat"
+            | "union"
+            | "intersect"
+            | "except"
+            | "zip"
+            | "contains"
+            | "sequenceequal"
+            | "elementat"
+            | "elementatordefault"
+            | "defaultifempty"
+            | "aggregate"
+            | "cast"
+            | "oftype"
+            | "append"
+            | "prepend"
+            | "chunk"
+            | "skiplast"
+            | "takelast"
+            | "distinctby"
+            | "maxby"
+            | "minby"
+            | "asenumerable"
+    )
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

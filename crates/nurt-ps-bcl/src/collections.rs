@@ -885,7 +885,53 @@ fn list_call(
     args: &[Value],
     cx: &mut dyn CallContext,
 ) -> MemberResult {
-    let this = obj.this();
+    match (name, args.len()) {
+        ("add", 1) | ("addrange", 1) | ("insert", 2) => {
+            list_call_add(obj, c, ty, kind, name, args, cx)
+        }
+        ("insertrange", 2) | ("remove", 1) => {
+            list_call_insertrange(obj, c, ty, kind, name, args, cx)
+        }
+        ("removeat", 1) | ("removerange", 2) => {
+            list_call_removeat(obj, c, ty, kind, name, args, cx)
+        }
+        ("removeall", 1) | ("clear", 0) | ("contains", 1) => {
+            list_call_removeall(obj, c, ty, kind, name, args, cx)
+        }
+        ("indexof", 1..=3)
+        | ("lastindexof", 1)
+        | ("sort", 0 | 1)
+        | ("reverse", 0)
+        | ("toarray", 0) => list_call_indexof(obj, c, ty, kind, name, args, cx),
+        ("getrange", 2) | ("copyto", 1..=3) => list_call_getrange(obj, c, ty, kind, name, args, cx),
+        ("find" | "findlast", 1) | ("findall", 1) | ("findindex" | "findlastindex", 1) => {
+            list_call_find(obj, c, ty, kind, name, args, cx)
+        }
+        ("exists", 1)
+        | ("trueforall", 1)
+        | ("foreach", 1)
+        | ("convertall", 1)
+        | ("getenumerator", 0)
+        | ("clone", 0)
+        | ("trimtosize" | "trimexcess" | "ensurecapacity", _) => {
+            list_call_exists(obj, c, ty, kind, name, args, cx)
+        }
+        ("binarysearch", 1) | ("equals", 1) => {
+            list_call_binarysearch(obj, c, ty, kind, name, args, cx)
+        }
+        _ => Ok(None),
+    }
+}
+/// Handles the members of `list_call` from `add` onward that belong to this group.
+fn list_call_add(
+    _obj: &BclObject,
+    c: &CollData,
+    ty: &BclType,
+    kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
     let arraylist = kind == Kind::ArrayList;
     match (name, args.len()) {
         ("add", 1) => {
@@ -924,6 +970,22 @@ fn list_call(
                 Err(range_error())
             }
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `insertrange` onward that belong to this group.
+fn list_call_insertrange(
+    _obj: &BclObject,
+    c: &CollData,
+    ty: &BclType,
+    kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    let arraylist = kind == Kind::ArrayList;
+    match (name, args.len()) {
         ("insertrange", 2) => {
             let i = to_usize(cx, &arg(args, 0), "index")?;
             let new = CollectionModule::items_for(cx, ty, &arg(args, 1))?;
@@ -960,6 +1022,21 @@ fn list_call(
                 })),
             }
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `removeat` onward that belong to this group.
+fn list_call_removeat(
+    _obj: &BclObject,
+    c: &CollData,
+    _ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("removeat", 1) => {
             let i = to_usize(cx, &arg(args, 0), "index")?;
             let ok = with_items(c, |v| {
@@ -997,6 +1074,21 @@ fn list_call(
                 Err(arg_range("count"))
             }
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `removeall` onward that belong to this group.
+fn list_call_removeall(
+    _obj: &BclObject,
+    c: &CollData,
+    _ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("removeall", 1) => {
             let items = snapshot(c);
             let mut keep = Vec::with_capacity(items.len());
@@ -1021,6 +1113,21 @@ fn list_call(
                 find_index(cx, &items, &arg(args, 0)).is_some(),
             )))
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `indexof` onward that belong to this group.
+fn list_call_indexof(
+    _obj: &BclObject,
+    c: &CollData,
+    _ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("indexof", 1..=3) => {
             let items = snapshot(c);
             let start = if args.len() >= 2 {
@@ -1059,6 +1166,21 @@ fn list_call(
             Ok(Some(Value::AutomationNull))
         }
         ("toarray", 0) => Ok(Some(Value::array(snapshot(c)))),
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `getrange` onward that belong to this group.
+fn list_call_getrange(
+    _obj: &BclObject,
+    c: &CollData,
+    ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("getrange", 2) => {
             let (i, n) = (
                 to_usize(cx, &arg(args, 0), "index")?,
@@ -1095,6 +1217,21 @@ fn list_call(
             }
             Ok(Some(Value::AutomationNull))
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `find` onward that belong to this group.
+fn list_call_find(
+    _obj: &BclObject,
+    c: &CollData,
+    ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("find" | "findlast", 1) => {
             let items = snapshot(c);
             let ordered: Vec<Value> = if name == "findlast" {
@@ -1135,6 +1272,21 @@ fn list_call(
             }
             Ok(Some(Value::Int32(-1)))
         }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `exists` onward that belong to this group.
+fn list_call_exists(
+    _obj: &BclObject,
+    c: &CollData,
+    ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    match (name, args.len()) {
         ("exists", 1) => {
             for item in snapshot(c) {
                 if call_bool(cx, &arg(args, 0), vec![item])? {
@@ -1167,6 +1319,22 @@ fn list_call(
         ("getenumerator", 0) => Ok(Some(Value::array(snapshot(c)))),
         ("clone", 0) => new_coll(ty, Store::Items(snapshot(c)), c.case_sensitive).map(Some),
         ("trimtosize" | "trimexcess" | "ensurecapacity", _) => Ok(Some(Value::AutomationNull)),
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `list_call` from `binarysearch` onward that belong to this group.
+fn list_call_binarysearch(
+    obj: &BclObject,
+    c: &CollData,
+    _ty: &BclType,
+    _kind: Kind,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    let this = obj.this();
+    match (name, args.len()) {
         ("binarysearch", 1) => {
             let items = snapshot(c);
             let (mut lo, mut hi) = (0i64, num_traits::AsPrimitive::<i64>::as_(items.len()) - 1);

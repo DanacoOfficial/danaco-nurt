@@ -198,199 +198,22 @@ impl Module for ArrayModule {
             set_ref(&arg(args, 0), resized);
             return Ok(Some(Value::AutomationNull));
         }
-        let array = array_arg(&arg(args, 0))?.clone();
+        let _array = array_arg(&arg(args, 0))?.clone();
         match (name, args.len()) {
-            ("reverse", 1 | 3) => {
-                let (i, n) = range_args(cx, &array, args.get(1..).unwrap_or_default())?;
-                if let Some(part) = array.items.write().get_mut(i..i + n) {
-                    part.reverse();
-                }
-                Ok(Some(Value::AutomationNull))
+            ("reverse", 1 | 3) | ("sort", 1..=4) => array_static_call_reverse(name, args, cx),
+            ("indexof" | "lastindexof", 2..=4) | ("contains", 2) => {
+                array_static_call_indexof(name, args, cx)
             }
-            ("sort", 1..=4) => {
-                let comparison = args
-                    .get(1)
-                    .filter(|a| matches!(a, Value::ScriptBlock(_)))
-                    .cloned();
-                let mut items = array.to_vec();
-                let mut failure: Option<RuntimeError> = None;
-                items.sort_by(|a, b| match &comparison {
-                    Some(c) => match call_value(cx, c, vec![a.clone(), b.clone()]) {
-                        Ok(v) => match plain_i128(&v) {
-                            Some(n) if n < 0 => Ordering::Less,
-                            Some(n) if n > 0 => Ordering::Greater,
-                            _ => Ordering::Equal,
-                        },
-                        Err(e) => {
-                            failure = Some(e);
-                            Ordering::Equal
-                        }
-                    },
-                    None => order(cx, a, b),
-                });
-                if let Some(e) = failure {
-                    return Err(e);
-                }
-                *array.items.write() = items;
-                Ok(Some(Value::AutomationNull))
+            ("copy", 3) | ("copy", 5) | ("clear", 3) | ("fill", 2) => {
+                array_static_call_copy(name, args, cx)
             }
-            ("indexof" | "lastindexof", 2..=4) => {
-                let items = array.to_vec();
-                let start = if args.len() >= 3 {
-                    to_usize(cx, &arg(args, 2), "startIndex")?
-                } else {
-                    0
-                };
-                let found = if name == "indexof" {
-                    let mut hit = None;
-                    for (i, item) in items.iter().enumerate().skip(start) {
-                        if cx.equals(item, &arg(args, 1), true) {
-                            hit = Some(i);
-                            break;
-                        }
-                    }
-                    hit
-                } else {
-                    let mut hit = None;
-                    for (i, item) in items.iter().enumerate().rev() {
-                        if cx.equals(item, &arg(args, 1), true) {
-                            hit = Some(i);
-                            break;
-                        }
-                    }
-                    hit
-                };
-                Ok(Some(Value::Int32(
-                    found.map_or(-1, num_traits::AsPrimitive::<i32>::as_),
-                )))
+            ("exists" | "trueforall", 2) | ("find" | "findlast", 2) | ("findall", 2) => {
+                array_static_call_exists(name, args, cx)
             }
-            ("contains", 2) => {
-                let items = array.to_vec();
-                for item in &items {
-                    if cx.equals(item, &arg(args, 1), true) {
-                        return Ok(Some(Value::Bool(true)));
-                    }
-                }
-                Ok(Some(Value::Bool(false)))
+            ("findindex" | "findlastindex", 2) | ("foreach", 2) | ("convertall", 2) => {
+                array_static_call_findindex(name, args, cx)
             }
-            ("copy", 3) => {
-                let dst = array_arg(&arg(args, 1))?.clone();
-                let len = to_usize(cx, &arg(args, 2), "length")?;
-                copy_range(cx, &array, 0, &dst, 0, len)?;
-                Ok(Some(Value::AutomationNull))
-            }
-            ("copy", 5) => {
-                let si = to_usize(cx, &arg(args, 1), "sourceIndex")?;
-                let dst = array_arg(&arg(args, 2))?.clone();
-                let di = to_usize(cx, &arg(args, 3), "destinationIndex")?;
-                let len = to_usize(cx, &arg(args, 4), "length")?;
-                copy_range(cx, &array, si, &dst, di, len)?;
-                Ok(Some(Value::AutomationNull))
-            }
-            ("clear", 3) => {
-                let (i, n) = range_args(cx, &array, args.get(1..).unwrap_or_default())?;
-                let zero = match &array.element_type {
-                    Some(t) if !matches!(t.full_name(), "System.String" | "System.Object") => {
-                        cx.convert(&Value::Int32(0), t).unwrap_or(Value::Null)
-                    }
-                    _ => Value::Null,
-                };
-                let mut slots = array.items.write();
-                if let Some(part) = slots.get_mut(i..i + n) {
-                    for slot in part {
-                        *slot = zero.clone();
-                    }
-                }
-                Ok(Some(Value::AutomationNull))
-            }
-            ("fill", 2) => {
-                let mut slots = array.items.write();
-                for slot in slots.iter_mut() {
-                    *slot = arg(args, 1);
-                }
-                Ok(Some(Value::AutomationNull))
-            }
-            ("exists" | "trueforall", 2) => {
-                for item in array.to_vec() {
-                    let hit = call_bool(cx, &arg(args, 1), vec![item])?;
-                    if name == "exists" && hit {
-                        return Ok(Some(Value::Bool(true)));
-                    }
-                    if name == "trueforall" && !hit {
-                        return Ok(Some(Value::Bool(false)));
-                    }
-                }
-                Ok(Some(Value::Bool(name == "trueforall")))
-            }
-            ("find" | "findlast", 2) => {
-                let mut items = array.to_vec();
-                if name == "findlast" {
-                    items.reverse();
-                }
-                for item in items {
-                    if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
-                        return Ok(Some(item));
-                    }
-                }
-                Ok(Some(Value::Null))
-            }
-            ("findall", 2) => {
-                let mut hits = Vec::new();
-                for item in array.to_vec() {
-                    if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
-                        hits.push(item);
-                    }
-                }
-                Ok(Some(Value::Array(same_shape(&array, hits))))
-            }
-            ("findindex" | "findlastindex", 2) => {
-                let items = array.to_vec();
-                let mut idx: Vec<usize> = (0..items.len()).collect();
-                if name == "findlastindex" {
-                    idx.reverse();
-                }
-                for i in idx {
-                    let Some(item) = items.get(i) else {
-                        continue;
-                    };
-                    if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
-                        return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(i))));
-                    }
-                }
-                Ok(Some(Value::Int32(-1)))
-            }
-            ("foreach", 2) => {
-                for item in array.to_vec() {
-                    call_value(cx, &arg(args, 1), vec![item])?;
-                }
-                Ok(Some(Value::AutomationNull))
-            }
-            ("convertall", 2) => {
-                let mut out = Vec::new();
-                for item in array.to_vec() {
-                    out.push(call_value(cx, &arg(args, 1), vec![item])?);
-                }
-                Ok(Some(Value::array(out)))
-            }
-            ("binarysearch", 2) => {
-                let items = array.to_vec();
-                let (mut lo, mut hi) = (0i64, num_traits::AsPrimitive::<i64>::as_(items.len()) - 1);
-                while lo <= hi {
-                    let mid = (lo + hi) / 2;
-                    let Some(probe) = items.get(num_traits::AsPrimitive::<usize>::as_(mid)) else {
-                        break;
-                    };
-                    match order(cx, probe, &arg(args, 1)) {
-                        Ordering::Equal => {
-                            return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(mid))));
-                        }
-                        Ordering::Less => lo = mid + 1,
-                        Ordering::Greater => hi = mid - 1,
-                    }
-                }
-                Ok(Some(Value::Int32(!num_traits::AsPrimitive::<i32>::as_(lo))))
-            }
-            ("clone", 1) => Ok(Some(Value::Array(same_shape(&array, array.to_vec())))),
+            ("binarysearch", 2) | ("clone", 1) => array_static_call_binarysearch(name, args, cx),
             _ => Err(no_overload(name, args.len())),
         }
     }
@@ -598,6 +421,253 @@ impl Module for ArrayModule {
             ],
             false,
         )
+    }
+}
+
+/// Handles the members of `array_static_call` from `reverse` onward that belong to this group.
+fn array_static_call_reverse(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberResult {
+    let array = array_arg(&arg(args, 0))?.clone();
+    match (name, args.len()) {
+        ("reverse", 1 | 3) => {
+            let (i, n) = range_args(cx, &array, args.get(1..).unwrap_or_default())?;
+            if let Some(part) = array.items.write().get_mut(i..i + n) {
+                part.reverse();
+            }
+            Ok(Some(Value::AutomationNull))
+        }
+        ("sort", 1..=4) => {
+            let comparison = args
+                .get(1)
+                .filter(|a| matches!(a, Value::ScriptBlock(_)))
+                .cloned();
+            let mut items = array.to_vec();
+            let mut failure: Option<RuntimeError> = None;
+            items.sort_by(|a, b| match &comparison {
+                Some(c) => match call_value(cx, c, vec![a.clone(), b.clone()]) {
+                    Ok(v) => match plain_i128(&v) {
+                        Some(n) if n < 0 => Ordering::Less,
+                        Some(n) if n > 0 => Ordering::Greater,
+                        _ => Ordering::Equal,
+                    },
+                    Err(e) => {
+                        failure = Some(e);
+                        Ordering::Equal
+                    }
+                },
+                None => order(cx, a, b),
+            });
+            if let Some(e) = failure {
+                return Err(e);
+            }
+            *array.items.write() = items;
+            Ok(Some(Value::AutomationNull))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `array_static_call` from `indexof` onward that belong to this group.
+fn array_static_call_indexof(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberResult {
+    let array = array_arg(&arg(args, 0))?.clone();
+    match (name, args.len()) {
+        ("indexof" | "lastindexof", 2..=4) => {
+            let items = array.to_vec();
+            let start = if args.len() >= 3 {
+                to_usize(cx, &arg(args, 2), "startIndex")?
+            } else {
+                0
+            };
+            let found = if name == "indexof" {
+                let mut hit = None;
+                for (i, item) in items.iter().enumerate().skip(start) {
+                    if cx.equals(item, &arg(args, 1), true) {
+                        hit = Some(i);
+                        break;
+                    }
+                }
+                hit
+            } else {
+                let mut hit = None;
+                for (i, item) in items.iter().enumerate().rev() {
+                    if cx.equals(item, &arg(args, 1), true) {
+                        hit = Some(i);
+                        break;
+                    }
+                }
+                hit
+            };
+            Ok(Some(Value::Int32(
+                found.map_or(-1, num_traits::AsPrimitive::<i32>::as_),
+            )))
+        }
+        ("contains", 2) => {
+            let items = array.to_vec();
+            for item in &items {
+                if cx.equals(item, &arg(args, 1), true) {
+                    return Ok(Some(Value::Bool(true)));
+                }
+            }
+            Ok(Some(Value::Bool(false)))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `array_static_call` from `copy` onward that belong to this group.
+fn array_static_call_copy(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberResult {
+    let array = array_arg(&arg(args, 0))?.clone();
+    match (name, args.len()) {
+        ("copy", 3) => {
+            let dst = array_arg(&arg(args, 1))?.clone();
+            let len = to_usize(cx, &arg(args, 2), "length")?;
+            copy_range(cx, &array, 0, &dst, 0, len)?;
+            Ok(Some(Value::AutomationNull))
+        }
+        ("copy", 5) => {
+            let si = to_usize(cx, &arg(args, 1), "sourceIndex")?;
+            let dst = array_arg(&arg(args, 2))?.clone();
+            let di = to_usize(cx, &arg(args, 3), "destinationIndex")?;
+            let len = to_usize(cx, &arg(args, 4), "length")?;
+            copy_range(cx, &array, si, &dst, di, len)?;
+            Ok(Some(Value::AutomationNull))
+        }
+        ("clear", 3) => {
+            let (i, n) = range_args(cx, &array, args.get(1..).unwrap_or_default())?;
+            let zero = match &array.element_type {
+                Some(t) if !matches!(t.full_name(), "System.String" | "System.Object") => {
+                    cx.convert(&Value::Int32(0), t).unwrap_or(Value::Null)
+                }
+                _ => Value::Null,
+            };
+            let mut slots = array.items.write();
+            if let Some(part) = slots.get_mut(i..i + n) {
+                for slot in part {
+                    *slot = zero.clone();
+                }
+            }
+            Ok(Some(Value::AutomationNull))
+        }
+        ("fill", 2) => {
+            let mut slots = array.items.write();
+            for slot in slots.iter_mut() {
+                *slot = arg(args, 1);
+            }
+            Ok(Some(Value::AutomationNull))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `array_static_call` from `exists` onward that belong to this group.
+fn array_static_call_exists(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberResult {
+    let array = array_arg(&arg(args, 0))?.clone();
+    match (name, args.len()) {
+        ("exists" | "trueforall", 2) => {
+            for item in array.to_vec() {
+                let hit = call_bool(cx, &arg(args, 1), vec![item])?;
+                if name == "exists" && hit {
+                    return Ok(Some(Value::Bool(true)));
+                }
+                if name == "trueforall" && !hit {
+                    return Ok(Some(Value::Bool(false)));
+                }
+            }
+            Ok(Some(Value::Bool(name == "trueforall")))
+        }
+        ("find" | "findlast", 2) => {
+            let mut items = array.to_vec();
+            if name == "findlast" {
+                items.reverse();
+            }
+            for item in items {
+                if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
+                    return Ok(Some(item));
+                }
+            }
+            Ok(Some(Value::Null))
+        }
+        ("findall", 2) => {
+            let mut hits = Vec::new();
+            for item in array.to_vec() {
+                if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
+                    hits.push(item);
+                }
+            }
+            Ok(Some(Value::Array(same_shape(&array, hits))))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `array_static_call` from `findindex` onward that belong to this group.
+fn array_static_call_findindex(
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    let array = array_arg(&arg(args, 0))?.clone();
+    match (name, args.len()) {
+        ("findindex" | "findlastindex", 2) => {
+            let items = array.to_vec();
+            let mut idx: Vec<usize> = (0..items.len()).collect();
+            if name == "findlastindex" {
+                idx.reverse();
+            }
+            for i in idx {
+                let Some(item) = items.get(i) else {
+                    continue;
+                };
+                if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
+                    return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(i))));
+                }
+            }
+            Ok(Some(Value::Int32(-1)))
+        }
+        ("foreach", 2) => {
+            for item in array.to_vec() {
+                call_value(cx, &arg(args, 1), vec![item])?;
+            }
+            Ok(Some(Value::AutomationNull))
+        }
+        ("convertall", 2) => {
+            let mut out = Vec::new();
+            for item in array.to_vec() {
+                out.push(call_value(cx, &arg(args, 1), vec![item])?);
+            }
+            Ok(Some(Value::array(out)))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Handles the members of `array_static_call` from `binarysearch` onward that belong to this group.
+fn array_static_call_binarysearch(
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> MemberResult {
+    let array = array_arg(&arg(args, 0))?.clone();
+    match (name, args.len()) {
+        ("binarysearch", 2) => {
+            let items = array.to_vec();
+            let (mut lo, mut hi) = (0i64, num_traits::AsPrimitive::<i64>::as_(items.len()) - 1);
+            while lo <= hi {
+                let mid = (lo + hi) / 2;
+                let Some(probe) = items.get(num_traits::AsPrimitive::<usize>::as_(mid)) else {
+                    break;
+                };
+                match order(cx, probe, &arg(args, 1)) {
+                    Ordering::Equal => {
+                        return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(mid))));
+                    }
+                    Ordering::Less => lo = mid + 1,
+                    Ordering::Greater => hi = mid - 1,
+                }
+            }
+            Ok(Some(Value::Int32(!num_traits::AsPrimitive::<i32>::as_(lo))))
+        }
+        ("clone", 1) => Ok(Some(Value::Array(same_shape(&array, array.to_vec())))),
+        _ => Ok(None),
     }
 }
 
