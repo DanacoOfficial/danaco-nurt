@@ -61,7 +61,8 @@ register_name() {
     if [ ! -e "$target" ] && [ ! -L "$target" ]; then
         return 0
     fi
-    if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
+    substitution_1=$(readlink "$link") || true
+    if [ -L "$link" ] && [ "${substitution_1}" = "$target" ]; then
         return 0
     fi
     managed=0
@@ -92,7 +93,8 @@ unregister_name() {
     if [ -n "$alternatives" ]; then
         "$alternatives" --remove "$name" "$target" >/dev/null 2>&1 || true
     fi
-    if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
+    substitution_2=$(readlink "$link") || true
+    if [ -L "$link" ] && [ "${substitution_2}" = "$target" ]; then
         rm -f "$link"
     fi
 }

@@ -36,7 +36,8 @@ if ! grep -q '"scopeName"[[:space:]]*:[[:space:]]*"source\.nurt"' "$source_file"
   exit 1
 fi
 
-mkdir -p "$(dirname "$target_file")"
+substitution_1=$(dirname "$target_file") || true
+mkdir -p "${substitution_1}"
 cp "$source_file" "$target_file"
 printf 'copied %s to %s\n' "$source_file" "$target_file"
 

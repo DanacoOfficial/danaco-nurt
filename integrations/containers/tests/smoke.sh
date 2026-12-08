@@ -51,19 +51,23 @@ case $version_output in
     ;;
 esac
 
+substitution_1=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$image" | grep -c '^NURT_STATE_DIR=/var/lib/nurt$')
 check 'state directory is set' \
-  test "$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$image" | grep -c '^NURT_STATE_DIR=/var/lib/nurt$')" -eq 1
+  test "${substitution_1}" -eq 1
+substitution_2=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "$image")
 check 'license label' \
-  test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "$image")" = Apache-2.0
+  test "${substitution_2}" = Apache-2.0
 
 case $kind in
   nurt)
+    substitution_3=$(docker inspect --format '{{.Config.User}}' "$image")
     check 'runs as an unprivileged user' \
-      test "$(docker inspect --format '{{.Config.User}}' "$image")" = 65532:65532
+      test "${substitution_3}" = 65532:65532
     ;;
   ci)
+    substitution_4=$(docker inspect --format '{{.Config.User}}' "$image")
     check 'runs as an unprivileged user' \
-      test "$(docker inspect --format '{{.Config.User}}' "$image")" = 10001:10001
+      test "${substitution_4}" = 10001:10001
     check 'git is installed' docker run --rm --entrypoint git "$image" --version
     check 'license files are present' \
       docker run --rm --entrypoint test "$image" -f /usr/share/doc/nurt/LICENSE -a -f /usr/share/doc/nurt/NOTICE

@@ -50,12 +50,16 @@ had_system_unit=0
 # left behind; units that existed before the run stay.
 # shellcheck disable=SC2329 # runs through the trap below
 cleanup() {
-  if [[ $had_user_unit == 0 && -e $user_unit ]]; then
+  if
+    [[ "$had_user_unit" == 0 && -e "$user_unit" ]]
+  then
     systemctl --user disable --now nurt-service.service >/dev/null 2>&1 || true
     rm -f "$user_unit"
     systemctl --user daemon-reload >/dev/null 2>&1 || true
   fi
-  if [[ $had_system_unit == 0 && -e $system_unit && $NURT_IT_PRIVILEGED == 1 ]]; then
+  if
+    [[ "$had_system_unit" == 0 && -e "$system_unit" && "$NURT_IT_PRIVILEGED" == 1 ]]
+  then
     systemctl disable --now nurt-service.service >/dev/null 2>&1 || true
     rm -f "$system_unit"
     systemctl daemon-reload >/dev/null 2>&1 || true
@@ -70,14 +74,7 @@ has_nextest_profile() {
 
 # Sums the counters of the `test result:` lines of a log.
 counts() {
-  awk '/^test result:/ {
-         for (i = 1; i <= NF; i++) {
-           if ($(i + 1) ~ /^passed/) p += $i
-           if ($(i + 1) ~ /^failed/) f += $i
-           if ($(i + 1) ~ /^ignored/) g += $i
-         }
-       }
-       END { printf "\"passed\": %d, \"failed\": %d, \"ignored\": %d", p, f, g }' "$1"
+  awk '/^test result:/ { for (i = 1; i <= NF; i++) { if ($(i + 1) ~ /^passed/) p += $i; if ($(i + 1) ~ /^failed/) f += $i; if ($(i + 1) ~ /^ignored/) g += $i } } END { printf "\"passed\": %d, \"failed\": %d, \"ignored\": %d", p, f, g }' "$1"
 }
 
 run_suite() {
@@ -99,8 +96,9 @@ run_suite() {
     cp "$src/target/nextest/ci/junit.xml" "$out/junit-$suite.xml" 2>/dev/null || true
   fi
   (cd "$src" && cargo test --locked "${crates[@]}" -- ${args[@]+"${args[@]}"}) >>"$log" 2>&1 || status=$?
+  substitution_1=$(counts "$log") || true
   printf '%s{"suite": "%s", "exit_code": %d, %s}' "$separator" "$suite" "$status" \
-    "$(counts "$log")" >>"$out/summary.json"
+    "${substitution_1}" >>"$out/summary.json"
   separator=", "
   return "$status"
 }

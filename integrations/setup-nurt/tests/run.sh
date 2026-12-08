@@ -17,7 +17,8 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 status=0
 for test_file in "$here"/test_*.sh; do
-  printf '== %s\n' "$(basename "$test_file")"
+  substitution_1=$(basename "$test_file")
+  printf '== %s\n' "${substitution_1}"
   bash "$test_file" || status=1
 done
 exit "$status"

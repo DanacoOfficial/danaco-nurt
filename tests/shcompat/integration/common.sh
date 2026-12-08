@@ -98,7 +98,8 @@ check_syntax() {
     "$NURT" "$dialect" -n "$file" >/dev/null 2>"$WORKDIR/syntax.err"
     actual=$?
     if [ "$expected" -eq 0 ] && [ "$actual" -ne 0 ]; then
-      failure "$file: $dialect -n fails ($actual): $(head -n 1 "$WORKDIR/syntax.err")"
+      substitution_1=$(head -n 1 "$WORKDIR/syntax.err")
+      failure "$file: $dialect -n fails ($actual): ${substitution_1}"
     elif [ "$expected" -ne 0 ] && [ "$actual" -eq 0 ]; then
       failure "$file: $dialect -n accepts a file that the reference rejects"
     fi

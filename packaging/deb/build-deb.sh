@@ -97,7 +97,8 @@ unpack() {
     tar -xzf "$source_path" -C "$work/$slot"
     unpacked=$work/$slot
     entries=$(ls -A "$unpacked")
-    if [ "$(printf '%s\n' "$entries" | wc -l)" -eq 1 ] && [ -d "$unpacked/$entries" ]; then
+    substitution_1=$(printf '%s\n' "$entries" | wc -l) || true
+    if [ "${substitution_1}" -eq 1 ] && [ -d "$unpacked/$entries" ]; then
         unpacked=$unpacked/$entries
     fi
     printf '%s\n' "$unpacked"

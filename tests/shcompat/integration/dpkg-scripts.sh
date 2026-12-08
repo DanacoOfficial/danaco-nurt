@@ -21,7 +21,8 @@
 # Environment: NURT (required), WORKDIR (optional), DPKG_INFO (default
 # /var/lib/dpkg/info).
 
-. "$(dirname "$0")/common.sh"
+substitution_1=$(dirname "$0")
+. "${substitution_1}/common.sh"
 
 info=${DPKG_INFO:-/var/lib/dpkg/info}
 [ -d "$info" ] || skip "$info does not exist"

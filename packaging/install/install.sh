@@ -103,10 +103,7 @@ sha256_of() {
 
 # digest_in CHECKSUMS NAME
 digest_in() {
-    awk -v name="$2" '
-        { file = $2; sub(/^\*/, "", file) }
-        file == name { print tolower($1); exit }
-    ' "$1"
+    awk -v name="$2" '{ file = $2; sub(/^\*/, "", file) } file == name { print tolower($1); exit }' "$1"
 }
 
 # detect_targets sets targets to the release targets of this machine, the
@@ -241,7 +238,8 @@ say "installed nurt $version to $bin_dir/nurt"
 link_interpreters() {
     for name in $interpreter_names; do
         path=$bin_dir/$name
-        if [ -L "$path" ] && [ "$(readlink "$path")" = nurt ]; then
+        substitution_1=$(readlink "$path") || true
+        if [ -L "$path" ] && [ "${substitution_1}" = nurt ]; then
             continue
         fi
         if [ -e "$path" ] || [ -L "$path" ]; then

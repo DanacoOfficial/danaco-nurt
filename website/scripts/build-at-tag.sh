@@ -72,7 +72,8 @@ ln -s "$website/node_modules" "$worktree/website/node_modules"
   npm run check
 )
 
-mkdir -p "$(dirname "$output")"
+substitution_1=$(dirname "$output") || true
+mkdir -p "${substitution_1}"
 cp -a "$worktree/website/dist" "$output"
 version=$(node -p "require('$worktree/website/package.json').version")
 {

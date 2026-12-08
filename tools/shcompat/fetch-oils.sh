@@ -43,7 +43,8 @@ fail() {
 target=$1
 if [ -e "$target" ]; then
   [ -d "$target" ] || fail "$target is not a directory" 2
-  if [ -n "$(ls -A "$target")" ]; then
+  substitution_1=$(ls -A "$target") || true
+  if [ -n "${substitution_1}" ]; then
     fail "$target is not empty" 2
   fi
 else

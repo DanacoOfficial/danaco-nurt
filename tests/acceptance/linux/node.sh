@@ -98,7 +98,8 @@ run_captured 600 sh -c "cd '$work/proj' && npm install express && node -e \"requ
 if [ "$CODE" -eq 0 ] && [ -f "$work/proj/package-lock.json" ] && printf '%s' "$OUT" | grep -q loaded; then
   pass C8 "express installed, package-lock.json written"
 else
-  fail C8 "exit $CODE: $(printf '%s' "$OUT$ERR" | tail -c 300)"
+  substitution_1=$(printf '%s' "$OUT$ERR" | tail -c 300)
+  fail C8 "exit $CODE: ${substitution_1}"
 fi
 
 # C9: npm ci from the lockfile.
@@ -107,19 +108,22 @@ run_captured 600 sh -c "cd '$work/proj' && npm ci"
 if [ "$CODE" -eq 0 ] && [ -f "$work/proj/node_modules/express/package.json" ]; then
   pass C9 "node_modules restored from package-lock.json"
 else
-  fail C9 "exit $CODE: $(printf '%s' "$OUT$ERR" | tail -c 300)"
+  substitution_2=$(printf '%s' "$OUT$ERR" | tail -c 300)
+  fail C9 "exit $CODE: ${substitution_2}"
 fi
 
 # C10: npm run of a script with &&.
 run_captured 120 sh -c "cd '$work/proj' && npm run --silent build"
-expect C10 "0|a|b" "$CODE|$(printf '%s' "$OUT" | paste -sd '|')" "npm run build"
+substitution_3=$(printf '%s' "$OUT" | paste -sd '|')
+expect C10 "0|a|b" "$CODE|${substitution_3}" "npm run build"
 
 # C11: npx of a package written in JavaScript.
 run_captured 600 sh -c "cd '$work' && npx --yes cowsay hello"
 if [ "$CODE" -eq 0 ] && printf '%s' "$OUT" | grep -q '< hello >'; then
   pass C11 "cowsay printed the message"
 else
-  fail C11 "exit $CODE: $(printf '%s' "$OUT$ERR" | tail -c 300)"
+  substitution_4=$(printf '%s' "$OUT$ERR" | tail -c 300)
+  fail C11 "exit $CODE: ${substitution_4}"
 fi
 
 # C12: tools of a model project.
@@ -131,7 +135,8 @@ printf '<!doctype html><script type="module" src="/src/main.js"></script>\n' > "
 printf 'document.body.textContent = "built";\n' > "$work/tools/src/main.js"
 run_captured 900 sh -c "cd '$work/tools' && npm install --no-audit --no-fund prettier eslint typescript vite"
 if [ "$CODE" -ne 0 ]; then
-  fail C12 "npm install of the tools failed, exit $CODE: $(printf '%s' "$OUT$ERR" | tail -c 300)"
+  substitution_5=$(printf '%s' "$OUT$ERR" | tail -c 300)
+  fail C12 "npm install of the tools failed, exit $CODE: ${substitution_5}"
 else
   report=""
   status=PASS
@@ -188,7 +193,8 @@ if cmp -s "$work/proj/package.json" "$work/package.json.before"; then
 else
   manifest=changed
 fi
-expect C16 "0 0 removed restored" "$installed $undo $lodash $manifest" "npm install lodash then nurt undo; undo output: $(printf '%s' "$OUT$ERR" | tail -c 200)"
+substitution_6=$(printf '%s' "$OUT$ERR" | tail -c 200)
+expect C16 "0 0 removed restored" "$installed $undo $lodash $manifest" "npm install lodash then nurt undo; undo output: ${substitution_6}"
 
 # C17: start time.
 median="$(median_ms 50 node -e 1)"

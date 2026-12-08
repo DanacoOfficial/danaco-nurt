@@ -49,7 +49,8 @@ param([string]$Name, [int]$Count)
 1..$Count | ForEach-Object { "$Name$_" }
 EOF
 run_captured 60 pwsh -File "$work/args.ps1" -Name x -Count 3
-expect B2 "0|name=x count=3 type=Int32|x1|x2|x3" "$CODE|$(printf '%s' "$OUT" | paste -sd '|')" "param block"
+substitution_1=$(printf '%s' "$OUT" | paste -sd '|')
+expect B2 "0|name=x count=3 type=Int32|x1|x2|x3" "$CODE|${substitution_1}" "param block"
 
 # B3: exit codes of exit and of an unhandled throw.
 run_captured 60 pwsh -Command "exit 7"
@@ -92,12 +93,14 @@ Get-Greeting -Name 'World'
 (Get-Module Greet).Version.ToString()
 EOF
 run_captured 60 pwsh -File "$work/b4/module-class.ps1"
-expect B4 "0|Rex barks|Max makes a sound|Cat makes a sound|Hello, World|1.2.0" "$CODE|$(printf '%s' "$OUT" | paste -sd '|')" "module and classes"
+substitution_2=$(printf '%s' "$OUT" | paste -sd '|')
+expect B4 "0|Rex barks|Max makes a sound|Cat makes a sound|Hello, World|1.2.0" "$CODE|${substitution_2}" "module and classes"
 
 # B5: emulated types of the base class library.
 host_name="$(tr -d '\n' < /etc/hostname)"
 run_captured 60 pwsh -Command "[System.IO.File]::ReadAllText('/etc/hostname').Trim(); [Math]::Round(2.5); [DateTime]::UtcNow.Year; [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('a'))"
-expect B5 "0|$host_name|2|$(date -u +%Y)|YQ==" "$CODE|$(printf '%s' "$OUT" | paste -sd '|')" "File, Math, DateTime, Convert"
+substitution_3=$(printf '%s' "$OUT" | paste -sd '|')
+expect B5 "0|$host_name|2|$(date -u +%Y)|YQ==" "$CODE|${substitution_3}" "File, Math, DateTime, Convert"
 
 # B6: a type outside the emulation.
 run_captured 60 pwsh -Command "[System.Windows.Forms.Form]::new()"
@@ -111,7 +114,8 @@ fi
 if command -v git > /dev/null; then
   # shellcheck disable=SC2016 # the variable belongs to PowerShell
   run_captured 60 pwsh -Command 'git --version; $LASTEXITCODE'
-  expect B7 "0|$(git --version)|0" "$CODE|$(printf '%s' "$OUT" | paste -sd '|')" "git and LASTEXITCODE"
+  substitution_4=$(printf '%s' "$OUT" | paste -sd '|')
+  expect B7 "0|$(git --version)|0" "$CODE|${substitution_4}" "git and LASTEXITCODE"
 else
   skip B7 "git is not installed"
 fi
@@ -177,7 +181,8 @@ removed="$CODE"
 [ -e "$target" ] && removed="$removed:still-there"
 run_captured 60 nurt undo
 undo="$CODE"
-if [ -f "$target" ] && [ "$(cat "$target")" = "keep me" ]; then
+substitution_5=$(cat "$target")
+if [ -f "$target" ] && [ "${substitution_5}" = "keep me" ]; then
   restored=restored
 else
   restored=missing
