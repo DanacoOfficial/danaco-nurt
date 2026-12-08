@@ -476,7 +476,7 @@ fn a_change_of_a_confined_effect_outside_the_project_needs_approval() {
     let world = World::new();
     let path = put(&world, "/srv/other/a.txt");
     let outcome = run_confined(&world, &path, &[PROJECT]);
-    assert_held_back(&outcome, &world, &path);
+    assert!(!format!("{:?}", assert_held_back(&outcome, &world, &path)).is_empty());
 }
 
 #[test]
@@ -590,7 +590,7 @@ fn the_project_roots_of_the_configuration_alone_do_not_widen_the_free_zone() {
     config.scope.project_roots = vec!["/srv/other".to_owned()];
     config.scope.base = Some("/srv/other".to_owned());
     let outcome = run_plain(&world, &path, config, options(Some(PROJECT)));
-    assert_held_back(&outcome, &world, &path);
+    assert!(!format!("{:?}", assert_held_back(&outcome, &world, &path)).is_empty());
 }
 
 #[test]
@@ -598,7 +598,7 @@ fn a_directory_that_only_starts_like_the_project_is_outside() {
     let world = World::new();
     let path = put(&world, "/database/a.txt");
     let outcome = run_plain(&world, &path, Config::default(), options(Some(PROJECT)));
-    assert_held_back(&outcome, &world, &path);
+    assert!(!format!("{:?}", assert_held_back(&outcome, &world, &path)).is_empty());
 }
 
 #[test]

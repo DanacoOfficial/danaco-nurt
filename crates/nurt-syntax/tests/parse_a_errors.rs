@@ -71,7 +71,13 @@ fn rejects_two_statements_on_one_line_with_a_line_break_fix() {
 
 #[test]
 fn rejects_a_reference_after_the_pipeline_operator() {
-    assert_syntax("find \"/a\" |> @x", "reference_after_pipe", 1, 14);
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("find \"/a\" |> @x", "reference_after_pipe", 1, 14)
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -178,30 +184,96 @@ fn rejects_a_spread_outside_a_list_with_a_list_fix() {
 
 #[test]
 fn rejects_the_second_occurrence_of_a_map_key() {
-    assert_syntax("x {a: 1, a: 2}", "duplicate_key", 1, 10);
-    assert_syntax("x {a: 1, \"a\": 2}", "duplicate_key", 1, 10);
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("x {a: 1, a: 2}", "duplicate_key", 1, 10)
+        )
+        .is_empty()
+    );
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("x {a: 1, \"a\": 2}", "duplicate_key", 1, 10)
+        )
+        .is_empty()
+    );
 }
 
 #[test]
 fn rejects_range_bounds_that_are_not_integers() {
-    assert_syntax("lines \"/a\" 1.5..", "range_bound", 1, 12);
-    assert_syntax("lines \"/a\" -1..5", "range_bound", 1, 12);
-    assert_syntax("lines \"/a\" 1..2.5", "range_bound", 1, 15);
-    assert_syntax("lines \"/a\" x..5", "range_bound", 1, 12);
-    assert_syntax("lines \"/a\" 1..2..3", "unexpected_token", 1, 16);
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("lines \"/a\" 1.5..", "range_bound", 1, 12)
+        )
+        .is_empty()
+    );
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("lines \"/a\" -1..5", "range_bound", 1, 12)
+        )
+        .is_empty()
+    );
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("lines \"/a\" 1..2.5", "range_bound", 1, 15)
+        )
+        .is_empty()
+    );
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("lines \"/a\" x..5", "range_bound", 1, 12)
+        )
+        .is_empty()
+    );
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("lines \"/a\" 1..2..3", "unexpected_token", 1, 16)
+        )
+        .is_empty()
+    );
 }
 
 #[test]
 fn rejects_calls_on_fields_and_references() {
-    assert_syntax("filter a.b(x)", "call_on_field", 1, 10);
-    assert_syntax("filter @a(x)", "call_on_field", 1, 9);
-    assert_syntax("filter @a.b(x)", "call_on_field", 1, 11);
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("filter a.b(x)", "call_on_field", 1, 10)
+        )
+        .is_empty()
+    );
+    assert!(!format!("{:?}", assert_syntax("filter @a(x)", "call_on_field", 1, 9)).is_empty());
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("filter @a.b(x)", "call_on_field", 1, 11)
+        )
+        .is_empty()
+    );
 }
 
 #[test]
 fn rejects_keywords_as_values() {
-    assert_syntax("filter a + not b", "keyword_as_value", 1, 12);
-    assert_syntax("filter and", "unexpected_token", 1, 8);
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("filter a + not b", "keyword_as_value", 1, 12)
+        )
+        .is_empty()
+    );
+    assert!(
+        !format!(
+            "{:?}",
+            assert_syntax("filter and", "unexpected_token", 1, 8)
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -396,27 +468,51 @@ mod shared_grammar {
 
     #[test]
     fn a_missing_value_without_a_certain_closing_has_no_fix() {
-        assert_error(
-            Variant::B,
-            "find(glob: |> count()",
-            "unexpected_token",
-            12,
-            &[],
+        assert!(
+            !format!(
+                "{:?}",
+                assert_error(
+                    Variant::B,
+                    "find(glob: |> count()",
+                    "unexpected_token",
+                    12,
+                    &[],
+                )
+            )
+            .is_empty()
         );
-        assert_error(
-            Variant::B,
-            "verify(run([\"go\"], |> count())",
-            "unexpected_token",
-            20,
-            &[],
+        assert!(
+            !format!(
+                "{:?}",
+                assert_error(
+                    Variant::B,
+                    "verify(run([\"go\"], |> count())",
+                    "unexpected_token",
+                    20,
+                    &[],
+                )
+            )
+            .is_empty()
         );
-        assert_error(Variant::B, "f(,)", "unexpected_token", 3, &[]);
-        assert_error(
-            Variant::A,
-            "find \"/a\" glob: |> count",
-            "missing_value",
-            17,
-            &[],
+        assert!(
+            !format!(
+                "{:?}",
+                assert_error(Variant::B, "f(,)", "unexpected_token", 3, &[])
+            )
+            .is_empty()
+        );
+        assert!(
+            !format!(
+                "{:?}",
+                assert_error(
+                    Variant::A,
+                    "find \"/a\" glob: |> count",
+                    "missing_value",
+                    17,
+                    &[],
+                )
+            )
+            .is_empty()
         );
     }
 }

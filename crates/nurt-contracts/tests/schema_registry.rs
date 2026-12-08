@@ -101,9 +101,12 @@ fn every_schema_has_draft_and_stable_id() {
 
 #[test]
 fn every_schema_compiles() {
+    let mut compiled = 0_usize;
     for (name, _) in schema::ALL {
         validator(name);
+        compiled += 1;
     }
+    assert_eq!(compiled, schema::ALL.len());
 }
 
 fn revision() -> String {

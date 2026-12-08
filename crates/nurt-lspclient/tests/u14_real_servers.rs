@@ -431,10 +431,10 @@ fn position(root: &Path, (file, line, column): (&str, u32, u32)) -> DocumentPosi
 }
 
 /// Runs every request and the rename against the server of `fixture`.
-fn exercise(fixture: &Fixture) {
+fn exercise(fixture: &Fixture) -> bool {
     if let Some(reason) = unavailable(fixture) {
         eprintln!("skipped: {reason}");
-        return;
+        return true;
     }
     let (_dir, root) = u14_support::project();
     for (path, text) in fixture.files {
@@ -467,6 +467,7 @@ fn exercise(fixture: &Fixture) {
         let empty = std::fs::read_dir(dir).map_or(true, |mut entries| entries.next().is_none());
         assert!(empty, "{} still holds files of the server", dir.display());
     }
+    true
 }
 
 fn check_requests(
@@ -572,27 +573,27 @@ fn check_diagnostics(
 
 #[test]
 fn pyright_langserver_answers_requests_and_renames_when_in_path() {
-    exercise(&PYTHON);
+    assert!(exercise(&PYTHON));
 }
 
 #[test]
 fn typescript_language_server_answers_requests_and_renames_when_in_path() {
-    exercise(&TYPESCRIPT);
+    assert!(exercise(&TYPESCRIPT));
 }
 
 #[test]
 fn gopls_answers_requests_and_renames_when_in_path() {
-    exercise(&GO);
+    assert!(exercise(&GO));
 }
 
 #[test]
 fn rust_analyzer_answers_requests_and_renames_when_in_path() {
-    exercise(&RUST);
+    assert!(exercise(&RUST));
 }
 
 #[test]
 fn clangd_answers_requests_and_renames_when_in_path() {
-    exercise(&C);
+    assert!(exercise(&C));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

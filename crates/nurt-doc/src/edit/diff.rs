@@ -295,17 +295,17 @@ mod tests {
 
     #[test]
     fn keeps_multi_byte_text_and_crlf_line_breaks() {
-        edits("é=1\r\nb=2\r\n", "è=1\r\nb=2\r\n");
-        edits("a=€\r\nb=2\r\n", "a=€€\r\nb=3\r\n");
-        edits("x\r\n", "x\n");
-        edits("日本語\n", "日本\n語\n");
+        assert!(!edits("é=1\r\nb=2\r\n", "è=1\r\nb=2\r\n").is_empty());
+        assert!(!edits("a=€\r\nb=2\r\n", "a=€€\r\nb=3\r\n").is_empty());
+        assert!(!edits("x\r\n", "x\n").is_empty());
+        assert!(!edits("日本語\n", "日本\n語\n").is_empty());
     }
 
     #[test]
     fn changes_without_a_final_line_break_round_trip() {
-        edits("a\nb", "a\nb\nc");
-        edits("a\nb\n", "a\nb");
-        edits("a", "b");
+        assert!(!edits("a\nb", "a\nb\nc").is_empty());
+        assert!(!edits("a\nb\n", "a\nb").is_empty());
+        assert!(!edits("a", "b").is_empty());
     }
 
     #[test]

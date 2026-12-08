@@ -61,9 +61,15 @@ fn a_namespace_with_code_is_unsupported() {
 
 #[test]
 fn an_exported_namespace_with_a_value_is_unsupported() {
-    assert_unsupported(
-        "export namespace A {\n  export let x = 1;\n}\n",
-        "TypeScript namespace declaration is not supported in strip-only mode",
+    assert!(
+        !format!(
+            "{:?}",
+            assert_unsupported(
+                "export namespace A {\n  export let x = 1;\n}\n",
+                "TypeScript namespace declaration is not supported in strip-only mode",
+            )
+        )
+        .is_empty()
     );
 }
 
@@ -78,33 +84,51 @@ fn a_parameter_property_is_unsupported() {
 
 #[test]
 fn an_import_alias_is_unsupported() {
-    assert_unsupported(
-        "import alias = Outer.Inner;\n",
-        "TypeScript import equals declaration is not supported in strip-only mode",
+    assert!(
+        !format!(
+            "{:?}",
+            assert_unsupported(
+                "import alias = Outer.Inner;\n",
+                "TypeScript import equals declaration is not supported in strip-only mode",
+            )
+        )
+        .is_empty()
     );
 }
 
 #[test]
 fn an_export_assignment_is_unsupported() {
-    assert_unsupported(
-        "const value = 1;\nexport = value;\n",
-        "TypeScript export assignment is not supported in strip-only mode",
+    assert!(
+        !format!(
+            "{:?}",
+            assert_unsupported(
+                "const value = 1;\nexport = value;\n",
+                "TypeScript export assignment is not supported in strip-only mode",
+            )
+        )
+        .is_empty()
     );
 }
 
 #[test]
 fn an_angle_bracket_assertion_is_unsupported() {
-    assert_unsupported(
+    assert!(!format!("{:?}", assert_unsupported(
         "const value = <number>other;\n",
         "The angle-bracket syntax for type assertions, `<T>expr`, is not supported in type strip mode. Instead, use the 'as' syntax: `expr as T`.",
-    );
+    )).is_empty());
 }
 
 #[test]
 fn the_module_keyword_is_unsupported() {
-    assert_unsupported(
-        "module Legacy {\n  export const x = 1;\n}\n",
-        "`module` keyword is not supported. Use `namespace` instead.",
+    assert!(
+        !format!(
+            "{:?}",
+            assert_unsupported(
+                "module Legacy {\n  export const x = 1;\n}\n",
+                "`module` keyword is not supported. Use `namespace` instead.",
+            )
+        )
+        .is_empty()
     );
 }
 

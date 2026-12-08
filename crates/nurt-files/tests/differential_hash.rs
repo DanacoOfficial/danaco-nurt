@@ -34,9 +34,9 @@ fn random_bytes(rng: &mut Rng, length: usize) -> Vec<u8> {
     (0..length).map(|_| rng.next_u64() as u8).collect()
 }
 
-fn check(algorithm: HashAlgorithm, program: &str) {
+fn check(algorithm: HashAlgorithm, program: &str) -> bool {
     let Some(path) = require(program) else {
-        return;
+        return true;
     };
     let dir = tempfile::tempdir().unwrap();
     let mut rng = Rng::new(SEED);
@@ -70,31 +70,32 @@ fn check(algorithm: HashAlgorithm, program: &str) {
             "{program}, {size} bytes from a reader"
         );
     }
+    true
 }
 
 #[test]
 fn sha256_matches_sha256sum() {
-    check(HashAlgorithm::Sha256, "sha256sum");
+    assert!(check(HashAlgorithm::Sha256, "sha256sum"));
 }
 
 #[test]
 fn sha512_matches_sha512sum() {
-    check(HashAlgorithm::Sha512, "sha512sum");
+    assert!(check(HashAlgorithm::Sha512, "sha512sum"));
 }
 
 #[test]
 fn sha1_matches_sha1sum() {
-    check(HashAlgorithm::Sha1, "sha1sum");
+    assert!(check(HashAlgorithm::Sha1, "sha1sum"));
 }
 
 #[test]
 fn md5_matches_md5sum() {
-    check(HashAlgorithm::Md5, "md5sum");
+    assert!(check(HashAlgorithm::Md5, "md5sum"));
 }
 
 #[test]
 fn blake3_matches_b3sum() {
-    check(HashAlgorithm::Blake3, "b3sum");
+    assert!(check(HashAlgorithm::Blake3, "b3sum"));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

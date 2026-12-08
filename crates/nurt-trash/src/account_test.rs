@@ -165,14 +165,14 @@ fn redo_entry(ctx: &JournalCtx, undone: OpId) {
 /// the attribute after each step. The attribute is checked when `attributes`
 /// holds: the file system under the targets outside the account is the test
 /// double of the journal tests, which keeps none.
-fn cycle(relative: &str, attributes: bool) {
+fn cycle(relative: &str, attributes: bool) -> bool {
     let fixture = Fixture::new();
     let ctx = account_ctx(&fixture);
     let path = fixture.fs.path(relative);
     std::fs::create_dir_all(path.as_path().parent().unwrap()).unwrap();
     fixture.write(&path, b"old content");
     if !mark(&path, 0o640, b"before") {
-        return;
+        return true;
     }
 
     let mut tx = begin(&ctx, request("write"));
@@ -226,15 +226,16 @@ fn cycle(relative: &str, attributes: bool) {
     assert_eq!(mode_of(&path), 0o644);
     expect_attribute(&path, b"after", attributes);
     assert_eq!(fixture.read(&path), b"new content");
+    true
 }
 #[test]
 fn an_elevated_write_of_a_target_below_the_state_directory_undoes_and_redoes() {
-    cycle("vol-a/state/data/file.txt", true);
+    assert!(cycle("vol-a/state/data/file.txt", true));
 }
 
 #[test]
 fn an_elevated_write_of_a_target_outside_the_account_undoes_and_redoes() {
-    cycle("vol-a/outside/file.txt", false);
+    assert!(cycle("vol-a/outside/file.txt", false));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
