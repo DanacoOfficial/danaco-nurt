@@ -6,7 +6,7 @@
 // Responsibility:   The engine: one configured instance serving requests.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_exec, nurt_fs, nurt_help, nurt_lspclient, nurt_plan, nurt_proc, nurt_report, nurt_sys, nurt_testkit, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The engine: one configured instance serving requests.
@@ -3055,6 +3055,20 @@ fn recorded_op(records: &[Record]) -> Option<u64> {
         })
 }
 
+/// Number of the entry that a run recorded on its own, which is the field
+/// `op` of its `exec` record. A run that is not joined to the transaction of
+/// the executor keeps its changes in an entry of its own, and the handle of
+/// the executor then names no entry.
+fn run_op(records: &[Record]) -> Option<u64> {
+    records
+        .iter()
+        .filter(|record| record.kind == RecordKind::Exec)
+        .find_map(|record| match record.get("op") {
+            Some(Value::Int(op)) => u64::try_from(*op).ok(),
+            _ => None,
+        })
+}
+
 /// Counter of an `effect` record that states how many edits an engine made.
 fn engine_counter(records: &[Record], name: &str) -> Option<u64> {
     records
@@ -3125,6 +3139,8 @@ fn add_operation<'c>(
         if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
             builder = builder.op(op.0);
         } else if let Some(op) = recorded_op(&result.records) {
+            builder = builder.op(op);
+        } else if let Some(op) = run_op(&result.records) {
             builder = builder.op(op);
         }
         skip = &[RecordKind::Effect, RecordKind::Exec, RecordKind::Job];
@@ -3955,6 +3971,22 @@ mod tests {
         let row = Record::new(RecordKind::Row).with("op", Value::Int(3));
         assert_eq!(recorded_op(&[row]), None);
         assert_eq!(recorded_op(&[]), None);
+    }
+
+    #[test]
+    fn the_entry_of_a_run_is_named_by_its_exec_record() {
+        let exec = |op: Option<i64>| {
+            let record = Record::new(RecordKind::Exec);
+            match op {
+                Some(op) => record.with("op", Value::Int(op)),
+                None => record,
+            }
+        };
+        assert_eq!(run_op(&[exec(Some(12))]), Some(12));
+        assert_eq!(run_op(&[exec(None)]), None);
+        let row = Record::new(RecordKind::Row).with("op", Value::Int(3));
+        assert_eq!(run_op(&[row]), None);
+        assert_eq!(run_op(&[]), None);
     }
 
     #[test]

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Values and records. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Values and records
@@ -513,6 +513,7 @@ Result of a finished run of a program.
 | `preimage` | enum(none\|clone\|copy\|partial) | no | Previous content kept before the run. |
 | `preimage_entries` | int | no | Number of files kept. |
 | `preimage_bytes` | size | no | Bytes kept. |
+| `op` | int | no | Number of the trash entry that holds the changes of the run, when the run recorded them in an entry of its own; `undo` with this number reverts them. |
 | `external_effect` | list<text> | no | Effects outside the file system recognised in the arguments. |
 | `batches` | list<object [`Batch`](#batch)> | no | Batches of a run over a record stream. |
 | `failed_batches` | int | no | Number of failed batches. |

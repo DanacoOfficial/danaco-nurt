@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Values and records. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Wartości i rekordy {#values-and-records}
@@ -511,6 +511,7 @@ Wynik zakończonego uruchomienia programu.
 | `preimage` | enum(none\|clone\|copy\|partial) | nie | Poprzednia treść zachowana przed uruchomieniem. |
 | `preimage_entries` | int | nie | Liczba zachowanych plików. |
 | `preimage_bytes` | size | nie | Zachowane bajty. |
+| `op` | int | nie | Numer wpisu kosza, który przechowuje zmiany uruchomienia, gdy uruchomienie zapisało je we własnym wpisie; `undo` z tym numerem cofa je. |
 | `external_effect` | list<text> | nie | Skutki poza systemem plików rozpoznane w argumentach. |
 | `batches` | list<object [`Batch`](#batch)> | nie | Partie uruchomienia na strumieniu rekordów. |
 | `failed_batches` | int | nie | Liczba nieudanych partii. |

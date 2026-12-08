@@ -6,7 +6,7 @@
 // Responsibility:   Typed records that flow through pipelines.
 // Dependencies:     indexmap, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Typed records that flow through pipelines.
@@ -3082,6 +3082,10 @@ record_struct! {
         preimage_entries: Option<u64>,
         /// Bytes kept.
         preimage_bytes: Option<Size>,
+        /// Number of the trash entry that holds the changes of the run, when
+        /// the run recorded them in an entry of its own; `undo` with this
+        /// number reverts them.
+        op: Option<u64>,
         /// Effects outside the file system recognised in the arguments.
         external_effect: Option<Vec<String>>,
         /// Batches of a run over a record stream.

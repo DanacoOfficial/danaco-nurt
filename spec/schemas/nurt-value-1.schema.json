@@ -5070,6 +5070,15 @@
           ],
           "description": "Bytes kept."
         },
+        "op": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of the trash entry that holds the changes of the run, when\nthe run recorded them in an entry of its own; `undo` with this\nnumber reverts them."
+        },
         "external_effect": {
           "type": [
             "array",

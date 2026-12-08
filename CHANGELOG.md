@@ -865,6 +865,9 @@ their own version numbers, described in the specification.
   moved content and the destination the content that the move replaced. The
   restore looks up the record of each address by its role, so the preserved
   content of the destination no longer lands in the source.
+- The report of `run` names the entry of the trash that holds its changes in
+  the field `op` of the record `exec`, so that `undo` with this number
+  reverts the changes of a run that watched directories.
 
 ## [0.1.7] - 2026-12-04
 

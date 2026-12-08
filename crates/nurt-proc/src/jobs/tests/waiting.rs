@@ -6,7 +6,7 @@
 // Responsibility:   Waiting of `jobs` for several jobs, the verdict of a finished job and the session of repeated jobs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Waiting of `jobs` for several jobs, the verdict of a finished job and the
@@ -927,6 +927,31 @@ mod background_result {
         assert_eq!(job.stdout.as_deref().unwrap_or(""), "");
         release(dir.path());
         wait_finished(dir.path(), &job.id);
+    }
+}
+
+mod operation_of_a_run {
+    use super::*;
+    use crate::jobs::exec_record;
+    use crate::spawn::Platform;
+
+    #[test]
+    fn the_exec_record_names_the_entry_the_run_recorded() {
+        let dir = tempfile::tempdir().unwrap();
+        let request = request(dir.path(), 0, 0, 0);
+        let mut result = finished_result(&request, 0, None);
+        result.op = Some(42);
+        let exec = exec_record(&request, &result, Platform::current());
+        assert_eq!(exec.op, Some(42));
+    }
+
+    #[test]
+    fn the_exec_record_of_a_run_without_an_entry_names_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let request = request(dir.path(), 0, 0, 0);
+        let result = finished_result(&request, 0, None);
+        let exec = exec_record(&request, &result, Platform::current());
+        assert_eq!(exec.op, None);
     }
 }
 
