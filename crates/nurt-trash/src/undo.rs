@@ -1251,7 +1251,7 @@ where
             &planned.item.target,
         )?);
     }
-    conflicts.extend(foreign_children(store, plan)?);
+    conflicts.extend(foreign_children(store, view, plan)?);
     Ok(conflicts)
 }
 
@@ -1259,7 +1259,7 @@ where
 /// because its operation created it, and that no item of the plan removes.
 /// The check compares a directory by kind and permission bits only, so
 /// without this comparison the removal would take the later entries with it.
-fn foreign_children<S>(store: &S, plan: &Plan) -> Result<Vec<Conflict>>
+fn foreign_children<S>(store: &S, view: &View, plan: &Plan) -> Result<Vec<Conflict>>
 where
     S: TargetProbe + ?Sized,
 {
@@ -1278,7 +1278,7 @@ where
                 .after
                 .as_ref()
                 .is_some_and(|after| after.exists && after.kind == Some(FileKind::Directory));
-        if !created_directory {
+        if !created_directory || restored_by_undo(view, planned.op) {
             continue;
         }
         for child in store.children(&target.path)? {
@@ -1294,6 +1294,15 @@ where
         }
     }
     Ok(found)
+}
+
+/// Whether the entry is an undo or a redo. Such an entry creates a directory
+/// by restoring it from the trash together with its content and records only
+/// the directory, so the entries found in it are not the work of another
+/// program.
+fn restored_by_undo(view: &View, op: OpId) -> bool {
+    view.get(op)
+        .is_some_and(|entry| !entry.undo_of.is_empty() || entry.redo_of.is_some())
 }
 
 /// Newest entry outside the plan, newer than its oldest entry, whose change
