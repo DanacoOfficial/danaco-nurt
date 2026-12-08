@@ -898,6 +898,11 @@ their own version numbers, described in the specification.
   answers that nothing is left to undo (or reports the conflict of the new
   state) instead of failing with `E_STALE`: `undo` and `redo` plan once more
   from the journal after a transaction found the files changed since the plan.
+- `undo` and `redo` report as a conflict the entries that another program put
+  into a directory which the operation created, instead of removing the
+  directory with them; `on_conflict: force` removes them into the undo entry,
+  where `redo` brings them back. A link that another program replaced by a link
+  with a target of another length counts as changed as well.
 
 ## [0.1.7] - 2026-12-04
 

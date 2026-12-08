@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Journal and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Kontrakt kosza i systemu plików {#journal-and-file-system-contract}
@@ -395,7 +395,11 @@ woluminy są wymieniane raz na strumieniu błędów pierwszego wywołania proces
 
 Kontrola konfliktów porównuje bieżący skrót każdego elementu ze skrótem
 zapisanym po operacji (dla zachowanych danych: skrótem sprzed) dla całego
-wyboru przed pierwszym zapisem. Przy `on_conflict: report` (domyślnie)
+wyboru przed pierwszym zapisem. Katalog utworzony przez operację jest
+porównywany po rodzaju i bitach uprawnień; wpisy w nim, których nie usuwa
+żaden element wyboru, są różnicami rodzaju `created`, a dowiązanie uznaje się
+za zmienione, gdy długość jego celu jest inna. Przy `on_conflict: report`
+(domyślnie)
 różnice kończą się błędem `E_LOG_CONFLICT` i nic się nie zmienia; `force`
 mimo to cofa i zachowuje bieżącą zawartość we wpisie cofnięcia, a w pliku
 tekstowym zmienionym po operacji cofa tylko zmiany operacji (trójstronne
