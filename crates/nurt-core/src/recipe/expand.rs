@@ -344,7 +344,7 @@ impl Engine {
 pub(crate) fn header(used: &[Used]) -> Option<String> {
     let first = used.first()?;
     let mut line = format!("recipe {} ({})", first.name, first.scope.as_str());
-    for next in &used[1..] {
+    for next in used.iter().skip(1) {
         line.push_str(&format!(" > {} ({})", next.name, next.scope.as_str()));
     }
     Some(line)

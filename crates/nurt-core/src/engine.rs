@@ -3395,11 +3395,12 @@ fn records_request(
     }
     let size = usize::try_from(limit).unwrap_or(usize::MAX).max(1);
     let shown = rows.len().min(size);
-    let rest = rows[shown..].to_vec();
+    let (shown_rows, rest_rows) = rows.split_at(shown);
+    let rest = rest_rows.to_vec();
     let cut: Vec<CutLine> = cuts
         .iter()
         .filter(|line| {
-            rows[..shown].iter().any(|row| {
+            shown_rows.iter().any(|row| {
                 row.get("path").and_then(Value::as_str) == Some(line.path.as_str())
                     && match row.get("no") {
                         Some(Value::Int(no)) => u64::try_from(*no).ok() == Some(line.no),

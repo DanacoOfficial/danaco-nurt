@@ -481,10 +481,12 @@ impl ModuleLoader for ModuleLoaderImpl {
             let version = ModuleVersion::parse(&info.version).unwrap_or(ModuleVersion::ZERO);
             match newest.iter().position(|kept| fold_case(&kept.name) == key) {
                 Some(at) => {
-                    let kept =
-                        ModuleVersion::parse(&newest[at].version).unwrap_or(ModuleVersion::ZERO);
-                    if version > kept {
-                        newest[at] = info;
+                    if let Some(slot) = newest.get_mut(at) {
+                        let kept =
+                            ModuleVersion::parse(&slot.version).unwrap_or(ModuleVersion::ZERO);
+                        if version > kept {
+                            *slot = info;
+                        }
                     }
                 }
                 None => newest.push(info),

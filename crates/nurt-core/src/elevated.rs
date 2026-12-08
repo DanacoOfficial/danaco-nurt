@@ -615,7 +615,9 @@ fn stage_call(bound: &BoundDocument) -> Result<(Option<Privilege>, Option<String
         found.push((privilege, as_user));
     }
     found.retain(|pair| pair.0.is_some() || pair.1.is_some());
-    if found.windows(2).any(|pair| pair[0] != pair[1]) {
+    if found
+        .windows(2)
+        .any(|pair| matches!(pair, [first, second] if first != second)) {
         return Err(Error::new(
             ErrorCode::InvalidValue,
             "the pipelines of the program give different `privilege` or `as_user`; one call has one set of rights",

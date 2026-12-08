@@ -205,8 +205,8 @@ pub(crate) fn refused_error(attempts: &[(Backend, Refusal)], as_user: Option<&st
         .iter()
         .map(|(backend, refusal)| {
             let mut entry = json!({"backend": backend.as_str(), "result": refusal.code()});
-            if let Refusal::Failed(detail) = refusal {
-                entry["detail"] = json!(detail);
+            if let (Refusal::Failed(detail), Some(object)) = (refusal, entry.as_object_mut()) {
+                object.insert("detail".to_owned(), json!(detail));
             }
             entry
         })

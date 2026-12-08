@@ -80,8 +80,8 @@ fn skip_spaces(chars: &[char], mut at: usize) -> usize {
 fn parse_arguments(rest: &str, out: &mut Requirements) -> Result<(), ManifestError> {
     let chars: Vec<char> = rest.chars().collect();
     let mut at = skip_spaces(&chars, 0);
-    while at < chars.len() {
-        if chars[at] != '-' {
+    while let Some(&current) = chars.get(at) {
+        if current != '-' {
             return Err(error(
                 "a parameter such as -Modules or -Version is expected",
             ));
@@ -91,7 +91,9 @@ fn parse_arguments(rest: &str, out: &mut Requirements) -> Result<(), ManifestErr
         while chars.get(at).is_some_and(|c| c.is_alphanumeric()) {
             at += 1;
         }
-        let name: String = chars[start..at]
+        let name: String = chars
+            .get(start..at)
+            .unwrap_or_default()
             .iter()
             .collect::<String>()
             .to_ascii_lowercase();
@@ -137,7 +139,8 @@ fn read_token(chars: &[char], from: usize) -> Result<(String, usize), ManifestEr
         if at >= chars.len() {
             return Err(error("the quoted value is not closed"));
         }
-        return Ok((chars[start..at].iter().collect(), at + 1));
+        let quoted = chars.get(start..at).unwrap_or_default();
+        return Ok((quoted.iter().collect(), at + 1));
     }
     let start = at;
     while chars
@@ -149,7 +152,8 @@ fn read_token(chars: &[char], from: usize) -> Result<(String, usize), ManifestEr
     if start == at {
         return Err(error("a value is expected"));
     }
-    Ok((chars[start..at].iter().collect(), at))
+    let token = chars.get(start..at).unwrap_or_default();
+    Ok((token.iter().collect(), at))
 }
 
 /// Reads values separated by commas.
@@ -173,7 +177,7 @@ fn read_list(chars: &[char], from: usize) -> Result<(Vec<String>, usize), Manife
 fn closing_brace(chars: &[char], open: usize) -> Result<usize, ManifestError> {
     let mut depth = 0usize;
     let mut quote: Option<char> = None;
-    for (offset, &c) in chars[open..].iter().enumerate() {
+    for (offset, &c) in chars.get(open..).unwrap_or_default().iter().enumerate() {
         match quote {
             Some(q) if c == q => quote = None,
             Some(_) => {}
@@ -201,7 +205,7 @@ fn read_modules(
         at = skip_spaces(chars, at);
         if chars.get(at) == Some(&'@') && chars.get(at + 1) == Some(&'{') {
             let end = closing_brace(chars, at + 1)?;
-            let text: String = chars[at..end].iter().collect();
+            let text: String = chars.get(at..end).unwrap_or_default().iter().collect();
             let table = parse_manifest_data(&text)?;
             modules.push(spec_from_value(&table, "#requires -Modules")?);
             at = end;

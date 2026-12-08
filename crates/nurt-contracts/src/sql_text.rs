@@ -221,7 +221,7 @@ fn kind_of(tokens: &[Token<'_>]) -> StatementKind {
         "SELECT" | "VALUES" | "EXPLAIN" => StatementKind::Read,
         "WITH" if with_changes(tokens) => StatementKind::Change,
         "WITH" => StatementKind::Read,
-        "PRAGMA" if pragma_changes(&tokens[1..]) => StatementKind::Pragma,
+        "PRAGMA" if pragma_changes(tokens.get(1..).unwrap_or_default()) => StatementKind::Pragma,
         "PRAGMA" => StatementKind::Read,
         "BEGIN" => StatementKind::Begin,
         "COMMIT" | "END" => StatementKind::Commit,

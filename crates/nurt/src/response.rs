@@ -82,7 +82,8 @@ impl Response {
     /// The effect report `nurt-report/1`.
     #[must_use]
     pub fn report(&self) -> &Value {
-        &self.raw["report"]
+        static MISSING: Value = Value::Null;
+        self.raw.get("report").unwrap_or(&MISSING)
     }
 
     /// Status of the report: `ok`, `planned`, `running`, `partial`,

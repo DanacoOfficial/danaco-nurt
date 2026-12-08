@@ -178,14 +178,20 @@ pub fn read_exit_state(scope: &mut dyn Scope, exit_fields: Value) -> JsResult<Ex
     let mut raw = [0u8; builtins::EXIT_FIELD_COUNT * 4];
     let found = scope.with_bytes(exit_fields, &mut |data: &mut [u8]| {
         let length = data.len().min(raw.len());
-        raw[..length].copy_from_slice(&data[..length]);
+        if let (Some(target), Some(source)) = (raw.get_mut(..length), data.get(..length)) {
+            target.copy_from_slice(source);
+        }
     });
     if !found {
         return Err(errors::invalid_state("the exit state array has no bytes"));
     }
     let field = |index: usize| {
         let start = index * 4;
-        i32::from_ne_bytes([raw[start], raw[start + 1], raw[start + 2], raw[start + 3]])
+        let bytes = raw
+            .get(start..start + 4)
+            .and_then(|chunk| <[u8; 4]>::try_from(chunk).ok())
+            .unwrap_or_default();
+        i32::from_ne_bytes(bytes)
     };
     let has_code = field(builtins::EXIT_FIELD_HAS_EXIT_CODE) != 0;
     Ok(ExitState {

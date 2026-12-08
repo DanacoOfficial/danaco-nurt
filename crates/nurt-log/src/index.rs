@@ -183,7 +183,7 @@ pub fn last_index_row(fs: &dyn Fs, path: &AbsPath) -> Result<Option<IndexRow>, R
     let mut tail = Vec::new();
     handle.read_to_end(&mut tail).map_err(|_| io_error())?;
     let complete = match tail.iter().rposition(|&byte| byte == b'\n') {
-        Some(end) => &tail[..end],
+        Some(end) => tail.get(..end).unwrap_or_default(),
         None => return Ok(None),
     };
     let last = complete
@@ -205,7 +205,7 @@ pub fn last_index_row(fs: &dyn Fs, path: &AbsPath) -> Result<Option<IndexRow>, R
 /// Returns [`FormatError::Decoding`] for a malformed complete line.
 pub fn parse_rows(bytes: &[u8]) -> Result<Vec<IndexRow>, ReadError> {
     let complete = match bytes.iter().rposition(|&byte| byte == b'\n') {
-        Some(end) => &bytes[..end],
+        Some(end) => bytes.get(..end).unwrap_or_default(),
         None => return Ok(Vec::new()),
     };
     complete

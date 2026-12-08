@@ -25,8 +25,9 @@ const TAB: u16 = b'\t' as u16;
 /// the program name gives an empty slice.
 pub fn strip_program_name(command_line: &[u16]) -> &[u16] {
     let after_name = if command_line.first() == Some(&QUOTE) {
-        match command_line[1..].iter().position(|&unit| unit == QUOTE) {
-            Some(closing) => &command_line[closing + 2..],
+        let inside = command_line.get(1..).unwrap_or_default();
+        match inside.iter().position(|&unit| unit == QUOTE) {
+            Some(closing) => command_line.get(closing + 2..).unwrap_or_default(),
             None => &[],
         }
     } else {
@@ -34,7 +35,7 @@ pub fn strip_program_name(command_line: &[u16]) -> &[u16] {
             .iter()
             .position(|&unit| unit == SPACE || unit == TAB)
         {
-            Some(end) => &command_line[end..],
+            Some(end) => command_line.get(end..).unwrap_or_default(),
             None => &[],
         }
     };
@@ -42,7 +43,7 @@ pub fn strip_program_name(command_line: &[u16]) -> &[u16] {
         .iter()
         .position(|&unit| unit != SPACE && unit != TAB)
         .unwrap_or(after_name.len());
-    &after_name[start..]
+    after_name.get(start..).unwrap_or_default()
 }
 
 /// Returns the command line without the path of the program, in UTF-16 code
@@ -65,13 +66,13 @@ pub fn strip_program_path<'a>(
             .filter(|&(_, &unit)| unit == SPACE || unit == TAB)
             .map(|(index, _)| index);
         for end in blanks {
-            if exists(&command_line[..end]) {
-                let after_name = &command_line[end..];
+            if command_line.get(..end).is_some_and(exists) {
+                let after_name = command_line.get(end..).unwrap_or_default();
                 let start = after_name
                     .iter()
                     .position(|&unit| unit != SPACE && unit != TAB)
                     .unwrap_or(after_name.len());
-                return &after_name[start..];
+                return after_name.get(start..).unwrap_or_default();
             }
         }
     }

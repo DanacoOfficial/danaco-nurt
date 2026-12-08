@@ -295,7 +295,9 @@ pub fn banner_lines(
                     while line.len() < drawing_width + BANNER_GAP {
                         line.push((' ', BannerRole::Plain));
                     }
-                    line.extend(text_line(&text[index], index));
+                    if let Some(entry) = text.get(index) {
+                        line.extend(text_line(entry, index));
+                    }
                 }
                 line
             })

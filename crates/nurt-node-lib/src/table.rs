@@ -113,7 +113,7 @@ pub fn find(id: &str) -> Option<&'static Builtin> {
     ENTRIES
         .binary_search_by(|entry| entry.id.as_bytes().cmp(id.as_bytes()))
         .ok()
-        .map(|index| &ENTRIES[index])
+        .and_then(|index| ENTRIES.get(index))
 }
 
 /// `true` when the library holds a module with the id.
