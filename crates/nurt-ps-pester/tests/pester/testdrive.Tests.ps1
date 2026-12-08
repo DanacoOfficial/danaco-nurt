@@ -3,10 +3,10 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           crates/nurt-ps-pester/tests/pester/testdrive.Tests.ps1
-# Responsibility:   Tests of $TestDrive.
+# Responsibility:   Pester tests of $TestDrive: the temporary drive that a block gets and that is removed after it.
 # Dependencies:     Pester
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # expect: passed=6 failed=0 skipped=0
 

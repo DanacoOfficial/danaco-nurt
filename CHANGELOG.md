@@ -3,10 +3,10 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           CHANGELOG.md -->
-<!-- Responsibility:   Documents Changelog. -->
+<!-- Responsibility:   Release notes of Danaco Nurt: the notable changes of every version in the Keep a Changelog format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-07 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog

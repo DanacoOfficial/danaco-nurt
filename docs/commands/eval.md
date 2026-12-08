@@ -9,10 +9,10 @@ since: 0.1.6
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/eval.md -->
-<!-- Responsibility:   Documents eval. -->
+<!-- Responsibility:   Reference of the `eval` command: run text as a Nurt program that only reads and return its records. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # eval

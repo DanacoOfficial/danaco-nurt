@@ -9,7 +9,7 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/run.md -->
-<!-- Responsibility:   Documents run. -->
+<!-- Responsibility:   Reference of the `run` command: run a program without a shell; after wait it continues as a background job. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-08 -->

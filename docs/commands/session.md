@@ -9,10 +9,10 @@ since: 0.1.5
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/session.md -->
-<!-- Responsibility:   Documents session. -->
+<!-- Responsibility:   Reference of the `session` command: show or change the state of the session: base directory, environment variables and virtual environment. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session

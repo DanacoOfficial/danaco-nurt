@@ -8,10 +8,10 @@ commands: [vm.list, vm.power, vm.checkpoint, vm.create, vm.modify, vm.remove]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/hyperv.md -->
-<!-- Responsibility:   Documents hyperv. -->
+<!-- Responsibility:   Guide: administering Hyper-V without the PowerShell module: machines, power state, checkpoints, disks, memory and processors. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # hyperv

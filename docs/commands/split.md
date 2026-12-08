@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/split.md -->
-<!-- Responsibility:   Documents split. -->
+<!-- Responsibility:   Reference of the `split` command: split lines into columns at a delimiter. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.5, 2026-11-30 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # split

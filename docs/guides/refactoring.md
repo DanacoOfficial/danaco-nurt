@@ -8,10 +8,10 @@ commands: [code.symbols, code.references, code.rename, code.diagnostics, code.ou
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/refactoring.md -->
-<!-- Responsibility:   Documents refactoring. -->
+<!-- Responsibility:   Guide: renaming and changing code by syntax and symbols instead of by text. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # refactoring

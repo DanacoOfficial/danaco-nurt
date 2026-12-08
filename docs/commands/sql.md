@@ -9,10 +9,10 @@ since: 0.1.0
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/sql.md -->
-<!-- Responsibility:   Documents sql. -->
+<!-- Responsibility:   Reference of the `sql` command: run SQL statements on an SQLite database file; a statement that changes anything makes the call a change, and a change creates the database file when it does not exist. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sql

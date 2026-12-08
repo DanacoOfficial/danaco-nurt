@@ -8,10 +8,10 @@ commands: [directory.find, directory.create, directory.modify, directory.remove,
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/directory.md -->
-<!-- Responsibility:   Documents directory. -->
+<!-- Responsibility:   Guide: administering Active Directory and other LDAP directories without PowerShell: users, groups, computers, memberships and accounts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory

@@ -7,10 +7,10 @@ order: 12
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/site/security.md -->
-<!-- Responsibility:   Documents Security. -->
+<!-- Responsibility:   Security of Danaco Nurt: how to report a vulnerability and the guarantees of the console. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Security
 

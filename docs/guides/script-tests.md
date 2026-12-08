@@ -8,10 +8,10 @@ commands: [assert, verify, find, create, write, undo]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/script-tests.md -->
-<!-- Responsibility:   Documents script-tests. -->
+<!-- Responsibility:   Guide: writing and running tests of Nurt scripts with nurt test: test functions, assertions, the sandbox, the report and the exit code. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # script-tests

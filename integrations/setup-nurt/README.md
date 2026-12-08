@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           integrations/setup-nurt/README.md -->
-<!-- Responsibility:   Documents setup-nurt. -->
+<!-- Responsibility:   Describes the GitHub Action that installs Danaco Nurt and adds `nurt` to the PATH of a workflow. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-08 -->

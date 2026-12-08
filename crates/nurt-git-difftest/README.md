@@ -3,10 +3,10 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           crates/nurt-git-difftest/README.md -->
-<!-- Responsibility:   Documents nurt-git-difftest. -->
+<!-- Responsibility:   Describes the differential tests that compare the `git.*` commands of Danaco Nurt with the `git` program: scenarios, running and results. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.1, 2026-11-27 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-git-difftest

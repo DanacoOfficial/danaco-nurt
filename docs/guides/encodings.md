@@ -8,10 +8,10 @@ commands: [info, read, write, convert, find, filter, select]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/encodings.md -->
-<!-- Responsibility:   Documents encodings. -->
+<!-- Responsibility:   Guide: detecting, preserving and converting text encodings and line endings. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # encodings
