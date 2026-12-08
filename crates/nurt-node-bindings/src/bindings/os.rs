@@ -378,6 +378,7 @@ fn hostname() -> std::io::Result<String> {
 fn password_entry() -> Option<(f64, f64, String, String, String)> {
     // SAFETY: `getuid` has no preconditions.
     let uid = unsafe { libc::getuid() };
+    // SAFETY: an all-zero `passwd` is a valid value of the C structure.
     let mut entry: libc::passwd = unsafe { std::mem::zeroed() };
     let mut buffer = vec![0 as libc::c_char; 16 * 1024];
     let mut found: *mut libc::passwd = std::ptr::null_mut();

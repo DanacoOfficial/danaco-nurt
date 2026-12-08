@@ -2121,9 +2121,10 @@ impl Scope for QjsScope {
         let target = self.raw(object)?;
         let atoms = self.hidden_atoms()?;
         Ok(match self.host_object_of(target, atoms.tag) {
-            // SAFETY: the payload lives as long as its object.
             Some(payload) => {
-                matches!(unsafe { &*payload }, HostPayload::Tag(stored) if *stored == tag)
+                // SAFETY: the payload lives as long as its object.
+                let held = unsafe { &*payload };
+                matches!(held, HostPayload::Tag(stored) if *stored == tag)
             }
             None => false,
         })

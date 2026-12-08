@@ -277,9 +277,9 @@ mod imp {
         let c_path = c_path(path)?;
         let times = [timespec_of(atime), timespec_of(mtime)];
         let flag = if follow { 0 } else { libc::AT_SYMLINK_NOFOLLOW };
-        // SAFETY: `c_path` is a NUL terminated string and `times` holds the
-        // two `timespec` values the call reads; both live for the whole call.
         retry(|| {
+            // SAFETY: `c_path` is a NUL terminated string and `times` holds the
+            // two `timespec` values the call reads; both live for the whole call.
             check(unsafe { libc::utimensat(libc::AT_FDCWD, c_path.as_ptr(), times.as_ptr(), flag) })
         })
     }
