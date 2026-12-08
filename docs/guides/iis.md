@@ -8,10 +8,10 @@ commands: [iis.list, iis.site, iis.pool, iis.binding, iis.app, iis.state]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/iis.md -->
-<!-- Responsibility:   Documents iis. -->
+<!-- Responsibility:   Guide: administering IIS without the PowerShell modules: sites, application pools, bindings, applications, virtual directories and their state. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis

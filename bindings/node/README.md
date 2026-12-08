@@ -3,10 +3,10 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           bindings/node/README.md -->
-<!-- Responsibility:   Documents nurt. -->
+<!-- Responsibility:   Package page of the Node.js client of Danaco Nurt: installation, use of the client and the supported platforms. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt

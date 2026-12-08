@@ -7,10 +7,10 @@ order: 8
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/site/configuration.md -->
-<!-- Responsibility:   Documents Configuration. -->
+<!-- Responsibility:   Describes the configuration format `nurt-config/1`: the files, their order and the keys. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Configuration
 

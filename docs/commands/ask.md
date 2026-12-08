@@ -9,10 +9,10 @@ since: 0.1.6
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/ask.md -->
-<!-- Responsibility:   Documents ask. -->
+<!-- Responsibility:   Reference of the `ask` command: ask the user a question at the terminal and return the answer. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # ask

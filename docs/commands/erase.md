@@ -9,7 +9,7 @@ since: 0.1.5
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/erase.md -->
-<!-- Responsibility:   Documents erase. -->
+<!-- Responsibility:   Reference of the `erase` command: permanently remove files and directory trees without keeping them in the trash, after a preview and a confirmation. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.8, 2026-12-08 -->

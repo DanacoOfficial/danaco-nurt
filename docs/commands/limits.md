@@ -9,10 +9,10 @@ since: 0.1.6
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/limits.md -->
-<!-- Responsibility:   Documents limits. -->
+<!-- Responsibility:   Reference of the `limits` command: list the limits and the file mode creation mask that a program started by the console inherits. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.7, 2026-12-04 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # limits

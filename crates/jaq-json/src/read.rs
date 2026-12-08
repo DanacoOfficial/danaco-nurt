@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           jaq-json::read
-// Responsibility:   JSON support.
+// Responsibility:   Reads JSON text into the values of the jq-compatible engine, with numbers, strings, arrays and maps.
 // Dependencies:     hifijson
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON support.

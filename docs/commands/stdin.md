@@ -9,10 +9,10 @@ since: 0.1.6
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/stdin.md -->
-<!-- Responsibility:   Documents stdin. -->
+<!-- Responsibility:   Reference of the `stdin` command: read the standard input of the process as lines, text, JSON or bytes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # stdin

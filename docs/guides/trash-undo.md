@@ -8,10 +8,10 @@ commands: [history, undo, redo, log.status, trash.space, trash.limits, trash.pin
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/trash-undo.md -->
-<!-- Responsibility:   Documents trash-undo. -->
+<!-- Responsibility:   Guide: repairing a mistake with the trash: history, undo, redo, limits and space. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # trash-undo

@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git::diff::funcname
-// Responsibility:   Function lines: the text after `@@` in a hunk header and the boundaries used by the function context.
+// Responsibility:   Finds the function line that a hunk header shows after its line ranges, and the boundaries of the function context.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Function lines: the text after `@@` in a hunk header and the boundaries

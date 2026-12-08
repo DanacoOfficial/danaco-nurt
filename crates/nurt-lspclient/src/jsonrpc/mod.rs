@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-lspclient::jsonrpc
-// Responsibility:   JSON-RPC 2.0 messages.
+// Responsibility:   Encodes and decodes the JSON-RPC 2.0 requests, responses and notifications that the client exchanges with a language server.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON-RPC 2.0 messages.

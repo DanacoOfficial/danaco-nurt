@@ -8,10 +8,10 @@ commands: [remote.run, remote.exec]
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/guides/remote.md -->
-<!-- Responsibility:   Documents remote. -->
+<!-- Responsibility:   Guide: running programs on other hosts through ssh or WinRM, without PowerShell remoting: records as results. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-05 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote
