@@ -84,8 +84,8 @@ areas and are exempt from the area rule.
 
 ## Reserved names
 
-Entries marked `reserved = true` in the table name crates that are planned
-but not yet in the workspace. No entry carries the mark in release 0.1.3: the
+Entries marked `reserved = true` in the table name crates that are reserved
+and absent from the workspace. No entry carries the mark in release 0.1.3: the
 crates `nurt-programs`, `nurt-tooldef`, `nurt-docgen`, `nurt-crashfs` and the
 published facade `nurt`, which were reserved earlier, exist in `crates/`. The
 test fails when a crate appears in `crates/` while the mark is still present,

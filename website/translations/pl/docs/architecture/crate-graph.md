@@ -83,8 +83,8 @@ obszarów i są zwolnione z reguły obszarów.
 
 ## Nazwy zarezerwowane {#reserved-names}
 
-Wpisy oznaczone w tabeli `reserved = true` nazywają skrzynki, które są planowane,
-ale nie ma ich jeszcze w przestrzeni roboczej. W wydaniu 0.1.3 żaden wpis nie ma
+Wpisy oznaczone w tabeli `reserved = true` nazywają skrzynki, które są zarezerwowane
+i nie występują w przestrzeni roboczej. W wydaniu 0.1.3 żaden wpis nie ma
 tego oznaczenia: skrzynki `nurt-programs`, `nurt-tooldef`, `nurt-docgen`,
 `nurt-crashfs` oraz opublikowana fasada `nurt`, które były wcześniej
 zarezerwowane, istnieją w `crates/`. Test kończy się niepowodzeniem, gdy skrzynka
