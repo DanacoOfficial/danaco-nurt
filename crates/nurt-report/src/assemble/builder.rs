@@ -437,7 +437,16 @@ impl<'c> ReportBuilder<'c> {
         }
         report.notable = merge_notable(derived, notes);
         report.irreversible = collect_irreversible(&changes, irreversible);
-        report.op = op.filter(|_| report.status != ReportStatus::Planned && targets.count > 0);
+        // The number of an entry is given for an operation that the journal
+        // recorded, also when it lists no target: a change of references or of
+        // the index of a repository is recorded without a changed file, and
+        // `undo` needs its number. A program that matched nothing has none.
+        let nothing_matched = targets.count == 0
+            && report
+                .notable
+                .iter()
+                .any(|entry| entry.code == Notable::NothingMatched);
+        report.op = op.filter(|_| report.status != ReportStatus::Planned && !nothing_matched);
         list(report, Some(targets), changes, list_limit)
     }
 

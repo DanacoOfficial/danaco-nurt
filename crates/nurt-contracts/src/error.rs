@@ -6,7 +6,7 @@
 // Responsibility:   Stable error codes and the error structure of the language.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stable error codes and the error structure of the language.
@@ -1003,10 +1003,7 @@ impl From<crate::fs::FsError> for Error {
     fn from(error: crate::fs::FsError) -> Self {
         let code = ErrorCode::from_str(error.code_id()).unwrap_or(ErrorCode::Io);
         let kind = error.kind.as_str();
-        let message = match &error.path {
-            Some(path) => format!("{} failed ({kind}): {}", error.op, path.display()),
-            None => format!("{} failed ({kind})", error.op),
-        };
+        let message = fs_error_message(&error);
         let mut converted = Self::new(code, message)
             .with_detail("kind", serde_json::Value::from(kind))
             .with_detail("op", serde_json::Value::from(error.op.as_str()));
@@ -1022,6 +1019,34 @@ impl From<crate::fs::FsError> for Error {
             converted = converted.with_detail("holders", holders);
         }
         converted
+    }
+}
+
+/// Message of an error of the file system. A read-only volume and a full
+/// volume say so and say that nothing was lost; every other kind names the
+/// operation, the kind and the path.
+fn fs_error_message(error: &crate::fs::FsError) -> String {
+    use crate::fs::FsErrorKind;
+
+    let kind = error.kind.as_str();
+    let place = error
+        .path
+        .as_ref()
+        .map(|path| format!(" of `{}`", path.display()))
+        .unwrap_or_default();
+    match error.kind {
+        FsErrorKind::ReadOnly => format!(
+            "the volume{place} is read-only, so `{}` failed; no data was lost, mount the volume read-write or choose another place",
+            error.op
+        ),
+        FsErrorKind::NoSpace => format!(
+            "the volume{place} is full, so `{}` failed; no data was lost, free space on the volume and repeat the command",
+            error.op
+        ),
+        _ => match &error.path {
+            Some(path) => format!("{} failed ({kind}): {}", error.op, path.display()),
+            None => format!("{} failed ({kind})", error.op),
+        },
     }
 }
 

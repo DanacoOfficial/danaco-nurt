@@ -34,6 +34,9 @@ pub(crate) const COPY_BUFFER: usize = 64 * 1024;
 /// Owner read, write and search permission of a directory.
 const OWNER_RWX: u32 = 0o700;
 
+/// Write permission of the owner.
+const OWNER_WRITE: u32 = 0o200;
+
 /// Preserves the content of the file `source` as the blob `blob`: a clone
 /// when `allow_clone` holds and the volume supports it, otherwise a byte
 /// copy. Returns the mode used.
@@ -58,9 +61,7 @@ pub(crate) fn preserve_copy(
     let mode = copy_into(fs, scope, source, &temp, allow_clone).inspect_err(|_| {
         let _ = discard(fs, scope, &temp);
     })?;
-    let durable = fs
-        .open_in_place(scope, &temp)
-        .and_then(|mut handle| handle.sync(Durability::Full))
+    let durable = sync_copy(fs, scope, &temp)
         .and_then(|()| fs.rename(scope, &temp, blob, RenameMode::NoReplace));
     if let Err(error) = durable {
         let _ = discard(fs, scope, &temp);
@@ -68,6 +69,31 @@ pub(crate) fn preserve_copy(
     }
     sync_parents(fs, scope, &[&temp, blob])?;
     Ok(mode)
+}
+
+/// Flushes the data of a copy that was just made. A copy of a file whose
+/// permission bits refuse writing (a pack file of a repository, a file with
+/// mode `0444`) cannot be opened for writing: its owner gets the write bit
+/// while the copy is flushed, and the bits of the file are restored after.
+fn sync_copy(fs: &dyn FsWrite, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
+    let flush = || {
+        fs.open_in_place(scope, path)
+            .and_then(|mut handle| handle.sync(Durability::Full))
+    };
+    match flush() {
+        Err(error) if error.kind == FsErrorKind::PermissionDenied => {
+            let mode = fs.metadata(path, Follow::NoFollow)?.mode;
+            let change = |mode: u32| MetaChange {
+                mode: Some(mode),
+                ..MetaChange::default()
+            };
+            fs.set_meta(scope, path, &change(mode | OWNER_WRITE))?;
+            let flushed = flush();
+            let restored = fs.set_meta(scope, path, &change(mode));
+            flushed.and(restored)
+        }
+        other => other,
+    }
 }
 
 /// Flushes the directories holding `paths`, each once. A rename is durable
@@ -252,7 +278,9 @@ pub(crate) fn copy_entry(
                 copied += fs.copy_file(scope, &from, &to)?;
                 // The copy takes the place of a rename, so it keeps the
                 // permissions, owner and times of the entry as a rename does.
-                fs.open_in_place(scope, &to)?.apply_meta(&meta)?;
+                // The copy of a file without write permission (mode 0444) is
+                // not opened for writing: the metadata is restored by path.
+                fs.restore_meta(scope, &to, &meta)?;
             }
         }
     }
@@ -470,6 +498,37 @@ mod tests {
         assert!(!fixture.exists(&file));
     }
 
+    /// A pack file of a repository has the mode `0444`: its copy is flushed
+    /// through a temporary write bit and keeps the mode of the source.
+    #[test]
+    #[cfg(unix)]
+    fn a_read_only_file_is_preserved_with_its_mode() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let fixture = Fixture::new();
+        let fs = &fixture.fs;
+        let scope = scope(OpId(1), ScopePurpose::Maintenance);
+        let source = fs.path("vol-a/pack.pack");
+        fixture.write(&source, b"pack data");
+        std::fs::set_permissions(source.as_path(), std::fs::Permissions::from_mode(0o444)).unwrap();
+        let tmp = fs.path("vol-a/tmp");
+        let blobs = fs.path("vol-a/blobs");
+        std::fs::create_dir(tmp.as_path()).unwrap();
+        std::fs::create_dir(blobs.as_path()).unwrap();
+        let blob = blobs.join_name("0.blob").unwrap();
+        assert_eq!(
+            preserve_copy(fs, &scope, &source, &tmp, &blob, false),
+            Ok(PreserveMode::Copy)
+        );
+        assert_eq!(fixture.read(&blob), b"pack data");
+        let mode = std::fs::metadata(blob.as_path())
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o444);
+        assert!(fixture.names(&tmp).is_empty());
+    }
+
     #[test]
     fn copies_become_visible_only_when_complete() {
         let fixture = Fixture::new();
@@ -557,6 +616,29 @@ mod tests {
         assert_eq!(discard(fs, &scope, &file), Ok(()));
         fs.fail("remove_file", "sub", FsErrorKind::Io);
         assert!(discard(fs, &scope, &fs.path("vol-a/tree/sub/f")).is_err());
+    }
+
+    /// The pack files of a repository have the mode `0444`: a tree that holds
+    /// them is copied, and the copies keep their mode.
+    #[cfg(unix)]
+    #[test]
+    fn a_tree_with_read_only_files_is_copied_with_their_mode() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let fixture = Fixture::new();
+        let fs = &fixture.fs;
+        let scope = scope(OpId(1), ScopePurpose::Operation);
+        let tree = fs.path("vol-a/repo");
+        std::fs::create_dir_all(tree.as_path().join("pack")).unwrap();
+        let file = tree.as_path().join("pack/p.pack");
+        std::fs::write(&file, b"12345").unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o444)).unwrap();
+        let copy = fs.path("vol-b/repo");
+        assert_eq!(copy_entry(fs, &scope, &tree, &copy), Ok(5));
+        let copied = copy.as_path().join("pack/p.pack");
+        assert_eq!(std::fs::read(&copied).unwrap(), b"12345");
+        let mode = std::fs::metadata(&copied).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o444);
     }
 
     #[cfg(unix)]
