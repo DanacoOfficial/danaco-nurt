@@ -312,7 +312,7 @@ fn registry_text(name: &str) -> Option<String> {
         return None;
     }
     let units = (size as usize / 2).saturating_sub(1).min(buffer.len());
-    Some(String::from_utf16_lossy(&buffer[..units]))
+    Some(String::from_utf16_lossy(buffer.get(..units).unwrap_or_default()))
 }
 
 #[cfg(windows)]
@@ -630,7 +630,7 @@ fn cpu_model() -> String {
     if status != 0 {
         return "unknown".to_owned();
     }
-    String::from_utf8_lossy(&buffer[..size.min(buffer.len())])
+    String::from_utf8_lossy(buffer.get(..size.min(buffer.len())).unwrap_or_default())
         .trim_end_matches('\0')
         .to_owned()
 }

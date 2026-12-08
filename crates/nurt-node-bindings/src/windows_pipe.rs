@@ -296,7 +296,7 @@ impl Pipe {
             if written == 0 {
                 return Err(io::Error::from(io::ErrorKind::WriteZero));
             }
-            data = &data[written..];
+            data = data.get(written..).unwrap_or_default();
         }
         Ok(())
     }

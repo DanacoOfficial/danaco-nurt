@@ -98,13 +98,21 @@ fn list_matches_the_sources_of_nurt_napi() {
 #[cfg(windows)]
 fn pe_exports(image: &[u8]) -> Result<Vec<String>, String> {
     fn u16_at(image: &[u8], at: usize) -> usize {
-        usize::from(u16::from_le_bytes([image[at], image[at + 1]]))
+        let bytes: [u8; 2] = image
+            .get(at..at + 2)
+            .and_then(|slice| slice.try_into().ok())
+            .unwrap_or_default();
+        usize::from(u16::from_le_bytes(bytes))
     }
     fn u32_at(image: &[u8], at: usize) -> usize {
-        u32::from_le_bytes([image[at], image[at + 1], image[at + 2], image[at + 3]]) as usize
+        let bytes: [u8; 4] = image
+            .get(at..at + 4)
+            .and_then(|slice| slice.try_into().ok())
+            .unwrap_or_default();
+        u32::from_le_bytes(bytes) as usize
     }
     let header = u32_at(image, 0x3c);
-    if &image[header..header + 4] != b"PE\0\0" {
+    if image.get(header..header + 4) != Some(b"PE\0\0".as_slice()) {
         return Err("the file has no PE signature".to_owned());
     }
     let coff = header + 4;
@@ -138,11 +146,12 @@ fn pe_exports(image: &[u8]) -> Result<Vec<String>, String> {
     (0..count)
         .map(|index| {
             let start = to_offset(u32_at(image, names + index * 4))?;
-            let length = image[start..]
+            let tail = image.get(start..).unwrap_or_default();
+            let length = tail
                 .iter()
                 .position(|byte| *byte == 0)
                 .ok_or_else(|| format!("the export name at {start:#x} has no terminating zero"))?;
-            Ok(String::from_utf8_lossy(&image[start..start + length]).into_owned())
+            Ok(String::from_utf8_lossy(tail.get(..length).unwrap_or_default()).into_owned())
         })
         .collect()
 }
