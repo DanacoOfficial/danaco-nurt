@@ -309,7 +309,7 @@ pub(crate) fn copy_self(destination: &Path) -> io::Result<u64> {
 }
 
 #[cfg(test)]
-#[path = "payload_tests.rs"]
+#[path = "tests/payload.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

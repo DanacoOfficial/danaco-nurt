@@ -346,7 +346,7 @@ fn abs(path: &Path) -> Result<AbsPath> {
 }
 
 #[cfg(test)]
-#[path = "file_plan_tests.rs"]
+#[path = "tests/file_plan.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -387,7 +387,7 @@ fn is_within(path: &[u8], mount_point: &[u8]) -> bool {
 }
 
 #[cfg(test)]
-#[path = "mountinfo_tests.rs"]
+#[path = "tests/mountinfo.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

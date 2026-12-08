@@ -390,7 +390,7 @@ pub fn wrap(items: &[String], indent: &str, width: usize) -> String {
 }
 
 #[cfg(test)]
-#[path = "signature_tests.rs"]
+#[path = "tests/signature.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

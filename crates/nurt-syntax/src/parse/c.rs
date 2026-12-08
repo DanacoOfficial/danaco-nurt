@@ -286,7 +286,7 @@ fn at_fragment(span: Span, written: &str) -> At {
 }
 
 #[cfg(test)]
-#[path = "c_tests.rs"]
+#[path = "tests/c.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

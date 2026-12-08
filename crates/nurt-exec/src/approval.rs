@@ -272,7 +272,7 @@ fn with_irreversible(mut error: Error, entries: &[IrreversibleEntry]) -> Error {
 }
 
 #[cfg(test)]
-#[path = "approval_tests.rs"]
+#[path = "tests/approval.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

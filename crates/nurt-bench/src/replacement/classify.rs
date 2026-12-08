@@ -287,7 +287,7 @@ fn text_of<'a>(item: &'a Value, key: &str) -> &'a str {
 }
 
 #[cfg(test)]
-#[path = "classify_tests.rs"]
+#[path = "tests/classify.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

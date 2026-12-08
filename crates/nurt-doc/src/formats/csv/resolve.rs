@@ -348,7 +348,7 @@ fn column_segment(table: &Table, column: usize) -> KeySegment {
 }
 
 #[cfg(test)]
-#[path = "resolve_tests.rs"]
+#[path = "tests/resolve.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

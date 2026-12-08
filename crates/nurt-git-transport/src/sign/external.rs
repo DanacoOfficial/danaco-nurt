@@ -262,7 +262,7 @@ fn split_words(command: &str) -> Vec<String> {
 
 #[cfg(test)]
 #[cfg(unix)]
-#[path = "external_program_tests.rs"]
+#[path = "tests/external_program.rs"]
 mod program_tests;
 
 #[cfg(test)]

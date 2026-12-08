@@ -363,7 +363,7 @@ fn check_symlink(link: &[&str], target: Option<&str>) -> Result<(), Violation> {
 }
 
 #[cfg(test)]
-#[path = "safety_tests.rs"]
+#[path = "tests/safety.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

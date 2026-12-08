@@ -230,7 +230,7 @@ pub(crate) fn help_query_from_arguments(
 }
 
 #[cfg(test)]
-#[path = "tool_schema_tests.rs"]
+#[path = "tests/tool_schema.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

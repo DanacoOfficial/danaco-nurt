@@ -292,7 +292,7 @@ fn scheduled_task(probe: &Probe, root: &Path) -> Result<Value> {
 }
 
 #[cfg(test)]
-#[path = "probe_tests.rs"]
+#[path = "tests/probe.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

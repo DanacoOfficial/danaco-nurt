@@ -376,7 +376,7 @@ pub(crate) fn tolerate(result: Result<(), OsError>, code: u32) -> Result<(), OsE
 }
 
 #[cfg(test)]
-#[path = "scm_tests.rs"]
+#[path = "tests/scm.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

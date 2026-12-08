@@ -375,7 +375,7 @@ impl EffectStage for DefenderChange {
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, reason = "tests assert by unwrapping")]
-#[path = "stage_tests.rs"]
+#[path = "tests/stage.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

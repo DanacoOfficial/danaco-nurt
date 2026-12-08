@@ -290,7 +290,7 @@ impl EffectStage for Limits {
 }
 
 #[cfg(test)]
-#[path = "limits_tests.rs"]
+#[path = "tests/limits.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

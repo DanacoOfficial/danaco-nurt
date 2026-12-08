@@ -351,7 +351,7 @@ impl Change {
 }
 
 #[cfg(test)]
-#[path = "execute_tests.rs"]
+#[path = "tests/execute.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

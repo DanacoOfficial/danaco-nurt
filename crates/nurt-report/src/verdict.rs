@@ -299,7 +299,7 @@ fn entry_of_json(json: &Json) -> Option<Entry> {
 }
 
 #[cfg(test)]
-#[path = "verdict_tests.rs"]
+#[path = "tests/verdict.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

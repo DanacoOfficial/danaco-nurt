@@ -360,7 +360,7 @@ fn fresh_line(reader: &mut impl Read) -> std::io::Result<String> {
 }
 
 #[cfg(test)]
-#[path = "tls_tests.rs"]
+#[path = "tests/tls.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

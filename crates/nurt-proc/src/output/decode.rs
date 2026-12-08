@@ -349,7 +349,7 @@ fn iso_8859_code_page(page: u32) -> Option<TextEncoding> {
 }
 
 #[cfg(test)]
-#[path = "decode_tests.rs"]
+#[path = "tests/decode.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

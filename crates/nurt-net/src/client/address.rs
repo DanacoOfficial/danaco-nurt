@@ -303,7 +303,7 @@ fn arg_error(message: impl Into<String>) -> Error {
 }
 
 #[cfg(test)]
-#[path = "address_tests.rs"]
+#[path = "tests/address.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

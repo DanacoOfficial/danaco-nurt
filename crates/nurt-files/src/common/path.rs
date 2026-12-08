@@ -307,7 +307,7 @@ pub fn path_field(path: &AbsPath) -> value::Path {
 }
 
 #[cfg(test)]
-#[path = "path_tests.rs"]
+#[path = "tests/path.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

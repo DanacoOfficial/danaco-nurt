@@ -342,7 +342,7 @@ fn order_root(mut root: Map<String, Value>) -> Map<String, Value> {
 }
 
 #[cfg(test)]
-#[path = "rules_tests.rs"]
+#[path = "tests/rules.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

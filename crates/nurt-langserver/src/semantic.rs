@@ -333,7 +333,7 @@ fn line_parts(text: &str, range: Range<usize>) -> Vec<Range<usize>> {
 }
 
 #[cfg(test)]
-#[path = "semantic_tests.rs"]
+#[path = "tests/semantic.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

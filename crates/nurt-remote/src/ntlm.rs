@@ -301,7 +301,7 @@ pub(crate) fn filetime_of(unix_nanos: i128) -> u64 {
 }
 
 #[cfg(test)]
-#[path = "ntlm_tests.rs"]
+#[path = "tests/ntlm.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

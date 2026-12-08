@@ -336,7 +336,7 @@ impl Planner<'_> {
 }
 
 #[cfg(test)]
-#[path = "move_entries_tests.rs"]
+#[path = "tests/move_entries.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

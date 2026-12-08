@@ -324,7 +324,7 @@ fn language_of_interpreter_line(path: &Path) -> Option<Language> {
 }
 
 #[cfg(test)]
-#[path = "corpus_tests.rs"]
+#[path = "tests/corpus.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -262,7 +262,7 @@ fn error_count(count: usize) -> String {
 }
 
 #[cfg(test)]
-#[path = "validate_tests.rs"]
+#[path = "tests/validate.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

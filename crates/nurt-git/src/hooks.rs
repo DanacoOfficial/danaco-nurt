@@ -305,7 +305,7 @@ pub fn run(
 }
 
 #[cfg(test)]
-#[path = "hooks_tests.rs"]
+#[path = "tests/hooks.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

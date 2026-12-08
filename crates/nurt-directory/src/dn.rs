@@ -379,7 +379,7 @@ pub fn is_within(dn: &str, ancestor: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "dn_tests.rs"]
+#[path = "tests/dn.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

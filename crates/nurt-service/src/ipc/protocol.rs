@@ -328,7 +328,7 @@ pub fn parse_message(line: &[u8]) -> Option<Message> {
 }
 
 #[cfg(test)]
-#[path = "protocol_tests.rs"]
+#[path = "tests/protocol.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -343,7 +343,7 @@ impl Backend for Nftables {
 }
 
 #[cfg(test)]
-#[path = "nftables_tests.rs"]
+#[path = "tests/nftables.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -375,7 +375,7 @@ fn not_a_habit(request: &TranslateRequest<'_>) -> Error {
 }
 
 #[cfg(test)]
-#[path = "translate_tests.rs"]
+#[path = "tests/translate.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

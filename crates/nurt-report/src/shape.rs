@@ -317,7 +317,7 @@ fn shorten_value(value: &mut Value, max_chars: usize) -> bool {
 }
 
 #[cfg(test)]
-#[path = "shape_tests.rs"]
+#[path = "tests/shape.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

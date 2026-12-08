@@ -243,7 +243,7 @@ impl<R: Read> Read for TrackedReader<R> {
 }
 
 #[cfg(test)]
-#[path = "decompress_tests.rs"]
+#[path = "tests/decompress.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

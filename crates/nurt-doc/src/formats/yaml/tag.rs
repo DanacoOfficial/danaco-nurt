@@ -366,7 +366,7 @@ fn typed_float(text: &str) -> Option<Value> {
 }
 
 #[cfg(test)]
-#[path = "tag_tests.rs"]
+#[path = "tests/tag.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -235,7 +235,7 @@ pub(crate) fn size_text(bytes: u64) -> String {
 }
 
 #[cfg(test)]
-#[path = "space_tests.rs"]
+#[path = "tests/space.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

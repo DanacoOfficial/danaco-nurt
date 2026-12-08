@@ -211,7 +211,7 @@ fn decode(bytes: &[u8]) -> (String, bool) {
 }
 
 #[cfg(test)]
-#[path = "mapping_tests.rs"]
+#[path = "tests/mapping.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

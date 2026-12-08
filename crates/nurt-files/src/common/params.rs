@@ -336,7 +336,7 @@ fn unknown_value(name: &str, found: &str, expected: &[&str]) -> Error {
 }
 
 #[cfg(test)]
-#[path = "params_tests.rs"]
+#[path = "tests/params.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

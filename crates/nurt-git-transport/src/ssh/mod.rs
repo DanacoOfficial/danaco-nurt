@@ -324,6 +324,7 @@ impl SshNotice {
 }
 
 #[cfg(test)]
+#[path = "tests/options.rs"]
 mod options_tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

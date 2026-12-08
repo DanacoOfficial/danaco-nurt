@@ -211,7 +211,7 @@ fn unsupported(reason: String) -> ToolDefError {
 }
 
 #[cfg(test)]
-#[path = "source_tests.rs"]
+#[path = "tests/source.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

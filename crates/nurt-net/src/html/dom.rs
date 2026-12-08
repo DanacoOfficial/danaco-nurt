@@ -362,7 +362,7 @@ fn decode_one(text: &str) -> Option<(String, usize)> {
 }
 
 #[cfg(test)]
-#[path = "dom_tests.rs"]
+#[path = "tests/dom.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

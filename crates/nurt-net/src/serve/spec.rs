@@ -317,7 +317,7 @@ impl Spec {
 }
 
 #[cfg(test)]
-#[path = "spec_tests.rs"]
+#[path = "tests/spec.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -287,7 +287,7 @@ fn parse_time(text: &str, utc_offset: i32) -> Option<i64> {
 }
 
 #[cfg(test)]
-#[path = "allowed_tests.rs"]
+#[path = "tests/allowed.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

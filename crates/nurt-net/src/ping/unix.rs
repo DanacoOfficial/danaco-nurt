@@ -258,7 +258,7 @@ pub(crate) fn privilege_error(root: &SysRoot) -> Error {
 }
 
 #[cfg(test)]
-#[path = "unix_tests.rs"]
+#[path = "tests/unix.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -290,7 +290,7 @@ fn file_types(args: &BoundArgs) -> Result<Option<TypeFilter>> {
 }
 
 #[cfg(test)]
-#[path = "find_tests.rs"]
+#[path = "tests/find.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -207,7 +207,7 @@ fn invalid_pattern(what: &str, pattern: &str, reason: &str) -> Error {
 }
 
 #[cfg(test)]
-#[path = "filter_tests.rs"]
+#[path = "tests/filter.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

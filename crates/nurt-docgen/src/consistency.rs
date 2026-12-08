@@ -260,7 +260,7 @@ pub fn check_examples_in_tree(root: &Path, checker: &dyn ProgramChecker) -> Resu
 }
 
 #[cfg(test)]
-#[path = "consistency_tests.rs"]
+#[path = "tests/consistency.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

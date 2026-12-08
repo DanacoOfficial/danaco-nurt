@@ -301,7 +301,7 @@ pub(crate) fn writing_path(root: &Path) -> PathBuf {
 }
 
 #[cfg(test)]
-#[path = "journal_tests.rs"]
+#[path = "tests/journal.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

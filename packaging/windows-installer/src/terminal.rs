@@ -300,7 +300,7 @@ pub(crate) fn remove_completion(files: &[ProfileRecord]) -> io::Result<()> {
 }
 
 #[cfg(test)]
-#[path = "terminal_tests.rs"]
+#[path = "tests/terminal.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -287,7 +287,7 @@ pub(crate) fn text(path: &BString) -> String {
 }
 
 #[cfg(test)]
-#[path = "stage_tests.rs"]
+#[path = "tests/stage.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

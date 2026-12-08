@@ -367,7 +367,7 @@ fn verbosity(value: &str) -> Result<Verbosity, CliError> {
 }
 
 #[cfg(test)]
-#[path = "args_tests.rs"]
+#[path = "tests/args.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -386,7 +386,7 @@ fn span(range: &std::ops::Range<usize>) -> Span {
 }
 
 #[cfg(test)]
-#[path = "format_tests.rs"]
+#[path = "tests/format.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

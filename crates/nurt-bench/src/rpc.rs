@@ -393,7 +393,7 @@ pub(crate) mod testing {
 }
 
 #[cfg(test)]
-#[path = "rpc_tests.rs"]
+#[path = "tests/rpc.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
