@@ -6,14 +6,13 @@
 // Responsibility:   `http.download` and the `network.*` commands against the catalog: the parameters of the catalog entries and the static check of each stage.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `http.download` and the `network.*` commands against the catalog: the
 //! parameters of the catalog entries and the static check of each stage.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test helpers fail the test on an unexpected result"

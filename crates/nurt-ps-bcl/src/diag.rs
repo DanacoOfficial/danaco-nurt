@@ -6,7 +6,7 @@
 // Responsibility:   System.Diagnostics.Process, ProcessStartInfo, Stopwatch and the System.Threading types scripts use.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Processes, timing and the small part of `System.Threading` that scripts
@@ -37,7 +37,7 @@ use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::gateway::{GatewayResult, nurt_string};
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{DateTimeKind, PsDateTime, PsHashtable, PsTimeSpan, Value, arg};
+use nurt_ps_runtime::value::{DateTimeKind, PsDateTime, PsHashtable, PsTimeSpan, Value};
 use parking_lot::Mutex;
 
 use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of};
@@ -81,11 +81,11 @@ impl Module for TaskModule {
         cx: &mut dyn CallContext,
     ) -> MemberResult {
         match (name, args.len()) {
-            ("fromresult", 1) => Ok(Some(completed_task(arg(args, 0))?)),
+            ("fromresult", 1) => Ok(Some(completed_task(args[0].clone())?)),
             ("waitall" | "waitany", _) => Ok(Some(Value::AutomationNull)),
             ("whenall", 1) => {
                 let mut results = Vec::new();
-                for task in value_list(cx, &arg(args, 0)) {
+                for task in value_list(cx, &args[0]) {
                     match state_of::<TaskData>(&task) {
                         Some(data) => results.push(data.result.clone()),
                         None => return Err(arg_null("tasks")),
@@ -94,7 +94,7 @@ impl Module for TaskModule {
                 Ok(Some(completed_task(Value::array(results))?))
             }
             ("delay", 1) => {
-                let milliseconds = sleep_milliseconds(cx, &arg(args, 0))?;
+                let milliseconds = sleep_milliseconds(cx, &args[0])?;
                 sleep_for(cx, milliseconds);
                 Ok(Some(completed_task(Value::AutomationNull)?))
             }
@@ -224,7 +224,7 @@ impl Module for ThreadModule {
         cx: &mut dyn CallContext,
     ) -> MemberResult {
         if name == "sleep" && args.len() == 1 {
-            let milliseconds = sleep_milliseconds(cx, &arg(args, 0))?;
+            let milliseconds = sleep_milliseconds(cx, &args[0])?;
             sleep_for(cx, milliseconds);
             return Ok(Some(Value::AutomationNull));
         }
@@ -296,17 +296,17 @@ impl Module for InterlockedModule {
                 Ok(Some(guard.clone()))
             }
             ("add", 2) => {
-                let delta = i128::from(to_i64(cx, &arg(args, 1))?);
+                let delta = i128::from(to_i64(cx, &args[1])?);
                 *guard = number_like(&current, present + delta);
                 Ok(Some(guard.clone()))
             }
             ("exchange", 2) => {
-                *guard = arg(args, 1);
+                *guard = args[1].clone();
                 Ok(Some(current))
             }
             ("compareexchange", 3) => {
-                if cx.equals(&current, &arg(args, 2), true) {
-                    *guard = arg(args, 1);
+                if cx.equals(&current, &args[2], true) {
+                    *guard = args[1].clone();
                 }
                 Ok(Some(current))
             }
@@ -560,10 +560,11 @@ pub(crate) fn split_arguments(text: &str) -> Vec<String> {
     let mut started = false;
     let mut quoted = false;
     let mut at = 0;
-    while let Some(&c) = chars.get(at) {
+    while at < chars.len() {
+        let c = chars[at];
         if c == '\\' {
             let mut slashes = 0;
-            while chars.get(at) == Some(&'\\') {
+            while at < chars.len() && chars[at] == '\\' {
                 slashes += 1;
                 at += 1;
             }
@@ -1126,7 +1127,7 @@ impl Module for ProcessModule {
             }
             ("getcurrentprocess", 0) => Ok(Some(current_process()?)),
             ("getprocessbyid", 1) => {
-                let wanted = to_i64(cx, &arg(args, 0))?;
+                let wanted = to_i64(cx, &args[0])?;
                 let listing = process_listing(cx)?;
                 match listing.iter().find(|r| json_i64(r, "pid") == Some(wanted)) {
                     Some(record) => Ok(Some(listed_process(record)?)),
@@ -1287,7 +1288,7 @@ impl Module for ProcessModule {
                 Ok(Some(Value::AutomationNull))
             }
             ("waitforexit", 1) => {
-                let milliseconds = to_i32(cx, &arg(args, 0))?;
+                let milliseconds = to_i32(cx, &args[0])?;
                 let seconds = if milliseconds < 0 {
                     86_400
                 } else {
@@ -1439,7 +1440,7 @@ impl Module for InputWriterModule {
                         "Cannot write to a closed TextWriter.",
                     ));
                 }
-                let text = text_arg(cx, &arg(args, 0));
+                let text = text_arg(cx, &args[0]);
                 input.text.push_str(&text);
                 Ok(Some(Value::AutomationNull))
             }

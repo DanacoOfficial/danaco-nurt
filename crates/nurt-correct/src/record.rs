@@ -6,7 +6,7 @@
 // Responsibility:   Correction records as shown in the effect report.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction records as shown in the effect report.
@@ -513,10 +513,11 @@ impl Log {
     }
 
     /// Adds a correction and gives it the next identifier.
-    pub fn push(&mut self, correction: Correction) -> Option<&Correction> {
+    pub fn push(&mut self, correction: Correction) -> &Correction {
         let number = self.items.len() + 1;
         self.items.push(correction.with_id(number));
-        self.items.last()
+        let last = self.items.len() - 1;
+        &self.items[last]
     }
 
     /// Number of corrections.
@@ -650,7 +651,7 @@ mod tests {
     fn numbers_corrections_in_order() {
         let mut log = Log::new();
         assert!(log.is_empty());
-        assert_eq!(log.push(sample()).map(|item| item.id.as_str()), Some("C1"));
+        assert_eq!(log.push(sample()).id, "C1");
         let fuzzy = Correction::new(
             RuleId::L01,
             Class::Fuzzy,
@@ -658,7 +659,7 @@ mod tests {
             "remove",
             CorrectionKind::Command,
         );
-        assert_eq!(log.push(fuzzy).map(|item| item.id.as_str()), Some("C2"));
+        assert_eq!(log.push(fuzzy).id, "C2");
         assert_eq!(log.len(), 2);
         assert_eq!(log.count(Class::Fuzzy), 1);
         assert_eq!(log.count(Class::Probable), 0);

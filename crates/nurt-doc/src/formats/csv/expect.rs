@@ -6,7 +6,7 @@
 // Responsibility:   Value of a table after a change, computed from the cell texts the change writes, for the meaning guard.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Value of a table after a change, computed from the cell texts the change
@@ -79,9 +79,7 @@ impl Expected {
                     if cells.len() <= column {
                         cells.resize(column + 1, String::new());
                     }
-                    if let Some(cell) = cells.get_mut(column) {
-                        *cell = text;
-                    }
+                    cells[column] = text;
                 }
             }
             Target::Row(row) => {
@@ -98,8 +96,8 @@ impl Expected {
                     .push(non_empty(edit::row_texts(table, key, value, None)?));
             }
             Target::NewRowCell { column } => {
-                let mut cells = vec![String::new(); column];
-                cells.push(edit::cell_text(key, value)?);
+                let mut cells = vec![String::new(); column + 1];
+                cells[column] = edit::cell_text(key, value)?;
                 self.appended.push(cells);
             }
         }

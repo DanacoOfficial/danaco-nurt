@@ -6,7 +6,7 @@
 // Responsibility:   Process host service for commands outside the run group.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process host service for commands outside the run group.
@@ -344,7 +344,7 @@ impl OutputSink for Capture {
             OutputStream::Stderr => (&mut streams.stderr, &mut streams.stderr_truncated),
         };
         let room = self.limit.saturating_sub(buffer.len());
-        buffer.extend_from_slice(bytes.get(..room).unwrap_or(bytes));
+        buffer.extend_from_slice(&bytes[..bytes.len().min(room)]);
         if bytes.len() > room {
             *truncated = true;
         }

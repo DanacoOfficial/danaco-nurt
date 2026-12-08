@@ -6,7 +6,7 @@
 // Responsibility:   Reading the outcome of a finished test run into records.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading the outcome of a finished test run into records.
@@ -242,7 +242,7 @@ fn tail(output: &str) -> String {
         .filter(|line| !line.trim().is_empty())
         .collect();
     let start = lines.len().saturating_sub(TAIL_LINES);
-    lines.get(start..).unwrap_or_default().join("\n")
+    lines[start..].join("\n")
 }
 
 fn read_coverage(ctx: &ExecCtx, spec: &RunSpec, dir: &Path) -> Option<Coverage> {

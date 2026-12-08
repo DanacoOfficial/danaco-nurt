@@ -6,7 +6,7 @@
 // Responsibility:   Concrete step of a path in a value.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::error::Result;
@@ -258,9 +258,10 @@ fn put(current: &mut Value, last: &Step, value: Value, key: &KeyPath) -> Result<
         (Value::List(items), Step::Append) => items.push(value),
         (Value::List(items), Step::Index(index)) => {
             let at = position(items.len(), *index, true).ok_or_else(|| key_not_found(key, &[]))?;
-            match items.get_mut(at) {
-                Some(slot) => *slot = value,
-                None => items.push(value),
+            if at == items.len() {
+                items.push(value);
+            } else {
+                items[at] = value;
             }
         }
         (Value::List(items), Step::Name(name)) => {

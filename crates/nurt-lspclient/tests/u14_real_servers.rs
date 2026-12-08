@@ -6,7 +6,7 @@
 // Responsibility:   Requests and `code.rename` against installed language servers.
 // Dependencies:     nurt_code, nurt_contracts, u14_support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Requests and `code.rename` against installed language servers.
@@ -22,7 +22,6 @@
 #![cfg(unix)]
 // Tests report failures by panicking and skipped servers on standard error.
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

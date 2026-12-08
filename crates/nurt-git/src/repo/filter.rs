@@ -6,7 +6,7 @@
 // Responsibility:   Content filters between the working tree and the object store.
 // Dependencies:     bstr, gix_object, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content filters between the working tree and the object store.
@@ -576,17 +576,15 @@ fn complete_ident(bytes: &[u8], hex_len: usize) -> Vec<u8> {
     let mut rest = bytes;
     while let Some(at) = rest.find(OPEN) {
         let after = at + OPEN.len();
-        let Some((head, tail)) = rest.split_at_checked(after) else {
-            break;
-        };
-        out.extend_from_slice(head);
-        rest = tail;
-        if let Some((digits, [b'$', ..])) = rest.split_at_checked(hex_len)
-            && digits.iter().all(u8::is_ascii_hexdigit)
-        {
-            out.extend_from_slice(digits);
+        out.extend_from_slice(&rest[..after]);
+        rest = &rest[after..];
+        let expanded = rest.len() > hex_len
+            && rest[..hex_len].iter().all(u8::is_ascii_hexdigit)
+            && rest[hex_len] == b'$';
+        if expanded {
+            out.extend_from_slice(&rest[..hex_len]);
             out.push(b' ');
-            rest = rest.get(hex_len..).unwrap_or_default();
+            rest = &rest[hex_len..];
         }
     }
     out.extend_from_slice(rest);

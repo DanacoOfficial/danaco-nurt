@@ -6,7 +6,7 @@
 // Responsibility:   System.DateTime, System.DateTimeOffset and System.TimeSpan.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.DateTime`, `System.DateTimeOffset` and `System.TimeSpan`.
@@ -17,7 +17,7 @@ use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
 use nurt_ps_runtime::value::{
-    DateTimeKind, PsDateTime, PsTimeSpan, TICKS_PER_SECOND, UNIX_EPOCH_TICKS, Value, arg,
+    DateTimeKind, PsDateTime, PsTimeSpan, TICKS_PER_SECOND, UNIX_EPOCH_TICKS, Value,
 };
 
 use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of};
@@ -214,11 +214,10 @@ impl Module for DateTimeModule {
         match ints.len() {
             0 => Ok(Value::DateTime(PsDateTime::new(0, kind))),
             1 => {
-                let ticks = ints.first().copied().unwrap_or(0);
-                if !(0..=MAX_TICKS).contains(&ticks) {
+                if !(0..=MAX_TICKS).contains(&ints[0]) {
                     return Err(arg_range("ticks"));
                 }
-                Ok(Value::DateTime(PsDateTime::new(ticks, kind)))
+                Ok(Value::DateTime(PsDateTime::new(ints[0], kind)))
             }
             3 | 6 | 7 => {
                 let g = |i: usize| ints.get(i).copied().unwrap_or(0);
@@ -275,17 +274,17 @@ impl Module for DateTimeModule {
     ) -> MemberResult {
         match (name, args.len()) {
             ("parse", 1..=3) => {
-                let text = text_arg(cx, &arg(args, 0));
-                let (culture, styles) = parse_options(cx, args.get(1..).unwrap_or_default())?;
+                let text = text_arg(cx, &args[0]);
+                let (culture, styles) = parse_options(cx, &args[1..])?;
                 match parse_flexible(&text, culture, styles) {
                     Some(dt) => Ok(Some(Value::DateTime(dt))),
                     None => Err(not_valid(&text)),
                 }
             }
             ("parseexact", 3..=4) => {
-                let text = text_arg(cx, &arg(args, 0));
-                let formats = formats_of(cx, &arg(args, 1));
-                let (culture, styles) = parse_options(cx, args.get(2..).unwrap_or_default())?;
+                let text = text_arg(cx, &args[0]);
+                let formats = formats_of(cx, &args[1]);
+                let (culture, styles) = parse_options(cx, &args[2..])?;
                 match parse_exact_list(&text, &formats, culture, styles) {
                     Some(dt) => Ok(Some(Value::DateTime(dt))),
                     None => Err(format_error(&format!(
@@ -295,16 +294,16 @@ impl Module for DateTimeModule {
             }
             ("tryparse", 2..=4) => {
                 let last = args.len() - 1;
-                let text = text_arg(cx, &arg(args, 0));
-                let (culture, styles) = parse_options(cx, args.get(1..last).unwrap_or_default())?;
+                let text = text_arg(cx, &args[0]);
+                let (culture, styles) = parse_options(cx, &args[1..last])?;
                 match parse_flexible(&text, culture, styles) {
                     Some(dt) => {
-                        set_ref(&arg(args, last), Value::DateTime(dt));
+                        set_ref(&args[last], Value::DateTime(dt));
                         Ok(Some(Value::Bool(true)))
                     }
                     None => {
                         set_ref(
-                            &arg(args, last),
+                            &args[last],
                             Value::DateTime(PsDateTime::new(0, DateTimeKind::Unspecified)),
                         );
                         Ok(Some(Value::Bool(false)))
@@ -313,17 +312,17 @@ impl Module for DateTimeModule {
             }
             ("tryparseexact", 4..=5) => {
                 let last = args.len() - 1;
-                let text = text_arg(cx, &arg(args, 0));
-                let formats = formats_of(cx, &arg(args, 1));
-                let (culture, styles) = parse_options(cx, args.get(2..last).unwrap_or_default())?;
+                let text = text_arg(cx, &args[0]);
+                let formats = formats_of(cx, &args[1]);
+                let (culture, styles) = parse_options(cx, &args[2..last])?;
                 match parse_exact_list(&text, &formats, culture, styles) {
                     Some(dt) => {
-                        set_ref(&arg(args, last), Value::DateTime(dt));
+                        set_ref(&args[last], Value::DateTime(dt));
                         Ok(Some(Value::Bool(true)))
                     }
                     None => {
                         set_ref(
-                            &arg(args, last),
+                            &args[last],
                             Value::DateTime(PsDateTime::new(0, DateTimeKind::Unspecified)),
                         );
                         Ok(Some(Value::Bool(false)))
@@ -331,7 +330,7 @@ impl Module for DateTimeModule {
                 }
             }
             ("daysinmonth", 2) => {
-                let (y, m) = (to_i64(cx, &arg(args, 0))?, to_i64(cx, &arg(args, 1))?);
+                let (y, m) = (to_i64(cx, &args[0])?, to_i64(cx, &args[1])?);
                 if !(1..=9999).contains(&y) {
                     return Err(arg_range("year"));
                 }
@@ -341,13 +340,13 @@ impl Module for DateTimeModule {
                 Ok(Some(Value::Int32(days_in_month(y, m) as i32)))
             }
             ("isleapyear", 1) => {
-                let y = to_i64(cx, &arg(args, 0))?;
+                let y = to_i64(cx, &args[0])?;
                 if !(1..=9999).contains(&y) {
                     return Err(arg_range("year"));
                 }
                 Ok(Some(Value::Bool(is_leap(y))))
             }
-            ("compare", 2) => match (dt_of(&arg(args, 0)), dt_of(&arg(args, 1))) {
+            ("compare", 2) => match (dt_of(&args[0]), dt_of(&args[1])) {
                 (Some(a), Some(b)) => Ok(Some(Value::Int32(match a.ticks.cmp(&b.ticks) {
                     Ordering::Less => -1,
                     Ordering::Equal => 0,
@@ -355,14 +354,14 @@ impl Module for DateTimeModule {
                 }))),
                 _ => Err(no_overload("Compare", 2)),
             },
-            ("specifykind", 2) => match (dt_of(&arg(args, 0)), kind_from(&arg(args, 1))) {
+            ("specifykind", 2) => match (dt_of(&args[0]), kind_from(&args[1])) {
                 (Some(dt), Some(kind)) => {
                     Ok(Some(Value::DateTime(PsDateTime::new(dt.ticks, kind))))
                 }
                 _ => Err(no_overload("SpecifyKind", 2)),
             },
             ("fromfiletime" | "fromfiletimeutc", 1) => {
-                let ft = to_i64(cx, &arg(args, 0))?;
+                let ft = to_i64(cx, &args[0])?;
                 let utc = FILETIME_EPOCH_TICKS
                     .checked_add(ft)
                     .filter(|t| (0..=MAX_TICKS).contains(t))
@@ -374,7 +373,7 @@ impl Module for DateTimeModule {
                 })))
             }
             ("fromoadate", 1) => {
-                let days = to_f64(cx, &arg(args, 0))?;
+                let days = to_f64(cx, &args[0])?;
                 let ticks = oa_base() + (days * TICKS_PER_DAY as f64).round() as i64;
                 if !(0..=MAX_TICKS).contains(&ticks) {
                     return Err(arg_range("d"));
@@ -384,11 +383,7 @@ impl Module for DateTimeModule {
                     DateTimeKind::Unspecified,
                 ))))
             }
-            ("op_subtraction", 2) => match (
-                dt_of(&arg(args, 0)),
-                dt_of(&arg(args, 1)),
-                ts_of(&arg(args, 1)),
-            ) {
+            ("op_subtraction", 2) => match (dt_of(&args[0]), dt_of(&args[1]), ts_of(&args[1])) {
                 (Some(a), Some(b), _) => Ok(Some(Value::TimeSpan(PsTimeSpan::from_ticks(
                     a.ticks - b.ticks,
                 )))),
@@ -397,7 +392,7 @@ impl Module for DateTimeModule {
                 }
                 _ => Err(no_overload("op_Subtraction", 2)),
             },
-            ("op_addition", 2) => match (dt_of(&arg(args, 0)), ts_of(&arg(args, 1))) {
+            ("op_addition", 2) => match (dt_of(&args[0]), ts_of(&args[1])) {
                 (Some(a), Some(t)) => Ok(Some(Value::DateTime(add_ticks(a, i128::from(t.ticks))?))),
                 _ => Err(no_overload("op_Addition", 2)),
             },
@@ -467,20 +462,18 @@ impl Module for DateTimeModule {
             if args.len() != 1 {
                 return Err(no_overload(name, args.len()));
             }
-            let delta = units_to_ticks(cx, &arg(args, 0), factor)?;
+            let delta = units_to_ticks(cx, &args[0], factor)?;
             return Ok(Some(Value::DateTime(add_ticks(dt, delta)?)));
         }
         let result = match (name, args.len()) {
-            ("addticks", 1) => {
-                Value::DateTime(add_ticks(dt, i128::from(to_i64(cx, &arg(args, 0))?))?)
-            }
-            ("addmonths", 1) => Value::DateTime(add_months(dt, to_i64(cx, &arg(args, 0))?)?),
-            ("addyears", 1) => Value::DateTime(add_months(dt, to_i64(cx, &arg(args, 0))? * 12)?),
-            ("add", 1) => match ts_of(&arg(args, 0)) {
+            ("addticks", 1) => Value::DateTime(add_ticks(dt, i128::from(to_i64(cx, &args[0])?))?),
+            ("addmonths", 1) => Value::DateTime(add_months(dt, to_i64(cx, &args[0])?)?),
+            ("addyears", 1) => Value::DateTime(add_months(dt, to_i64(cx, &args[0])? * 12)?),
+            ("add", 1) => match ts_of(&args[0]) {
                 Some(t) => Value::DateTime(add_ticks(dt, i128::from(t.ticks))?),
                 None => return Err(no_overload("Add", 1)),
             },
-            ("subtract", 1) => match (dt_of(&arg(args, 0)), ts_of(&arg(args, 0))) {
+            ("subtract", 1) => match (dt_of(&args[0]), ts_of(&args[0])) {
                 (Some(other), _) => Value::TimeSpan(PsTimeSpan::from_ticks(dt.ticks - other.ticks)),
                 (None, Some(t)) => Value::DateTime(add_ticks(dt, -i128::from(t.ticks))?),
                 _ => return Err(no_overload("Subtract", 1)),
@@ -517,7 +510,7 @@ impl Module for DateTimeModule {
                 let january = make_ticks(parts_of(local).year, 1, 1, 0, 0, 0, 0).unwrap_or(0);
                 Value::Bool(local_offset_minutes(local) > local_offset_minutes(january))
             }
-            ("compareto", 1) => match dt_of(&arg(args, 0)) {
+            ("compareto", 1) => match dt_of(&args[0]) {
                 Some(other) => Value::Int32(match dt.ticks.cmp(&other.ticks) {
                     Ordering::Less => -1,
                     Ordering::Equal => 0,
@@ -525,7 +518,7 @@ impl Module for DateTimeModule {
                 }),
                 None => return Ok(None),
             },
-            ("equals", 1) => match dt_of(&arg(args, 0)) {
+            ("equals", 1) => match dt_of(&args[0]) {
                 Some(other) => Value::Bool(dt.ticks == other.ticks),
                 None => Value::Bool(false),
             },
@@ -705,11 +698,10 @@ impl Module for DateTimeOffsetModule {
             }
             [Value::DateTime(dt), _] => dto_value(dt.ticks, offset.unwrap_or(0)),
             _ => {
-                let used = args.len() - usize::from(offset.is_some());
-                let ints = int_args(cx, args.get(..used).unwrap_or_default())?;
+                let ints = int_args(cx, &args[..args.len() - usize::from(offset.is_some())])?;
                 let off = offset.unwrap_or(0);
                 match ints.len() {
-                    1 => dto_value(ints.first().copied().unwrap_or(0), off),
+                    1 => dto_value(ints[0], off),
                     6 | 7 => {
                         let g = |i: usize| ints.get(i).copied().unwrap_or(0);
                         let ticks =
@@ -776,7 +768,7 @@ impl Module for DateTimeOffsetModule {
     ) -> MemberResult {
         match (name, args.len()) {
             ("fromunixtimeseconds", 1) => {
-                let s = to_i64(cx, &arg(args, 0))?;
+                let s = to_i64(cx, &args[0])?;
                 let ticks = s
                     .checked_mul(TICKS_PER_SECOND)
                     .and_then(|t| t.checked_add(UNIX_EPOCH_TICKS))
@@ -785,7 +777,7 @@ impl Module for DateTimeOffsetModule {
                 Ok(Some(dto_value(ticks, 0)?))
             }
             ("fromunixtimemilliseconds", 1) => {
-                let ms = to_i64(cx, &arg(args, 0))?;
+                let ms = to_i64(cx, &args[0])?;
                 let ticks = ms
                     .checked_mul(TICKS_PER_MS)
                     .and_then(|t| t.checked_add(UNIX_EPOCH_TICKS))
@@ -794,8 +786,8 @@ impl Module for DateTimeOffsetModule {
                 Ok(Some(dto_value(ticks, 0)?))
             }
             ("parse", 1..=3) => {
-                let text = text_arg(cx, &arg(args, 0));
-                let (culture, _styles) = parse_options(cx, args.get(1..).unwrap_or_default())?;
+                let text = text_arg(cx, &args[0]);
+                let (culture, _styles) = parse_options(cx, &args[1..])?;
                 let parts = parse_flexible_parts(&text, culture).ok_or_else(|| not_valid(&text))?;
                 let raw = raw_ticks(&parts).ok_or_else(|| not_valid(&text))?;
                 let off = parts
@@ -805,8 +797,8 @@ impl Module for DateTimeOffsetModule {
             }
             ("tryparse", 2..=4) => {
                 let last = args.len() - 1;
-                let text = text_arg(cx, &arg(args, 0));
-                let (culture, _styles) = parse_options(cx, args.get(1..last).unwrap_or_default())?;
+                let text = text_arg(cx, &args[0]);
+                let (culture, _styles) = parse_options(cx, &args[1..last])?;
                 match parse_flexible_parts(&text, culture)
                     .and_then(|p| raw_ticks(&p).map(|r| (p, r)))
                 {
@@ -814,13 +806,13 @@ impl Module for DateTimeOffsetModule {
                         let off = parts
                             .offset_minutes
                             .unwrap_or_else(|| local_offset_minutes(raw));
-                        set_ref(&arg(args, last), dto_value(raw, off)?);
+                        set_ref(&args[last], dto_value(raw, off)?);
                         Ok(Some(Value::Bool(true)))
                     }
                     None => Ok(Some(Value::Bool(false))),
                 }
             }
-            ("compare", 2) => match (dto_of(&arg(args, 0)), dto_of(&arg(args, 1))) {
+            ("compare", 2) => match (dto_of(&args[0]), dto_of(&args[1])) {
                 (Some(a), Some(b)) => Ok(Some(Value::Int32(match a.utc().cmp(&b.utc()) {
                     Ordering::Less => -1,
                     Ordering::Equal => 0,
@@ -890,7 +882,7 @@ impl Module for DateTimeOffsetModule {
             if args.len() != 1 {
                 return Err(no_overload(name, args.len()));
             }
-            let delta = units_to_ticks(cx, &arg(args, 0), f)?;
+            let delta = units_to_ticks(cx, &args[0], f)?;
             let moved = add_ticks(PsDateTime::new(d.local, DateTimeKind::Unspecified), delta)?;
             return Ok(Some(dto_value(moved.ticks, d.offset)?));
         }
@@ -898,18 +890,18 @@ impl Module for DateTimeOffsetModule {
             ("addmonths", 1) => {
                 let moved = add_months(
                     PsDateTime::new(d.local, DateTimeKind::Unspecified),
-                    to_i64(cx, &arg(args, 0))?,
+                    to_i64(cx, &args[0])?,
                 )?;
                 dto_value(moved.ticks, d.offset)?
             }
             ("addyears", 1) => {
                 let moved = add_months(
                     PsDateTime::new(d.local, DateTimeKind::Unspecified),
-                    to_i64(cx, &arg(args, 0))? * 12,
+                    to_i64(cx, &args[0])? * 12,
                 )?;
                 dto_value(moved.ticks, d.offset)?
             }
-            ("add", 1) => match ts_of(&arg(args, 0)) {
+            ("add", 1) => match ts_of(&args[0]) {
                 Some(t) => {
                     let moved = add_ticks(
                         PsDateTime::new(d.local, DateTimeKind::Unspecified),
@@ -919,7 +911,7 @@ impl Module for DateTimeOffsetModule {
                 }
                 None => return Err(no_overload("Add", 1)),
             },
-            ("subtract", 1) => match (dto_of(&arg(args, 0)), ts_of(&arg(args, 0))) {
+            ("subtract", 1) => match (dto_of(&args[0]), ts_of(&args[0])) {
                 (Some(other), _) => Value::TimeSpan(PsTimeSpan::from_ticks(d.utc() - other.utc())),
                 (None, Some(t)) => {
                     let moved = add_ticks(
@@ -942,8 +934,7 @@ impl Module for DateTimeOffsetModule {
                 dto_value(local, local_offset_minutes(local))?
             }
             ("tooffset", 1) => {
-                let off =
-                    offset_minutes_of(&arg(args, 0)).ok_or_else(|| no_overload("ToOffset", 1))?;
+                let off = offset_minutes_of(&args[0]).ok_or_else(|| no_overload("ToOffset", 1))?;
                 dto_from_utc(d.utc(), off)?
             }
             ("tostring", 0..=2) => {
@@ -957,7 +948,7 @@ impl Module for DateTimeOffsetModule {
                 };
                 Value::string(text)
             }
-            ("compareto", 1) => match dto_of(&arg(args, 0)) {
+            ("compareto", 1) => match dto_of(&args[0]) {
                 Some(other) => Value::Int32(match d.utc().cmp(&other.utc()) {
                     Ordering::Less => -1,
                     Ordering::Equal => 0,
@@ -965,7 +956,7 @@ impl Module for DateTimeOffsetModule {
                 }),
                 None => return Ok(None),
             },
-            ("equalsexact", 1) => match dto_of(&arg(args, 0)) {
+            ("equalsexact", 1) => match dto_of(&args[0]) {
                 Some(other) => Value::Bool(d.local == other.local && d.offset == other.offset),
                 None => Value::Bool(false),
             },
@@ -1149,8 +1140,7 @@ impl Module for TimeSpanModule {
         match args.len() {
             0 => Ok(Value::TimeSpan(PsTimeSpan::from_ticks(0))),
             1 => Ok(Value::TimeSpan(PsTimeSpan::from_ticks(to_i64(
-                cx,
-                &arg(args, 0),
+                cx, &args[0],
             )?))),
             3..=5 => Ok(Value::TimeSpan(span_total(cx, args, 1)?)),
             _ => Err(crate::util::no_ctor("System.TimeSpan")),
@@ -1210,11 +1200,11 @@ impl Module for TimeSpanModule {
             if args.is_empty() {
                 return Err(no_overload(name, 0));
             }
-            return Ok(Some(Value::TimeSpan(span_from(cx, &arg(args, 0), factor)?)));
+            return Ok(Some(Value::TimeSpan(span_from(cx, &args[0], factor)?)));
         }
         match (name, args.len()) {
             ("parse", 1..=2) => {
-                let text = text_arg(cx, &arg(args, 0));
+                let text = text_arg(cx, &args[0]);
                 let culture = match args.get(1) {
                     Some(v) => culture_arg(cx, v)?,
                     None => current(cx),
@@ -1222,30 +1212,30 @@ impl Module for TimeSpanModule {
                 Ok(Some(Value::TimeSpan(parse_timespan(&text, culture)?)))
             }
             ("parseexact", 3..=4) => {
-                let text = text_arg(cx, &arg(args, 0));
-                let culture = culture_arg(cx, &arg(args, 2))?;
+                let text = text_arg(cx, &args[0]);
+                let culture = culture_arg(cx, &args[2])?;
                 Ok(Some(Value::TimeSpan(parse_timespan(&text, culture)?)))
             }
             ("tryparse", 2..=3) => {
                 let last = args.len() - 1;
-                let text = text_arg(cx, &arg(args, 0));
+                let text = text_arg(cx, &args[0]);
                 let culture = if last == 2 {
-                    culture_arg(cx, &arg(args, 1))?
+                    culture_arg(cx, &args[1])?
                 } else {
                     current(cx)
                 };
                 match parse_timespan(&text, culture) {
                     Ok(ts) => {
-                        set_ref(&arg(args, last), Value::TimeSpan(ts));
+                        set_ref(&args[last], Value::TimeSpan(ts));
                         Ok(Some(Value::Bool(true)))
                     }
                     Err(_) => {
-                        set_ref(&arg(args, last), Value::TimeSpan(PsTimeSpan::from_ticks(0)));
+                        set_ref(&args[last], Value::TimeSpan(PsTimeSpan::from_ticks(0)));
                         Ok(Some(Value::Bool(false)))
                     }
                 }
             }
-            ("compare", 2) => match (ts_of(&arg(args, 0)), ts_of(&arg(args, 1))) {
+            ("compare", 2) => match (ts_of(&args[0]), ts_of(&args[1])) {
                 (Some(a), Some(b)) => Ok(Some(Value::Int32(match a.ticks.cmp(&b.ticks) {
                     Ordering::Less => -1,
                     Ordering::Equal => 0,
@@ -1306,23 +1296,23 @@ impl Module for TimeSpanModule {
             )
         };
         let result = match (name, args.len()) {
-            ("add", 1) => match ts_of(&arg(args, 0)) {
+            ("add", 1) => match ts_of(&args[0]) {
                 Some(o) => Value::TimeSpan(PsTimeSpan::from_ticks(
                     ts.ticks.checked_add(o.ticks).ok_or_else(overflow_error)?,
                 )),
                 None => return Err(no_overload("Add", 1)),
             },
-            ("subtract", 1) => match ts_of(&arg(args, 0)) {
+            ("subtract", 1) => match ts_of(&args[0]) {
                 Some(o) => Value::TimeSpan(PsTimeSpan::from_ticks(
                     ts.ticks.checked_sub(o.ticks).ok_or_else(overflow_error)?,
                 )),
                 None => return Err(no_overload("Subtract", 1)),
             },
             ("multiply", 1) => {
-                let f = to_f64(cx, &arg(args, 0))?;
+                let f = to_f64(cx, &args[0])?;
                 Value::TimeSpan(span_from(cx, &Value::Double(ts.ticks as f64 * f), 1.0)?)
             }
-            ("divide", 1) => match ts_of(&arg(args, 0)) {
+            ("divide", 1) => match ts_of(&args[0]) {
                 Some(o) => {
                     if o.ticks == 0 {
                         Value::Double(f64::INFINITY)
@@ -1331,7 +1321,7 @@ impl Module for TimeSpanModule {
                     }
                 }
                 None => {
-                    let f = to_f64(cx, &arg(args, 0))?;
+                    let f = to_f64(cx, &args[0])?;
                     Value::TimeSpan(span_from(cx, &Value::Double(ts.ticks as f64 / f), 1.0)?)
                 }
             },
@@ -1345,7 +1335,7 @@ impl Module for TimeSpanModule {
                 let (fmt, culture) = fmt_and_culture(cx, args)?;
                 Value::string(format_timespan(ts, &fmt, culture)?)
             }
-            ("compareto", 1) => match ts_of(&arg(args, 0)) {
+            ("compareto", 1) => match ts_of(&args[0]) {
                 Some(o) => Value::Int32(match ts.ticks.cmp(&o.ticks) {
                     Ordering::Less => -1,
                     Ordering::Equal => 0,
@@ -1353,7 +1343,7 @@ impl Module for TimeSpanModule {
                 }),
                 None => return Ok(None),
             },
-            ("equals", 1) => Value::Bool(ts_of(&arg(args, 0)).is_some_and(|o| o.ticks == ts.ticks)),
+            ("equals", 1) => Value::Bool(ts_of(&args[0]).is_some_and(|o| o.ticks == ts.ticks)),
             _ => return Ok(None),
         };
         Ok(Some(result))

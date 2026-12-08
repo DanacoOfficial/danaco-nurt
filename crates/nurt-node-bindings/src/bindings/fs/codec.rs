@@ -6,7 +6,7 @@
 // Responsibility:   Text encodings, Buffer creation and argument readers of the fs binding.
 // Dependencies:     std, nurt_js, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Encodings, buffers and argument readers shared by the functions of the
@@ -79,17 +79,12 @@ const BASE64_STANDARD: &[u8; 64] =
     b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const BASE64_URL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-/// Returns the character of `table` at `index`, or NUL when the index is out of range.
-fn symbol(table: &[u8], index: usize) -> char {
-    char::from(table.get(index).copied().unwrap_or_default())
-}
-
 /// Lower case hexadecimal text of the bytes.
 pub fn hex_encode(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
-        text.push(symbol(HEX_DIGITS, usize::from(byte >> 4)));
-        text.push(symbol(HEX_DIGITS, usize::from(byte & 0x0f)));
+        text.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));
+        text.push(char::from(HEX_DIGITS[usize::from(byte & 0x0f)]));
     }
     text
 }
@@ -122,19 +117,19 @@ pub fn base64_encode(bytes: &[u8], url: bool) -> String {
     let alphabet = if url { BASE64_URL } else { BASE64_STANDARD };
     let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
-        let first = chunk.first().map_or(0, |byte| u32::from(*byte));
+        let first = u32::from(chunk[0]);
         let second = chunk.get(1).map_or(0, |byte| u32::from(*byte));
         let third = chunk.get(2).map_or(0, |byte| u32::from(*byte));
         let group = (first << 16) | (second << 8) | third;
-        text.push(symbol(alphabet, ((group >> 18) & 0x3f) as usize));
-        text.push(symbol(alphabet, ((group >> 12) & 0x3f) as usize));
+        text.push(char::from(alphabet[((group >> 18) & 0x3f) as usize]));
+        text.push(char::from(alphabet[((group >> 12) & 0x3f) as usize]));
         if chunk.len() > 1 {
-            text.push(symbol(alphabet, ((group >> 6) & 0x3f) as usize));
+            text.push(char::from(alphabet[((group >> 6) & 0x3f) as usize]));
         } else if !url {
             text.push('=');
         }
         if chunk.len() > 2 {
-            text.push(symbol(alphabet, (group & 0x3f) as usize));
+            text.push(char::from(alphabet[(group & 0x3f) as usize]));
         } else if !url {
             text.push('=');
         }

@@ -6,7 +6,7 @@
 // Responsibility:   Options of the cmd.exe command for /f and the split of its lines into tokens.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Options of the cmd.exe command `for /f` and the split of its lines into tokens.
@@ -312,13 +312,13 @@ fn parse_token_list(spec: &[char]) -> Option<(Vec<u8>, bool)> {
 fn token_spans(chars: &[char], delims: &[char]) -> Vec<(usize, usize)> {
     let mut spans = Vec::new();
     let mut at = 0;
-    while let Some(current) = chars.get(at) {
-        if delims.contains(current) {
+    while at < chars.len() {
+        if delims.contains(&chars[at]) {
             at += 1;
             continue;
         }
         let start = at;
-        while chars.get(at).is_some_and(|c| !delims.contains(c)) {
+        while at < chars.len() && !delims.contains(&chars[at]) {
             at += 1;
         }
         spans.push((start, at));
@@ -342,12 +342,12 @@ pub(crate) fn tokenize_line(line: &str, opts: &ForFOptions) -> Option<Vec<String
         .tokens
         .iter()
         .filter_map(|&n| usize::from(n).checked_sub(1).and_then(|i| spans.get(i)))
-        .map(|&(start, end)| chars.get(start..end).unwrap_or_default().iter().collect())
+        .map(|&(start, end)| chars[start..end].iter().collect())
         .collect();
     if opts.rest {
         let highest = opts.tokens.last().map_or(0, |&n| usize::from(n));
         if let Some(&(start, _)) = spans.get(highest) {
-            values.push(chars.get(start..).unwrap_or_default().iter().collect());
+            values.push(chars[start..].iter().collect());
         }
     }
     (!values.is_empty()).then_some(values)

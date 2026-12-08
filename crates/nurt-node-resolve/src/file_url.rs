@@ -6,7 +6,7 @@
 // Responsibility:   Conversion between file system paths and file: URLs, for POSIX and Windows paths.
 // Dependencies:     url, percent-encoding, crate::platform, crate::error
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion between paths and `file:` URLs.
@@ -149,7 +149,7 @@ fn file_url_to_windows_path(
         return Ok(format!("\\\\{hostname}{decoded}"));
     }
     let bytes = decoded.as_bytes();
-    if !matches!(bytes, [_, drive, b':', ..] if drive.is_ascii_alphabetic()) {
+    if bytes.len() < 3 || !bytes[1].is_ascii_alphabetic() || bytes[2] != b':' {
         return Err(ResolveError::invalid_file_url_path(
             "must be absolute",
             url.as_str(),

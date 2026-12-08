@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of the command line and parsing of the options.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of the command line and parsing of the options.
@@ -147,12 +147,12 @@ pub fn resolve(args: &[String]) -> Invocation {
         // a program, `nurt run build.nurt` runs a program file with parameters.
         "run" if args.get(1).is_some_and(|file| is_program_file(file)) => Invocation::Subcommand {
             name: RUN_FILE,
-            args: args.get(1..).unwrap_or_default().to_vec(),
+            args: args[1..].to_vec(),
         },
         name => match SUBCOMMANDS.iter().find(|known| **known == name) {
             Some(known) => Invocation::Subcommand {
                 name: known,
-                args: args.get(1..).unwrap_or_default().to_vec(),
+                args: args[1..].to_vec(),
             },
             None => Invocation::Program {
                 args: args.to_vec(),

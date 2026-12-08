@@ -6,7 +6,7 @@
 // Responsibility:   Correction of names, values and literals during binding.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction of names, values and literals during binding.
@@ -238,45 +238,6 @@ pub(crate) fn quoted(text: &str) -> String {
     )
 }
 
-/// Text of a text literal, or `None` for any other expression.
-fn literal_text(expr: &Expr) -> Option<String> {
-    match expr {
-        Expr::Text { v, .. } => Some(v.clone()),
-        _ => None,
-    }
-}
-
-/// Splits the options of an elevation program (`sudo`, `doas`, `run0`) from the
-/// command that follows them. Returns the command and the user named by
-/// `-u NAME`, or `None` when an option is not recognised.
-fn strip_elevation_options(mut rest: &[Expr]) -> Option<(&[Expr], Option<String>)> {
-    let mut user: Option<String> = None;
-    while let Some(word) = rest.first().and_then(literal_text) {
-        if word == "--" {
-            rest = rest.get(1..).unwrap_or_default();
-            break;
-        }
-        if !word.starts_with('-') {
-            break;
-        }
-        if matches!(word.as_str(), "-u" | "--user") {
-            user = Some(rest.get(1).and_then(literal_text)?);
-            rest = rest.get(2..).unwrap_or_default();
-        } else if let Some(value) = word.strip_prefix("--user=") {
-            user = Some(value.to_owned());
-            rest = rest.get(1..).unwrap_or_default();
-        } else if matches!(
-            word.as_str(),
-            "-n" | "--non-interactive" | "-H" | "-k" | "--no-ask-password"
-        ) {
-            rest = rest.get(1..).unwrap_or_default();
-        } else {
-            return None;
-        }
-    }
-    Some((rest, user))
-}
-
 /// Surface expression of a bound literal produced by a correction.
 pub(crate) fn surface_expr(value: &BoundExpr) -> Option<Expr> {
     Some(match value {
@@ -386,15 +347,43 @@ impl<'a> Binder<'a> {
             .args
             .iter()
             .position(|arg| arg.name.is_none() || arg.name.as_deref() == Some("command"))?;
-        let Expr::List { items, .. } = &stage.args.get(index)?.value else {
+        let Expr::List { items, .. } = &stage.args[index].value else {
             return None;
         };
-        let program = literal_text(items.first()?)?;
+        let text = |expr: &Expr| match expr {
+            Expr::Text { v, .. } => Some(v.clone()),
+            _ => None,
+        };
+        let program = text(items.first()?)?;
         let name = program.rsplit(['/', '\\']).next().unwrap_or(&program);
         if !matches!(name, "sudo" | "doas" | "run0") {
             return None;
         }
-        let (rest, user) = strip_elevation_options(items.get(1..)?)?;
+        let mut rest = &items[1..];
+        let mut user: Option<String> = None;
+        while let Some(word) = rest.first().and_then(text) {
+            if word == "--" {
+                rest = &rest[1..];
+                break;
+            }
+            if !word.starts_with('-') {
+                break;
+            }
+            if matches!(word.as_str(), "-u" | "--user") {
+                user = Some(rest.get(1).and_then(text)?);
+                rest = &rest[2..];
+            } else if let Some(value) = word.strip_prefix("--user=") {
+                user = Some(value.to_owned());
+                rest = &rest[1..];
+            } else if matches!(
+                word.as_str(),
+                "-n" | "--non-interactive" | "-H" | "-k" | "--no-ask-password"
+            ) {
+                rest = &rest[1..];
+            } else {
+                return None;
+            }
+        }
         if rest.is_empty() {
             return None;
         }
@@ -444,9 +433,7 @@ impl<'a> Binder<'a> {
         applied.effecting = true;
         self.record(applied);
         let mut changed = stage.clone();
-        if let Some(arg) = changed.args.get_mut(index) {
-            arg.value = command;
-        }
+        changed.args[index].value = command;
         changed.args.extend(extra);
         Some(changed)
     }

@@ -6,7 +6,7 @@
 // Responsibility:   Connections and statement execution.
 // Dependencies:     indexmap, nurt_contracts, rusqlite
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connections and statement execution.
@@ -668,7 +668,7 @@ impl<'v> Binder<'v> {
                 let first = self.used;
                 self.used += count;
                 Ok((first + 1..)
-                    .zip(values.get(first..self.used).unwrap_or_default())
+                    .zip(&values[first..self.used])
                     .map(|(position, value)| (value, position.to_string()))
                     .collect())
             }

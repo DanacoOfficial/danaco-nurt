@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('async_wrap') binding: the async id stack, the hook counters and the provider table.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `async_wrap` binding.
@@ -163,10 +163,8 @@ pub fn promise_hooks(scope: &mut dyn Scope) -> PromiseHooks {
         return PromiseHooks::default();
     };
     let mut get = |index: usize| {
-        state
-            .promise_hooks
-            .get(index)
-            .and_then(Cell::get)
+        state.promise_hooks[index]
+            .get()
             .and_then(|handle| scope.persistent_get(handle))
     };
     PromiseHooks {
@@ -194,8 +192,8 @@ fn read_u32(scope: &mut dyn Scope, handle: Persistent, index: u32) -> JsResult<u
     let mut out = 0u32;
     scope.with_bytes(array, &mut |bytes: &mut [u8]| {
         let at = index as usize * 4;
-        if let Some(chunk) = bytes.get(at..).and_then(<[u8]>::first_chunk::<4>) {
-            out = u32::from_ne_bytes(*chunk);
+        if let Some(chunk) = bytes.get(at..at + 4) {
+            out = u32::from_ne_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
         }
     });
     Ok(out)
@@ -411,9 +409,7 @@ fn push_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
         scope.with_bytes(stack, &mut |bytes: &mut [u8]| old = bytes.to_vec());
         scope.with_bytes(grown, &mut |bytes: &mut [u8]| {
             let size = old.len().min(bytes.len());
-            if let (Some(target), Some(source)) = (bytes.get_mut(..size), old.get(..size)) {
-                target.copy_from_slice(source);
-            }
+            bytes[..size].copy_from_slice(&old[..size]);
         });
         let handle = scope.persist(grown, 1)?;
         let previous = record.stack.replace(handle);
@@ -490,11 +486,11 @@ fn clear_async_id_stack(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult
 
 fn set_promise_hooks(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = state(scope)?;
-    for (index, hook) in record.promise_hooks.iter().enumerate() {
+    for index in 0..4 {
         let value = call.arg(scope, index);
         if scope.kind(value) == ValueKind::Function {
-            keep(scope, hook, value)?;
-        } else if let Some(previous) = hook.take() {
+            keep(scope, &record.promise_hooks[index], value)?;
+        } else if let Some(previous) = record.promise_hooks[index].take() {
             scope.persistent_delete(previous);
         }
     }

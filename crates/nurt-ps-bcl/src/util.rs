@@ -6,7 +6,7 @@
 // Responsibility:   Argument conversion, error constructors and array helpers shared by the types.
 // Dependencies:     nurt-ps-runtime, rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Helpers shared by the emulated types.
@@ -251,8 +251,8 @@ pub(crate) fn to_char(cx: &mut dyn CallContext, value: &Value) -> Result<u16, Ru
         Value::Char(c) => Ok(*c),
         Value::String(s) => {
             let units: Vec<u16> = s.encode_utf16().collect();
-            if let [unit] = units.as_slice() {
-                Ok(*unit)
+            if units.len() == 1 {
+                Ok(units[0])
             } else {
                 Err(RuntimeError::invalid_cast(
                     s,

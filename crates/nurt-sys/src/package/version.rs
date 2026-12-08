@@ -6,7 +6,7 @@
 // Responsibility:   Version comparison of the package managers.
 // Dependencies:     Ordering, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Version comparison of the package managers.
@@ -78,7 +78,7 @@ fn compare_numbers(left: impl AsRef<[u8]>, right: impl AsRef<[u8]>) -> Ordering 
             .iter()
             .position(|b| *b != b'0')
             .unwrap_or(digits.len());
-        digits.get(start..).unwrap_or_default().to_vec()
+        digits[start..].to_vec()
     };
     let (left, right) = (strip(left.as_ref()), strip(right.as_ref()));
     left.len().cmp(&right.len()).then_with(|| left.cmp(&right))
@@ -116,7 +116,7 @@ fn dpkg_part(left: &str, right: &str) -> Ordering {
         let mut first_difference = Ordering::Equal;
         while digit(left, i) && digit(right, j) {
             if first_difference == Ordering::Equal {
-                first_difference = left.get(i).cmp(&right.get(j));
+                first_difference = left[i].cmp(&right[j]);
             }
             i += 1;
             j += 1;
@@ -172,19 +172,6 @@ fn rpm_marker(a: Option<u8>, b: Option<u8>) -> Option<Result<(), Ordering>> {
     None
 }
 
-/// The position of the first byte at or after `at` that `keep` rejects.
-fn skip_while(bytes: &[u8], mut at: usize, keep: impl Fn(u8) -> bool) -> usize {
-    while bytes.get(at).is_some_and(|byte| keep(*byte)) {
-        at += 1;
-    }
-    at
-}
-
-/// The bytes from `from` up to `to`, empty for a range outside `bytes`.
-fn segment(bytes: &[u8], from: usize, to: usize) -> &[u8] {
-    bytes.get(from..to).unwrap_or_default()
-}
-
 fn rpm_segment_compare(left: &str, right: &str) -> Ordering {
     if left == right {
         return Ordering::Equal;
@@ -193,8 +180,12 @@ fn rpm_segment_compare(left: &str, right: &str) -> Ordering {
     let (mut i, mut j) = (0, 0);
     let skippable = |b: u8| !b.is_ascii_alphanumeric() && b != b'~' && b != b'^';
     while i < left.len() || j < right.len() {
-        i = skip_while(left, i, skippable);
-        j = skip_while(right, j, skippable);
+        while i < left.len() && skippable(left[i]) {
+            i += 1;
+        }
+        while j < right.len() && skippable(right[j]) {
+            j += 1;
+        }
         let (a, b) = (left.get(i).copied(), right.get(j).copied());
         match rpm_marker(a, b) {
             Some(Ok(())) => {
@@ -217,8 +208,12 @@ fn rpm_segment_compare(left: &str, right: &str) -> Ordering {
             }
         };
         let (start_left, start_right) = (i, j);
-        i = skip_while(left, i, class);
-        j = skip_while(right, j, class);
+        while i < left.len() && class(left[i]) {
+            i += 1;
+        }
+        while j < right.len() && class(right[j]) {
+            j += 1;
+        }
         if start_right == j {
             return if numeric {
                 Ordering::Greater
@@ -226,8 +221,8 @@ fn rpm_segment_compare(left: &str, right: &str) -> Ordering {
                 Ordering::Less
             };
         }
-        let segment_left = segment(left, start_left, i);
-        let segment_right = segment(right, start_right, j);
+        let segment_left = &left[start_left..i];
+        let segment_right = &right[start_right..j];
         let order = if numeric {
             compare_numbers(segment_left, segment_right)
         } else {
@@ -269,15 +264,19 @@ fn pacman_segment_compare(left: &str, right: &str) -> Ordering {
     let (mut i, mut j) = (0, 0);
     while i < left.len() && j < right.len() {
         let (mark_left, mark_right) = (i, j);
-        i = skip_while(left, i, |byte| !byte.is_ascii_alphanumeric());
-        j = skip_while(right, j, |byte| !byte.is_ascii_alphanumeric());
+        while i < left.len() && !left[i].is_ascii_alphanumeric() {
+            i += 1;
+        }
+        while j < right.len() && !right[j].is_ascii_alphanumeric() {
+            j += 1;
+        }
         if i == left.len() || j == right.len() {
             break;
         }
         if i - mark_left != j - mark_right {
             return (i - mark_left).cmp(&(j - mark_right));
         }
-        let numeric = left.get(i).is_some_and(u8::is_ascii_digit);
+        let numeric = left[i].is_ascii_digit();
         let class = |byte: u8| {
             if numeric {
                 byte.is_ascii_digit()
@@ -286,8 +285,12 @@ fn pacman_segment_compare(left: &str, right: &str) -> Ordering {
             }
         };
         let (start_left, start_right) = (i, j);
-        i = skip_while(left, i, class);
-        j = skip_while(right, j, class);
+        while i < left.len() && class(left[i]) {
+            i += 1;
+        }
+        while j < right.len() && class(right[j]) {
+            j += 1;
+        }
         if start_right == j {
             return if numeric {
                 Ordering::Greater
@@ -295,8 +298,8 @@ fn pacman_segment_compare(left: &str, right: &str) -> Ordering {
                 Ordering::Less
             };
         }
-        let segment_left = segment(left, start_left, i);
-        let segment_right = segment(right, start_right, j);
+        let segment_left = &left[start_left..i];
+        let segment_right = &right[start_right..j];
         let order = if numeric {
             compare_numbers(segment_left, segment_right)
         } else {
@@ -355,17 +358,20 @@ fn generic_segments(version: &str) -> Vec<(bool, &str)> {
     let bytes = version.as_bytes();
     let mut segments = Vec::new();
     let mut i = 0;
-    while let Some(&byte) = bytes.get(i) {
-        if !byte.is_ascii_alphanumeric() {
+    while i < bytes.len() {
+        if !bytes[i].is_ascii_alphanumeric() {
             i += 1;
             continue;
         }
-        let numeric = byte.is_ascii_digit();
+        let numeric = bytes[i].is_ascii_digit();
         let start = i;
-        i = skip_while(bytes, i, |current| {
-            current.is_ascii_alphanumeric() && current.is_ascii_digit() == numeric
-        });
-        segments.push((numeric, version.get(start..i).unwrap_or_default()));
+        while i < bytes.len()
+            && bytes[i].is_ascii_alphanumeric()
+            && bytes[i].is_ascii_digit() == numeric
+        {
+            i += 1;
+        }
+        segments.push((numeric, &version[start..i]));
     }
     segments
 }

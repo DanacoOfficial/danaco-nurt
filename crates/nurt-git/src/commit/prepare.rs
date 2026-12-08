@@ -6,7 +6,7 @@
 // Responsibility:   Planning of a commit: the content selected for the tree, the parents, the identities, the message settings and the checks that run before any change.
 // Dependencies:     bstr, gix, gix_ref, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of a commit: the content selected for the tree, the parents, the
@@ -288,9 +288,7 @@ pub(crate) fn state_token(repo: &GitRepo) -> Result<String> {
         hasher.update([0]);
     }
     let digest = hasher.finalize();
-    Ok(hex::encode(
-        digest.get(..STATE_TOKEN_BYTES).unwrap_or_default(),
-    ))
+    Ok(hex::encode(&digest[..STATE_TOKEN_BYTES]))
 }
 
 fn check_state(repo: &GitRepo, expected: &str) -> Result<()> {
@@ -538,10 +536,7 @@ fn revert_excluded(
 
 fn has_conflict(state: &gix::index::State, path: &BStr) -> bool {
     state.entry_range(path).is_some_and(|range| {
-        state
-            .entries()
-            .get(range)
-            .unwrap_or_default()
+        state.entries()[range]
             .iter()
             .any(|entry| entry.stage_raw() != 0)
     })

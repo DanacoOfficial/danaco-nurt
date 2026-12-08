@@ -6,7 +6,7 @@
 // Responsibility:   Archives generated in the test: every supported format and compression, Unicode names, links and members crafted to escape the destination.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Archives generated in the test: every supported format and compression,
@@ -19,7 +19,6 @@
 // Helper functions outside `#[test]` functions build fixtures; an
 // unexpected error there is a test failure, so they unwrap.
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     reason = "fixture helpers fail the test on unexpected errors"
 )]

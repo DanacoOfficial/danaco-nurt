@@ -6,7 +6,7 @@
 // Responsibility:   Distinguished names: escaping, splitting, parents and the conversion between domain names and base names.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Distinguished names: escaping, splitting, parents and the conversion
@@ -199,7 +199,7 @@ pub fn parent(dn: &str) -> Result<String> {
     if parts.is_empty() {
         return Err(invalid(dn, "the name is empty"));
     }
-    Ok(parts.get(1..).unwrap_or_default().join(","))
+    Ok(parts[1..].join(","))
 }
 
 /// The first relative name of `dn` as the attribute type and the value, both
@@ -258,10 +258,8 @@ pub fn unescape(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut at = 0;
-    while let Some(&byte) = bytes.get(at) {
-        if byte == b'\\'
-            && let Some(&next) = bytes.get(at + 1)
-        {
+    while at < bytes.len() {
+        if bytes[at] == b'\\' && at + 1 < bytes.len() {
             // Two hex digits only: `from_str_radix` would also read `+b`.
             let pair = bytes
                 .get(at + 1..at + 3)
@@ -272,11 +270,11 @@ pub fn unescape(value: &str) -> String {
                 out.push(byte);
                 at += 3;
             } else {
-                out.push(next);
+                out.push(bytes[at + 1]);
                 at += 2;
             }
         } else {
-            out.push(byte);
+            out.push(bytes[at]);
             at += 1;
         }
     }
@@ -373,7 +371,9 @@ pub fn is_within(dn: &str, ancestor: &str) -> bool {
         })
     };
     match (normalize(dn), normalize(ancestor)) {
-        (Some(child), Some(root)) => child.ends_with(&root),
+        (Some(child), Some(root)) if child.len() >= root.len() => {
+            child[child.len() - root.len()..] == root[..]
+        }
         _ => false,
     }
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Classification of source spans as code, comments or strings.
 // Dependencies:     nurt_contracts, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of source spans as code, comments or strings.
@@ -278,12 +278,9 @@ impl<'a> LineIndex<'a> {
     #[must_use]
     pub fn position(&self, offset: usize) -> TextPosition {
         let offset = offset.min(self.source.len());
-        let line = self
-            .starts
-            .partition_point(|start| *start <= offset)
-            .saturating_sub(1);
-        let start = self.starts.get(line).copied().unwrap_or_default();
-        let column = count_chars(self.source.get(start..offset).unwrap_or_default()) + 1;
+        let line = self.starts.partition_point(|start| *start <= offset) - 1;
+        let start = self.starts[line];
+        let column = count_chars(&self.source[start..offset]) + 1;
         TextPosition {
             line: u32::try_from(line + 1).unwrap_or(u32::MAX),
             column: u32::try_from(column).unwrap_or(u32::MAX),
@@ -304,16 +301,13 @@ impl<'a> LineIndex<'a> {
     #[must_use]
     pub fn line_text(&self, offset: usize) -> String {
         let offset = offset.min(self.source.len());
-        let line = self
-            .starts
-            .partition_point(|start| *start <= offset)
-            .saturating_sub(1);
-        let start = self.starts.get(line).copied().unwrap_or_default();
+        let line = self.starts.partition_point(|start| *start <= offset) - 1;
+        let start = self.starts[line];
         let end = self
             .starts
             .get(line + 1)
             .map_or(self.source.len(), |next| next - 1);
-        let text = String::from_utf8_lossy(self.source.get(start..end).unwrap_or_default());
+        let text = String::from_utf8_lossy(&self.source[start..end]);
         text.trim_end_matches('\r').to_owned()
     }
 

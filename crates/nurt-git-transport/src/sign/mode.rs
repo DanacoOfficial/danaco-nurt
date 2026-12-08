@@ -6,7 +6,7 @@
 // Responsibility:   The `sign` parameter of the commands that create commits, and the one path that signs them.
 // Dependencies:     gix_hash, gix_object, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `sign` parameter of the commands that create commits (`git.commit`,
@@ -317,10 +317,9 @@ fn with_signature_header(data: &[u8], field: &str, armored: &[u8]) -> Vec<u8> {
         header.push(b'\n');
     }
     let mut signed = Vec::with_capacity(data.len() + header.len());
-    let (head, tail) = data.split_at_checked(end).unwrap_or((data, &[]));
-    signed.extend_from_slice(head);
+    signed.extend_from_slice(&data[..end]);
     signed.extend_from_slice(&header);
-    signed.extend_from_slice(tail);
+    signed.extend_from_slice(&data[end..]);
     signed
 }
 

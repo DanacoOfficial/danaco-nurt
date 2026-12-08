@@ -278,13 +278,12 @@ pub(crate) fn complete_line(shell: &mut Shell, line: &str, point: usize) -> Comp
     }
     let mut skipped = 0;
     while skipped + 1 < words.len()
-        && words.get(skipped).is_some_and(|word| {
-            COMMAND_PREFIXES.contains(&word.text.as_str()) || is_assignment(&word.text)
-        })
+        && (COMMAND_PREFIXES.contains(&words[skipped].text.as_str())
+            || is_assignment(&words[skipped].text))
     {
         skipped += 1;
     }
-    let words = words.get(skipped..).unwrap_or_default();
+    let words = &words[skipped..];
     let segment = segment + words.first().map_or(0, |word| word.start);
     let words_text: Vec<String> = words.iter().map(|word| word.text.clone()).collect();
     let cword = words_text.len().saturating_sub(1);
@@ -309,11 +308,11 @@ pub(crate) fn complete_line(shell: &mut Shell, line: &str, point: usize) -> Comp
     } else {
         lookup(shell, &command).or_else(|| shell.completions.get(DEFAULT_KEY).cloned())
     };
-    let previous = cword
-        .checked_sub(1)
-        .and_then(|index| words_text.get(index))
-        .cloned()
-        .unwrap_or_default();
+    let previous = if cword > 0 {
+        words_text[cword - 1].clone()
+    } else {
+        String::new()
+    };
     let line_text = &line[segment..];
     set_variables(shell, line_text, point - segment, &words_text, cword);
     let mut options = 0;

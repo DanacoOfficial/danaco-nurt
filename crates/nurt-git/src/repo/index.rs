@@ -6,7 +6,7 @@
 // Responsibility:   Reading and writing the index, and building trees from it.
 // Dependencies:     bstr, gix, nurt_contracts, sha1
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading and writing the index, and building trees from it.
@@ -191,8 +191,8 @@ pub fn serialize(
         Error::new(ErrorCode::Io, "the serialized index has an invalid layout")
             .with_problem("corrupt_index")
     })?;
-    let mut rebuilt = out.get(..extensions_start).unwrap_or_default().to_vec();
-    for (signature, data) in extensions(tail(&out, extensions_start)) {
+    let mut rebuilt = out[..extensions_start].to_vec();
+    for (signature, data) in extensions(&out[extensions_start..]) {
         if signature == END_OF_INDEX_ENTRY || signature == RESOLVE_UNDO {
             continue;
         }
@@ -254,21 +254,15 @@ pub fn write_index(tx: &mut dyn MutationTx, file: &mut IndexFile) -> Result<Appl
         .ok_or_else(|| Error::new(ErrorCode::Internal, "index write applied nothing"))
 }
 
-/// The bytes of `data` from `from` to the end, empty for a start outside
-/// `data`.
-fn tail(data: &[u8], from: usize) -> &[u8] {
-    data.get(from..).unwrap_or_default()
-}
-
 /// Offset of the first extension of a serialized index without its
 /// checksum, or `None` when the entries do not fit the data.
 #[must_use]
 pub fn entries_end(data: &[u8]) -> Option<usize> {
-    if data.len() < HEADER_LEN || !data.starts_with(HEADER_SIGNATURE) {
+    if data.len() < HEADER_LEN || &data[..4] != HEADER_SIGNATURE {
         return None;
     }
-    let version = u32::from_be_bytes(data.get(4..8)?.try_into().ok()?);
-    let count = u32::from_be_bytes(data.get(8..12)?.try_into().ok()?);
+    let version = u32::from_be_bytes(data[4..8].try_into().ok()?);
+    let count = u32::from_be_bytes(data[8..12].try_into().ok()?);
     let hash_len = hash_len_from_size(data, version, count)?;
     let mut offset = HEADER_LEN;
     for _ in 0..count {
@@ -292,7 +286,7 @@ fn hash_len_from_size(data: &[u8], version: u32, count: u32) -> Option<usize> {
                     None => return false,
                 }
             }
-            extensions_valid(tail(data, offset))
+            extensions_valid(&data[offset..])
         })
 }
 
@@ -301,7 +295,7 @@ fn extensions_valid(mut data: &[u8]) -> bool {
         if data.len() < EXTENSION_HEADER_LEN {
             return false;
         }
-        let Ok(size_bytes) = <[u8; 4]>::try_from(data.get(4..8).unwrap_or_default()) else {
+        let Ok(size_bytes) = <[u8; 4]>::try_from(&data[4..8]) else {
             return false;
         };
         let Ok(size) = usize::try_from(u32::from_be_bytes(size_bytes)) else {
@@ -311,7 +305,7 @@ fn extensions_valid(mut data: &[u8]) -> bool {
         if data.len() < end {
             return false;
         }
-        data = tail(data, end);
+        data = &data[end..];
     }
     true
 }
@@ -352,10 +346,10 @@ fn entry_end(data: &[u8], start: usize, version: u32, hash_len: usize) -> Option
 pub fn extensions(mut data: &[u8]) -> Vec<([u8; 4], &[u8])> {
     let mut found = Vec::new();
     while data.len() >= EXTENSION_HEADER_LEN {
-        let Ok(signature) = <[u8; 4]>::try_from(data.get(..4).unwrap_or_default()) else {
+        let Ok(signature) = <[u8; 4]>::try_from(&data[..4]) else {
             break;
         };
-        let Ok(size_bytes) = <[u8; 4]>::try_from(data.get(4..8).unwrap_or_default()) else {
+        let Ok(size_bytes) = <[u8; 4]>::try_from(&data[4..8]) else {
             break;
         };
         let Ok(size) = usize::try_from(u32::from_be_bytes(size_bytes)) else {
@@ -365,11 +359,8 @@ pub fn extensions(mut data: &[u8]) -> Vec<([u8; 4], &[u8])> {
         if data.len() < end {
             break;
         }
-        found.push((
-            signature,
-            data.get(EXTENSION_HEADER_LEN..end).unwrap_or_default(),
-        ));
-        data = tail(data, end);
+        found.push((signature, &data[EXTENSION_HEADER_LEN..end]));
+        data = &data[end..];
     }
     found
 }
@@ -379,7 +370,7 @@ pub fn extensions(mut data: &[u8]) -> Vec<([u8; 4], &[u8])> {
 fn resolve_undo_extension(file: &[u8], hash: gix::hash::Kind) -> Option<&[u8]> {
     let body = file.get(..file.len().checked_sub(hash.len_in_bytes())?)?;
     let start = entries_end(body)?;
-    extensions(tail(body, start))
+    extensions(&body[start..])
         .into_iter()
         .find(|(signature, _)| *signature == RESOLVE_UNDO)
         .map(|(_, data)| data)
@@ -391,7 +382,7 @@ fn resolve_undo_extension(file: &[u8], hash: gix::hash::Kind) -> Option<&[u8]> {
 pub fn read_resolve_undo(file: &[u8], hash: gix::hash::Kind) -> Option<Vec<ResolveUndo>> {
     let body = file.get(..file.len().checked_sub(hash.len_in_bytes())?)?;
     let start = entries_end(body)?;
-    let data = extensions(tail(body, start))
+    let data = extensions(&body[start..])
         .into_iter()
         .find(|(signature, _)| *signature == RESOLVE_UNDO)
         .map(|(_, data)| data);
@@ -408,13 +399,13 @@ pub fn decode_resolve_undo(mut data: &[u8], hash: gix::hash::Kind) -> Option<Vec
     let mut records = Vec::new();
     while !data.is_empty() {
         let nul = data.find_byte(0)?;
-        let path = BString::from(data.get(..nul)?);
-        data = data.get(nul + 1..)?;
+        let path = BString::from(&data[..nul]);
+        data = &data[nul + 1..];
         let mut modes = [0_u32; STAGES];
         for mode in &mut modes {
             let nul = data.find_byte(0)?;
-            *mode = u32::from_str_radix(data.get(..nul)?.to_str().ok()?, OCTAL).ok()?;
-            data = data.get(nul + 1..)?;
+            *mode = u32::from_str_radix(data[..nul].to_str().ok()?, OCTAL).ok()?;
+            data = &data[nul + 1..];
         }
         let mut stages = [None; STAGES];
         for (stage, mode) in stages.iter_mut().zip(modes) {
@@ -422,7 +413,7 @@ pub fn decode_resolve_undo(mut data: &[u8], hash: gix::hash::Kind) -> Option<Vec
                 continue;
             }
             let id = gix::ObjectId::try_from(data.get(..hash_len)?).ok()?;
-            data = data.get(hash_len..)?;
+            data = &data[hash_len..];
             *stage = Some((mode, id));
         }
         records.push(ResolveUndo { path, stages });

@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('udp_wrap') binding: UDP sockets for dgram on the poller of the event loop.
 // Dependencies:     nurt_js, mio, crate::environment, crate::loop_api, crate::sockets, crate::uv, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `udp_wrap` binding.
@@ -582,7 +582,7 @@ fn drain(scope: &mut dyn Scope, state: &Rc<UdpState>) -> JsResult<()> {
             None => return Ok(()),
         };
         match received {
-            Ok((length, from)) => deliver(scope, state, Ok((buffer.get(..length).unwrap_or_default(), from)))?,
+            Ok((length, from)) => deliver(scope, state, Ok((&buffer[..length], from)))?,
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(()),
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             // Windows reports an earlier failed send (an ICMP port unreachable message) as a
@@ -845,12 +845,9 @@ fn source_membership(scope: &mut dyn Scope, call: &CallInfo<'_>, join: bool) -> 
     }
     #[cfg(unix)]
     {
-        let &[first, second, third] = addresses.as_slice() else {
-            return Ok(code_value(scope, "EINVAL"));
-        };
         with_socket(scope, call, |socket| {
             let fd = std::os::fd::AsRawFd::as_raw_fd(socket);
-            crate::sockets::source_membership(fd, join, first, second, third)
+            crate::sockets::source_membership(fd, join, addresses[0], addresses[1], addresses[2])
         })
     }
     #[cfg(not(unix))]

@@ -6,7 +6,7 @@
 // Responsibility:   Tombstones of expired entries.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tombstones of expired entries.
@@ -151,7 +151,7 @@ pub(crate) fn prune(store: &dyn RetentionStore, volume: &AbsPath, keep: u32) -> 
     let ops = list(store, volume)?;
     let keep = usize::try_from(keep).unwrap_or(usize::MAX);
     let excess = ops.len().saturating_sub(keep);
-    for op in ops.iter().take(excess) {
+    for op in &ops[..excess] {
         store.remove_file(Area::Journal(volume), &file_name(*op))?;
     }
     Ok(excess)

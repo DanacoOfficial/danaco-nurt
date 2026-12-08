@@ -6,7 +6,7 @@
 // Responsibility:   Distance checks on the command catalog.
 // Dependencies:     toml_edit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Distance checks on the command catalog: pairs of close names, parameters
@@ -14,7 +14,6 @@
 //! of a name lookup on the full comparison set.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     reason = "helpers of the test read repository fixtures; a malformed fixture fails the test"
 )]

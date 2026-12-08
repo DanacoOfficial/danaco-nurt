@@ -6,7 +6,7 @@
 // Responsibility:   The stages `filter` and `select`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages `filter` and `select`.
@@ -246,14 +246,14 @@ fn project(
         }
     });
     let mut output = Record::new(kind);
-    for (column, seen_kind) in columns.iter().zip(seen.iter_mut()) {
+    for (index, column) in columns.iter().enumerate() {
         match column.value(record, ctx) {
             Ok((name, value)) => {
-                *seen_kind = Some(record.kind);
+                seen[index] = Some(record.kind);
                 output.set(name, value);
             }
             Err(error)
-                if error.code == ErrorCode::UnknownField && *seen_kind == Some(record.kind) =>
+                if error.code == ErrorCode::UnknownField && seen[index] == Some(record.kind) =>
             {
                 if let Column::Keep { name, .. } = column {
                     output.set(name, Value::Null);

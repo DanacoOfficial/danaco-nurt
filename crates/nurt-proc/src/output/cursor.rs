@@ -6,7 +6,7 @@
 // Responsibility:   Read positions in spool files, output cursors and reading of complete lines from a position.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Read positions in spool files, output cursors and reading of complete
@@ -196,7 +196,7 @@ impl LineReader {
         let mut consumed: u64 = 0;
         loop {
             self.fill()?;
-            let window = self.buffer.get(self.start..self.end).unwrap_or_default();
+            let window = &self.buffer[self.start..self.end];
             if window.is_empty() {
                 if consumed > 0 && self.ended {
                     self.advance(consumed);
@@ -210,7 +210,7 @@ impl LineReader {
             };
             if keep {
                 let content = found.unwrap_or(take);
-                append(&mut line, window.get(..content).unwrap_or_default());
+                append(&mut line, &window[..content]);
             }
             self.start += take;
             consumed += take as u64;
@@ -237,8 +237,7 @@ impl LineReader {
         self.end -= self.start;
         self.start = 0;
         while self.end < needed && !self.eof {
-            let room = self.buffer.get_mut(self.end..).unwrap_or_default();
-            let read = self.file.read(room)?;
+            let read = self.file.read(&mut self.buffer[self.end..])?;
             if read == 0 {
                 self.eof = true;
             }
@@ -289,7 +288,7 @@ fn append(line: &mut RawLine, bytes: &[u8]) {
         line.shortened = true;
     }
     line.bytes
-        .extend_from_slice(bytes.get(..room).unwrap_or(bytes));
+        .extend_from_slice(&bytes[..bytes.len().min(room)]);
 }
 
 #[cfg(test)]

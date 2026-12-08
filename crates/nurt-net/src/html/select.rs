@@ -6,7 +6,7 @@
 // Responsibility:   Selection of parts of a page: sections, pattern matches, the blocks that best match a query, and the outline of a long page.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of parts of a page: sections, pattern matches, the blocks that
@@ -59,7 +59,7 @@ pub fn section<'a>(blocks: &'a [Block], title: &str) -> Result<&'a [Block], Vec<
         .collect();
     let matching = |exact: bool| {
         headings.iter().find(|(index, _)| {
-            let text = fold(blocks.get(*index).map_or("", |block| block.text.as_str()));
+            let text = fold(&blocks[*index].text);
             if exact {
                 text == wanted
             } else {
@@ -70,14 +70,14 @@ pub fn section<'a>(blocks: &'a [Block], title: &str) -> Result<&'a [Block], Vec<
     let Some(&(start, level)) = matching(true).or_else(|| matching(false)) else {
         return Err(headings
             .iter()
-            .filter_map(|(index, _)| blocks.get(*index).map(|block| block.text.clone()))
+            .map(|(index, _)| blocks[*index].text.clone())
             .collect());
     };
     let end = headings
         .iter()
         .find(|(index, other)| *index > start && *other <= level)
         .map_or(blocks.len(), |(index, _)| *index);
-    Ok(blocks.get(start..end).unwrap_or_default())
+    Ok(&blocks[start..end])
 }
 
 /// Blocks whose text matches `pattern`, each with up to `context` blocks
@@ -92,18 +92,12 @@ pub fn find(blocks: &[Block], pattern: &Regex, context: usize) -> Vec<Block> {
             let to = index
                 .saturating_add(context)
                 .min(blocks.len().saturating_sub(1));
-            if let Some(slots) = keep.get_mut(from..=to) {
-                slots.iter_mut().for_each(|slot| *slot = true);
-            }
+            keep[from..=to].iter_mut().for_each(|slot| *slot = true);
         }
     }
     let mut out = Vec::new();
     let mut previous: Option<usize> = None;
-    for (index, block) in blocks
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| keep.get(*index).copied().unwrap_or(false))
-    {
+    for (index, block) in blocks.iter().enumerate().filter(|(index, _)| keep[*index]) {
         if previous.is_some_and(|previous| previous + 1 != index) {
             out.push(gap());
         }
@@ -216,20 +210,16 @@ fn with_headings(blocks: &[Block], chosen: &[usize]) -> Vec<Block> {
     let mut out = Vec::new();
     let mut last_heading: Option<usize> = None;
     for &index in chosen {
-        let heading = blocks
-            .get(..index)
-            .unwrap_or_default()
+        let heading = blocks[..index]
             .iter()
             .rposition(|block| block.heading_level().is_some());
         if heading.is_some() && heading != last_heading {
-            if let Some(block) = heading.and_then(|heading| blocks.get(heading)) {
-                out.push(block.clone());
+            if let Some(heading) = heading {
+                out.push(blocks[heading].clone());
             }
             last_heading = heading;
         }
-        if let Some(block) = blocks.get(index) {
-            out.push(block.clone());
-        }
+        out.push(blocks[index].clone());
     }
     out
 }

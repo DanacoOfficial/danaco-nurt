@@ -6,7 +6,7 @@
 // Responsibility:   Character encodings of XML documents.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Character encodings of XML documents.
@@ -340,7 +340,7 @@ impl XmlEncoding {
     /// an encoding without a supported label.
     pub fn detect(bytes: &[u8]) -> Result<Self> {
         let (family, bom) = sniff(bytes)?;
-        let head = declaration_head(bytes.get(bom..).unwrap_or_default(), family);
+        let head = declaration_head(&bytes[bom..], family);
         let declaration = parse_declaration(&head)?;
         let declared = declaration
             .as_ref()
@@ -401,7 +401,7 @@ impl XmlEncoding {
     /// when the content does not encode back to the same bytes.
     pub fn decode(&self, bytes: &[u8], codec: Option<&dyn TextCodecService>) -> Result<String> {
         let bom = self.bom_bytes().len().min(bytes.len());
-        let body = bytes.get(bom..).unwrap_or_default();
+        let body = &bytes[bom..];
         match &self.charset {
             Charset::Utf8 => decode_utf8(body, bom),
             Charset::Ascii => decode_ascii(body, bom),

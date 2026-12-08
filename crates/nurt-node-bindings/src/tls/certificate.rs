@@ -6,7 +6,7 @@
 // Responsibility:   The description of an X.509 certificate for getPeerCertificate().
 // Dependencies:     x509-parser, sha1, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The description of a certificate.
@@ -112,13 +112,11 @@ fn attributes(name: &X509Name<'_>) -> Vec<(String, String)> {
 /// An IP address in the text format of OpenSSL: dotted for IPv4, and eight
 /// upper-case groups without compression for IPv6.
 fn ip_text(bytes: &[u8]) -> String {
-    match bytes {
-        [a, b, c, d] => format!("{a}.{b}.{c}.{d}"),
-        _ if bytes.len() == 16 => bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|pair| format!("{:X}", u16::from_be_bytes(*pair)))
+    match bytes.len() {
+        4 => format!("{}.{}.{}.{}", bytes[0], bytes[1], bytes[2], bytes[3]),
+        16 => bytes
+            .chunks(2)
+            .map(|pair| format!("{:X}", u16::from_be_bytes([pair[0], pair[1]])))
             .collect::<Vec<_>>()
             .join(":"),
         _ => hex_upper(bytes),
@@ -160,7 +158,7 @@ fn key_info(certificate: &x509_parser::certificate::X509Certificate<'_>) -> KeyI
         Ok(PublicKey::RSA(rsa)) => {
             let modulus = rsa.modulus;
             let trimmed: &[u8] = match modulus.iter().position(|byte| *byte != 0) {
-                Some(index) => modulus.get(index..).unwrap_or_default(),
+                Some(index) => &modulus[index..],
                 None => modulus,
             };
             let bits = u32::try_from(trimmed.len()).unwrap_or(0) * 8
@@ -271,10 +269,8 @@ pub(crate) fn describe(der: &[u8]) -> Option<CertInfo> {
     let serial = certificate.raw_serial();
     let serial_text = {
         let trimmed: &[u8] = match serial.iter().position(|byte| *byte != 0) {
-            Some(index) => serial.get(index..).unwrap_or_default(),
-            None => serial
-                .get(serial.len().saturating_sub(1)..)
-                .unwrap_or_default(),
+            Some(index) => &serial[index..],
+            None => &serial[serial.len().saturating_sub(1)..],
         };
         hex_upper(trimmed)
     };

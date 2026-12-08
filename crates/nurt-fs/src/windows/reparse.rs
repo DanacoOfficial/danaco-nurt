@@ -6,7 +6,7 @@
 // Responsibility:   Reparse data of symbolic links and junctions.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reparse data of symbolic links and junctions.
@@ -57,13 +57,13 @@ fn units_to_bytes(units: &[u16]) -> impl Iterator<Item = u8> + '_ {
 }
 
 fn read_u16(bytes: &[u8], at: usize) -> Option<u16> {
-    let array: [u8; 2] = bytes.get(at..at + 2)?.try_into().ok()?;
-    Some(u16::from_le_bytes(array))
+    let slice = bytes.get(at..at + 2)?;
+    Some(u16::from_le_bytes([slice[0], slice[1]]))
 }
 
 fn read_u32(bytes: &[u8], at: usize) -> Option<u32> {
-    let array: [u8; 4] = bytes.get(at..at + 4)?.try_into().ok()?;
-    Some(u32::from_le_bytes(array))
+    let slice = bytes.get(at..at + 4)?;
+    Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
 fn name_at(bytes: &[u8], buffer: usize, offset_field: usize) -> Option<Vec<u16>> {

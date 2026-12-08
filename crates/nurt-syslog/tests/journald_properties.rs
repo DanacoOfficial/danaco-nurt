@@ -6,11 +6,10 @@
 // Responsibility:   Random entries written by the test writer and read back equal the result of a direct filter over the same entries.
 // Dependencies:     journal_writer, nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

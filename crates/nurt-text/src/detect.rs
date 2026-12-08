@@ -6,7 +6,7 @@
 // Responsibility:   Detection of the character encoding of text and of binary content.
 // Dependencies:     encoding_rs, nurt_contracts, oem_cp
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.6, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of the character encoding of text and of binary content.
@@ -333,7 +333,7 @@ fn detect_sample(bytes: &[u8], is_prefix: bool, options: &DetectOptions) -> Dete
         .sample_size
         .map_or(bytes.len(), |size| size.get().min(bytes.len()));
     let sample = Sample {
-        bytes: bytes.get(..size).unwrap_or(bytes),
+        bytes: &bytes[..size],
         truncated: is_prefix || size < bytes.len(),
     };
     detect_bom(sample)
@@ -352,7 +352,7 @@ fn detect_sample(bytes: &[u8], is_prefix: bool, options: &DetectOptions) -> Dete
 fn detect_bom(sample: Sample<'_>) -> Option<Detection> {
     let (encoding, bom_length) = Encoding::for_bom(sample.bytes)?;
     let body = Sample {
-        bytes: sample.bytes.get(bom_length..)?,
+        bytes: &sample.bytes[bom_length..],
         ..sample
     };
     let textual = decode_strict(encoding, body).is_some_and(|text| is_textual(&text));
@@ -519,15 +519,15 @@ fn decode_strict<'a>(encoding: &'static Encoding, sample: Sample<'a>) -> Option<
     }
     let mut bytes = sample.bytes;
     if sample.truncated {
-        bytes = bytes.get(..bytes.len() & !1).unwrap_or(bytes);
-        if let Some(&last) = bytes.last_chunk::<2>() {
+        bytes = &bytes[..bytes.len() & !1];
+        if let Some(last) = bytes.len().checked_sub(2).map(|start| &bytes[start..]) {
             let unit = if encoding == UTF_16LE {
-                u16::from_le_bytes(last)
+                u16::from_le_bytes([last[0], last[1]])
             } else {
-                u16::from_be_bytes(last)
+                u16::from_be_bytes([last[0], last[1]])
             };
             if HIGH_SURROGATES.contains(&unit) {
-                bytes = bytes.get(..bytes.len() - 2).unwrap_or(bytes);
+                bytes = &bytes[..bytes.len() - 2];
             }
         }
     }
@@ -542,7 +542,7 @@ fn decode_utf8(sample: Sample<'_>) -> Option<&str> {
                 && error.error_len().is_none()
                 && sample.bytes.len() - error.valid_up_to() <= UTF8_MAX_SEQUENCE_TAIL =>
         {
-            std::str::from_utf8(sample.bytes.get(..error.valid_up_to())?).ok()
+            std::str::from_utf8(&sample.bytes[..error.valid_up_to()]).ok()
         }
         Err(_) => None,
     }

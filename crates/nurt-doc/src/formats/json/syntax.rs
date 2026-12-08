@@ -6,7 +6,7 @@
 // Responsibility:   Syntax tree of a JSON or JSONC document with byte spans.
 // Dependencies:     jsonc_parser
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax tree of a JSON or JSONC document with byte spans.
@@ -70,26 +70,12 @@ pub(crate) struct Entry {
     pub(crate) comma: Option<usize>,
 }
 
-/// Entry returned for a position that a container does not hold; positions
-/// come from the container itself, so the entry is never reached for a
-/// well-formed document.
-static NO_ENTRY: Entry = Entry {
-    key: None,
-    value: 0,
-    comma: None,
-};
-
-/// The entry at `index` of `entries`.
-pub(crate) fn entry_at(entries: &[Entry], index: usize) -> &Entry {
-    entries.get(index).unwrap_or(&NO_ENTRY)
-}
-
 impl Entry {
     /// Offset where the entry starts: its key, or its value for elements.
     pub(crate) fn start(&self, tree: &Tree) -> usize {
         self.key
             .as_ref()
-            .map_or(tree.node(self.value).span.start, |key| key.span.start)
+            .map_or(tree.nodes[self.value].span.start, |key| key.span.start)
     }
 }
 
@@ -141,21 +127,6 @@ pub(crate) struct Tree {
     pub(crate) crlf_majority: bool,
     /// Styles of containers, computed when an edit first asks for them.
     pub(crate) styles: StyleCache,
-}
-
-/// Node returned for an id that the tree does not hold; ids come from the
-/// tree itself, so the node is never reached for a well-formed tree.
-static NO_NODE: Node = Node {
-    span: Span::new(0, 0),
-    kind: NodeKind::Null,
-    parent: None,
-};
-
-impl Tree {
-    /// The node `id`.
-    pub(crate) fn node(&self, id: NodeId) -> &Node {
-        self.nodes.get(id).unwrap_or(&NO_NODE)
-    }
 }
 
 /// Styles of the containers of one tree. The cache belongs to the tree and
@@ -246,7 +217,7 @@ pub(crate) fn parse(text: &str, dialect: Dialect) -> Result<Tree, SyntaxError> {
         .collect();
     let crlf = newlines
         .iter()
-        .filter(|offset| **offset > 0 && text.as_bytes().get(**offset - 1) == Some(&b'\r'))
+        .filter(|offset| **offset > 0 && text.as_bytes()[**offset - 1] == b'\r')
         .count();
     Ok(Tree {
         nodes: builder.nodes,
@@ -329,24 +300,15 @@ fn skip_string(bytes: &[u8], mut pos: usize) -> usize {
 /// Offset where the line comment starting at `pos` ends: before its line
 /// break, a `\r\n` pair included.
 fn skip_line_comment(bytes: &[u8], pos: usize) -> usize {
-    match bytes
-        .get(pos..)
-        .unwrap_or_default()
-        .iter()
-        .position(|&byte| byte == b'\n')
-    {
-        Some(offset) if offset > 2 && bytes.get(pos + offset - 1) == Some(&b'\r') => {
-            pos + offset - 1
-        }
+    match bytes[pos..].iter().position(|&byte| byte == b'\n') {
+        Some(offset) if offset > 2 && bytes[pos + offset - 1] == b'\r' => pos + offset - 1,
         Some(offset) => pos + offset,
         None => bytes.len(),
     }
 }
 
 fn skip_block_comment(bytes: &[u8], pos: usize) -> usize {
-    bytes
-        .get(pos + 2..)
-        .unwrap_or_default()
+    bytes[pos + 2..]
         .windows(2)
         .position(|pair| pair == b"*/")
         .map_or(bytes.len(), |offset| pos + 2 + offset + 2)
@@ -365,9 +327,7 @@ impl Builder<'_> {
         let id = self.nodes.len();
         if let NodeKind::Object(entries) | NodeKind::Array(entries) = &kind {
             for entry in entries {
-                if let Some(child) = self.nodes.get_mut(entry.value) {
-                    child.parent = Some(id);
-                }
+                self.nodes[entry.value].parent = Some(id);
             }
         }
         self.nodes.push(Node {
@@ -496,15 +456,12 @@ impl Builder<'_> {
         let mut comma = None;
         let mut pos = start;
         while pos < end {
-            let Some(&current) = bytes.get(pos) else {
-                break;
-            };
-            match current {
+            match bytes[pos] {
                 b' ' | b'\t' | b'\n' | b'\r' => pos += 1,
                 b'/' if self.dialect == Dialect::Jsonc
                     && matches!(bytes.get(pos + 1), Some(b'/' | b'*')) =>
                 {
-                    let comment_end = if bytes.get(pos + 1) == Some(&b'/') {
+                    let comment_end = if bytes[pos + 1] == b'/' {
                         skip_line_comment(bytes, pos)
                     } else {
                         skip_block_comment(bytes, pos)

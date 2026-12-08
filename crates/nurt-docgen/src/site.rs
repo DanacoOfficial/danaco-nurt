@@ -6,7 +6,7 @@
 // Responsibility:   Static documentation site.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Static documentation site.
@@ -108,7 +108,7 @@ pub fn relative_path(from_dir: &str, to: &str) -> String {
         .take_while(|(a, b)| a == b)
         .count();
     let mut parts: Vec<&str> = vec![".."; from.len() - common];
-    parts.extend(target.iter().skip(common));
+    parts.extend(&target[common..]);
     parts.join("/")
 }
 
@@ -118,10 +118,10 @@ fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
-    while let Some(&byte) = bytes.get(at) {
+    while at < bytes.len() {
         let escaped = bytes
             .get(at + 1..at + 3)
-            .filter(|pair| byte == b'%' && pair.iter().all(u8::is_ascii_hexdigit))
+            .filter(|pair| bytes[at] == b'%' && pair.iter().all(u8::is_ascii_hexdigit))
             .and_then(|pair| std::str::from_utf8(pair).ok())
             .and_then(|pair| u8::from_str_radix(pair, 16).ok());
         match escaped {
@@ -130,7 +130,7 @@ fn percent_decode(text: &str) -> String {
                 at += 3;
             }
             None => {
-                out.push(byte);
+                out.push(bytes[at]);
                 at += 1;
             }
         }

@@ -6,7 +6,7 @@
 // Responsibility:   Patch identifiers and patch text of commits.
 // Dependencies:     bstr, gix, gix_imara_diff, nurt_contracts, sha1
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Patch identifiers and patch text of commits.
@@ -263,9 +263,7 @@ impl<'a> LineDiff<'a> {
     /// with a letter, `_` or `$`, without trailing white space.
     fn function_context(&self, hunk: &Hunk) -> Option<&'a [u8]> {
         let start = usize::try_from(hunk.old.start).ok()?;
-        self.old
-            .get(..start)
-            .unwrap_or(self.old.as_slice())
+        self.old[..start.min(self.old.len())]
             .iter()
             .rev()
             .find(|line| {
@@ -274,7 +272,7 @@ impl<'a> LineDiff<'a> {
                 })
             })
             .map(|line| {
-                let line = line.get(..FUNCTION_CONTEXT_BYTES).unwrap_or(line);
+                let line = &line[..line.len().min(FUNCTION_CONTEXT_BYTES)];
                 line.trim_end_with(|c| c.is_ascii_whitespace())
             })
     }

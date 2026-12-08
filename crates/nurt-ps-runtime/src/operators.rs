@@ -6,7 +6,7 @@
 // Responsibility:   Binary operators: arithmetic, comparison, patterns, formatting, ranges.
 // Dependencies:     nurt_ps_syntax, fancy_regex, num_bigint, rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binary operators.
@@ -35,9 +35,7 @@ use crate::interp::{Flow, Interp, R, rt_err};
 use crate::lang_types::compare_text;
 use crate::numfmt;
 use crate::psobject::PsObject;
-use crate::value::{
-    DateTimeKind, PsArray, PsDateTime, PsHashtable, PsTimeSpan, Value, arg, fold_case,
-};
+use crate::value::{DateTimeKind, PsArray, PsDateTime, PsHashtable, PsTimeSpan, Value, fold_case};
 
 type RegexCache = Mutex<HashMap<(String, u8), Arc<Regex>>>;
 
@@ -108,19 +106,14 @@ pub(crate) fn compile_regex(pattern: &str, flags: RegexFlags) -> Result<Arc<Rege
     }
 }
 
-/// The character at `index`, `NUL` for a position outside `chars`.
-fn char_at(chars: &[char], index: usize) -> char {
-    chars.get(index).copied().unwrap_or_default()
-}
-
 fn translate_pattern(pattern: &str) -> String {
     let mut result = String::with_capacity(pattern.len());
     let chars: Vec<char> = pattern.chars().collect();
     let mut index = 0;
     while index < chars.len() {
-        let c = char_at(&chars, index);
+        let c = chars[index];
         if c == '\\' && index + 1 < chars.len() {
-            let next = char_at(&chars, index + 1);
+            let next = chars[index + 1];
             match next {
                 'Z' => result.push_str("(?=\\n?\\z)"),
                 'h' => result.push_str("[ \\t]"),
@@ -134,13 +127,13 @@ fn translate_pattern(pattern: &str) -> String {
         }
         if c == '('
             && index + 2 < chars.len()
-            && char_at(&chars, index + 1) == '?'
-            && char_at(&chars, index + 2) == '\''
+            && chars[index + 1] == '?'
+            && chars[index + 2] == '\''
         {
             let mut end = index + 3;
             let mut name = String::new();
-            while end < chars.len() && char_at(&chars, end) != '\'' {
-                name.push(char_at(&chars, end));
+            while end < chars.len() && chars[end] != '\'' {
+                name.push(chars[end]);
                 end += 1;
             }
             result.push_str(&format!("(?<{name}>"));
@@ -171,7 +164,7 @@ pub(crate) fn wildcard_match(pattern: &str, text: &str, ignore_case: bool) -> bo
         let mut star: Option<(usize, usize)> = None;
         while t < text.len() {
             if p < pattern.len() {
-                match char_at(pattern, p) {
+                match pattern[p] {
                     '*' => {
                         star = Some((p, t));
                         p += 1;
@@ -183,27 +176,27 @@ pub(crate) fn wildcard_match(pattern: &str, text: &str, ignore_case: bool) -> bo
                         continue;
                     }
                     '[' => {
-                        if let Some((matched, next)) = match_set(pattern, p, char_at(text, t)) {
+                        if let Some((matched, next)) = match_set(pattern, p, text[t]) {
                             if matched {
                                 p = next;
                                 t += 1;
                                 continue;
                             }
-                        } else if char_at(text, t) == '[' {
+                        } else if text[t] == '[' {
                             p += 1;
                             t += 1;
                             continue;
                         }
                     }
                     '`' if p + 1 < pattern.len() => {
-                        if char_at(pattern, p + 1) == char_at(text, t) {
+                        if pattern[p + 1] == text[t] {
                             p += 2;
                             t += 1;
                             continue;
                         }
                     }
                     c => {
-                        if c == char_at(text, t) {
+                        if c == text[t] {
                             p += 1;
                             t += 1;
                             continue;
@@ -220,7 +213,7 @@ pub(crate) fn wildcard_match(pattern: &str, text: &str, ignore_case: bool) -> bo
                 None => return false,
             }
         }
-        while p < pattern.len() && char_at(pattern, p) == '*' {
+        while p < pattern.len() && pattern[p] == '*' {
             p += 1;
         }
         p == pattern.len()
@@ -231,23 +224,20 @@ pub(crate) fn wildcard_match(pattern: &str, text: &str, ignore_case: bool) -> bo
 fn match_set(pattern: &[char], start: usize, c: char) -> Option<(bool, usize)> {
     let mut index = start + 1;
     let mut negate = false;
-    if index < pattern.len() && (char_at(pattern, index) == '!' || char_at(pattern, index) == '^') {
+    if index < pattern.len() && (pattern[index] == '!' || pattern[index] == '^') {
         negate = true;
         index += 1;
     }
     let mut matched = false;
     let mut first = true;
     while index < pattern.len() {
-        let current = char_at(pattern, index);
+        let current = pattern[index];
         if current == ']' && !first {
             return Some((matched != negate, index + 1));
         }
         first = false;
-        if index + 2 < pattern.len()
-            && char_at(pattern, index + 1) == '-'
-            && char_at(pattern, index + 2) != ']'
-        {
-            if current <= c && c <= char_at(pattern, index + 2) {
+        if index + 2 < pattern.len() && pattern[index + 1] == '-' && pattern[index + 2] != ']' {
+            if current <= c && c <= pattern[index + 2] {
                 matched = true;
             }
             index += 3;
@@ -525,25 +515,21 @@ pub(crate) fn format_string(
     let mut result = String::new();
     let mut index = 0;
     while index < chars.len() {
-        let c = char_at(&chars, index);
+        let c = chars[index];
         if c == '{' {
-            if index + 1 < chars.len() && char_at(&chars, index + 1) == '{' {
+            if index + 1 < chars.len() && chars[index + 1] == '{' {
                 result.push('{');
                 index += 2;
                 continue;
             }
             let mut end = index + 1;
-            while end < chars.len() && char_at(&chars, end) != '}' {
+            while end < chars.len() && chars[end] != '}' {
                 end += 1;
             }
             if end >= chars.len() {
                 return Err(format_error("Input string was not in a correct format"));
             }
-            let body: String = chars
-                .get(index + 1..end)
-                .unwrap_or_default()
-                .iter()
-                .collect();
+            let body: String = chars[index + 1..end].iter().collect();
             let item = parse_format_item(&body)
                 .map_err(|message| format_error(&message[..message.len() - 1]))?;
             let Some(value) = args.get(item.index) else {
@@ -567,7 +553,7 @@ pub(crate) fn format_string(
             continue;
         }
         if c == '}' {
-            if index + 1 < chars.len() && char_at(&chars, index + 1) == '}' {
+            if index + 1 < chars.len() && chars[index + 1] == '}' {
                 result.push('}');
                 index += 2;
                 continue;
@@ -667,13 +653,13 @@ fn expand_replacement(
     let mut index = 0;
     let group_count = regex.captures_len();
     while index < chars.len() {
-        let c = char_at(&chars, index);
+        let c = chars[index];
         if c != '$' || index + 1 >= chars.len() {
             result.push(c);
             index += 1;
             continue;
         }
-        let next = char_at(&chars, index + 1);
+        let next = chars[index + 1];
         match next {
             '$' => {
                 result.push('$');
@@ -700,8 +686,8 @@ fn expand_replacement(
             '{' => {
                 let mut end = index + 2;
                 let mut name = String::new();
-                while end < chars.len() && char_at(&chars, end) != '}' {
-                    name.push(char_at(&chars, end));
+                while end < chars.len() && chars[end] != '}' {
+                    name.push(chars[end]);
                     end += 1;
                 }
                 if end < chars.len() {
@@ -729,8 +715,8 @@ fn expand_replacement(
             digit if digit.is_ascii_digit() => {
                 let mut end = index + 1;
                 let mut digits = String::new();
-                while end < chars.len() && char_at(&chars, end).is_ascii_digit() {
-                    digits.push(char_at(&chars, end));
+                while end < chars.len() && chars[end].is_ascii_digit() {
+                    digits.push(chars[end]);
                     end += 1;
                 }
                 let mut take = digits.len();
@@ -1600,8 +1586,8 @@ impl Interp {
                 let items = array.to_vec();
                 match items.len() {
                     0 => return Err(rt_err("The -replace operator requires a pattern.")),
-                    1 => (arg(&items, 0), Value::from("")),
-                    _ => (arg(&items, 0), arg(&items, 1)),
+                    1 => (items[0].clone(), Value::from("")),
+                    _ => (items[0].clone(), items[1].clone()),
                 }
             }
             other => (other.clone(), Value::from("")),

@@ -6,13 +6,12 @@
 // Responsibility:   Corpus of bash habits: every case of `tests/d1/correction/bash` is translated in a live call and compared with its expected reaction.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Corpus of bash habits: every case of `tests/d1/correction/bash` is
 //! translated in a live call and compared with its expected reaction.
 
-#![allow(clippy::indexing_slicing)]
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;

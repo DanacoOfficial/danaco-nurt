@@ -6,7 +6,7 @@
 // Responsibility:   .NET compatible text of numbers, dates and time spans.
 // Dependencies:     rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! .NET compatible text of numbers, dates and time spans.
@@ -199,22 +199,16 @@ impl Dec {
         }
         let mut digits: Vec<u8> = self.int.bytes().collect();
         digits.extend(self.frac.bytes().take(places));
-        let round_up = self
-            .frac
-            .as_bytes()
-            .get(places)
-            .is_some_and(|digit| *digit >= b'5');
+        let round_up = self.frac.as_bytes()[places] >= b'5';
         let mut carry = round_up;
         let mut index = digits.len();
         while carry && index > 0 {
             index -= 1;
-            if let Some(digit) = digits.get_mut(index) {
-                if *digit == b'9' {
-                    *digit = b'0';
-                } else {
-                    *digit += 1;
-                    carry = false;
-                }
+            if digits[index] == b'9' {
+                digits[index] = b'0';
+            } else {
+                digits[index] += 1;
+                carry = false;
             }
         }
         if carry {
@@ -223,8 +217,8 @@ impl Dec {
         let split = digits.len() - places;
         Dec {
             negative: self.negative,
-            int: String::from_utf8_lossy(digits.get(..split).unwrap_or_default()).into_owned(),
-            frac: String::from_utf8_lossy(digits.get(split..).unwrap_or_default()).into_owned(),
+            int: String::from_utf8_lossy(&digits[..split]).into_owned(),
+            frac: String::from_utf8_lossy(&digits[split..]).into_owned(),
         }
     }
 
@@ -484,13 +478,13 @@ fn parse_custom_section(section: &str) -> CustomSection {
     // Tokens are stored as characters; a literal is kept as `\u{1}` followed
     // by the literal character so that digit placeholders stay unambiguous.
     while index < chars.len() {
-        let c = char_at(&chars, index);
+        let c = chars[index];
         let target_is_fraction = parsed.has_point;
         match c {
             '\'' | '"' => {
                 index += 1;
-                while index < chars.len() && char_at(&chars, index) != c {
-                    let literal = char_at(&chars, index);
+                while index < chars.len() && chars[index] != c {
+                    let literal = chars[index];
                     if target_is_fraction {
                         parsed.fraction.push('\u{1}');
                         parsed.fraction.push(literal);
@@ -504,7 +498,7 @@ fn parse_custom_section(section: &str) -> CustomSection {
             '\\' => {
                 index += 1;
                 if index < chars.len() {
-                    let literal = char_at(&chars, index);
+                    let literal = chars[index];
                     if target_is_fraction {
                         parsed.fraction.push('\u{1}');
                         parsed.fraction.push(literal);
@@ -517,9 +511,7 @@ fn parse_custom_section(section: &str) -> CustomSection {
             '.' if !parsed.has_point => parsed.has_point = true,
             ',' if !parsed.has_point => {
                 let digits_before = parsed.integer.iter().any(|t| *t == '0' || *t == '#');
-                let next_is_digit = chars
-                    .get(index + 1..)
-                    .unwrap_or_default()
+                let next_is_digit = chars[index + 1..]
                     .iter()
                     .find(|n| **n != ',')
                     .is_some_and(|n| *n == '0' || *n == '#');
@@ -605,8 +597,7 @@ fn format_custom_number(spec: &str, number: Num) -> Result<String, String> {
     } else {
         (0, negative)
     };
-    let section =
-        parse_custom_section(sections.get(section_index).map_or("", |text| text.as_ref()));
+    let section = parse_custom_section(&sections[section_index]);
     let mut value = dec.clone();
     value.negative = false;
     value = value.shifted(section.percent * 2 - section.scale_thousands * 3);
@@ -626,11 +617,11 @@ fn format_custom_number(spec: &str, number: Num) -> Result<String, String> {
     let mut tokens: Vec<(bool, char)> = Vec::new();
     let mut index = 0;
     while index < section.integer.len() {
-        if char_at(&section.integer, index) == '\u{1}' && index + 1 < section.integer.len() {
-            tokens.push((true, char_at(&section.integer, index + 1)));
+        if section.integer[index] == '\u{1}' && index + 1 < section.integer.len() {
+            tokens.push((true, section.integer[index + 1]));
             index += 2;
         } else {
-            tokens.push((false, char_at(&section.integer, index)));
+            tokens.push((false, section.integer[index]));
             index += 1;
         }
     }
@@ -676,9 +667,9 @@ fn format_custom_number(spec: &str, number: Num) -> Result<String, String> {
         let mut fraction_digits = rounded.frac.chars();
         let mut index = 0;
         while index < section.fraction.len() {
-            let c = char_at(&section.fraction, index);
+            let c = section.fraction[index];
             if c == '\u{1}' && index + 1 < section.fraction.len() {
-                pieces.push((char_at(&section.fraction, index + 1), None));
+                pieces.push((section.fraction[index + 1], None));
                 index += 2;
                 continue;
             }
@@ -817,25 +808,14 @@ pub(crate) fn ticks_from_civil(
     Some(days * TICKS_PER_DAY + seconds * TICKS_PER_SECOND + i64::from(sub_ticks))
 }
 
-/// Character of `chars` at `index`, or NUL when `index` is out of range.
-fn char_at(chars: &[char], index: usize) -> char {
-    chars.get(index).copied().unwrap_or_default()
-}
-
 /// Name of month `month` (1-12).
 pub(crate) fn month_name(month: u32) -> &'static str {
-    MONTH_NAMES
-        .get((month.clamp(1, 12) - 1) as usize)
-        .copied()
-        .unwrap_or_default()
+    MONTH_NAMES[(month.clamp(1, 12) - 1) as usize]
 }
 
 /// Name of weekday `weekday` (0 is Sunday).
 pub(crate) fn day_name(weekday: u32) -> &'static str {
-    DAY_NAMES
-        .get((weekday % 7) as usize)
-        .copied()
-        .unwrap_or_default()
+    DAY_NAMES[(weekday % 7) as usize]
 }
 
 fn standard_date_pattern(letter: char) -> Option<&'static str> {
@@ -890,9 +870,9 @@ pub(crate) fn format_datetime(
     let mut text = String::new();
     let mut index = 0;
     while index < chars.len() {
-        let c = char_at(&chars, index);
+        let c = chars[index];
         let mut run = 1;
-        while index + run < chars.len() && char_at(&chars, index + run) == c {
+        while index + run < chars.len() && chars[index + run] == c {
             run += 1;
         }
         match c {
@@ -1015,8 +995,8 @@ pub(crate) fn format_datetime(
             }
             '\'' | '"' => {
                 index += 1;
-                while index < chars.len() && char_at(&chars, index) != c {
-                    text.push(char_at(&chars, index));
+                while index < chars.len() && chars[index] != c {
+                    text.push(chars[index]);
                     index += 1;
                 }
                 index += 1;
@@ -1024,7 +1004,7 @@ pub(crate) fn format_datetime(
             '\\' => {
                 index += 1;
                 if index < chars.len() {
-                    text.push(char_at(&chars, index));
+                    text.push(chars[index]);
                     index += 1;
                 }
             }
@@ -1124,9 +1104,9 @@ pub(crate) fn format_timespan(spec: &str, ticks: i64) -> Result<String, String> 
             }
             let mut index = 0;
             while index < chars.len() {
-                let c = char_at(&chars, index);
+                let c = chars[index];
                 let mut run = 1;
-                while index + run < chars.len() && char_at(&chars, index + run) == c {
+                while index + run < chars.len() && chars[index + run] == c {
                     run += 1;
                 }
                 match c {
@@ -1147,15 +1127,15 @@ pub(crate) fn format_timespan(spec: &str, ticks: i64) -> Result<String, String> 
                     '\\' => {
                         index += 1;
                         if index < chars.len() {
-                            text.push(char_at(&chars, index));
+                            text.push(chars[index]);
                         }
                         index += 1;
                         continue;
                     }
                     '\'' | '"' => {
                         index += 1;
-                        while index < chars.len() && char_at(&chars, index) != c {
-                            text.push(char_at(&chars, index));
+                        while index < chars.len() && chars[index] != c {
+                            text.push(chars[index]);
                             index += 1;
                         }
                         index += 1;

@@ -6,7 +6,7 @@
 // Responsibility:   XML property lists on the lossless XML tree.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! XML property lists on the lossless XML tree.
@@ -188,9 +188,7 @@ impl Walk<'_> {
 
     fn entries(&mut self, node: NodeId, children: &[XmlNode], depth: usize) -> Result<(), Error> {
         for pair in children.chunks(2) {
-            let Some(&key) = pair.first() else {
-                continue;
-            };
+            let key = pair[0];
             let key_range = element_range(self.xml, key)?;
             if self.xml.name(key) != "key" {
                 let message = format!("expected <key> in <dict>, found <{}>", self.xml.name(key));

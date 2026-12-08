@@ -6,7 +6,7 @@
 // Responsibility:   Node events of a YAML stream read with the `saphyr-parser` event parser.
 // Dependencies:     saphyr_parser
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Node events of a YAML stream read with the `saphyr-parser` event parser.
@@ -155,10 +155,7 @@ impl CharMap {
 
     fn byte(&self, index: usize) -> usize {
         let position = self.extra.partition_point(|&(start, _)| start <= index);
-        let extra = position
-            .checked_sub(1)
-            .and_then(|last| self.extra.get(last))
-            .map_or(0, |pair| pair.1);
+        let extra = position.checked_sub(1).map_or(0, |last| self.extra[last].1);
         (index + extra).min(self.len)
     }
 }

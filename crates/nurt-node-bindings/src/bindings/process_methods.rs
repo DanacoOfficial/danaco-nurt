@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('process_methods') binding: process information and control.
 // Dependencies:     std, nurt_js, crate::environment, crate::errors, crate::uv, crate::sys, crate::dotenv
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `process_methods` binding.
@@ -152,8 +152,8 @@ fn hrtime_bigint(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value>
         .persistent_get(handle)
         .ok_or_else(|| errors::invalid_state("the hrtime buffer was released"))?;
     scope.with_bytes(view, &mut |bytes| {
-        if let Some(head) = bytes.first_chunk_mut::<8>() {
-            *head = ns.to_ne_bytes();
+        if bytes.len() >= 8 {
+            bytes[..8].copy_from_slice(&ns.to_ne_bytes());
         }
     });
     Ok(scope.undefined())

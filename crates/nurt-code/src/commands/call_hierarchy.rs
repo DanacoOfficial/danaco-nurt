@@ -6,7 +6,7 @@
 // Responsibility:   The `code.call_hierarchy` stage.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.call_hierarchy` stage.
@@ -274,7 +274,7 @@ fn mask_non_code(body: &str, spans: &[nurt_contracts::services::ClassifiedSpan])
         let end = usize::try_from(span.bytes.end)
             .unwrap_or(usize::MAX)
             .min(bytes.len());
-        for byte in bytes.get_mut(start..end).unwrap_or_default() {
+        for byte in &mut bytes[start..end] {
             if *byte != b'\n' {
                 *byte = b' ';
             }

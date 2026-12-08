@@ -6,7 +6,7 @@
 // Responsibility:   The `exec` record of a byte pipe.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `exec` record of a byte pipe.
@@ -16,7 +16,7 @@
 //! reached and the use of resources are those of the whole pipe, and `stages`
 //! lists every program.
 
-use nurt_contracts::error::{Error, ErrorCode};
+use nurt_contracts::error::Error;
 use nurt_contracts::record::{Exec, KilledBy, PipeStage};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::value::Size;
@@ -41,16 +41,9 @@ pub(super) struct Built {
 }
 
 /// Builds the record of a pipe that ended.
-pub(super) fn build(plan: &PipePlan, finished: &Finished) -> Result<Built, Error> {
-    let (Some(deciding), Some(run)) = (
-        plan.programs.get(finished.deciding),
-        finished.stages.get(finished.deciding),
-    ) else {
-        return Err(Error::new(
-            ErrorCode::Internal,
-            "the deciding program of a pipe has no record",
-        ));
-    };
+pub(super) fn build(plan: &PipePlan, finished: &Finished) -> Built {
+    let deciding = &plan.programs[finished.deciding];
+    let run = &finished.stages[finished.deciding];
     let result = RunResult {
         pid: run.pid,
         started: run.started,
@@ -122,9 +115,7 @@ pub(super) fn build(plan: &PipePlan, finished: &Finished) -> Result<Built, Error
         (!paths.is_empty()).then_some(paths)
     };
     if let Some(path) = &plan.redirect.stdout {
-        if let Some(last_stage) = finished.stages.get(last) {
-            exec.stdout_bytes = last_stage.stdout_bytes;
-        }
+        exec.stdout_bytes = finished.stages[last].stdout_bytes;
         exec.stdout_file = Some(record_path(path, platform));
         exec.output_file = None;
     }
@@ -188,11 +179,11 @@ pub(super) fn build(plan: &PipePlan, finished: &Finished) -> Result<Built, Error
                 })
             }),
     );
-    Ok(Built {
+    Built {
         notes: run_notes,
         exec,
         error,
-    })
+    }
 }
 
 /// Distinct texts of several lists, in order of first appearance; `None`

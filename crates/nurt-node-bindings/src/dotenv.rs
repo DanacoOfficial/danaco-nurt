@@ -6,7 +6,7 @@
 // Responsibility:   Parser of .env files for process.loadEnvFile and --env-file.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of `.env` files.
@@ -28,21 +28,17 @@ pub fn parse(text: &str) -> Vec<(String, String)> {
         if position >= chars.len() {
             break;
         }
-        if chars.get(position) == Some(&'#') {
+        if chars[position] == '#' {
             position = skip_line(&chars, position);
             continue;
         }
         let line_end = skip_line(&chars, position);
-        let equals = (position..line_end).find(|index| chars.get(*index) == Some(&'='));
+        let equals = (position..line_end).find(|index| chars[*index] == '=');
         let Some(equals) = equals else {
             position = line_end;
             continue;
         };
-        let mut key: String = chars
-            .get(position..equals)
-            .unwrap_or_default()
-            .iter()
-            .collect();
+        let mut key: String = chars[position..equals].iter().collect();
         key = key.trim().to_owned();
         if let Some(rest) = key.strip_prefix("export ") {
             key = rest.trim().to_owned();
@@ -76,14 +72,16 @@ pub fn apply_file(path: &str) -> std::io::Result<()> {
 }
 
 fn skip_blank(chars: &[char], mut position: usize) -> usize {
-    while matches!(chars.get(position), Some(' ' | '\t' | '\n')) {
+    while position < chars.len()
+        && (chars[position] == ' ' || chars[position] == '\t' || chars[position] == '\n')
+    {
         position += 1;
     }
     position
 }
 
 fn skip_line(chars: &[char], mut position: usize) -> usize {
-    while chars.get(position).is_some_and(|c| *c != '\n') {
+    while position < chars.len() && chars[position] != '\n' {
         position += 1;
     }
     if position < chars.len() {
@@ -95,30 +93,21 @@ fn skip_line(chars: &[char], mut position: usize) -> usize {
 
 fn parse_value(chars: &[char], start: usize) -> (String, usize) {
     let mut position = start;
-    while matches!(chars.get(position), Some(' ' | '\t')) {
+    while position < chars.len() && (chars[position] == ' ' || chars[position] == '\t') {
         position += 1;
     }
-    if let Some(&quote) = chars.get(position)
-        && matches!(quote, '"' | '\'' | '`')
-        && let Some(close) =
-            (position + 1..chars.len()).find(|index| chars.get(*index) == Some(&quote))
-    {
-        let mut value: String = chars
-            .get(position + 1..close)
-            .unwrap_or_default()
-            .iter()
-            .collect();
-        if quote == '"' {
-            value = value.replace("\\n", "\n");
+    if position < chars.len() && matches!(chars[position], '"' | '\'' | '`') {
+        let quote = chars[position];
+        if let Some(close) = (position + 1..chars.len()).find(|index| chars[*index] == quote) {
+            let mut value: String = chars[position + 1..close].iter().collect();
+            if quote == '"' {
+                value = value.replace("\\n", "\n");
+            }
+            return (value, skip_line(chars, close));
         }
-        return (value, skip_line(chars, close));
     }
     let line_end = skip_line(chars, position);
-    let mut raw: String = chars
-        .get(position..line_end)
-        .unwrap_or_default()
-        .iter()
-        .collect();
+    let mut raw: String = chars[position..line_end].iter().collect();
     if let Some(comment) = raw.find('#') {
         raw.truncate(comment);
     }

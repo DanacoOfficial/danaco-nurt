@@ -333,7 +333,7 @@ impl Printer {
             self.newline();
             if branches.len() > 1 {
                 self.heredoc_done = false;
-                self.if_clause(branches.get(1..).unwrap_or_default(), else_body);
+                self.if_clause(&branches[1..], else_body);
                 self.out.push(';');
             } else if let Some(rest) = else_body {
                 self.list(&rest.items, true);

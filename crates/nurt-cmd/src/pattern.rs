@@ -6,7 +6,7 @@
 // Responsibility:   Wildcard matching of file names with the rules of cmd.exe.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Wildcard matching of file names with the rules of cmd.exe.
@@ -91,32 +91,20 @@ fn step(token: Token, name: &[char], at: usize, dos_star_end: usize, reached: &m
     match token {
         Token::Literal(c) => {
             if here == Some(c) {
-                mark(reached, at + 1);
+                reached[at + 1] = true;
             }
         }
-        Token::Star => {
-            if let Some(tail) = reached.get_mut(at..) {
-                tail.fill(true);
-            }
-        }
-        Token::DosStar => mark(reached, at.max(dos_star_end)),
+        Token::Star => reached[at..].fill(true),
+        Token::DosStar => reached[at.max(dos_star_end)] = true,
         Token::DosDot => match here {
-            Some('.') => mark(reached, at + 1),
-            None => mark(reached, at),
+            Some('.') => reached[at + 1] = true,
+            None => reached[at] = true,
             Some(_) => {}
         },
         Token::DosQm => match here {
-            Some('.') | None => mark(reached, at),
-            Some(_) => mark(reached, at + 1),
+            Some('.') | None => reached[at] = true,
+            Some(_) => reached[at + 1] = true,
         },
-    }
-}
-
-/// Marks the position `at` as reached; a position outside the table is
-/// ignored.
-fn mark(reached: &mut [bool], at: usize) {
-    if let Some(flag) = reached.get_mut(at) {
-        *flag = true;
     }
 }
 
@@ -126,10 +114,10 @@ fn matches_name(tokens: &[Token], name: &str) -> bool {
     let len = name.len();
     let dos_star_end = name.iter().rposition(|&c| c == '.').unwrap_or(len);
     let mut current = vec![false; len + 1];
-    mark(&mut current, 0);
+    current[0] = true;
     for &token in tokens {
         let mut reached = vec![false; len + 1];
-        for at in (0..=len).filter(|&at| current.get(at).copied().unwrap_or(false)) {
+        for at in (0..=len).filter(|&at| current[at]) {
             step(token, &name, at, dos_star_end, &mut reached);
         }
         if !reached.iter().any(|&on| on) {
@@ -137,7 +125,7 @@ fn matches_name(tokens: &[Token], name: &str) -> bool {
         }
         current = reached;
     }
-    current.get(len).copied().unwrap_or(false)
+    current[len]
 }
 
 /// Reports whether `pattern` selects the file whose long name is `long_name`
@@ -167,7 +155,7 @@ pub(crate) fn split_dir_and_pattern(path: &str) -> (&str, &str) {
     let bytes = path.as_bytes();
     let cut = match path.rfind(['\\', '/']) {
         Some(index) => index + 1,
-        None if matches!(bytes, [drive, b':', ..] if drive.is_ascii_alphabetic()) => 2,
+        None if bytes.len() >= 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic() => 2,
         None => 0,
     };
     path.split_at(cut)

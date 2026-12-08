@@ -6,7 +6,7 @@
 // Responsibility:   Modifiers of argument and loop-variable references: %~fdpnxsatz and %~$PATH:.
 // Dependencies:     env
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Modifiers of argument and loop-variable references: `%~fdpnxsatz1`
@@ -251,15 +251,14 @@ pub fn parse_reference(text: &str, is_target: &dyn Fn(char) -> bool) -> Option<R
     match chars.get(prefix) {
         Some('$') => parse_search_reference(&chars, prefix, is_target),
         Some(&target) if is_target(target) => Some(Reference {
-            modifiers: Modifiers::from_letters(chars.get(..prefix)?, None),
+            modifiers: Modifiers::from_letters(&chars[..prefix], None),
             target,
             length: prefix + 1,
         }),
         _ => {
             let last = *chars.get(prefix.checked_sub(1)?)?;
-            let letters = chars.get(..prefix - 1)?;
             is_target(last).then(|| Reference {
-                modifiers: Modifiers::from_letters(letters, None),
+                modifiers: Modifiers::from_letters(&chars[..prefix - 1], None),
                 target: last,
                 length: prefix,
             })
@@ -273,7 +272,7 @@ fn parse_search_reference(
     prefix: usize,
     is_target: &dyn Fn(char) -> bool,
 ) -> Option<Reference> {
-    let after = chars.get(prefix + 1..)?;
+    let after = &chars[prefix + 1..];
     let colon = after.iter().position(|c| *c == ':')?;
     if colon == 0 {
         return None;
@@ -282,9 +281,9 @@ fn parse_search_reference(
     if !is_target(target) {
         return None;
     }
-    let variable: String = after.get(..colon)?.iter().collect();
+    let variable: String = after[..colon].iter().collect();
     Some(Reference {
-        modifiers: Modifiers::from_letters(chars.get(..prefix)?, Some(variable)),
+        modifiers: Modifiers::from_letters(&chars[..prefix], Some(variable)),
         target,
         length: prefix + colon + 3,
     })
@@ -471,9 +470,7 @@ fn split_drive(path: &str) -> (&str, &str) {
         return path.split_at(second.map_or(path.len(), |index| index + 2));
     }
     let bytes = path.as_bytes();
-    if let [drive, b':', ..] = bytes
-        && drive.is_ascii_alphabetic()
-    {
+    if bytes.len() >= 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic() {
         return path.split_at(2);
     }
     ("", path)

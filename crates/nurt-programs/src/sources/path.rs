@@ -6,7 +6,7 @@
 // Responsibility:   Executable files in `PATH`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Executable files in `PATH`.
@@ -131,7 +131,7 @@ pub fn scan(
                 hits.push(PathHit { name, path: host });
             }
         }
-        order_by_pathext(env, hits.get_mut(start..).unwrap_or_default());
+        order_by_pathext(env, &mut hits[start..]);
     }
     Ok(hits)
 }

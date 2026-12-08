@@ -6,7 +6,7 @@
 // Responsibility:   IBM code page 852, the DOS Central European code page.
 // Dependencies:     oem_cp
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! IBM code page 852, the DOS Central European code page.
@@ -28,10 +28,7 @@ pub(super) fn decode(bytes: &[u8]) -> String {
 
 fn decode_byte(byte: u8) -> char {
     match byte.checked_sub(UPPER_HALF) {
-        Some(index) => DECODING_TABLE_CP852
-            .get(usize::from(index))
-            .copied()
-            .unwrap_or(char::REPLACEMENT_CHARACTER),
+        Some(index) => DECODING_TABLE_CP852[usize::from(index)],
         None => char::from(byte),
     }
 }

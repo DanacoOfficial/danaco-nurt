@@ -130,8 +130,8 @@ impl Shell {
         if pipeline.negated {
             self.suppress_errexit += 1;
         }
-        let result = if let [only] = pipeline.commands.as_slice() {
-            let outcome = self.run_command(only);
+        let result = if pipeline.commands.len() == 1 {
+            let outcome = self.run_command(&pipeline.commands[0]);
             if let Ok(status) = &outcome {
                 self.set_pipe_status(&[*status]);
             }

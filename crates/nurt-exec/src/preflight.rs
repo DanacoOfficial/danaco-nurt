@@ -130,18 +130,16 @@ pub(crate) fn into_error(findings: &[Finding]) -> Error {
         let paths: Vec<String> = findings.iter().map(|f| f.path.clone()).collect();
         return conflict_error(&paths);
     }
-    let Some(lead) = findings.iter().min_by_key(|finding| rank(finding.code)) else {
-        return Error::new(
-            ErrorCode::Internal,
-            "the operation was refused without a finding",
-        );
-    };
+    let lead = findings
+        .iter()
+        .min_by_key(|finding| rank(finding.code))
+        .unwrap_or(&findings[0]);
     let list: Vec<String> = findings
         .iter()
         .map(|finding| format!("{} ({})", finding.message, finding.code))
         .collect();
     let message = if findings.len() == 1 {
-        lead.message.clone()
+        findings[0].message.clone()
     } else {
         format!(
             "{} problems found before the operation started and nothing was changed: {}",

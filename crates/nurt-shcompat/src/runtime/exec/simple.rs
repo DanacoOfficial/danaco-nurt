@@ -111,7 +111,7 @@ fn keyword_assignment(word: &crate::ast::Word) -> Option<Assignment> {
     if !rest.is_empty() {
         parts.push(crate::ast::WordPart::Literal(rest.to_owned()));
     }
-    parts.extend(word.parts.get(1..).unwrap_or_default().iter().cloned());
+    parts.extend(word.parts[1..].iter().cloned());
     Some(Assignment {
         name: name.to_owned(),
         index: None,
@@ -371,10 +371,7 @@ impl Shell {
         // A process of a pipeline runs a program in place; any other command
         // that the flag was set for ends the claim.
         let in_place = std::mem::take(&mut self.exec_directly);
-        let Some((name, arguments)) = words.split_first() else {
-            return Ok(0);
-        };
-        let name = name.as_str();
+        let name = words[0].as_str();
         let function = if allow_function {
             self.functions.get(name).cloned()
         } else {
@@ -404,9 +401,9 @@ impl Shell {
             }
         };
         let result = if let Some(body) = &function {
-            self.call_function(name, body, arguments.to_vec())
+            self.call_function(name, body, words[1..].to_vec())
         } else if let Some(found) = &builtin {
-            builtins::invoke(found, self, name, arguments)
+            builtins::invoke(found, self, name, &words[1..])
         } else {
             Ok(127)
         };
@@ -544,10 +541,7 @@ impl Shell {
         redirects: &[Redirect],
         in_place: bool,
     ) -> Flow<i32> {
-        let Some((name, arguments)) = words.split_first() else {
-            return Ok(0);
-        };
-        let name = name.as_str();
+        let name = words[0].as_str();
         if self.state.options.restricted && name.contains('/') {
             let message = format!("{name}: restricted: cannot specify `/' in command names");
             return self.report_unrunnable(redirects, &message, 1);
@@ -623,11 +617,11 @@ impl Shell {
                 let _ = sys::set_signal(libc::SIGPIPE, Disposition::Default);
                 let error = Process::new(&path)
                     .arg0(name)
-                    .args(arguments)
+                    .args(&words[1..])
                     .env_clear()
                     .envs(&environment)
                     .exec();
-                let status = self.exec_failure(&path, &error, arguments);
+                let status = self.exec_failure(&path, &error, &words[1..]);
                 sys::exit_now(status)
             }
             Ok(Fork::Parent(pid)) => {
@@ -657,7 +651,7 @@ impl Shell {
         if error.raw_os_error() == Some(libc::ENOEXEC)
             && let Ok(bytes) = std::fs::read(path)
         {
-            let head = bytes.get(..bytes.len().min(256)).unwrap_or_default();
+            let head = &bytes[..bytes.len().min(256)];
             if !head.contains(&0) {
                 let text = String::from_utf8_lossy(&bytes).into_owned();
                 self.enter_subshell();

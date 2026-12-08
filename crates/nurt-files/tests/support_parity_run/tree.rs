@@ -6,7 +6,7 @@
 // Responsibility:   File trees of the parity scenarios on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File trees of the parity scenarios on the virtual file system.
@@ -15,7 +15,6 @@
 //! generated content, links, modes and modification times), takes snapshots
 //! of the tree below the root and checks the `fs_after` assertions.
 
-#![allow(clippy::indexing_slicing)]
 use std::collections::BTreeMap;
 use std::time::Duration;
 

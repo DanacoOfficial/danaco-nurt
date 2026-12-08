@@ -6,7 +6,7 @@
 // Responsibility:   Lines moved within a file and copied between files, attributed to the commit that wrote them, as `git blame -M` and `-C` attribute them.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lines moved within a file and copied between files, attributed to the
@@ -125,7 +125,7 @@ impl<'a> Moves<'a> {
         let all = lines::split_lines(&blob);
         let first = (piece.source_start as usize).min(all.len());
         let last = (first + piece.len as usize).min(all.len());
-        let chunk = all.get(first..last).unwrap_or_default();
+        let chunk = &all[first..last];
         let mut found: Vec<Piece> = Vec::new();
         let mut work: Vec<Range<usize>> = std::iter::once(0..chunk.len()).collect();
         while let Some(part) = work.pop() {
@@ -161,7 +161,7 @@ impl<'a> Moves<'a> {
         if part.is_empty() {
             return Ok(None);
         }
-        let text: Vec<u8> = chunk.get(part.clone()).unwrap_or_default().concat();
+        let text: Vec<u8> = chunk[part.clone()].concat();
         for parent in parents {
             let parent_tree = self.repo.tree_of(*parent)?;
             for source in self.sources(parent_tree, tree, &piece.path)? {
@@ -313,9 +313,7 @@ fn best_block(
     let text_lines = lines::split_lines(text);
     let mut best: Option<(usize, usize, usize, usize)> = None;
     let mut consider = |chunk_at: usize, parent_at: usize, count: usize| {
-        let score: usize = text_lines
-            .get(chunk_at..chunk_at + count)
-            .unwrap_or_default()
+        let score: usize = text_lines[chunk_at..chunk_at + count]
             .iter()
             .map(|line| {
                 line.iter()

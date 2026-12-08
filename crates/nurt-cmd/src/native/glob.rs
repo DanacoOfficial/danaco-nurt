@@ -6,7 +6,7 @@
 // Responsibility:   Windows wildcard matching and expansion of file specifications.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Windows wildcard matching and expansion of file specifications.
@@ -41,12 +41,13 @@ fn match_chars(pattern: &[char], name: &[char]) -> bool {
     let mut pattern_index = 0;
     let mut name_index = 0;
     let mut star: Option<(usize, usize)> = None;
-    while let Some(&name_char) = name.get(name_index) {
-        let current = pattern.get(pattern_index).copied();
-        if current == Some('*') {
+    while name_index < name.len() {
+        if pattern_index < pattern.len() && pattern[pattern_index] == '*' {
             star = Some((pattern_index, name_index));
             pattern_index += 1;
-        } else if current.is_some_and(|c| c == '?' || c == name_char) {
+        } else if pattern_index < pattern.len()
+            && (pattern[pattern_index] == '?' || pattern[pattern_index] == name[name_index])
+        {
             pattern_index += 1;
             name_index += 1;
         } else if let Some((star_pattern, star_name)) = star {
@@ -57,7 +58,7 @@ fn match_chars(pattern: &[char], name: &[char]) -> bool {
             return false;
         }
     }
-    while pattern.get(pattern_index) == Some(&'*') {
+    while pattern_index < pattern.len() && pattern[pattern_index] == '*' {
         pattern_index += 1;
     }
     pattern_index == pattern.len()
@@ -71,9 +72,7 @@ pub(crate) fn wildcard_match(pattern: &str, name: &str) -> bool {
         return true;
     }
     if pattern.ends_with(".*") && !name.contains('.') {
-        let shortened = pattern_chars
-            .get(..pattern_chars.len().saturating_sub(2))
-            .unwrap_or_default();
+        let shortened = &pattern_chars[..pattern_chars.len() - 2];
         return match_chars(shortened, &name_chars);
     }
     false

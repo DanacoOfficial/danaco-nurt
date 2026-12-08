@@ -6,7 +6,7 @@
 // Responsibility:   Place of the cursor in the tokens of a program text.
 // Dependencies:     nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Place of the cursor in the tokens of a program text.
@@ -141,17 +141,14 @@ pub(crate) fn place(text: &str, tokens: &[Token], offset: usize, variant: Varian
     }
     let before = tokens.partition_point(|token| token.range.end <= offset);
     let word = word_start(tokens, before, offset);
-    let start = tokens
-        .get(word)
-        .filter(|_| word < before)
-        .map_or(offset, |token| token.range.start);
+    let start = if word < before {
+        tokens[word].range.start
+    } else {
+        offset
+    };
     let replace = start..offset;
-    let previous = word.checked_sub(1).and_then(|index| tokens.get(index));
-    if let Some(previous) = previous
-        && previous.kind == TokenKind::At
-        && previous.range.end == start
-    {
-        let names = let_names(text, tokens.get(..word).unwrap_or_default());
+    if word > 0 && tokens[word - 1].kind == TokenKind::At && tokens[word - 1].range.end == start {
+        let names = let_names(text, &tokens[..word]);
         return Place::Reference { names, replace };
     }
     let Some(segment) = segment(text, tokens, word, variant) else {
@@ -194,7 +191,7 @@ pub(crate) fn place(text: &str, tokens: &[Token], offset: usize, variant: Varian
         args.last()
             .is_none_or(|token| token.kind == TokenKind::Comma)
     } else {
-        let spaced = previous.is_some_and(|token| token.range.end < start);
+        let spaced = tokens[word - 1].range.end < start;
         spaced && args.last().is_none_or(|token| !is_operator(&token.kind))
     };
     if !opens_argument {
@@ -227,7 +224,7 @@ pub(crate) fn target(
                 .iter()
                 .position(|token| token.range.end == offset && token.kind == TokenKind::Ident)
         })?;
-    let token = tokens.get(index)?;
+    let token = &tokens[index];
     if token.kind != TokenKind::Ident {
         return None;
     }
@@ -270,9 +267,7 @@ pub(crate) fn upstream(
         return names;
     };
     while let Some(pipe) = current.start.checked_sub(1)
-        && tokens
-            .get(pipe)
-            .is_some_and(|token| token.kind == TokenKind::PipeGt)
+        && tokens[pipe].kind == TokenKind::PipeGt
         && let Some(previous) = segment(text, tokens, pipe, variant)
         && let Some(command) = &previous.command
     {
@@ -358,7 +353,7 @@ fn argument_labels(text: &str, args: &[Token], call: bool) -> Vec<Option<String>
         } else {
             index
                 .checked_sub(1)
-                .and_then(|previous| args.get(previous))
+                .map(|previous| &args[previous])
                 .is_none_or(|previous| {
                     token.space_before
                         && !is_operator(&token.kind)
@@ -400,8 +395,8 @@ struct Segment {
 fn segment(text: &str, tokens: &[Token], end: usize, variant: Variant) -> Option<Segment> {
     let end = end.min(tokens.len());
     let mut depth = 0_usize;
-    for (index, token) in tokens.iter().enumerate().take(end).rev() {
-        match token.kind {
+    for index in (0..end).rev() {
+        match tokens[index].kind {
             TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => depth += 1,
             TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace if depth > 0 => depth -= 1,
             TokenKind::LParen => return Some(opened(text, tokens, index, end, variant)),
@@ -430,7 +425,7 @@ fn starting(text: &str, tokens: &[Token], first: usize, end: usize) -> Segment {
 /// Stage inside the parenthesis at index `paren`: the arguments of a call in
 /// variant B, otherwise a nested pipeline.
 fn opened(text: &str, tokens: &[Token], paren: usize, end: usize, variant: Variant) -> Segment {
-    let callee = paren.checked_sub(1).and_then(|index| tokens.get(index));
+    let callee = paren.checked_sub(1).map(|index| &tokens[index]);
     let is_call = variant == Variant::B
         && callee
             .is_some_and(|token| token.kind == TokenKind::Ident && token.glued == Glued::LParen);
@@ -451,12 +446,11 @@ fn opened(text: &str, tokens: &[Token], paren: usize, end: usize, variant: Varia
 /// Reads a command name starting at index `first`, before index `end`.
 fn chain(text: &str, tokens: &[Token], first: usize, end: usize) -> Option<Chain> {
     let end = end.min(tokens.len());
-    let first_token = tokens
-        .get(first)
-        .filter(|token| first < end && token.kind == TokenKind::Ident)?;
+    if first >= end || tokens[first].kind != TokenKind::Ident {
+        return None;
+    }
     let last = chain_end(tokens, first, end);
-    let last_token = tokens.get(last)?;
-    let range = first_token.range.start..last_token.range.end;
+    let range = tokens[first].range.start..tokens[last].range.end;
     Some(Chain {
         name: slice(text, &range),
         range,
@@ -502,24 +496,18 @@ fn dotted(tokens: &[Token], index: usize) -> bool {
 fn word_start(tokens: &[Token], before: usize, offset: usize) -> usize {
     let mut start = before;
     while start > 0 {
-        let Some(token) = tokens.get(start - 1) else {
-            break;
-        };
+        let token = &tokens[start - 1];
         let joined = if start == before {
             token.range.end == offset
         } else {
-            tokens.get(start).is_some_and(|next| adjacent(token, next))
+            adjacent(token, &tokens[start])
         };
         if !joined || !(is_word(&token.kind) || token.kind == TokenKind::Dot) {
             break;
         }
         start -= 1;
     }
-    while start < before
-        && tokens
-            .get(start)
-            .is_some_and(|token| token.kind == TokenKind::Dot)
-    {
+    while start < before && tokens[start].kind == TokenKind::Dot {
         start += 1;
     }
     start
@@ -537,18 +525,16 @@ fn in_literal_or_comment(text: &str, tokens: &[Token], offset: usize) -> bool {
     let before = tokens.partition_point(|token| token.range.end <= offset);
     let gap_start = before
         .checked_sub(1)
-        .and_then(|index| tokens.get(index))
-        .map_or(0, |token| token.range.end);
+        .map_or(0, |index| tokens[index].range.end);
     text.get(gap_start..offset)
         .is_some_and(|gap| gap.contains(['#', '"', '\'']))
 }
 
 /// Whether the `=` at `index` follows `let name`.
 pub(crate) fn binds_name(tokens: &[Token], index: usize) -> bool {
-    matches!(
-        index.checked_sub(2).and_then(|start| tokens.get(start..index)),
-        Some([keyword, name]) if keyword.kind == TokenKind::Let && name.kind == TokenKind::Ident
-    )
+    index >= 2
+        && tokens[index - 1].kind == TokenKind::Ident
+        && tokens[index - 2].kind == TokenKind::Let
 }
 
 /// Names bound by `let` in `tokens`, without repetitions.

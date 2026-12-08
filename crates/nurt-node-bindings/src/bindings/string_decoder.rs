@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('string_decoder') binding: streaming decoding of bytes split between chunks.
 // Dependencies:     nurt_js, crate::environment, crate::bindings::buffer
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `string_decoder` binding.
@@ -77,18 +77,10 @@ impl State {
         if bytes.len() < SIZE {
             return;
         }
-        if let Some(head) = bytes.get_mut(..4) {
-            head.fill(0);
-            if let Some(window) = head.get_mut(..self.held.len()) {
-                window.copy_from_slice(&self.held);
-            }
-        }
-        if let Some(slot) = bytes.get_mut(MISSING) {
-            *slot = self.missing;
-        }
-        if let Some(slot) = bytes.get_mut(BUFFERED) {
-            *slot = self.held.len() as u8;
-        }
+        bytes[..4].fill(0);
+        bytes[..self.held.len()].copy_from_slice(&self.held);
+        bytes[MISSING] = self.missing;
+        bytes[BUFFERED] = self.held.len() as u8;
     }
 }
 
@@ -96,9 +88,7 @@ impl State {
 /// complete, and the count of bytes that character still needs.
 fn utf8_tail(data: &[u8]) -> (usize, u8) {
     for back in 1..=data.len().min(3) {
-        let Some(&byte) = data.get(data.len() - back) else {
-            continue;
-        };
+        let byte = data[data.len() - back];
         if byte & 0xc0 == 0x80 {
             continue;
         }
@@ -127,12 +117,12 @@ fn split(encoding: EncodingId, data: &[u8]) -> (usize, u8) {
         EncodingId::Ucs2 => {
             let mut ready = data.len() - data.len() % 2;
             let mut missing = if data.len() % 2 == 1 { 1 } else { 0 };
-            if ready >= 2
-                && let Some(&pair) = data.get(ready - 2..ready).and_then(<[u8]>::first_chunk::<2>)
-                && (0xd800..=0xdbff).contains(&u16::from_le_bytes(pair))
-            {
-                ready -= 2;
-                missing = 2;
+            if ready >= 2 {
+                let last = u16::from_le_bytes([data[ready - 2], data[ready - 1]]);
+                if (0xd800..=0xdbff).contains(&last) {
+                    ready -= 2;
+                    missing = 2;
+                }
             }
             (ready, missing)
         }
@@ -170,10 +160,10 @@ fn decode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mut combined = std::mem::take(&mut state.held);
     combined.extend_from_slice(&data);
     let (ready, missing) = split(encoding, &combined);
-    state.held = combined.get(ready..).unwrap_or_default().to_vec();
+    state.held = combined[ready..].to_vec();
     state.missing = if state.held.is_empty() { 0 } else { missing };
     scope.with_bytes(state_value, &mut |bytes: &mut [u8]| state.write(bytes));
-    decode_bytes(scope, combined.get(..ready).unwrap_or_default(), encoding)
+    decode_bytes(scope, &combined[..ready], encoding)
 }
 
 fn flush(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
@@ -189,7 +179,7 @@ fn flush(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         EncodingId::Utf8 => scope.string("\u{fffd}"),
         EncodingId::Ucs2 => {
             let even = held.len() - held.len() % 2;
-            decode_bytes(scope, held.get(..even).unwrap_or_default(), encoding)
+            decode_bytes(scope, &held[..even], encoding)
         }
         _ => decode_bytes(scope, &held, encoding),
     }

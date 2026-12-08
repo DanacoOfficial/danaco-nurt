@@ -6,7 +6,7 @@
 // Responsibility:   Reading and creating 7z archives.
 // Dependencies:     nurt_contracts, sevenz_rust2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading and creating 7z archives.
@@ -314,7 +314,7 @@ where
     F: FnMut(usize, &ArchiveEntry, Content<'_>) -> Result<Flow, E>,
 {
     let mut next = 0;
-    for (block, block_data) in archive.blocks.iter().enumerate() {
+    for block in 0..archive.blocks.len() {
         let Some(&start) = archive.stream_map.block_first_file_index.get(block) else {
             break;
         };
@@ -334,7 +334,7 @@ where
             return Ok(());
         }
         next = end;
-        let flow = if is_encrypted(block_data) {
+        let flow = if is_encrypted(&archive.blocks[block]) {
             visit_undecoded(archive, start..end, true, &mut each)?
         } else {
             decode_block(decoder, start, &mut each)?

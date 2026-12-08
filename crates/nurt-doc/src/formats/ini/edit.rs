@@ -6,7 +6,7 @@
 // Responsibility:   Planning and verification of changes to INI documents.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning and verification of changes to INI documents.
@@ -113,7 +113,7 @@ pub(crate) fn plan_remove(doc: &IniDocument, key: &KeyPath) -> Result<Plan, Erro
     entries.sort_unstable();
     entries.dedup();
     for id in entries {
-        if !sections.contains(&doc.parsed.entry(id).section) {
+        if !sections.contains(&doc.parsed.entries[id].section) {
             planner.remove_entry(id);
         }
     }
@@ -140,11 +140,14 @@ fn collect_ids(node: &Node, sections: &mut Vec<usize>, entries: &mut Vec<usize>)
 /// Parent of a key that ends with `[+]`, or with an index equal to the
 /// length of an existing list.
 fn append_parent(doc: &IniDocument, key: &KeyPath) -> Result<Option<KeyPath>, Error> {
-    let Some((last, init)) = key.segments().split_last() else {
+    let Some(last) = key.segments().last() else {
         return Ok(None);
     };
-    let parent = KeyPath::new(key.document(), init.to_vec())
-        .map_err(|error| key_conflict(&error.to_string(), "key path", &[]))?;
+    let parent = KeyPath::new(
+        key.document(),
+        key.segments()[..key.segments().len() - 1].to_vec(),
+    )
+    .map_err(|error| key_conflict(&error.to_string(), "key path", &[]))?;
     match last {
         KeySegment::Append => Ok(Some(parent)),
         KeySegment::Index(index) if *index >= 0 => {
@@ -196,9 +199,7 @@ fn section_path_of(path: &[KeySegment], doc: &IniDocument) -> Vec<String> {
         let Some(position) = map.position(name) else {
             break;
         };
-        let Some((member, child)) = map.member(position) else {
-            break;
-        };
+        let (member, child) = &map.members[position];
         if !matches!(child, Node::Map(_)) {
             break;
         }
@@ -299,7 +300,7 @@ impl<'a> Planner<'a> {
                 "INI keys hold text; maps are possible only as sections",
             )),
             (Node::Leaf(id), Value::List(_)) => {
-                let entry = self.parsed().entry(*id);
+                let entry = &self.parsed().entries[*id];
                 if self.is_list_profile() || entry.list_suffix {
                     self.replace_occurrences(&[*id], &texts(value)?)
                 } else {
@@ -327,12 +328,12 @@ impl<'a> Planner<'a> {
     }
 
     fn set_entry_value(&mut self, id: usize, value: &str) -> Result<(), Error> {
-        let entry = self.parsed().entry(id);
+        let entry = &self.parsed().entries[id];
         self.plan.count += 1;
         if entry.value.as_deref() == Some(value) {
             return Ok(());
         }
-        let section = self.parsed().section(entry.section).path.clone();
+        let section = self.parsed().sections[entry.section].path.clone();
         self.plan
             .expected
             .push((section, self.folded(&entry.name), Some(value.to_owned())));
@@ -369,11 +370,10 @@ impl<'a> Planner<'a> {
             self.remove_entry(id);
         }
         if let (Some(&last), true) = (ids.last(), values.len() > ids.len()) {
-            let entry = self.parsed().entry(last);
+            let entry = &self.parsed().entries[last];
             let (name, section) = (entry.name.clone(), entry.section);
-            let lines = values
+            let lines = values[ids.len()..]
                 .iter()
-                .skip(ids.len())
                 .map(|value| self.entry_line(&name, value, section, Some(last)))
                 .collect::<Result<Vec<_>, _>>()?;
             self.insert_after_line(entry.last_line, &lines);
@@ -408,7 +408,7 @@ impl<'a> Planner<'a> {
                 let (mut sections, mut entries) = (Vec::new(), Vec::new());
                 collect_ids(node, &mut sections, &mut entries);
                 let parsed = self.parsed();
-                entries.retain(|&id| !sections.contains(&parsed.entry(id).section));
+                entries.retain(|&id| !sections.contains(&parsed.entries[id].section));
                 for section in sections {
                     self.remove_section(section);
                 }
@@ -445,7 +445,7 @@ impl<'a> Planner<'a> {
             other => texts(other)?,
         };
         let anchor = self.section_id(section);
-        let reference = anchor.and_then(|id| self.parsed().section(id).entries.last().copied());
+        let reference = anchor.and_then(|id| self.parsed().sections[id].entries.last().copied());
         values
             .iter()
             .map(|text| {
@@ -483,7 +483,7 @@ impl<'a> Planner<'a> {
         reference: Option<usize>,
     ) -> Result<String, Error> {
         self.plan.count += 1;
-        let path = self.parsed().section(section).path.clone();
+        let path = self.parsed().sections[section].path.clone();
         self.plan
             .expected
             .push((path, self.folded(name), Some(value.to_owned())));
@@ -510,7 +510,7 @@ impl<'a> Planner<'a> {
             Some(id) => self.indent_of(id),
             None => self.rules.default_indent.to_owned(),
         };
-        let suffix = match reference.map(|id| self.parsed().entry(id)) {
+        let suffix = match reference.map(|id| &self.parsed().entries[id]) {
             Some(entry) if entry.list_suffix && entry.name == name => "[]",
             _ => "",
         };
@@ -521,7 +521,7 @@ impl<'a> Planner<'a> {
     fn any_entry(&self, section: Option<usize>) -> Option<usize> {
         let parsed = self.parsed();
         section
-            .and_then(|s| parsed.section(s).entries.last().copied())
+            .and_then(|s| parsed.sections[s].entries.last().copied())
             .or_else(|| {
                 parsed
                     .entries
@@ -531,8 +531,8 @@ impl<'a> Planner<'a> {
     }
 
     fn indent_of(&self, id: usize) -> String {
-        let entry = self.parsed().entry(id);
-        let line = self.parsed().line(entry.first_line);
+        let entry = &self.parsed().entries[id];
+        let line = self.parsed().lines[entry.first_line];
         self.text()[line.start..entry.name_range.start]
             .trim_start_matches(super::BOM)
             .to_owned()
@@ -544,10 +544,10 @@ impl<'a> Planner<'a> {
         let parsed = self.parsed();
         let in_section = section
             .into_iter()
-            .flat_map(|s| parsed.section(s).entries.iter().rev().copied());
+            .flat_map(|s| parsed.sections[s].entries.iter().rev().copied());
         in_section
             .chain(0..parsed.entries.len())
-            .map(|id| parsed.entry(id))
+            .map(|id| &parsed.entries[id])
             .find(|entry| entry.value.is_some() && !entry.value_range.is_empty())
             .map_or_else(
                 || self.rules.default_separator.to_owned(),
@@ -560,7 +560,7 @@ impl<'a> Planner<'a> {
     }
 
     fn insert_after_line(&mut self, line: usize, lines: &[String]) {
-        let target = self.parsed().line(line);
+        let target = self.parsed().lines[line];
         let newline = self.newline;
         let text = if target.end == target.content_end {
             lines
@@ -577,11 +577,11 @@ impl<'a> Planner<'a> {
     }
 
     fn insert_into_section(&mut self, section: usize, lines: &[String]) {
-        let section = self.parsed().section(section);
+        let section = &self.parsed().sections[section];
         let anchor = section
             .entries
             .last()
-            .map(|&id| self.parsed().entry(id).last_line)
+            .map(|&id| self.parsed().entries[id].last_line)
             .or(section.header_line);
         match anchor {
             Some(line) => self.insert_after_line(line, lines),
@@ -593,17 +593,17 @@ impl<'a> Planner<'a> {
     /// keys.
     fn insert_global(&mut self, lines: &[String]) {
         let parsed = self.parsed();
-        if let Some(&last) = parsed.section(0).entries.last() {
-            self.insert_after_line(parsed.entry(last).last_line, lines);
+        if let Some(&last) = parsed.sections[0].entries.last() {
+            self.insert_after_line(parsed.entries[last].last_line, lines);
             return;
         }
         let first_header = parsed.sections.get(1).and_then(|s| s.header_line);
         let offset = match first_header {
             Some(mut line) => {
-                while line > 0 && parsed.is_comment_line(line - 1) {
+                while line > 0 && parsed.comment_lines[line - 1] {
                     line -= 1;
                 }
-                parsed.line(line).start.max(bom_len(self.text()))
+                parsed.lines[line].start.max(bom_len(self.text()))
             }
             None => self.text().len(),
         };
@@ -761,7 +761,7 @@ impl<'a> Planner<'a> {
                     &[],
                 ));
             };
-            let entry = self.parsed().entry(*last);
+            let entry = &self.parsed().entries[*last];
             let (name, section, line) = (entry.name.clone(), entry.section, entry.last_line);
             let lines = texts(value)?
                 .iter()
@@ -776,7 +776,7 @@ impl<'a> Planner<'a> {
     /// directly above it.
     fn remove_entry(&mut self, id: usize) {
         self.plan.count += 1;
-        let entry = self.parsed().entry(id);
+        let entry = &self.parsed().entries[id];
         let range = self.block_range(entry.first_line, entry.last_line + 1);
         self.plan.splices.push(Splice::new(range, ""));
     }
@@ -785,7 +785,7 @@ impl<'a> Planner<'a> {
     /// the next section.
     fn remove_section(&mut self, id: usize) {
         let parsed = self.parsed();
-        let Some(header) = parsed.section(id).header_line else {
+        let Some(header) = parsed.sections[id].header_line else {
             return;
         };
         self.plan.count += 1;
@@ -794,7 +794,7 @@ impl<'a> Planner<'a> {
             .get(id + 1)
             .and_then(|next| next.header_line)
             .map_or(parsed.lines.len(), |mut line| {
-                while line > header + 1 && parsed.is_comment_line(line - 1) {
+                while line > header + 1 && parsed.comment_lines[line - 1] {
                     line -= 1;
                 }
                 line
@@ -808,17 +808,16 @@ impl<'a> Planner<'a> {
     /// line break the preceding line break is included instead.
     fn block_range(&self, mut first: usize, end_line: usize) -> Range<usize> {
         let parsed = self.parsed();
-        while first > 0 && parsed.is_comment_line(first - 1) {
+        while first > 0 && parsed.comment_lines[first - 1] {
             first -= 1;
         }
-        let last = parsed.line(end_line - 1);
+        let last = parsed.lines[end_line - 1];
         let mut start =
-            parsed
-                .line(first)
+            parsed.lines[first]
                 .start
                 .max(if first == 0 { bom_len(self.text()) } else { 0 });
         if end_line == parsed.lines.len() && last.end == last.content_end && first > 0 {
-            start = parsed.line(first - 1).content_end;
+            start = parsed.lines[first - 1].content_end;
         }
         start..last.end
     }
@@ -932,7 +931,7 @@ fn partition(parsed: &Parsed, ranges: &[Touch], fold: bool) -> (Vec<Signature>, 
     let mut kept = Vec::new();
     let mut changed = Vec::new();
     for entry in &parsed.entries {
-        let span = parsed.line(entry.first_line).start..parsed.line(entry.last_line).content_end;
+        let span = parsed.lines[entry.first_line].start..parsed.lines[entry.last_line].content_end;
         let touched = ranges.iter().any(|touch| overlaps(&span, touch));
         let name = if fold {
             entry.name.to_ascii_lowercase()
@@ -940,7 +939,7 @@ fn partition(parsed: &Parsed, ranges: &[Touch], fold: bool) -> (Vec<Signature>, 
             entry.name.clone()
         };
         let signature = (
-            parsed.section(entry.section).path.clone(),
+            parsed.sections[entry.section].path.clone(),
             name,
             entry.value.clone(),
         );

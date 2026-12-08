@@ -6,14 +6,13 @@
 // Responsibility:   Examples of `docs/commands/patch.md`, run on the virtual file system with the recording journal, and the validation of patched text.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/patch.md`, run on the virtual file system
 //! with the recording journal, and the validation of patched text.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

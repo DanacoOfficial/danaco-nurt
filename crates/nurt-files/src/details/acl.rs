@@ -6,7 +6,7 @@
 // Responsibility:   POSIX access control lists in the extended attribute form of Linux.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! POSIX access control lists in the extended attribute form of Linux.
@@ -201,13 +201,10 @@ pub(crate) fn parse(value: &Value, accounts: &Accounts) -> Result<Vec<AclEntry>>
         .map(|item| parse_entry(item, accounts))
         .collect::<Result<Vec<_>>>()?;
     entries.sort_by_key(|entry| entry.tag);
-    if let Some(tag) = entries.windows(2).find_map(|pair| match pair {
-        [first, second] if first.tag == second.tag => Some(first.tag),
-        _ => None,
-    }) {
+    if let Some(pair) = entries.windows(2).find(|pair| pair[0].tag == pair[1].tag) {
         return Err(invalid(format!(
             "`acl` has two entries for {}: keep one",
-            tag_name(tag)
+            tag_name(pair[0].tag)
         )));
     }
     for required in [Tag::UserObj, Tag::GroupObj, Tag::Other] {

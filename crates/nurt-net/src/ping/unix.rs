@@ -6,7 +6,7 @@
 // Responsibility:   Echo requests over ICMP datagram sockets on Linux and macOS.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Echo requests over ICMP datagram sockets on Linux and macOS.
@@ -108,9 +108,7 @@ impl DatagramEcho {
         packet.extend_from_slice(&self.token);
         if self.address.is_ipv4() {
             let sum = checksum(&packet);
-            if let Some(field) = packet.get_mut(2..4) {
-                field.copy_from_slice(&sum.to_be_bytes());
-            }
+            packet[2..4].copy_from_slice(&sum.to_be_bytes());
         }
         packet
     }
@@ -124,9 +122,9 @@ impl DatagramEcho {
             return false;
         };
         body.len() >= HEADER_LEN + PAYLOAD_LEN
-            && body.first() == Some(&reply_type)
-            && body.get(6..8) == Some(sequence.to_be_bytes().as_slice())
-            && body.get(HEADER_LEN..HEADER_LEN + PAYLOAD_LEN) == Some(self.token.as_slice())
+            && body[0] == reply_type
+            && body[6..8] == sequence.to_be_bytes()
+            && body[HEADER_LEN..HEADER_LEN + PAYLOAD_LEN] == self.token
     }
 
     fn network_error(&self, error: &io::Error) -> Error {

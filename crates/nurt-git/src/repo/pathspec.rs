@@ -6,7 +6,7 @@
 // Responsibility:   Path selection of the `git` commands: the `paths` and `exclude` parameters, and the paths a working tree may contain.
 // Dependencies:     bstr, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Path selection of the `git` commands: the `paths` and `exclude`
@@ -100,7 +100,7 @@ pub fn relative_path(root: &Path, path: &str) -> Result<BString, Error> {
 
 fn is_windows_absolute(text: &str) -> bool {
     let bytes = text.as_bytes();
-    matches!(bytes, [letter, b':', b'/', ..] if letter.is_ascii_alphabetic())
+    bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && bytes[2] == b'/'
 }
 
 fn outside(root: &Path, path: &str) -> Error {
@@ -255,8 +255,8 @@ fn literal_dir_prefix(glob: &BStr) -> &BStr {
         .iter()
         .position(|byte| GLOB_CHARS.contains(byte))
         .unwrap_or(glob.len());
-    match glob.get(..first).unwrap_or_default().rfind_byte(b'/') {
-        Some(slash) => glob.get(..slash).unwrap_or_default().as_bstr(),
+    match glob[..first].rfind_byte(b'/') {
+        Some(slash) => glob[..slash].as_bstr(),
         None => b"".as_bstr(),
     }
 }
@@ -267,20 +267,14 @@ fn exclude_matches(pattern: &BStr, path: &BStr) -> bool {
     let mode = gix::glob::wildmatch::Mode::NO_MATCH_SLASH_LITERAL;
     let mut end = 0;
     loop {
-        let next = path
-            .get(end..)
-            .and_then(|rest| rest.find_byte(b'/'))
-            .map(|offset| end + offset);
-        let candidate = path
-            .get(..next.unwrap_or(path.len()))
-            .unwrap_or_default()
-            .as_bstr();
+        let next = path[end..].find_byte(b'/').map(|offset| end + offset);
+        let candidate = path[..next.unwrap_or(path.len())].as_bstr();
         let subject = if anchored {
             candidate
         } else {
-            candidate.rfind_byte(b'/').map_or(candidate, |slash| {
-                candidate.get(slash + 1..).unwrap_or_default().as_bstr()
-            })
+            candidate
+                .rfind_byte(b'/')
+                .map_or(candidate, |slash| candidate[slash + 1..].as_bstr())
         };
         if gix::glob::wildmatch(pattern, subject, mode) {
             return true;

@@ -6,7 +6,7 @@
 // Responsibility:   Running of the planned steps in order, the history of checks and the finisher of a check that continues as a job.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running of the planned steps in order, the history of checks and the
@@ -72,16 +72,14 @@ pub(crate) fn run_from(
 ) -> Result<Progress> {
     let began = ctx.clock().monotonic();
     for index in from..spec.plan.steps.len() {
-        let step = spec.step(index)?;
-        let name = step.name.clone();
-        let skip = step.skip.clone();
+        let name = spec.plan.steps[index].name.clone();
         let stopped = !spec.options.never_stop && spec.done.iter().any(StepResult::is_failure);
         if stopped {
             spec.done
                 .push(StepResult::skipped(&name, REASON_AFTER_FAILURE));
             continue;
         }
-        if let Some(reason) = skip {
+        if let Some(reason) = spec.plan.steps[index].skip.clone() {
             spec.done.push(StepResult::skipped(&name, &reason));
             continue;
         }

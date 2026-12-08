@@ -6,7 +6,7 @@
 // Responsibility:   Execution of a byte pipe: the programs run at the same time and pass bytes through bounded channels.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of a byte pipe: the programs run at the same time and pass bytes
@@ -141,7 +141,7 @@ pub(super) fn run(
     };
     let ends: Vec<ProcessEnd> = ended.iter().map(|stage| stage.end.clone()).collect();
     let deciding = deciding(&ends, job.pipefail);
-    let output = store.render(job.view, ends.get(deciding).and_then(|end| end.exit_code))?;
+    let output = store.render(job.view, ends[deciding].exit_code)?;
     let track = scan.finish(ctx, tx)?;
     Ok(Finished {
         stages: ended,
@@ -195,7 +195,7 @@ fn start_and_wait(
     let mut stats: Vec<Arc<StageStats>> = Vec::with_capacity(count);
     for (index, request) in job.requests.iter().enumerate() {
         let stage_stats = Arc::new(StageStats::default());
-        let output = match senders.get_mut(index).and_then(Option::take) {
+        let output = match senders[index].take() {
             Some(sender) => Output::Next(Mutex::new(Some(sender))),
             None => Output::Capture,
         };
@@ -207,7 +207,7 @@ fn start_and_wait(
             Arc::clone(&stage_stats),
         ));
         let mut request = request.clone();
-        if let Some(feed) = feeds.get_mut(index).and_then(Option::take) {
+        if let Some(feed) = feeds[index].take() {
             request.stdin = StdinSource::Feed(feed);
         }
         match components.control.spawn(request, sink, cancel.clone()) {
@@ -229,12 +229,12 @@ fn start_and_wait(
         }
         let mut running = 0;
         let mut failure = None;
-        for (slot, process) in ends.iter_mut().zip(processes.iter_mut()) {
-            if slot.is_some() {
+        for (index, process) in processes.iter_mut().enumerate() {
+            if ends[index].is_some() {
                 continue;
             }
             match process.wait(Some(POLL)) {
-                Ok(Some(end)) => *slot = Some(end),
+                Ok(Some(end)) => ends[index] = Some(end),
                 Ok(None) => running += 1,
                 Err(error) => {
                     failure = Some(error);

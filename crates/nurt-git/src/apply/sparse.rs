@@ -6,7 +6,7 @@
 // Responsibility:   Sparse checkout: which paths of the index have a working tree file.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sparse checkout: which paths of the index have a working tree file.
@@ -131,7 +131,7 @@ impl Sparse {
                 let Some(slash) = path.rfind_byte(b'/') else {
                     return true;
                 };
-                parents.contains(path.get(..slash).unwrap_or_default().as_bstr())
+                parents.contains(path[..slash].as_bstr())
                     || ancestors(path).any(|dir| recursive.contains(dir))
             }
             Self::Patterns { patterns, case } => {
@@ -144,7 +144,7 @@ impl Sparse {
                     let Some(slash) = current.rfind_byte(b'/') else {
                         return false;
                     };
-                    current = current.get(..slash).unwrap_or_default().as_bstr();
+                    current = current[..slash].as_bstr();
                     is_dir = true;
                 }
             }

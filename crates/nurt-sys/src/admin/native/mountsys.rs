@@ -6,7 +6,7 @@
 // Responsibility:   Mounts and unmounts through the system calls of the kernel and reads the mount table.
 // Dependencies:     libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mounts and unmounts through the system calls of the kernel and reads the
@@ -446,7 +446,7 @@ fn context_log(context: &OwnedFd) -> String {
     let Ok(count) = usize::try_from(count) else {
         return String::new();
     };
-    String::from_utf8_lossy(buffer.get(..count).unwrap_or_default())
+    String::from_utf8_lossy(&buffer[..count])
         .lines()
         .filter_map(|line| line.get(2..).filter(|_| line.get(1..2) == Some(" ")))
         .collect::<Vec<_>>()
@@ -585,10 +585,10 @@ fn unescape(field: &str) -> String {
     let bytes = field.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut at = 0;
-    while let Some(&byte) = bytes.get(at) {
-        let octal = bytes
-            .get(at + 1..at + 4)
-            .filter(|digits| byte == b'\\' && digits.iter().all(|d| (b'0'..=b'7').contains(d)));
+    while at < bytes.len() {
+        let octal = bytes.get(at + 1..at + 4).filter(|digits| {
+            bytes[at] == b'\\' && digits.iter().all(|d| (b'0'..=b'7').contains(d))
+        });
         if let Some(digits) = octal {
             let value = digits
                 .iter()
@@ -596,7 +596,7 @@ fn unescape(field: &str) -> String {
             out.push(u8::try_from(value & 0xff).unwrap_or(b'?'));
             at += 4;
         } else {
-            out.push(byte);
+            out.push(bytes[at]);
             at += 1;
         }
     }
@@ -625,16 +625,13 @@ pub(super) fn parse_mountinfo(text: &str, target: &str) -> Option<MountState> {
 fn mount_of_line(line: &str, target: &str) -> Option<MountState> {
     let fields: Vec<&str> = line.split(' ').collect();
     let dash = fields.iter().position(|field| *field == "-")?;
-    let [_, _, _, root_field, mount_point, mount_options, ..] = fields.as_slice() else {
-        return None;
-    };
-    if dash < 6 || unescape(mount_point) != target {
+    if dash < 6 || unescape(fields[4]) != target {
         return None;
     }
     let fstype = (*fields.get(dash + 1)?).to_owned();
     let source = unescape(fields.get(dash + 2)?);
     let superblock = fields.get(dash + 3).copied().unwrap_or_default();
-    let root = unescape(root_field);
+    let root = unescape(fields[3]);
     let device = if root == "/" {
         source
     } else {
@@ -643,7 +640,7 @@ fn mount_of_line(line: &str, target: &str) -> Option<MountState> {
     Some(MountState {
         device,
         fstype,
-        options: merged_options(mount_options, superblock),
+        options: merged_options(fields[5], superblock),
         persistent: false,
     })
 }

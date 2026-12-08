@@ -6,7 +6,7 @@
 // Responsibility:   System.Net.WebClient and System.Net.Http: HttpClient, messages, content and headers.
 // Dependencies:     nurt-ps-runtime, serde_json, ureq
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! HTTP clients.
@@ -32,7 +32,7 @@ use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::gateway::nurt_string;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{PsTimeSpan, Value, arg};
+use nurt_ps_runtime::value::{PsTimeSpan, Value};
 use parking_lot::Mutex;
 
 use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of};
@@ -155,8 +155,8 @@ impl Module for HeadersModule {
         };
         match (name, args.len()) {
             ("add" | "tryaddwithoutvalidation", 2) => {
-                let key = text_arg(cx, &arg(args, 0));
-                let texts = header_texts(cx, &arg(args, 1));
+                let key = text_arg(cx, &args[0]);
+                let texts = header_texts(cx, &args[1]);
                 let mut items = data.0.lock();
                 for text in texts {
                     add_header(&mut items, &key, &text);
@@ -168,13 +168,13 @@ impl Module for HeadersModule {
                 }))
             }
             ("set", 2) => {
-                let key = text_arg(cx, &arg(args, 0));
-                let text = text_arg(cx, &arg(args, 1));
+                let key = text_arg(cx, &args[0]);
+                let text = text_arg(cx, &args[1]);
                 set_header(&mut data.0.lock(), &key, &text);
                 Ok(Some(Value::AutomationNull))
             }
             ("remove", 1) => {
-                let key = text_arg(cx, &arg(args, 0));
+                let key = text_arg(cx, &args[0]);
                 let mut items = data.0.lock();
                 let before = items.len();
                 items.retain(|(existing, _)| !existing.eq_ignore_ascii_case(&key));
@@ -182,12 +182,12 @@ impl Module for HeadersModule {
                 Ok(Some(Value::Bool(removed)))
             }
             ("contains", 1) => {
-                let key = text_arg(cx, &arg(args, 0));
+                let key = text_arg(cx, &args[0]);
                 let found = !header_values(&data.0.lock(), &key).is_empty();
                 Ok(Some(Value::Bool(found)))
             }
             ("getvalues" | "getvalue", 1) => {
-                let key = text_arg(cx, &arg(args, 0));
+                let key = text_arg(cx, &args[0]);
                 let values = header_values(&data.0.lock(), &key);
                 if values.is_empty() && name == "getvalues" {
                     return Err(RuntimeError::invalid_operation(
@@ -1267,14 +1267,14 @@ impl Module for ClientModule {
         };
         match (name, args.len()) {
             ("getasync" | "deleteasync", 1 | 2) => {
-                let url = text_arg(cx, &arg(args, 0));
+                let url = text_arg(cx, &args[0]);
                 let method = if name == "getasync" { "GET" } else { "DELETE" };
                 let reply = client_request(cx, data, method, &url, Vec::new(), None)?;
                 Ok(Some(completed_task(reply)?))
             }
             ("postasync" | "putasync" | "patchasync", 2 | 3) => {
-                let url = text_arg(cx, &arg(args, 0));
-                let content = content_of(&arg(args, 1));
+                let url = text_arg(cx, &args[0]);
+                let content = content_of(&args[1]);
                 let method = match name {
                     "postasync" => "POST",
                     "putasync" => "PUT",
@@ -1284,20 +1284,19 @@ impl Module for ClientModule {
                 Ok(Some(completed_task(reply)?))
             }
             ("getstringasync", 1 | 2) => {
-                let url = text_arg(cx, &arg(args, 0));
+                let url = text_arg(cx, &args[0]);
                 let reply = client_request(cx, data, "GET", &url, Vec::new(), None)?;
                 let text = body_text(&reply)?;
                 Ok(Some(completed_task(Value::string(text))?))
             }
             ("getbytearrayasync", 1 | 2) => {
-                let url = text_arg(cx, &arg(args, 0));
+                let url = text_arg(cx, &args[0]);
                 let reply = client_request(cx, data, "GET", &url, Vec::new(), None)?;
                 let bytes = body_bytes(&reply);
                 Ok(Some(completed_task(byte_array(cx, &bytes))?))
             }
             ("sendasync" | "send", 1 | 2) => {
-                let request = arg(args, 0);
-                let Some(message) = state_of::<MessageData>(&request) else {
+                let Some(message) = state_of::<MessageData>(&args[0]) else {
                     return Err(arg_null("request"));
                 };
                 let (method, uri, headers, content) = {
@@ -1595,20 +1594,20 @@ impl Module for WebClientModule {
         };
         match (name, args.len()) {
             ("downloadstring" | "downloadstringtaskasync", 1) => {
-                let url = text_arg(cx, &arg(args, 0));
+                let url = text_arg(cx, &args[0]);
                 let reply = web_request(cx, data, "GET", &url, None)?;
                 let encoding = data.0.lock().encoding;
                 let text = encoding.decode(&reply.body);
                 finish(name, "downloadstring", Value::string(text))
             }
             ("downloaddata" | "downloaddatataskasync", 1) => {
-                let url = text_arg(cx, &arg(args, 0));
+                let url = text_arg(cx, &args[0]);
                 let reply = web_request(cx, data, "GET", &url, None)?;
                 finish(name, "downloaddata", byte_array(cx, &reply.body))
             }
             ("downloadfile" | "downloadfiletaskasync", 2) => {
-                let url = text_arg(cx, &arg(args, 0));
-                let path = text_arg(cx, &arg(args, 1));
+                let url = text_arg(cx, &args[0]);
+                let path = text_arg(cx, &args[1]);
                 download_file(cx, data, &url, &path)?;
                 finish(name, "downloadfile", Value::AutomationNull)
             }

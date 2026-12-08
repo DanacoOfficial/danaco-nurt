@@ -6,7 +6,7 @@
 // Responsibility:   Protection of the process against filters that recurse without end.
 // Dependencies:     jaq_core
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protection of the process against filters that recurse without end.
@@ -103,7 +103,7 @@ fn collect(code: &str, tokens: &[Token<&str>], offsets: &mut Vec<usize>) {
     for (index, token) in tokens.iter().enumerate() {
         match token {
             Token("def", Tok::Word) => {
-                if let Some(colon) = definition_colon(tokens.get(index + 1..).unwrap_or_default()) {
+                if let Some(colon) = definition_colon(&tokens[index + 1..]) {
                     offsets.push(colon.as_ptr().addr() - code.as_ptr().addr() + colon.len());
                 }
             }

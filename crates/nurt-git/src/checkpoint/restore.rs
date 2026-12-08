@@ -6,7 +6,7 @@
 // Responsibility:   Restoring the working tree, and optionally the index, from a checkpoint.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Restoring the working tree, and optionally the index, from a checkpoint.
@@ -378,12 +378,7 @@ fn ancestors(path: &BStr) -> Vec<BString> {
     path.iter()
         .enumerate()
         .filter(|(_, byte)| **byte == b'/')
-        .map(|(position, _)| {
-            path.get(..position)
-                .unwrap_or_default()
-                .as_bstr()
-                .to_owned()
-        })
+        .map(|(position, _)| path[..position].to_owned())
         .collect()
 }
 
@@ -400,7 +395,7 @@ fn collapse_directories(
     for path in deleted {
         let mut current = path.as_bstr();
         while let Some(slash) = current.rfind_byte(b'/') {
-            current = current.get(..slash).unwrap_or_default().as_bstr();
+            current = current[..slash].as_bstr();
             candidates.insert(current.to_owned());
         }
     }

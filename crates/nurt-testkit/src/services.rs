@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles of the services of the execution context: empty answers, unsupported-input errors and answers given by the test.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.2, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Service doubles.
@@ -603,14 +603,10 @@ impl ScriptedProcessHost {
             .iter()
             .position(|script| script.matches(program, args))
             .ok_or_else(|| missing_program(program))?;
-        if state.scripts.get(index).is_some_and(|script| script.once) {
+        if state.scripts[index].once {
             Ok(state.scripts.remove(index))
         } else {
-            state
-                .scripts
-                .get(index)
-                .cloned()
-                .ok_or_else(|| missing_program(program))
+            Ok(state.scripts[index].clone())
         }
     }
 }
@@ -769,11 +765,9 @@ impl Read for TimedReader {
         if due > elapsed {
             self.clock.advance(due - elapsed);
         }
-        let rest = bytes.get(self.position..).unwrap_or_default();
+        let rest = &bytes[self.position..];
         let count = rest.len().min(buf.len());
-        for (slot, byte) in buf.iter_mut().zip(rest) {
-            *slot = *byte;
-        }
+        buf[..count].copy_from_slice(&rest[..count]);
         self.position += count;
         if self.position >= bytes.len() {
             self.chunks.remove(0);
@@ -1568,8 +1562,8 @@ pub struct Utf8TextCodec;
 fn line_ending(text: &[u8]) -> LineEnding {
     let mut seen = [false; 3];
     let mut index = 0;
-    while let Some(&byte) = text.get(index) {
-        match byte {
+    while index < text.len() {
+        match text[index] {
             b'\r' if text.get(index + 1) == Some(&b'\n') => {
                 seen[1] = true;
                 index += 1;

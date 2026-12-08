@@ -6,14 +6,14 @@
 // Responsibility:   Protocol behavior over a byte stream, against the mock engine.
 // Dependencies:     common, nurt_tooldef, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protocol behavior over a byte stream, against the mock engine.
 
 // Helpers abort the test on a broken expectation, as test code does.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+
 mod common;
 
 use common::{CORE_DESCRIPTION, Client, LONG_TEXT_CHARS, MockBackend};

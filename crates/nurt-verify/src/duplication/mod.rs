@@ -6,7 +6,7 @@
 // Responsibility:   Duplicated code findings: token normalization, windows and fingerprints.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Duplicated code findings: token normalization, windows and fingerprints.
@@ -180,7 +180,7 @@ fn slice(bytes: &[u8], start: u64, end: u64) -> &[u8] {
         .unwrap_or(usize::MAX)
         .min(bytes.len());
     let end = usize::try_from(end).unwrap_or(usize::MAX).min(bytes.len());
-    bytes.get(start..end.max(start)).unwrap_or_default()
+    &bytes[start..end.max(start)]
 }
 
 fn starts_dependency_line(text: &[u8]) -> bool {
@@ -222,21 +222,16 @@ fn window_fingerprints(tokens: &[NormalizedToken], window: usize) -> Vec<u64> {
         return Vec::new();
     }
     let leading = (1..window).fold(1u64, |power, _| power.wrapping_mul(FINGERPRINT_BASE));
-    let mut current = tokens
-        .get(..window)
-        .unwrap_or_default()
-        .iter()
-        .fold(0u64, |hash, token| {
-            hash.wrapping_mul(FINGERPRINT_BASE)
-                .wrapping_add(token.symbol)
-        });
+    let mut current = tokens[..window].iter().fold(0u64, |hash, token| {
+        hash.wrapping_mul(FINGERPRINT_BASE)
+            .wrapping_add(token.symbol)
+    });
     let mut all = vec![current];
-    for (index, token) in tokens.iter().enumerate().skip(window) {
-        let leaving = tokens.get(index - window).map_or(0, |token| token.symbol);
+    for index in window..tokens.len() {
         current = current
-            .wrapping_sub(leaving.wrapping_mul(leading))
+            .wrapping_sub(tokens[index - window].symbol.wrapping_mul(leading))
             .wrapping_mul(FINGERPRINT_BASE)
-            .wrapping_add(token.symbol);
+            .wrapping_add(tokens[index].symbol);
         all.push(current);
     }
     all
@@ -284,10 +279,7 @@ impl<'a> Index<'a> {
     }
 
     fn symbols(&self, (file, index): Place) -> impl Iterator<Item = u64> + '_ {
-        self.files
-            .get(file)
-            .and_then(|source| source.tokens.get(index..index + self.window))
-            .unwrap_or_default()
+        self.files[file].tokens[index..index + self.window]
             .iter()
             .map(|token| token.symbol)
     }
@@ -296,8 +288,7 @@ impl<'a> Index<'a> {
     /// not overlap the window.
     fn earlier_partner(&self, file: usize, index: usize) -> Option<Place> {
         let here = (file, index);
-        let hash = self.hashes.get(file)?.get(index)?;
-        let candidates = self.places.get(hash)?;
+        let candidates = self.places.get(&self.hashes[file][index])?;
         candidates
             .iter()
             .copied()
@@ -322,7 +313,7 @@ impl<'a> Index<'a> {
     fn runs_of(&self, file: usize) -> Vec<Run> {
         let mut runs = Vec::new();
         let mut current: Option<Run> = None;
-        for index in 0..self.hashes.get(file).map_or(0, Vec::len) {
+        for index in 0..self.hashes[file].len() {
             let continued = current
                 .as_ref()
                 .and_then(|run| self.continuation(run, index));
@@ -399,12 +390,9 @@ fn report_run(
     min_lines: usize,
     marked: &mut HashSet<(usize, u32)>,
 ) -> Option<Finding> {
-    let own_file = files.get(run.file)?;
-    let original_file = files.get(run.partner_file)?;
-    let own = own_file.tokens.get(run.first..run.last + WINDOW_TOKENS)?;
-    let original = original_file
-        .tokens
-        .get(run.partner_first..run.partner_last + WINDOW_TOKENS)?;
+    let own = &files[run.file].tokens[run.first..run.last + WINDOW_TOKENS];
+    let original =
+        &files[run.partner_file].tokens[run.partner_first..run.partner_last + WINDOW_TOKENS];
     let (first, last, count) = line_span(own);
     if count < min_lines {
         return None;
@@ -413,7 +401,7 @@ fn report_run(
     marked.extend(lines_of(own).map(|line| (run.file, line)));
     marked.extend(lines_of(original).map(|line| (run.partner_file, line)));
     Some(Finding {
-        path: RecordPath::new(own_file.path.clone()),
+        path: RecordPath::new(files[run.file].path.clone()),
         kind: FindingKind::Duplication,
         severity: FindingSeverity::Warning,
         message: format!("duplicated block of {count} lines of code"),
@@ -424,7 +412,7 @@ fn report_run(
         rule: Some(RULE.to_owned()),
         value: Some(count as f64),
         related: Some(vec![RelatedLocation {
-            path: RecordPath::new(original_file.path.clone()),
+            path: RecordPath::new(files[run.partner_file].path.clone()),
             line: u64::from(original_first),
             end_line: Some(u64::from(original_last)),
             message: Some("original".to_owned()),

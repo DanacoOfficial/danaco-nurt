@@ -6,7 +6,7 @@
 // Responsibility:   Translation of the -Filter language of the ActiveDirectory cmdlets to LDAP filters.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of the `-Filter` language of the ActiveDirectory cmdlets to
@@ -310,8 +310,8 @@ fn tokenize(text: &str) -> Result<Vec<Spanned>, FilterError> {
     let characters: Vec<char> = text.chars().collect();
     let mut tokens = Vec::new();
     let mut index = 0usize;
-    let at = |position: usize| characters.get(position).copied();
-    while let Some(character) = at(index) {
+    while index < characters.len() {
+        let character = characters[index];
         let start = index;
         if character.is_whitespace() {
             index += 1;
@@ -344,7 +344,8 @@ fn tokenize(text: &str) -> Result<Vec<Spanned>, FilterError> {
                 index += 1;
                 let mut content = String::new();
                 let mut closed = false;
-                while let Some(current) = at(index) {
+                while index < characters.len() {
+                    let current = characters[index];
                     if current == quote {
                         if characters.get(index + 1) == Some(&quote) {
                             content.push(quote);
@@ -355,11 +356,8 @@ fn tokenize(text: &str) -> Result<Vec<Spanned>, FilterError> {
                         index += 1;
                         break;
                     }
-                    if quote == '"'
-                        && current == '`'
-                        && let Some(escaped) = at(index + 1)
-                    {
-                        content.push(escaped);
+                    if quote == '"' && current == '`' && index + 1 < characters.len() {
+                        content.push(characters[index + 1]);
                         index += 2;
                         continue;
                     }
@@ -381,9 +379,12 @@ fn tokenize(text: &str) -> Result<Vec<Spanned>, FilterError> {
             '$' => {
                 index += 1;
                 let mut name = String::new();
-                while let Some(current) = at(index) {
+                while index < characters.len() {
+                    let current = characters[index];
                     let continues_path = current == '.'
-                        && at(index + 1).is_some_and(|next| next.is_alphanumeric() || next == '_');
+                        && characters
+                            .get(index + 1)
+                            .is_some_and(|next| next.is_alphanumeric() || *next == '_');
                     if current.is_alphanumeric()
                         || matches!(current, '_' | ':' | '?')
                         || continues_path
@@ -407,10 +408,10 @@ fn tokenize(text: &str) -> Result<Vec<Spanned>, FilterError> {
                 if next.is_some_and(|value| value.is_ascii_digit()) {
                     index += 1;
                     let mut number = String::from("-");
-                    while let Some(digit) =
-                        at(index).filter(|value| value.is_ascii_digit() || *value == '.')
+                    while index < characters.len()
+                        && (characters[index].is_ascii_digit() || characters[index] == '.')
                     {
-                        number.push(digit);
+                        number.push(characters[index]);
                         index += 1;
                     }
                     tokens.push(Spanned {
@@ -420,8 +421,8 @@ fn tokenize(text: &str) -> Result<Vec<Spanned>, FilterError> {
                 } else if next.is_some_and(char::is_alphabetic) {
                     index += 1;
                     let mut word = String::new();
-                    while let Some(letter) = at(index).filter(|value| value.is_alphanumeric()) {
-                        word.push(letter);
+                    while index < characters.len() && characters[index].is_alphanumeric() {
+                        word.push(characters[index]);
                         index += 1;
                     }
                     tokens.push(Spanned {
@@ -434,15 +435,15 @@ fn tokenize(text: &str) -> Result<Vec<Spanned>, FilterError> {
             }
             other if other.is_ascii_digit() => {
                 let mut number = String::new();
-                while let Some(digit) =
-                    at(index).filter(|value| value.is_ascii_digit() || *value == '.')
+                while index < characters.len()
+                    && (characters[index].is_ascii_digit() || characters[index] == '.')
                 {
-                    number.push(digit);
+                    number.push(characters[index]);
                     index += 1;
                 }
-                if at(index).is_some_and(is_word_character) {
-                    while let Some(letter) = at(index).filter(|value| is_word_character(*value)) {
-                        number.push(letter);
+                if index < characters.len() && is_word_character(characters[index]) {
+                    while index < characters.len() && is_word_character(characters[index]) {
+                        number.push(characters[index]);
                         index += 1;
                     }
                     tokens.push(Spanned {
@@ -458,10 +459,10 @@ fn tokenize(text: &str) -> Result<Vec<Spanned>, FilterError> {
             }
             other if is_word_character(other) || other == '*' => {
                 let mut word = String::new();
-                while let Some(letter) =
-                    at(index).filter(|value| is_word_character(*value) || *value == '*')
+                while index < characters.len()
+                    && (is_word_character(characters[index]) || characters[index] == '*')
                 {
-                    word.push(letter);
+                    word.push(characters[index]);
                     index += 1;
                 }
                 tokens.push(Spanned {
@@ -615,7 +616,8 @@ fn interpolate(
     let characters: Vec<char> = text.chars().collect();
     let mut result = String::new();
     let mut index = 0usize;
-    while let Some(character) = characters.get(index).copied() {
+    while index < characters.len() {
+        let character = characters[index];
         if character != '$' {
             result.push(character);
             index += 1;
@@ -623,7 +625,8 @@ fn interpolate(
         }
         let mut end = index + 1;
         let mut path = String::new();
-        while let Some(current) = characters.get(end).copied() {
+        while end < characters.len() {
+            let current = characters[end];
             let continues_path = current == '.'
                 && characters
                     .get(end + 1)
@@ -828,33 +831,13 @@ fn guid_octets(text: &str) -> Option<String> {
     if digits.len() != 32 || !digits.chars().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
-    let bytes: Vec<u8> = (0..16)
-        .map(|pair| {
-            digits
-                .get(pair * 2..pair * 2 + 2)
-                .and_then(|hex| u8::from_str_radix(hex, 16).ok())
-        })
-        .collect::<Option<_>>()?;
-    let [
-        b0,
-        b1,
-        b2,
-        b3,
-        b4,
-        b5,
-        b6,
-        b7,
-        b8,
-        b9,
-        b10,
-        b11,
-        b12,
-        b13,
-        b14,
-        b15,
-    ]: [u8; 16] = bytes.try_into().ok()?;
+    let mut bytes = Vec::with_capacity(16);
+    for pair in 0..16 {
+        bytes.push(u8::from_str_radix(&digits[pair * 2..pair * 2 + 2], 16).ok()?);
+    }
     let ordered = [
-        b3, b2, b1, b0, b5, b4, b7, b6, b8, b9, b10, b11, b12, b13, b14, b15,
+        bytes[3], bytes[2], bytes[1], bytes[0], bytes[5], bytes[4], bytes[7], bytes[6], bytes[8],
+        bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
     ];
     Some(hex_bytes(&ordered))
 }

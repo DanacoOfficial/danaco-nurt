@@ -6,7 +6,7 @@
 // Responsibility:   The `git.push` command.
 // Dependencies:     bstr, gix, nurt_contracts, nurt_git, nurt_git_transport
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.push` command.
@@ -1528,34 +1528,25 @@ fn set_upstream_config(text: &[u8], branch: &str, remote: &str, merge: &str) -> 
         }
         return out;
     };
-    let body = start + 1;
-    let end = lines
-        .get(body..)
-        .unwrap_or_default()
+    let end = lines[start + 1..]
         .iter()
         .position(|line| line.trim_start().starts_with(b"["))
-        .map_or(lines.len(), |offset| body + offset);
+        .map_or(lines.len(), |offset| start + 1 + offset);
     let mut missing = Vec::new();
     for (key, value) in &wanted {
-        let existing = lines
-            .get(body..end)
-            .unwrap_or_default()
+        let existing = lines[start + 1..end]
             .iter()
             .position(|line| config_key(line) == Some(*key));
         match existing {
-            Some(offset) => {
-                if let Some(slot) = lines.get_mut(body + offset) {
-                    *slot = format!("\t{key} = {value}\n").into_bytes();
-                }
-            }
+            Some(offset) => lines[start + 1 + offset] = format!("\t{key} = {value}\n").into_bytes(),
             None => missing.push(format!("\t{key} = {value}\n").into_bytes()),
         }
     }
-    let mut out = lines.get(..end).unwrap_or_default().concat();
+    let mut out = lines[..end].concat();
     for line in missing {
         out.extend_from_slice(&line);
     }
-    out.extend_from_slice(&lines.get(end..).unwrap_or_default().concat());
+    out.extend_from_slice(&lines[end..].concat());
     out
 }
 
@@ -1610,7 +1601,7 @@ impl PushSink<'_> {
         let host_keys = self.host_keys.take();
         plans.extend(host_keys.as_ref());
         send_pack::preserve_and_apply(&mut *self.tx, &plans)?;
-        for plan in plans.iter().take(repository_plans) {
+        for plan in &plans[..repository_plans] {
             self.changed.extend(plan.changed_files());
         }
         self.applied = true;

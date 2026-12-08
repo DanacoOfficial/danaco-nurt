@@ -6,7 +6,7 @@
 // Responsibility:   Anchoring of the hunks of a patch to the ends of the file, as git does it.
 // Dependencies:     nurt_text, git (optional)
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Anchoring of the hunks of a patch. A hunk is tied to the start of the file
@@ -17,7 +17,7 @@
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+
 use std::path::Path;
 use std::process::{Command, Stdio};
 

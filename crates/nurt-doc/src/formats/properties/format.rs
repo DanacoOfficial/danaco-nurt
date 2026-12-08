@@ -6,7 +6,7 @@
 // Responsibility:   Registered format `properties`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered format `properties`.
@@ -108,14 +108,10 @@ impl Offsets {
                 let mut chars = vec![0; text.len() + 1];
                 let mut count = 0;
                 for (offset, _) in text.char_indices() {
-                    if let Some(slot) = chars.get_mut(offset) {
-                        *slot = count;
-                    }
+                    chars[offset] = count;
                     count += 1;
                 }
-                if let Some(slot) = chars.get_mut(text.len()) {
-                    *slot = count;
-                }
+                chars[text.len()] = count;
                 Self {
                     shift: 0,
                     chars: Some(chars),
@@ -222,7 +218,7 @@ impl PropertiesDocument {
         if path.is_empty() {
             return NodeSpec::new(NodeKind::Map, whole);
         }
-        let entry = self.parsed.entry(*id);
+        let entry = &self.parsed.entries[*id];
         let block = block_range(
             &self.parsed.lines,
             &self.parsed.comment_lines,

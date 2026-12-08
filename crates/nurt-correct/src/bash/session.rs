@@ -6,7 +6,7 @@
 // Responsibility:   Translation of shell structure.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of shell structure: lists, `&&`, `||`, `;`, pipes, `cd`,
@@ -119,13 +119,6 @@ pub(crate) struct Piece {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Variants(pub(crate) Vec<Piece>);
 
-/// The piece that stands for a fragment without interpretations.
-static NO_PIECE: Piece = Piece {
-    stages: Vec::new(),
-    kind: String::new(),
-    why: None,
-};
-
 impl Variants {
     pub(crate) fn one(stages: Vec<Stage>, kind: &str) -> Self {
         Self(vec![Piece {
@@ -136,11 +129,11 @@ impl Variants {
     }
 
     pub(crate) fn primary(&self) -> &Piece {
-        self.0.first().unwrap_or(&NO_PIECE)
+        &self.0[0]
     }
 
-    pub(crate) fn primary_mut(&mut self) -> Option<&mut Piece> {
-        self.0.first_mut()
+    pub(crate) fn primary_mut(&mut self) -> &mut Piece {
+        &mut self.0[0]
     }
 
     /// Joins two fragments: each alternative of one side is combined with
@@ -626,8 +619,8 @@ impl<'a> Session<'a> {
         let mut env: Vec<(String, Bound)> = Vec::new();
         let mut results = Vec::new();
         let mut index = 0;
-        while let Some(&step) = steps.get(index) {
-            let next_step = steps.get(index + 1).copied();
+        while index < steps.len() {
+            let step = steps[index];
             let last = index + 1 == steps.len();
             if self.group_open.get() {
                 let closes = single_simple(step.pipe).is_some_and(|simple| {
@@ -670,7 +663,7 @@ impl<'a> Session<'a> {
                         // `: ${V:=x}` and `: $((i += 1))` are written for what
                         // the words set; the words bind their named values and
                         // the statement itself has no effect.
-                        for word in simple.words.iter().skip(1) {
+                        for word in &simple.words[1..] {
                             self.operand(word)?;
                         }
                         index += 1;
@@ -682,9 +675,7 @@ impl<'a> Session<'a> {
                         continue;
                     }
                     Some("export" | "unset") => {
-                        if let Some(tail) =
-                            self.environment_tail(steps.get(index..).unwrap_or_default())
-                        {
+                        if let Some(tail) = self.environment_tail(&steps[index..]) {
                             let mut entries = std::mem::take(&mut env);
                             for command in &tail {
                                 entries.extend(self.environment_entries(command)?);
@@ -713,14 +704,10 @@ impl<'a> Session<'a> {
                         index += 1;
                         continue;
                     }
-                    Some("test" | "[") if next_step.is_some_and(|next| next.link == Link::And) => {
-                        if let Some(next) = next_step {
-                            let guarded = produce::guard(self, simple, next.pipe)?;
-                            results.push((guarded, join_steps(step, next)));
-                            index += 2;
-                            continue;
-                        }
-                        index += 1;
+                    Some("test" | "[") if !last && steps[index + 1].link == Link::And => {
+                        let guarded = produce::guard(self, simple, steps[index + 1].pipe)?;
+                        results.push((guarded, join_steps(step, steps[index + 1])));
+                        index += 2;
                         continue;
                     }
                     _ => {}
@@ -879,7 +866,7 @@ impl<'a> Session<'a> {
 
     fn export(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
         let mut env = Vec::new();
-        for word in simple.words.get(1..).unwrap_or_default() {
+        for word in &simple.words[1..] {
             let Some((name, value)) = word.value.raw.split_once('=') else {
                 return Err(self.error(
                     ErrorCode::Uncorrectable,
@@ -957,19 +944,14 @@ impl<'a> Session<'a> {
             // The parameters of `run` shorten the text of its output, not the
             // input of a later program, so only the filters at the end of the
             // pipe are folded into it.
-            let ends_the_pipe =
-                pipe.commands
-                    .get(index..)
-                    .unwrap_or_default()
-                    .iter()
-                    .all(|later| match later {
-                        Command::Simple(later) => later
-                            .words
-                            .first()
-                            .and_then(|word| word.value.literal())
-                            .is_some_and(|word| matches!(word.as_str(), "head" | "tail" | "grep")),
-                        Command::Compound { .. } => false,
-                    });
+            let ends_the_pipe = pipe.commands[index..].iter().all(|later| match later {
+                Command::Simple(later) => later
+                    .words
+                    .first()
+                    .and_then(|word| word.value.literal())
+                    .is_some_and(|word| matches!(word.as_str(), "head" | "tail" | "grep")),
+                Command::Compound { .. } => false,
+            });
             let folded = match (result.as_mut(), name.as_deref()) {
                 (Some(previous), Some(word @ ("head" | "tail" | "grep"))) if ends_the_pipe => {
                     super::runfilter::fold(self, simple, word, previous)
@@ -1148,22 +1130,13 @@ impl<'a> Session<'a> {
             .unwrap_or_else(|| first.value.raw.clone());
         match name.as_str() {
             "sudo" | "doas" | "run0" => {
-                return self.elevated(
-                    &name,
-                    first.span,
-                    simple,
-                    words.get(1..).unwrap_or_default(),
-                    input,
-                    options,
-                );
+                return self.elevated(&name, first.span, simple, &words[1..], input, options);
             }
             "su" => return Err(self.elevated_session(simple.span, &name)),
             "fg" | "bg" | "wait" => return self.job_control(&name, first.span, words),
             // `kill %1` and `kill -9 %2`: the first operand after the flags.
             "kill"
-                if words
-                    .get(1..)
-                    .unwrap_or_default()
+                if words[1..]
                     .iter()
                     .find(|word| !word.value.raw.starts_with('-'))
                     .is_some_and(names_job) =>
@@ -1181,17 +1154,10 @@ impl<'a> Session<'a> {
                     let mut detached = options.clone();
                     detached.background = true;
                     detached.span.get_or_insert(first.span);
-                    self.nested_words(simple, words.get(1..).unwrap_or_default(), input, &detached)
-                        .or_else(|_| {
-                            self.nested_words(
-                                simple,
-                                words.get(1..).unwrap_or_default(),
-                                input,
-                                options,
-                            )
-                        })?
+                    self.nested_words(simple, &words[1..], input, &detached)
+                        .or_else(|_| self.nested_words(simple, &words[1..], input, options))?
                 } else {
-                    self.nested_words(simple, words.get(1..).unwrap_or_default(), input, options)?
+                    self.nested_words(simple, &words[1..], input, options)?
                 };
                 if name == "time" {
                     self.record(
@@ -1205,29 +1171,15 @@ impl<'a> Session<'a> {
                 return Ok(inner);
             }
             "command" if words.len() > 1 && !is_lookup(words) => {
-                return self.nested_words(
-                    simple,
-                    words.get(1..).unwrap_or_default(),
-                    input,
-                    options,
-                );
+                return self.nested_words(simple, &words[1..], input, options);
             }
             "timeout" if words.len() > 2 => {
                 let mut options = options.clone();
-                let limit = words.get(1).ok_or_else(|| {
-                    self.error(
-                        ErrorCode::Uncorrectable,
-                        "unsupported_syntax",
-                        simple.span,
-                        &[("reason", "`timeout` without a limit")],
-                    )
-                })?;
-                let timeout = self.operand(limit)?;
+                let timeout = self.operand(&words[1])?;
                 // A limit that is not a duration is refused, not dropped.
                 self.convert(&timeout, Conversion::Duration)?;
                 options.timeout = Some(timeout);
-                let inner =
-                    self.nested_words(simple, words.get(2..).unwrap_or_default(), input, &options)?;
+                let inner = self.nested_words(simple, &words[2..], input, &options)?;
                 self.record(
                     "B30",
                     CorrectionClass::Certain,
@@ -1238,36 +1190,18 @@ impl<'a> Session<'a> {
                 return Ok(inner);
             }
             "env" if words.len() > 1 => {
-                return self.env_prefix(simple, words.get(1..).unwrap_or_default(), input, options);
+                return self.env_prefix(simple, &words[1..], input, options);
             }
             "nice" if words.len() > 1 => {
-                return self.nice_prefix(
-                    simple,
-                    words.get(1..).unwrap_or_default(),
-                    input,
-                    options,
-                    first.span,
-                );
+                return self.nice_prefix(simple, &words[1..], input, options, first.span);
             }
             "ionice" if words.len() > 1 => {
-                return self.ionice_command(
-                    simple,
-                    words.get(1..).unwrap_or_default(),
-                    input,
-                    options,
-                    first.span,
-                );
+                return self.ionice_command(simple, &words[1..], input, options, first.span);
             }
             "exec" if words.len() > 1 => {
-                return self.exec_command(
-                    simple,
-                    words.get(1..).unwrap_or_default(),
-                    input,
-                    options,
-                    first.span,
-                );
+                return self.exec_command(simple, &words[1..], input, options, first.span);
             }
-            "ulimit" => return self.ulimit(simple, words.get(1..).unwrap_or_default(), first.span),
+            "ulimit" => return self.ulimit(simple, &words[1..], first.span),
             "cd" | "export" => {
                 return Err(self.error(
                     ErrorCode::Uncorrectable,
@@ -1291,7 +1225,7 @@ impl<'a> Session<'a> {
                 self,
                 entry,
                 simple,
-                words.get(entry.words.len()..).unwrap_or_default(),
+                &words[entry.words.len()..],
                 input,
             )),
             None => None,
@@ -1517,7 +1451,7 @@ impl<'a> Session<'a> {
             )
         };
         let mut texts = Vec::new();
-        for word in simple.words.get(1..).unwrap_or_default() {
+        for word in &simple.words[1..] {
             texts.push(
                 word.value
                     .literal()
@@ -1545,7 +1479,7 @@ impl<'a> Session<'a> {
             escapes |= flags.contains('e');
             start += 1;
         }
-        let joined = texts.get(start..).unwrap_or_default().join(" ");
+        let joined = texts[start..].join(" ");
         let mut text = if escapes {
             unescape_text(&joined)
         } else {
@@ -1616,7 +1550,7 @@ impl<'a> Session<'a> {
                 &[("reason", reason)],
             )
         };
-        let words = simple.words.get(1..).unwrap_or_default();
+        let words = &simple.words[1..];
         if words.is_empty() {
             return Err(unsupported("coproc without a command"));
         }
@@ -2003,7 +1937,7 @@ impl<'a> Session<'a> {
         span: Span,
         words: &[Located<Word>],
     ) -> Result<Variants, Error> {
-        let mut operands = words.get(1..).unwrap_or_default();
+        let mut operands = &words[1..];
         let mut signal: Option<&'static str> = None;
         if name == "kill" {
             while let Some((flag, tail)) = operands.split_first() {
@@ -2323,18 +2257,10 @@ impl<'a> Session<'a> {
         options: &RunOptions,
         span: Span,
     ) -> Result<Variants, Error> {
-        let Some(head) = words.first() else {
-            return Err(self.error(
-                ErrorCode::Uncorrectable,
-                "unsupported_syntax",
-                simple.span,
-                &[("reason", "`exec` without a command")],
-            ));
-        };
-        if head.value.raw.starts_with('-') {
+        if words[0].value.raw.starts_with('-') {
             return Err(self.unsupported_flag(
-                head.span,
-                head.value.raw.as_str(),
+                words[0].span,
+                words[0].value.raw.as_str(),
                 "exec",
                 "exec",
                 "command, cwd, env, inherit_env",
@@ -2371,7 +2297,8 @@ impl<'a> Session<'a> {
     ) -> Result<Variants, Error> {
         let mut args: Vec<Arg> = Vec::new();
         let mut index = 0;
-        while let Some(flag_word) = words.get(index) {
+        while index < words.len() {
+            let flag_word = &words[index];
             let flag = flag_word.value.raw.as_str();
             index += 1;
             match flag {
@@ -3250,22 +3177,14 @@ impl<'a> Session<'a> {
     }
 
     fn alternative_branch(&self, steps: &[Step<'_>], index: usize) -> Error {
-        let span = steps.get(index).map_or(
-            Span {
-                line: 1,
-                column: 1,
-                end_line: 1,
-                end_column: 1,
-            },
-            |step| step.pipe.span,
-        );
+        let span = steps[index].pipe.span;
         let mut error = self.error(ErrorCode::Uncorrectable, "alternative_branch", span, &[]);
         let quiet = Session::new(self.table, self.context, "");
         let left = Session {
             lines: self.lines.clone(),
             ..quiet
         };
-        if let Ok(statements) = left.statements(steps.get(..index).unwrap_or_default()) {
+        if let Ok(statements) = left.statements(&steps[..index]) {
             for (variants, _) in statements {
                 error = error.with_fix(left.program_text(&variants));
             }
@@ -3274,10 +3193,8 @@ impl<'a> Session<'a> {
             lines: self.lines.clone(),
             ..Session::new(self.table, self.context, "")
         };
-        let mut tail: Vec<Step<'_>> = steps.get(index..).unwrap_or_default().to_vec();
-        if let Some(head) = tail.first_mut() {
-            head.link = Link::First;
-        }
+        let mut tail: Vec<Step<'_>> = steps[index..].to_vec();
+        tail[0].link = Link::First;
         if let Ok(statements) = right.statements(&tail) {
             for (variants, _) in statements {
                 error = error.with_next_step(right.program_text(&variants));
@@ -3703,7 +3620,10 @@ pub(crate) fn is_glob(word: &Word) -> bool {
 pub(crate) fn is_absolute(text: &str) -> bool {
     let bytes = text.as_bytes();
     text.starts_with('/')
-        || matches!(bytes, [letter, b':', b'/' | b'\\', ..] if letter.is_ascii_alphabetic())
+        || (bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'/' | b'\\'))
 }
 
 pub(crate) fn trim_trailing_slash(text: &str) -> String {
@@ -3910,11 +3830,7 @@ fn fold_programs(mut piece: Piece) -> Piece {
             _ => return piece,
         }
     }
-    let Some(first_stage) = piece.stages.first() else {
-        return piece;
-    };
-    let first_span = first_stage.span;
-    let first_cwd = first_stage
+    let first_cwd = piece.stages[0]
         .args
         .iter()
         .find(|arg| arg.name.as_deref() == Some("cwd"))
@@ -3958,7 +3874,7 @@ fn fold_programs(mut piece: Piece) -> Piece {
             .collect(),
         span: None,
     };
-    let span = first_span;
+    let span = piece.stages[0].span;
     let listed = Stage {
         name: "run".to_owned(),
         args: std::iter::once(positional(lists))

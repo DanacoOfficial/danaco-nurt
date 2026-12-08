@@ -6,14 +6,13 @@
 // Responsibility:   Contract tests of the shared services: object safety, the registry, identifiers and the serialized form of the data types.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Contract tests of the shared services: object safety, the registry,
 //! identifiers and the serialized form of the data types.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

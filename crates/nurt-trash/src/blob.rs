@@ -327,7 +327,7 @@ pub(crate) fn stream_copy(
         if read == 0 {
             return Ok(total);
         }
-        let chunk = buffer.get(..read).unwrap_or_default();
+        let chunk = &buffer[..read];
         if let Some(hasher) = hasher.as_deref_mut() {
             hasher.update(chunk);
         }

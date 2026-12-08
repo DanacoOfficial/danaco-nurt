@@ -53,11 +53,7 @@ impl KeyMap {
             .entries
             .binary_search_by(|(existing, _)| existing.cmp(&keys))
         {
-            Ok(index) => {
-                if let Some(entry) = self.entries.get_mut(index) {
-                    entry.1 = action;
-                }
-            }
+            Ok(index) => self.entries[index].1 = action,
             Err(index) => self.entries.insert(index, (keys, action)),
         }
     }
@@ -98,8 +94,7 @@ impl KeyMap {
         self.entries
             .binary_search_by(|(existing, _)| existing.as_slice().cmp(keys))
             .ok()
-            .and_then(|index| self.entries.get(index))
-            .map(|entry| &entry.1)
+            .map(|index| &self.entries[index].1)
     }
 
     /// Returns all entries.

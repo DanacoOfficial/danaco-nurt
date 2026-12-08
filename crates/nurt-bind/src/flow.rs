@@ -6,7 +6,7 @@
 // Responsibility:   Binding of the control constructs: conditions, loops, `steps`, functions and script parameters.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of the control constructs: conditions, loops, `steps`, functions
@@ -511,7 +511,7 @@ impl Binder<'_> {
         for (index, statement) in statements.iter().take(head).enumerate() {
             bound.push(self.statement(index, statement)?);
         }
-        bound.push(self.steps(head, statements.get(head..).unwrap_or_default(), None)?);
+        bound.push(self.steps(head, &statements[head..], None)?);
         Ok(bound)
     }
 
@@ -1052,9 +1052,8 @@ impl Binder<'_> {
                     span: None,
                 }),
                 Some(position) => {
-                    if let Some(arg) = stage.args.get_mut(position)
-                        && let (Expr::Map { entries: outer, .. }, Expr::Map { entries: own, span }) =
-                            (variables, &arg.value)
+                    if let (Expr::Map { entries: outer, .. }, Expr::Map { entries: own, span }) =
+                        (variables, &stage.args[position].value)
                     {
                         let mut merged: Vec<MapEntry> = outer
                             .iter()
@@ -1066,7 +1065,7 @@ impl Binder<'_> {
                             entries: merged,
                             span: *span,
                         };
-                        arg.value = value;
+                        stage.args[position].value = value;
                     }
                 }
             }
@@ -1187,9 +1186,6 @@ impl Binder<'_> {
         let params = &function.params;
         let mut slots: Vec<Option<BoundExpr>> = vec![None; params.len()];
         let mut next = 0;
-        let taken = |slots: &[Option<BoundExpr>], index: usize| {
-            slots.get(index).is_some_and(Option::is_some)
-        };
         for arg in &stage.args {
             let slot = match &arg.name {
                 Some(name) => params
@@ -1198,30 +1194,26 @@ impl Binder<'_> {
                     .ok_or_else(|| unknown_parameter(function, name, arg.span))?,
                 None => {
                     if let Expr::Ident { v, .. } = &arg.value
-                        && let Some((found, _)) = params
+                        && let Some(found) = params
                             .iter()
-                            .enumerate()
-                            .find(|(_, param)| &param.name == v && param.ty == "bool")
-                        && !taken(&slots, found)
+                            .position(|param| &param.name == v && param.ty == "bool")
+                        && slots[found].is_none()
                     {
-                        if let Some(slot) = slots.get_mut(found) {
-                            *slot = Some(BoundExpr::Bool { v: true });
-                        }
+                        slots[found] = Some(BoundExpr::Bool { v: true });
                         continue;
                     }
                     if let Expr::Ident { v, .. } = &arg.value
-                        && let Some((found, missing)) = params
+                        && let Some(found) = params
                             .iter()
-                            .enumerate()
-                            .find(|(_, param)| &param.name == v && param.ty != "bool")
-                        && !taken(&slots, found)
+                            .position(|param| &param.name == v && param.ty != "bool")
+                        && slots[found].is_none()
                         && !params.iter().any(|param| {
                             param.ty.starts_with("enum") && param.ty.contains(v.as_str())
                         })
                     {
-                        return Err(missing_value(missing, arg.span));
+                        return Err(missing_value(&params[found], arg.span));
                     }
-                    while next < params.len() && taken(&slots, next) {
+                    while next < params.len() && slots[next].is_some() {
                         next += 1;
                     }
                     if next >= params.len() {
@@ -1238,47 +1230,33 @@ impl Binder<'_> {
                     next
                 }
             };
-            let Some(param) = params.get(slot) else {
-                return Err(BindError::new(
-                    ErrorCode::Arity,
-                    format!(
-                        "`{}` takes {} argument(s), more were given",
-                        function.name,
-                        params.len()
-                    ),
-                )
-                .at(arg.span));
-            };
-            if taken(&slots, slot) {
+            if slots[slot].is_some() {
                 return Err(BindError::new(
                     ErrorCode::ParamConflict,
                     format!(
                         "the parameter `{}` of `{}` is given twice",
-                        param.name, function.name
+                        params[slot].name, function.name
                     ),
                 )
                 .at(arg.span));
             }
-            let ty = ParamType::parse(&param.ty).map_err(|error| {
+            let ty = ParamType::parse(&params[slot].ty).map_err(|error| {
                 BindError::new(
                     ErrorCode::Type,
-                    format!("`{}` is not a type: {error}", param.ty),
+                    format!("`{}` is not a type: {error}", params[slot].ty),
                 )
             })?;
             let mut value = arg.value.clone();
             rewrite_expr(&mut value, &self.vars);
-            let bound = self.value(
+            slots[slot] = Some(self.value(
                 &value,
                 &ty,
                 Place {
                     command: &function.name,
-                    param: &param.name,
+                    param: &params[slot].name,
                     per_record: false,
                 },
-            )?;
-            if let Some(target) = slots.get_mut(slot) {
-                *target = Some(bound);
-            }
+            )?);
         }
         let mut args = Vec::with_capacity(params.len());
         for (param, slot) in params.iter().zip(slots) {
@@ -1462,20 +1440,16 @@ fn argument_slots<'e>(
     let params = &function.params;
     let first_named = args.len().saturating_sub(names.len());
     let mut slots: Vec<Option<&Expr>> = vec![None; params.len()];
-    let (positional, named) = args.split_at(first_named);
-    for (slot, arg) in slots.iter_mut().zip(positional) {
+    for (slot, arg) in slots.iter_mut().zip(&args[..first_named]) {
         *slot = Some(arg);
     }
-    for (name, arg) in names.iter().zip(named) {
+    for (name, arg) in names.iter().zip(&args[first_named..]) {
         let at = crate::cast::expr_span(arg).or(span);
         let index = params
             .iter()
             .position(|param| &param.name == name)
             .ok_or_else(|| unknown_parameter(function, name, at))?;
-        let Some(slot) = slots.get_mut(index) else {
-            return Err(unknown_parameter(function, name, at));
-        };
-        if slot.is_some() {
+        if slots[index].is_some() {
             return Err(BindError::new(
                 ErrorCode::ParamConflict,
                 format!(
@@ -1485,7 +1459,7 @@ fn argument_slots<'e>(
             )
             .at(at));
         }
-        *slot = Some(arg);
+        slots[index] = Some(arg);
     }
     Ok(slots)
 }

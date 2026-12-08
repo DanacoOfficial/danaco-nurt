@@ -6,7 +6,7 @@
 // Responsibility:   Reading of HTTP/1.1 requests and writing of responses, with limits.
 // Dependencies:     percent_encoding
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of HTTP/1.1 requests and writing of responses, with limits.
@@ -131,8 +131,7 @@ impl<R: Read> Buffered<'_, R> {
                 Ok(count) => {
                     self.pending.drain(..self.position);
                     self.position = 0;
-                    self.pending
-                        .extend_from_slice(chunk.get(..count).unwrap_or_default());
+                    self.pending.extend_from_slice(&chunk[..count]);
                     return Ok(true);
                 }
                 Err(error) if error.kind() == ErrorKind::Interrupted => {}
@@ -144,9 +143,9 @@ impl<R: Read> Buffered<'_, R> {
     /// A line without its line break; `limit` bounds its length.
     fn line(&mut self, limit: usize) -> Result<Vec<u8>, ReadFailure> {
         loop {
-            let unread = self.pending.get(self.position..).unwrap_or_default();
+            let unread = &self.pending[self.position..];
             if let Some(end) = unread.iter().position(|byte| *byte == b'\n') {
-                let mut line = unread.get(..end).unwrap_or_default().to_vec();
+                let mut line = unread[..end].to_vec();
                 self.position += end + 1;
                 if line.last() == Some(&b'\r') {
                     line.pop();
@@ -172,9 +171,9 @@ impl<R: Read> Buffered<'_, R> {
                     "the connection closed inside the body".to_owned(),
                 ));
             }
-            let available = self.pending.get(self.position..).unwrap_or_default();
+            let available = &self.pending[self.position..];
             let step = available.len().min(count);
-            out.extend_from_slice(available.get(..step).unwrap_or_default());
+            out.extend_from_slice(&available[..step]);
             self.position += step;
             count -= step;
         }
@@ -362,7 +361,7 @@ pub(crate) fn read_request<R: Read>(
                     ReadFailure::Malformed("the connection closed inside the head".to_owned())
                 });
             }
-            Ok(count) => buffer.extend_from_slice(chunk.get(..count).unwrap_or_default()),
+            Ok(count) => buffer.extend_from_slice(&chunk[..count]),
             Err(error) if error.kind() == ErrorKind::Interrupted => {}
             Err(error) => return Err(io_failure(&error)),
         }
@@ -370,10 +369,10 @@ pub(crate) fn read_request<R: Read>(
     if head_end > MAX_HEAD_BYTES {
         return Err(ReadFailure::HeadTooLarge);
     }
-    let head = std::str::from_utf8(buffer.get(..head_end).unwrap_or_default())
+    let head = std::str::from_utf8(&buffer[..head_end])
         .map_err(|_| ReadFailure::Malformed("the head is not UTF-8".to_owned()))?;
     let mut request = parse_head(head)?;
-    let rest = buffer.get(head_end + 4..).unwrap_or_default().to_vec();
+    let rest = buffer[head_end + 4..].to_vec();
     let chunked = request
         .headers
         .iter()

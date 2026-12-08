@@ -6,7 +6,7 @@
 // Responsibility:   Translation of the statements that configure an interactive shell (aliases, prompt, key bindings, edit mode, history, completion) into the words of the Danaco Nurt shell.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of the statements that configure an interactive shell.
@@ -465,9 +465,7 @@ fn completion_flags<'a>(rest: &[&'a str]) -> Option<CompletionFlags<'a>> {
                 flags.sources.push(completion_source("-A", action)?);
             }
             "--" => {
-                flags
-                    .operands
-                    .extend(rest.get(index..).unwrap_or_default().iter().copied());
+                flags.operands.extend(rest[index..].iter().copied());
                 break;
             }
             flag @ ("-f" | "-d" | "-c" | "-v") => {

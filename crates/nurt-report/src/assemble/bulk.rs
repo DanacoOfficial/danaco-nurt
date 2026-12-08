@@ -6,7 +6,7 @@
 // Responsibility:   Summary of a bulk operation: the largest directories and extensions and a sample of the first and last targets.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Summary of a bulk operation: the largest directories and extensions and a
@@ -63,10 +63,6 @@ pub fn summarize_bulk(changes: &[TargetChange]) -> Bulk {
     }
     let head = changes.len().min(SAMPLE_HEAD);
     let tail = (changes.len() - head).min(SAMPLE_TAIL);
-    let head_changes = changes.get(..head).unwrap_or_default();
-    let tail_changes = changes
-        .get(changes.len().saturating_sub(tail)..)
-        .unwrap_or_default();
     Bulk {
         by_directory: largest(directories)
             .into_iter()
@@ -85,10 +81,10 @@ pub fn summarize_bulk(changes: &[TargetChange]) -> Bulk {
                 bytes: tally.bytes(),
             })
             .collect(),
-        sample_head: sample(head_changes),
-        raw_sample_head: raw_sample(head_changes),
-        sample_tail: sample(tail_changes),
-        raw_sample_tail: raw_sample(tail_changes),
+        sample_head: sample(&changes[..head]),
+        raw_sample_head: raw_sample(&changes[..head]),
+        sample_tail: sample(&changes[changes.len() - tail..]),
+        raw_sample_tail: raw_sample(&changes[changes.len() - tail..]),
     }
 }
 

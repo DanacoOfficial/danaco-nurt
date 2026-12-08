@@ -6,7 +6,7 @@
 // Responsibility:   Similarity ranking of names for `find fuzzy:`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Similarity ranking of names for `find fuzzy:`.
@@ -132,27 +132,23 @@ impl FuzzyQuery {
         let mut current = vec![IMPOSSIBLE; text.len()];
         let mut previous_run = vec![0; text.len()];
         let mut current_run = vec![0; text.len()];
-        let score_at =
-            |scores: &[i32], column: usize| scores.get(column).copied().unwrap_or(IMPOSSIBLE);
-        let run_at = |runs: &[i32], column: usize| runs.get(column).copied().unwrap_or(0);
         for (row, &wanted) in self.chars.iter().enumerate() {
             let mut gap = IMPOSSIBLE;
             for (column, &found) in text.iter().enumerate() {
                 if row > 0 && column >= 2 {
-                    gap = (gap - PENALTY_GAP_EXTENSION)
-                        .max(score_at(&previous, column - 2) - PENALTY_GAP_START);
+                    gap =
+                        (gap - PENALTY_GAP_EXTENSION).max(previous[column - 2] - PENALTY_GAP_START);
                 }
-                let bonus = bonuses.get(column).copied().unwrap_or(0);
-                let cell = if found != wanted {
+                let bonus = bonuses[column];
+                (current[column], current_run[column]) = if found != wanted {
                     (IMPOSSIBLE, 0)
                 } else if row == 0 {
                     (SCORE_MATCH + bonus * FIRST_CHARACTER_MULTIPLIER, bonus)
                 } else if column == 0 {
                     (IMPOSSIBLE, 0)
                 } else {
-                    let run = run_at(&previous_run, column - 1);
-                    let consecutive =
-                        score_at(&previous, column - 1) + bonus.max(run).max(BONUS_CONSECUTIVE);
+                    let run = previous_run[column - 1];
+                    let consecutive = previous[column - 1] + bonus.max(run).max(BONUS_CONSECUTIVE);
                     let after_gap = gap + bonus;
                     if consecutive >= after_gap {
                         (SCORE_MATCH + consecutive, run)
@@ -160,11 +156,6 @@ impl FuzzyQuery {
                         (SCORE_MATCH + after_gap, bonus)
                     }
                 };
-                if let (Some(score), Some(run)) =
-                    (current.get_mut(column), current_run.get_mut(column))
-                {
-                    (*score, *run) = cell;
-                }
             }
             std::mem::swap(&mut previous, &mut current);
             std::mem::swap(&mut previous_run, &mut current_run);

@@ -6,7 +6,7 @@
 // Responsibility:   Signatures and RSA encryption of the crypto binding: RSA PKCS#1 v1.5 and PSS, ECDSA, Ed25519, OAEP, the Sign, Verify and SignJob classes and publicEncrypt with its siblings.
 // Dependencies:     nurt_js, rsa, p256, p384, p521, ed25519-dalek, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Signatures and RSA encryption.
@@ -201,9 +201,7 @@ fn pss_encode(name: &str, hashed: &[u8], bits: usize, salt_length: usize) -> JsR
         *byte ^= mask;
     }
     let unused = 8 * em_length - em_bits;
-    if let Some(first) = db.first_mut() {
-        *first &= 0xff_u8 >> unused;
-    }
+    db[0] &= 0xff_u8 >> unused;
     let mut em = db;
     em.extend_from_slice(&h);
     em.push(0xbc);
@@ -215,13 +213,10 @@ fn pss_verify(name: &str, hashed: &[u8], em: &[u8], bits: usize, salt_length: Op
     let em_bits = bits - 1;
     let em_length = em_bits.div_ceil(8);
     let em = if em.len() > em_length {
-        let Some((extra, tail)) = em.split_at_checked(em.len() - em_length) else {
-            return false;
-        };
-        if extra.iter().any(|byte| *byte != 0) {
+        if em[..em.len() - em_length].iter().any(|byte| *byte != 0) {
             return false;
         }
-        tail
+        &em[em.len() - em_length..]
     } else {
         em
     };
@@ -230,26 +225,19 @@ fn pss_verify(name: &str, hashed: &[u8], em: &[u8], bits: usize, salt_length: Op
         return false;
     }
     let (masked, rest) = em.split_at(em_length - h_length - 1);
-    let Some(h) = rest.get(..h_length) else {
-        return false;
-    };
+    let h = &rest[..h_length];
     let unused = 8 * em_length - em_bits;
-    let Some(&masked_first) = masked.first() else {
-        return false;
-    };
-    if masked_first & !(0xff_u8 >> unused) != 0 {
+    if masked[0] & !(0xff_u8 >> unused) != 0 {
         return false;
     }
     let mask = mgf1(name, h, masked.len());
     let mut db: Vec<u8> = masked.iter().zip(&mask).map(|(byte, mask)| byte ^ mask).collect();
-    if let Some(first) = db.first_mut() {
-        *first &= 0xff_u8 >> unused;
-    }
+    db[0] &= 0xff_u8 >> unused;
     let Some(one) = db.iter().position(|byte| *byte != 0) else { return false };
-    if db.get(one) != Some(&1) {
+    if db[one] != 1 {
         return false;
     }
-    let salt = db.get(one + 1..).unwrap_or_default();
+    let salt = &db[one + 1..];
     if salt_length.is_some_and(|length| length != salt.len()) {
         return false;
     }
@@ -478,21 +466,16 @@ fn oaep_unpad(options: &RsaCipherOptions, block: &[u8]) -> JsResult<Vec<u8>> {
     if block.len() < 2 * h_length + 2 {
         return Err(failure());
     }
-    let Some((first, body)) = block.split_first() else {
-        return Err(failure());
-    };
-    let Some((masked_seed, masked_db)) = body.split_at_checked(h_length) else {
-        return Err(failure());
-    };
+    let (masked_seed, masked_db) = block[1..].split_at(h_length);
     let seed_mask = mgf1(mgf, masked_db, h_length);
     let seed: Vec<u8> = masked_seed.iter().zip(&seed_mask).map(|(byte, mask)| byte ^ mask).collect();
     let db_mask = mgf1(mgf, &seed, masked_db.len());
     let db: Vec<u8> = masked_db.iter().zip(&db_mask).map(|(byte, mask)| byte ^ mask).collect();
     let label_hash = hash(name, &options.label);
-    let valid = *first == 0 && super::cipher::constant_time_equal(db.get(..h_length).unwrap_or_default(), &label_hash);
-    let rest = db.get(h_length..).unwrap_or_default();
+    let valid = block[0] == 0 && super::cipher::constant_time_equal(&db[..h_length], &label_hash);
+    let rest = &db[h_length..];
     match rest.iter().position(|byte| *byte != 0) {
-        Some(index) if valid && rest.get(index) == Some(&1) => Ok(rest.get(index + 1..).unwrap_or_default().to_vec()),
+        Some(index) if valid && rest[index] == 1 => Ok(rest[index + 1..].to_vec()),
         _ => Err(failure()),
     }
 }
@@ -526,17 +509,14 @@ fn pkcs1_unpad(block: &[u8], block_type: u8) -> JsResult<Vec<u8>> {
             ossl("ERR_OSSL_RSA_PKCS_DECODING_ERROR", "error:02000072:rsa routines::pkcs decoding error")
         }
     };
-    let [zero, kind, tail @ ..] = block else {
-        return Err(failure());
-    };
-    if block.len() < 11 || *zero != 0 || *kind != block_type {
+    if block.len() < 11 || block[0] != 0 || block[1] != block_type {
         return Err(failure());
     }
-    let separator = tail.iter().position(|byte| *byte == 0).ok_or_else(failure)? + 2;
-    if separator < 10 || (block_type == 1 && tail.get(..separator - 2).unwrap_or_default().iter().any(|byte| *byte != 0xff)) {
+    let separator = block[2..].iter().position(|byte| *byte == 0).ok_or_else(failure)? + 2;
+    if separator < 10 || (block_type == 1 && block[2..separator].iter().any(|byte| *byte != 0xff)) {
         return Err(failure());
     }
-    Ok(block.get(separator + 1..).unwrap_or_default().to_vec())
+    Ok(block[separator + 1..].to_vec())
 }
 
 fn no_padding(data: &[u8], size: usize) -> JsResult<Vec<u8>> {

@@ -6,7 +6,7 @@
 // Responsibility:   The `git.stage` command: staging and unstaging files and hunks.
 // Dependencies:     bstr, command, gix, gix_hash, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.stage` command: staging and unstaging files and hunks.
@@ -228,7 +228,7 @@ pub fn plan(repo: &GitRepo, action: Action, request: &StageRequest) -> Result<St
     for path in &request.paths {
         let path = normalize(repo, path.as_bstr())?;
         let files = builder.files_of(path.as_bstr(), action)?;
-        let named = matches!(files.as_slice(), [only] if *only == path);
+        let named = files.len() == 1 && files[0] == path;
         for file in files {
             if action == Action::Add
                 && request
@@ -578,9 +578,7 @@ impl Builder<'_> {
                 Stage::Ours => 1,
                 Stage::Theirs => 2,
             };
-            if let Some(cell) = stages.get_mut(slot) {
-                *cell = Some((entry.mode.bits(), entry.id));
-            }
+            stages[slot] = Some((entry.mode.bits(), entry.id));
             found = true;
         }
         if !found {

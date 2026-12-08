@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('webassembly') binding: the WebAssembly namespace of JavaScript on wasmtime.
 // Dependencies:     nurt_js, wasmtime, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `webassembly` binding.
@@ -366,15 +366,11 @@ fn import_function(ty: &FuncType, function: u64) -> JsResult<Func> {
             let returned = scope.call(target, receiver, &arguments)?;
             match results.len() {
                 0 => {}
-                1 => {
-                    if let (Some(slot), Some(ty)) = (out.first_mut(), results.first()) {
-                        *slot = to_val(scope, ty, returned)?;
-                    }
-                }
+                1 => out[0] = to_val(scope, &results[0], returned)?,
                 _ => {
-                    for (position, (ty, slot)) in results.iter().zip(out.iter_mut()).enumerate() {
+                    for (position, ty) in results.iter().enumerate() {
                         let item = scope.get(returned, PropertyKey::Index(position as u32))?;
-                        *slot = to_val(scope, ty, item)?;
+                        out[position] = to_val(scope, ty, item)?;
                     }
                 }
             }
@@ -524,9 +520,9 @@ fn func_call(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     if let Err(error) = outcome {
         return Err(call_failure(&error));
     }
-    match out.as_slice() {
-        [] => Ok(scope.undefined()),
-        [only] => from_val(scope, only),
+    match out.len() {
+        0 => Ok(scope.undefined()),
+        1 => from_val(scope, &out[0]),
         _ => {
             let mut items = Vec::with_capacity(out.len());
             for value in &out {

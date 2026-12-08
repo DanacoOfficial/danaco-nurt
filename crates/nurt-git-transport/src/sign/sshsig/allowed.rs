@@ -6,7 +6,7 @@
 // Responsibility:   Allowed signers and revoked keys of SSH signature verification.
 // Dependencies:     nurt_contracts, ssh_key
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Allowed signers and revoked keys of SSH signature verification.
@@ -238,13 +238,9 @@ fn matches_pattern_list(name: &str, patterns: &str) -> bool {
 fn glob(text: &[u8], pattern: &[u8]) -> bool {
     match pattern.split_first() {
         None => text.is_empty(),
-        Some((b'*', rest)) => {
-            (0..=text.len()).any(|skip| text.get(skip..).is_some_and(|tail| glob(tail, rest)))
-        }
-        Some((b'?', rest)) => text.split_first().is_some_and(|(_, tail)| glob(tail, rest)),
-        Some((byte, rest)) => text
-            .split_first()
-            .is_some_and(|(first, tail)| first == byte && glob(tail, rest)),
+        Some((b'*', rest)) => (0..=text.len()).any(|skip| glob(&text[skip..], rest)),
+        Some((b'?', rest)) => !text.is_empty() && glob(&text[1..], rest),
+        Some((byte, rest)) => text.first() == Some(byte) && glob(&text[1..], rest),
     }
 }
 

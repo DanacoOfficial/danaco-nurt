@@ -6,7 +6,7 @@
 // Responsibility:   Content fields and details of `info`.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content fields and details of `info`.
@@ -149,7 +149,7 @@ fn without_partial_utf8(prefix: &[u8]) -> &[u8] {
             if error.error_len().is_none()
                 && prefix.len() - error.valid_up_to() <= MAX_UTF8_TAIL =>
         {
-            prefix.get(..error.valid_up_to()).unwrap_or_default()
+            &prefix[..error.valid_up_to()]
         }
         _ => prefix,
     }

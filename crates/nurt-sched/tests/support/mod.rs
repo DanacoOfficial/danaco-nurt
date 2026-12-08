@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles shared by the integration tests.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles shared by the integration tests: a virtual clock, a host, a
@@ -15,7 +15,6 @@
 //! recorder and a service link to an in-process schedule module.
 
 #![allow(
-    clippy::indexing_slicing,
     dead_code,
     unreachable_pub,
     reason = "every test crate includes this module and uses a different part of it"

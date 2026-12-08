@@ -65,11 +65,12 @@ fn parse_options(shell: &Shell, name: &str, args: &[String]) -> Result<Parsed, i
         parsed.any_option = true;
         let chars: Vec<char> = letters.chars().collect();
         let mut position = 0;
-        while let Some(&letter) = chars.get(position) {
+        while position < chars.len() {
+            let letter = chars[position];
             position += 1;
             if "oAGWPSXFC".contains(letter) || (letter == 'V' && !complete) {
                 let value = if position < chars.len() {
-                    let rest: String = chars.get(position..).unwrap_or_default().iter().collect();
+                    let rest: String = chars[position..].iter().collect();
                     position = chars.len();
                     rest
                 } else {
@@ -271,7 +272,7 @@ pub(crate) fn complete(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i
         Ok(parsed) => parsed,
         Err(status) => return Ok(status),
     };
-    let names: Vec<String> = args.get(parsed.rest..).unwrap_or_default().to_vec();
+    let names: Vec<String> = args[parsed.rest..].to_vec();
     let special = special_key(&parsed);
     if parsed.print || !parsed.any_option && names.is_empty() {
         let selected: Vec<String> = special.map_or(names, |key| vec![key.to_owned()]);
@@ -371,7 +372,7 @@ pub(crate) fn compopt(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
         }
         index += 1;
     }
-    let names = args.get(index..).unwrap_or_default();
+    let names = &args[index..];
     let special = if default {
         Some(DEFAULT_KEY)
     } else if empty {

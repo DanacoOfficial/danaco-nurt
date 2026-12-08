@@ -118,14 +118,13 @@ fn import_functions(shell: &mut Shell) {
         let text = format!("{name} {value}");
         let defines_only_a_function =
             crate::parser::parse(&text, Dialect::Bash).is_ok_and(|program| {
-                matches!(
-                    program.items.as_slice(),
-                    [item] if item.and_or.rest.is_empty()
-                        && matches!(
-                            item.and_or.first.commands.as_slice(),
-                            [Command::Function(_)]
-                        )
-                )
+                program.items.len() == 1
+                    && matches!(
+                        program.items[0].and_or.first.commands.first(),
+                        Some(Command::Function(_))
+                    )
+                    && program.items[0].and_or.rest.is_empty()
+                    && program.items[0].and_or.first.commands.len() == 1
             });
         if defines_only_a_function {
             let _ = shell.run_script_text(&text, false);
@@ -283,14 +282,13 @@ fn feed_standard_input(bytes: &[u8]) {
 /// in place of the shell.
 fn is_single_simple_command(text: &str, dialect: Dialect) -> bool {
     crate::parser::parse(text, dialect).is_ok_and(|program| {
-        matches!(
-            program.items.as_slice(),
-            [item] if item.and_or.rest.is_empty()
-                && matches!(
-                    item.and_or.first.commands.as_slice(),
-                    [Command::Simple(_)]
-                )
-        )
+        program.items.len() == 1
+            && program.items[0].and_or.rest.is_empty()
+            && program.items[0].and_or.first.commands.len() == 1
+            && matches!(
+                program.items[0].and_or.first.commands.first(),
+                Some(Command::Simple(_))
+            )
     })
 }
 

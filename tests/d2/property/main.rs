@@ -6,7 +6,7 @@
 // Responsibility:   Property tests of the journal protocol.
 // Dependencies:     harness, model, nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Property tests of the journal protocol.
@@ -17,7 +17,6 @@
 //! files; a failing seed is turned into an explicit test case.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

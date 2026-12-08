@@ -6,7 +6,7 @@
 // Responsibility:   Descriptor level input and output of the fs binding (open, read, write, fstat and relatives).
 // Dependencies:     std, libc (Unix)
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Descriptor level input and output.
@@ -570,11 +570,11 @@ pub(crate) fn read_to_end_from(fd: i32, limit: Option<usize>) -> io::Result<Vec<
             Some(max) => chunk.len().min(max - data.len()),
             None => chunk.len(),
         };
-        let count = read(fd, chunk.get_mut(..wanted).unwrap_or_default(), None)?;
+        let count = read(fd, &mut chunk[..wanted], None)?;
         if count == 0 {
             break;
         }
-        data.extend_from_slice(chunk.get(..count).unwrap_or_default());
+        data.extend_from_slice(&chunk[..count]);
     }
     Ok(data)
 }
@@ -584,7 +584,7 @@ pub(crate) fn write_all_to(fd: i32, bytes: &[u8], position: Option<u64>) -> io::
     let mut written = 0usize;
     while written < bytes.len() {
         let at = position.map(|start| start + written as u64);
-        let count = write(fd, bytes.get(written..).unwrap_or_default(), at)?;
+        let count = write(fd, &bytes[written..], at)?;
         if count == 0 {
             return Err(io::Error::from(io::ErrorKind::WriteZero));
         }

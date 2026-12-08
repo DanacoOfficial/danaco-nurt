@@ -6,7 +6,7 @@
 // Responsibility:   Fixtures that the runner provides to cases.
 // Dependencies:     axum, base64, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixtures that the runner provides to cases.
@@ -35,7 +35,6 @@ use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 
 use crate::Error;
-use crate::pointer;
 use crate::snapshot::{EntryType, Snapshot};
 
 /// Fixture that a case requires.
@@ -226,13 +225,10 @@ async fn echo(method: Method, uri: Uri, headers: HeaderMap, body: Bytes) -> Resp
         "headers": headers,
     });
     match std::str::from_utf8(&body) {
-        Ok(content) => pointer::set_member(&mut document, "body_utf8", json!(content)),
+        Ok(content) => document["body_utf8"] = json!(content),
         Err(_) => {
-            pointer::set_member(
-                &mut document,
-                "body_base64",
-                json!(base64::engine::general_purpose::STANDARD.encode(&body)),
-            );
+            document["body_base64"] =
+                json!(base64::engine::general_purpose::STANDARD.encode(&body));
         }
     }
     let body = serde_json::to_string(&document).unwrap_or_default();
@@ -388,14 +384,14 @@ mod platform {
         let mut out = Vec::with_capacity(field.len());
         let bytes = field.as_bytes();
         let mut index = 0;
-        while let Some(&current) = bytes.get(index) {
+        while index < bytes.len() {
             let escape = bytes
                 .get(index + 1..=index + ESCAPE_DIGITS)
                 .and_then(|digits| {
                     let digits = std::str::from_utf8(digits).ok()?;
                     u8::from_str_radix(digits, 8).ok()
                 });
-            match (current, escape) {
+            match (bytes[index], escape) {
                 (b'\\', Some(byte)) => {
                     out.push(byte);
                     index += 1 + ESCAPE_DIGITS;

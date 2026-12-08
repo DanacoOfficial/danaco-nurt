@@ -6,7 +6,7 @@
 // Responsibility:   Pattern matching engine of the findstr program without a regular expression crate.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pattern matching engine of `findstr`.
@@ -132,7 +132,8 @@ impl Pattern {
         let mut anchor_start = false;
         let mut anchor_end = false;
         let mut index = 0;
-        while let Some(&character) = chars.get(index) {
+        while index < chars.len() {
+            let character = chars[index];
             let atom = match character {
                 '^' if index == 0 => {
                     anchor_start = true;
@@ -261,11 +262,8 @@ impl Pattern {
         };
         match node.atom {
             Atom::WordStart | Atom::WordEnd => {
-                let before = position
-                    .checked_sub(1)
-                    .and_then(|at| chars.get(at))
-                    .is_some_and(|c| is_word(*c));
-                let after = chars.get(position).is_some_and(|c| is_word(*c));
+                let before = position > 0 && is_word(chars[position - 1]);
+                let after = position < chars.len() && is_word(chars[position]);
                 let holds = if node.atom == Atom::WordStart {
                     !before && after
                 } else {
@@ -279,9 +277,8 @@ impl Pattern {
             }
             _ if node.star => {
                 let mut run = 0;
-                while chars
-                    .get(position + run)
-                    .is_some_and(|c| self.accepts(&node.atom, *c))
+                while position + run < chars.len()
+                    && self.accepts(&node.atom, chars[position + run])
                 {
                     run += 1;
                 }
@@ -290,10 +287,7 @@ impl Pattern {
                     .find_map(|count| self.step(rest, chars, position + count))
             }
             _ => {
-                if chars
-                    .get(position)
-                    .is_some_and(|c| self.accepts(&node.atom, *c))
-                {
+                if position < chars.len() && self.accepts(&node.atom, chars[position]) {
                     self.step(rest, chars, position + 1)
                 } else {
                     None
@@ -310,7 +304,7 @@ impl Pattern {
         let last_start = if self.anchor_start { 0 } else { chars.len() };
         (0..=last_start).find_map(|start| {
             self.step(&self.nodes, &chars, start)
-                .and_then(|end| Some((*offsets.get(start)?, *offsets.get(end)?)))
+                .map(|end| (offsets[start], offsets[end]))
         })
     }
 

@@ -6,13 +6,12 @@
 // Responsibility:   Helpers shared by the tests of the variant A parser.
 // Dependencies:     nurt_contracts, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Helpers shared by the tests of the variant A parser.
 
 #![allow(
-    clippy::indexing_slicing,
     dead_code,
     reason = "each test crate uses a different subset of the helpers"
 )]

@@ -6,7 +6,7 @@
 // Responsibility:   Edit distance between names and the acceptance rules of fuzzy name correction.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Edit distance between names and the acceptance rules of fuzzy name
@@ -140,24 +140,19 @@ fn osa_chars(a: &[char], b: &[char], limit: usize) -> Option<usize> {
     let mut before: Vec<usize> = vec![0; width];
     let mut previous: Vec<usize> = (0..width).collect();
     let mut current: Vec<usize> = vec![0; width];
-    let cell = |row: &[usize], at: usize| row.get(at).copied().unwrap_or_default();
     for (i, &ca) in a.iter().enumerate() {
-        if let Some(slot) = current.get_mut(0) {
-            *slot = i + 1;
-        }
-        let mut row_min = i + 1;
+        current[0] = i + 1;
+        let mut row_min = current[0];
         for (j, &cb) in b.iter().enumerate() {
             let cost = usize::from(ca != cb);
-            let mut value = (cell(&previous, j + 1) + 1)
-                .min(cell(&current, j) + 1)
-                .min(cell(&previous, j) + cost);
-            if i > 0 && j > 0 && Some(&ca) == b.get(j - 1) && a.get(i - 1) == Some(&cb) {
-                value = value.min(cell(&before, j - 1) + 1);
+            let mut cell = (previous[j + 1] + 1)
+                .min(current[j] + 1)
+                .min(previous[j] + cost);
+            if i > 0 && j > 0 && ca == b[j - 1] && a[i - 1] == cb {
+                cell = cell.min(before[j - 1] + 1);
             }
-            if let Some(slot) = current.get_mut(j + 1) {
-                *slot = value;
-            }
-            row_min = row_min.min(value);
+            current[j + 1] = cell;
+            row_min = row_min.min(cell);
         }
         if row_min > limit {
             return None;
@@ -165,7 +160,7 @@ fn osa_chars(a: &[char], b: &[char], limit: usize) -> Option<usize> {
         std::mem::swap(&mut before, &mut previous);
         std::mem::swap(&mut previous, &mut current);
     }
-    let distance = cell(&previous, b.len());
+    let distance = previous[b.len()];
     (distance <= limit).then_some(distance)
 }
 
@@ -468,14 +463,11 @@ impl NameIndex {
         let folded_text = fold(&entry.text);
         let folded: Vec<char> = folded_text.chars().collect();
         let id = self.entries.len();
-        if let Some(lengths) = self.by_len.get_mut(entry.kind.index()) {
-            if lengths.len() <= folded.len() {
-                lengths.resize_with(folded.len() + 1, Vec::new);
-            }
-            if let Some(bucket) = lengths.get_mut(folded.len()) {
-                bucket.push(id);
-            }
+        let lengths = &mut self.by_len[entry.kind.index()];
+        if lengths.len() <= folded.len() {
+            lengths.resize_with(folded.len() + 1, Vec::new);
         }
+        lengths[folded.len()].push(id);
         self.exact
             .entry((entry.kind, folded_text))
             .or_default()
@@ -501,10 +493,8 @@ impl NameIndex {
     }
 
     fn of_kind(&self, kind: NameKind) -> impl Iterator<Item = &Indexed> {
-        self.by_len
-            .get(kind.index())
-            .into_iter()
-            .flatten()
+        self.by_len[kind.index()]
+            .iter()
             .flatten()
             .filter_map(|&id| self.entries.get(id))
     }
@@ -515,11 +505,7 @@ impl NameIndex {
         len: usize,
         spread: usize,
     ) -> impl Iterator<Item = &Indexed> {
-        let lengths: &[Vec<usize>] = self
-            .by_len
-            .get(kind.index())
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+        let lengths = &self.by_len[kind.index()];
         let low = len.saturating_sub(spread);
         let high = (len + spread).min(lengths.len().saturating_sub(1));
         lengths

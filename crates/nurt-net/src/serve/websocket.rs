@@ -6,7 +6,7 @@
 // Responsibility:   WebSocket (RFC 6455): handshake keys, frames, fragmentation, ping and close, for the server and the client.
 // Dependencies:     base64, getrandom, sha1
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! WebSocket (RFC 6455): handshake keys, frames, fragmentation, ping and
@@ -189,11 +189,9 @@ impl<S> Prefixed<S> {
 impl<S: Read> Read for Prefixed<S> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         if self.position < self.prefix.len() {
-            let available = self.prefix.get(self.position..).unwrap_or_default();
+            let available = &self.prefix[self.position..];
             let count = available.len().min(buf.len());
-            if let (Some(target), Some(source)) = (buf.get_mut(..count), available.get(..count)) {
-                target.copy_from_slice(source);
-            }
+            buf[..count].copy_from_slice(&available[..count]);
             self.position += count;
             return Ok(count);
         }
@@ -226,10 +224,7 @@ fn read_exact_retry<R: Read>(
 ) -> Result<(), WsError> {
     let mut done = 0;
     while done < buf.len() {
-        let Some(window) = buf.get_mut(done..) else {
-            return Err(WsError::Closed);
-        };
-        match reader.read(window) {
+        match reader.read(&mut buf[done..]) {
             Ok(0) => return Err(WsError::Closed),
             Ok(count) => done += count,
             Err(error) if error.kind() == ErrorKind::Interrupted => {}
@@ -389,8 +384,8 @@ impl<S: Read + Write> WsConnection<S> {
         let mut payload = vec![0_u8; length];
         read_exact_retry(&mut self.stream, &mut payload, deadline)?;
         if masked {
-            for (byte, key) in payload.iter_mut().zip(mask.iter().cycle()) {
-                *byte ^= *key;
+            for (index, byte) in payload.iter_mut().enumerate() {
+                *byte ^= mask[index % 4];
             }
         }
         Ok((fin, opcode, payload))
@@ -451,8 +446,8 @@ impl<S: Read + Write> WsConnection<S> {
             frame.extend(
                 payload
                     .iter()
-                    .zip(mask.iter().cycle())
-                    .map(|(byte, key)| byte ^ key),
+                    .enumerate()
+                    .map(|(index, byte)| byte ^ mask[index % 4]),
             );
         } else {
             frame.extend_from_slice(payload);
@@ -481,7 +476,7 @@ impl<S: Read + Write> WsConnection<S> {
             end -= 1;
         }
         let mut payload = code.to_be_bytes().to_vec();
-        payload.extend_from_slice(reason.as_bytes().get(..end).unwrap_or_default());
+        payload.extend_from_slice(&reason.as_bytes()[..end]);
         self.send_frame(OP_CLOSE, &payload)
     }
 }

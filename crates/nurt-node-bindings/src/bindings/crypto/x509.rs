@@ -6,7 +6,7 @@
 // Responsibility:   The X509Certificate class of the crypto binding: parsing of PEM and DER certificates, their fields, host, IP and e-mail checks and the verification of signatures.
 // Dependencies:     nurt_js, x509-parser, crate::tls::certificate, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `X509Certificate`.
@@ -171,7 +171,7 @@ fn alternative_names(bytes: &[u8]) -> Vec<(u8, String)> {
             GeneralName::DNSName(text) => Some((0, (*text).to_owned())),
             GeneralName::RFC822Name(text) => Some((1, (*text).to_owned())),
             GeneralName::IPAddress(bytes) => match bytes.len() {
-                4 => <[u8; 4]>::try_from(*bytes).ok().map(|octets| (2, std::net::Ipv4Addr::from(octets).to_string())),
+                4 => Some((2, std::net::Ipv4Addr::new(bytes[0], bytes[1], bytes[2], bytes[3]).to_string())),
                 16 => <[u8; 16]>::try_from(*bytes).ok().map(|octets| (2, std::net::Ipv6Addr::from(octets).to_string())),
                 _ => None,
             },

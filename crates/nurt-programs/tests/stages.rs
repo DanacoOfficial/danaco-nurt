@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `program.find`, `program.search`, `program.describe` and `program.catalog`, including the parity with the reference algorithm.
 // Dependencies:     nurt_contracts, support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of `program.find`, `program.search`, `program.describe` and
@@ -14,7 +14,6 @@
 //! the reference algorithm on a synthetic catalog.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

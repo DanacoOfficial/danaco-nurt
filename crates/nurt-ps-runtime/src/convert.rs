@@ -6,7 +6,7 @@
 // Responsibility:   Conversions of values: LanguagePrimitives rules, text, truth, types.
 // Dependencies:     nurt_ps_syntax, num_bigint, rust_decimal, fancy_regex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversions of values.
@@ -250,10 +250,10 @@ pub(crate) fn parse_number_text(text: &str) -> Option<Value> {
     if trimmed.is_empty() {
         return None;
     }
-    let (negative, body) = match (trimmed.strip_prefix('-'), trimmed.strip_prefix('+')) {
-        (Some(rest), _) => (true, rest),
-        (None, Some(rest)) => (false, rest),
-        (None, None) => (false, trimmed),
+    let (negative, body) = match trimmed.as_bytes()[0] {
+        b'-' => (true, &trimmed[1..]),
+        b'+' => (false, &trimmed[1..]),
+        _ => (false, trimmed),
     };
     if body.is_empty() {
         return None;
@@ -423,18 +423,16 @@ pub(crate) fn parse_timespan_text(text: &str) -> Option<PsTimeSpan> {
             _ => (0, body),
         };
         let parts: Vec<&str> = clock.split(':').collect();
-        let (hours_text, minutes_text, seconds_text) = match parts.as_slice() {
-            [hours, minutes] => (*hours, *minutes, None),
-            [hours, minutes, seconds] => (*hours, *minutes, Some(*seconds)),
-            _ => return None,
-        };
-        let hours = hours_text.parse::<i64>().ok()?;
-        let minutes = minutes_text.parse::<i64>().ok()?;
+        if parts.len() < 2 || parts.len() > 3 {
+            return None;
+        }
+        let hours = parts[0].parse::<i64>().ok()?;
+        let minutes = parts[1].parse::<i64>().ok()?;
         let mut seconds_ticks = 0i64;
-        if let Some(seconds_text) = seconds_text {
-            let (whole, fraction) = match seconds_text.split_once('.') {
+        if parts.len() == 3 {
+            let (whole, fraction) = match parts[2].split_once('.') {
                 Some((whole, fraction)) => (whole, fraction),
-                None => (seconds_text, ""),
+                None => (parts[2], ""),
             };
             seconds_ticks = whole.parse::<i64>().ok()? * per_second;
             if !fraction.is_empty() {
@@ -725,9 +723,9 @@ impl Interp {
             Value::BigInt(v) => v.to_string() != "0",
             Value::Array(array) => {
                 let items = array.to_vec();
-                match items.as_slice() {
-                    [] => false,
-                    [only] => self.truth_scalar(only),
+                match items.len() {
+                    0 => false,
+                    1 => self.truth_scalar(&items[0]),
                     _ => true,
                 }
             }
@@ -738,9 +736,9 @@ impl Interp {
             Value::Instance(instance) => {
                 let instance = instance.clone();
                 match instance.enumerate(self) {
-                    Some(items) => match items.as_slice() {
-                        [] => false,
-                        [only] => self.truth_scalar(only),
+                    Some(items) => match items.len() {
+                        0 => false,
+                        1 => self.truth_scalar(&items[0]),
                         _ => true,
                     },
                     None => true,

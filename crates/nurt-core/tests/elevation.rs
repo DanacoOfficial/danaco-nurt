@@ -6,7 +6,7 @@
 // Responsibility:   Privilege elevation through the engine.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Privilege elevation through the engine: the choice of the backend, the
@@ -16,7 +16,7 @@
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+
 mod support;
 
 use std::path::{Path, PathBuf};

@@ -6,7 +6,7 @@
 // Responsibility:   The `attributes` command: permissions, account and group, times, read-only and hidden attributes, extended attributes and access control of entries.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `attributes` command: permissions, account and group, times,
@@ -300,11 +300,7 @@ impl Settings {
                 ErrorCode::MissingParam,
                 format!(
                     "`{COMMAND}` needs a change: give at least one of {}",
-                    SETTINGS
-                        .split_last()
-                        .map(|(_, rest)| rest)
-                        .unwrap_or_default()
-                        .join(", ")
+                    SETTINGS[..SETTINGS.len() - 1].join(", ")
                 ),
             ))
         }

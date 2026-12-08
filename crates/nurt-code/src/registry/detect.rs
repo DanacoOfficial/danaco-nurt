@@ -6,7 +6,7 @@
 // Responsibility:   Detection of the language of a file.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of the language of a file.
@@ -87,7 +87,7 @@ fn by_interpreter(registry: &Registry, interpreter: &str) -> Option<LanguageId> 
 pub fn interpreter_of_shebang(bytes: &[u8]) -> Option<String> {
     let rest = bytes.strip_prefix(b"#!")?;
     let end = rest.iter().position(|&b| b == b'\n').unwrap_or(rest.len());
-    let line = std::str::from_utf8(rest.get(..end)?).ok()?.trim();
+    let line = std::str::from_utf8(&rest[..end]).ok()?.trim();
     let mut words = line.split_whitespace();
     let mut program = base_name(words.next()?);
     if program == "env" {
@@ -117,10 +117,8 @@ fn base_name(program: &str) -> &str {
 /// ```
 #[must_use]
 pub fn modeline_language(bytes: &[u8]) -> Option<String> {
-    let head = bytes.get(..MODELINE_WINDOW).unwrap_or(bytes);
-    let tail = bytes
-        .get(bytes.len().saturating_sub(MODELINE_WINDOW)..)
-        .unwrap_or(bytes);
+    let head = &bytes[..bytes.len().min(MODELINE_WINDOW)];
+    let tail = &bytes[bytes.len().saturating_sub(MODELINE_WINDOW)..];
     let head = String::from_utf8_lossy(head);
     let tail = String::from_utf8_lossy(tail);
     head.lines()

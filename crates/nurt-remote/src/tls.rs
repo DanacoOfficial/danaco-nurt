@@ -6,7 +6,7 @@
 // Responsibility:   An HTTP/1.1 connection over TLS that stays open between the requests of an authentication.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! An HTTP/1.1 connection over TLS that stays open between the requests of an
@@ -324,10 +324,7 @@ pub(crate) fn read_reply(reader: &mut impl Read) -> std::io::Result<(Reply, bool
             }
             let start = body.len();
             body.resize(start + size, 0);
-            let Some(window) = body.get_mut(start..) else {
-                return Err(invalid("the body is too long"));
-            };
-            reader.read_exact(window)?;
+            reader.read_exact(&mut body[start..])?;
             let mut end = [0_u8; 2];
             reader.read_exact(&mut end)?;
         }

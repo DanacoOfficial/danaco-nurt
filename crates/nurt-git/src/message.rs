@@ -6,7 +6,7 @@
 // Responsibility:   Commit messages: cleanup, trailers and sign-off lines.
 // Dependencies:     indexmap
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commit messages: cleanup, trailers and sign-off lines.
@@ -268,8 +268,7 @@ struct Block {
 /// trailer lines.
 fn find_block(lines: &[&str]) -> Option<Block> {
     let end = lines.iter().rposition(|line| !line.trim().is_empty())? + 1;
-    let start = lines
-        .get(..end)?
+    let start = lines[..end]
         .iter()
         .rposition(|line| line.trim().is_empty())
         .map(|blank| blank + 1)?;
@@ -277,7 +276,7 @@ fn find_block(lines: &[&str]) -> Option<Block> {
     let mut trailer_lines = 0_usize;
     let mut other_lines = 0_usize;
     let mut recognized = false;
-    for line in lines.get(start..end).unwrap_or_default() {
+    for line in &lines[start..end] {
         if line.starts_with([' ', '\t']) && !trailers.is_empty() {
             trailer_lines += 1;
             continue;

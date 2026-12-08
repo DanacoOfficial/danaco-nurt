@@ -6,7 +6,7 @@
 // Responsibility:   The client side of NTLM version 2 authentication of an HTTP connection.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The client side of NTLM version 2 authentication of an HTTP connection.
@@ -81,31 +81,34 @@ pub fn md4(input: &[u8]) -> [u8; 16] {
     data.extend_from_slice(&(input.len() as u64).wrapping_mul(8).to_le_bytes());
     for chunk in data.chunks(64) {
         let mut x = [0_u32; 16];
-        for (word, bytes) in x.iter_mut().zip(chunk.as_chunks::<4>().0) {
-            *word = u32::from_le_bytes(*bytes);
+        for (word, bytes) in x.iter_mut().zip(chunk.chunks(4)) {
+            *word = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
         }
         let [mut a, mut b, mut c, mut d] = state;
-        for (word, shift) in x.iter().zip(SHIFTS_1.iter().cycle()) {
+        for (i, word) in x.iter().enumerate() {
             let f = (b & c) | (!b & d);
-            let t = a.wrapping_add(f).wrapping_add(*word).rotate_left(*shift);
+            let t = a
+                .wrapping_add(f)
+                .wrapping_add(*word)
+                .rotate_left(SHIFTS_1[i % 4]);
             (a, d, c, b) = (d, c, b, t);
         }
-        for (index, shift) in ORDER_2.iter().zip(SHIFTS_2.iter().cycle()) {
+        for (i, index) in ORDER_2.iter().enumerate() {
             let g = (b & c) | (b & d) | (c & d);
             let t = a
                 .wrapping_add(g)
-                .wrapping_add(x.get(*index).copied().unwrap_or_default())
+                .wrapping_add(x[*index])
                 .wrapping_add(0x5a82_7999)
-                .rotate_left(*shift);
+                .rotate_left(SHIFTS_2[i % 4]);
             (a, d, c, b) = (d, c, b, t);
         }
-        for (index, shift) in ORDER_3.iter().zip(SHIFTS_3.iter().cycle()) {
+        for (i, index) in ORDER_3.iter().enumerate() {
             let h = b ^ c ^ d;
             let t = a
                 .wrapping_add(h)
-                .wrapping_add(x.get(*index).copied().unwrap_or_default())
+                .wrapping_add(x[*index])
                 .wrapping_add(0x6ed9_eba1)
-                .rotate_left(*shift);
+                .rotate_left(SHIFTS_3[i % 4]);
             (a, d, c, b) = (d, c, b, t);
         }
         state[0] = state[0].wrapping_add(a);
@@ -139,9 +142,7 @@ pub fn nt_hash(password: &str) -> [u8; 16] {
 /// HMAC-MD5 (RFC 2104) of the parts joined, with a key of at most 64 bytes.
 fn hmac_md5(key: &[u8], parts: &[&[u8]]) -> [u8; 16] {
     let mut block = [0_u8; 64];
-    for (target, byte) in block.iter_mut().zip(key) {
-        *target = *byte;
-    }
+    block[..key.len().min(64)].copy_from_slice(&key[..key.len().min(64)]);
     let mut inner = Md5::new();
     inner.update(block.map(|byte| byte ^ 0x36));
     for part in parts {
@@ -175,9 +176,8 @@ fn malformed(what: &str) -> Error {
 }
 
 fn field(message: &[u8], at: usize) -> Result<&[u8]> {
-    let header: [u8; 8] = message
+    let header = message
         .get(at..at + 8)
-        .and_then(|bytes| bytes.try_into().ok())
         .ok_or_else(|| malformed("it is too short"))?;
     let length = usize::from(u16::from_le_bytes([header[0], header[1]]));
     let offset = u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as usize;
@@ -192,19 +192,15 @@ fn field(message: &[u8], at: usize) -> Result<&[u8]> {
 ///
 /// `E_NETWORK` when the bytes are not a challenge message.
 pub(crate) fn parse_challenge(message: &[u8]) -> Result<Challenge> {
-    let head: [u8; 32] = match message
-        .get(..32)
-        .and_then(|bytes| <[u8; 32]>::try_from(bytes).ok())
-    {
-        Some(head) if message.len() >= 48 && head.starts_with(SIGNATURE) => head,
-        _ => return Err(malformed("it does not start with the NTLM signature")),
-    };
-    if u32::from_le_bytes([head[8], head[9], head[10], head[11]]) != 2 {
+    if message.len() < 48 || &message[..8] != SIGNATURE {
+        return Err(malformed("it does not start with the NTLM signature"));
+    }
+    if u32::from_le_bytes([message[8], message[9], message[10], message[11]]) != 2 {
         return Err(malformed("it is not a challenge message"));
     }
-    let flags = u32::from_le_bytes([head[20], head[21], head[22], head[23]]);
+    let flags = u32::from_le_bytes([message[20], message[21], message[22], message[23]]);
     let mut server_challenge = [0_u8; 8];
-    server_challenge.copy_from_slice(&head[24..32]);
+    server_challenge.copy_from_slice(&message[24..32]);
     let target_info = if message.len() >= 48 {
         field(message, 40)?.to_vec()
     } else {

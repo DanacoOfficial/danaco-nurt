@@ -6,7 +6,7 @@
 // Responsibility:   Escapes of property files as defined by `java.util.Properties`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Escapes of property files as defined by `java.util.Properties`.
@@ -26,7 +26,8 @@ pub(crate) fn unescape(raw: &[char]) -> Result<String, &'static str> {
     let mut out = String::with_capacity(raw.len());
     let mut pending_high: Option<u16> = None;
     let mut i = 0;
-    while let Some(&c) = raw.get(i) {
+    while i < raw.len() {
+        let c = raw[i];
         i += 1;
         if c != '\\' {
             if pending_high.is_some() {

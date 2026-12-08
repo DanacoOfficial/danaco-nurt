@@ -6,7 +6,7 @@
 // Responsibility:   Byte edits that replace, insert and remove values of a parsed document.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Byte edits that replace, insert and remove values of a parsed document.
@@ -20,7 +20,7 @@ use nurt_contracts::value::Value;
 
 use super::layout::{Layout, Style};
 use super::render;
-use super::syntax::{Entry, NodeId, Span, entry_at};
+use super::syntax::{Entry, NodeId, Span};
 use crate::value::to_document_value;
 
 /// Replacement of one byte span of the original text.
@@ -115,8 +115,8 @@ impl<'d> Editor<'d> {
     /// `E_INVALID_VALUE` when the value has no JSON form.
     pub(crate) fn replace(&self, node: NodeId, value: &Value) -> Result<Vec<Change>, Error> {
         let tree = self.layout.tree;
-        let span = tree.node(node).span;
-        let style_source = tree.node(node).parent.unwrap_or(node);
+        let span = tree.nodes[node].span;
+        let style_source = tree.nodes[node].parent.unwrap_or(node);
         let style = if matches!(
             to_document_value(value.clone()),
             Value::Map(_) | Value::List(_)
@@ -143,10 +143,7 @@ impl<'d> Editor<'d> {
         key: Option<&str>,
         value: &Value,
     ) -> Result<Vec<Change>, Error> {
-        let entries = self
-            .layout
-            .tree
-            .node(container)
+        let entries = self.layout.tree.nodes[container]
             .entries()
             .unwrap_or_default();
         let style = self.layout.style_for(container);
@@ -155,7 +152,7 @@ impl<'d> Editor<'d> {
             Some(last)
                 if self
                     .layout
-                    .is_multiline(self.layout.tree.node(container).span) =>
+                    .is_multiline(self.layout.tree.nodes[container].span) =>
             {
                 self.append_on_new_line(last, key, value, &style)
             }
@@ -168,13 +165,13 @@ impl<'d> Editor<'d> {
     /// on the same line. Comments separated by a blank line stay.
     pub(crate) fn remove(&self, container: NodeId, index: usize) -> Vec<Change> {
         let tree = self.layout.tree;
-        let entries = tree.node(container).entries().unwrap_or_default();
+        let entries = tree.nodes[container].entries().unwrap_or_default();
         let Some(entry) = entries.get(index) else {
             return Vec::new();
         };
         let range = self.whole_lines(container, entries, index);
         if entries.len() == 1 {
-            let span = tree.node(container).span;
+            let span = tree.nodes[container].span;
             let interior = Span::new(span.start + 1, span.end - 1);
             let removed =
                 range.unwrap_or_else(|| Span::new(entry.start(tree), self.entry_end(entry)));
@@ -192,7 +189,7 @@ impl<'d> Editor<'d> {
                 let mut changes = vec![Change::delete(lines)];
                 if index + 1 == entries.len()
                     && entry.comma.is_none()
-                    && let Some(comma) = entry_at(entries, index - 1).comma
+                    && let Some(comma) = entries[index - 1].comma
                 {
                     changes.push(Change::delete(Span::new(comma, comma + 1)));
                 }
@@ -216,9 +213,9 @@ impl<'d> Editor<'d> {
     /// container with a comment between them.
     pub(crate) fn remove_runs(&self, container: NodeId, indices: &[usize]) -> Option<Vec<Change>> {
         let tree = self.layout.tree;
-        let span = tree.node(container).span;
+        let span = tree.nodes[container].span;
         let interior = Span::new(span.start + 1, span.end - 1);
-        let entries = tree.node(container).entries().unwrap_or_default();
+        let entries = tree.nodes[container].entries().unwrap_or_default();
         let commented = self.layout.comments_in(interior).next().is_some();
         let runs = self.runs(entries, indices, commented);
         if commented {
@@ -255,8 +252,8 @@ impl<'d> Editor<'d> {
     /// next entry.
     fn comments_go_with_entries(&self, entries: &[Entry], index: usize) -> bool {
         let layout = &self.layout;
-        let from = self.entry_end(entry_at(entries, index));
-        let next = entry_at(entries, index + 1).start(layout.tree);
+        let from = self.entry_end(&entries[index]);
+        let next = entries[index + 1].start(layout.tree);
         let leading = layout.leading_comments(next);
         let line = layout.line_start(from);
         layout.comments_in(Span::new(from, next)).all(|comment| {
@@ -282,11 +279,8 @@ impl<'d> Editor<'d> {
             }
             let stays = layout.comments_in(interior).any(|comment| {
                 let at = lines.partition_point(|range| range.start <= comment.start);
-                !at.checked_sub(1).is_some_and(|found| {
-                    lines
-                        .get(found)
-                        .is_some_and(|range| comment.end <= range.end)
-                })
+                !at.checked_sub(1)
+                    .is_some_and(|found| comment.end <= lines[found].end)
             });
             return Some(if stays {
                 lines.into_iter().map(Change::delete).collect()
@@ -297,22 +291,16 @@ impl<'d> Editor<'d> {
         let mut changes = Vec::new();
         for (position, &(first, last)) in runs.iter().enumerate() {
             let at_end = last + 1 == entries.len();
-            if at_end
-                && position > 0
-                && runs
-                    .get(position - 1)
-                    .is_some_and(|previous| previous.1 + 1 == first)
-            {
+            if at_end && position > 0 && runs[position - 1].1 + 1 == first {
                 return None;
             }
             match self.whole_run_lines(container, entries, first, last) {
                 Some(lines) => {
                     changes.push(Change::delete(lines));
                     if at_end
-                        && entry_at(entries, last).comma.is_none()
-                        && let Some(comma) = first
-                            .checked_sub(1)
-                            .and_then(|index| entry_at(entries, index).comma)
+                        && entries[last].comma.is_none()
+                        && let Some(comma) =
+                            first.checked_sub(1).and_then(|index| entries[index].comma)
                     {
                         changes.push(Change::delete(Span::new(comma, comma + 1)));
                     }
@@ -344,13 +332,13 @@ impl<'d> Editor<'d> {
                 span.end - 1,
             ))]);
         }
-        let previous = first.checked_sub(1).map(|index| entry_at(entries, index));
+        let previous = first.checked_sub(1).map(|index| &entries[index]);
         let Some(lines) = self.whole_run_lines(container, entries, first, last) else {
             return Some(vec![Change::delete(self.inline_run(entries, first, last)?)]);
         };
         let mut changes = vec![Change::delete(lines)];
         if last + 1 == entries.len()
-            && entry_at(entries, last).comma.is_none()
+            && entries[last].comma.is_none()
             && let Some(comma) = previous.and_then(|entry| entry.comma)
         {
             changes.push(Change::delete(Span::new(comma, comma + 1)));
@@ -368,14 +356,14 @@ impl<'d> Editor<'d> {
         last: usize,
     ) -> Option<Span> {
         let layout = &self.layout;
-        let start = entry_at(entries, first).start(layout.tree);
-        if !layout.is_multiline(layout.tree.node(container).span) || !layout.starts_line(start) {
+        let start = entries[first].start(layout.tree);
+        if !layout.is_multiline(layout.tree.nodes[container].span) || !layout.starts_line(start) {
             return None;
         }
-        if last + 1 < entries.len() && entry_at(entries, last).comma.is_none() {
+        if last + 1 < entries.len() && entries[last].comma.is_none() {
             return None;
         }
-        let after = layout.skip_same_line_trivia(self.entry_end(entry_at(entries, last)));
+        let after = layout.skip_same_line_trivia(self.entry_end(&entries[last]));
         if !matches!(
             layout.text.as_bytes().get(after),
             None | Some(b'\r' | b'\n')
@@ -395,10 +383,8 @@ impl<'d> Editor<'d> {
     /// content: the entries with the separator on one side.
     fn inline_run(&self, entries: &[Entry], first: usize, last: usize) -> Option<Span> {
         let tree = self.layout.tree;
-        let previous_comma = first
-            .checked_sub(1)
-            .and_then(|index| entry_at(entries, index).comma);
-        let end = entry_at(entries, last);
+        let previous_comma = first.checked_sub(1).and_then(|index| entries[index].comma);
+        let end = &entries[last];
         Some(match (end.comma, previous_comma) {
             (Some(comma), Some(previous)) => Span::new(previous + 1, comma + 1),
             (Some(comma), None) => {
@@ -407,13 +393,13 @@ impl<'d> Editor<'d> {
                     Some(b'\r' | b'\n') => after,
                     _ => entries.get(last + 1).map_or(after, |next| next.start(tree)),
                 };
-                Span::new(entry_at(entries, first).start(tree), stop)
+                Span::new(entries[first].start(tree), stop)
             }
             (None, _) => {
                 let before = entries.get(first.checked_sub(1)?)?;
                 Span::new(
-                    tree.node(before.value).span.end,
-                    tree.node(end.value).span.end,
+                    tree.nodes[before.value].span.end,
+                    tree.nodes[end.value].span.end,
                 )
             }
         })
@@ -423,7 +409,7 @@ impl<'d> Editor<'d> {
     fn entry_end(&self, entry: &Entry) -> usize {
         entry
             .comma
-            .map_or(self.layout.tree.node(entry.value).span.end, |comma| {
+            .map_or(self.layout.tree.nodes[entry.value].span.end, |comma| {
                 comma + 1
             })
     }
@@ -432,9 +418,9 @@ impl<'d> Editor<'d> {
     /// container spans several lines.
     fn whole_lines(&self, container: NodeId, entries: &[Entry], index: usize) -> Option<Span> {
         let layout = &self.layout;
-        let entry = entry_at(entries, index);
+        let entry = &entries[index];
         let start = entry.start(layout.tree);
-        if !layout.is_multiline(layout.tree.node(container).span) || !layout.starts_line(start) {
+        if !layout.is_multiline(layout.tree.nodes[container].span) || !layout.starts_line(start) {
             return None;
         }
         if index + 1 < entries.len() && entry.comma.is_none() {
@@ -458,11 +444,9 @@ impl<'d> Editor<'d> {
     /// entry with the separator on one side.
     fn inline_range(&self, entries: &[Entry], index: usize) -> Span {
         let tree = self.layout.tree;
-        let entry = entry_at(entries, index);
-        let value_end = tree.node(entry.value).span.end;
-        let previous_comma = index
-            .checked_sub(1)
-            .and_then(|i| entry_at(entries, i).comma);
+        let entry = &entries[index];
+        let value_end = tree.nodes[entry.value].span.end;
+        let previous_comma = index.checked_sub(1).and_then(|i| entries[i].comma);
         match (entry.comma, previous_comma) {
             (Some(comma), Some(previous)) => Span::new(previous + 1, comma + 1),
             (Some(comma), None) => {
@@ -476,7 +460,7 @@ impl<'d> Editor<'d> {
                 Span::new(entry.start(tree), end)
             }
             (None, _) => {
-                let previous_end = tree.node(entry_at(entries, index - 1).value).span.end;
+                let previous_end = tree.nodes[entries[index - 1].value].span.end;
                 Span::new(previous_end, value_end)
             }
         }
@@ -490,7 +474,7 @@ impl<'d> Editor<'d> {
         style: &Style,
     ) -> Result<Vec<Change>, Error> {
         let layout = &self.layout;
-        let span = layout.tree.node(container).span;
+        let span = layout.tree.nodes[container].span;
         let close = span.end - 1;
         let interior = Span::new(span.start + 1, close);
         let has_comments = layout.comments_in(interior).next().is_some();
@@ -534,7 +518,7 @@ impl<'d> Editor<'d> {
         style: &Style,
     ) -> Result<Vec<Change>, Error> {
         let layout = &self.layout;
-        let value_end = layout.tree.node(last.value).span.end;
+        let value_end = layout.tree.nodes[last.value].span.end;
         let indent = layout.indent_of(last.start(layout.tree));
         let entry = self.entry_text(key, value, indent, style, true)?;
         let at = layout.skip_same_line_trivia(self.entry_end(last));
@@ -561,7 +545,7 @@ impl<'d> Editor<'d> {
         Ok(vec![match last.comma {
             Some(comma) => Change::insert(comma + 1, format!("{space}{entry},")),
             None => Change::insert(
-                self.layout.tree.node(last.value).span.end,
+                self.layout.tree.nodes[last.value].span.end,
                 format!(",{space}{entry}"),
             ),
         }])
@@ -585,8 +569,8 @@ impl<'d> Editor<'d> {
     /// enclosing container does, or, for the root, when the document does.
     fn context_multiline(&self, node: NodeId) -> bool {
         let layout = &self.layout;
-        match layout.tree.node(node).parent {
-            Some(parent) => layout.is_multiline(layout.tree.node(parent).span),
+        match layout.tree.nodes[node].parent {
+            Some(parent) => layout.is_multiline(layout.tree.nodes[parent].span),
             None => layout.text.trim().contains('\n'),
         }
     }

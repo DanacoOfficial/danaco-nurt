@@ -6,7 +6,7 @@
 // Responsibility:   Differences of two file contents by lines.
 // Dependencies:     bstr, gix_imara_diff
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differences of two file contents by lines: changed blocks, line counts,
@@ -30,9 +30,7 @@ pub(crate) const NO_NEWLINE: &str = "\\ No newline at end of file";
 
 /// Whether `data` is treated as binary.
 pub(crate) fn is_binary(data: &[u8]) -> bool {
-    data.get(..data.len().min(BINARY_PROBE))
-        .unwrap_or_default()
-        .contains(&0)
+    data[..data.len().min(BINARY_PROBE)].contains(&0)
 }
 
 /// Lines of `data`, each with its line break.
@@ -114,15 +112,15 @@ pub(crate) fn unified(old: &[u8], new: &[u8], context: u32) -> Vec<UnifiedHunk> 
     let mut start = 0;
     while start < all.len() {
         let mut end = start + 1;
-        while let (Some(previous), Some(next)) = (all.get(end - 1), all.get(end))
-            && next.before.start - previous.before.end <= context.saturating_mul(2)
+        while end < all.len()
+            && all[end].before.start - all[end - 1].before.end <= context.saturating_mul(2)
         {
             end += 1;
         }
         hunks.push(build_hunk(
             &old_lines,
             &new_lines,
-            all.get(start..end).unwrap_or_default(),
+            &all[start..end],
             context,
         ));
         start = end;
@@ -199,19 +197,14 @@ fn push_lines(out: &mut Vec<String>, prefix: char, lines: &[&[u8]], range: Range
 /// cut to the length `git` writes and without trailing white space.
 pub(crate) fn section_heading(lines: &[&[u8]], before: u32) -> Option<String> {
     let before = (before as usize).min(lines.len());
-    lines
-        .get(..before)
-        .unwrap_or_default()
-        .iter()
-        .rev()
-        .find_map(|line| {
-            let first = *line.first()?;
-            if !(first.is_ascii_alphabetic() || first == b'_' || first == b'$') {
-                return None;
-            }
-            let cut = line.get(..line.len().min(HEADING_MAX)).unwrap_or_default();
-            Some(cut.trim_end().to_str_lossy().into_owned())
-        })
+    lines[..before].iter().rev().find_map(|line| {
+        let first = *line.first()?;
+        if !(first.is_ascii_alphabetic() || first == b'_' || first == b'$') {
+            return None;
+        }
+        let cut = &line[..line.len().min(HEADING_MAX)];
+        Some(cut.trim_end().to_str_lossy().into_owned())
+    })
 }
 
 /// The range of the old content that a range of the new content comes from,

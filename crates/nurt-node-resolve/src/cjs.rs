@@ -6,7 +6,7 @@
 // Responsibility:   CommonJS resolution: require.resolve with node_modules, package main, exports, imports and global folders.
 // Dependencies:     url, crate::resolver, crate::exports, crate::esm
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! CommonJS resolution.
@@ -118,10 +118,20 @@ fn is_relative_request(windows: bool, request: &str) -> bool {
 
 /// `true` for a request that ends with `/`, `/.` or `/..` (a directory).
 fn has_trailing_slash(request: &str) -> bool {
-    matches!(
-        request.as_bytes(),
-        [.., b'/'] | [b'.'] | [b'.', b'.'] | [.., b'/', b'.'] | [.., b'/', b'.', b'.']
-    )
+    let bytes = request.as_bytes();
+    let Some(&last) = bytes.last() else {
+        return false;
+    };
+    if last == b'/' {
+        return true;
+    }
+    if last != b'.' {
+        return false;
+    }
+    let length = bytes.len();
+    length == 1
+        || bytes[length - 2] == b'/'
+        || (bytes[length - 2] == b'.' && (length == 2 || bytes[length - 3] == b'/'))
 }
 
 /// Length of the package name segment at the start of `text`: a first
@@ -290,9 +300,10 @@ impl Resolver {
         let bytes = request.as_bytes();
         let windows = self.style.is_windows();
         let bare = bytes.first() != Some(&b'.')
-            || bytes.get(1).is_some_and(|second| {
-                *second != b'.' && *second != b'/' && (!windows || *second != b'\\')
-            });
+            || (bytes.len() > 1
+                && bytes[1] != b'.'
+                && bytes[1] != b'/'
+                && (!windows || bytes[1] != b'\\'));
         if bare {
             let mut paths: Vec<String> = parent_paths.map(<[String]>::to_vec).unwrap_or_default();
             paths.extend(self.global_paths.iter().cloned());

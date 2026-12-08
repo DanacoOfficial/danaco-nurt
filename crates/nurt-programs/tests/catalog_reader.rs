@@ -6,7 +6,7 @@
 // Responsibility:   Violations of the format `nurt-program-catalog/1` found by the reader.
 // Dependencies:     DiagnosticCode, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Violations of the format `nurt-program-catalog/1` found by the reader:
@@ -14,7 +14,6 @@
 //! the strict mode of validation and expects one finding.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

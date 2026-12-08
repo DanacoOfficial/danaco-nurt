@@ -6,7 +6,7 @@
 // Responsibility:   Adversarial corpus: generation of cases whose correct reaction is no correction or `E_AMBIGUOUS`, and the checks of every case.
 // Dependencies:     nurt_contracts, serde_json, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Adversarial corpus: generation of cases whose correct reaction is no
@@ -21,7 +21,6 @@
 //! `NURT_REGENERATE_CORPUS=1` to rewrite it.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     reason = "helpers of the test read repository fixtures; a malformed fixture fails the test"
 )]

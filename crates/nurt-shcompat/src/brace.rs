@@ -6,7 +6,7 @@
 // Responsibility:   Brace expansion of words.
 // Dependencies:     ast
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Brace expansion of words.
@@ -71,14 +71,14 @@ enum Group {
 }
 
 fn find_group(tokens: &[Token]) -> Option<(usize, usize, Group)> {
-    for (open, opener) in tokens.iter().enumerate() {
-        if !matches!(opener, Token::Char('{')) {
+    for open in 0..tokens.len() {
+        if !matches!(tokens[open], Token::Char('{')) {
             continue;
         }
         let mut depth = 0_usize;
         let mut commas = Vec::new();
         let mut close = None;
-        for (offset, token) in tokens.get(open..).unwrap_or_default().iter().enumerate() {
+        for (offset, token) in tokens[open..].iter().enumerate() {
             match token {
                 Token::Char('{') => depth += 1,
                 Token::Char('}') => {
@@ -98,9 +98,7 @@ fn find_group(tokens: &[Token]) -> Option<(usize, usize, Group)> {
         if !commas.is_empty() {
             return Some((open, close, Group::List(commas)));
         }
-        let inner: Option<String> = tokens
-            .get(open + 1..close)
-            .unwrap_or_default()
+        let inner: Option<String> = tokens[open + 1..close]
             .iter()
             .map(|token| match token {
                 Token::Char(c) => Some(*c),
@@ -118,8 +116,8 @@ fn expand_tokens(tokens: &[Token]) -> Vec<Vec<Token>> {
     let Some((open, close, group)) = find_group(tokens) else {
         return vec![tokens.to_vec()];
     };
-    let prefix = tokens.get(..open).unwrap_or_default();
-    let suffixes = expand_tokens(tokens.get(close + 1..).unwrap_or_default());
+    let prefix = &tokens[..open];
+    let suffixes = expand_tokens(&tokens[close + 1..]);
     let alternatives: Vec<Vec<Token>> = match group {
         Group::List(commas) => {
             let mut bounds = vec![open];
@@ -127,10 +125,7 @@ fn expand_tokens(tokens: &[Token]) -> Vec<Vec<Token>> {
             bounds.push(close);
             let mut result = Vec::new();
             for pair in bounds.windows(2) {
-                let [from, to] = pair else {
-                    continue;
-                };
-                result.extend(expand_tokens(tokens.get(from + 1..*to).unwrap_or_default()));
+                result.extend(expand_tokens(&tokens[pair[0] + 1..pair[1]]));
             }
             result
         }
@@ -166,15 +161,12 @@ fn sequence(text: &str) -> Option<Vec<String>> {
         None => 1,
     };
     let step = if step == 0 { 1 } else { step.abs() };
-    let (Some(&low_text), Some(&high_text)) = (parts.first(), parts.get(1)) else {
-        return None;
-    };
-    if let (Ok(start), Ok(end)) = (low_text.parse::<i128>(), high_text.parse::<i128>()) {
-        let width = if has_leading_zero(low_text) || has_leading_zero(high_text) {
-            low_text
+    if let (Ok(start), Ok(end)) = (parts[0].parse::<i128>(), parts[1].parse::<i128>()) {
+        let width = if has_leading_zero(parts[0]) || has_leading_zero(parts[1]) {
+            parts[0]
                 .trim_start_matches('-')
                 .len()
-                .max(high_text.trim_start_matches('-').len())
+                .max(parts[1].trim_start_matches('-').len())
         } else {
             0
         };
@@ -199,8 +191,8 @@ fn sequence(text: &str) -> Option<Vec<String>> {
         }
         return Some(items);
     }
-    let mut first = low_text.chars();
-    let mut second = high_text.chars();
+    let mut first = parts[0].chars();
+    let mut second = parts[1].chars();
     let (Some(a), None) = (first.next(), first.next()) else {
         return None;
     };

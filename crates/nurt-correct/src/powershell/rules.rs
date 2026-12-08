@@ -6,7 +6,7 @@
 // Responsibility:   Translation of PowerShell statements into Nurt statements by the translation table.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of PowerShell statements into Nurt statements by the
@@ -899,13 +899,13 @@ impl<'a> Session<'a> {
                 "help environment",
             )
         };
-        let ([name_arg, value_arg] | [name_arg, value_arg, _]) = args else {
+        if !(2..=3).contains(&args.len()) {
             return Err(refuse(
                 self,
                 "environment_call",
                 "SetEnvironmentVariable takes a name, a value and optionally a scope",
             ));
-        };
+        }
         if let Some(scope) = args.get(2) {
             let process = matches!(
                 &scope.kind,
@@ -919,7 +919,7 @@ impl<'a> Session<'a> {
                 ));
             }
         }
-        let name = match self.value_expr(name_arg)? {
+        let name = match self.value_expr(&args[0])? {
             Expr::Text { v, .. } if !v.is_empty() && !v.contains(['=', '\0']) => v,
             _ => {
                 return Err(refuse(
@@ -929,7 +929,7 @@ impl<'a> Session<'a> {
                 ));
             }
         };
-        let value = match self.value_expr(value_arg)? {
+        let value = match self.value_expr(&args[1])? {
             Expr::Int { v, .. } => Expr::Text {
                 v: v.to_string(),
                 span: None,

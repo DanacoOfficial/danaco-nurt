@@ -6,7 +6,7 @@
 // Responsibility:   Native replacement of the Windows program where.exe.
 // Dependencies:     glob, text, jiff
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native replacement of the Windows program `where.exe`.
@@ -100,7 +100,8 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
         patterns: Vec::new(),
     };
     let mut index = 0;
-    while let Some(argument) = args.get(index) {
+    while index < args.len() {
+        let argument = &args[index];
         index += 1;
         match argument.to_ascii_uppercase().as_str() {
             "/?" => return Ok(Parsed::Help),

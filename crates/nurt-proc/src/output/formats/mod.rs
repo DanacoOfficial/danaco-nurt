@@ -6,7 +6,7 @@
 // Responsibility:   Errors and warnings of known tools found in program output.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors and warnings of known tools found in program output.
@@ -121,9 +121,8 @@ impl Tally {
         found.message = one_line(&found.message);
         found.file = found.file.map(|file| one_line(&file));
         let key = (found.code.clone(), found.message.clone());
-        if let Some(&at) = self.index.get(&key)
-            && let Some(entry) = self.listed.get_mut(at)
-        {
+        if let Some(&at) = self.index.get(&key) {
+            let entry = &mut self.listed[at];
             entry.count = Some(entry.count.unwrap_or(1) + 1);
         } else if self.listed.len() < MAX_ERRORS_LISTED {
             self.index.insert(key, self.listed.len());
@@ -155,36 +154,35 @@ impl Collector {
         if line.is_empty() {
             return;
         }
-        // The tallies are in the order of `Tool::ALL`.
-        let [cargo_tally, pytest_tally, tsc_tally, gcc_tally, go_tally] = &mut self.tallies;
-        let _ = cargo::observe(&mut self.cargo, cargo_tally, line)
-            || pytest::observe(&mut self.pytest, pytest_tally, line)
-            || tsc::observe(tsc_tally, line)
-            || gcc::observe(gcc_tally, line)
-            || go::observe(go_tally, line);
+        let _ = cargo::observe(
+            &mut self.cargo,
+            &mut self.tallies[Tool::Cargo.index()],
+            line,
+        ) || pytest::observe(
+            &mut self.pytest,
+            &mut self.tallies[Tool::Pytest.index()],
+            line,
+        ) || tsc::observe(&mut self.tallies[Tool::Tsc.index()], line)
+            || gcc::observe(&mut self.tallies[Tool::Gcc.index()], line)
+            || go::observe(&mut self.tallies[Tool::Go.index()], line);
     }
 
     /// The numbers and the first errors of the tool with the most findings,
     /// or `None` when no known format was seen.
     pub(super) fn finish(mut self) -> Option<ExecDiagnostics> {
-        let [cargo_tally, pytest_tally, ..] = &mut self.tallies;
-        cargo::finish(&mut self.cargo, cargo_tally);
-        pytest::finish(&mut self.pytest, pytest_tally);
+        cargo::finish(&mut self.cargo, &mut self.tallies[Tool::Cargo.index()]);
+        pytest::finish(&mut self.pytest, &mut self.tallies[Tool::Pytest.index()]);
         let best = Tool::ALL
             .into_iter()
-            .filter(|tool| {
-                self.tallies
-                    .get(tool.index())
-                    .is_some_and(|tally| tally.seen)
-            })
+            .filter(|tool| self.tallies[tool.index()].seen)
             .max_by_key(|tool| {
-                let findings = self
-                    .tallies
-                    .get(tool.index())
-                    .map_or(0, |tally| tally.errors + tally.warnings);
-                (findings, std::cmp::Reverse(tool.index()))
+                let tally = &self.tallies[tool.index()];
+                (
+                    tally.errors + tally.warnings,
+                    std::cmp::Reverse(tool.index()),
+                )
             })?;
-        let tally = std::mem::take(self.tallies.get_mut(best.index())?);
+        let tally = std::mem::take(&mut self.tallies[best.index()]);
         Some(ExecDiagnostics {
             tool: best.name().to_owned(),
             errors: tally.errors,

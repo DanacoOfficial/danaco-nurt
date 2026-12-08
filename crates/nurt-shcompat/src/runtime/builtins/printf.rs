@@ -64,7 +64,8 @@ pub(crate) fn decode_backslashes(text: &str, format: bool) -> (Vec<u8>, bool) {
     let chars: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
     let mut pos = 0;
-    while let Some(&c) = chars.get(pos) {
+    while pos < chars.len() {
+        let c = chars[pos];
         pos += 1;
         if c != '\\' {
             push_char(&mut out, c);
@@ -156,16 +157,16 @@ fn pad(text: &[u8], spec: &Spec, numeric: bool) -> Vec<u8> {
             .iter()
             .take_while(|b| matches!(b, b'+' | b'-' | b' '))
             .count();
-        let unsigned = text.get(sign_length..).unwrap_or_default();
-        let prefix_length = if unsigned.starts_with(b"0x") || unsigned.starts_with(b"0X") {
-            2
-        } else {
-            0
-        };
+        let prefix_length =
+            if text[sign_length..].starts_with(b"0x") || text[sign_length..].starts_with(b"0X") {
+                2
+            } else {
+                0
+            };
         let split = sign_length + prefix_length;
-        out.extend_from_slice(text.get(..split).unwrap_or_default());
+        out.extend_from_slice(&text[..split]);
         out.extend(std::iter::repeat_n(b'0', fill));
-        out.extend_from_slice(text.get(split..).unwrap_or_default());
+        out.extend_from_slice(&text[split..]);
     } else {
         out.extend(std::iter::repeat_n(b' ', fill));
         out.extend_from_slice(text);
@@ -427,7 +428,8 @@ fn format_once(
             }
         };
     }
-    while let Some(&c) = chars.get(pos) {
+    while pos < chars.len() {
+        let c = chars[pos];
         if c != '%' {
             literal.push(c);
             if c == '\\'
@@ -527,7 +529,7 @@ fn format_once(
                     None => vec![0],
                     Some(c) if utf8 || c.is_ascii() => c.to_string().into_bytes(),
                     // Outside a UTF-8 locale a character is a byte.
-                    Some(c) => c.to_string().into_bytes().into_iter().take(1).collect(),
+                    Some(c) => c.to_string().into_bytes()[..1].to_vec(),
                 };
                 result.bytes.extend(pad(&first, &spec, false));
             }
@@ -579,21 +581,12 @@ fn format_once(
                 result.bytes.extend(format_float(value, conversion, &spec));
             }
             '(' => {
-                let Some(close) = chars
-                    .get(pos..)
-                    .unwrap_or_default()
-                    .iter()
-                    .position(|&ch| ch == ')')
-                else {
+                let Some(close) = chars[pos..].iter().position(|&ch| ch == ')') else {
                     result.errors.push("`%(': missing `)'".to_owned());
                     result.status = 1;
                     return true;
                 };
-                let pattern: String = chars
-                    .get(pos..pos + close)
-                    .unwrap_or_default()
-                    .iter()
-                    .collect();
+                let pattern: String = chars[pos..pos + close].iter().collect();
                 pos += close + 1;
                 if chars.get(pos) == Some(&'T') {
                     pos += 1;

@@ -6,7 +6,7 @@
 // Responsibility:   Three-way merge that undoes the changes of one operation inside the current text.
 // Dependencies:     similar
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Three-way merge that undoes the changes of one operation inside the
@@ -47,11 +47,6 @@ struct Hunk {
     new: Range<usize>,
 }
 
-/// The lines of `range` in `lines`; none when the range lies outside them.
-fn span<'a, 'b>(lines: &'b [&'a str], range: &Range<usize>) -> &'b [&'a str] {
-    lines.get(range.clone()).unwrap_or_default()
-}
-
 /// Undoes the changes that turned `before` into `after` inside `current`.
 pub(crate) fn undo_changes(before: &[u8], after: &[u8], current: &[u8]) -> Merge {
     let (Some(before), Some(after), Some(current)) = (text(before), text(after), text(current))
@@ -70,7 +65,7 @@ pub(crate) fn undo_changes(before: &[u8], after: &[u8], current: &[u8]) -> Merge
         match touching {
             None => kept.push(later.clone()),
             Some(op)
-                if op.old == later.old && span(&before, &op.new) == span(&current, &later.new) => {}
+                if op.old == later.old && before[op.new.clone()] == current[later.new.clone()] => {}
             Some(_) => overlap.push((later.new.start + 1, later.new.end.max(later.new.start + 1))),
         }
     }
@@ -79,27 +74,21 @@ pub(crate) fn undo_changes(before: &[u8], after: &[u8], current: &[u8]) -> Merge
     }
     let mut chosen: Vec<(Hunk, &[&str])> = ours
         .iter()
-        .map(|hunk| (hunk.clone(), span(&before, &hunk.new)))
+        .map(|hunk| (hunk.clone(), &before[hunk.new.clone()]))
         .chain(
             kept.iter()
-                .map(|hunk| (hunk.clone(), span(&current, &hunk.new))),
+                .map(|hunk| (hunk.clone(), &current[hunk.new.clone()])),
         )
         .collect();
     chosen.sort_by_key(|(hunk, _)| (hunk.old.start, hunk.old.end));
     let mut merged = String::new();
     let mut position = 0;
     for (hunk, replacement) in chosen {
-        merged.extend(
-            after
-                .get(position..hunk.old.start)
-                .unwrap_or_default()
-                .iter()
-                .copied(),
-        );
+        merged.extend(after[position..hunk.old.start].iter().copied());
         merged.extend(replacement.iter().copied());
         position = hunk.old.end;
     }
-    merged.extend(after.get(position..).unwrap_or_default().iter().copied());
+    merged.extend(after[position..].iter().copied());
     Merge::Merged(merged.into_bytes())
 }
 

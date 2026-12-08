@@ -6,7 +6,7 @@
 // Responsibility:   Package specifiers of the command line and of package.json.
 // Dependencies:     crate::semver
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Package specifiers.
@@ -54,7 +54,9 @@ fn is_path(text: &str) -> bool {
         || text.starts_with(".\\")
         || text.starts_with("..\\")
         || text.starts_with('~')
-        || matches!(text.as_bytes(), [drive, b':', _, ..] if drive.is_ascii_alphabetic())
+        || (text.len() > 2
+            && text.as_bytes()[1] == b':'
+            && text.as_bytes()[0].is_ascii_alphabetic())
         || text.ends_with(".tgz")
         || text.ends_with(".tar.gz")
         || text == "."

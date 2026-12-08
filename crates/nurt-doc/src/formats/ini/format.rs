@@ -6,7 +6,7 @@
 // Responsibility:   Registered format `ini`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered format `ini`.
@@ -342,7 +342,7 @@ impl IniDocument {
             return NodeSpec::new(NodeKind::Map, whole);
         }
         if let Node::Leaf(id) = node {
-            let entry = parsed.entry(*id);
+            let entry = &parsed.entries[*id];
             let block = block_range(
                 &parsed.lines,
                 &parsed.comment_lines,
@@ -366,14 +366,14 @@ impl IniDocument {
         };
         let block = block_range(&parsed.lines, &parsed.comment_lines, first, last, 0);
         let mut spec = NodeSpec::new(NodeKind::Map, span(&block)).with_value_span(Span::new(
-            parsed.line(first).start,
-            parsed.line(last).content_end,
+            parsed.lines[first].start,
+            parsed.lines[last].content_end,
         ));
         if let Node::Map(map) = node
             && let Some(comment) = map
                 .ids
                 .first()
-                .and_then(|&section| parsed.section(section).comment.clone())
+                .and_then(|&section| parsed.sections[section].comment.clone())
         {
             spec = spec.with_comment(comment);
         }

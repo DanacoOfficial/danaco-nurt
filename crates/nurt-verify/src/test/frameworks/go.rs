@@ -6,7 +6,7 @@
 // Responsibility:   The command plan of a test run of go and the parsing of the event stream of go test -json.
 // Dependencies:     nurt_contracts, regex, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.5, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Go tests.
@@ -232,12 +232,8 @@ fn collect_result(state: &mut State, event: &Event) {
         ..TestResult::default()
     };
     let slot = key(&event.package, &event.test);
-    match state
-        .index
-        .get(&slot)
-        .and_then(|position| state.results.get_mut(*position))
-    {
-        Some(existing) => *existing = result,
+    match state.index.get(&slot) {
+        Some(position) => state.results[*position] = result,
         None => {
             state.index.insert(slot, state.results.len());
             state.results.push(result);

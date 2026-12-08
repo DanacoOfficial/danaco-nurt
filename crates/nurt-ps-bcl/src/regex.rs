@@ -6,7 +6,7 @@
 // Responsibility:   System.Text.RegularExpressions on the fancy-regex engine.
 // Dependencies:     nurt-ps-runtime, fancy-regex, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Text.RegularExpressions`: `Regex`, `Match`, `Group`, `Capture`
@@ -23,7 +23,7 @@ use std::sync::{Arc, LazyLock};
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{Value, arg};
+use nurt_ps_runtime::value::Value;
 use parking_lot::Mutex;
 
 use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make};
@@ -45,41 +45,25 @@ fn parse_error(pattern: &str, detail: &str) -> RuntimeError {
     .with_id("RegexParseException")
 }
 
-/// Collects characters from `start` up to the first one listed in `stops`.
-///
-/// Returns the collected text and the position of the stop character, or the
-/// length of `chars` when none is found.
-fn take_until(chars: &[char], start: usize, stops: &[char]) -> (String, usize) {
-    let mut text = String::new();
-    let mut at = start;
-    while let Some(&c) = chars.get(at)
-        && !stops.contains(&c)
-    {
-        text.push(c);
-        at += 1;
-    }
-    (text, at)
-}
-
 fn is_quantifier(chars: &[char], at: usize) -> bool {
     let mut j = at + 1;
     let mut digits = 0;
-    while chars.get(j).is_some_and(char::is_ascii_digit) {
+    while j < chars.len() && chars[j].is_ascii_digit() {
         j += 1;
         digits += 1;
     }
     if digits == 0 {
         return false;
     }
-    if chars.get(j) == Some(&'}') {
+    if j < chars.len() && chars[j] == '}' {
         return true;
     }
-    if chars.get(j) == Some(&',') {
+    if j < chars.len() && chars[j] == ',' {
         j += 1;
-        while chars.get(j).is_some_and(char::is_ascii_digit) {
+        while j < chars.len() && chars[j].is_ascii_digit() {
             j += 1;
         }
-        return chars.get(j) == Some(&'}');
+        return j < chars.len() && chars[j] == '}';
     }
     false
 }
@@ -115,7 +99,8 @@ pub(crate) fn translate(pattern: &str, options: i128) -> Result<String, RuntimeE
     }
     let mut in_class = false;
     let mut i = 0usize;
-    while let Some(&c) = chars.get(i) {
+    while i < chars.len() {
+        let c = chars[i];
         if c == '\\' {
             let Some(&next) = chars.get(i + 1) else {
                 return Err(parse_error(pattern, "Illegal \\ at end of pattern."));
@@ -127,11 +112,7 @@ pub(crate) fn translate(pattern: &str, options: i128) -> Result<String, RuntimeE
                 'e' => out.push_str("\\x1B"),
                 'a' => out.push_str("\\x07"),
                 'u' => {
-                    let hex: String = chars
-                        .get(i..chars.len().min(i + 4))
-                        .unwrap_or_default()
-                        .iter()
-                        .collect();
+                    let hex: String = chars[i..chars.len().min(i + 4)].iter().collect();
                     if hex.len() != 4 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
                         return Err(parse_error(pattern, "Insufficient hexadecimal digits."));
                     }
@@ -157,7 +138,12 @@ pub(crate) fn translate(pattern: &str, options: i128) -> Result<String, RuntimeE
                             ));
                         }
                     };
-                    let (name, j) = take_until(&chars, i + 1, &[close]);
+                    let mut j = i + 1;
+                    let mut name = String::new();
+                    while j < chars.len() && chars[j] != close {
+                        name.push(chars[j]);
+                        j += 1;
+                    }
                     out.push_str(&format!("\\k<{name}>"));
                     i = j + 1;
                 }
@@ -167,9 +153,9 @@ pub(crate) fn translate(pattern: &str, options: i128) -> Result<String, RuntimeE
                     if chars.get(i) == Some(&'{') {
                         let mut j = i;
                         let mut body = String::new();
-                        while let Some(&bc) = chars.get(j) {
-                            body.push(bc);
-                            if bc == '}' {
+                        while j < chars.len() {
+                            body.push(chars[j]);
+                            if chars[j] == '}' {
                                 break;
                             }
                             j += 1;
@@ -233,21 +219,34 @@ pub(crate) fn translate(pattern: &str, options: i128) -> Result<String, RuntimeE
             }
             '(' => {
                 if chars.get(i + 1) == Some(&'?') {
-                    let rest = chars.get(i + 2..).unwrap_or_default();
+                    let rest = &chars[i + 2..];
                     match rest.first() {
                         Some('#') => {
-                            let (_, j) = take_until(&chars, i + 2, &[')']);
+                            let mut j = i + 2;
+                            while j < chars.len() && chars[j] != ')' {
+                                j += 1;
+                            }
                             i = j + 1;
                             continue;
                         }
                         Some('\'') => {
-                            let (name, j) = take_until(&chars, i + 3, &['\'']);
+                            let mut j = i + 3;
+                            let mut name = String::new();
+                            while j < chars.len() && chars[j] != '\'' {
+                                name.push(chars[j]);
+                                j += 1;
+                            }
                             out.push_str(&format!("(?<{name}>"));
                             i = j + 1;
                             continue;
                         }
                         Some('<') if !matches!(rest.get(1), Some('=') | Some('!')) => {
-                            let (name, j) = take_until(&chars, i + 3, &['>']);
+                            let mut j = i + 3;
+                            let mut name = String::new();
+                            while j < chars.len() && chars[j] != '>' {
+                                name.push(chars[j]);
+                                j += 1;
+                            }
                             if name.contains('-') {
                                 return Err(unsupported("balancing groups"));
                             }
@@ -256,7 +255,12 @@ pub(crate) fn translate(pattern: &str, options: i128) -> Result<String, RuntimeE
                             continue;
                         }
                         Some(f) if f.is_ascii_alphabetic() || *f == '-' => {
-                            let (spec, j) = take_until(&chars, i + 2, &[')', ':']);
+                            let mut j = i + 2;
+                            let mut spec = String::new();
+                            while j < chars.len() && chars[j] != ')' && chars[j] != ':' {
+                                spec.push(chars[j]);
+                                j += 1;
+                            }
                             let cleaned: String = spec.chars().filter(|ch| *ch != 'n').collect();
                             let terminator = chars.get(j).copied().unwrap_or(')');
                             if terminator == ')' {
@@ -417,7 +421,7 @@ fn find_from(
     };
     let mut groups = Vec::with_capacity(regex.order.len());
     for (net_index, fancy_index) in regex.order.iter().enumerate() {
-        let name = regex.names.get(net_index).cloned().unwrap_or_default();
+        let name = regex.names[net_index].clone();
         match caps.get(*fancy_index) {
             Some(m) => groups.push(GroupInfo {
                 name,
@@ -515,15 +519,15 @@ fn expand(replacement: &str, m: &MatchData) -> String {
     let chars: Vec<char> = replacement.chars().collect();
     let mut out = String::new();
     let mut i = 0usize;
-    let Some(whole) = m.groups.first() else {
-        return replacement.to_owned();
-    };
-    while let Some(&c) = chars.get(i) {
-        let (true, Some(n)) = (c == '$', chars.get(i + 1).copied()) else {
+    let whole = &m.groups[0];
+    while i < chars.len() {
+        let c = chars[i];
+        if c != '$' || i + 1 >= chars.len() {
             out.push(c);
             i += 1;
             continue;
-        };
+        }
+        let n = chars[i + 1];
         match n {
             '$' => {
                 out.push('$');
@@ -555,7 +559,12 @@ fn expand(replacement: &str, m: &MatchData) -> String {
                 i += 2;
             }
             '{' => {
-                let (name, j) = take_until(&chars, i + 2, &['}']);
+                let mut j = i + 2;
+                let mut name = String::new();
+                while j < chars.len() && chars[j] != '}' {
+                    name.push(chars[j]);
+                    j += 1;
+                }
                 if j < chars.len() {
                     match m.groups.iter().find(|g| g.name == name) {
                         Some(g) => {
@@ -575,11 +584,8 @@ fn expand(replacement: &str, m: &MatchData) -> String {
             d if d.is_ascii_digit() => {
                 let mut j = i + 1;
                 let mut number = String::new();
-                while let Some(&digit) = chars.get(j)
-                    && digit.is_ascii_digit()
-                    && number.len() < 2
-                {
-                    number.push(digit);
+                while j < chars.len() && chars[j].is_ascii_digit() && number.len() < 2 {
+                    number.push(chars[j]);
                     j += 1;
                 }
                 let mut used = number.clone();
@@ -637,9 +643,7 @@ fn replace_in(
         let Some(m) = find_from(regex, input, pos)? else {
             break;
         };
-        let Some(whole) = m.groups.first() else {
-            break;
-        };
+        let whole = &m.groups[0];
         let begin = byte_of_utf16(input, whole.index).unwrap_or(0);
         let end = begin + whole.value.len();
         out.push_str(&input[last..begin]);
@@ -655,9 +659,9 @@ fn replace_in(
                 })?;
                 let results =
                     cx.invoke_script_block(block, None, Some(value.clone()), vec![value])?;
-                let text = match results.as_slice() {
-                    [] => String::new(),
-                    [only] => cx.to_text(only),
+                let text = match results.len() {
+                    0 => String::new(),
+                    1 => cx.to_text(&results[0]),
                     _ => cx.to_text(&Value::array(results)),
                 };
                 out.push_str(&text);
@@ -690,9 +694,7 @@ fn split_in(
         let Some(m) = find_from(regex, input, pos)? else {
             break;
         };
-        let Some(whole) = m.groups.first() else {
-            break;
-        };
+        let whole = &m.groups[0];
         let begin = byte_of_utf16(input, whole.index).unwrap_or(0);
         let end = begin + whole.value.len();
         if end == begin && begin == 0 && last == 0 && input.is_empty() {
@@ -742,10 +744,9 @@ fn unescape_pattern(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::new();
     let mut i = 0;
-    while let Some(&current) = chars.get(i) {
-        if current == '\\'
-            && let Some(&n) = chars.get(i + 1)
-        {
+    while i < chars.len() {
+        if chars[i] == '\\' && i + 1 < chars.len() {
+            let n = chars[i + 1];
             match n {
                 't' => out.push('\t'),
                 'n' => out.push('\n'),
@@ -757,7 +758,7 @@ fn unescape_pattern(text: &str) -> String {
             }
             i += 2;
         } else {
-            out.push(current);
+            out.push(chars[i]);
             i += 1;
         }
     }
@@ -765,8 +766,8 @@ fn unescape_pattern(text: &str) -> String {
 }
 
 fn options_arg(args: &[Value]) -> i128 {
-    for item in args {
-        if let Value::Enum(e) = item {
+    for arg in args {
+        if let Value::Enum(e) = arg {
             return e.value;
         }
     }
@@ -810,11 +811,11 @@ impl Module for RegexModule {
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args.len() {
             1..=3 => {
-                if arg(args, 0).is_null() {
+                if args[0].is_null() {
                     return Err(arg_null("pattern"));
                 }
-                let pattern = text_arg(cx, &arg(args, 0));
-                let options = options_arg(args.get(1..).unwrap_or_default());
+                let pattern = text_arg(cx, &args[0]);
+                let options = options_arg(&args[1..]);
                 regex_value(compile(&pattern, options)?)
             }
             _ => Err(crate::util::no_ctor("System.Text.RegularExpressions.Regex")),
@@ -850,58 +851,39 @@ impl Module for RegexModule {
         cx: &mut dyn CallContext,
     ) -> MemberResult {
         match (name, args.len()) {
-            ("escape", 1) => Ok(Some(Value::string(escape_pattern(&text_arg(
-                cx,
-                &arg(args, 0),
-            ))))),
+            ("escape", 1) => Ok(Some(Value::string(escape_pattern(&text_arg(cx, &args[0]))))),
             ("unescape", 1) => Ok(Some(Value::string(unescape_pattern(&text_arg(
-                cx,
-                &arg(args, 0),
+                cx, &args[0],
             ))))),
             ("ismatch", 2..=4) => {
-                let input = input_arg(cx, &arg(args, 0))?;
-                let regex = compile(
-                    &text_arg(cx, &arg(args, 1)),
-                    options_arg(args.get(2..).unwrap_or_default()),
-                )?;
+                let input = input_arg(cx, &args[0])?;
+                let regex = compile(&text_arg(cx, &args[1]), options_arg(&args[2..]))?;
                 Ok(Some(Value::Bool(find_from(&regex, &input, 0)?.is_some())))
             }
             ("match", 2..=4) => {
-                let input = input_arg(cx, &arg(args, 0))?;
-                let regex = compile(
-                    &text_arg(cx, &arg(args, 1)),
-                    options_arg(args.get(2..).unwrap_or_default()),
-                )?;
+                let input = input_arg(cx, &args[0])?;
+                let regex = compile(&text_arg(cx, &args[1]), options_arg(&args[2..]))?;
                 match find_from(&regex, &input, 0)? {
                     Some(m) => Ok(Some(match_value(m)?)),
                     None => Ok(Some(failed_match(&regex, &input)?)),
                 }
             }
             ("matches", 2..=4) => {
-                let input = input_arg(cx, &arg(args, 0))?;
-                let regex = compile(
-                    &text_arg(cx, &arg(args, 1)),
-                    options_arg(args.get(2..).unwrap_or_default()),
-                )?;
+                let input = input_arg(cx, &args[0])?;
+                let regex = compile(&text_arg(cx, &args[1]), options_arg(&args[2..]))?;
                 Ok(Some(matches_value(&regex, &input, 0)?))
             }
             ("replace", 3..=5) => {
-                let input = input_arg(cx, &arg(args, 0))?;
-                let regex = compile(
-                    &text_arg(cx, &arg(args, 1)),
-                    options_arg(args.get(3..).unwrap_or_default()),
-                )?;
-                let replacer = replacer_of(cx, &arg(args, 2));
+                let input = input_arg(cx, &args[0])?;
+                let regex = compile(&text_arg(cx, &args[1]), options_arg(&args[3..]))?;
+                let replacer = replacer_of(cx, &args[2]);
                 Ok(Some(Value::string(replace_in(
                     cx, &regex, &input, &replacer, -1, 0,
                 )?)))
             }
             ("split", 2..=4) => {
-                let input = input_arg(cx, &arg(args, 0))?;
-                let regex = compile(
-                    &text_arg(cx, &arg(args, 1)),
-                    options_arg(args.get(2..).unwrap_or_default()),
-                )?;
+                let input = input_arg(cx, &args[0])?;
+                let regex = compile(&text_arg(cx, &args[1]), options_arg(&args[2..]))?;
                 let pieces = split_in(&regex, &input, -1)?;
                 Ok(Some(crate::util::string_array(cx, &pieces)))
             }
@@ -940,23 +922,23 @@ impl Module for RegexModule {
         };
         match (name, args.len()) {
             ("ismatch", 1 | 2) => {
-                let input = input_arg(cx, &arg(args, 0))?;
+                let input = input_arg(cx, &args[0])?;
                 let start = if args.len() == 2 {
-                    start_byte(cx, &input, &arg(args, 1))?
+                    start_byte(cx, &input, &args[1])?
                 } else {
                     0
                 };
                 Ok(Some(Value::Bool(find_from(r, &input, start)?.is_some())))
             }
             ("match", 1..=3) => {
-                let input = input_arg(cx, &arg(args, 0))?;
+                let input = input_arg(cx, &args[0])?;
                 let start = if args.len() >= 2 {
-                    start_byte(cx, &input, &arg(args, 1))?
+                    start_byte(cx, &input, &args[1])?
                 } else {
                     0
                 };
                 let found = if args.len() == 3 {
-                    let length = to_usize(cx, &arg(args, 2), "length")?;
+                    let length = to_usize(cx, &args[2], "length")?;
                     let end = byte_of_utf16(&input, utf16_index(&input, start) + length)
                         .ok_or_else(|| arg_range("length"))?;
                     let slice: Arc<str> = Arc::from(&input[..end]);
@@ -970,24 +952,24 @@ impl Module for RegexModule {
                 }
             }
             ("matches", 1 | 2) => {
-                let input = input_arg(cx, &arg(args, 0))?;
+                let input = input_arg(cx, &args[0])?;
                 let start = if args.len() == 2 {
-                    start_byte(cx, &input, &arg(args, 1))?
+                    start_byte(cx, &input, &args[1])?
                 } else {
                     0
                 };
                 Ok(Some(matches_value(r, &input, start)?))
             }
             ("replace", 2..=4) => {
-                let input = input_arg(cx, &arg(args, 0))?;
-                let replacer = replacer_of(cx, &arg(args, 1));
+                let input = input_arg(cx, &args[0])?;
+                let replacer = replacer_of(cx, &args[1]);
                 let count = if args.len() >= 3 {
-                    to_i64(cx, &arg(args, 2))?
+                    to_i64(cx, &args[2])?
                 } else {
                     -1
                 };
                 let start = if args.len() == 4 {
-                    start_byte(cx, &input, &arg(args, 3))?
+                    start_byte(cx, &input, &args[3])?
                 } else {
                     0
                 };
@@ -996,9 +978,9 @@ impl Module for RegexModule {
                 )?)))
             }
             ("split", 1..=3) => {
-                let input = input_arg(cx, &arg(args, 0))?;
+                let input = input_arg(cx, &args[0])?;
                 let count = if args.len() >= 2 {
-                    to_i64(cx, &arg(args, 1))?
+                    to_i64(cx, &args[1])?
                 } else {
                     -1
                 };
@@ -1011,13 +993,13 @@ impl Module for RegexModule {
                 Ok(Some(crate::util::int_array(cx, &numbers)))
             }
             ("groupnamefromnumber", 1) => {
-                let n = to_usize(cx, &arg(args, 0), "i")?;
+                let n = to_usize(cx, &args[0], "i")?;
                 Ok(Some(Value::string(
                     r.names.get(n).cloned().unwrap_or_default(),
                 )))
             }
             ("groupnumberfromname", 1) => {
-                let wanted = text_arg(cx, &arg(args, 0));
+                let wanted = text_arg(cx, &args[0]);
                 Ok(Some(Value::Int32(
                     r.names
                         .iter()
@@ -1149,9 +1131,7 @@ impl Module for MatchModule {
         let Some(m) = match_of(obj) else {
             return Ok(None);
         };
-        let Some(whole) = m.groups.first() else {
-            return Ok(None);
-        };
+        let whole = &m.groups[0];
         Ok(Some(match name {
             "success" => Value::Bool(whole.success),
             "value" => Value::string(whole.value.as_str()),
@@ -1196,7 +1176,7 @@ impl Module for MatchModule {
         };
         match (name, args.len()) {
             ("nextmatch", 0) => {
-                if !m.groups.first().is_some_and(|g| g.success) || m.next_byte > m.input.len() {
+                if !m.groups[0].success || m.next_byte > m.input.len() {
                     return Ok(Some(failed_match(&m.regex, &m.input)?));
                 }
                 match find_from(&m.regex, &m.input, m.next_byte)? {
@@ -1205,19 +1185,17 @@ impl Module for MatchModule {
                 }
             }
             ("result", 1) => {
-                let pattern = text_arg(cx, &arg(args, 0));
+                let pattern = text_arg(cx, &args[0]);
                 Ok(Some(Value::string(expand(&pattern, m))))
             }
-            ("tostring", 0) => Ok(Some(Value::string(
-                m.groups.first().map_or("", |g| g.value.as_str()),
-            ))),
+            ("tostring", 0) => Ok(Some(Value::string(m.groups[0].value.as_str()))),
             _ => Ok(None),
         }
     }
 
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match_of(obj)
-            .and_then(|m| m.groups.first().map(|g| g.value.clone()))
+            .map(|m| m.groups[0].value.clone())
             .unwrap_or_default()
     }
 
@@ -1324,7 +1302,7 @@ impl Module for CollectionModule {
                 }
                 match l.names.iter().position(|n| n.eq_ignore_ascii_case(name)) {
                     Some(p) if !name.chars().all(|c| c.is_ascii_digit()) => {
-                        Ok(l.items.get(p).cloned())
+                        Ok(Some(l.items[p].clone()))
                     }
                     _ => Ok(None),
                 }
@@ -1344,28 +1322,23 @@ impl Module for CollectionModule {
         };
         match (name, args.len()) {
             ("getenumerator", 0) => Ok(Some(Value::array(l.items.clone()))),
-            ("item", 1) => self.obj_index_get(obj, &arg(args, 0), cx),
+            ("item", 1) => self.obj_index_get(obj, &args[0], cx),
             ("copyto", 2) => {
-                if let Value::Array(target) = &arg(args, 0) {
-                    let start = to_usize(cx, &arg(args, 1), "index")?;
+                if let Value::Array(target) = &args[0] {
+                    let start = to_usize(cx, &args[1], "index")?;
                     let mut slots = target.items.write();
                     if start + l.items.len() > slots.len() {
                         return Err(arg_range("index"));
                     }
-                    for (slot, item) in slots
-                        .get_mut(start..)
-                        .unwrap_or_default()
-                        .iter_mut()
-                        .zip(&l.items)
-                    {
-                        *slot = item.clone();
+                    for (i, item) in l.items.iter().enumerate() {
+                        slots[start + i] = item.clone();
                     }
                     return Ok(Some(Value::AutomationNull));
                 }
                 Err(arg_null("array"))
             }
             ("containskey", 1) => {
-                let key = text_arg(cx, &arg(args, 0));
+                let key = text_arg(cx, &args[0]);
                 Ok(Some(Value::Bool(l.names.contains(&key))))
             }
             _ => Ok(None),
@@ -1388,7 +1361,7 @@ impl Module for CollectionModule {
         match index {
             Value::String(name) if !l.names.is_empty() => {
                 match l.names.iter().position(|n| n == &**name) {
-                    Some(p) => Ok(l.items.get(p).cloned()),
+                    Some(p) => Ok(Some(l.items[p].clone())),
                     None => Ok(Some(group_value(&empty_group(name), GROUP)?)),
                 }
             }

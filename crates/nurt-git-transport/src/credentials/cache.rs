@@ -6,7 +6,7 @@
 // Responsibility:   Client of the `git credential-cache` daemon.
 // Dependencies:     gix_credentials
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Client of the `git credential-cache` daemon.
@@ -85,7 +85,7 @@ fn read_answer(source: &mut impl Read, limit: usize, total: Duration) -> io::Res
         if read == 0 {
             return Ok(answer);
         }
-        answer.extend_from_slice(chunk.get(..read).unwrap_or_default());
+        answer.extend_from_slice(&chunk[..read]);
         if answer.len() > limit {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,

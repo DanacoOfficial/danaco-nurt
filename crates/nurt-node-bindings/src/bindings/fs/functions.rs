@@ -6,7 +6,7 @@
 // Responsibility:   The functions of internalBinding('fs'): argument reading and dispatch to the operations.
 // Dependencies:     nurt_js, crate::bindings::fs::{ops, request, codec, cp, plan}
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The functions of the `fs` binding.
@@ -971,13 +971,13 @@ fn file_url_to_path(text: &str) -> Option<PathBuf> {
     let mut bytes = Vec::with_capacity(rest.len());
     let source = rest.as_bytes();
     let mut index = 0;
-    while let Some(&byte) = source.get(index) {
-        if byte == b'%' && index + 2 < source.len() {
-            let pair = std::str::from_utf8(source.get(index + 1..index + 3)?).ok()?;
+    while index < source.len() {
+        if source[index] == b'%' && index + 2 < source.len() {
+            let pair = std::str::from_utf8(&source[index + 1..index + 3]).ok()?;
             bytes.push(u8::from_str_radix(pair, 16).ok()?);
             index += 3;
         } else {
-            bytes.push(byte);
+            bytes.push(source[index]);
             index += 1;
         }
     }

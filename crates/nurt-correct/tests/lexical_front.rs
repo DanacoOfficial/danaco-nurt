@@ -6,7 +6,7 @@
 // Responsibility:   The front part of correction on the lexical corpus.
 // Dependencies:     lexical_support, nurt_contracts, nurt_syntax, proptest
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -17,7 +17,6 @@
 //! correction invariants that a surface tree shows, idempotence, properties
 //! and a deterministic mutation run.
 
-#![allow(clippy::indexing_slicing)]
 mod lexical_support;
 
 use std::collections::BTreeMap;

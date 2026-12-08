@@ -277,7 +277,7 @@ pub(crate) fn read_all(fd: RawFd) -> io::Result<Vec<u8>> {
         if count == 0 {
             return Ok(data);
         }
-        data.extend_from_slice(buffer.get(..count).unwrap_or_default());
+        data.extend_from_slice(&buffer[..count]);
     }
 }
 
@@ -286,13 +286,8 @@ pub(crate) fn write_all_fd(fd: RawFd, data: &[u8]) -> io::Result<()> {
     let mut written = 0;
     while written < data.len() {
         // SAFETY: the pointer and the length describe the unwritten tail of `data`.
-        let count = unsafe {
-            libc::write(
-                fd,
-                data.get(written..).unwrap_or_default().as_ptr().cast(),
-                data.len() - written,
-            )
-        };
+        let count =
+            unsafe { libc::write(fd, data[written..].as_ptr().cast(), data.len() - written) };
         if count < 0 {
             let error = io::Error::last_os_error();
             if error.kind() == io::ErrorKind::Interrupted {

@@ -6,7 +6,7 @@
 // Responsibility:   The single entry of the runtime into the parser.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The runtime parses text only through this module, so that the parser
@@ -21,9 +21,11 @@ use crate::error::{ErrorCategory, RuntimeError};
 fn parse_exception(parsed: &ParsedScript) -> Option<RuntimeError> {
     let first = parsed.errors.first()?;
     let mut message = first.message.to_string();
-    for extra in parsed.errors.iter().skip(1) {
-        message.push('\n');
-        message.push_str(&extra.message);
+    if parsed.errors.len() > 1 {
+        for extra in &parsed.errors[1..] {
+            message.push('\n');
+            message.push_str(&extra.message);
+        }
     }
     let mut error = RuntimeError::new("System.Management.Automation.ParseException", message)
         .with_id(first.id.clone())

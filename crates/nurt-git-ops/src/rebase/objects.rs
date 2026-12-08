@@ -6,7 +6,7 @@
 // Responsibility:   Reading of trees and commits and writing of replayed commits.
 // Dependencies:     bstr, gix, gix_object, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of trees and commits and writing of replayed commits.
@@ -94,7 +94,7 @@ pub(super) struct NewCommit<'a> {
 /// First line of a message.
 pub(super) fn first_line(message: &BStr) -> &BStr {
     let end = message.find_byte(b'\n').unwrap_or(message.len());
-    message.get(..end).unwrap_or_default().as_bstr()
+    message[..end].as_bstr()
 }
 
 /// First paragraph of a message with line breaks replaced by spaces and

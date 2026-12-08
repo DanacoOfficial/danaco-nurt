@@ -6,14 +6,13 @@
 // Responsibility:   `http.serve` and `ws.connect` against the catalog: the parameters of the entries, the static check, the plan and a call that serves a file.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `http.serve` and `ws.connect` against the catalog: the parameters of the
 //! entries, the static check, the plan and a call that serves a file.
 
 #![allow(
-    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     reason = "test helpers fail the test on an unexpected result"

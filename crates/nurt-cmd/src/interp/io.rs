@@ -6,7 +6,7 @@
 // Responsibility:   Standard handles 0 to 9 of the interpreter as shared readers and writers.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Standard handles 0 to 9 of the interpreter.
@@ -145,15 +145,7 @@ impl Io {
     pub fn set_input(&mut self, handle: u8, reader: Box<dyn Read + Send>) {
         if let Some(slot) = self.slots.get_mut(usize::from(handle)) {
             *slot = Slot::Input(Arc::new(Mutex::new(reader)));
-            self.set_native(handle, false);
-        }
-    }
-
-    /// Records whether `handle` is the standard stream of the process; a
-    /// handle number above 9 is ignored.
-    fn set_native(&mut self, handle: u8, native: bool) {
-        if let Some(flag) = self.native.get_mut(usize::from(handle)) {
-            *flag = native;
+            self.native[usize::from(handle)] = false;
         }
     }
 
@@ -162,7 +154,7 @@ impl Io {
     pub fn set_output(&mut self, handle: u8, writer: Box<dyn Write + Send>) {
         if let Some(slot) = self.slots.get_mut(usize::from(handle)) {
             *slot = Slot::Output(Arc::new(Mutex::new(writer)));
-            self.set_native(handle, false);
+            self.native[usize::from(handle)] = false;
         }
     }
 
@@ -170,7 +162,7 @@ impl Io {
     pub fn close(&mut self, handle: u8) {
         if let Some(slot) = self.slots.get_mut(usize::from(handle)) {
             *slot = Slot::Closed;
-            self.set_native(handle, false);
+            self.native[usize::from(handle)] = false;
         }
     }
 
@@ -184,7 +176,7 @@ impl Io {
             .unwrap_or(false);
         if let (Some(slot), Some(copy)) = (self.slots.get_mut(usize::from(target)), copy) {
             *slot = copy;
-            self.set_native(target, native);
+            self.native[usize::from(target)] = native;
         }
     }
 
@@ -198,7 +190,7 @@ impl Io {
             .unwrap_or(false);
         if let (Some(slot), Some(copy)) = (self.slots.get_mut(usize::from(target)), copy) {
             *slot = copy;
-            self.set_native(target, native);
+            self.native[usize::from(target)] = native;
         }
     }
 

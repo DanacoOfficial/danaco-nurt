@@ -6,7 +6,7 @@
 // Responsibility:   Recognition of a statement written in bash notation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recognition of a statement written in bash notation.
@@ -46,11 +46,8 @@ pub(crate) fn is_habit(table: &BashTable, tokens: &[PosixToken]) -> bool {
 /// `cat a.txt | tr a-z A-Z`.
 fn pipes_into_shell_only(table: &BashTable, tokens: &[PosixToken]) -> bool {
     tokens.windows(2).any(|pair| {
-        let [first, second] = pair else {
-            return false;
-        };
         matches!(
-            (&first.kind, &second.kind),
+            (&pair[0].kind, &pair[1].kind),
             (PosixTokenKind::Operator(super::lex::Operator::Pipe), PosixTokenKind::Word(word))
                 if table.is_shell_only(&word.raw)
         )
@@ -98,18 +95,15 @@ fn has_nurt_notation(tokens: &[PosixToken]) -> bool {
 
 fn has_pipe_arrow(tokens: &[PosixToken]) -> bool {
     tokens.windows(2).any(|pair| {
-        let [first, second] = pair else {
-            return false;
-        };
         matches!(
-            (&first.kind, &second.kind),
+            (&pair[0].kind, &pair[1].kind),
             (
                 PosixTokenKind::Operator(super::lex::Operator::Pipe),
                 PosixTokenKind::Redirect(redirect),
             ) if redirect.op == RedirectOp::Out
                 && redirect.fd.is_none()
-                && first.span.end_column == second.span.column
-                && first.span.line == second.span.line
+                && pair[0].span.end_column == pair[1].span.column
+                && pair[0].span.line == pair[1].span.line
         )
     })
 }

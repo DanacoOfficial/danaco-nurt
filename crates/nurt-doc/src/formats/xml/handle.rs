@@ -6,7 +6,7 @@
 // Responsibility:   Registered format `xml` and its document handle.
 // Dependencies:     nurt_contracts, quick_xml, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered format `xml` and its document handle.
@@ -283,8 +283,8 @@ fn labelled(label: &str, bom: bool) -> TextEncoding {
 fn line_ending(bytes: &[u8]) -> LineEnding {
     let mut found: Option<LineEnding> = None;
     let mut index = 0;
-    while let Some(&byte) = bytes.get(index) {
-        let ending = match byte {
+    while index < bytes.len() {
+        let ending = match bytes[index] {
             b'\r' if bytes.get(index + 1) == Some(&b'\n') => {
                 index += 1;
                 LineEnding::CrLf
@@ -326,15 +326,11 @@ impl ByteOffsets {
         let mut at = bom;
         let mut buffer = [0_u8; 4];
         for (index, c) in text.char_indices() {
-            if let Some(slot) = table.get_mut(index) {
-                *slot = at;
-            }
+            table[index] = at;
             let encoded = encoding.encode(c.encode_utf8(&mut buffer), Some(&CODEC))?;
             at += encoded.len().saturating_sub(bom);
         }
-        if let Some(slot) = table.get_mut(text.len()) {
-            *slot = at;
-        }
+        table[text.len()] = at;
         Ok(Self {
             bom,
             table: Some(table),
@@ -399,7 +395,7 @@ impl DocFormat for XmlFormat {
             .iter()
             .position(|byte| !byte.is_ascii_whitespace())
             .unwrap_or(content.len());
-        let rest = content.get(start..).unwrap_or_default();
+        let rest = &content[start..];
         if rest.starts_with(DECLARATION_OPEN.as_bytes())
             && rest
                 .get(DECLARATION_OPEN.len())
@@ -629,7 +625,7 @@ impl XmlHandle {
             });
         }
         for resolved in &found {
-            let current = self.model.node(resolved.node).value.as_ref();
+            let current = self.model[resolved.node].value.as_ref();
             if !current.is_some_and(|current| same_text(value, current)) {
                 return Err(self.special_error(resolved.node));
             }
@@ -705,19 +701,12 @@ impl XmlHandle {
             else {
                 return Ok(None);
             };
-            let (Some(head), Some(old_head), Some(tail_new), Some(tail_old), Some(middle)) = (
-                bytes.get(..span.start),
-                self.bytes.get(..span.start),
-                bytes.get(end..),
-                self.bytes.get(span.end..),
-                bytes.get(span.start..end),
-            ) else {
-                return Ok(None);
-            };
-            if head != old_head || tail_new != tail_old {
+            if bytes[..span.start] != self.bytes[..span.start]
+                || bytes[end..] != self.bytes[span.end..]
+            {
                 return Ok(None);
             }
-            edits.push(ByteEdit::replace(span, middle));
+            edits.push(ByteEdit::replace(span, &bytes[span.start..end]));
         }
         edits.sort_by_key(|edit| edit.span.start);
         let rebuilt = crate::edit::apply(&self.bytes, &edits)?;

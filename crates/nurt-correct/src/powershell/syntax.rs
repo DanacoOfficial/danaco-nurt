@@ -6,7 +6,7 @@
 // Responsibility:   Statement structure of PowerShell text: statements, pipelines, commands with raw arguments and values.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statement structure of PowerShell text: statements, pipelines, commands
@@ -311,11 +311,13 @@ impl<'a> Parser<'a> {
             });
         }
         if let TokenKind::Variable(var) = &first.kind
-            && let Some(operator_token) = self.tokens.get(self.pos + 1)
-            && let Some(operator) = compound_operator(&operator_token.kind)
+            && let Some(operator) = self
+                .tokens
+                .get(self.pos + 1)
+                .and_then(|token| compound_operator(&token.kind))
         {
-            let operator_start = operator_token.start;
-            let operator_end = operator_token.end;
+            let operator_start = self.tokens[self.pos + 1].start;
+            let operator_end = self.tokens[self.pos + 1].end;
             self.pos += 2;
             while self.peek_kind() == Some(&TokenKind::Newline) {
                 self.pos += 1;
@@ -726,9 +728,7 @@ impl<'a> Parser<'a> {
                 return Err(too_deep(token));
             }
             self.pos += skip;
-            let Some(token) = self.tokens.get(self.pos) else {
-                break;
-            };
+            let token = &self.tokens[self.pos];
             self.pos += 1;
             let mut end = token.end;
             let args = match self.peek() {

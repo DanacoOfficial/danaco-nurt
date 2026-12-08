@@ -6,7 +6,7 @@
 // Responsibility:   Case format `nurt-conformance-case/1` and loading of a suite.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Case format `nurt-conformance-case/1` and loading of a suite.
@@ -499,16 +499,13 @@ impl Suite {
         }
         let mut cases = loader.cases;
         cases.sort_by(|a, b| a.id.cmp(&b.id));
-        if let Some((first, second)) = cases.windows(2).find_map(|pair| match pair {
-            [first, second] if first.id == second.id => Some((first, second)),
-            _ => None,
-        }) {
+        if let Some(pair) = cases.windows(2).find(|pair| pair[0].id == pair[1].id) {
             return Err(Error::format(
-                &second.source,
+                &pair[1].source,
                 format!(
                     "case {:?} is also defined in {}",
-                    second.id,
-                    first.source.display()
+                    pair[1].id,
+                    pair[0].source.display()
                 ),
             ));
         }
@@ -941,7 +938,7 @@ fn build_step(source: &Path, dir: &Path, raw: &RawStep, case_variant: &str) -> R
             let mut request =
                 serde_json::json!({member::VERSION: nurt_contracts::envelope::ENVELOPE_VERSION});
             if let Some(options) = options {
-                crate::pointer::set_member(&mut request, member::OPTIONS, options);
+                request[member::OPTIONS] = options;
             }
             request
         }

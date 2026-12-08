@@ -6,7 +6,7 @@
 // Responsibility:   System.String and composite formatting.
 // Dependencies:     nurt-ps-runtime, unicode-normalization
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.String`.
@@ -20,7 +20,7 @@ use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::instance::NetInstance;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{Value, arg, fold_case};
+use nurt_ps_runtime::value::{Value, fold_case};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::base::{BclType, MemberResult, Module, ValueResult, as_obj, defs};
@@ -39,10 +39,7 @@ fn fold_unit(unit: u16) -> u16 {
                 (Some(single), None) => {
                     let mut buf = [0u16; 2];
                     let encoded = single.encode_utf16(&mut buf);
-                    match encoded {
-                        [only] => *only,
-                        _ => unit,
-                    }
+                    if encoded.len() == 1 { encoded[0] } else { unit }
                 }
                 _ => unit,
             }
@@ -75,7 +72,7 @@ pub(crate) fn find_units(
     } else {
         (hay.to_vec(), needle.to_vec())
     };
-    (from..=hay.len() - needle.len()).find(|&i| h.get(i..i + n.len()) == Some(n.as_slice()))
+    (from..=hay.len() - needle.len()).find(|&i| h[i..i + n.len()] == n[..])
 }
 
 /// The last position of `needle` in `hay[..end]`.
@@ -99,7 +96,7 @@ pub(crate) fn rfind_units(
     };
     (0..=end - needle.len())
         .rev()
-        .find(|&i| h.get(i..i + n.len()) == Some(n.as_slice()))
+        .find(|&i| h[i..i + n.len()] == n[..])
 }
 
 fn needle_units(
@@ -228,9 +225,10 @@ pub(crate) fn composite_format(
     let mut out = String::new();
     let mut i = 0usize;
     let bad = || format_error("Input string was not in a correct format.");
-    while let Some(&ch) = chars.get(i) {
+    while i < chars.len() {
+        let ch = chars[i];
         if ch == '{' {
-            if chars.get(i + 1) == Some(&'{') {
+            if i + 1 < chars.len() && chars[i + 1] == '{' {
                 out.push('{');
                 i += 2;
                 continue;
@@ -238,12 +236,12 @@ pub(crate) fn composite_format(
             let mut j = i + 1;
             let mut body = String::new();
             let mut closed = false;
-            while let Some(&inner) = chars.get(j) {
-                if inner == '}' {
+            while j < chars.len() {
+                if chars[j] == '}' {
                     closed = true;
                     break;
                 }
-                body.push(inner);
+                body.push(chars[j]);
                 j += 1;
             }
             if !closed {
@@ -277,7 +275,7 @@ pub(crate) fn composite_format(
             out.push_str(&text);
             i = j + 1;
         } else if ch == '}' {
-            if chars.get(i + 1) == Some(&'}') {
+            if i + 1 < chars.len() && chars[i + 1] == '}' {
                 out.push('}');
                 i += 2;
             } else {
@@ -376,11 +374,23 @@ fn split_units(s: &[u16], seps: &Seps, count: i64, options: i128) -> Vec<Vec<u16
     };
     let match_at = |i: usize| -> Option<usize> {
         match seps {
-            Seps::Whitespace => s.get(i).filter(|u| is_space_unit(**u)).map(|_| 1),
-            Seps::Chars(cs) => s.get(i).filter(|u| cs.contains(*u)).map(|_| 1),
+            Seps::Whitespace => {
+                if is_space_unit(s[i]) {
+                    Some(1)
+                } else {
+                    None
+                }
+            }
+            Seps::Chars(cs) => {
+                if cs.contains(&s[i]) {
+                    Some(1)
+                } else {
+                    None
+                }
+            }
             Seps::Strings(list) => list
                 .iter()
-                .find(|sep| s.get(i..i + sep.len()) == Some(sep.as_slice()))
+                .find(|sep| s.len() - i >= sep.len() && s[i..i + sep.len()] == sep[..])
                 .map(Vec::len),
         }
     };
@@ -392,14 +402,14 @@ fn split_units(s: &[u16], seps: &Seps, count: i64, options: i128) -> Vec<Vec<u16
         }
         match match_at(i) {
             Some(len) => {
-                finish(s.get(start..i).unwrap_or_default(), &mut pieces);
+                finish(&s[start..i], &mut pieces);
                 start = i + len;
                 i = start;
             }
             None => i += 1,
         }
     }
-    finish(s.get(start..).unwrap_or_default(), &mut pieces);
+    finish(&s[start..], &mut pieces);
     pieces
 }
 
@@ -436,16 +446,16 @@ fn trim_units(u: &[u16], set: &Option<Vec<u16>>, start: bool, end: bool) -> Vec<
     let mut lo = 0usize;
     let mut hi = u.len();
     if start {
-        while lo < hi && u.get(lo).copied().is_some_and(hit) {
+        while lo < hi && hit(u[lo]) {
             lo += 1;
         }
     }
     if end {
-        while hi > lo && u.get(hi - 1).copied().is_some_and(hit) {
+        while hi > lo && hit(u[hi - 1]) {
             hi -= 1;
         }
     }
-    u.get(lo..hi).unwrap_or_default().to_vec()
+    u[lo..hi].to_vec()
 }
 
 fn pad(
@@ -460,12 +470,12 @@ fn pad(
             args.len(),
         ));
     }
-    let width = to_i64(cx, &arg(args, 0))?;
+    let width = to_i64(cx, &args[0])?;
     if width < 0 {
         return Err(arg_range("totalWidth"));
     }
     let fill = if args.len() == 2 {
-        crate::util::to_char(cx, &arg(args, 1))?
+        crate::util::to_char(cx, &args[1])?
     } else {
         u16::from(b' ')
     };
@@ -517,9 +527,7 @@ impl Module for StringModule {
                 if start + length > units.len() {
                     return Err(arg_range("length"));
                 }
-                Ok(Value::string(from_u16(
-                    units.get(start..start + length).unwrap_or_default(),
-                )))
+                Ok(Value::string(from_u16(&units[start..start + length])))
             }
             [ch, count] => {
                 let unit = crate::util::to_char(cx, ch)?;
@@ -546,65 +554,62 @@ impl Module for StringModule {
         cx: &mut dyn CallContext,
     ) -> MemberResult {
         match (name, args.len()) {
-            ("isnullorempty", 1) => Ok(Some(Value::Bool(match &arg(args, 0) {
+            ("isnullorempty", 1) => Ok(Some(Value::Bool(match &args[0] {
                 Value::Null | Value::AutomationNull => true,
                 Value::String(s) => s.is_empty(),
                 _ => false,
             }))),
-            ("isnullorwhitespace", 1) => Ok(Some(Value::Bool(match &arg(args, 0) {
+            ("isnullorwhitespace", 1) => Ok(Some(Value::Bool(match &args[0] {
                 Value::Null | Value::AutomationNull => true,
                 Value::String(s) => s.chars().all(char::is_whitespace),
                 _ => false,
             }))),
             ("join", n) if n >= 2 => {
-                let sep = match &arg(args, 0) {
+                let sep = match &args[0] {
                     Value::Char(c) => from_u16(&[*c]),
                     other => text_arg(cx, other),
                 };
-                if n == 4 && matches!(&arg(args, 1), Value::Array(_)) {
-                    let items = value_list(cx, &arg(args, 1));
-                    let start = to_usize(cx, &arg(args, 2), "startIndex")?;
-                    let count = to_usize(cx, &arg(args, 3), "count")?;
+                if n == 4 && matches!(&args[1], Value::Array(_)) {
+                    let items = value_list(cx, &args[1]);
+                    let start = to_usize(cx, &args[2], "startIndex")?;
+                    let count = to_usize(cx, &args[3], "count")?;
                     if start + count > items.len() {
                         return Err(arg_range("count"));
                     }
                     return Ok(Some(Value::string(join_values(
                         cx,
                         &sep,
-                        items.get(start..start + count).unwrap_or_default(),
+                        &items[start..start + count],
                     ))));
                 }
                 let items: Vec<Value> = if n == 2 {
-                    match &arg(args, 1) {
+                    match &args[1] {
                         Value::Array(a) => a.to_vec(),
                         Value::Instance(i) => match i.enumerate(cx) {
                             Some(list) => list,
-                            None => vec![arg(args, 1)],
+                            None => vec![args[1].clone()],
                         },
                         Value::Null | Value::AutomationNull => Vec::new(),
                         other => vec![other.clone()],
                     }
                 } else {
-                    args.get(1..).unwrap_or_default().to_vec()
+                    args[1..].to_vec()
                 };
                 Ok(Some(Value::string(join_values(cx, &sep, &items))))
             }
             ("format", n) if n >= 1 => {
-                let (culture, rest) = match as_obj(&arg(args, 0)) {
-                    Some(_) if n >= 2 => (
-                        culture_arg(cx, &arg(args, 0))?,
-                        args.get(1..).unwrap_or_default(),
-                    ),
+                let (culture, rest) = match as_obj(&args[0]) {
+                    Some(_) if n >= 2 => (culture_arg(cx, &args[0])?, &args[1..]),
                     _ => (current(cx), args),
                 };
-                let fmt = text_arg(cx, &arg(rest, 0));
+                let fmt = text_arg(cx, &rest[0]);
                 let items: Vec<Value> = if rest.len() == 2 {
-                    match &arg(rest, 1) {
+                    match &rest[1] {
                         Value::Array(a) => a.to_vec(),
                         other => vec![other.clone()],
                     }
                 } else {
-                    rest.get(1..).unwrap_or_default().to_vec()
+                    rest[1..].to_vec()
                 };
                 Ok(Some(Value::string(composite_format(
                     cx, culture, &fmt, &items,
@@ -612,7 +617,7 @@ impl Module for StringModule {
             }
             ("concat", n) if n >= 1 => {
                 let items: Vec<Value> = if n == 1 {
-                    match &arg(args, 0) {
+                    match &args[0] {
                         Value::Array(a) => a.to_vec(),
                         other => vec![other.clone()],
                     }
@@ -622,48 +627,48 @@ impl Module for StringModule {
                 Ok(Some(Value::string(join_values(cx, "", &items))))
             }
             ("compare", 2) => Ok(Some(Value::Int32(compare_strings(
-                &text_arg(cx, &arg(args, 0)),
-                &text_arg(cx, &arg(args, 1)),
+                &text_arg(cx, &args[0]),
+                &text_arg(cx, &args[1]),
                 None,
                 false,
             )))),
             ("compare", 3) => {
-                let ic = ignore_case_of(&arg(args, 2));
+                let ic = ignore_case_of(&args[2]);
                 Ok(Some(Value::Int32(compare_strings(
-                    &text_arg(cx, &arg(args, 0)),
-                    &text_arg(cx, &arg(args, 1)),
-                    Some(&arg(args, 2)),
+                    &text_arg(cx, &args[0]),
+                    &text_arg(cx, &args[1]),
+                    Some(&args[2]),
                     ic,
                 ))))
             }
             ("compare", 4) => {
-                let ic = ignore_case_of(&arg(args, 2));
+                let ic = ignore_case_of(&args[2]);
                 Ok(Some(Value::Int32(compare_strings(
-                    &text_arg(cx, &arg(args, 0)),
-                    &text_arg(cx, &arg(args, 1)),
+                    &text_arg(cx, &args[0]),
+                    &text_arg(cx, &args[1]),
                     None,
                     ic,
                 ))))
             }
             ("compareordinal", 2) => Ok(Some(Value::Int32(ordinal_diff(
-                &u16s(&text_arg(cx, &arg(args, 0))),
-                &u16s(&text_arg(cx, &arg(args, 1))),
+                &u16s(&text_arg(cx, &args[0])),
+                &u16s(&text_arg(cx, &args[1])),
             )))),
             ("equals", 2) => {
-                let (a, b) = (text_arg(cx, &arg(args, 0)), text_arg(cx, &arg(args, 1)));
+                let (a, b) = (text_arg(cx, &args[0]), text_arg(cx, &args[1]));
                 Ok(Some(Value::Bool(a == b)))
             }
             ("equals", 3) => {
-                let (a, b) = (text_arg(cx, &arg(args, 0)), text_arg(cx, &arg(args, 1)));
-                let equal = if ignore_case_of(&arg(args, 2)) {
+                let (a, b) = (text_arg(cx, &args[0]), text_arg(cx, &args[1]));
+                let equal = if ignore_case_of(&args[2]) {
                     fold_case(&a) == fold_case(&b)
                 } else {
                     a == b
                 };
                 Ok(Some(Value::Bool(equal)))
             }
-            ("copy" | "intern", 1) => Ok(Some(arg(args, 0))),
-            ("isinterned", 1) => Ok(Some(arg(args, 0))),
+            ("copy" | "intern", 1) => Ok(Some(args[0].clone())),
+            ("isinterned", 1) => Ok(Some(args[0].clone())),
             _ => Ok(None),
         }
     }
@@ -703,7 +708,7 @@ impl Module for StringModule {
                 if argc == 0 || argc > 2 {
                     return Err(no_overload("Substring", argc));
                 }
-                let start = to_i64(cx, &arg(args, 0))?;
+                let start = to_i64(cx, &args[0])?;
                 if start < 0 {
                     return Err(RuntimeError::new(
                         "System.ArgumentOutOfRangeException",
@@ -718,7 +723,7 @@ impl Module for StringModule {
                 }
                 let start = start as usize;
                 let count = if argc == 2 {
-                    let c = to_i64(cx, &arg(args, 1))?;
+                    let c = to_i64(cx, &args[1])?;
                     if c < 0 || start + c as usize > len {
                         return Err(RuntimeError::new(
                             "System.ArgumentOutOfRangeException",
@@ -729,16 +734,16 @@ impl Module for StringModule {
                 } else {
                     len - start
                 };
-                Value::string(from_u16(u.get(start..start + count).unwrap_or_default()))
+                Value::string(from_u16(&u[start..start + count]))
             }
             "indexof" | "lastindexof" => {
                 if argc == 0 || argc > 4 {
                     return Err(no_overload(name, argc));
                 }
-                let needle = needle_units(cx, &arg(args, 0), "value")?;
+                let needle = needle_units(cx, &args[0], "value")?;
                 let mut ic = false;
                 let mut numbers: Vec<i64> = Vec::new();
-                for arg in args.get(1..).unwrap_or_default() {
+                for arg in &args[1..] {
                     match arg {
                         Value::Enum(_) | Value::Bool(_) => ic = ignore_case_of(arg),
                         other => numbers.push(to_i64(cx, other)?),
@@ -760,12 +765,7 @@ impl Module for StringModule {
                         }
                         None => len,
                     };
-                    find_units(
-                        u.get(..end).unwrap_or_default(),
-                        &needle,
-                        start as usize,
-                        ic,
-                    )
+                    find_units(&u[..end], &needle, start as usize, ic)
                 } else {
                     let start = match numbers.first() {
                         Some(s) => {
@@ -787,13 +787,7 @@ impl Module for StringModule {
                     };
                     let end = if len == 0 { 0 } else { start + 1 };
                     let lower = lower.min(end);
-                    rfind_units(
-                        u.get(lower..end).unwrap_or_default(),
-                        &needle,
-                        end - lower,
-                        ic,
-                    )
-                    .map(|p| p + lower)
+                    rfind_units(&u[lower..end], &needle, end - lower, ic).map(|p| p + lower)
                 };
                 Value::Int32(found.map_or(-1, |p| p as i32))
             }
@@ -801,18 +795,16 @@ impl Module for StringModule {
                 if argc == 0 {
                     return Err(no_overload(name, argc));
                 }
-                let set = needle_set(cx, &arg(args, 0))?;
+                let set = needle_set(cx, &args[0])?;
                 let start = if argc >= 2 {
-                    to_usize(cx, &arg(args, 1), "startIndex")?
+                    to_usize(cx, &args[1], "startIndex")?
                 } else {
                     0
                 };
                 let found = if name == "indexofany" {
-                    (start..len).find(|&i| u.get(i).is_some_and(|unit| set.contains(unit)))
+                    (start..len).find(|&i| set.contains(&u[i]))
                 } else {
-                    (0..len)
-                        .rev()
-                        .find(|&i| u.get(i).is_some_and(|unit| set.contains(unit)))
+                    (0..len).rev().find(|&i| set.contains(&u[i]))
                 };
                 Value::Int32(found.map_or(-1, |p| p as i32))
             }
@@ -820,15 +812,15 @@ impl Module for StringModule {
                 if argc == 0 || argc > 2 {
                     return Err(no_overload("Contains", argc));
                 }
-                let needle = needle_units(cx, &arg(args, 0), "value")?;
-                let ic = argc == 2 && ignore_case_of(&arg(args, 1));
+                let needle = needle_units(cx, &args[0], "value")?;
+                let ic = argc == 2 && ignore_case_of(&args[1]);
                 Value::Bool(find_units(&u, &needle, 0, ic).is_some())
             }
             "startswith" | "endswith" => {
                 if argc == 0 || argc > 3 {
                     return Err(no_overload(name, argc));
                 }
-                let needle = needle_units(cx, &arg(args, 0), "value")?;
+                let needle = needle_units(cx, &args[0], "value")?;
                 let ic = args.get(1).is_some_and(ignore_case_of);
                 let (h, n) = if ic {
                     (fold_units(&u), fold_units(&needle))
@@ -845,13 +837,13 @@ impl Module for StringModule {
                 if !(2..=4).contains(&argc) {
                     return Err(no_overload("Replace", argc));
                 }
-                let old = needle_units(cx, &arg(args, 0), "oldValue")?;
+                let old = needle_units(cx, &args[0], "oldValue")?;
                 if old.is_empty() {
                     return Err(RuntimeError::argument(
                         "String cannot be of zero length. (Parameter 'oldValue')",
                     ));
                 }
-                let new = match &arg(args, 1) {
+                let new = match &args[1] {
                     Value::Char(c) => vec![*c],
                     other => u16s(&text_arg(cx, other)),
                 };
@@ -859,11 +851,11 @@ impl Module for StringModule {
                 let mut out: Vec<u16> = Vec::with_capacity(len);
                 let mut pos = 0usize;
                 while let Some(hit) = find_units(&u, &old, pos, ic) {
-                    out.extend_from_slice(u.get(pos..hit).unwrap_or_default());
+                    out.extend_from_slice(&u[pos..hit]);
                     out.extend_from_slice(&new);
                     pos = hit + old.len();
                 }
-                out.extend_from_slice(u.get(pos..).unwrap_or_default());
+                out.extend_from_slice(&u[pos..]);
                 Value::string(from_u16(&out))
             }
             "split" => {
@@ -897,11 +889,10 @@ impl Module for StringModule {
                     }
                 }
                 if args.len() == 3 {
-                    if let Some(n) = plain_i128(&arg(args, 1)) {
+                    if let Some(n) = plain_i128(&args[1]) {
                         count = n as i64;
                     }
-                    if let Some(flags) = enum_arg(&arg(args, 2), crate::enums::STRING_SPLIT_OPTIONS)
-                    {
+                    if let Some(flags) = enum_arg(&args[2], crate::enums::STRING_SPLIT_OPTIONS) {
                         options = flags;
                     }
                 }
@@ -927,44 +918,44 @@ impl Module for StringModule {
                 if argc != 2 {
                     return Err(no_overload("Insert", argc));
                 }
-                let at = to_usize(cx, &arg(args, 0), "startIndex")?;
+                let at = to_usize(cx, &args[0], "startIndex")?;
                 if at > len {
                     return Err(arg_range("startIndex"));
                 }
-                let add = u16s(&text_arg(cx, &arg(args, 1)));
-                let mut out = u.get(..at).unwrap_or_default().to_vec();
+                let add = u16s(&text_arg(cx, &args[1]));
+                let mut out = u[..at].to_vec();
                 out.extend(add);
-                out.extend_from_slice(u.get(at..).unwrap_or_default());
+                out.extend_from_slice(&u[at..]);
                 Value::string(from_u16(&out))
             }
             "remove" => {
                 if argc == 0 || argc > 2 {
                     return Err(no_overload("Remove", argc));
                 }
-                let at = to_usize(cx, &arg(args, 0), "startIndex")?;
+                let at = to_usize(cx, &args[0], "startIndex")?;
                 if at > len {
                     return Err(arg_range("startIndex"));
                 }
                 let count = if argc == 2 {
-                    to_usize(cx, &arg(args, 1), "count")?
+                    to_usize(cx, &args[1], "count")?
                 } else {
                     len - at
                 };
                 if at + count > len {
                     return Err(arg_range("count"));
                 }
-                let mut out = u.get(..at).unwrap_or_default().to_vec();
-                out.extend_from_slice(u.get(at + count..).unwrap_or_default());
+                let mut out = u[..at].to_vec();
+                out.extend_from_slice(&u[at + count..]);
                 Value::string(from_u16(&out))
             }
             "tochararray" => {
                 if argc == 2 {
-                    let start = to_usize(cx, &arg(args, 0), "startIndex")?;
-                    let count = to_usize(cx, &arg(args, 1), "length")?;
+                    let start = to_usize(cx, &args[0], "startIndex")?;
+                    let count = to_usize(cx, &args[1], "length")?;
                     if start + count > len {
                         return Err(arg_range("length"));
                     }
-                    char_array(cx, u.get(start..start + count).unwrap_or_default())
+                    char_array(cx, &u[start..start + count])
                 } else {
                     char_array(cx, &u)
                 }
@@ -990,18 +981,18 @@ impl Module for StringModule {
                 if argc != 1 {
                     return Err(no_overload("Chars", argc));
                 }
-                let i = to_i64(cx, &arg(args, 0))?;
+                let i = to_i64(cx, &args[0])?;
                 if i < 0 || i as usize >= len {
                     return Err(RuntimeError::new(
                         "System.IndexOutOfRangeException",
                         "Index was outside the bounds of the array.",
                     ));
                 }
-                Value::Char(u.get(i as usize).copied().unwrap_or_default())
+                Value::Char(u[i as usize])
             }
             "equals" if argc == 2 => {
-                let other = text_arg(cx, &arg(args, 0));
-                let equal = if ignore_case_of(&arg(args, 1)) {
+                let other = text_arg(cx, &args[0]);
+                let equal = if ignore_case_of(&args[1]) {
                     fold_case(text) == fold_case(&other)
                 } else {
                     **text == *other
@@ -1009,10 +1000,10 @@ impl Module for StringModule {
                 Value::Bool(equal)
             }
             "compareto" if argc == 1 => {
-                if arg(args, 0).is_null() {
+                if args[0].is_null() {
                     return Ok(Some(Value::Int32(1)));
                 }
-                let other = text_arg(cx, &arg(args, 0));
+                let other = text_arg(cx, &args[0]);
                 Value::Int32(compare_strings(text, &other, None, false))
             }
             "tostring" | "clone" | "trim_end" if argc <= 1 => target.clone(),

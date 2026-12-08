@@ -6,7 +6,7 @@
 // Responsibility:   The `code.definition` stage.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.definition` stage.
@@ -489,17 +489,15 @@ pub(crate) mod shared {
                 .checked_sub(1)
                 .filter(|before| characters.get(*before).copied().is_some_and(is_ident))?;
         }
-        let start = characters
-            .get(..index)?
+        let start = characters[..index]
             .iter()
             .rposition(|character| !is_ident(*character))
             .map_or(0, |found| found + 1);
-        let end = characters
-            .get(index..)?
+        let end = characters[index..]
             .iter()
             .position(|character| !is_ident(*character))
             .map_or(characters.len(), |found| index + found);
-        Some(characters.get(start..end)?.iter().collect())
+        Some(characters[start..end].iter().collect())
     }
 
     /// Checks that `column` lies in the line `text` of `path`: from 1 to one

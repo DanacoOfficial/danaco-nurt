@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of programs, arguments, environment and input of a run.
 // Dependencies:     env, internal, nurt_contracts, resolve, windows_cmd
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of programs, arguments, environment and input of a run.
@@ -165,13 +165,13 @@ pub(crate) fn prepare_launch_with(
     env: &ChildEnv,
     executable: impl FnOnce() -> Option<PathBuf>,
 ) -> Result<Launch> {
-    let Some((program, args)) = command.split_first() else {
+    if command.is_empty() {
         return Err(Error::new(
             ErrorCode::Arg,
             "the command is empty; give the program as the first element",
         )
         .with_problem("empty_command"));
-    };
+    }
     if let Some(index) = command.iter().position(|arg| arg.contains('\0')) {
         return Err(unpassable(
             command,
@@ -180,7 +180,8 @@ pub(crate) fn prepare_launch_with(
             "contains a NUL character, which no program can receive",
         ));
     }
-    let interpreter = internal::interpreter_of(program, env.platform());
+    let args = &command[1..];
+    let interpreter = internal::interpreter_of(&command[0], env.platform());
     let mut executable = Some(executable);
     if let Some(name) = interpreter
         && internal::prefers_internal(env)
@@ -264,10 +265,7 @@ fn unpassable(command: &[String], index: usize, problem: &str, reason: &str) -> 
         error = error.with_fix(format!(
             "{} stdin: {}",
             program_text(&rest),
-            command
-                .get(index)
-                .map(|arg| text_literal(arg))
-                .unwrap_or_default()
+            text_literal(&command[index])
         ));
     }
     error

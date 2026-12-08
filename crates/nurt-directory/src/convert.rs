@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of directory attribute values into values of the language and back.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.7, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of directory attribute values into values of the language and
@@ -166,18 +166,19 @@ pub fn generalized_time_to_instant(text: &str) -> Option<Instant> {
 /// ```
 #[must_use]
 pub fn sid_to_text(bytes: &[u8]) -> Option<String> {
-    let (header, body) = bytes.split_first_chunk::<8>()?;
-    let count = usize::from(header[1]);
-    if body.len() != 4 * count {
+    if bytes.len() < 8 {
         return None;
     }
-    let authority = header
+    let count = usize::from(bytes[1]);
+    if bytes.len() != 8 + 4 * count {
+        return None;
+    }
+    let authority = bytes[2..8]
         .iter()
-        .skip(2)
         .fold(0_u64, |value, byte| (value << 8) | u64::from(*byte));
-    let mut text = format!("S-{}-{authority}", header[0]);
-    for chunk in body.as_chunks::<4>().0 {
-        let part = u32::from_le_bytes(*chunk);
+    let mut text = format!("S-{}-{authority}", bytes[0]);
+    for chunk in bytes[8..].as_chunks::<4>().0 {
+        let part = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
         text.push('-');
         text.push_str(&part.to_string());
     }
@@ -200,7 +201,9 @@ pub fn sid_to_text(bytes: &[u8]) -> Option<String> {
 /// ```
 #[must_use]
 pub fn guid_to_text(bytes: &[u8]) -> Option<String> {
-    let bytes: [u8; 16] = bytes.try_into().ok()?;
+    if bytes.len() != 16 {
+        return None;
+    }
     let first = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     let second = u16::from_le_bytes([bytes[4], bytes[5]]);
     let third = u16::from_le_bytes([bytes[6], bytes[7]]);

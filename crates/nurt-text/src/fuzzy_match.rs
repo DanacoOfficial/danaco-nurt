@@ -6,7 +6,7 @@
 // Responsibility:   Literal matching that tolerates white space differences.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Literal matching that tolerates white space differences.
@@ -566,12 +566,8 @@ fn window_spans(
     let mut row = 0;
     while row + size <= normalized.len() {
         let rows = row..row + size;
-        let (Some(window), Some(raw_window)) = (normalized.get(rows.clone()), text_raw.get(rows))
-        else {
-            break;
-        };
-        let equal = window == wanted.as_slice();
-        if equal && (level == Tolerance::Trailing || same_shape(&wanted_raw, raw_window)) {
+        let equal = normalized[rows.clone()] == wanted[..];
+        if equal && (level == Tolerance::Trailing || same_shape(&wanted_raw, &text_raw[rows])) {
             found.push(Found {
                 span: lines.whole_lines(text, row, size, unified.ends_with('\n')),
                 whole_lines: true,

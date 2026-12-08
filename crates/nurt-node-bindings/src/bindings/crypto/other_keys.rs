@@ -185,13 +185,12 @@ fn ed448_public(bytes: &[u8]) -> JsResult<OtherKey> {
 
 /// The X448 function of RFC 7748: the scalar `k` times the point `u`.
 fn x448(k: &[u8], u: &[u8; 56]) -> [u8; 56] {
-    let mut clamped: [u8; 56] = k.first_chunk::<56>().copied().unwrap_or([0; 56]);
+    let mut clamped = [0_u8; 56];
+    clamped.copy_from_slice(&k[..56]);
     clamped[0] &= 252;
     clamped[55] |= 128;
     let mut wide = ed448_goldilocks::EdwardsScalarBytes::default();
-    for (target, source) in wide.iter_mut().zip(clamped) {
-        *target = source;
-    }
+    wide[..56].copy_from_slice(&clamped);
     let scalar = ed448_goldilocks::EdwardsScalar::from_bytes_mod_order(&wide);
     // The ladder of the crate ends without the final swap, so it needs an even scalar; the
     // negated scalar gives the same u coordinate and is even when the scalar is odd.
@@ -994,9 +993,7 @@ pub(crate) fn verify(
                 if signature.len() != 2 * length {
                     return Ok(false);
                 }
-                signature
-                    .split_at_checked(length)
-                    .map(|(first, second)| (first.to_vec(), second.to_vec()))
+                Some((signature[..length].to_vec(), signature[length..].to_vec()))
             } else {
                 let parse = || -> der::DerResult<(Vec<u8>, Vec<u8>)> {
                     let mut outer = Reader::new(signature);

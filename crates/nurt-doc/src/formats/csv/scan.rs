@@ -6,7 +6,7 @@
 // Responsibility:   Lossless scanner of delimited text that records the byte range of every field, record and line terminator.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lossless scanner of delimited text that records the byte range of every
@@ -118,9 +118,7 @@ pub(crate) fn scan(text: &[u8], dialect: Dialect) -> Vec<Record> {
 impl Scanner<'_> {
     /// Consumes the byte at `position` and returns the next position.
     fn step(&mut self, position: usize) -> usize {
-        let Some(&byte) = self.text.get(position) else {
-            return position + 1;
-        };
+        let byte = self.text[position];
         match self.state {
             State::StartRecord => {
                 if is_line_break(byte) {
@@ -240,7 +238,7 @@ pub(crate) fn scan_file(bytes: &[u8], dialect: Dialect) -> Scan {
     } else {
         0
     };
-    let mut records = scan(bytes.get(bom..).unwrap_or_default(), dialect);
+    let mut records = scan(&bytes[bom..], dialect);
     if bom > 0 {
         for record in &mut records {
             shift_record(record, bom);

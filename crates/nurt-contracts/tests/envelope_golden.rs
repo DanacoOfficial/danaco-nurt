@@ -6,7 +6,7 @@
 // Responsibility:   Golden envelopes: requests in `spec/golden/request/` and responses in `spec/golden/request/response/`.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Golden envelopes: requests in `spec/golden/request/` and responses in
@@ -16,7 +16,7 @@
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-#![allow(clippy::indexing_slicing)]
+
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};

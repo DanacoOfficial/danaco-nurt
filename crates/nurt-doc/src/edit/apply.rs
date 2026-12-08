@@ -6,7 +6,7 @@
 // Responsibility:   Replacement of the bytes of `span` in the original text.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.1, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
@@ -86,10 +86,7 @@ impl OffsetMap {
             return new.start;
         }
         match before.checked_sub(1) {
-            Some(last) => match (self.old.get(last), self.new.get(last)) {
-                (Some(old), Some(new)) => offset - old.end + new.end,
-                _ => offset,
-            },
+            Some(last) => offset - self.old[last].end + self.new[last].end,
             None => offset,
         }
     }
@@ -140,10 +137,7 @@ pub fn check_overlaps(edits: &[ByteEdit], len: usize) -> Result<Vec<&ByteEdit>> 
         ));
     }
     for pair in sorted.windows(2) {
-        let [first, second] = pair else {
-            continue;
-        };
-        let (first, second) = (first.span, second.span);
+        let (first, second) = (pair[0].span, pair[1].span);
         if second.start < first.end {
             return Err(Error::new(
                 ErrorCode::KeyConflict,

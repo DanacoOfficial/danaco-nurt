@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('stream_wrap') binding and the stream core shared by TTY, Pipe and TCP handles.
 // Dependencies:     nurt_js, crate::environment, crate::loop_api, crate::uv, crate::bindings::buffer
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `stream_wrap` binding and the stream handles.
@@ -407,7 +407,7 @@ fn start_reader(scope: &mut dyn Scope, this: Value, state: &StreamState) -> JsRe
             loop {
                 let event = match reader.read(&mut buffer) {
                     Ok(0) => ReadEvent::End,
-                    Ok(count) => ReadEvent::Data(buffer.get(..count).unwrap_or_default().to_vec()),
+                    Ok(count) => ReadEvent::Data(buffer[..count].to_vec()),
                     Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
                     Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => ReadEvent::End,
                     Err(error) => ReadEvent::Error(uv::from_io_error(&error)),

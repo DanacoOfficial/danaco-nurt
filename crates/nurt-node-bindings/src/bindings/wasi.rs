@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('wasi') binding: the WASI class with the system calls of wasi_snapshot_preview1.
 // Dependencies:     nurt_js, crate::bindings::webassembly, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-08
+// Version:          0.1.8, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `wasi` binding.
@@ -106,8 +106,8 @@ fn io<T>(result: std::io::Result<T>) -> Result<T, u32> {
 
 fn u32_at(memory: &[u8], position: u32) -> Result<u32, u32> {
     let start = position as usize;
-    let bytes = memory.get(start..start + 4).and_then(<[u8]>::first_chunk::<4>).ok_or(EFAULT)?;
-    Ok(u32::from_le_bytes(*bytes))
+    let bytes = memory.get(start..start + 4).ok_or(EFAULT)?;
+    Ok(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
 
 fn put(memory: &mut [u8], position: u32, bytes: &[u8]) -> Result<(), u32> {
@@ -173,10 +173,7 @@ fn filestat(metadata: &std::fs::Metadata) -> [u8; 64] {
     let times = [metadata.accessed(), metadata.modified(), metadata.modified()];
     for (index, time) in times.iter().enumerate() {
         let value = time.as_ref().map_or(0, |time| nanoseconds(*time));
-        let start = 40 + index * 8;
-        if let Some(slot) = out.get_mut(start..start + 8) {
-            slot.copy_from_slice(&value.to_le_bytes());
-        }
+        out[40 + index * 8..48 + index * 8].copy_from_slice(&value.to_le_bytes());
     }
     out
 }
@@ -444,7 +441,7 @@ impl Wasi {
             let mut position = 0_usize;
             for (address, length) in &vectors {
                 let take = (*length as usize).min(data.len() - position);
-                put(memory, *address, data.get(position..position + take).unwrap_or_default())?;
+                put(memory, *address, &data[position..position + take])?;
                 position += take;
             }
             put_u32(memory, result, data.len() as u32)
@@ -520,11 +517,7 @@ impl Wasi {
         let table = self.descriptors.borrow();
         match table.get(&fd) {
             Some(Descriptor::Directory { guest: Some(name), .. }) => {
-                let bytes = name
-                    .as_bytes()
-                    .get(..name.len().min(length as usize))
-                    .unwrap_or_default()
-                    .to_vec();
+                let bytes = name.as_bytes()[..name.len().min(length as usize)].to_vec();
                 drop(table);
                 self.with_mem(|memory| put(memory, path, &bytes))
             }
@@ -651,22 +644,11 @@ impl Wasi {
                 let base = (input + index * 48) as usize;
                 let record = memory.get(base..base + 48).ok_or(EFAULT)?;
                 let mut event = [0_u8; 32];
-                let Some((header, rest)) = record.split_first_chunk::<8>() else {
-                    return Err(EFAULT);
-                };
-                let kind = rest.first().copied().ok_or(EFAULT)?;
-                event[0..8].copy_from_slice(header);
-                event[10] = kind;
-                if kind == 0 {
-                    let timeout = record
-                        .get(24..32)
-                        .and_then(<[u8]>::first_chunk::<8>)
-                        .map_or(0, |bytes| u64::from_le_bytes(*bytes));
-                    let flags = record
-                        .get(40..42)
-                        .and_then(<[u8]>::first_chunk::<2>)
-                        .map_or(0, |bytes| u16::from_le_bytes(*bytes));
-                    let absolute = flags & 1 != 0;
+                event[0..8].copy_from_slice(&record[0..8]);
+                event[10] = record[8];
+                if record[8] == 0 {
+                    let timeout = u64::from_le_bytes(record[24..32].try_into().unwrap_or([0; 8]));
+                    let absolute = u16::from_le_bytes([record[40], record[41]]) & 1 != 0;
                     let wait = if absolute { timeout.saturating_sub(nanoseconds(SystemTime::now())) } else { timeout };
                     sleep_ns = sleep_ns.max(wait);
                 }
