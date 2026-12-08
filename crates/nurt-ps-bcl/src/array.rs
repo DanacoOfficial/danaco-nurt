@@ -260,7 +260,9 @@ impl Module for ArrayModule {
                     }
                     hit
                 };
-                Ok(Some(Value::Int32(found.map_or(-1, num_traits::AsPrimitive::<i32>::as_))))
+                Ok(Some(Value::Int32(
+                    found.map_or(-1, num_traits::AsPrimitive::<i32>::as_),
+                )))
             }
             ("contains", 2) => {
                 let items = array.to_vec();
@@ -352,7 +354,7 @@ impl Module for ArrayModule {
                         continue;
                     };
                     if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
-                        return Ok(Some(Value::Int32(i as i32)));
+                        return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(i))));
                     }
                 }
                 Ok(Some(Value::Int32(-1)))
@@ -375,11 +377,13 @@ impl Module for ArrayModule {
                 let (mut lo, mut hi) = (0i64, num_traits::AsPrimitive::<i64>::as_(items.len()) - 1);
                 while lo <= hi {
                     let mid = (lo + hi) / 2;
-                    let Some(probe) = items.get(mid as usize) else {
+                    let Some(probe) = items.get(num_traits::AsPrimitive::<usize>::as_(mid)) else {
                         break;
                     };
                     match order(cx, probe, &arg(args, 1)) {
-                        Ordering::Equal => return Ok(Some(Value::Int32(mid as i32))),
+                        Ordering::Equal => {
+                            return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(mid))));
+                        }
                         Ordering::Less => lo = mid + 1,
                         Ordering::Greater => hi = mid - 1,
                     }
@@ -462,10 +466,14 @@ impl Module for ArrayModule {
                         "Index was outside the bounds of the array.",
                     ));
                 }
-                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(array.len()))))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    array.len(),
+                ))))
             }
             ("getlowerbound", 1) => Ok(Some(Value::Int32(0))),
-            ("getupperbound", 1) => Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(array.len()) - 1))),
+            ("getupperbound", 1) => Ok(Some(Value::Int32(
+                num_traits::AsPrimitive::<i32>::as_(array.len()) - 1,
+            ))),
             ("clone", 0) => Ok(Some(Value::Array(same_shape(array, array.to_vec())))),
             ("getenumerator", 0) => Ok(Some(Value::array(array.to_vec()))),
             ("contains", 1) => {
@@ -479,7 +487,7 @@ impl Module for ArrayModule {
             ("indexof", 1) => {
                 for (i, item) in array.to_vec().iter().enumerate() {
                     if cx.equals(item, &arg(args, 0), true) {
-                        return Ok(Some(Value::Int32(i as i32)));
+                        return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(i))));
                     }
                 }
                 Ok(Some(Value::Int32(-1)))

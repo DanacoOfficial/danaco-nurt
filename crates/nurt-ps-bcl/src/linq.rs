@@ -459,20 +459,20 @@ impl Module for EnumerableModule {
                 Value::array(r)
             }
             ("skip", 2) => {
-                let n = to_i64(cx, &arg(args, 1))?.max(0) as usize;
+                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
                 Value::array(items.into_iter().skip(n).collect())
             }
             ("take", 2) => {
-                let n = to_i64(cx, &arg(args, 1))?.max(0) as usize;
+                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
                 Value::array(items.into_iter().take(n).collect())
             }
             ("skiplast", 2) => {
-                let n = to_i64(cx, &arg(args, 1))?.max(0) as usize;
+                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
                 let keep = items.len().saturating_sub(n);
                 Value::array(items.into_iter().take(keep).collect())
             }
             ("takelast", 2) => {
-                let n = to_i64(cx, &arg(args, 1))?.max(0) as usize;
+                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &arg(args, 1))?.max(0));
                 let skip = items.len().saturating_sub(n);
                 Value::array(items.into_iter().skip(skip).collect())
             }

@@ -33,17 +33,61 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use nurt_js::{CallInfo, ClassSpec, ErrorKind, ErrorSpec, JsResult, MemberSpec, Persistent, PropertyKey, Scope, ScopeExt, Value, native_fn};
+use nurt_js::{
+    CallInfo, ClassSpec, ErrorKind, ErrorSpec, JsResult, MemberSpec, Persistent, PropertyKey,
+    Scope, ScopeExt, Value, native_fn,
+};
 
 use crate::environment::Environment;
 
 /// The methods in the order of `allMethods` of llhttp.
 const METHODS: [&str; 46] = [
-    "DELETE", "GET", "HEAD", "POST", "PUT", "CONNECT", "OPTIONS", "TRACE", "COPY", "LOCK", "MKCOL",
-    "MOVE", "PROPFIND", "PROPPATCH", "SEARCH", "UNLOCK", "BIND", "REBIND", "UNBIND", "ACL", "REPORT",
-    "MKACTIVITY", "CHECKOUT", "MERGE", "M-SEARCH", "NOTIFY", "SUBSCRIBE", "UNSUBSCRIBE", "PATCH",
-    "PURGE", "MKCALENDAR", "LINK", "UNLINK", "SOURCE", "PRI", "DESCRIBE", "ANNOUNCE", "SETUP", "PLAY",
-    "PAUSE", "TEARDOWN", "GET_PARAMETER", "SET_PARAMETER", "REDIRECT", "RECORD", "FLUSH",
+    "DELETE",
+    "GET",
+    "HEAD",
+    "POST",
+    "PUT",
+    "CONNECT",
+    "OPTIONS",
+    "TRACE",
+    "COPY",
+    "LOCK",
+    "MKCOL",
+    "MOVE",
+    "PROPFIND",
+    "PROPPATCH",
+    "SEARCH",
+    "UNLOCK",
+    "BIND",
+    "REBIND",
+    "UNBIND",
+    "ACL",
+    "REPORT",
+    "MKACTIVITY",
+    "CHECKOUT",
+    "MERGE",
+    "M-SEARCH",
+    "NOTIFY",
+    "SUBSCRIBE",
+    "UNSUBSCRIBE",
+    "PATCH",
+    "PURGE",
+    "MKCALENDAR",
+    "LINK",
+    "UNLINK",
+    "SOURCE",
+    "PRI",
+    "DESCRIBE",
+    "ANNOUNCE",
+    "SETUP",
+    "PLAY",
+    "PAUSE",
+    "TEARDOWN",
+    "GET_PARAMETER",
+    "SET_PARAMETER",
+    "REDIRECT",
+    "RECORD",
+    "FLUSH",
 ];
 /// The count of the methods of HTTP in `METHODS` (the rest are RTSP).
 const HTTP_METHODS: usize = 35;
@@ -72,13 +116,22 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
         ("unconsume", native_fn(|scope, _call| Ok(scope.undefined()))),
         ("pause", native_fn(|scope, _call| Ok(scope.undefined()))),
         ("resume", native_fn(|scope, _call| Ok(scope.undefined()))),
-        ("getCurrentBuffer", native_fn(|scope, _call| crate::bindings::fs::codec::make_buffer(scope, Vec::new()))),
+        (
+            "getCurrentBuffer",
+            native_fn(|scope, _call| crate::bindings::fs::codec::make_buffer(scope, Vec::new())),
+        ),
         ("duration", native_fn(|scope, _call| Ok(scope.number(0.0)))),
-        ("headersCompleted", native_fn(|scope, call| {
-            let state = parser_of(scope, call.this)?;
-            let done = !matches!(state.machine.borrow().phase, Phase::StartLine | Phase::Headers);
-            Ok(scope.boolean(done))
-        })),
+        (
+            "headersCompleted",
+            native_fn(|scope, call| {
+                let state = parser_of(scope, call.this)?;
+                let done = !matches!(
+                    state.machine.borrow().phase,
+                    Phase::StartLine | Phase::Headers
+                );
+                Ok(scope.boolean(done))
+            }),
+        ),
     ] {
         parser = parser.with_member(MemberSpec::method(name, callback));
     }
@@ -111,16 +164,37 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     }
     scope.set_named(exports, "HTTPParser", class)?;
     let list = scope.new_class(
-        ClassSpec::new("ConnectionsList", 0, native_fn(|scope, call| {
-            scope.wrap(call.this, Rc::new(Connections { parsers: RefCell::new(Vec::new()) }))?;
-            Ok(call.this)
-        }))
+        ClassSpec::new(
+            "ConnectionsList",
+            0,
+            native_fn(|scope, call| {
+                scope.wrap(
+                    call.this,
+                    Rc::new(Connections {
+                        parsers: RefCell::new(Vec::new()),
+                    }),
+                )?;
+                Ok(call.this)
+            }),
+        )
         .with_member(MemberSpec::method("add", native_fn(connections_add)))
         .with_member(MemberSpec::method("remove", native_fn(connections_remove)))
-        .with_member(MemberSpec::method("all", native_fn(|scope, call| connections_select(scope, call, |_| true))))
-        .with_member(MemberSpec::method("idle", native_fn(|scope, call| connections_select(scope, call, |state| state.idle()))))
-        .with_member(MemberSpec::method("active", native_fn(|scope, call| connections_select(scope, call, |state| !state.idle()))))
-        .with_member(MemberSpec::method("expired", native_fn(|scope, _call| scope.new_array()))),
+        .with_member(MemberSpec::method(
+            "all",
+            native_fn(|scope, call| connections_select(scope, call, |_| true)),
+        ))
+        .with_member(MemberSpec::method(
+            "idle",
+            native_fn(|scope, call| connections_select(scope, call, |state| state.idle())),
+        ))
+        .with_member(MemberSpec::method(
+            "active",
+            native_fn(|scope, call| connections_select(scope, call, |state| !state.idle())),
+        ))
+        .with_member(MemberSpec::method(
+            "expired",
+            native_fn(|scope, _call| scope.new_array()),
+        )),
     )?;
     scope.set_named(exports, "ConnectionsList", list)
 }
@@ -163,7 +237,9 @@ impl Head {
     fn has_token(&self, name: &str, token: &str) -> bool {
         self.headers.iter().any(|(key, value)| {
             key.eq_ignore_ascii_case(name)
-                && value.split(',').any(|part| part.trim().eq_ignore_ascii_case(token))
+                && value
+                    .split(',')
+                    .any(|part| part.trim().eq_ignore_ascii_case(token))
         })
     }
 
@@ -237,7 +313,8 @@ impl Machine {
             if url.is_empty() {
                 return Err(invalid("HPE_INVALID_URL", "Invalid URL"));
             }
-            let (major, minor) = parse_version(version).ok_or_else(|| invalid("HPE_INVALID_VERSION", "Invalid HTTP version"))?;
+            let (major, minor) = parse_version(version)
+                .ok_or_else(|| invalid("HPE_INVALID_VERSION", "Invalid HTTP version"))?;
             self.head = Head {
                 method: Some(index),
                 url: url.to_owned(),
@@ -250,7 +327,8 @@ impl Machine {
             let version = parts.next().unwrap_or("");
             let status = parts.next().unwrap_or("");
             let reason = parts.next().unwrap_or("");
-            let (major, minor) = parse_version(version).ok_or_else(|| invalid("HPE_INVALID_VERSION", "Invalid HTTP version"))?;
+            let (major, minor) = parse_version(version)
+                .ok_or_else(|| invalid("HPE_INVALID_VERSION", "Invalid HTTP version"))?;
             let status: u16 = status
                 .parse()
                 .ok()
@@ -271,7 +349,8 @@ impl Machine {
     fn body_phase(&self) -> Result<Phase, ParseError> {
         let head = &self.head;
         if self.skip_body
-            || (!self.request && (head.status / 100 == 1 || head.status == 204 || head.status == 304))
+            || (!self.request
+                && (head.status / 100 == 1 || head.status == 204 || head.status == 304))
         {
             return Ok(Phase::StartLine);
         }
@@ -283,7 +362,11 @@ impl Machine {
                 code: "HPE_INVALID_CONTENT_LENGTH",
                 reason: "Invalid character in Content-Length",
             })?;
-            return Ok(if length == 0 { Phase::StartLine } else { Phase::Length(length) });
+            return Ok(if length == 0 {
+                Phase::StartLine
+            } else {
+                Phase::Length(length)
+            });
         }
         if self.request {
             Ok(Phase::StartLine)
@@ -296,7 +379,8 @@ impl Machine {
     fn upgrade(&self) -> bool {
         let head = &self.head;
         if self.request {
-            head.method == Some(5) || (head.has_token("connection", "upgrade") && head.header("upgrade").is_some())
+            head.method == Some(5)
+                || (head.has_token("connection", "upgrade") && head.header("upgrade").is_some())
         } else {
             head.status == 101
         }
@@ -314,28 +398,51 @@ impl Machine {
         while position < data.len() {
             match self.phase {
                 Phase::Upgraded => return Ok(position),
-                Phase::StartLine | Phase::Headers | Phase::Trailers | Phase::ChunkSize | Phase::ChunkDataEnd => {
+                Phase::StartLine
+                | Phase::Headers
+                | Phase::Trailers
+                | Phase::ChunkSize
+                | Phase::ChunkDataEnd => {
                     let rest = data.get(position..).unwrap_or_default();
                     let Some(end) = rest.iter().position(|byte| *byte == b'\n') else {
                         self.line.extend_from_slice(rest);
                         self.header_bytes += data.len() - position;
                         if self.header_bytes > self.max_header_size {
-                            return Err((ParseError { code: "HPE_HEADER_OVERFLOW", reason: "Header overflow" }, position));
+                            return Err((
+                                ParseError {
+                                    code: "HPE_HEADER_OVERFLOW",
+                                    reason: "Header overflow",
+                                },
+                                position,
+                            ));
                         }
                         return Ok(data.len());
                     };
-                    self.line.extend_from_slice(rest.get(..end).unwrap_or_default());
+                    self.line
+                        .extend_from_slice(rest.get(..end).unwrap_or_default());
                     self.header_bytes += end + 1;
                     position += end + 1;
                     if self.line.last() == Some(&b'\r') {
                         self.line.pop();
                     }
-                    let line = String::from_utf8_lossy(&std::mem::take(&mut self.line)).into_owned();
-                    self.line_done(&line, on_event).map_err(|error| (error, position))?;
+                    let line =
+                        String::from_utf8_lossy(&std::mem::take(&mut self.line)).into_owned();
+                    self.line_done(&line, on_event)
+                        .map_err(|error| (error, position))?;
                 }
                 Phase::Length(remaining) => {
-                    let take = remaining.min((data.len() - position) as u64) as usize;
-                    on_event(Event::Body(data.get(position..position + take).unwrap_or_default().to_vec()), false, false);
+                    let take = num_traits::AsPrimitive::<usize>::as_(
+                        remaining.min((data.len() - position) as u64),
+                    );
+                    on_event(
+                        Event::Body(
+                            data.get(position..position + take)
+                                .unwrap_or_default()
+                                .to_vec(),
+                        ),
+                        false,
+                        false,
+                    );
                     position += take;
                     let left = remaining - take as u64;
                     if left == 0 {
@@ -346,14 +453,32 @@ impl Machine {
                     }
                 }
                 Phase::ChunkData(remaining) => {
-                    let take = remaining.min((data.len() - position) as u64) as usize;
-                    on_event(Event::Body(data.get(position..position + take).unwrap_or_default().to_vec()), false, false);
+                    let take = num_traits::AsPrimitive::<usize>::as_(
+                        remaining.min((data.len() - position) as u64),
+                    );
+                    on_event(
+                        Event::Body(
+                            data.get(position..position + take)
+                                .unwrap_or_default()
+                                .to_vec(),
+                        ),
+                        false,
+                        false,
+                    );
                     position += take;
                     let left = remaining - take as u64;
-                    self.phase = if left == 0 { Phase::ChunkDataEnd } else { Phase::ChunkData(left) };
+                    self.phase = if left == 0 {
+                        Phase::ChunkDataEnd
+                    } else {
+                        Phase::ChunkData(left)
+                    };
                 }
                 Phase::UntilEnd => {
-                    on_event(Event::Body(data.get(position..).unwrap_or_default().to_vec()), false, false);
+                    on_event(
+                        Event::Body(data.get(position..).unwrap_or_default().to_vec()),
+                        false,
+                        false,
+                    );
                     position = data.len();
                 }
             }
@@ -361,7 +486,11 @@ impl Machine {
         Ok(position)
     }
 
-    fn line_done(&mut self, line: &str, on_event: &mut dyn FnMut(Event, bool, bool) -> i32) -> Result<(), ParseError> {
+    fn line_done(
+        &mut self,
+        line: &str,
+        on_event: &mut dyn FnMut(Event, bool, bool) -> i32,
+    ) -> Result<(), ParseError> {
         match self.phase {
             Phase::StartLine => {
                 if line.is_empty() {
@@ -398,9 +527,14 @@ impl Machine {
                     reason: "Invalid header token",
                 })?;
                 if name.is_empty() || name.bytes().any(|byte| byte <= b' ' || byte == 0x7f) {
-                    return Err(ParseError { code: "HPE_INVALID_HEADER_TOKEN", reason: "Invalid header token" });
+                    return Err(ParseError {
+                        code: "HPE_INVALID_HEADER_TOKEN",
+                        reason: "Invalid header token",
+                    });
                 }
-                self.head.headers.push((name.to_owned(), value.trim().to_owned()));
+                self.head
+                    .headers
+                    .push((name.to_owned(), value.trim().to_owned()));
             }
             Phase::ChunkSize => {
                 let size = line.split(';').next().unwrap_or("").trim();
@@ -408,19 +542,25 @@ impl Machine {
                     code: "HPE_INVALID_CHUNK_SIZE",
                     reason: "Invalid character in chunk size",
                 })?;
-                self.phase = if size == 0 { Phase::Trailers } else { Phase::ChunkData(size) };
+                self.phase = if size == 0 {
+                    Phase::Trailers
+                } else {
+                    Phase::ChunkData(size)
+                };
             }
             Phase::ChunkDataEnd => {
                 if !line.is_empty() {
-                    return Err(ParseError { code: "HPE_STRICT", reason: "Expected LF after chunk data" });
+                    return Err(ParseError {
+                        code: "HPE_STRICT",
+                        reason: "Expected LF after chunk data",
+                    });
                 }
                 self.phase = Phase::ChunkSize;
             }
-            Phase::Trailers
-                if line.is_empty() => {
-                    self.phase = Phase::StartLine;
-                    on_event(Event::Complete, false, false);
-                }
+            Phase::Trailers if line.is_empty() => {
+                self.phase = Phase::StartLine;
+                on_event(Event::Complete, false, false);
+            }
             _ => {}
         }
         Ok(())
@@ -428,7 +568,10 @@ impl Machine {
 
     /// The end of the input: completes a body read to the end; an error for a
     /// message cut short.
-    pub(crate) fn finish(&mut self, on_event: &mut dyn FnMut(Event, bool, bool) -> i32) -> Result<(), ParseError> {
+    pub(crate) fn finish(
+        &mut self,
+        on_event: &mut dyn FnMut(Event, bool, bool) -> i32,
+    ) -> Result<(), ParseError> {
         match self.phase {
             Phase::UntilEnd => {
                 self.phase = Phase::StartLine;
@@ -437,7 +580,10 @@ impl Machine {
             }
             Phase::StartLine if self.line.is_empty() => Ok(()),
             Phase::Upgraded => Ok(()),
-            _ => Err(ParseError { code: "HPE_INVALID_EOF_STATE", reason: "Invalid EOF state" }),
+            _ => Err(ParseError {
+                code: "HPE_INVALID_EOF_STATE",
+                reason: "Invalid EOF state",
+            }),
         }
     }
 }
@@ -467,7 +613,12 @@ fn parser_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<ParserState>> {
 }
 
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    scope.wrap(call.this, Rc::new(ParserState { machine: RefCell::new(Machine::new(true, DEFAULT_MAX_HEADER_SIZE)) }))?;
+    scope.wrap(
+        call.this,
+        Rc::new(ParserState {
+            machine: RefCell::new(Machine::new(true, DEFAULT_MAX_HEADER_SIZE)),
+        }),
+    )?;
     Ok(call.this)
 }
 
@@ -476,7 +627,14 @@ fn initialize(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let kind = call.arg(scope, 0);
     let request = scope.to_number(kind)? == REQUEST;
     let limit = call.arg(scope, 2);
-    let limit = scope.to_number(limit).ok().filter(|value| *value > 0.0).map_or(DEFAULT_MAX_HEADER_SIZE, num_traits::AsPrimitive::<usize>::as_);
+    let limit = scope
+        .to_number(limit)
+        .ok()
+        .filter(|value| *value > 0.0)
+        .map_or(
+            DEFAULT_MAX_HEADER_SIZE,
+            num_traits::AsPrimitive::<usize>::as_,
+        );
     *state.machine.borrow_mut() = Machine::new(request, limit);
     Ok(scope.undefined())
 }
@@ -492,7 +650,13 @@ fn call_slot(scope: &mut dyn Scope, this: Value, index: u32, args: &[Value]) -> 
 }
 
 /// Delivers an event to JavaScript; the result of the head callback.
-fn deliver(scope: &mut dyn Scope, this: Value, event: Event, upgrade: bool, keep_alive: bool) -> JsResult<i32> {
+fn deliver(
+    scope: &mut dyn Scope,
+    this: Value,
+    event: Event,
+    upgrade: bool,
+    keep_alive: bool,
+) -> JsResult<i32> {
     match event {
         Event::Begin => {
             call_slot(scope, this, 0, &[])?;
@@ -522,8 +686,17 @@ fn deliver(scope: &mut dyn Scope, this: Value, event: Event, upgrade: bool, keep
             };
             let upgrade = scope.boolean(upgrade);
             let keep_alive = scope.boolean(keep_alive);
-            let answer = call_slot(scope, this, 2, &[major, minor, headers, method, url, status, reason, upgrade, keep_alive])?;
-            return Ok(num_traits::AsPrimitive::<i32>::as_(scope.to_number(answer).unwrap_or(0.0)));
+            let answer = call_slot(
+                scope,
+                this,
+                2,
+                &[
+                    major, minor, headers, method, url, status, reason, upgrade, keep_alive,
+                ],
+            )?;
+            return Ok(num_traits::AsPrimitive::<i32>::as_(
+                scope.to_number(answer).unwrap_or(0.0),
+            ));
         }
         Event::Body(bytes) => {
             let buffer = crate::bindings::fs::codec::make_buffer(scope, bytes)?;
@@ -551,7 +724,10 @@ fn execute(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mut bytes = Vec::new();
     scope.with_bytes(data, &mut |view: &mut [u8]| bytes.extend_from_slice(view));
     let mut events: Vec<(Event, bool, bool)> = Vec::new();
-    let mut machine = std::mem::replace(&mut *state.machine.borrow_mut(), Machine::new(true, DEFAULT_MAX_HEADER_SIZE));
+    let mut machine = std::mem::replace(
+        &mut *state.machine.borrow_mut(),
+        Machine::new(true, DEFAULT_MAX_HEADER_SIZE),
+    );
     let this = call.this;
     let mut pending_error: Option<nurt_js::Thrown> = None;
     let outcome = {
@@ -596,10 +772,13 @@ fn execute(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 fn finish(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = parser_of(scope, call.this)?;
     let mut events = Vec::new();
-    let outcome = state.machine.borrow_mut().finish(&mut |event, upgrade, keep_alive| {
-        events.push((event, upgrade, keep_alive));
-        0
-    });
+    let outcome = state
+        .machine
+        .borrow_mut()
+        .finish(&mut |event, upgrade, keep_alive| {
+            events.push((event, upgrade, keep_alive));
+            0
+        });
     for (event, upgrade, keep_alive) in events {
         deliver(scope, call.this, event, upgrade, keep_alive)?;
     }
@@ -645,7 +824,11 @@ fn connections_remove(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
     Ok(scope.undefined())
 }
 
-fn connections_select(scope: &mut dyn Scope, call: &CallInfo<'_>, keep: fn(&ParserState) -> bool) -> JsResult<Value> {
+fn connections_select(
+    scope: &mut dyn Scope,
+    call: &CallInfo<'_>,
+    keep: fn(&ParserState) -> bool,
+) -> JsResult<Value> {
     let list = connections_of(scope, call.this)?;
     let kept: Vec<Persistent> = list.parsers.borrow().clone();
     let mut out = Vec::new();
@@ -666,27 +849,41 @@ mod tests {
 
     fn run(machine: &mut Machine, data: &[u8]) -> Vec<Event> {
         let mut events = Vec::new();
-        machine.execute(data, &mut |event, _, _| {
-            events.push(event);
-            0
-        }).unwrap();
+        machine
+            .execute(data, &mut |event, _, _| {
+                events.push(event);
+                0
+            })
+            .unwrap();
         events
     }
 
     #[test]
     fn a_request_with_a_body_in_pieces() {
         let mut machine = Machine::new(true, DEFAULT_MAX_HEADER_SIZE);
-        let mut events = run(&mut machine, b"POST /submit HTTP/1.1\r\nHost: x\r\nContent-Le");
+        let mut events = run(
+            &mut machine,
+            b"POST /submit HTTP/1.1\r\nHost: x\r\nContent-Le",
+        );
         events.extend(run(&mut machine, b"ngth: 5\r\n\r\nhel"));
         events.extend(run(&mut machine, b"lo"));
-        let Event::Head(head) = &events[1] else { panic!("no head") };
+        let Event::Head(head) = &events[1] else {
+            panic!("no head")
+        };
         assert_eq!(head.method, Some(3));
         assert_eq!(head.url, "/submit");
-        assert_eq!(head.headers[1], ("Content-Length".to_owned(), "5".to_owned()));
-        let body: Vec<u8> = events.iter().filter_map(|event| match event {
-            Event::Body(bytes) => Some(bytes.clone()),
-            _ => None,
-        }).flatten().collect();
+        assert_eq!(
+            head.headers[1],
+            ("Content-Length".to_owned(), "5".to_owned())
+        );
+        let body: Vec<u8> = events
+            .iter()
+            .filter_map(|event| match event {
+                Event::Body(bytes) => Some(bytes.clone()),
+                _ => None,
+            })
+            .flatten()
+            .collect();
         assert_eq!(body, b"hello");
         assert_eq!(events.last(), Some(&Event::Complete));
     }
@@ -694,16 +891,21 @@ mod tests {
     #[test]
     fn a_chunked_response_and_a_response_to_the_end() {
         let mut machine = Machine::new(false, DEFAULT_MAX_HEADER_SIZE);
-        let events = run(&mut machine, b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n");
+        let events = run(
+            &mut machine,
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n",
+        );
         assert_eq!(events.last(), Some(&Event::Complete));
         let mut machine = Machine::new(false, DEFAULT_MAX_HEADER_SIZE);
         let events = run(&mut machine, b"HTTP/1.0 200 OK\r\n\r\ndata");
         assert_eq!(events.last(), Some(&Event::Body(b"data".to_vec())));
         let mut done = Vec::new();
-        machine.finish(&mut |event, _, _| {
-            done.push(event);
-            0
-        }).unwrap();
+        machine
+            .finish(&mut |event, _, _| {
+                done.push(event);
+                0
+            })
+            .unwrap();
         assert_eq!(done, [Event::Complete]);
     }
 
@@ -712,7 +914,9 @@ mod tests {
         let head = |minor, connection: Option<&str>| Head {
             major: 1,
             minor,
-            headers: connection.map(|value| vec![("Connection".to_owned(), value.to_owned())]).unwrap_or_default(),
+            headers: connection
+                .map(|value| vec![("Connection".to_owned(), value.to_owned())])
+                .unwrap_or_default(),
             ..Head::default()
         };
         assert!(head(1, None).keep_alive());

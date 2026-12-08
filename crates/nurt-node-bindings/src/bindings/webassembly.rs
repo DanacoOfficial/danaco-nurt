@@ -52,8 +52,8 @@ use nurt_js::{
     CallInfo, ErrorKind, JsResult, PropertyKey, Scope, ScopeExt, Thrown, Value, ValueKind,
 };
 use wasmtime::{
-    Config, Engine, Extern, ExternType, Func, FuncType, Global, GlobalType, Instance, Memory, MemoryType,
-    Module, Mutability, Ref, RefType, Store, Table, TableType, Trap, Val, ValType,
+    Config, Engine, Extern, ExternType, Func, FuncType, Global, GlobalType, Instance, Memory,
+    MemoryType, Module, Mutability, Ref, RefType, Store, Table, TableType, Trap, Val, ValType,
 };
 
 use crate::environment::Environment;
@@ -177,7 +177,9 @@ fn zero(ty: &ValType) -> Val {
 
 fn to_int32(number: f64) -> i32 {
     if number.is_finite() {
-        num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<u32>::as_(number.trunc().rem_euclid(4_294_967_296.0)))
+        num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<u32>::as_(
+            number.trunc().rem_euclid(4_294_967_296.0),
+        ))
     } else {
         0
     }
@@ -198,7 +200,9 @@ fn to_val(scope: &mut dyn Scope, ty: &ValType, value: Value) -> JsResult<Val> {
                 ));
             }
         },
-        ValType::F32 => Val::F32(num_traits::AsPrimitive::<f32>::as_(scope.to_number(value)?).to_bits()),
+        ValType::F32 => {
+            Val::F32(num_traits::AsPrimitive::<f32>::as_(scope.to_number(value)?).to_bits())
+        }
         ValType::F64 => Val::F64(scope.to_number(value)?.to_bits()),
         _ => Val::null_func_ref(),
     })
@@ -220,7 +224,12 @@ fn bytes_of(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {
     if scope.with_bytes(value, &mut |bytes: &mut [u8]| out.extend_from_slice(bytes)) {
         Ok(out)
     } else {
-        Err(errors::invalid_arg_type(scope, "bytes", &["Buffer", "TypedArray", "ArrayBuffer"], value))
+        Err(errors::invalid_arg_type(
+            scope,
+            "bytes",
+            &["Buffer", "TypedArray", "ArrayBuffer"],
+            value,
+        ))
     }
 }
 
@@ -230,7 +239,9 @@ fn number_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize) -> JsRes
 }
 
 fn index_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize) -> JsResult<usize> {
-    Ok(num_traits::AsPrimitive::<usize>::as_(number_arg(scope, call, index)?))
+    Ok(num_traits::AsPrimitive::<usize>::as_(number_arg(
+        scope, call, index,
+    )?))
 }
 
 /// The failure of a call into a module: the pending exception of an import, or
@@ -247,7 +258,9 @@ fn call_failure(error: &wasmtime::Error) -> Thrown {
             Trap::IntegerOverflow => "divide result unrepresentable".to_owned(),
             Trap::BadConversionToInteger => "float unrepresentable in integer range".to_owned(),
             Trap::TableOutOfBounds => "table index is out of bounds".to_owned(),
-            Trap::IndirectCallToNull | Trap::BadSignature => "null function or function signature mismatch".to_owned(),
+            Trap::IndirectCallToNull | Trap::BadSignature => {
+                "null function or function signature mismatch".to_owned()
+            }
             Trap::StackOverflow => "Maximum call stack size exceeded".to_owned(),
             other => other.to_string(),
         };
@@ -256,7 +269,14 @@ fn call_failure(error: &wasmtime::Error) -> Thrown {
         }
         return failure("WASM_RUNTIME", message);
     }
-    failure("WASM_RUNTIME", format!("{error}").lines().next().unwrap_or("trap").to_owned())
+    failure(
+        "WASM_RUNTIME",
+        format!("{error}")
+            .lines()
+            .next()
+            .unwrap_or("trap")
+            .to_owned(),
+    )
 }
 
 // Modules.
@@ -281,7 +301,10 @@ fn module_compile(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
         }
         Err(error) => {
             let text = format!("{error:#}");
-            Err(failure("WASM_COMPILE", text.lines().next().unwrap_or("invalid module").to_owned()))
+            Err(failure(
+                "WASM_COMPILE",
+                text.lines().next().unwrap_or("invalid module").to_owned(),
+            ))
         }
     }
 }
@@ -297,14 +320,22 @@ fn module_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         scope.set_string(entry, "module", import.module())?;
         scope.set_string(entry, "name", import.name())?;
         scope.set_string(entry, "kind", kind_name(&import.ty()))?;
-        scope.set(imports, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)), entry)?;
+        scope.set(
+            imports,
+            PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)),
+            entry,
+        )?;
     }
     let exports = scope.new_array()?;
     for (position, export) in module.exports().enumerate() {
         let entry = scope.new_object()?;
         scope.set_string(entry, "name", export.name())?;
         scope.set_string(entry, "kind", kind_name(&export.ty()))?;
-        scope.set(exports, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)), entry)?;
+        scope.set(
+            exports,
+            PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)),
+            entry,
+        )?;
     }
     let info = scope.new_object()?;
     scope.set_named(info, "imports", imports)?;
@@ -323,7 +354,10 @@ fn register_func(func: Func) -> usize {
 
 fn register_memory(memory: Memory) -> usize {
     host(|host| {
-        host.memories.push(MemoryRecord { memory, buffer: None });
+        host.memories.push(MemoryRecord {
+            memory,
+            buffer: None,
+        });
         host.memories.len() - 1
     })
 }
@@ -350,13 +384,18 @@ fn import_function(ty: &FuncType, function: u64) -> JsResult<Func> {
     let func = Func::new(store(), ty.clone(), move |_caller, params, out| {
         let scope_pointer = SCOPE.get();
         let Some(raw) = scope_pointer else {
-            return Err(wasmtime::Error::msg("no script scope for an imported function"));
+            return Err(wasmtime::Error::msg(
+                "no script scope for an imported function",
+            ));
         };
         // SAFETY: the pointer was set by `with_scope` for the duration of the call.
         let scope: &mut dyn Scope = unsafe { &mut *raw };
         let outcome = (|| -> JsResult<()> {
             let Some(target) = scope.persistent_get(nurt_js::Persistent::from_raw(function)) else {
-                return Err(failure("WASM_RUNTIME", "the imported function was released"));
+                return Err(failure(
+                    "WASM_RUNTIME",
+                    "the imported function was released",
+                ));
             };
             let mut arguments = Vec::with_capacity(params.len());
             for value in params {
@@ -373,7 +412,10 @@ fn import_function(ty: &FuncType, function: u64) -> JsResult<Func> {
                 }
                 _ => {
                     for (position, (ty, slot)) in results.iter().zip(out.iter_mut()).enumerate() {
-                        let item = scope.get(returned, PropertyKey::Index(position as u32))?;
+                        let item = scope.get(
+                            returned,
+                            PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)),
+                        )?;
                         *slot = to_val(scope, ty, item)?;
                     }
                 }
@@ -392,14 +434,19 @@ fn import_function(ty: &FuncType, function: u64) -> JsResult<Func> {
 }
 
 fn descriptor(scope: &mut dyn Scope, list: Value, index: usize) -> JsResult<(String, Value)> {
-    let entry = scope.get(list, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index)))?;
+    let entry = scope.get(
+        list,
+        PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index)),
+    )?;
     let kind = scope.get(entry, PropertyKey::Index(0))?;
     let value = scope.get(entry, PropertyKey::Index(1))?;
     Ok((scope.to_rust_string(kind)?, value))
 }
 
 fn handle_of(scope: &mut dyn Scope, value: Value) -> JsResult<usize> {
-    Ok(num_traits::AsPrimitive::<usize>::as_(scope.to_number(value)?))
+    Ok(num_traits::AsPrimitive::<usize>::as_(
+        scope.to_number(value)?,
+    ))
 }
 
 fn instantiate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
@@ -447,8 +494,12 @@ fn instantiate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
             ("number", ExternType::Global(ty)) => {
                 let content = ty.content().clone();
                 let initial = to_val(scope, &content, value)?;
-                let global = Global::new(store(), GlobalType::new(content, Mutability::Const), initial)
-                    .map_err(|error| failure("WASM_LINK", format!("{error}")))?;
+                let global = Global::new(
+                    store(),
+                    GlobalType::new(content, Mutability::Const),
+                    initial,
+                )
+                .map_err(|error| failure("WASM_LINK", format!("{error}")))?;
                 Extern::Global(global)
             }
             (_, other) => {
@@ -469,11 +520,16 @@ fn instantiate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let instance = match created {
         Ok(instance) => instance,
         Err(error) => {
-            if PENDING.with(|cell| cell.borrow().is_some()) || error.downcast_ref::<Trap>().is_some() {
+            if PENDING.with(|cell| cell.borrow().is_some())
+                || error.downcast_ref::<Trap>().is_some()
+            {
                 return Err(call_failure(&error));
             }
             let text = format!("{error:#}");
-            return Err(failure("WASM_LINK", text.lines().next().unwrap_or("link error").to_owned()));
+            return Err(failure(
+                "WASM_LINK",
+                text.lines().next().unwrap_or("link error").to_owned(),
+            ));
         }
     };
     let exports = scope.new_array()?;
@@ -500,7 +556,11 @@ fn instantiate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         scope.set(entry, PropertyKey::Index(2), id_value)?;
         let extra_value = scope.number(extra as f64);
         scope.set(entry, PropertyKey::Index(3), extra_value)?;
-        scope.set(exports, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)), entry)?;
+        scope.set(
+            exports,
+            PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)),
+            entry,
+        )?;
     }
     Ok(exports)
 }
@@ -516,7 +576,10 @@ fn func_call(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let results: Vec<ValType> = ty.results().collect();
     let mut values = Vec::with_capacity(params.len());
     for (position, param) in params.iter().enumerate() {
-        let item = scope.get(arguments, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)))?;
+        let item = scope.get(
+            arguments,
+            PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)),
+        )?;
         values.push(to_val(scope, param, item)?);
     }
     let mut out: Vec<Val> = results.iter().map(zero).collect();
@@ -544,9 +607,13 @@ fn memory_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let maximum = call.arg(scope, 1);
     let maximum = match scope.kind(maximum) {
         ValueKind::Undefined | ValueKind::Null => None,
-        _ => Some(num_traits::AsPrimitive::<u32>::as_(scope.to_number(maximum)?)),
+        _ => Some(num_traits::AsPrimitive::<u32>::as_(
+            scope.to_number(maximum)?,
+        )),
     };
-    let range = |error: wasmtime::Error| errors::node_error(ErrorKind::RangeError, "WASM_RANGE", format!("{error}"));
+    let range = |error: wasmtime::Error| {
+        errors::node_error(ErrorKind::RangeError, "WASM_RANGE", format!("{error}"))
+    };
     let ty = MemoryType::new(initial, maximum).map_err(range)?;
     let memory = Memory::new(store(), ty).map_err(range)?;
     Ok(scope.number(register_memory(memory) as f64))
@@ -570,7 +637,11 @@ unsafe impl nurt_js::ExternalBytes for MemoryBytes {
 
 fn memory_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let id = index_arg(scope, call, 0)?;
-    let Some((memory, buffer)) = host(|host| host.memories.get(id).map(|record| (record.memory, record.buffer))) else {
+    let Some((memory, buffer)) = host(|host| {
+        host.memories
+            .get(id)
+            .map(|record| (record.memory, record.buffer))
+    }) else {
         return Err(failure("WASM_RUNTIME", "invalid memory handle"));
     };
     let size = memory.data_size(&*store());
@@ -584,7 +655,10 @@ fn memory_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
         }
         scope.persistent_delete(nurt_js::Persistent::from_raw(reference));
     }
-    let owner = MemoryBytes { pointer: memory.data_ptr(&*store()), length: size };
+    let owner = MemoryBytes {
+        pointer: memory.data_ptr(&*store()),
+        length: size,
+    };
     let value = scope.new_external_array_buffer(Box::new(owner))?;
     let reference = scope.persist(value, 1)?;
     host(|host| {
@@ -618,9 +692,13 @@ fn table_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let maximum = call.arg(scope, 1);
     let maximum = match scope.kind(maximum) {
         ValueKind::Undefined | ValueKind::Null => None,
-        _ => Some(num_traits::AsPrimitive::<u32>::as_(scope.to_number(maximum)?)),
+        _ => Some(num_traits::AsPrimitive::<u32>::as_(
+            scope.to_number(maximum)?,
+        )),
     };
-    let range = |error: wasmtime::Error| errors::node_error(ErrorKind::RangeError, "WASM_RANGE", format!("{error}"));
+    let range = |error: wasmtime::Error| {
+        errors::node_error(ErrorKind::RangeError, "WASM_RANGE", format!("{error}"))
+    };
     let ty = TableType::new(RefType::FUNCREF, initial, maximum).map_err(range)?;
     let table = Table::new(store(), ty, Ref::Func(None)).map_err(range)?;
     Ok(scope.number(register_table(table) as f64))
@@ -628,7 +706,8 @@ fn table_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn table_of(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Table> {
     let id = index_arg(scope, call, 0)?;
-    host(|host| host.tables.get(id).copied()).ok_or_else(|| failure("WASM_RUNTIME", "invalid table handle"))
+    host(|host| host.tables.get(id).copied())
+        .ok_or_else(|| failure("WASM_RUNTIME", "invalid table handle"))
 }
 
 fn table_get(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
@@ -664,9 +743,13 @@ fn table_set(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
             }
         }
     };
-    table
-        .set(store(), index, reference)
-        .map_err(|_| errors::node_error(ErrorKind::RangeError, "WASM_RANGE", "WebAssembly.Table.set(): invalid address"))?;
+    table.set(store(), index, reference).map_err(|_| {
+        errors::node_error(
+            ErrorKind::RangeError,
+            "WASM_RANGE",
+            "WebAssembly.Table.set(): invalid address",
+        )
+    })?;
     Ok(scope.undefined())
 }
 
@@ -714,8 +797,16 @@ fn global_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
             "WebAssembly.Global(): Descriptor property 'value' must be a WebAssembly type",
         ));
     };
-    let value = if matches!(scope.kind(initial), ValueKind::Undefined) { zero(&ty) } else { to_val(scope, &ty, initial)? };
-    let mutability = if mutable { Mutability::Var } else { Mutability::Const };
+    let value = if matches!(scope.kind(initial), ValueKind::Undefined) {
+        zero(&ty)
+    } else {
+        to_val(scope, &ty, initial)?
+    };
+    let mutability = if mutable {
+        Mutability::Var
+    } else {
+        Mutability::Const
+    };
     match Global::new(store(), GlobalType::new(ty, mutability), value) {
         Ok(global) => Ok(scope.number(register_global(global) as f64)),
         Err(error) => Err(failure("WASM_RUNTIME", format!("{error}"))),
@@ -724,7 +815,8 @@ fn global_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn global_of(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Global> {
     let id = index_arg(scope, call, 0)?;
-    host(|host| host.globals.get(id).copied()).ok_or_else(|| failure("WASM_RUNTIME", "invalid global handle"))
+    host(|host| host.globals.get(id).copied())
+        .ok_or_else(|| failure("WASM_RUNTIME", "invalid global handle"))
 }
 
 fn global_get(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {

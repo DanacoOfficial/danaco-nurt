@@ -189,7 +189,7 @@ fn value_at(sorted: &[f64], index: usize) -> f64 {
 
 /// Nearest-rank percentile of a sorted, non-empty list.
 fn nearest_rank(sorted: &[f64], fraction: f64) -> f64 {
-    let rank = (fraction * sorted.len() as f64).ceil() as usize;
+    let rank = num_traits::AsPrimitive::<usize>::as_((fraction * sorted.len() as f64).ceil());
     value_at(sorted, rank.saturating_sub(1).min(sorted.len() - 1))
 }
 

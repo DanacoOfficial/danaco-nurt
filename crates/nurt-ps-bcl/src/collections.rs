@@ -1034,14 +1034,18 @@ fn list_call(
                 .skip(start)
                 .find(|(_, v)| cx.equals(v, &arg(args, 0), true))
                 .map(|(i, _)| i);
-            Ok(Some(Value::Int32(found.map_or(-1, num_traits::AsPrimitive::<i32>::as_))))
+            Ok(Some(Value::Int32(
+                found.map_or(-1, num_traits::AsPrimitive::<i32>::as_),
+            )))
         }
         ("lastindexof", 1) => {
             let items = snapshot(c);
             let found = items
                 .iter()
                 .rposition(|v| cx.equals(v, &arg(args, 0), true));
-            Ok(Some(Value::Int32(found.map_or(-1, |i| i as i32))))
+            Ok(Some(Value::Int32(
+                found.map_or(-1, num_traits::AsPrimitive::<i32>::as_),
+            )))
         }
         ("sort", 0 | 1) => {
             let mut items = snapshot(c);
@@ -1126,7 +1130,7 @@ fn list_call(
                     continue;
                 };
                 if call_bool(cx, &arg(args, 0), vec![item.clone()])? {
-                    return Ok(Some(Value::Int32(i as i32)));
+                    return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(i))));
                 }
             }
             Ok(Some(Value::Int32(-1)))
@@ -1168,11 +1172,13 @@ fn list_call(
             let (mut lo, mut hi) = (0i64, num_traits::AsPrimitive::<i64>::as_(items.len()) - 1);
             while lo <= hi {
                 let mid = (lo + hi) / 2;
-                let Some(probe) = items.get(mid as usize) else {
+                let Some(probe) = items.get(num_traits::AsPrimitive::<usize>::as_(mid)) else {
                     break;
                 };
                 match cmp_values(cx, probe, &arg(args, 0)) {
-                    Ordering::Equal => return Ok(Some(Value::Int32(mid as i32))),
+                    Ordering::Equal => {
+                        return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(mid))));
+                    }
                     Ordering::Less => lo = mid + 1,
                     Ordering::Greater => hi = mid - 1,
                 }

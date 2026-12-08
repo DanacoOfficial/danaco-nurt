@@ -150,7 +150,8 @@ impl Exact {
             Some(i) => i,
             None => return (vec![0; count], 0),
         };
-        let mut exponent = (self.int.len() as i32 - 1) - first as i32;
+        let mut exponent = (num_traits::AsPrimitive::<i32>::as_(self.int.len()) - 1)
+            - num_traits::AsPrimitive::<i32>::as_(first);
         let mut digits: Vec<u8> = all.get(first..).unwrap_or_default().to_vec();
         if digits.len() > count {
             let up = digits.get(count).is_some_and(|d| *d >= 5);
@@ -700,19 +701,20 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
     let int_chars: Vec<char> = int_digits.chars().collect();
     let mut slot_texts: Vec<String> = Vec::new();
     for (k, (_, placeholder)) in int_slots.iter().enumerate() {
-        let offset = num_traits::AsPrimitive::<isize>::as_(int_chars.len()) - num_traits::AsPrimitive::<isize>::as_(n_int);
+        let offset = num_traits::AsPrimitive::<isize>::as_(int_chars.len())
+            - num_traits::AsPrimitive::<isize>::as_(n_int);
         if k == 0 && offset > 0 {
             slot_texts.push(
                 int_chars
-                    .get(..=(offset as usize))
+                    .get(..=num_traits::AsPrimitive::<usize>::as_(offset))
                     .unwrap_or_default()
                     .iter()
                     .collect(),
             );
             continue;
         }
-        let idx = k as isize + offset;
-        if let Some(digit) = int_chars.get(idx as usize) {
+        let idx = num_traits::AsPrimitive::<isize>::as_(k) + offset;
+        if let Some(digit) = int_chars.get(num_traits::AsPrimitive::<usize>::as_(idx)) {
             slot_texts.push(digit.to_string());
         } else if *placeholder == '0' {
             slot_texts.push("0".to_owned());

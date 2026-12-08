@@ -202,7 +202,11 @@ fn compare_done(difference: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &
         .zip(matched_reference.iter_mut())
     {
         for (j, (right, taken)) in difference_keys.iter().zip(used.iter_mut()).enumerate() {
-            if *taken || (j as i64 - i as i64).abs() > window {
+            if *taken
+                || (num_traits::AsPrimitive::<i64>::as_(j) - num_traits::AsPrimitive::<i64>::as_(i))
+                    .abs()
+                    > window
+            {
                 continue;
             }
             if same(cx, left, right, case_sensitive, false) {

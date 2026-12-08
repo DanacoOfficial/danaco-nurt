@@ -266,19 +266,21 @@ impl Module for EnvironmentModule {
                     },
                 )?
             }
-            "processorcount" => Value::Int32(
-                num_traits::AsPrimitive::<i32>::as_(std::thread::available_parallelism().map_or(1, std::num::NonZero::get)),
-            ),
+            "processorcount" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                std::thread::available_parallelism().map_or(1, std::num::NonZero::get),
+            )),
             "is64bitoperatingsystem" | "is64bitprocess" => {
                 Value::Bool(cfg!(target_pointer_width = "64"))
             }
             "currentdirectory" => {
                 Value::string(cx.process_directory().to_string_lossy().into_owned())
             }
-            "tickcount64" => Value::Int64(num_traits::AsPrimitive::<i64>::as_(sysinfo::System::uptime().unwrap_or(0)) * 1000),
-            "tickcount" => {
-                Value::Int32(num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<i64>::as_(sysinfo::System::uptime().unwrap_or(0)) * 1000))
-            }
+            "tickcount64" => Value::Int64(
+                num_traits::AsPrimitive::<i64>::as_(sysinfo::System::uptime().unwrap_or(0)) * 1000,
+            ),
+            "tickcount" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                num_traits::AsPrimitive::<i64>::as_(sysinfo::System::uptime().unwrap_or(0)) * 1000,
+            )),
             "processid" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(std::process::id())),
             "currentmanagedthreadid" => Value::Int32(1),
             "systempagesize" => Value::Int32(4096),
@@ -377,7 +379,7 @@ impl Module for EnvironmentModule {
                 Ok(Some(string_array(cx, &drives)))
             }
             ("exit", 1) => {
-                let code = to_i64(cx, &arg(args, 0))? as i32;
+                let code = num_traits::AsPrimitive::<i32>::as_(to_i64(cx, &arg(args, 0))?);
                 std::io::stdout().flush().ok();
                 std::io::stderr().flush().ok();
                 std::process::exit(code)

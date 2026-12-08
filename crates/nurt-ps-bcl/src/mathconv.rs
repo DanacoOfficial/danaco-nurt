@@ -221,7 +221,11 @@ impl Module for MathModule {
                     ));
                 }
                 if let Value::Decimal(d) = &arg(args, 0) {
-                    return Ok(Some(Value::Decimal(round_decimal(*d, digits as u32, mode))));
+                    return Ok(Some(Value::Decimal(round_decimal(
+                        *d,
+                        num_traits::AsPrimitive::<u32>::as_(digits),
+                        mode,
+                    ))));
                 }
                 let x = to_f64(cx, &arg(args, 0))?;
                 if !x.is_finite() {
@@ -316,19 +320,30 @@ impl Module for MathModule {
                         "Attempted to divide by zero.",
                     ));
                 }
-                set_ref(&arg(args, 2), Value::Int32((a % b) as i32));
-                Ok(Some(Value::Int32((a / b) as i32)))
+                set_ref(
+                    &arg(args, 2),
+                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(a % b)),
+                );
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    a / b,
+                ))))
             }
             ("scaleb", 2) => {
                 let (x, n) = (to_f64(cx, &arg(args, 0))?, to_i64(cx, &arg(args, 1))?);
-                Ok(Some(Value::Double(x * 2f64.powi(n as i32))))
+                Ok(Some(Value::Double(
+                    x * 2f64.powi(num_traits::AsPrimitive::<i32>::as_(n)),
+                )))
             }
             ("maxmagnitude" | "minmagnitude", 2) => {
                 let (x, y) = (to_f64(cx, &arg(args, 0))?, to_f64(cx, &arg(args, 1))?);
                 let pick_x = if name == "maxmagnitude" {
-                    x.abs() > y.abs() || (x.abs().partial_cmp(&y.abs()) == Some(std::cmp::Ordering::Equal) && x > y)
+                    x.abs() > y.abs()
+                        || (x.abs().partial_cmp(&y.abs()) == Some(std::cmp::Ordering::Equal)
+                            && x > y)
                 } else {
-                    x.abs() < y.abs() || (x.abs().partial_cmp(&y.abs()) == Some(std::cmp::Ordering::Equal) && x < y)
+                    x.abs() < y.abs()
+                        || (x.abs().partial_cmp(&y.abs()) == Some(std::cmp::Ordering::Equal)
+                            && x < y)
                 };
                 Ok(Some(Value::Double(if pick_x { x } else { y })))
             }
@@ -531,7 +546,9 @@ fn convert_number(
         )),
         other => match kind {
             NumKind::Double => Ok(Value::Double(to_f64(cx, other)?)),
-            NumKind::Single => Ok(Value::Single(num_traits::AsPrimitive::<f32>::as_(to_f64(cx, other)?))),
+            NumKind::Single => Ok(Value::Single(num_traits::AsPrimitive::<f32>::as_(to_f64(
+                cx, other,
+            )?))),
             NumKind::Decimal => match other {
                 Value::Double(d) => Decimal::from_f64(*d)
                     .map(Value::Decimal)
@@ -940,21 +957,19 @@ impl Module for BitConverterModule {
                 Ok(Some(Value::string(parts.join("-"))))
             }
             ("doubletoint64bits", 1) => Ok(Some(Value::Int64(
-                to_f64(cx, &arg(args, 0))?.to_bits() as i64,
+                num_traits::AsPrimitive::<i64>::as_(to_f64(cx, &arg(args, 0))?.to_bits()),
             ))),
-            ("int64bitstodouble", 1) => {
-                Ok(Some(Value::Double(f64::from_bits(
-                    to_i64(cx, &arg(args, 0))? as u64,
+            ("int64bitstodouble", 1) => Ok(Some(Value::Double(f64::from_bits(
+                num_traits::AsPrimitive::<u64>::as_(to_i64(cx, &arg(args, 0))?),
+            )))),
+            ("singletoint32bits", 1) => {
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    num_traits::AsPrimitive::<f32>::as_(to_f64(cx, &arg(args, 0))?).to_bits(),
                 ))))
             }
-            ("singletoint32bits", 1) => Ok(Some(Value::Int32(
-                (to_f64(cx, &arg(args, 0))? as f32).to_bits() as i32,
-            ))),
-            ("int32bitstosingle", 1) => {
-                Ok(Some(Value::Single(f32::from_bits(
-                    to_i64(cx, &arg(args, 0))? as u32,
-                ))))
-            }
+            ("int32bitstosingle", 1) => Ok(Some(Value::Single(f32::from_bits(
+                num_traits::AsPrimitive::<u32>::as_(to_i64(cx, &arg(args, 0))?),
+            )))),
             _ => Ok(None),
         }
     }
@@ -1053,15 +1068,17 @@ impl Module for RandomModule {
             return Ok(None);
         };
         match (name, args.len()) {
-            ("next", 0) => Ok(Some(Value::Int32(
-                num_traits::AsPrimitive::<i32>::as_(bounded(state, 0, i64::from(i32::MAX)))
-            ))),
+            ("next", 0) => Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                bounded(state, 0, i64::from(i32::MAX)),
+            )))),
             ("next", 1) => {
                 let max = to_i64(cx, &arg(args, 0))?;
                 if max < 0 {
                     return Err(arg_range("maxValue"));
                 }
-                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(bounded(state, 0, max)))))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    bounded(state, 0, max),
+                ))))
             }
             ("next", 2) => {
                 let (min, max) = (to_i64(cx, &arg(args, 0))?, to_i64(cx, &arg(args, 1))?);
@@ -1071,7 +1088,9 @@ impl Module for RandomModule {
                         "'minValue' cannot be greater than maxValue. (Parameter 'minValue')",
                     ));
                 }
-                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(bounded(state, min, max)))))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    bounded(state, min, max),
+                ))))
             }
             ("nextint64", 0) => Ok(Some(Value::Int64(bounded(state, 0, i64::MAX)))),
             ("nextint64", 1) => {

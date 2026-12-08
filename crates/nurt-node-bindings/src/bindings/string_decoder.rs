@@ -87,7 +87,7 @@ impl State {
             *slot = self.missing;
         }
         if let Some(slot) = bytes.get_mut(BUFFERED) {
-            *slot = self.held.len() as u8;
+            *slot = num_traits::AsPrimitive::<u8>::as_(self.held.len());
         }
     }
 }
@@ -128,7 +128,9 @@ fn split(encoding: EncodingId, data: &[u8]) -> (usize, u8) {
             let mut ready = data.len() - data.len() % 2;
             let mut missing = if data.len() % 2 == 1 { 1 } else { 0 };
             if ready >= 2
-                && let Some(&pair) = data.get(ready - 2..ready).and_then(<[u8]>::first_chunk::<2>)
+                && let Some(&pair) = data
+                    .get(ready - 2..ready)
+                    .and_then(<[u8]>::first_chunk::<2>)
                 && (0xd800..=0xdbff).contains(&u16::from_le_bytes(pair))
             {
                 ready -= 2;
@@ -138,7 +140,14 @@ fn split(encoding: EncodingId, data: &[u8]) -> (usize, u8) {
         }
         EncodingId::Base64 | EncodingId::Base64Url => {
             let rest = data.len() % 3;
-            (data.len() - rest, if rest == 0 { 0 } else { num_traits::AsPrimitive::<u8>::as_(3 - rest) })
+            (
+                data.len() - rest,
+                if rest == 0 {
+                    0
+                } else {
+                    num_traits::AsPrimitive::<u8>::as_(3 - rest)
+                },
+            )
         }
         _ => (data.len(), 0),
     }
@@ -217,7 +226,11 @@ mod tests {
 
     #[test]
     fn the_state_round_trips_through_its_bytes() {
-        let state = State { held: vec![0xe2, 0x82], missing: 1, encoding: 1 };
+        let state = State {
+            held: vec![0xe2, 0x82],
+            missing: 1,
+            encoding: 1,
+        };
         let mut bytes = [0_u8; SIZE];
         bytes[ENCODING] = 1;
         state.write(&mut bytes);

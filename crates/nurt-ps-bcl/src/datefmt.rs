@@ -321,8 +321,18 @@ fn format_pattern(
                 match n {
                     1 => out.push_str(&p.day.to_string()),
                     2 => out.push_str(&format!("{:02}", p.day)),
-                    3 => out.push_str(c.days_abbr.get(p.dow as usize).copied().unwrap_or_default()),
-                    _ => out.push_str(c.days.get(p.dow as usize).copied().unwrap_or_default()),
+                    3 => out.push_str(
+                        c.days_abbr
+                            .get(num_traits::AsPrimitive::<usize>::as_(p.dow))
+                            .copied()
+                            .unwrap_or_default(),
+                    ),
+                    _ => out.push_str(
+                        c.days
+                            .get(num_traits::AsPrimitive::<usize>::as_(p.dow))
+                            .copied()
+                            .unwrap_or_default(),
+                    ),
                 }
                 i += n;
             }
@@ -806,7 +816,8 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
                 } else if let Some(m) = read_digits(&t, &mut pos, 2, 2) {
                     minutes = m;
                 }
-                parts.offset_minutes = Some(sign * num_traits::AsPrimitive::<i32>::as_(hours * 60 + minutes));
+                parts.offset_minutes =
+                    Some(sign * num_traits::AsPrimitive::<i32>::as_(hours * 60 + minutes));
                 i += if ch == 'K' { 1 } else { n };
             }
             ':' => {
@@ -1134,7 +1145,10 @@ pub(crate) fn parse_timespan(text: &str, c: &Culture) -> Result<PsTimeSpan, Runt
                     return Err(bad());
                 }
                 let value = fraction.parse::<i64>().map_err(|_| bad())?;
-                Ok((digits(whole)?, value * 10i64.pow(7 - num_traits::AsPrimitive::<u32>::as_(fraction.len()))))
+                Ok((
+                    digits(whole)?,
+                    value * 10i64.pow(7 - num_traits::AsPrimitive::<u32>::as_(fraction.len())),
+                ))
             }
             None => Ok((digits(s)?, 0)),
         }

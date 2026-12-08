@@ -131,7 +131,9 @@ fn average_ranks(values: &[f64]) -> (Vec<f64>, f64) {
     while start < order.len() {
         let mut end = start;
         let tied = |left: usize, right: usize| match (order.get(left), order.get(right)) {
-            (Some(a), Some(b)) => value_at(values, *a) == value_at(values, *b),
+            (Some(a), Some(b)) => value_at(values, *a)
+                .total_cmp(&value_at(values, *b))
+                .is_eq(),
             _ => false,
         };
         while end + 1 < order.len() && tied(end + 1, start) {
@@ -208,7 +210,7 @@ pub fn wilcoxon_signed_rank(x: &[f64], y: &[f64]) -> Wilcoxon {
     if ties == 0.0 && n <= WILCOXON_EXACT_MAX {
         let counts = signed_rank_counts(n);
         let total: f64 = counts.iter().sum();
-        let observed = w_plus.round() as usize;
+        let observed = num_traits::AsPrimitive::<usize>::as_(w_plus.round());
         let lower: f64 = counts
             .get(..=observed)
             .unwrap_or_default()

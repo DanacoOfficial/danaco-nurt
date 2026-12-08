@@ -679,7 +679,9 @@ impl Module for StringModule {
             return Ok(None);
         };
         Ok(match name {
-            "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(text.encode_utf16().count()))),
+            "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                text.encode_utf16().count(),
+            ))),
             _ => None,
         })
     }
@@ -719,7 +721,7 @@ impl Module for StringModule {
                 let start = num_traits::AsPrimitive::<usize>::as_(start);
                 let count = if argc == 2 {
                     let c = to_i64(cx, &arg(args, 1))?;
-                    if c < 0 || start + c as usize > len {
+                    if c < 0 || start + num_traits::AsPrimitive::<usize>::as_(c) > len {
                         return Err(RuntimeError::new(
                             "System.ArgumentOutOfRangeException",
                             "Index and length must refer to a location within the string. (Parameter 'length')",
@@ -752,7 +754,8 @@ impl Module for StringModule {
                     }
                     let end = match numbers.get(1) {
                         Some(count) => {
-                            let end = num_traits::AsPrimitive::<usize>::as_(start) + num_traits::AsPrimitive::<usize>::as_((*count).max(0));
+                            let end = num_traits::AsPrimitive::<usize>::as_(start)
+                                + num_traits::AsPrimitive::<usize>::as_((*count).max(0));
                             if end > len {
                                 return Err(arg_range("count"));
                             }
@@ -763,7 +766,7 @@ impl Module for StringModule {
                     find_units(
                         u.get(..end).unwrap_or_default(),
                         &needle,
-                        start as usize,
+                        num_traits::AsPrimitive::<usize>::as_(start),
                         ic,
                     )
                 } else {
@@ -782,7 +785,8 @@ impl Module for StringModule {
                         None => len.saturating_sub(1),
                     };
                     let lower = match numbers.get(1) {
-                        Some(count) => (start + 1).saturating_sub(num_traits::AsPrimitive::<usize>::as_((*count).max(0))),
+                        Some(count) => (start + 1)
+                            .saturating_sub(num_traits::AsPrimitive::<usize>::as_((*count).max(0))),
                         None => 0,
                     };
                     let end = if len == 0 { 0 } else { start + 1 };
@@ -898,7 +902,7 @@ impl Module for StringModule {
                 }
                 if args.len() == 3 {
                     if let Some(n) = plain_i128(&arg(args, 1)) {
-                        count = n as i64;
+                        count = num_traits::AsPrimitive::<i64>::as_(n);
                     }
                     if let Some(flags) = enum_arg(&arg(args, 2), crate::enums::STRING_SPLIT_OPTIONS)
                     {
@@ -991,13 +995,17 @@ impl Module for StringModule {
                     return Err(no_overload("Chars", argc));
                 }
                 let i = to_i64(cx, &arg(args, 0))?;
-                if i < 0 || i as usize >= len {
+                if i < 0 || num_traits::AsPrimitive::<usize>::as_(i) >= len {
                     return Err(RuntimeError::new(
                         "System.IndexOutOfRangeException",
                         "Index was outside the bounds of the array.",
                     ));
                 }
-                Value::Char(u.get(i as usize).copied().unwrap_or_default())
+                Value::Char(
+                    u.get(num_traits::AsPrimitive::<usize>::as_(i))
+                        .copied()
+                        .unwrap_or_default(),
+                )
             }
             "equals" if argc == 2 => {
                 let other = text_arg(cx, &arg(args, 0));
