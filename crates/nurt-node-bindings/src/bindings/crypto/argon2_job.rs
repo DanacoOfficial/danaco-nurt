@@ -6,14 +6,15 @@
 // Responsibility:   The Argon2Job of the crypto binding: Argon2d, Argon2i and Argon2id for crypto.argon2 and crypto.subtle.
 // Dependencies:     nurt_js, argon2, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Argon2Job`.
 //!
 //! The job derives the tag of RFC 9106 with the `argon2` crate. The crate keeps
-//! the associated data in a fixed buffer, so data longer than
-//! [`MAX_ASSOCIATED_DATA`] bytes ends the job with an error.
+//! the associated data in a fixed buffer of [`MAX_ASSOCIATED_DATA`] bytes, so
+//! longer associated data is derived by [`super::argon2_long`], which computes
+//! the same function without that limit.
 
 use argon2::{Algorithm, Argon2, AssociatedData, ParamsBuilder, Version};
 use nurt_js::{CallInfo, ErrorKind, JsResult, Scope, Value};
@@ -50,7 +51,16 @@ fn failed(message: &str) -> nurt_js::Thrown {
 /// Derives the tag; the error is the message of the failed job.
 pub(super) fn derive(input: &Argon2Input) -> Result<Vec<u8>, &'static str> {
     if input.associated_data.len() > MAX_ASSOCIATED_DATA {
-        return Err("Argon2 associated data longer than 32 bytes is not supported");
+        let kind = match input.algorithm {
+            Algorithm::Argon2d => 0,
+            Algorithm::Argon2i => 1,
+            _ => 2,
+        };
+        let version = match input.version {
+            Version::V0x10 => 0x10,
+            _ => 0x13,
+        };
+        return super::argon2_long::derive(input, kind, version).ok_or("Argon2 failed");
     }
     let data = AssociatedData::new(&input.associated_data).map_err(|_| "Argon2 failed")?;
     let mut builder = ParamsBuilder::new();
@@ -169,21 +179,22 @@ mod tests {
         assert_eq!(rfc_9106(Algorithm::Argon2id), "0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659");
     }
 
+    /// The value of OpenSSL 3.5 (`openssl kdf ARGON2ID` with 64 bytes of `hexad`).
     #[test]
-    fn long_associated_data_is_rejected() {
+    fn long_associated_data_is_derived() {
         let input = Argon2Input {
             algorithm: Algorithm::Argon2id,
             version: Version::V0x13,
-            message: Vec::new(),
-            nonce: vec![0; 8],
-            parallelism: 1,
-            tag_length: 16,
-            memory: 8,
-            passes: 1,
-            secret: Vec::new(),
-            associated_data: vec![0; MAX_ASSOCIATED_DATA + 1],
+            message: vec![0x01; 32],
+            nonce: vec![0x02; 16],
+            parallelism: 4,
+            tag_length: 32,
+            memory: 32,
+            passes: 3,
+            secret: vec![0x03; 8],
+            associated_data: vec![0x04; 64],
         };
-        assert!(derive(&input).is_err());
+        assert_eq!(hex(&derive(&input).unwrap()), "a54031ff76d3650dc949a358c4b621d5abab79c9560f159a73281249e3463973");
     }
 
     #[test]
