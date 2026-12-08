@@ -23,7 +23,7 @@
 #
 # Exit code 0 means that no scenario failed.
 
-set -uo pipefail
+set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=tests/acceptance/linux/lib.sh

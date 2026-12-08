@@ -27,7 +27,7 @@ use crate::mock::MockTranslator;
 const REGENERATE_VARIABLE: &str = "NURT_REGENERATE_MIGRATE";
 
 /// Directory of the migration test data, relative to the crate.
-const DATA_DIRECTORY: &str = "../../tests/d1/migrate";
+const DATA_DIRECTORY: &str = "../../tests/d1/corpus/migrate";
 
 pub(crate) fn data_directory() -> PathBuf {
     Path::new(

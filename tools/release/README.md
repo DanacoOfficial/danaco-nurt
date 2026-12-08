@@ -50,7 +50,7 @@ The steps run in this order and all of them run even when one fails, so that one
 | `deny`, `advisories` | `cargo deny check bans licenses sources` and `cargo deny check advisories` |
 | `hygiene-content`, `hygiene-style`, `hygiene-headers` | `tools/ci/repo-hygiene.sh --only content`, `--only style` and `--only headers` |
 | `commits` | `tools/ci/check-commits.sh <base>..HEAD` (`--base`, default `origin/main`) |
-| `shell-scripts` | ShellCheck of the tracked `*.sh` files, as in the job Shell scripts of `ci.yml`: without the test inputs under `tests/d1/migrate` and `tests/d5/code` and without the frozen copies under `tests/corpus/scripts` |
+| `shell-scripts` | ShellCheck of the tracked `*.sh` files, as in the job Shell scripts of `ci.yml`: without the test inputs under `tests/d1/corpus/migrate` and `tests/d5/corpus/code` and without the frozen copies under `tests/corpus/scripts` |
 | `actionlint` | `actionlint` on the workflow files |
 | `release-tests` | `python3 -I -m unittest discover -s packaging/tests -p 'test_*.py'`: the release scripts, the Windows resources, the setup wizard, the manifests and this script |
 | `bindings-python-types`, `bindings-python-test`, `bindings-python-mypy`, `bindings-python-ruff` | `python3 tools/gen_types.py --check`, the unit tests, `mypy` and `ruff` of `bindings/python` (the checks of `bindings-python.yml`) |

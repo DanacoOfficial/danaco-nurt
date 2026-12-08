@@ -12,7 +12,7 @@
 
 # Tests for SemVer comparison, range matching and version resolution.
 
-set -uo pipefail
+set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=harness.sh
 source "$here/harness.sh"

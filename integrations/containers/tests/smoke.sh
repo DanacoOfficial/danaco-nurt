@@ -13,7 +13,7 @@
 # Runs a built image and checks the executable, the license files, the user
 # and the state directory. Usage: smoke.sh IMAGE [ci|devcontainer|nurt].
 
-set -uo pipefail
+set -euo pipefail
 image=${1:?usage: smoke.sh IMAGE [nurt|ci|devcontainer]}
 kind=${2:-nurt}
 failures=0

@@ -12,6 +12,8 @@
 
 # Minimal assertion harness shared by the setup-nurt tests.
 
+set -euo pipefail
+
 TESTS_RUN=0
 TESTS_FAILED=0
 

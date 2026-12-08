@@ -22,7 +22,7 @@
 # The corpus of B8 is crates/nurt-ps/tests/data/scripts of the repository that
 # holds this script. Exit code 0 means that no scenario failed.
 
-set -uo pipefail
+set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
@@ -39,7 +39,7 @@ printf 'abcde' > "$work/b1/five.txt"
 printf 'abcdefg' > "$work/b1/seven.txt"
 : > "$work/b1/empty.txt"
 run_captured 60 pwsh -NoProfile -Command "Get-ChildItem '$work/b1' -File | Where-Object Length -gt 0 | Sort-Object Length -Descending | Select-Object -First 3 Name,Length | ConvertTo-Json -Compress"
-names="$(printf '%s' "$OUT" | python3 -c 'import json,sys; print(",".join("%s:%s" % (o["Name"], o["Length"]) for o in json.load(sys.stdin)))' 2>&1)"
+names="$(printf '%s' "$OUT" | python3 -c 'import json,sys; print(",".join("%s:%s" % (o["Name"], o["Length"]) for o in json.load(sys.stdin)))' 2>&1 || true)"
 expect B1 "0 seven.txt:7,five.txt:5,three.txt:3" "$CODE $names" "pipeline to JSON"
 
 # B2: a script file with parameters.
@@ -132,7 +132,7 @@ mismatched=()
 for script in "$corpus"/*.ps1; do
   total=$((total + 1))
   (cd "$corpus" && env -i HOME=/home/user PATH=/usr/bin:/bin NURT_TEST=value NURT_STATE_DIR="$work/b8-state" \
-    timeout 60 /usr/local/bin/pwsh -NoProfile -File "$script" 2> /dev/null | sed 's/\r$//' > "$work/b8.out")
+    timeout 60 /usr/local/bin/pwsh -NoProfile -File "$script" 2> /dev/null | sed 's/\r$//' > "$work/b8.out") || true
   if ! cmp -s "$work/b8.out" "${script%.ps1}.expected"; then
     mismatched+=("$(basename "$script")")
   fi
@@ -181,7 +181,7 @@ removed="$CODE"
 [ -e "$target" ] && removed="$removed:still-there"
 run_captured 60 nurt undo
 undo="$CODE"
-substitution_5=$(cat "$target")
+substitution_5=$(cat "$target" 2> /dev/null || true)
 if [ -f "$target" ] && [ "${substitution_5}" = "keep me" ]; then
   restored=restored
 else

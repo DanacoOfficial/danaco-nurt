@@ -23,7 +23,7 @@
 # script needs a key of root in /root/.ssh/id_ed25519 (it is created when
 # missing) and starts `sshd` when nothing listens on port 22.
 
-set -u
+set -eu
 
 account=${1:-nurttest}
 shell=/usr/bin/nurt

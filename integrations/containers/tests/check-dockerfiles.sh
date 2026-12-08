@@ -13,7 +13,7 @@
 # Static checks of the image definitions: labels, license files, build
 # arguments, absence of compilation steps and the non-root user.
 
-set -uo pipefail
+set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/.." && pwd)
 failures=0

@@ -174,9 +174,9 @@ producer-header tests/*.gitignore
 producer-header conformance/correction/generated/*
 producer-header crates/nurt-git-difftest/scenarios/*
 producer-header crates/nurt-syslog/fuzz/*
-producer-header tests/d1/migrate/*
+producer-header tests/d1/corpus/migrate/*
 producer-header tests/d5/.gitattributes
-producer-header tests/d5/code/*
+producer-header tests/d5/corpus/code/*
 
 # Files in which a comment is impossible or would damage the content; each entry
 # is justified by one word.
@@ -253,7 +253,7 @@ user-path crates/nurt-verify/src/stage/test/support.rs
 user-path docs/commands/package.list.md
 user-path docs/guides/windows.md
 user-path tests/d1/correction/*
-user-path tests/d1/migrate/*
+user-path tests/d1/corpus/migrate/*
 user-path tests/d5/corpus/*
 user-path tests/d5/differential/*
 user-path tests/d5/third_party/*

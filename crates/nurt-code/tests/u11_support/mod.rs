@@ -50,7 +50,7 @@ pub(crate) fn corpus_dir(kind: &str) -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5/code")
+    .join("../../tests/d5/corpus/code")
     .join(kind)
 }
 

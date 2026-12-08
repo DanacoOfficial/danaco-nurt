@@ -12,7 +12,7 @@
 
 # Runs every test file in this directory and fails if any of them fails.
 
-set -uo pipefail
+set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 status=0
