@@ -82,6 +82,24 @@ impl VolumeJournals for HomeJournal {
     }
 }
 
+/// Trash directory of the volume `/home` only, which also keeps the
+/// previous content of the volumes that hold no trash.
+struct HomeTrashWithFallback(VolumeInfo);
+
+impl VolumeJournals for HomeTrashWithFallback {
+    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+        HomeJournal.locate(volume)
+    }
+
+    fn fallback(&self, _volume: &VolumeInfo) -> Option<(VolumeInfo, AbsPath)> {
+        Some((self.0.clone(), journal_root()))
+    }
+
+    fn active(&self) -> Vec<AbsPath> {
+        HomeJournal.active()
+    }
+}
+
 fn program() -> BoundDocument {
     BoundDocument::new(
         "catalog",
@@ -199,6 +217,25 @@ impl Env {
 
     fn journal(&self) -> Journal {
         self.builder().build().unwrap()
+    }
+
+    /// Store whose volumes without a trash keep their previous content in
+    /// the trash of `/home`.
+    fn trash_with_fallback(&self) -> Journal {
+        let home = self.fs.volume(&path(HOME)).unwrap();
+        let limits =
+            ConfiguredLimits::new(&self.layers, false, self.fs.clone(), &path(STATE_DIR)).unwrap();
+        JournalBuilder::new(
+            self.fs.clone(),
+            self.admission.clone(),
+            self.clock.clone(),
+            Arc::new(HomeTrashWithFallback(home)),
+            Arc::new(limits),
+            path(STATE_DIR),
+        )
+        .lock_timeout(LOCK_TIMEOUT)
+        .build()
+        .unwrap()
     }
 
     /// Journal whose process stops at the first pass of `point`.
@@ -1445,3 +1482,175 @@ fn only_the_erase_command_asks_the_journal_to_keep_nothing() {
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
+
+#[test]
+fn undo_restores_a_file_changed_on_a_volume_without_a_trash() {
+    let env = Env::new(&json!({}));
+    env.fs.seed_dir(&path("/scratch")).unwrap();
+    let target = env.seed("/scratch/a.txt", b"old");
+    let journal = env.trash_with_fallback();
+
+    let handle = write(&journal, &target, b"new");
+    assert_eq!(handle.op, Some(OpId(1)));
+    assert!(handle.irreversible.iter().all(|entry| entry.path.is_none()));
+    assert_eq!(env.read(&target), b"new");
+    assert_eq!(journal.history(&HistoryQuery::default()).unwrap().len(), 1);
+
+    journal.undo(&undo_last()).unwrap();
+    assert_eq!(env.read(&target), b"old");
+}
+
+#[test]
+fn undo_removes_a_file_created_on_a_volume_without_a_trash() {
+    let env = Env::new(&json!({}));
+    env.fs.seed_dir(&path("/scratch")).unwrap();
+    let target = path("/scratch/new.txt");
+    let journal = env.trash_with_fallback();
+
+    let mut tx = journal.begin(request("write"));
+    apply_ops(
+        tx.as_mut(),
+        vec![FileOp::create(target.clone(), b"created".to_vec())],
+    )
+    .unwrap();
+    tx.commit().unwrap();
+    assert!(env.exists(&target));
+    assert_eq!(journal.history(&HistoryQuery::default()).unwrap().len(), 1);
+
+    journal.undo(&undo_last()).unwrap();
+    assert!(!env.exists(&target));
+}
+
+#[test]
+fn undo_restores_a_file_removed_on_a_volume_without_a_trash() {
+    let env = Env::new(&json!({}));
+    env.fs.seed_dir(&path("/scratch")).unwrap();
+    let target = env.seed("/scratch/gone.txt", b"kept");
+    let journal = env.trash_with_fallback();
+
+    let mut tx = journal.begin(request("remove"));
+    apply_ops(tx.as_mut(), vec![FileOp::remove(target.clone())]).unwrap();
+    tx.commit().unwrap();
+    assert!(!env.exists(&target));
+
+    journal.undo(&undo_last()).unwrap();
+    assert_eq!(env.read(&target), b"kept");
+}
+
+#[test]
+fn a_volume_without_a_trash_stays_irreversible_when_no_fallback_exists() {
+    let env = Env::new(&json!({}));
+    env.fs.seed_dir(&path("/scratch")).unwrap();
+    let target = env.seed("/scratch/a.txt", b"old");
+    let journal = env.journal();
+
+    let handle = write(&journal, &target, b"new");
+    assert!(handle.irreversible.iter().any(|entry| entry.path.is_some()));
+    assert!(
+        journal
+            .history(&HistoryQuery::default())
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn undo_restores_a_rename_over_a_file_on_a_volume_without_a_trash() {
+    let env = Env::new(&json!({}));
+    env.fs.seed_dir(&path("/scratch")).unwrap();
+    let from = env.seed("/scratch/a.txt", b"a");
+    let to = env.seed("/scratch/b.txt", b"b");
+    let journal = env.trash_with_fallback();
+
+    let mut tx = journal.begin(request("move"));
+    apply_ops(
+        tx.as_mut(),
+        vec![FileOp::rename(from.clone(), to.clone(), true)],
+    )
+    .unwrap();
+    let handle = tx.commit().unwrap();
+    assert!(handle.irreversible.iter().all(|entry| entry.path.is_none()));
+    assert!(!env.exists(&from));
+    assert_eq!(env.read(&to), b"a");
+
+    journal.undo(&undo_last()).unwrap();
+    assert_eq!(env.read(&from), b"a");
+    assert_eq!(env.read(&to), b"b");
+}
+
+#[test]
+fn undo_restores_a_move_from_a_volume_without_a_trash() {
+    let env = Env::new(&json!({}));
+    env.fs.seed_dir(&path("/scratch")).unwrap();
+    let from = env.seed("/scratch/a.txt", b"a");
+    let to = path("/home/user/docs/a.txt");
+    let journal = env.trash_with_fallback();
+
+    let mut tx = journal.begin(request("move"));
+    apply_ops(
+        tx.as_mut(),
+        vec![FileOp::rename(from.clone(), to.clone(), false)],
+    )
+    .unwrap();
+    tx.commit().unwrap();
+    assert!(!env.exists(&from));
+    assert_eq!(env.read(&to), b"a");
+
+    journal.undo(&undo_last()).unwrap();
+    assert_eq!(env.read(&from), b"a");
+    assert!(!env.exists(&to));
+}
+
+/// Trash directories of both volumes, `/` and `/home`.
+struct BothTrashes;
+
+impl VolumeJournals for BothTrashes {
+    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+        if volume.mount == path(HOME) {
+            JournalLocation::Active(journal_root())
+        } else {
+            JournalLocation::Active(path("/nurt.trash"))
+        }
+    }
+
+    fn active(&self) -> Vec<AbsPath> {
+        vec![path("/nurt.trash"), journal_root()]
+    }
+}
+
+#[test]
+fn undo_restores_a_move_across_two_volumes_with_a_trash() {
+    let env = Env::new(&json!({}));
+    for dir in JournalLayout::new(path("/nurt.trash")).structure().unwrap() {
+        env.fs.seed_dir(&dir).unwrap();
+    }
+    env.fs.seed_dir(&path("/scratch")).unwrap();
+    let from = env.seed("/scratch/a.txt", b"a");
+    let to = path("/home/user/docs/a.txt");
+    let limits =
+        ConfiguredLimits::new(&env.layers, false, env.fs.clone(), &path(STATE_DIR)).unwrap();
+    let journal = JournalBuilder::new(
+        env.fs.clone(),
+        env.admission.clone(),
+        env.clock.clone(),
+        Arc::new(BothTrashes),
+        Arc::new(limits),
+        path(STATE_DIR),
+    )
+    .lock_timeout(LOCK_TIMEOUT)
+    .build()
+    .unwrap();
+
+    let mut tx = journal.begin(request("move"));
+    apply_ops(
+        tx.as_mut(),
+        vec![FileOp::rename(from.clone(), to.clone(), false)],
+    )
+    .unwrap();
+    tx.commit().unwrap();
+    assert!(!env.exists(&from));
+
+    journal.undo(&undo_last()).unwrap();
+    assert_eq!(env.read(&from), b"a");
+    assert!(!env.exists(&to));
+}

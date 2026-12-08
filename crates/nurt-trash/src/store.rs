@@ -72,6 +72,16 @@ pub trait VolumeJournals: Send + Sync {
         self.locate(volume)
     }
 
+    /// Trash that keeps the previous content of changes on `volume` when
+    /// `volume` holds no trash itself (memory, network and removable volumes,
+    /// volumes without an anchor): the volume where the account keeps its
+    /// state and the trash directory there. `None` leaves such a volume
+    /// without undo.
+    fn fallback(&self, volume: &VolumeInfo) -> Option<(VolumeInfo, AbsPath)> {
+        let _ = volume;
+        None
+    }
+
     /// Journal directories of all volumes known to the account with an
     /// active journal.
     fn active(&self) -> Vec<AbsPath>;

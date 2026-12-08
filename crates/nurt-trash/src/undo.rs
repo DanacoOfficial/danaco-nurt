@@ -1884,11 +1884,15 @@ fn restore_steps(
 ) -> Result<Vec<Step>> {
     let target = &item.target;
     let op = item.source.op;
-    if item.role != TargetRole::Whole {
-        return Err(unsupported(target, "rename across volumes"));
-    }
     let (entry, record) =
         found.ok_or_else(|| conflict::corrupt_error(op).with_problem("missing_item"))?;
+    // A move across volumes has one record per volume, each for its own
+    // address: the source gets its previous content back from the trash and
+    // the destination returns to its state before the move (removed, or its
+    // replaced content restored).
+    if item.role != TargetRole::Whole {
+        return restore_step(ctx, (entry, record), item).map(|step| vec![step]);
+    }
     if let TargetAction::Rename { to, .. } = &target.action {
         let TargetPath::Fs(from) = &target.path else {
             return Err(unsupported(target, "rename of a provider key"));

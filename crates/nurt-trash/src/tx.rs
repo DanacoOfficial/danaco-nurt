@@ -61,9 +61,10 @@ use nurt_contracts::fs::{
 };
 use nurt_contracts::journal::{
     AdmissionDecision, AdmissionRequest, Applied, BeginRequest, CloneMode, EffectiveRetention,
-    Eligibility, ExemptWrite, Expect, ExternalChange, JournalNotable, Mutation, MutationTx,
-    OpHandle, OpId, PreserveMode, Preserved, RollbackReason, RollbackReport, ServiceLiveness,
-    TargetAction, TargetIndex, TargetOutcome, TargetPath, TargetSpec, UndoScope, UndoneCause,
+    Eligibility, ExemptWrite, Expect, ExternalChange, InactiveReason, JournalNotable, Mutation,
+    MutationTx, OpHandle, OpId, PreserveMode, Preserved, RollbackReason, RollbackReport,
+    ServiceLiveness, TargetAction, TargetIndex, TargetOutcome, TargetPath, TargetSpec, UndoScope,
+    UndoneCause,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_fs::failpoint::FailPoint;
@@ -312,6 +313,9 @@ pub(crate) struct Tx<'a> {
     unavailable: Option<Irreversible>,
     parts: Vec<Part>,
     failed_volumes: Vec<(nurt_contracts::fs::VolumeId, Irreversible)>,
+    /// Volumes without a trash of their own and the part that keeps their
+    /// previous content: the part of the volume of the account state.
+    diverted: Vec<(nurt_contracts::fs::VolumeId, usize)>,
     targets: Vec<Target>,
     irreversible: Vec<IrreversibleEntry>,
     notable: Vec<JournalNotable>,
@@ -626,6 +630,7 @@ impl<'a> Tx<'a> {
             unavailable,
             parts: Vec::new(),
             failed_volumes: Vec::new(),
+            diverted: Vec::new(),
             targets: Vec::new(),
             irreversible: Vec::new(),
             notable: Vec::new(),
@@ -785,6 +790,13 @@ impl<'a> Tx<'a> {
                 Ok(position)
             };
         }
+        if let Some(&(_, position)) = self.diverted.iter().find(|(id, _)| *id == volume.id) {
+            return if self.parts[position].broken {
+                Err(Located::Skip(Irreversible::TrashError))
+            } else {
+                Ok(position)
+            };
+        }
         if let Some((_, reason)) = self.failed_volumes.iter().find(|(id, _)| *id == volume.id) {
             return Err(Located::Skip(*reason));
         }
@@ -792,19 +804,65 @@ impl<'a> Tx<'a> {
             tx.failed_volumes.push((volume.id.clone(), reason));
             Err(Located::Skip(reason))
         };
-        if let Eligibility::Inactive(reason) = self.ctx.admission.eligibility(volume) {
-            return skip(self, reason.irreversible());
-        }
-        if self.ctx.admission.liveness() == ServiceLiveness::Down {
-            return skip(self, Irreversible::TrashInactive);
-        }
-        let location = match near {
-            Some(path) => self.ctx.journals.locate_near(volume, path),
-            None => self.ctx.journals.locate(volume),
+        let mut trash_volume = volume.clone();
+        let mut dir = None;
+        let mut inactive = match self.ctx.admission.eligibility(volume) {
+            Eligibility::Inactive(reason) => Some(reason),
+            Eligibility::Eligible => None,
         };
-        let dir = match location {
-            JournalLocation::Active(dir) => dir,
-            JournalLocation::Inactive(reason) => return skip(self, reason.irreversible()),
+        if inactive.is_none() {
+            if self.ctx.admission.liveness() == ServiceLiveness::Down {
+                return skip(self, Irreversible::TrashInactive);
+            }
+            let location = match near {
+                Some(path) => self.ctx.journals.locate_near(volume, path),
+                None => self.ctx.journals.locate(volume),
+            };
+            match location {
+                JournalLocation::Active(found) => dir = Some(found),
+                JournalLocation::Inactive(reason) => inactive = Some(reason),
+            }
+        }
+        if let Some(reason) = inactive {
+            // A volume of a class that holds no trash keeps the previous
+            // content in the trash of the volume of the account state, so
+            // that `undo` works there too. The service, the space reserve and
+            // the configuration still decide for the whole trash.
+            let diverts = matches!(
+                reason,
+                InactiveReason::MemoryVolume
+                    | InactiveReason::NetworkVolume
+                    | InactiveReason::RemovableVolume
+                    | InactiveReason::NotDurable
+                    | InactiveReason::NoAnchor
+            );
+            let Some((home, home_dir)) = diverts
+                .then(|| self.ctx.journals.fallback(volume))
+                .flatten()
+                .filter(|(home, _)| {
+                    !matches!(
+                        self.ctx.admission.eligibility(home),
+                        Eligibility::Inactive(_)
+                    )
+                })
+            else {
+                return skip(self, reason.irreversible());
+            };
+            if let Some(position) = self.parts.iter().position(|p| p.volume.id == home.id) {
+                if self.parts[position].broken {
+                    return skip(self, Irreversible::TrashError);
+                }
+                self.diverted.push((volume.id.clone(), position));
+                return Ok(position);
+            }
+            if self.ctx.admission.liveness() == ServiceLiveness::Down {
+                return skip(self, Irreversible::TrashInactive);
+            }
+            trash_volume = home;
+            dir = Some(home_dir);
+        }
+        let Some(dir) = dir else {
+            return skip(self, Irreversible::TrashInactive);
         };
         let Some(mut op) = self.op else {
             let reason = self.unavailable.unwrap_or(Irreversible::TrashError);
@@ -830,10 +888,14 @@ impl<'a> Tx<'a> {
                     Err(Fault::Halt) => return Err(Located::Halt),
                 }
             }
-            match self.open_part(op, volume.clone(), dir.clone()) {
+            match self.open_part(op, trash_volume.clone(), dir.clone()) {
                 Ok(part) => {
                     self.parts.push(part);
-                    return Ok(self.parts.len() - 1);
+                    let position = self.parts.len() - 1;
+                    if trash_volume.id != volume.id {
+                        self.diverted.push((volume.id.clone(), position));
+                    }
+                    return Ok(position);
                 }
                 Err(Fault::Halt) => return Err(Located::Halt),
                 Err(Fault::Fs(error))
@@ -1443,6 +1505,11 @@ impl Tx<'_> {
             }
         };
         self.targets[position].part = Some(part);
+        // The trash of a volume without one lies on another volume: no
+        // file is exchanged, linked or cloned across them, the previous
+        // content is copied.
+        let cross = self.parts[part].volume.id != volume.id;
+        let trash_volume = self.parts[part].volume.clone();
         if erased {
             self.targets[position].degrade(Irreversible::PreviousContentNotKept);
             return Ok(());
@@ -1464,7 +1531,7 @@ impl Tx<'_> {
                     self.targets[position].degrade(Irreversible::PreviousContentNotKept);
                     return Ok(());
                 }
-                let mode = if volume.features.reflink {
+                let mode = if volume.features.reflink && !cross {
                     PreserveMode::Clone
                 } else {
                     PreserveMode::Copy
@@ -1485,11 +1552,19 @@ impl Tx<'_> {
                     self.targets[position].inline = true;
                     (PreserveMode::Copy, before.size.unwrap_or(0))
                 } else {
-                    let plan = overwrite::plan(
-                        ctx.settings.overwrite,
-                        &volume.features,
-                        before.links.unwrap_or(1),
-                    );
+                    let plan = if cross {
+                        Plan {
+                            exchange: Vec::new(),
+                            clone: false,
+                            in_place: before.links.unwrap_or(1) > 1,
+                        }
+                    } else {
+                        overwrite::plan(
+                            ctx.settings.overwrite,
+                            &volume.features,
+                            before.links.unwrap_or(1),
+                        )
+                    };
                     let mode = plan.planned_mode();
                     self.targets[position].record.in_place = plan.in_place;
                     self.targets[position].plan = Some(plan);
@@ -1533,7 +1608,7 @@ impl Tx<'_> {
         if inline {
             self.inline_admission.push((position, extra));
         } else if extra > 0 || mode.is_preserved() && record.before.blob.is_some() {
-            self.admit(&[position], &volume, extra, op_size);
+            self.admit(&[position], &trash_volume, extra, op_size);
         }
         Ok(())
     }
@@ -1737,6 +1812,13 @@ impl Tx<'_> {
         }
         let dest_size = dest.record.before.size.unwrap_or(0);
         let dest_exists = dest.record.before.exists && dest.record.before.store.is_preserved();
+        // Admission asks the volume that holds the trash part of the
+        // destination, which for a volume without a trash is the volume of
+        // the account state.
+        let dest_volume = dest
+            .part
+            .map(|part| self.parts[part].volume.clone())
+            .or(dest_volume);
         if let Some(dest_volume) = dest_volume.filter(|_| dest_exists) {
             let limits = ctx.limits.effective(&dest_volume);
             let request = AdmissionRequest {
@@ -1761,7 +1843,10 @@ impl Tx<'_> {
         }
         if cross && self.targets[position].mode() == PreserveMode::Moved {
             let size = self.targets[position].record.before.size.unwrap_or(0);
-            self.admit(&[position], volume, size, op_size);
+            let trash_volume = self.targets[position]
+                .part
+                .map_or_else(|| volume.clone(), |part| self.parts[part].volume.clone());
+            self.admit(&[position], &trash_volume, size, op_size);
         }
         // The prepared manifest names the block of the replaced destination,
         // so that recovery can put it back after a crash at any later step.
@@ -2390,7 +2475,10 @@ impl Tx<'_> {
                         fs.open_in_place(&scope, staged).map_err(as_target)?
                     }
                     Err(error)
-                        if error.kind == FsErrorKind::Unsupported && *clone == CloneMode::Auto =>
+                        if matches!(
+                            error.kind,
+                            FsErrorKind::Unsupported | FsErrorKind::CrossDevice
+                        ) && *clone == CloneMode::Auto =>
                     {
                         fs.create_new(&scope, staged).map_err(as_target)?
                     }
@@ -2953,7 +3041,18 @@ impl Tx<'_> {
         }
         let after = after_record(ctx, &to, None).map_err(as_target)?;
         let state = after.to_state();
-        self.targets[position].record.after = Some(after);
+        if cross {
+            // A move across volumes has one record per volume, each with its
+            // own address: the source is free after the move and the entry is
+            // found at the destination. `undo` checks each address against
+            // the state of its own record.
+            if let Some(dest) = self.targets[position].dest.as_mut() {
+                dest.record.after = Some(after);
+            }
+            self.targets[position].record.after = Some(AfterRecord::default());
+        } else {
+            self.targets[position].record.after = Some(after);
+        }
         Ok(Applied {
             index,
             after: state,
@@ -3010,6 +3109,7 @@ impl Tx<'_> {
                     .blob(BlobId::new(index, BlobRole::Destination))
                     .ok()
             });
+        let tmp_dir = dest.part.and_then(|part| self.parts[part].entry.tmp().ok());
         if blob_path.is_none() {
             self.rescue_dest(position);
         }
@@ -3018,9 +3118,43 @@ impl Tx<'_> {
         // rolled back with the destination in place. Only a destination on a
         // volume without an active journal is replaced without preservation.
         let mut moved = false;
+        let mut copied = false;
         if let Some(blob_path) = &blob_path {
             match fs.rename(&scope, &path, blob_path, RenameMode::NoReplace) {
                 Ok(()) => moved = true,
+                // The trash of a volume without one lies on another volume:
+                // the destination is copied into the entry and then removed.
+                Err(error) if error.kind == FsErrorKind::CrossDevice => {
+                    let kept = tmp_dir.clone().ok_or_else(|| {
+                        FsError::new(FsErrorKind::Io, "trash", Some(blob_path.as_path()))
+                    });
+                    let kept = kept.and_then(|dir| {
+                        let name = blob_path
+                            .file_name()
+                            .and_then(|name| name.to_str())
+                            .unwrap_or("destination");
+                        let temp = dir.join_name(name)?;
+                        blob::copy_entry(fs, &scope, &path, &temp)?;
+                        blob::sync_tree(fs, &scope, &temp)?;
+                        fs.rename(&scope, &temp, blob_path, RenameMode::NoReplace)?;
+                        blob::sync_parents(fs, &scope, &[&temp, blob_path])
+                    });
+                    match kept {
+                        Ok(()) => {
+                            blob::remove_entry(fs, &scope, &path)
+                                .map_err(|error| target_error(index, error))?;
+                            moved = true;
+                            copied = true;
+                        }
+                        Err(error) if error.kind == FsErrorKind::NoSpace => {
+                            if let Some(dest) = self.targets[position].dest.as_mut() {
+                                dest.record.irreversible = Some(Irreversible::NoSpaceForCopy);
+                            }
+                            self.rescue_dest(position);
+                        }
+                        Err(error) => return Err(target_error(index, error)),
+                    }
+                }
                 // The journal has no room even for the name of the entry: the
                 // destination is kept by the cascade and replaced.
                 Err(error) if error.kind == FsErrorKind::NoSpace => {
@@ -3048,6 +3182,9 @@ impl Tx<'_> {
         if let Some(dest) = self.targets[position].dest.as_mut() {
             if moved {
                 dest.moved = true;
+                if copied {
+                    dest.record.before.store = PreserveMode::Copy;
+                }
                 dest.record.bytes_held = dest.record.before.size.unwrap_or(0);
                 if !durable {
                     dest.record.irreversible = Some(Irreversible::TrashError);
