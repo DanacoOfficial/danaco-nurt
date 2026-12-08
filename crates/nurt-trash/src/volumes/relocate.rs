@@ -126,13 +126,13 @@ fn remove_rest(fs: &dyn FsWrite, scope: &TxScope, old: &JournalLayout) {
     if let Ok(lock_dir) = old.lock_dir() {
         for name in names(fs, &lock_dir).unwrap_or_default() {
             if let Ok(path) = lock_dir.join_name(&name) {
-                let _ = fs.remove_file(scope, &path);
+                fs.remove_file(scope, &path).ok();
             }
         }
     }
     for name in DISPOSABLE {
         if let Ok(path) = old.root().join_name(name) {
-            let _ = fs.remove_file(scope, &path);
+            fs.remove_file(scope, &path).ok();
         }
     }
     for dir in [
@@ -145,11 +145,11 @@ fn remove_rest(fs: &dyn FsWrite, scope: &TxScope, old: &JournalLayout) {
     .into_iter()
     .flatten()
     {
-        let _ = fs.remove_dir(scope, &dir);
+        fs.remove_dir(scope, &dir).ok();
     }
-    let _ = fs.remove_dir(scope, old.root());
+    fs.remove_dir(scope, old.root()).ok();
     if let Some(parent) = old.root().parent() {
-        let _ = fs.sync_dir(scope, &parent);
+        fs.sync_dir(scope, &parent).ok();
     }
 }
 

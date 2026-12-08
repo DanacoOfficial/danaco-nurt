@@ -376,9 +376,9 @@ fn list_directory(
     }
     if !entries.is_empty() {
         if !options.bare {
-            let _ = io.write_line(1, "");
-            let _ = io.write_line(1, &format!(" Directory of {}", shown_directory(directory)));
-            let _ = io.write_line(1, "");
+            io.write_line(1, "").ok();
+            io.write_line(1, &format!(" Directory of {}", shown_directory(directory))).ok();
+            io.write_line(1, "").ok();
         }
         let mut local = Totals::default();
         let mut wide_line = String::new();
@@ -400,7 +400,7 @@ fn list_directory(
                 } else {
                     name
                 };
-                let _ = io.write_line(1, &text);
+                io.write_line(1, &text).ok();
             } else if options.wide {
                 let cell = if entry.is_directory {
                     format!("[{name}]")
@@ -409,7 +409,7 @@ fn list_directory(
                 };
                 wide_line.push_str(&format!("{cell:<18}"));
                 if wide_line.len() >= 72 {
-                    let _ = io.write_line(1, wide_line.trim_end());
+                    io.write_line(1, wide_line.trim_end()).ok();
                     wide_line.clear();
                 }
             } else {
@@ -418,27 +418,27 @@ fn list_directory(
                 } else {
                     format!("{:>14}", grouped(entry.size))
                 };
-                let _ = io.write_line(
+                io.write_line(
                     1,
                     &format!(
                         "{}    {size} {name}",
                         listing_time(interpreter, &entry.path)
                     ),
-                );
+                ).ok();
             }
         }
         if options.wide && !wide_line.is_empty() {
-            let _ = io.write_line(1, wide_line.trim_end());
+            io.write_line(1, wide_line.trim_end()).ok();
         }
         if !options.bare {
-            let _ = io.write_line(
+            io.write_line(
                 1,
                 &format!(
                     "{:>16} File(s) {:>14} bytes",
                     local.files,
                     grouped(local.bytes)
                 ),
-            );
+            ).ok();
         }
         totals.files += local.files;
         totals.directories += local.directories;
@@ -513,20 +513,20 @@ pub(crate) fn dir(interpreter: &mut Interpreter, invocation: &Invocation<'_>) ->
     }
     if !options.bare {
         if options.recursive {
-            let _ = invocation.io.write_line(1, "");
-            let _ = invocation.io.write_line(1, "     Total Files Listed:");
-            let _ = invocation.io.write_line(
+            invocation.io.write_line(1, "").ok();
+            invocation.io.write_line(1, "     Total Files Listed:").ok();
+            invocation.io.write_line(
                 1,
                 &format!(
                     "{:>16} File(s) {:>14} bytes",
                     totals.files,
                     grouped(totals.bytes)
                 ),
-            );
+            ).ok();
         }
-        let _ = invocation
+        invocation
             .io
-            .write_line(1, &format!("{:>16} Dir(s)", totals.directories));
+            .write_line(1, &format!("{:>16} Dir(s)", totals.directories)).ok();
     }
     interpreter.finish(0)
 }
@@ -555,13 +555,13 @@ pub(crate) fn type_command(interpreter: &mut Interpreter, invocation: &Invocatio
     let headers = files.len() > 1;
     for file in &files {
         if headers {
-            let _ = invocation
+            invocation
                 .io
-                .write_text(2, &format!("\r\n{}\r\n\r\n\r\n", file_name(file)));
+                .write_text(2, &format!("\r\n{}\r\n\r\n\r\n", file_name(file))).ok();
         }
         match std::fs::read(file) {
             Ok(bytes) => {
-                let _ = invocation.io.write_bytes(1, &bytes);
+                invocation.io.write_bytes(1, &bytes).ok();
             }
             Err(error) => {
                 interpreter.write_error(error_message(&error));
@@ -585,7 +585,7 @@ enum Overwrite {
 
 /// Asks whether `target` may be replaced; anything but `Y` or `A` skips it.
 fn ask_overwrite(io: &Io, target: &Path) -> Overwrite {
-    let _ = io.write_text(1, &format!("Overwrite {}? (Yes/No/All): ", shown(target)));
+    io.write_text(1, &format!("Overwrite {}? (Yes/No/All): ", shown(target))).ok();
     match read_answer(io) {
         Some('Y') => Overwrite::Yes,
         Some('A') => Overwrite::All,
@@ -649,7 +649,7 @@ pub(crate) fn copy(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
         .collect();
     if sources.is_empty() {
         interpreter.write_error(FILE_NOT_FOUND);
-        let _ = invocation.io.write_line(1, "        0 file(s) copied.");
+        invocation.io.write_line(1, "        0 file(s) copied.").ok();
         return interpreter.finish(LEVEL_FAILURE);
     }
     let target = target_text.map_or_else(|| full("."), |text| full(&text));
@@ -662,7 +662,7 @@ pub(crate) fn copy(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
         let target_file = target_for(first_source, &target, target.is_dir());
         let mut content = Vec::new();
         for source in &sources {
-            let _ = invocation.io.write_line(1, &file_name(source));
+            invocation.io.write_line(1, &file_name(source)).ok();
             match std::fs::read(source) {
                 Ok(bytes) => content.extend_from_slice(&bytes),
                 Err(error) => {
@@ -675,7 +675,7 @@ pub(crate) fn copy(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
             interpreter.write_error(error_message(&error));
             return interpreter.finish(LEVEL_FAILURE);
         }
-        let _ = invocation.io.write_line(1, "        1 file(s) copied.");
+        invocation.io.write_line(1, "        1 file(s) copied.").ok();
         return interpreter.finish(0);
     }
     let target_is_directory = target.is_dir();
@@ -690,7 +690,7 @@ pub(crate) fn copy(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
             continue;
         }
         if several {
-            let _ = invocation.io.write_line(1, &shown(source));
+            invocation.io.write_line(1, &shown(source)).ok();
         }
         if confirm && target_file.exists() {
             match ask_overwrite(&invocation.io, &target_file) {
@@ -707,9 +707,9 @@ pub(crate) fn copy(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
             }
         }
     }
-    let _ = invocation
+    invocation
         .io
-        .write_line(1, &format!("{copied:>9} file(s) copied."));
+        .write_line(1, &format!("{copied:>9} file(s) copied.")).ok();
     interpreter.finish(if failed && copied == 0 {
         LEVEL_FAILURE
     } else {
@@ -782,9 +782,9 @@ pub(crate) fn move_command(interpreter: &mut Interpreter, invocation: &Invocatio
         } else {
             "file(s)"
         };
-        let _ = invocation
+        invocation
             .io
-            .write_line(1, &format!("{moved:>9} {noun} moved."));
+            .write_line(1, &format!("{moved:>9} {noun} moved.")).ok();
     }
     interpreter.finish(if failed { LEVEL_FAILURE } else { 0 })
 }
@@ -821,10 +821,10 @@ pub(crate) fn del(interpreter: &mut Interpreter, invocation: &Invocation<'_>) ->
         };
         let everything = name_pattern == "*" || name_pattern == "*.*";
         if everything && !quiet && !prompt_each {
-            let _ = invocation.io.write_text(
+            invocation.io.write_text(
                 1,
                 &format!("{}\\*, Are you sure (Y/N)? ", shown_directory(&directory)),
-            );
+            ).ok();
             if read_answer(&invocation.io) != Some('Y') {
                 continue;
             }
@@ -849,9 +849,9 @@ pub(crate) fn del(interpreter: &mut Interpreter, invocation: &Invocation<'_>) ->
                 }
                 found = true;
                 if prompt_each {
-                    let _ = invocation
+                    invocation
                         .io
-                        .write_text(1, &format!("{}, Delete (Y/N)? ", shown(&entry.path)));
+                        .write_text(1, &format!("{}, Delete (Y/N)? ", shown(&entry.path))).ok();
                     if read_answer(&invocation.io) != Some('Y') {
                         continue;
                     }
@@ -859,9 +859,9 @@ pub(crate) fn del(interpreter: &mut Interpreter, invocation: &Invocation<'_>) ->
                 match changes.remove_file(&entry.path) {
                     Ok(()) => {
                         if recursive {
-                            let _ = invocation
+                            invocation
                                 .io
-                                .write_line(1, &format!("Deleted file - {}", shown(&entry.path)));
+                                .write_line(1, &format!("Deleted file - {}", shown(&entry.path))).ok();
                         }
                     }
                     Err(error) => {
@@ -1035,9 +1035,9 @@ pub(crate) fn rd(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -> 
             continue;
         }
         if recursive && !quiet {
-            let _ = invocation
+            invocation
                 .io
-                .write_text(1, &format!("{name}, Are you sure (Y/N)? "));
+                .write_text(1, &format!("{name}, Are you sure (Y/N)? ")).ok();
             if read_answer(&invocation.io) != Some('Y') {
                 continue;
             }
@@ -1079,9 +1079,9 @@ pub(crate) fn mklink(interpreter: &mut Interpreter, invocation: &Invocation<'_>)
     let changes = std::sync::Arc::clone(&interpreter.changes);
     match changes.create_link(&link_path, &target_path, kind) {
         Ok(()) => {
-            let _ = invocation
+            invocation
                 .io
-                .write_line(1, &format!("{description} {link} <<===>> {target}"));
+                .write_line(1, &format!("{description} {link} <<===>> {target}")).ok();
             interpreter.finish_keep()
         }
         Err(error) => {

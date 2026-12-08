@@ -136,7 +136,7 @@ proptest! {
             Ok(tree) => {
                 prop_assert_eq!(tree.text(), text.as_str());
                 check_ranges(&tree);
-                let _ = tree.to_value();
+                tree.to_value().ok();
                 let root = KeyPath::parse(&tree.canonical_key(nurt_doc::formats::xml::Target::Element(tree.root()))).unwrap();
                 let added = KeyPath::parse(&format!("{root}.mutation-check")).unwrap();
                 if let Ok(change) = tree.set(&added, &Value::Text("v".into()), true) {

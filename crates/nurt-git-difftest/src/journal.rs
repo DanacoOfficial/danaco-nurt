@@ -260,13 +260,13 @@ impl RecordingTx<'_> {
 
     fn fail_and_restore(&mut self, error: Error) -> Error {
         self.failed = true;
-        let _ = self.restore_changed();
+        self.restore_changed().ok();
         error
     }
 
     fn restore_changed(&mut self) -> Result<Vec<PathBuf>, (PathBuf, io::Error)> {
         for path in std::mem::take(&mut self.staged).into_values() {
-            let _ = fs::remove_file(path);
+            fs::remove_file(path).ok();
         }
         let changed: Vec<TargetRecord> = self
             .targets
@@ -580,7 +580,7 @@ impl MutationTx for RecordingTx<'_> {
     fn commit(mut self: Box<Self>) -> ContractResult<OpHandle> {
         self.ensure_open()?;
         for path in std::mem::take(&mut self.staged).into_values() {
-            let _ = fs::remove_file(path);
+            fs::remove_file(path).ok();
         }
         let changed: Vec<TargetRecord> = self
             .targets
@@ -668,7 +668,7 @@ fn restore_all(
         restore(&target.path, &target.saved).map_err(|error| (target.path.clone(), error))?;
     }
     for dir in created_dirs.iter().rev() {
-        let _ = fs::remove_dir(dir);
+        fs::remove_dir(dir).ok();
     }
     Ok(())
 }
@@ -1385,7 +1385,7 @@ mod tests {
         }
         tx.preserve(&targets).unwrap();
         for index in 0..targets.len() {
-            tx.apply(TargetIndex(index as u32), Mutation::Remove)
+            tx.apply(TargetIndex(num_traits::AsPrimitive::<u32>::as_(index)), Mutation::Remove)
                 .unwrap();
         }
         tx.commit().unwrap();

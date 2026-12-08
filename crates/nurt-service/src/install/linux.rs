@@ -619,7 +619,7 @@ pub(crate) fn uninstall_with(
     let mut notes = Vec::new();
     match &manager {
         Ok(manager) => {
-            let _ = manager.stop(UNIT_NAME);
+            manager.stop(UNIT_NAME).ok();
             if let Err(error) = manager.disable(UNIT_NAME) {
                 notes.push(format!("systemd did not disable {UNIT_NAME}: {}", error.message));
             }
@@ -632,7 +632,7 @@ pub(crate) fn uninstall_with(
     let files = files_named(&manifest.files, UNIT_NAME, &mut notes);
     let removed = remove_files(&files)?;
     if let Ok(manager) = &manager {
-        let _ = manager.reload();
+        manager.reload().ok();
     }
     Ok(UninstallReport {
         mode: manifest.mode,

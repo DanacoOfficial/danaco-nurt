@@ -59,12 +59,12 @@ pub(crate) fn preserve_copy(
     let temp = temp_dir.join_name(name)?;
     discard(fs, scope, &temp)?;
     let mode = copy_into(fs, scope, source, &temp, allow_clone).inspect_err(|_| {
-        let _ = discard(fs, scope, &temp);
+        discard(fs, scope, &temp).ok();
     })?;
     let durable = sync_copy(fs, scope, &temp)
         .and_then(|()| fs.rename(scope, &temp, blob, RenameMode::NoReplace));
     if let Err(error) = durable {
-        let _ = discard(fs, scope, &temp);
+        discard(fs, scope, &temp).ok();
         return Err(error);
     }
     sync_parents(fs, scope, &[&temp, blob])?;
@@ -271,7 +271,7 @@ pub(crate) fn copy_entry(
                         modified_ns: Some(meta.basic.modified_ns),
                         ..MetaChange::default()
                     };
-                    let _ = fs.set_meta(scope, &to, &timed);
+                    fs.set_meta(scope, &to, &timed).ok();
                 }
             }
             FileKind::File | FileKind::Special | _ => {

@@ -161,7 +161,7 @@ impl CursorStore {
         if let Some(dir) = &self.dir
             && let Ok(bytes) = serde_json::to_vec(&stored)
         {
-            let _ = write_atomic(&dir.join(format!("{entry}.{ENTRY_EXTENSION}")), &bytes);
+            write_atomic(&dir.join(format!("{entry}.{ENTRY_EXTENSION}")), &bytes).ok();
         }
         self.evict_expired(now);
         self.lock().insert(entry, Arc::new(stored));
@@ -242,7 +242,7 @@ impl CursorStore {
         };
         if let Some(dir) = &self.dir {
             for entry in expired {
-                let _ = fs::remove_file(dir.join(format!("{entry}.{ENTRY_EXTENSION}")));
+                fs::remove_file(dir.join(format!("{entry}.{ENTRY_EXTENSION}"))).ok();
             }
         }
     }
@@ -548,8 +548,8 @@ mod tests {
     fn adding_a_result_drops_the_expired_ones_from_memory_and_disk() {
         let temp = tempfile::tempdir().unwrap();
         let store = CursorStore::new(Some(temp.path().to_path_buf()), TTL);
-        let _ = store.first_page(records(3), 1, &program(), at(0));
-        let _ = store.first_page(records(3), 1, &program(), at(TTL.as_secs()));
+        _ = store.first_page(records(3), 1, &program(), at(0));
+        _ = store.first_page(records(3), 1, &program(), at(TTL.as_secs()));
         let files = fs::read_dir(temp.path().join(CURSOR_DIR)).unwrap().count();
         assert_eq!(files, 1);
         assert_eq!(store.sweep(at(TTL.as_secs())), 0);

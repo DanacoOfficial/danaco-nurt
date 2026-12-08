@@ -504,7 +504,7 @@ impl State {
     /// Writes an error message to standard error.
     pub(crate) fn report(&self, message: &str) {
         let text = self.format_error(message);
-        let _ = std::io::stderr().write_all(text.as_bytes());
+        std::io::stderr().write_all(text.as_bytes()).ok();
     }
 
     /// Returns the value of a variable that the shell computes, or `None` when

@@ -521,7 +521,7 @@ fn step_ops(fs: &dyn FsWrite, step: &Step) -> Result<Vec<FileOp>, i32> {
 }
 
 fn seconds_to_ns(seconds: f64) -> i64 {
-    (seconds * 1e9).round() as i64
+    num_traits::AsPrimitive::<i64>::as_((seconds * 1e9).round())
 }
 
 fn directory_has_entries(fs: &dyn FsWrite, path: &AbsPath) -> Result<bool, i32> {
@@ -723,7 +723,7 @@ fn direct_copy(
         )
         .and_then(|()| fs.rename(scope, &staged, dst, RenameMode::Replace));
     if let Err(error) = replace {
-        let _ = fs.remove_file(scope, &staged);
+        fs.remove_file(scope, &staged).ok();
         return Err(fs_errno(&error));
     }
     Ok(())
@@ -776,7 +776,7 @@ fn apply_created_modes(created: &[(PathBuf, u32)]) {
     for (path, mode) in created {
         use std::os::unix::fs::PermissionsExt;
         let wanted = effective_mode(*mode);
-        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(wanted));
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(wanted)).ok();
     }
     #[cfg(not(unix))]
     let _ = created;
@@ -841,7 +841,7 @@ pub fn begin_open_write(path: &Path, open_flags: i32) -> Option<PendingWrite> {
 
 /// Gives up the entry of an open that failed; nothing was changed.
 pub fn abort_open_write(pending: PendingWrite) {
-    let _ = pending.tx.rollback(RollbackReason::TargetFailed);
+    pending.tx.rollback(RollbackReason::TargetFailed).ok();
 }
 
 /// Keeps the entry of an open file until its descriptor is closed.
@@ -861,7 +861,7 @@ fn finish_pending(mut pending: PendingWrite) {
         declared: Some(TargetIndex(0)),
     };
     if pending.tx.observe_external(&[change]).is_ok() {
-        let _ = pending.tx.commit();
+        pending.tx.commit().ok();
     }
 }
 

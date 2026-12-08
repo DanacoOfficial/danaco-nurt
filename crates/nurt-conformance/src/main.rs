@@ -134,7 +134,7 @@ fn main() -> ExitCode {
     match outcome {
         Ok(code) => code,
         Err(error) => {
-            let _ = writeln!(std::io::stderr(), "nurt-conformance: {error}");
+            writeln!(std::io::stderr(), "nurt-conformance: {error}").ok();
             ExitCode::from(EXIT_INVALID)
         }
     }

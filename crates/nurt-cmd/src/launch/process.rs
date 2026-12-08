@@ -90,7 +90,7 @@ impl Running {
             wait_forwarding(&mut self.child)
         };
         for pump in self.pumps.drain(..) {
-            let _ = pump.join();
+            pump.join().ok();
         }
         let code = status.map_or(LEVEL_FAILURE, os::exit_code);
         if code == os::STATUS_CONTROL_C_EXIT {
@@ -105,12 +105,14 @@ impl Running {
         let Self {
             mut child, pumps, ..
         } = self;
-        let _ = thread::Builder::new().spawn(move || {
-            let _ = child.wait();
-            for pump in pumps {
-                let _ = pump.join();
-            }
-        });
+        thread::Builder::new()
+            .spawn(move || {
+                child.wait().ok();
+                for pump in pumps {
+                    pump.join().ok();
+                }
+            })
+            .ok();
     }
 }
 
@@ -280,7 +282,7 @@ pub(crate) fn spawn(
         && let Some(stdin) = child.stdin.take()
     {
         let source = io.clone();
-        let _ = thread::Builder::new().spawn(move || pump_input(stdin, &source));
+        thread::Builder::new().spawn(move || pump_input(stdin, &source)).ok();
     }
     if let Some(reader) = merged_reader {
         let target = io.clone();

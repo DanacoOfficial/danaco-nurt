@@ -314,7 +314,7 @@ pub(crate) fn native_callback(env: napi_env, callback: RawCallback, data: *mut c
 /// Encodes a value handle.
 pub(crate) fn to_napi(value: Value) -> napi_value {
     let bits = ((u64::from(value.slot()) + 1) << 32) | u64::from(value.epoch());
-    bits as usize as napi_value
+    num_traits::AsPrimitive::<usize>::as_(bits) as napi_value
 }
 
 /// Decodes a value handle; `None` for `NULL`.
@@ -324,7 +324,7 @@ pub(crate) fn from_napi(raw: napi_value) -> Option<Value> {
     if slot == 0 {
         return None;
     }
-    Some(Value::from_raw(slot - 1, bits as u32))
+    Some(Value::from_raw(slot - 1, num_traits::AsPrimitive::<u32>::as_(bits)))
 }
 
 /// Decodes a value argument; `napi_invalid_arg` for `NULL`.
@@ -334,7 +334,7 @@ pub(crate) fn arg(raw: napi_value) -> Result<Value, napi_status> {
 
 /// Encodes a persistent handle.
 pub(crate) fn ref_to_napi(handle: Persistent) -> napi_ref {
-    (handle.id() + 1) as usize as napi_ref
+    num_traits::AsPrimitive::<usize>::as_(handle.id() + 1) as napi_ref
 }
 
 /// Decodes a persistent handle; `napi_invalid_arg` for `NULL`.

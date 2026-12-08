@@ -226,7 +226,7 @@ impl VolumeProbe {
             let spawned = thread::Builder::new()
                 .name("nurt-volume-probe".to_owned())
                 .spawn(move || {
-                    let _ = sender.send((index, lookup(&mount)));
+                    sender.send((index, lookup(&mount))).ok();
                 });
             match spawned {
                 Ok(_) => {

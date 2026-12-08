@@ -67,7 +67,7 @@ fn writes_conflict_markers_like_git_in_merge_style() {
         .index
         .entries()
         .iter()
-        .map(|e| e.stage_raw() as u8)
+        .map(|e| num_traits::AsPrimitive::<u8>::as_(e.stage_raw()))
         .collect();
     assert_eq!(stages, vec![1, 2, 3]);
     assert_eq!(out.conflicted_paths(), vec!["f"]);

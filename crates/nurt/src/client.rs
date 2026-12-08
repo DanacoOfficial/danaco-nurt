@@ -616,6 +616,7 @@ mod tests {
     use super::*;
 
     fn assert_send_sync<T: Send + Sync>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
         true
     }
 

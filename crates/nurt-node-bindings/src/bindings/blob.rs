@@ -166,9 +166,9 @@ fn slice(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let start = call.arg(scope, 0);
     let end = call.arg(scope, 1);
     let length = data.range().len();
-    let start = (scope.as_number(start).unwrap_or(0.0).max(0.0) as usize).min(length);
+    let start = num_traits::AsPrimitive::<usize>::as_(scope.as_number(start).unwrap_or(0.0).max(0.0)).min(length);
     let end =
-        (scope.as_number(end).unwrap_or(length as f64).max(0.0) as usize).clamp(start, length);
+        num_traits::AsPrimitive::<usize>::as_(scope.as_number(end).unwrap_or(length as f64).max(0.0)).clamp(start, length);
     make_handle(
         scope,
         Rc::new(BlobData {

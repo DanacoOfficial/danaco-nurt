@@ -299,19 +299,19 @@ impl Module for StreamModule {
                 if g.closed {
                     return Err(closed_error());
                 }
-                Value::Int64(g.bytes.len() as i64)
+                Value::Int64(num_traits::AsPrimitive::<i64>::as_(g.bytes.len()))
             }
             "position" => {
                 if g.closed {
                     return Err(closed_error());
                 }
-                Value::Int64(g.pos as i64)
+                Value::Int64(num_traits::AsPrimitive::<i64>::as_(g.pos))
             }
             "canread" => Value::Bool(g.can_read && !g.closed),
             "canwrite" => Value::Bool(g.can_write && !g.closed),
             "canseek" => Value::Bool(!g.closed),
             "cantimeout" => Value::Bool(false),
-            "capacity" => Value::Int32(g.bytes.capacity() as i32),
+            "capacity" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(g.bytes.capacity())),
             "name" => match &g.file {
                 Some(f) => Value::string(f.path.to_string_lossy().into_owned()),
                 None => return Ok(None),
@@ -395,7 +395,7 @@ impl Module for StreamModule {
                         *slot = Value::Byte(*b);
                     }
                 }
-                Ok(Some(Value::Int32(data.len() as i32)))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(data.len()))))
             }
             ("readbyte", 0) => {
                 let mut g = s.0.lock();
@@ -429,8 +429,8 @@ impl Module for StreamModule {
                 check(&g)?;
                 let base = match origin {
                     0 => 0i64,
-                    1 => g.pos as i64,
-                    _ => g.bytes.len() as i64,
+                    1 => num_traits::AsPrimitive::<i64>::as_(g.pos),
+                    _ => num_traits::AsPrimitive::<i64>::as_(g.bytes.len()),
                 };
                 let target = base + offset;
                 if target < 0 {
@@ -439,7 +439,7 @@ impl Module for StreamModule {
                         "An attempt was made to move the position before the beginning of the stream.",
                     ));
                 }
-                g.pos = target as usize;
+                g.pos = num_traits::AsPrimitive::<usize>::as_(target);
                 Ok(Some(Value::Int64(target)))
             }
             ("setlength", 1) => {
@@ -505,7 +505,7 @@ impl Module for StreamModule {
         if let Some(s) = obj.data::<StreamData>() {
             let mut g = s.0.lock();
             if !g.closed {
-                let _ = g.flush_with(None);
+                g.flush_with(None).ok();
                 g.closed = true;
             }
         }
@@ -776,7 +776,7 @@ impl Module for ReaderModule {
                         *slot = Value::Char(*u);
                     }
                 }
-                Ok(Some(Value::Int32(chunk.len() as i32)))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(chunk.len()))))
             }
             ("close" | "dispose", 0) => {
                 *r.closed.lock() = true;
@@ -1096,7 +1096,7 @@ impl Module for WriterModule {
         {
             let mut g = s.0.lock();
             if !g.closed {
-                let _ = g.flush_with(None);
+                g.flush_with(None).ok();
                 g.closed = true;
             }
         }
@@ -1364,7 +1364,7 @@ impl Module for BinaryWriterModule {
                         let mut out = Vec::new();
                         let mut len = data.len();
                         loop {
-                            let low = (len & 0x7f) as u8;
+                            let low = num_traits::AsPrimitive::<u8>::as_(len & 0x7f);
                             len >>= 7;
                             if len == 0 {
                                 out.push(low);
@@ -1405,11 +1405,11 @@ impl Module for BinaryWriterModule {
                 let mut g = s.0.lock();
                 let base = match origin {
                     0 => 0i64,
-                    1 => g.pos as i64,
-                    _ => g.bytes.len() as i64,
+                    1 => num_traits::AsPrimitive::<i64>::as_(g.pos),
+                    _ => num_traits::AsPrimitive::<i64>::as_(g.bytes.len()),
                 };
                 g.pos = usize::try_from(base + offset).map_err(|_| arg_range("offset"))?;
-                Ok(Some(Value::Int64(g.pos as i64)))
+                Ok(Some(Value::Int64(num_traits::AsPrimitive::<i64>::as_(g.pos))))
             }
             ("close" | "dispose", 0) => {
                 let mut g = s.0.lock();

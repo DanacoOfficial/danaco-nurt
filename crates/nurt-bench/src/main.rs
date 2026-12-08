@@ -212,11 +212,11 @@ struct PairsArgs {
 }
 
 fn say(text: &str) {
-    let _ = writeln!(std::io::stdout().lock(), "{text}");
+    writeln!(std::io::stdout().lock(), "{text}").ok();
 }
 
 fn note(text: &str) {
-    let _ = writeln!(std::io::stderr().lock(), "{text}");
+    writeln!(std::io::stderr().lock(), "{text}").ok();
 }
 
 fn select(tasks: Vec<TaskFile>, filters: &[String]) -> Vec<TaskFile> {

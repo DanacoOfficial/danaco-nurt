@@ -64,15 +64,15 @@ fn ask(
     current: &str,
     question: &str,
 ) -> Flow {
-    let _ = invocation.io.write_line(1, current);
-    let _ = invocation.io.write_text(1, question);
+    invocation.io.write_line(1, current).ok();
+    invocation.io.write_text(1, question).ok();
     let answer = invocation
         .io
         .read_line(0)
         .ok()
         .flatten()
         .unwrap_or_default();
-    let _ = invocation.io.write_text(1, "\r\n");
+    invocation.io.write_text(1, "\r\n").ok();
     if trim_blanks(&answer).is_empty() {
         return interpreter.finish(0);
     }
@@ -85,7 +85,7 @@ pub(crate) fn date(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
     let operand = trim_blanks(invocation.arguments);
     let now = ZonedDateTime::now();
     if is_show_only(operand) {
-        let _ = invocation.io.write_line(1, &short_date(&now));
+        invocation.io.write_line(1, &short_date(&now)).ok();
         return interpreter.finish(0);
     }
     if !operand.is_empty() {
@@ -105,7 +105,7 @@ pub(crate) fn time(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
     let operand = trim_blanks(invocation.arguments);
     let now = ZonedDateTime::now();
     if is_show_only(operand) {
-        let _ = invocation.io.write_line(1, &short_time(&now));
+        invocation.io.write_line(1, &short_time(&now)).ok();
         return interpreter.finish(0);
     }
     if !operand.is_empty() {

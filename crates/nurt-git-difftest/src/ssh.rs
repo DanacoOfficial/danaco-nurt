@@ -150,10 +150,10 @@ impl SshServer {
 impl Drop for SshServer {
     fn drop(&mut self) {
         if let Some(stop) = self.stop.take() {
-            let _ = stop.send(());
+            stop.send(()).ok();
         }
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }
@@ -244,7 +244,7 @@ async fn serve(
                 let config = Arc::clone(&config);
                 tokio::spawn(async move {
                     if let Ok(session) = server::run_stream(config, stream, handler).await {
-                        let _ = session.await;
+                        session.await.ok();
                     }
                 });
             }
@@ -400,18 +400,18 @@ async fn run_exec(
             let input = async {
                 if let Some(mut stdin) = stdin {
                     let mut reader = read.make_reader();
-                    let _ = tokio::io::copy(&mut reader, &mut stdin).await;
+                    tokio::io::copy(&mut reader, &mut stdin).await.ok();
                 }
             };
             let output = async {
                 let out = async {
                     if let Some(stdout) = stdout {
-                        let _ = write.data(stdout).await;
+                        write.data(stdout).await.ok();
                     }
                 };
                 let err = async {
                     if let Some(stderr) = stderr {
-                        let _ = write.extended_data(STDERR_DATA, stderr).await;
+                        write.extended_data(STDERR_DATA, stderr).await.ok();
                     }
                 };
                 tokio::join!(out, err);
@@ -437,9 +437,9 @@ async fn run_exec(
         }
         Err(_) => EXIT_NOT_STARTED,
     };
-    let _ = write.exit_status(status).await;
-    let _ = write.eof().await;
-    let _ = write.close().await;
+    write.exit_status(status).await.ok();
+    write.eof().await.ok();
+    write.close().await.ok();
 }
 
 /// Value of `GIT_SSH_COMMAND` for the `git` side: a POSIX shell command that

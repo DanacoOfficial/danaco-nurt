@@ -206,7 +206,7 @@ impl Engine<'_> {
             Work::Http(record) => Reply::Http(self.http(record)),
             Work::Ws(record) => Reply::Ws(self.ws(record)),
         };
-        let _ = job.reply.send(reply);
+        job.reply.send(reply).ok();
     }
 
     /// Announces the address and runs the `on_listen` pipeline.
@@ -563,7 +563,7 @@ mod tests {
             .unwrap();
         stream.write_all(request.as_bytes()).unwrap();
         let mut text = String::new();
-        let _ = stream.read_to_string(&mut text);
+        stream.read_to_string(&mut text).ok();
         text
     }
 
@@ -627,7 +627,7 @@ mod tests {
                     Incoming::Text("echo ping".to_owned())
                 );
                 socket.send_close(1000, "").unwrap();
-                let _ = socket.receive();
+                socket.receive().ok();
                 drop(socket);
                 for request in [
                     "GET /hello HTTP/1.1\r\nHost: x\r\n\r\n",

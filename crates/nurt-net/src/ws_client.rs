@@ -286,7 +286,7 @@ impl Spec {
 pub(crate) fn client_config(ca: Option<&Path>) -> Result<Arc<ClientConfig>> {
     let mut roots = RootCertStore::empty();
     for der in rustls_native_certs::load_native_certs().certs {
-        let _ = roots.add(der);
+        roots.add(der).ok();
     }
     if let Some(path) = ca {
         let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(path)
@@ -400,9 +400,9 @@ fn open(spec: &Spec, deadline: Instant) -> Result<Stream> {
         .ok_or_else(|| network_error(spec, "resolve", "the host has no address"))?;
     let socket = TcpStream::connect_timeout(&address, remaining(deadline, spec)?)
         .map_err(|error| network_error(spec, "connect to", error))?;
-    let _ = socket.set_nodelay(true);
-    let _ = socket.set_read_timeout(Some(SLICE));
-    let _ = socket.set_write_timeout(Some(remaining(deadline, spec)?));
+    socket.set_nodelay(true).ok();
+    socket.set_read_timeout(Some(SLICE)).ok();
+    socket.set_write_timeout(Some(remaining(deadline, spec)?)).ok();
     if !spec.secure {
         return Ok(Stream::Plain(socket));
     }
@@ -583,7 +583,7 @@ fn receive_all(
             Err(error) => return Err(ws_failure(spec, &error)),
         }
     }
-    let _ = socket.send_close(1000, "");
+    socket.send_close(1000, "").ok();
     Ok(records)
 }
 
@@ -599,7 +599,7 @@ fn connect(spec: &Spec, ctx: &ExecCtx) -> Result<Vec<Record>> {
         .map_err(|error| network_error(spec, "write to", error))?;
     let head = read_head(&mut stream, deadline, spec)?;
     check_answer(&head, &key, spec)?;
-    let _ = stream.socket().set_read_timeout(Some(SLICE));
+    stream.socket().set_read_timeout(Some(SLICE)).ok();
     let mut socket = WsConnection::new(stream, true, spec.max_message);
     send_all(&mut socket, spec)?;
     receive_all(&mut socket, spec, deadline, ctx)
@@ -743,14 +743,14 @@ mod tests {
             while Instant::now() < deadline {
                 match socket.receive() {
                     Ok(Incoming::Text(text)) => {
-                        let _ = socket.send_text(&format!("echo {text}"));
+                        socket.send_text(&format!("echo {text}")).ok();
                         if matches!(mode, Mode::CloseAfterOne) {
-                            let _ = socket.send_close(4001, "enough");
+                            socket.send_close(4001, "enough").ok();
                             break;
                         }
                     }
                     Ok(Incoming::Binary(bytes)) => {
-                        let _ = socket.send_binary(&bytes);
+                        socket.send_binary(&bytes).ok();
                     }
                     Ok(Incoming::Idle) => {}
                     Ok(Incoming::Close(..)) | Err(_) => break,

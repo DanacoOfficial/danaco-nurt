@@ -205,7 +205,7 @@ fn reference_index(shape: &Shape, at: &Position, index: usize, random: u64, same
     let relative = (random * random) >> 32;
     let relative = area - 1 - ((area * relative) >> 32);
     let start = if at.pass != 0 && at.slice != SYNC_POINTS - 1 { (at.slice + 1) * segment } else { 0 };
-    ((start as u64 + relative) % shape.lane_length as u64) as usize
+    num_traits::AsPrimitive::<usize>::as_((start as u64 + relative) % shape.lane_length as u64)
 }
 
 /// The next block of addresses of data-independent indexing.

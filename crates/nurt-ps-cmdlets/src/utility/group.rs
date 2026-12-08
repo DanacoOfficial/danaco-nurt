@@ -149,12 +149,12 @@ struct Totals {
 }
 
 fn text_stats(text: &str, ignore_whitespace: bool) -> (i32, i32, i32) {
-    let lines = text.lines().count() as i32;
-    let words = text.split_whitespace().count() as i32;
+    let lines = num_traits::AsPrimitive::<i32>::as_(text.lines().count());
+    let words = num_traits::AsPrimitive::<i32>::as_(text.split_whitespace().count());
     let characters = if ignore_whitespace {
-        text.chars().filter(|c| !c.is_whitespace()).count() as i32
+        num_traits::AsPrimitive::<i32>::as_(text.chars().filter(|c| !c.is_whitespace()).count())
     } else {
-        text.chars().count() as i32
+        num_traits::AsPrimitive::<i32>::as_(text.chars().count())
     };
     (lines, words, characters)
 }

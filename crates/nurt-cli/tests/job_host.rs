@@ -176,7 +176,7 @@ impl Account {
 impl Drop for Account {
     fn drop(&mut self) {
         for pid in self.supervisors() {
-            let _ = Command::new("kill").arg(&pid).status();
+            Command::new("kill").arg(&pid).status().ok();
         }
     }
 }

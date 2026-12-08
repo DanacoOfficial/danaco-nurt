@@ -152,7 +152,7 @@ fn drain<R: Read + Send + 'static>(stream: Option<R>) -> thread::JoinHandle<Vec<
     thread::spawn(move || {
         let mut buffer = Vec::new();
         if let Some(mut stream) = stream {
-            let _ = stream.read_to_end(&mut buffer);
+            stream.read_to_end(&mut buffer).ok();
         }
         buffer
     })

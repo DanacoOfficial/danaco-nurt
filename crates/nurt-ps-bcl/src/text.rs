@@ -102,9 +102,9 @@ impl Module for StringBuilderModule {
             return Ok(None);
         };
         Ok(Some(match name {
-            "length" => Value::Int32(b.units.lock().len() as i32),
-            "capacity" => Value::Int32(b.units.lock().capacity().max(16) as i32),
-            "maxcapacity" => Value::Int32(b.max_capacity.min(i32::MAX as usize) as i32),
+            "length" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(b.units.lock().len())),
+            "capacity" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(b.units.lock().capacity().max(16))),
+            "maxcapacity" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(b.max_capacity.min(i32::MAX as usize))),
             _ => return Ok(None),
         }))
     }
@@ -318,7 +318,7 @@ impl Module for StringBuilderModule {
                     None => false,
                 })))
             }
-            "ensurecapacity" => Ok(Some(Value::Int32(b.units.lock().capacity().max(16) as i32))),
+            "ensurecapacity" => Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(b.units.lock().capacity().max(16))))),
             "copyto" => Ok(None),
             "chars" => {
                 let i = to_usize(cx, &arg(args, 0), "index")?;
@@ -639,7 +639,7 @@ fn by_code_page(page: i64) -> Option<EncData> {
     let simple = |kind: EncKind, bom: bool| EncData {
         kind,
         bom,
-        code_page: page as i32,
+        code_page: num_traits::AsPrimitive::<i32>::as_(page),
         throw: false,
     };
     Some(match page {
@@ -864,7 +864,7 @@ impl Module for EncodingModule {
                     }
                     other => text_arg(cx, other),
                 };
-                Ok(Some(Value::Int32(e.byte_count(&text) as i32)))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(e.byte_count(&text)))))
             }
             ("getcharcount", 1) => {
                 let bytes = to_bytes(cx, &arg(args, 0))?;

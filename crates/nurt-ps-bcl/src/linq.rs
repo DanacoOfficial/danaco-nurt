@@ -173,7 +173,7 @@ impl Module for EnumerableModule {
                     return Err(arg_range("count"));
                 }
                 let items: Vec<Value> = (0..count)
-                    .map(|i| Value::Int32((start + i) as i32))
+                    .map(|i| Value::Int32(num_traits::AsPrimitive::<i32>::as_(start + i)))
                     .collect();
                 return Ok(Some(typed_array(cx, "System.Int32", items)));
             }
@@ -308,9 +308,9 @@ impl Module for EnumerableModule {
             }
             ("count" | "longcount", 1) => {
                 if name == "count" {
-                    Value::Int32(items.len() as i32)
+                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(items.len()))
                 } else {
-                    Value::Int64(items.len() as i64)
+                    Value::Int64(num_traits::AsPrimitive::<i64>::as_(items.len()))
                 }
             }
             ("count" | "longcount", 2) => {
@@ -321,7 +321,7 @@ impl Module for EnumerableModule {
                     }
                 }
                 if name == "count" {
-                    Value::Int32(n as i32)
+                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(n))
                 } else {
                     Value::Int64(n)
                 }

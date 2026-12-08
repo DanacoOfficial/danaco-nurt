@@ -399,7 +399,7 @@ mod tests {
         assert!(entropy(b"Zq8rT4vXm2LpW9sD") > 3.9);
         assert!(entropy(b"aaaaaaaaaaaaaaaa") < 0.1);
         assert!(entropy(b"passwordpassword") < 3.2);
-        assert_eq!(entropy(b""), 0.0);
+        assert!(entropy(b"").total_cmp(&0.0).is_eq());
     }
 
     #[test]

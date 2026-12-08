@@ -108,9 +108,9 @@ impl Drop for HttpServer {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         // The accept loop wakes up only for a connection.
-        let _ = TcpStream::connect(self.address);
+        TcpStream::connect(self.address).ok();
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }
@@ -131,7 +131,7 @@ fn serve(listener: &TcpListener, backend: &Backend, stop: &AtomicBool) {
             }
             if let Ok(stream) = stream {
                 scope.spawn(move || {
-                    let _ = backend.handle(&stream);
+                    backend.handle(&stream).ok();
                 });
             }
         }

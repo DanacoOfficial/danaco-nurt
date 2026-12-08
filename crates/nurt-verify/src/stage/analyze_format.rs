@@ -233,7 +233,7 @@ fn sample_of(ctx: &ExecCtx, dir: &Path, batch: &Batch, file: &str, limit: usize)
         .is_some_and(|parent| std::fs::create_dir_all(parent).is_ok())
         && std::fs::write(&target, &before).is_ok();
     if let Some(config) = &batch.config {
-        let _ = std::fs::copy(dir.join(config), scratch.join(config));
+        std::fs::copy(dir.join(config), scratch.join(config)).ok();
     }
     let mut command = vec![batch.program.to_string_lossy().into_owned()];
     command.extend(arguments);
@@ -242,7 +242,7 @@ fn sample_of(ctx: &ExecCtx, dir: &Path, batch: &Batch, file: &str, limit: usize)
     } else {
         None
     };
-    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::remove_dir_all(&scratch).ok();
     after.map_or_else(Vec::new, |after| changed_lines(&before, &after, limit))
 }
 

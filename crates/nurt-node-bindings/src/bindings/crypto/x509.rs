@@ -142,11 +142,11 @@ fn pss_parameters(parameters: Option<&[u8]>) -> (&'static str, i32) {
             _ => "sha1",
         };
     }
-    let _ = fields.context(1);
+    fields.context(1).ok();
     if let Ok(Some(content)) = fields.context(2)
         && let Ok(value) = Reader::new(content).small()
     {
-        salt = value as i32;
+        salt = num_traits::AsPrimitive::<i32>::as_(value);
     }
     (hash, salt)
 }
@@ -330,7 +330,7 @@ fn check_host(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let name = call.arg(scope, 0);
     let name = scope.to_rust_string(name)?;
     let flags = call.arg(scope, 1);
-    let flags = scope.as_number(flags).unwrap_or(0.0) as u32;
+    let flags = num_traits::AsPrimitive::<u32>::as_(scope.as_number(flags).unwrap_or(0.0));
     let wildcards = flags & 2 == 0;
     let names = alternative_names(&certificate.der);
     let dns: Vec<&String> = names.iter().filter(|(kind, _)| *kind == 0).map(|(_, text)| text).collect();

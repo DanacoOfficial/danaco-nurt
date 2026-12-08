@@ -234,7 +234,7 @@ fn run_worker(launch: WorkerLaunch) -> WorkerOutcome {
     }
     let ended = context.with(|scope| -> Result<i32, Stop> {
         match call_hook(scope, &state, "exit") {
-            Ok(code) => Ok(code.unwrap_or(0.0) as i32),
+            Ok(code) => Ok(num_traits::AsPrimitive::<i32>::as_(code.unwrap_or(0.0))),
             Err(thrown) => {
                 settle(scope, &state, Err(thrown))?;
                 Ok(0)

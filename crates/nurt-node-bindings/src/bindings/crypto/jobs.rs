@@ -117,7 +117,7 @@ pub(crate) fn hkdf_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<N
     let info = call.arg(scope, 4);
     let info = bytes(scope, info)?;
     let length = call.arg(scope, 5);
-    let length = number(scope, length).unwrap_or(0.0) as usize;
+    let length = num_traits::AsPrimitive::<usize>::as_(number(scope, length).unwrap_or(0.0));
     if Digest::new(&hash).is_none() {
         return Err(errors::node_error(ErrorKind::TypeError, "ERR_CRYPTO_INVALID_DIGEST", format!("Invalid digest: {hash}")));
     }
@@ -143,10 +143,10 @@ pub(crate) fn scrypt_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
     });
     let (r, p, length) = (r as u32, p as u32, length as usize);
     let invalid = || errors::node_error(ErrorKind::RangeError, "ERR_CRYPTO_INVALID_SCRYPT_PARAMS", "Invalid scrypt params");
-    if n < 2.0 || n.fract() != 0.0 || (n as u64).count_ones() != 1 || r == 0 || p == 0 {
+    if n < 2.0 || n.fract() != 0.0 || num_traits::AsPrimitive::<u64>::as_(n).count_ones() != 1 || r == 0 || p == 0 {
         return Err(invalid());
     }
-    let log_n = (n as u64).trailing_zeros() as u8;
+    let log_n = num_traits::AsPrimitive::<u8>::as_(num_traits::AsPrimitive::<u64>::as_(n).trailing_zeros());
     let memory = 128.0 * n * f64::from(r) + 128.0 * f64::from(r) * f64::from(p);
     if memory > maxmem {
         return Err(errors::node_error(
@@ -205,7 +205,7 @@ pub(crate) fn aes_cipher_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
     let data = call.arg(scope, 3);
     let data = bytes(scope, data)?;
     let variant = call.arg(scope, 4);
-    let variant = number(scope, variant).unwrap_or(-1.0) as i32;
+    let variant = num_traits::AsPrimitive::<i32>::as_(number(scope, variant).unwrap_or(-1.0));
     let iv = call.arg(scope, 5);
     let iv = undefined_or_bytes(scope, iv)?.unwrap_or_default();
     let length = call.arg(scope, 6);
@@ -217,7 +217,7 @@ pub(crate) fn aes_cipher_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
     Ok(Box::new(move |scope| {
         let failed = || operation_failed("Cipher job failed");
         let out = match kind {
-            0 => cipher::aes_ctr(&key, &iv, length.unwrap_or(64.0) as u32, &data).ok_or_else(failed)?,
+            0 => cipher::aes_ctr(&key, &iv, num_traits::AsPrimitive::<u32>::as_(length.unwrap_or(64.0)), &data).ok_or_else(failed)?,
             1 => {
                 if encrypt {
                     cipher::aes_cbc_encrypt(&key, &iv, &data)
@@ -226,7 +226,7 @@ pub(crate) fn aes_cipher_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
                 }
             }
             2 => {
-                let tag = length.unwrap_or(16.0) as usize;
+                let tag = num_traits::AsPrimitive::<usize>::as_(length.unwrap_or(16.0));
                 if encrypt {
                     cipher::gcm_seal(&key, &iv, &aad, &data, tag).ok_or_else(failed)?
                 } else {
@@ -447,9 +447,9 @@ pub(crate) fn rsa_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     let variant = call.arg(scope, 1);
     let pss_variant = number(scope, variant) == Some(1.0);
     let bits = call.arg(scope, 2);
-    let bits = number(scope, bits).unwrap_or(0.0) as usize;
+    let bits = num_traits::AsPrimitive::<usize>::as_(number(scope, bits).unwrap_or(0.0));
     let exponent = call.arg(scope, 3);
-    let exponent = number(scope, exponent).unwrap_or(65_537.0) as u64;
+    let exponent = num_traits::AsPrimitive::<u64>::as_(number(scope, exponent).unwrap_or(65_537.0));
     let web = {
         let mode = call.arg(scope, 0);
         number(scope, mode) == Some(2.0)
@@ -460,12 +460,12 @@ pub(crate) fn rsa_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
         let mgf1 = call.arg(scope, 5);
         let mgf1 = text(scope, mgf1)?;
         let salt = call.arg(scope, 6);
-        let salt = number(scope, salt).map(|salt| salt as u32);
+        let salt = number(scope, salt).map(num_traits::AsPrimitive::<u32>::as_);
         let hash = hash.and_then(|name| sign::canonical_digest(&name).map(str::to_owned));
         let mgf1 = mgf1.and_then(|name| sign::canonical_digest(&name).map(str::to_owned));
         let params = keys::PssParams {
             mgf1_hash: mgf1.or_else(|| hash.clone()),
-            salt_length: salt.or_else(|| hash.as_deref().map(|name| sign::hash(name, &[]).len() as u32)),
+            salt_length: salt.or_else(|| hash.as_deref().map(|name| num_traits::AsPrimitive::<u32>::as_(sign::hash(name, &[]).len()))),
             hash,
         };
         (Some(params), 7)
@@ -531,10 +531,10 @@ pub(crate) fn named_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
 /// a divisor length of -1 takes the default of OpenSSL.
 pub(crate) fn dsa_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
     let modulus = call.arg(scope, 1);
-    let modulus = number(scope, modulus).unwrap_or(0.0) as u64;
+    let modulus = num_traits::AsPrimitive::<u64>::as_(number(scope, modulus).unwrap_or(0.0));
     let divisor = call.arg(scope, 2);
     let divisor = number(scope, divisor).unwrap_or(-1.0);
-    let divisor = if divisor < 0.0 { if modulus >= 2048 { 256 } else { 224 } } else { divisor as u64 };
+    let divisor = if divisor < 0.0 { if modulus >= 2048 { 256 } else { 224 } } else { num_traits::AsPrimitive::<u64>::as_(divisor) };
     let (_, output) = pair_output(scope, call, 3)?;
     Ok(Box::new(move |scope| {
         let key = other_keys::generate_dsa(modulus, divisor)?;
@@ -559,13 +559,13 @@ pub(crate) fn dh_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
     let length = number(scope, first);
     let prime = if length.is_some() { None } else { Some(BigUint::from_bytes_be(&bytes(scope, first)?)) };
     let generator = call.arg(scope, 2);
-    let generator = BigUint::from(number(scope, generator).unwrap_or(2.0) as u64);
+    let generator = BigUint::from(num_traits::AsPrimitive::<u64>::as_(number(scope, generator).unwrap_or(2.0)));
     let (_, output) = pair_output(scope, call, 3)?;
     Ok(Box::new(move |scope| {
         let prime = match prime {
             Some(prime) => prime,
             None => {
-                let bits = length.unwrap_or(0.0) as u64;
+                let bits = num_traits::AsPrimitive::<u64>::as_(length.unwrap_or(0.0));
                 if bits < 512 {
                     return Err(keys::ossl_error(
                         "ERR_OSSL_DH_MODULUS_TOO_SMALL",
@@ -630,7 +630,7 @@ pub(crate) fn secret_key_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
     let mode = call.arg(scope, 0);
     let web = number(scope, mode) == Some(2.0);
     let length = call.arg(scope, 1);
-    let length = number(scope, length).unwrap_or(0.0) as usize;
+    let length = num_traits::AsPrimitive::<usize>::as_(number(scope, length).unwrap_or(0.0));
     let mut kept = Vec::new();
     if web {
         for index in 2..5 {
@@ -723,7 +723,7 @@ const SMALL_PRIMES: [u32; 54] = [
 ];
 
 fn random_below(limit: &BigUint) -> BigUint {
-    let length = (limit.bits() as usize).div_ceil(8) + 8;
+    let length = num_traits::AsPrimitive::<usize>::as_(limit.bits()).div_ceil(8) + 8;
     let bytes = random(length).unwrap_or_else(|_| vec![7; length]);
     BigUint::from_bytes_be(&bytes) % limit
 }
@@ -776,7 +776,7 @@ pub(crate) fn generate_prime(bits: u64, safe: bool, add: Option<&BigUint>, rem: 
     let top = &one << (bits - 1);
     let default_rem = if safe { BigUint::from(3_u32) } else { one.clone() };
     loop {
-        let bytes = random((bits as usize).div_ceil(8)).ok()?;
+        let bytes = random(num_traits::AsPrimitive::<usize>::as_(bits).div_ceil(8)).ok()?;
         let mut candidate = BigUint::from_bytes_be(&bytes) % (&one << bits);
         candidate |= &top;
         if bits > 2 {
@@ -807,7 +807,7 @@ fn big_from_value(scope: &mut dyn Scope, value: Value) -> JsResult<Option<BigUin
 /// `new RandomPrimeJob(mode, bits, safe, add, rem)`.
 pub(crate) fn random_prime_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<NativeWork> {
     let bits = call.arg(scope, 1);
-    let bits = number(scope, bits).unwrap_or(0.0) as u64;
+    let bits = num_traits::AsPrimitive::<u64>::as_(number(scope, bits).unwrap_or(0.0));
     let safe = call.arg(scope, 2);
     let safe = scope.to_boolean(safe);
     let add = call.arg(scope, 3);
@@ -831,7 +831,7 @@ pub(crate) fn check_prime_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsR
     let candidate = call.arg(scope, 1);
     let candidate = big_from_value(scope, candidate)?.unwrap_or_default();
     let checks = call.arg(scope, 2);
-    let checks = number(scope, checks).filter(|checks| *checks > 0.0).unwrap_or(20.0) as usize;
+    let checks = num_traits::AsPrimitive::<usize>::as_(number(scope, checks).filter(|checks| *checks > 0.0).unwrap_or(20.0));
     Ok(Box::new(move |scope| {
         let prime = is_probable_prime(&candidate, checks);
         Ok(scope.boolean(prime))
@@ -884,7 +884,7 @@ pub(crate) fn dh_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     let size = call.arg(scope, 0);
     let generator = call.arg(scope, 1);
     let generator = match number(scope, generator) {
-        Some(value) => BigUint::from(value.max(0.0) as u64),
+        Some(value) => BigUint::from(num_traits::AsPrimitive::<u64>::as_(value.max(0.0))),
         None => big_from_value(scope, generator)?.unwrap_or_else(|| BigUint::from(2_u32)),
     };
     let prime = match number(scope, size) {
@@ -892,7 +892,7 @@ pub(crate) fn dh_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
             if bits < 2.0 {
                 return Err(keys::ossl_error("ERR_OSSL_BN_BITS_TOO_SMALL", "error:0300009B:bignum routines::bits too small"));
             }
-            generate_prime(bits as u64, true, None, None)
+            generate_prime(num_traits::AsPrimitive::<u64>::as_(bits), true, None, None)
                 .ok_or_else(|| keys::ossl_error("ERR_OSSL_BN_BITS_TOO_SMALL", "error:0300009B:bignum routines::bits too small"))?
         }
         None => big_from_value(scope, size)?.unwrap_or_default(),
@@ -948,7 +948,7 @@ pub(crate) fn dh_compute_secret(scope: &mut dyn Scope, call: &CallInfo<'_>) -> J
         return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_INVALID_STATE", "Not initialized"));
     };
     let secret = key.modpow(&private, &state.prime);
-    let length = (state.prime.bits() as usize).div_ceil(8);
+    let length = num_traits::AsPrimitive::<usize>::as_(state.prime.bits()).div_ceil(8);
     codec::make_buffer(scope, padded(&secret, length))
 }
 
@@ -1034,7 +1034,7 @@ pub(crate) fn ecdh_compute_secret(scope: &mut dyn Scope, call: &CallInfo<'_>) ->
 pub(crate) fn ecdh_get_public_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = this_ecdh(scope, call)?;
     let form = call.arg(scope, 0);
-    let form = number(scope, form).unwrap_or(4.0) as u32;
+    let form = num_traits::AsPrimitive::<u32>::as_(number(scope, form).unwrap_or(4.0));
     let Some(point) = state.point.borrow().clone() else {
         return Err(errors::node_error(ErrorKind::Error, "ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY", "Failed to get ECDH public key"));
     };
@@ -1082,7 +1082,7 @@ pub(crate) fn ecdh_convert_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> Js
     let name = scope.to_rust_string(name)?;
     let curve = Curve::from_name(&name).ok_or_else(invalid_curve)?;
     let form = call.arg(scope, 2);
-    let form = number(scope, form).unwrap_or(4.0) as u32;
+    let form = num_traits::AsPrimitive::<u32>::as_(number(scope, form).unwrap_or(4.0));
     let point = keys::ec_normalize_point(curve, &key)?;
     let out = keys::ec_point_form(curve, &point, form)?;
     codec::make_buffer(scope, out)

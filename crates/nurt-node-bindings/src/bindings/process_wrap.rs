@@ -202,12 +202,12 @@ pub(crate) fn stdio_entries(scope: &mut dyn Scope, stdio: Value) -> JsResult<Vec
             }
             "inherit" => {
                 let fd = scope.get(entry, PropertyKey::Name("fd"))?;
-                let fd = scope.to_number(fd).unwrap_or(f64::from(index)) as i32;
-                if fd == index as i32 { StdioEntry::Inherit } else { StdioEntry::Fd(fd) }
+                let fd = num_traits::AsPrimitive::<i32>::as_(scope.to_number(fd).unwrap_or(f64::from(index)));
+                if fd == num_traits::AsPrimitive::<i32>::as_(index) { StdioEntry::Inherit } else { StdioEntry::Fd(fd) }
             }
             "fd" => {
                 let fd = scope.get(entry, PropertyKey::Name("fd"))?;
-                StdioEntry::Fd(scope.to_number(fd)? as i32)
+                StdioEntry::Fd(num_traits::AsPrimitive::<i32>::as_(scope.to_number(fd)?))
             }
             "wrap" => StdioEntry::Wrap(scope.get(entry, PropertyKey::Name("handle"))?),
             _ => StdioEntry::Ignore,
@@ -222,7 +222,7 @@ fn plain_stdio(scope: &mut dyn Scope, entry: &StdioEntry, index: usize) -> JsRes
         StdioEntry::Ignore => Stdio::null(),
         StdioEntry::Inherit => Stdio::inherit(),
         StdioEntry::Pipe(_) => Stdio::piped(),
-        StdioEntry::Fd(fd) if *fd as usize == index => Stdio::inherit(),
+        StdioEntry::Fd(fd) if num_traits::AsPrimitive::<usize>::as_(*fd) == index => Stdio::inherit(),
         StdioEntry::Fd(fd) => match endpoint_of_fd(*fd) {
             Ok(Endpoint::File(file)) => Stdio::from(file),
             _ => Stdio::inherit(),
@@ -230,7 +230,7 @@ fn plain_stdio(scope: &mut dyn Scope, entry: &StdioEntry, index: usize) -> JsRes
         StdioEntry::Wrap(handle) => match stream_of(scope, *handle) {
             Ok(state) => match state.endpoint.borrow().as_ref() {
                 Some(Endpoint::File(file)) => file.try_clone().map_or_else(|_| Stdio::null(), Stdio::from),
-                Some(Endpoint::Standard(fd)) if *fd as usize == index => Stdio::inherit(),
+                Some(Endpoint::Standard(fd)) if num_traits::AsPrimitive::<usize>::as_(*fd) == index => Stdio::inherit(),
                 _ => Stdio::null(),
             },
             Err(_) => Stdio::null(),
@@ -352,7 +352,7 @@ fn extra_stdio(command: &mut Command, entries: &[StdioEntry]) -> std::io::Result
     // Pairs of the descriptor in this process and its number in the child.
     let mut mappings: Vec<(i32, i32)> = Vec::new();
     for (index, entry) in entries.iter().enumerate().skip(3) {
-        let target = index as i32;
+        let target = num_traits::AsPrimitive::<i32>::as_(index);
         match entry {
             StdioEntry::Pipe(handle) => {
                 let (parent, child) = UnixStream::pair()?;
@@ -466,7 +466,7 @@ fn spawn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let stdio = call.arg(scope, 4);
     let entries = stdio_entries(scope, stdio)?;
     let flags = call.arg(scope, 5);
-    let flags = scope.to_number(flags).unwrap_or(0.0) as u32;
+    let flags = num_traits::AsPrimitive::<u32>::as_(scope.to_number(flags).unwrap_or(0.0));
     let mut command = build_command(scope, &file, &args, cwd, env_pairs, &entries, flags, false)?;
     #[cfg(unix)]
     let extra = match extra_stdio(&mut command, &entries) {
@@ -554,12 +554,12 @@ fn deliver_exit(scope: &mut dyn Scope, target: Persistent, code: i32, signal: Op
 fn kill(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = process_of(scope, call.this)?;
     let signal = call.arg(scope, 0);
-    let signal = scope.to_number(signal).unwrap_or(15.0) as i32;
+    let signal = num_traits::AsPrimitive::<i32>::as_(scope.to_number(signal).unwrap_or(15.0));
     let pid = state.pid.get();
     if pid == 0 {
         return Ok(scope.number(f64::from(uv::code_of_name("ESRCH").unwrap_or(uv::UV_UNKNOWN))));
     }
-    let code = crate::sys::kill(pid as i32, signal);
+    let code = crate::sys::kill(num_traits::AsPrimitive::<i32>::as_(pid), signal);
     Ok(scope.number(f64::from(code)))
 }
 

@@ -76,7 +76,7 @@ pub(crate) fn register_installed(
     {
         for extension in wasm {
             if let Ok(runtime) = host.load(extension) {
-                let _ = register(registry, extension, Arc::new(runtime));
+                register(registry, extension, Arc::new(runtime)).ok();
             }
         }
     }

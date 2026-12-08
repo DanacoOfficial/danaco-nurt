@@ -161,7 +161,7 @@ pub(crate) fn lookup(
     let worker = Arc::clone(resolver);
     let name = host.to_owned();
     thread::spawn(move || {
-        let _ = sender.send(worker.resolve(&name, port));
+        sender.send(worker.resolve(&name, port)).ok();
     });
     let mut waited = Duration::ZERO;
     loop {

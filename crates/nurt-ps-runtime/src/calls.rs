@@ -1570,7 +1570,7 @@ impl BlockStage {
             Ok(())
         })();
         if let Some(clean) = &ast.clean_block {
-            let _ = run_named(ip, clean, &mut Discard);
+            run_named(ip, clean, &mut Discard).ok();
         }
         self.leave(ip);
         result

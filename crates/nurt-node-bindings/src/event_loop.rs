@@ -74,7 +74,7 @@ impl RemoteShared {
     }
 
     fn wake_loop(&self) {
-        let _ = self.waker.wake();
+        self.waker.wake().ok();
     }
 }
 
@@ -682,7 +682,7 @@ impl LoopCore for EventLoop {
         let id = self.insert_handle(handle);
         if let Err(error) = self
             .registry
-            .register(source, Token(id.raw() as usize), interest)
+            .register(source, Token(num_traits::AsPrimitive::<usize>::as_(id.raw())), interest)
         {
             self.handles.borrow_mut().remove(&id.raw());
             return Err(error);
@@ -697,7 +697,7 @@ impl LoopCore for EventLoop {
         interest: Interest,
     ) -> io::Result<()> {
         self.registry
-            .reregister(source, Token(id.raw() as usize), interest)
+            .reregister(source, Token(num_traits::AsPrimitive::<usize>::as_(id.raw())), interest)
     }
 
     fn io_deregister(&self, id: HandleId, source: &mut dyn Source) -> io::Result<()> {

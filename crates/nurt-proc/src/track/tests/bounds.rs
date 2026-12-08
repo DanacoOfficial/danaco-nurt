@@ -481,7 +481,7 @@ fn a_listing_that_panics_ends_the_scan_instead_of_blocking_the_other_threads() {
                 },
             )
         }));
-        let _ = sender.send(outcome.is_err());
+        sender.send(outcome.is_err()).ok();
     });
     let panicked = receiver
         .recv_timeout(Duration::from_secs(30))

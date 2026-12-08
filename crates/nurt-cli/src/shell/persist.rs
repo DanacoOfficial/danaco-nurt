@@ -83,7 +83,7 @@ pub fn load(state: &Path, id: &str, ttl: Duration, now: SystemTime) -> Saved {
         .and_then(|metadata| metadata.modified())
         .is_ok_and(|modified| now.duration_since(modified).is_ok_and(|age| age > ttl));
     if expired {
-        let _ = std::fs::remove_file(&file);
+        std::fs::remove_file(&file).ok();
         return Saved::default();
     }
     std::fs::read_to_string(&file)
@@ -109,7 +109,7 @@ pub fn save(state: &Path, id: &str, saved: &Saved) -> Result<(), String> {
     let temporary = directory.join(format!(".{}.{}.tmp", file_name(id), std::process::id()));
     write_private_file(&temporary, text.as_bytes())?;
     std::fs::rename(&temporary, &file).map_err(|error| {
-        let _ = std::fs::remove_file(&temporary);
+        std::fs::remove_file(&temporary).ok();
         format!("cannot replace {}: {error}", file.display())
     })
 }

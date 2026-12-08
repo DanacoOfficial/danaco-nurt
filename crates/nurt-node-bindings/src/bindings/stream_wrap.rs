@@ -182,11 +182,11 @@ impl Endpoint {
     fn shutdown(&mut self) {
         match self {
             Endpoint::Tcp(stream) => {
-                let _ = stream.shutdown(std::net::Shutdown::Write);
+                stream.shutdown(std::net::Shutdown::Write).ok();
             }
             #[cfg(unix)]
             Endpoint::Unix(stream) => {
-                let _ = stream.shutdown(std::net::Shutdown::Write);
+                stream.shutdown(std::net::Shutdown::Write).ok();
             }
             #[cfg(windows)]
             Endpoint::Pipe(pipe) => pipe.shutdown(),
@@ -201,7 +201,7 @@ impl Endpoint {
     fn hang_up(&self) {
         #[cfg(unix)]
         if let Endpoint::Unix(stream) = self {
-            let _ = stream.shutdown(std::net::Shutdown::Both);
+            stream.shutdown(std::net::Shutdown::Both).ok();
         }
         #[cfg(windows)]
         if let Endpoint::Pipe(pipe) = self {
@@ -330,7 +330,7 @@ fn emit(scope: &mut dyn Scope, this: Value, state: &StreamState, event: ReadEven
     match event {
         ReadEvent::Data(bytes) => {
             state.bytes_read.set(state.bytes_read.get() + bytes.len() as f64);
-            set_state(scope, READ_BYTES_OR_ERROR, bytes.len() as i32)?;
+            set_state(scope, READ_BYTES_OR_ERROR, num_traits::AsPrimitive::<i32>::as_(bytes.len()))?;
             set_state(scope, ARRAY_BUFFER_OFFSET, 0)?;
             let buffer = scope.new_array_buffer_from_vec(bytes)?;
             scope.call(callback, this, &[buffer])?;
@@ -474,7 +474,7 @@ fn write_bytes(scope: &mut dyn Scope, state: &StreamState, data: &[u8]) -> JsRes
     match result {
         Ok(()) => {
             state.bytes_written.set(state.bytes_written.get() + data.len() as f64);
-            set_state(scope, BYTES_WRITTEN, data.len() as i32)?;
+            set_state(scope, BYTES_WRITTEN, num_traits::AsPrimitive::<i32>::as_(data.len()))?;
             set_state(scope, LAST_WRITE_ERROR, 0)?;
             Ok(scope.number(0.0))
         }

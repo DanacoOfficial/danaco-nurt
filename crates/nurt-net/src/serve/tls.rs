@@ -118,7 +118,7 @@ impl Conn {
     pub(crate) fn finish(&mut self) {
         if let Self::Tls(stream) = self {
             stream.conn.send_close_notify();
-            let _ = stream.flush();
+            stream.flush().ok();
         }
     }
 }

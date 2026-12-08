@@ -169,7 +169,7 @@ pub(super) fn register_stat_watcher(
             return Ok(scope.number(0.0));
         }
         let path = path_at(scope, call, 0, "filename")?.path;
-        let interval = int_or(scope, call, 1, 5007).max(1) as u64;
+        let interval = num_traits::AsPrimitive::<u64>::as_(int_or(scope, call, 1, 5007).max(1));
         *watcher.path.borrow_mut() = path;
         let kept = scope.persist(call.this, 1)?;
         watcher.this.set(Some(kept));

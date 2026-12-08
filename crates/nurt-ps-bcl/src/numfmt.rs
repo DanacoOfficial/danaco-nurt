@@ -194,7 +194,7 @@ pub(crate) fn group_digits(digits: &str, separator: &str) -> String {
 
 fn shortest(value: f64, single: bool) -> (Vec<u8>, i32) {
     let text = if single {
-        format!("{:e}", (value.abs()) as f32)
+        format!("{:e}", num_traits::AsPrimitive::<f32>::as_(value.abs()))
     } else {
         format!("{:e}", value.abs())
     };
@@ -247,7 +247,7 @@ fn general_text(
     }
     let mut out = String::new();
     if exponent >= 0 {
-        let int_len = (exponent + 1) as usize;
+        let int_len = num_traits::AsPrimitive::<usize>::as_(exponent + 1);
         for i in 0..int_len {
             out.push(char::from(b'0' + digits.get(i).copied().unwrap_or(0)));
         }
@@ -370,7 +370,7 @@ fn format_standard(num: &Num, fmt: &str, c: &Culture) -> Result<String, RuntimeE
             } else {
                 (1u128 << *bits) - 1
             };
-            let raw = (*value as u128) & mask;
+            let raw = num_traits::AsPrimitive::<u128>::as_(*value) & mask;
             let mut text = if spec.eq_ignore_ascii_case(&'x') {
                 format!("{raw:x}")
             } else {
@@ -669,7 +669,7 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
             let shown = if exact.is_zero() {
                 0
             } else {
-                e10 - (nint as i32 - 1)
+                e10 - (num_traits::AsPrimitive::<i32>::as_(nint) - 1)
             };
             exp_text.push(letter);
             if shown < 0 {
@@ -700,7 +700,7 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
     let int_chars: Vec<char> = int_digits.chars().collect();
     let mut slot_texts: Vec<String> = Vec::new();
     for (k, (_, placeholder)) in int_slots.iter().enumerate() {
-        let offset = int_chars.len() as isize - n_int as isize;
+        let offset = num_traits::AsPrimitive::<isize>::as_(int_chars.len()) - num_traits::AsPrimitive::<isize>::as_(n_int);
         if k == 0 && offset > 0 {
             slot_texts.push(
                 int_chars
@@ -744,7 +744,7 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
     for (k, (_, placeholder)) in frac_slots.iter().enumerate() {
         let digit = frac_chars.get(k).copied().unwrap_or('0');
         if digit != '0' || *placeholder == '0' {
-            last_keep = k as isize;
+            last_keep = num_traits::AsPrimitive::<isize>::as_(k);
         }
     }
 
@@ -761,7 +761,7 @@ fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
                     }
                     int_seen += 1;
                 } else {
-                    if (frac_seen as isize) <= last_keep {
+                    if num_traits::AsPrimitive::<isize>::as_(frac_seen) <= last_keep {
                         out.push(frac_chars.get(frac_seen).copied().unwrap_or('0'));
                     }
                     frac_seen += 1;
@@ -842,7 +842,7 @@ impl Parsed {
     /// The value as an integer, when it has no fractional part.
     pub(crate) fn to_integer(&self) -> Option<i128> {
         let mut digits = format!("{}{}", self.int, self.frac);
-        let point = self.int.len() as i64 + i64::from(self.exp);
+        let point = num_traits::AsPrimitive::<i64>::as_(self.int.len()) + i64::from(self.exp);
         if point < 0 {
             return if digits.bytes().all(|b| b == b'0') {
                 Some(0)
@@ -850,7 +850,7 @@ impl Parsed {
                 None
             };
         }
-        let point = point as usize;
+        let point = num_traits::AsPrimitive::<usize>::as_(point);
         if point < digits.len() {
             if !digits[point..].bytes().all(|b| b == b'0') {
                 return None;

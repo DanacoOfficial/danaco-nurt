@@ -919,7 +919,7 @@ fn canonical_port(value: &str, scheme: Option<&str>) -> Option<String> {
     if number > 65535 {
         return None;
     }
-    let number = number as u16;
+    let number = num_traits::AsPrimitive::<u16>::as_(number);
     if scheme.and_then(default_port) == Some(number) {
         Some(String::new())
     } else {
@@ -931,7 +931,7 @@ fn canonical_port(value: &str, scheme: Option<&str>) -> Option<String> {
 /// `null` when the URL parser refuses the value.
 fn canonicalize(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let kind = call.arg(scope, 0);
-    let kind = scope.to_number(kind)? as u32;
+    let kind = num_traits::AsPrimitive::<u32>::as_(scope.to_number(kind)?);
     let value = call.arg(scope, 1);
     let value = scope.to_rust_string(value)?;
     let scheme = call.arg(scope, 2);
@@ -991,7 +991,7 @@ fn canonicalize_text(kind: u32, value: &str, scheme: Option<&str>) -> Option<Str
 /// `fail(operation)`: throws the `TypeError` of a failed construction (0), `exec` (1) or `test` (2).
 fn fail(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let operation = call.arg(scope, 0);
-    let operation = scope.to_number(operation)? as u32;
+    let operation = num_traits::AsPrimitive::<u32>::as_(scope.to_number(operation)?);
     let (code, message) = match operation {
         1 => ("ERR_OPERATION_FAILED", "Failed to exec URLPattern"),
         2 => ("ERR_OPERATION_FAILED", "Failed to test URLPattern"),

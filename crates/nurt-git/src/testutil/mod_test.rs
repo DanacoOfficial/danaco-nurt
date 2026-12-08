@@ -966,7 +966,7 @@ mod tests {
     fn change_of_an_undeclared_target_panics() {
         let journal = RecordingJournal::new();
         let mut tx = journal.begin();
-        let _ = tx.apply(TargetIndex(0), Mutation::Remove);
+        tx.apply(TargetIndex(0), Mutation::Remove).ok();
     }
 
     #[test]

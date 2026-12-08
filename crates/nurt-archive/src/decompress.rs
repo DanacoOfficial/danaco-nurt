@@ -261,7 +261,7 @@ mod tests {
                 state ^= state << 13;
                 state ^= state >> 17;
                 state ^= state << 5;
-                (state >> 16) as u8
+                num_traits::AsPrimitive::<u8>::as_(state >> 16)
             })
             .collect()
     }

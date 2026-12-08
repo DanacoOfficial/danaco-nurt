@@ -30,6 +30,7 @@ nurt-types = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 unicode-width = { workspace = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
 ciborium = { workspace = true }

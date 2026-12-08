@@ -415,11 +415,11 @@ impl Printer {
         }
         let mut text = String::new();
         if let Some(lo) = lo {
-            let _ = write!(text, "{lo}");
+            write!(text, "{lo}").ok();
         }
         text.push_str("..");
         if let Some(hi) = hi {
-            let _ = write!(text, "{hi}");
+            write!(text, "{hi}").ok();
         }
         out.push(&text);
     }
@@ -690,13 +690,13 @@ impl Printer {
                     path.push_str(&spelled);
                 }
                 KeySeg::Index(position) => {
-                    let _ = write!(path, "[{position}]");
+                    write!(path, "[{position}]").ok();
                 }
                 KeySeg::Wild { wild } => path.push_str(wildcard(*wild, index > 0)),
                 KeySeg::Filter { filter } => {
                     let mut condition = Out::default();
                     self.expr(filter, PREC_ANY, ctx.flat().deeper(), &mut condition);
-                    let _ = write!(path, "[?{}]", condition.text);
+                    write!(path, "[?{}]", condition.text).ok();
                 }
                 _ => self.unprintable("key", UNKNOWN_PROBLEM, span),
             }

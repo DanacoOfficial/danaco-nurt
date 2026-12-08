@@ -358,7 +358,7 @@ fn pump(
                 break;
             }
         }
-        let _ = sink.finish(stream);
+        sink.finish(stream).ok();
     })
 }
 
@@ -378,7 +378,7 @@ impl StdProcess {
 
     fn end(&mut self, status: std::process::ExitStatus) -> ProcessEnd {
         for thread in self.threads.drain(..) {
-            let _ = thread.join();
+            thread.join().ok();
         }
         ProcessEnd {
             exit_code: status.code(),

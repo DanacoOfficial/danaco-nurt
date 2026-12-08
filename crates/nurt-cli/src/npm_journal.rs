@@ -85,8 +85,8 @@ fn replay(file: Option<&str>, stream: &mut dyn Write) {
     if let Some(path) = file
         && let Ok(content) = std::fs::read(path)
     {
-        let _ = stream.write_all(&content);
-        let _ = stream.flush();
+        stream.write_all(&content).ok();
+        stream.flush().ok();
     }
 }
 

@@ -70,7 +70,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
     let start = native_fn(move |scope: &mut dyn Scope, call: &CallInfo<'_>| {
         let record = state(scope, call.this)?;
         let number = call.arg(scope, 0);
-        let signum = scope.to_number(number)? as i32;
+        let signum = num_traits::AsPrimitive::<i32>::as_(scope.to_number(number)?);
         release(scope, &start_loop, &record);
         let object = scope.persist(call.this, 1)?;
         let callback: SignalCallback = Rc::new(move |scope: &mut dyn Scope, signum: i32| {

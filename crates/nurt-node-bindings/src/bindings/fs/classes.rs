@@ -87,7 +87,7 @@ fn register_file_handle(
     let constructor = native_fn(|scope, call| {
         let descriptor = call.arg(scope, 0);
         let fd = match scope.as_number(descriptor) {
-            Some(number) if number.is_finite() && number >= 0.0 => number as i32,
+            Some(number) if number.is_finite() && number >= 0.0 => num_traits::AsPrimitive::<i32>::as_(number),
             _ => {
                 return Err(errors::invalid_arg_type(
                     scope,
@@ -107,7 +107,7 @@ fn register_file_handle(
             Box::new(move |_scope: &mut dyn Scope| {
                 let fd = handle.fd.replace(-1);
                 if fd >= 0 {
-                    let _ = ops::close_fd(fd);
+                    ops::close_fd(fd).ok();
                 }
             }),
         )?;
@@ -309,8 +309,8 @@ fn start_job(
 fn register_jobs(scope: &mut dyn Scope, state: &Rc<FsState>, exports: Value) -> JsResult<()> {
     let read_constructor = native_fn(|scope, call| {
         let path = path_at(scope, call, 0, "path")?.path;
-        let flags = super::codec::int_at(scope, call, 1, "flags")? as i32;
-        let limit = super::codec::int_or(scope, call, 2, 0).max(0) as u64;
+        let flags = num_traits::AsPrimitive::<i32>::as_(super::codec::int_at(scope, call, 1, "flags")?);
+        let limit = num_traits::AsPrimitive::<u64>::as_(super::codec::int_or(scope, call, 2, 0).max(0));
         let spec = JobSpec::ReadFile { path, flags, limit };
         scope.wrap(call.this, Rc::new(RefCell::new(Some(spec))))?;
         Ok(call.this)
@@ -335,8 +335,8 @@ fn register_jobs(scope: &mut dyn Scope, state: &Rc<FsState>, exports: Value) -> 
 
     let write_constructor = native_fn(|scope, call| {
         let path = path_at(scope, call, 0, "path")?.path;
-        let flags = super::codec::int_at(scope, call, 1, "flags")? as i32;
-        let mode = super::codec::int_or(scope, call, 2, 0o666) as u32;
+        let flags = num_traits::AsPrimitive::<i32>::as_(super::codec::int_at(scope, call, 1, "flags")?);
+        let mode = num_traits::AsPrimitive::<u32>::as_(super::codec::int_or(scope, call, 2, 0o666));
         let data = call.arg(scope, 3);
         let Some(bytes) = read_view(scope, data) else {
             return Err(errors::invalid_arg_type(
@@ -383,7 +383,7 @@ fn register_jobs(scope: &mut dyn Scope, state: &Rc<FsState>, exports: Value) -> 
             verbatim_symlinks: super::codec::flag_at(scope, call, 5),
             preserve_timestamps: super::codec::flag_at(scope, call, 6),
             fresh_destination: true,
-            copyfile_flags: super::codec::int_or(scope, call, 7, 0) as i32,
+            copyfile_flags: num_traits::AsPrimitive::<i32>::as_(super::codec::int_or(scope, call, 7, 0)),
         };
         let spec = JobSpec::CopyDir { src, dest, options };
         scope.wrap(call.this, Rc::new(RefCell::new(Some(spec))))?;

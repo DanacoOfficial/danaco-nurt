@@ -412,7 +412,7 @@ fn start(spawn: &SpawnRequest) -> Result<Live> {
                 }
             }
         }
-        let _ = sender.send(None);
+        sender.send(None).ok();
     });
     Ok(Live {
         child,
@@ -530,8 +530,8 @@ fn close(ctx: &ExecCtx, live: &mut Live, request: &Request, found: &mut Found) -
         }
         if Instant::now() >= deadline {
             found.timed_out = true;
-            let _ = live.child.kill();
-            let _ = live.child.wait();
+            live.child.kill().ok();
+            live.child.wait().ok();
             live.eof = true;
             return Ok(());
         }

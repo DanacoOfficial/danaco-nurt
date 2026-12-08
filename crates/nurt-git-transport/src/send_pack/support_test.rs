@@ -170,7 +170,7 @@ impl Fixture {
         let signature = gix::actor::Signature {
             name: "Fixture".into(),
             email: "fixture@example.com".into(),
-            time: gix::date::Time::new(FIXTURE_SECONDS + parents.len() as i64, 0),
+            time: gix::date::Time::new(FIXTURE_SECONDS + num_traits::AsPrimitive::<i64>::as_(parents.len()), 0),
         };
         let message = format!("commit {} on {branch}\n", files.len() + parents.len());
         let commit = gix::objs::Commit {
@@ -329,16 +329,16 @@ fn restore(path: &Path, snapshot: &Snapshot) {
     match snapshot {
         Snapshot::Absent => {
             if path.is_dir() {
-                let _ = std::fs::remove_dir(path);
+                std::fs::remove_dir(path).ok();
             } else {
-                let _ = std::fs::remove_file(path);
+                std::fs::remove_file(path).ok();
             }
         }
         Snapshot::File(bytes) => {
             std::fs::write(path, bytes).expect("restore file");
         }
         Snapshot::Dir => {
-            let _ = std::fs::create_dir(path);
+            std::fs::create_dir(path).ok();
         }
     }
 }
@@ -596,7 +596,7 @@ impl ProcessHost for ScriptHost {
         }
         let mut child = command.spawn().map_err(|error| io(&error))?;
         if let (Some(mut stdin), ProgramInput::Bytes(bytes)) = (child.stdin.take(), &spec.stdin) {
-            let _ = stdin.write_all(bytes);
+            stdin.write_all(bytes).ok();
         }
         let output = child.wait_with_output().map_err(|error| io(&error))?;
         Ok(ProgramOutcome {

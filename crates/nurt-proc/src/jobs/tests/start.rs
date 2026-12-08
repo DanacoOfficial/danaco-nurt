@@ -211,7 +211,7 @@ impl ChangeTracker for DeafTracker {
         _tx: &mut dyn MutationTx,
     ) -> Result<Box<dyn PreparedScan>> {
         self.entered.store(true, Ordering::SeqCst);
-        let _ = ctx.cancel().wait_timeout(Duration::from_secs(8));
+        _ = ctx.cancel().wait_timeout(Duration::from_secs(8));
         Ok(Box::new(FakeScan {
             watch: spec.watch.clone(),
             mode: spec.mode,

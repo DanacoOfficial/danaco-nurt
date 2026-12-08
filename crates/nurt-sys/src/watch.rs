@@ -462,7 +462,7 @@ fn start<'a>(spec: Spec, ctx: &'a ExecCtx) -> Result<Events<'a>> {
     ctx.checkpoint()?;
     let (sender, receiver) = mpsc::channel();
     let mut watcher = notify::recommended_watcher(move |event| {
-        let _ = sender.send(event);
+        sender.send(event).ok();
     })
     .map_err(|error| Error::new(ErrorCode::Io, format!("cannot start the watch: {error}")))?;
     for path in &spec.paths {

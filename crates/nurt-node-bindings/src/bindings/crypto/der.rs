@@ -208,7 +208,7 @@ pub(crate) fn element(tag: u8, content: &[u8]) -> Vec<u8> {
     let mut out = vec![tag];
     let length = content.len();
     if length < 0x80 {
-        out.push(length as u8);
+        out.push(num_traits::AsPrimitive::<u8>::as_(length));
     } else {
         let bytes: Vec<u8> = length
             .to_be_bytes()
@@ -216,7 +216,7 @@ pub(crate) fn element(tag: u8, content: &[u8]) -> Vec<u8> {
             .copied()
             .skip_while(|byte| *byte == 0)
             .collect();
-        out.push(0x80 | bytes.len() as u8);
+        out.push(0x80 | num_traits::AsPrimitive::<u8>::as_(bytes.len()));
         out.extend_from_slice(&bytes);
     }
     out.extend_from_slice(content);

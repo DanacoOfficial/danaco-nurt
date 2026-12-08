@@ -145,7 +145,7 @@ impl Shared {
     /// wait for a peer end.
     pub(super) fn shutdown_streams(&self) {
         for stream in locked(&self.streams).values() {
-            let _ = stream.shutdown(Shutdown::Both);
+            stream.shutdown(Shutdown::Both).ok();
         }
     }
 }
@@ -222,8 +222,8 @@ fn admit<'scope, 'env: 'scope>(
     stream: TcpStream,
     peer: SocketAddr,
 ) {
-    let _ = stream.set_nonblocking(false);
-    let _ = stream.set_nodelay(true);
+    stream.set_nonblocking(false).ok();
+    stream.set_nodelay(true).ok();
     if shared.active.load(Ordering::Acquire) >= shared.spec.max_connections {
         Counters::bump(&shared.counters.rejected);
         refuse(shared, stream);
@@ -254,10 +254,10 @@ fn refuse(shared: &Shared, mut stream: TcpStream) {
     if shared.tls.is_some() {
         return;
     }
-    let _ = stream.set_write_timeout(Some(REFUSE_TIMEOUT));
+    stream.set_write_timeout(Some(REFUSE_TIMEOUT)).ok();
     let mut response = Response::text(503, "too many connections");
     response.set_header("Retry-After", "1");
-    let _ = write_response(&mut stream, &mut response, false);
+    write_response(&mut stream, &mut response, false).ok();
 }
 
 fn connection(shared: &Shared, jobs: &Sender<Job>, stream: TcpStream, peer: SocketAddr, id: u64) {
@@ -265,8 +265,8 @@ fn connection(shared: &Shared, jobs: &Sender<Job>, stream: TcpStream, peer: Sock
         return;
     };
     let timeout = Some(shared.spec.request_timeout);
-    let _ = conn.set_read_timeout(timeout);
-    let _ = conn.set_write_timeout(timeout);
+    conn.set_read_timeout(timeout).ok();
+    conn.set_write_timeout(timeout).ok();
     exchange(shared, jobs, &mut conn, peer, id);
     conn.finish();
 }
@@ -277,7 +277,7 @@ fn send(shared: &Shared, conn: &mut Conn, mut response: Response, head_only: boo
         response.default_header(name, value);
     }
     response.default_header("X-Content-Type-Options", "nosniff");
-    let _ = write_response(conn, &mut response, head_only);
+    write_response(conn, &mut response, head_only).ok();
     shared.served.fetch_add(1, Ordering::AcqRel);
 }
 
@@ -366,7 +366,7 @@ fn upgrade(
         return;
     }
     Counters::bump(&shared.counters.websocket_connections);
-    let _ = conn.set_read_timeout(Some(WS_SLICE));
+    conn.set_read_timeout(Some(WS_SLICE)).ok();
     let mut ws = WsConnection::new(&mut *conn, false, spec.max_message);
     websocket_loop(shared, jobs, &mut ws, &request.path, peer, id);
 }
@@ -396,19 +396,19 @@ fn next_step<S: Read + Write>(ws: &mut WsConnection<S>, last: Instant) -> Step {
         Ok(Incoming::Binary(bytes)) => Step::Message(bytes, true),
         Ok(Incoming::Idle) => {
             if last.elapsed() > WS_IDLE {
-                let _ = ws.send_close(1001, "idle");
+                ws.send_close(1001, "idle").ok();
                 Step::End
             } else {
                 Step::Again
             }
         }
         Ok(Incoming::Close(code, _)) => {
-            let _ = ws.send_close(close_code(code), "");
+            ws.send_close(close_code(code), "").ok();
             Step::End
         }
         Err(WsError::Closed | WsError::Io(_)) => Step::End,
         Err(error) => {
-            let _ = ws.send_close(error.close_code(), "protocol error");
+            ws.send_close(error.close_code(), "protocol error").ok();
             Step::End
         }
     }
@@ -426,7 +426,7 @@ fn websocket_loop<S: Read + Write>(
         let mut last = Instant::now();
         loop {
             if shared.stopping() {
-                let _ = ws.send_close(1001, "going away");
+                ws.send_close(1001, "going away").ok();
                 break;
             }
             match next_step(ws, last) {
@@ -456,7 +456,7 @@ fn ws_exchange<S: Read + Write>(
     match dispatch(jobs, Work::Ws(record)) {
         Reply::Ws(outputs) => send_outputs(ws, outputs),
         Reply::Http(_) | Reply::Failed => {
-            let _ = ws.send_close(1011, "the server cannot answer");
+            ws.send_close(1011, "the server cannot answer").ok();
             false
         }
     }
@@ -468,7 +468,7 @@ fn send_outputs<S: Read + Write>(ws: &mut WsConnection<S>, outputs: Vec<WsOut>) 
             WsOut::Text(text) => ws.send_text(&text),
             WsOut::Binary(bytes) => ws.send_binary(&bytes),
             WsOut::Close(code, reason) => {
-                let _ = ws.send_close(code, &reason);
+                ws.send_close(code, &reason).ok();
                 return false;
             }
         };
@@ -546,7 +546,7 @@ mod tests {
             .unwrap();
         stream.write_all(request.as_bytes()).unwrap();
         let mut text = String::new();
-        let _ = stream.read_to_string(&mut text);
+        stream.read_to_string(&mut text).ok();
         text
     }
 
@@ -563,7 +563,7 @@ mod tests {
                 .to_owned();
             let mut response = Response::text(200, format!("handled {path}"));
             response.set_header("X-Handler", "1");
-            let _ = job.reply.send(Reply::Http(response));
+            job.reply.send(Reply::Http(response)).ok();
         }
     }
 
@@ -660,7 +660,7 @@ mod tests {
         serving(
             &shared,
             |job| {
-                let _ = job.reply.send(Reply::Failed);
+                job.reply.send(Reply::Failed).ok();
             },
             |address| {
                 let response = fetch(address, "GET /a HTTP/1.1\r\n\r\n");
@@ -708,7 +708,7 @@ mod tests {
                 "text" => vec![WsOut::Text(format!("echo {data}"))],
                 _ => Vec::new(),
             };
-            let _ = job.reply.send(Reply::Ws(outputs));
+            job.reply.send(Reply::Ws(outputs)).ok();
         }
     }
 

@@ -179,22 +179,22 @@ pub fn run_process(invocation: Invocation) -> i32 {
     match dispatch(invocation) {
         Ok(code) => code,
         Err(CliError::Unavailable(name)) => {
-            let _ = writeln!(
+            writeln!(
                 std::io::stderr(),
                 "nurt: {name} is not available in this build"
-            );
+            ).ok();
             i32::from(exit::UNAVAILABLE)
         }
         Err(CliError::Usage(message)) => {
-            let _ = writeln!(std::io::stderr(), "nurt: {message}");
+            writeln!(std::io::stderr(), "nurt: {message}").ok();
             i32::from(exit::USAGE)
         }
         Err(CliError::Failure(message)) => {
-            let _ = writeln!(std::io::stderr(), "nurt: {message}");
+            writeln!(std::io::stderr(), "nurt: {message}").ok();
             i32::from(exit::FAILURE)
         }
         Err(error) => {
-            let _ = writeln!(std::io::stderr(), "nurt: {error:?}");
+            writeln!(std::io::stderr(), "nurt: {error:?}").ok();
             i32::from(exit::FAILURE)
         }
     }

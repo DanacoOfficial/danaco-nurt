@@ -132,7 +132,7 @@ fn the_time_of_an_analysis_covers_the_listing_of_the_files() {
         panic!("the analysis has no duration");
     };
     assert!(
-        duration.as_millis() >= LISTING_DELAY.as_millis() as i64,
+        duration.as_millis() >= num_traits::AsPrimitive::<i64>::as_(LISTING_DELAY.as_millis()),
         "the analysis took {} ms, the listing alone took {} ms",
         duration.as_millis(),
         LISTING_DELAY.as_millis()

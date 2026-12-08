@@ -195,7 +195,7 @@ impl Shell {
 
     /// Writes to standard output.
     pub(crate) fn out(&self, text: &str) {
-        let _ = sys::write_all_fd(1, text.as_bytes());
+        sys::write_all_fd(1, text.as_bytes()).ok();
     }
 
     /// Writes the output of a builtin. A failed write is reported as
@@ -215,7 +215,7 @@ impl Shell {
 
     /// Writes to standard error without a prefix.
     pub(crate) fn err_text(&self, text: &str) {
-        let _ = sys::write_all_fd(2, text.as_bytes());
+        sys::write_all_fd(2, text.as_bytes()).ok();
     }
 
     /// Prints an error message with the name of the shell and the line.
@@ -265,7 +265,7 @@ impl Shell {
             })
             .collect();
         for signal in caught {
-            let _ = sys::set_signal(signal, Disposition::Default);
+            sys::set_signal(signal, Disposition::Default).ok();
         }
         // Nested subshells keep reporting the traps of the outermost parent.
         let current: Vec<(TrapKey, String)> = self
@@ -276,7 +276,7 @@ impl Shell {
             .collect();
         self.inherited_traps.extend(current);
         self.traps.retain(|_, command| command.is_empty());
-        let _ = sys::set_signal(libc::SIGPIPE, Disposition::Default);
+        sys::set_signal(libc::SIGPIPE, Disposition::Default).ok();
         if self.state.options.interactive {
             for signal in [
                 libc::SIGINT,
@@ -287,7 +287,7 @@ impl Shell {
                 libc::SIGTTOU,
             ] {
                 if !self.traps.contains_key(&TrapKey::Signal(signal)) {
-                    let _ = sys::set_signal(signal, Disposition::Default);
+                    sys::set_signal(signal, Disposition::Default).ok();
                 }
             }
         }
@@ -338,14 +338,14 @@ impl Shell {
     /// Gives the terminal to the process group `group` when job control is on.
     pub(crate) fn give_terminal(&self, group: Pid) {
         if self.state.options.monitor {
-            let _ = sys::tcsetpgrp(0, group);
+            sys::tcsetpgrp(0, group).ok();
         }
     }
 
     /// Takes the terminal back for the shell when job control is on.
     pub(crate) fn reclaim_terminal(&self) {
         if self.state.options.monitor {
-            let _ = sys::tcsetpgrp(0, sys::getpgrp());
+            sys::tcsetpgrp(0, sys::getpgrp()).ok();
         }
     }
 
@@ -570,7 +570,7 @@ impl Shell {
         match sys::fork() {
             Ok(Fork::Child) => {
                 sys::close(read_end);
-                let _ = sys::dup2(write_end, 1);
+                sys::dup2(write_end, 1).ok();
                 sys::close(write_end);
                 self.enter_subshell();
                 self.indirection += 1;
@@ -609,9 +609,9 @@ impl Shell {
         match sys::fork() {
             Ok(Fork::Child) => {
                 if output {
-                    let _ = sys::dup2(read_end, 0);
+                    sys::dup2(read_end, 0).ok();
                 } else {
-                    let _ = sys::dup2(write_end, 1);
+                    sys::dup2(write_end, 1).ok();
                 }
                 sys::close(read_end);
                 sys::close(write_end);
@@ -627,7 +627,7 @@ impl Shell {
                     sys::close(write_end);
                     read_end
                 };
-                let _ = sys::set_cloexec(keep, false);
+                sys::set_cloexec(keep, false).ok();
                 self.procsub_fds.push(keep);
                 Ok(format!("/dev/fd/{keep}"))
             }
@@ -661,7 +661,7 @@ impl Shell {
             return;
         }
         if self.frames.iter().all(|frame| frame.function == "source") {
-            let _ = self.state.vars.unset("FUNCNAME");
+            self.state.vars.unset("FUNCNAME").ok();
         } else {
             let mut names: BTreeMap<i64, String> = self
                 .frames
@@ -675,7 +675,7 @@ impl Shell {
                 i64::try_from(self.frames.len()).unwrap_or(0),
                 "main".to_owned(),
             );
-            let _ = self.state.vars.set_value("FUNCNAME", Value::Indexed(names));
+            self.state.vars.set_value("FUNCNAME", Value::Indexed(names)).ok();
         }
         let mut sources: BTreeMap<i64, String> = self
             .frames
@@ -686,10 +686,10 @@ impl Shell {
             .collect();
         let top = i64::try_from(sources.len()).unwrap_or(0);
         sources.insert(top, self.source_names.first().cloned().unwrap_or_default());
-        let _ = self
+        self
             .state
             .vars
-            .set_value("BASH_SOURCE", Value::Indexed(sources));
+            .set_value("BASH_SOURCE", Value::Indexed(sources)).ok();
         let mut lines: BTreeMap<i64, String> = self
             .frames
             .iter()
@@ -704,10 +704,10 @@ impl Shell {
             .collect();
         let end = i64::try_from(lines.len()).unwrap_or(0);
         lines.insert(end, "0".to_owned());
-        let _ = self
+        self
             .state
             .vars
-            .set_value("BASH_LINENO", Value::Indexed(lines));
+            .set_value("BASH_LINENO", Value::Indexed(lines)).ok();
     }
 
     /// Checks the nesting depth before a call, `eval` or `source`.

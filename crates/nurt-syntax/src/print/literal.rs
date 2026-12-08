@@ -207,7 +207,7 @@ fn quoted_text(value: &str) -> String {
             '\t' => out.push_str("\\t"),
             '\0' => out.push_str("\\0"),
             c if c.is_control() => {
-                let _ = write!(out, "\\u{{{:x}}}", u32::from(c));
+                write!(out, "\\u{{{:x}}}", u32::from(c)).ok();
             }
             c => out.push(c),
         }
@@ -337,7 +337,7 @@ pub(crate) fn duration(millis: u64) -> String {
     for (unit, factor) in DURATION_UNITS {
         let count = rest / factor;
         if count > 0 {
-            let _ = write!(out, "{count}{unit}");
+            write!(out, "{count}{unit}").ok();
             rest %= factor;
         }
     }

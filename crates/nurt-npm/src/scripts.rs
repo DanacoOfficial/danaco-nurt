@@ -79,7 +79,7 @@ fn make_shims(cache: &Path, executable: &Path) -> Option<PathBuf> {
             let link = folder.join(name);
             let current = std::fs::read_link(&link).ok();
             if current.as_deref() != Some(executable) {
-                let _ = std::fs::remove_file(&link);
+                std::fs::remove_file(&link).ok();
                 std::os::unix::fs::symlink(executable, &link).ok()?;
             }
         }

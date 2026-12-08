@@ -132,7 +132,7 @@ impl Installation {
 impl Drop for Installation {
     fn drop(&mut self) {
         if !self.removed {
-            let _ = uninstall(&self.request());
+            uninstall(&self.request()).ok();
         }
     }
 }
@@ -363,7 +363,7 @@ mod linux {
         fn drop(&mut self) {
             self.stop.cancel(CancelReason::Shutdown);
             if let Some(thread) = self.thread.take() {
-                let _ = thread.join();
+                thread.join().ok();
             }
         }
     }

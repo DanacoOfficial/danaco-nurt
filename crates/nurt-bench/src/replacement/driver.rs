@@ -111,8 +111,8 @@ impl Migrator {
             .env_remove("NURT_BASE")
             .current_dir(&self.work)
             .output();
-        let _ = fs::remove_file(&source);
-        let _ = fs::remove_file(&target);
+        fs::remove_file(&source).ok();
+        fs::remove_file(&target).ok();
         let report: Value = serde_json::from_slice(&output.ok()?.stdout).ok()?;
         report
             .get("items")

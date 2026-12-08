@@ -292,7 +292,7 @@ fn parse_radix(digits: &str, radix: u32, wrap: bool) -> Option<i32> {
     }
     let value = u32::from_str_radix(digits, radix).ok()?;
     if wrap {
-        Some(value as i32)
+        Some(num_traits::AsPrimitive::<i32>::as_(value))
     } else {
         i32::try_from(value).ok()
     }
@@ -346,7 +346,7 @@ fn limit_to_i32(magnitude: u64, negative: bool, radix: u32) -> i32 {
     if radix != 10
         && let Ok(word) = u32::try_from(magnitude)
     {
-        return word as i32;
+        return num_traits::AsPrimitive::<i32>::as_(word);
     }
     i32::try_from(magnitude).unwrap_or(i32::MAX)
 }
@@ -362,8 +362,8 @@ fn apply(op: BinOp, left: i32, right: i32) -> Result<i32, ArithError> {
         BinOp::Div => Ok(left.wrapping_div(right)),
         BinOp::Rem if right == 0 => Err(ArithError::DivideByZero),
         BinOp::Rem => Ok(left.wrapping_rem(right)),
-        BinOp::Shl => Ok(left.wrapping_shl(right as u32)),
-        BinOp::Shr => Ok(left.wrapping_shr(right as u32)),
+        BinOp::Shl => Ok(left.wrapping_shl(num_traits::AsPrimitive::<u32>::as_(right))),
+        BinOp::Shr => Ok(left.wrapping_shr(num_traits::AsPrimitive::<u32>::as_(right))),
         BinOp::And => Ok(left & right),
         BinOp::Xor => Ok(left ^ right),
         BinOp::Or => Ok(left | right),

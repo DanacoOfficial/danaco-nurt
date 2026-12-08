@@ -137,7 +137,7 @@ fn number_of(env: napi_env, value: napi_value, write: impl FnOnce(f64) -> Outcom
 
 /// ECMAScript `ToInt32` of a number; non-finite values are zero.
 fn to_int32(number: f64) -> i32 {
-    to_uint32(number) as i32
+    num_traits::AsPrimitive::<i32>::as_(to_uint32(number))
 }
 
 /// ECMAScript `ToUint32` of a number; non-finite values are zero.
@@ -148,7 +148,7 @@ fn to_uint32(number: f64) -> u32 {
     let truncated = number.trunc();
     let modulus = 4_294_967_296.0_f64;
     let wrapped = truncated.rem_euclid(modulus);
-    wrapped as u32
+    num_traits::AsPrimitive::<u32>::as_(wrapped)
 }
 
 /// `napi_get_value_double`.
@@ -189,7 +189,7 @@ pub extern "C" fn napi_get_value_int64(
     result: *mut i64,
 ) -> napi_status {
     number_of(env, value, |number| {
-        out(result, if number.is_finite() { number as i64 } else { 0 })
+        out(result, if number.is_finite() { num_traits::AsPrimitive::<i64>::as_(number) } else { 0 })
     })
 }
 
@@ -522,7 +522,7 @@ pub extern "C" fn napi_get_value_string_latin1(
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
         let units = scope.as_utf16(value).ok_or(status::STRING_EXPECTED)?;
-        let bytes: Vec<u8> = units.iter().map(|unit| *unit as u8).collect();
+        let bytes: Vec<u8> = units.iter().map(|unit| num_traits::AsPrimitive::<u8>::as_(*unit)).collect();
         copy_out(&bytes, buffer.cast::<u8>(), capacity, result)
     })
 }

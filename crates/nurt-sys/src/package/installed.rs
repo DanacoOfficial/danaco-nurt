@@ -53,7 +53,7 @@ impl From<SourceData> for InstalledSet {
 fn warning_text(warning: &SourceWarning) -> String {
     let mut text = format!("{}: {}", warning.code.as_str(), warning.reason);
     if let Some(path) = &warning.path {
-        let _ = write!(text, " ({path})");
+        write!(text, " ({path})").ok();
     }
     text
 }

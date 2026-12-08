@@ -84,12 +84,12 @@ enum Stop {
 pub(crate) fn write_stream(fd: i32, text: &str) {
     if fd == 2 {
         let mut stream = std::io::stderr().lock();
-        let _ = stream.write_all(text.as_bytes());
-        let _ = stream.flush();
+        stream.write_all(text.as_bytes()).ok();
+        stream.flush().ok();
     } else {
         let mut stream = std::io::stdout().lock();
-        let _ = stream.write_all(text.as_bytes());
-        let _ = stream.flush();
+        stream.write_all(text.as_bytes()).ok();
+        stream.flush().ok();
     }
 }
 
@@ -200,10 +200,10 @@ fn sync_library_hooks(scope: &mut dyn Scope, state: &Rc<HostState>) {
                     return;
                 };
                 let receiver = scope.undefined();
-                let _ = match extra {
+                match extra {
                     Some(parent) => scope.call(function, receiver, &[promise, parent]),
                     None => scope.call(function, receiver, &[promise]),
-                };
+                }.ok();
             },
         ))
     } else {
@@ -237,7 +237,7 @@ fn enhanced_fatal_text(scope: &mut dyn Scope, error: Value) -> Option<String> {
     let callbacks = ErrorCallbacks::from_scope(scope)?;
     let receiver = scope.undefined();
     if let Some(before) = callbacks.enhance_stack_before(scope) {
-        let _ = scope.call(before, receiver, &[error]);
+        scope.call(before, receiver, &[error]).ok();
     }
     let after = callbacks.enhance_stack_after(scope)?;
     let value = scope.call(after, receiver, &[error]).ok()?;
@@ -282,7 +282,7 @@ pub(crate) fn report_uncaught(
         print_fatal(scope, state, error);
         return Err(env.request_exit(exit_code::UNCAUGHT_EXCEPTION));
     };
-    let verdict = scope
+    let verdict = num_traits::AsPrimitive::<i64>::as_(scope
         .get_named(internals, "fatal")
         .and_then(|function| {
             let origin_value = scope.string(origin)?;
@@ -290,7 +290,7 @@ pub(crate) fn report_uncaught(
         })
         .ok()
         .and_then(|value| scope.as_number(value))
-        .unwrap_or(1.0) as i64;
+        .unwrap_or(1.0));
     if verdict == -1 {
         return Ok(());
     }
@@ -326,7 +326,7 @@ fn install_host_object(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult
     let host = scope.new_object()?;
     scope.set_method(host, "write", 2, |scope, call| {
         let (fd_value, text_value) = (call.arg(scope, 0), call.arg(scope, 1));
-        let fd = scope.as_number(fd_value).unwrap_or(1.0) as i32;
+        let fd = num_traits::AsPrimitive::<i32>::as_(scope.as_number(fd_value).unwrap_or(1.0));
         let text = scope.to_rust_string(text_value)?;
         write_stream(fd, &text);
         Ok(scope.undefined())
@@ -387,7 +387,7 @@ fn install_host_object(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult
         if let Some(raw) = scope.as_number(id_value) {
             unwatch_state
                 .lp
-                .handle_close(HandleId::from_raw(raw as u64), None);
+                .handle_close(HandleId::from_raw(num_traits::AsPrimitive::<u64>::as_(raw)), None);
         }
         Ok(scope.undefined())
     })?;
@@ -417,7 +417,7 @@ fn setup(
 ) -> JsResult<()> {
     let flags = config.flags.clone();
     let env = Environment::new(config, state.lp.clone(), role).install(scope);
-    let _ = state.env.set(env.clone());
+    state.env.set(env.clone()).ok();
     let runtime = state.runtime.clone();
     scope.store_host_data(
         MEMORY_PROBE_HOST_KEY,
@@ -709,7 +709,7 @@ fn install_loop_hooks(state: &Rc<HostState>) {
                 } else {
                     PromiseRejectEvent::RejectWithNoHandler
                 };
-                let _ = hooks.report_rejection(scope, kind, event.promise, event.reason);
+                hooks.report_rejection(scope, kind, event.promise, event.reason).ok();
                 return;
             }
             TaskQueue::from_scope(scope).record_rejection(
@@ -851,7 +851,7 @@ pub(crate) fn execute(options: NodeOptions, program: &str) -> i32 {
         }
         match call_hook(scope, &state, "exit") {
             Ok(_) if unsettled => Ok(exit_code::UNSETTLED_TOP_LEVEL_AWAIT),
-            Ok(code) => Ok(code.unwrap_or(0.0) as i32),
+            Ok(code) => Ok(num_traits::AsPrimitive::<i32>::as_(code.unwrap_or(0.0))),
             Err(thrown) => {
                 settle(scope, &state, Err(thrown))?;
                 Ok(0)

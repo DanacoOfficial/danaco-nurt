@@ -32,7 +32,7 @@ pub(crate) fn count_noun(count: u64, singular: &str, plural: &str) -> String {
 
 /// Ratio between 0 and 1 as a whole percentage, rounded down.
 pub(crate) fn percent(ratio: f64) -> u64 {
-    (ratio.clamp(0.0, 1.0) * PERCENT).floor() as u64
+    num_traits::AsPrimitive::<u64>::as_((ratio.clamp(0.0, 1.0) * PERCENT).floor())
 }
 
 #[cfg(test)]

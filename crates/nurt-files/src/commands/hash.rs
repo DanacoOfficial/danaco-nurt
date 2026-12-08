@@ -677,7 +677,7 @@ mod tests {
     #[test]
     fn content_larger_than_a_chunk_is_hashed_completely() {
         let content: Vec<u8> = (0..(3 * CHUNK_SIZE + 17))
-            .map(|index| (index % 251) as u8)
+            .map(|index| num_traits::AsPrimitive::<u8>::as_(index % 251))
             .collect();
         let test = with_files(&[("/data/large.bin", &content)]);
         let output = run(

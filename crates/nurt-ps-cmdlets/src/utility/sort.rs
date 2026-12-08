@@ -199,9 +199,9 @@ fn sort_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) ->
         rows = kept;
     }
     if let Some(top) = args.int("Top") {
-        rows.truncate(top.max(0) as usize);
+        rows.truncate(num_traits::AsPrimitive::<usize>::as_(top.max(0)));
     } else if let Some(bottom) = args.int("Bottom") {
-        let count = bottom.max(0) as usize;
+        let count = num_traits::AsPrimitive::<usize>::as_(bottom.max(0));
         if rows.len() > count {
             rows.drain(..rows.len() - count);
         }

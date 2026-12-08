@@ -614,8 +614,8 @@ fn number_text(number: f64) -> String {
             "-Infinity"
         }
         .to_owned()
-    } else if number == number.trunc() && number.abs() < 1e15 {
-        format!("{}", number as i64)
+    } else if number.partial_cmp(&number.trunc()) == Some(std::cmp::Ordering::Equal) && number.abs() < 1e15 {
+        format!("{}", num_traits::AsPrimitive::<i64>::as_(number))
     } else {
         format!("{number}")
     }
@@ -685,7 +685,7 @@ impl Evaluator<'_> {
         let equal = if matches!(left, XValue::Boolean(_)) || matches!(right, XValue::Boolean(_)) {
             self.bool_of(left) == self.bool_of(right)
         } else if matches!(left, XValue::Number(_)) || matches!(right, XValue::Number(_)) {
-            self.number_of(left) == self.number_of(right)
+            self.number_of(left).partial_cmp(&self.number_of(right)) == Some(std::cmp::Ordering::Equal)
         } else {
             self.string_of(left) == self.string_of(right)
         };
@@ -829,7 +829,7 @@ impl Evaluator<'_> {
                     size,
                 };
                 let keep = match self.eval(predicate, ctx)? {
-                    XValue::Number(number) => number == (index + 1) as f64,
+                    XValue::Number(number) => number.partial_cmp(&((index + 1) as f64)) == Some(std::cmp::Ordering::Equal),
                     other => self.bool_of(&other),
                 };
                 if keep {

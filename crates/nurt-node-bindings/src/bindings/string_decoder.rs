@@ -109,7 +109,7 @@ fn utf8_tail(data: &[u8]) -> (usize, u8) {
             _ => return (0, 0),
         };
         return if needed > back {
-            (back, (needed - back) as u8)
+            (back, num_traits::AsPrimitive::<u8>::as_(needed - back))
         } else {
             (0, 0)
         };
@@ -138,7 +138,7 @@ fn split(encoding: EncodingId, data: &[u8]) -> (usize, u8) {
         }
         EncodingId::Base64 | EncodingId::Base64Url => {
             let rest = data.len() % 3;
-            (data.len() - rest, if rest == 0 { 0 } else { (3 - rest) as u8 })
+            (data.len() - rest, if rest == 0 { 0 } else { num_traits::AsPrimitive::<u8>::as_(3 - rest) })
         }
         _ => (data.len(), 0),
     }

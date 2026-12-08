@@ -1007,7 +1007,7 @@ fn editor_lines_are_created_for_an_engine_catalog() {
     let temp = tempfile::tempdir().unwrap();
     let engine = source(&temp).open().unwrap();
     let vocabulary = Vocabulary::from_engine(&engine);
-    let _ = EditorLines::without_history(&vocabulary);
+    _ = EditorLines::without_history(&vocabulary);
     assert!(EditorLines::new(&vocabulary, temp.path().join("history.txt")).is_ok());
 }
 

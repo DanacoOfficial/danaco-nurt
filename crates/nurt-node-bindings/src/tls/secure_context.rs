@@ -84,7 +84,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 }
 
 fn version_of(scope: &mut dyn Scope, value: Value) -> Option<u32> {
-    scope.as_number(value).map(|number| number as u32)
+    scope.as_number(value).map(num_traits::AsPrimitive::<u32>::as_)
 }
 
 fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
@@ -112,7 +112,7 @@ fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 fn set_options(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
-    let options = scope.as_number(value).map_or(0, |number| number as u32);
+    let options = scope.as_number(value).map_or(0, num_traits::AsPrimitive::<u32>::as_);
     context.borrow_mut().set_options(options);
     Ok(scope.undefined())
 }
@@ -192,7 +192,7 @@ fn set_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn ticket_keys(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let mut keys = vec![0_u8; 48];
-    let _ = getrandom::fill(&mut keys);
+    getrandom::fill(&mut keys).ok();
     codec::make_buffer(scope, keys)
 }
 

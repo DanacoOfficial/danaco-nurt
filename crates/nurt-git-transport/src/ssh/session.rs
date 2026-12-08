@@ -108,13 +108,13 @@ impl Runtime {
                 {
                     Ok(runtime) => runtime,
                     Err(err) => {
-                        let _ = ready_tx.send(Err(err));
+                        ready_tx.send(Err(err)).ok();
                         return;
                     }
                 };
-                let _ = ready_tx.send(Ok(runtime.handle().clone()));
+                ready_tx.send(Ok(runtime.handle().clone())).ok();
                 runtime.block_on(async {
-                    let _ = stop_rx.await;
+                    stop_rx.await.ok();
                 });
             })
             .map_err(|err| runtime_error(&err))?;
@@ -140,7 +140,7 @@ impl Runtime {
     {
         let (tx, rx) = std::sync::mpsc::channel();
         let task = self.handle.spawn(async move {
-            let _ = tx.send(future.await);
+            tx.send(future.await).ok();
         });
         loop {
             match rx.recv_timeout(POLL_INTERVAL) {
@@ -165,10 +165,10 @@ impl Runtime {
 impl Drop for Runtime {
     fn drop(&mut self) {
         if let Some(stop) = self.stop.take() {
-            let _ = stop.send(());
+            stop.send(()).ok();
         }
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }
@@ -292,7 +292,7 @@ async fn open_hop(
             let stream = tokio::net::TcpStream::connect((host, port))
                 .await
                 .map_err(|err| network_error(&hop.config, &err.to_string()))?;
-            let _ = stream.set_nodelay(true);
+            stream.set_nodelay(true).ok();
             client::connect_stream(config, stream, handler).await
         }
         Some(jump) => {

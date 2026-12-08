@@ -362,7 +362,7 @@ impl Runner {
                 .notes
                 .push(format!("case directory kept at {}", case_root.display()));
         } else {
-            let _ = fsutil::remove_entry(&case_root);
+            fsutil::remove_entry(&case_root).ok();
         }
         let status = if !findings.failures.is_empty() {
             Status::Failed(findings.failures)

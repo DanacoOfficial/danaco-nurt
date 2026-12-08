@@ -112,7 +112,7 @@ fn conclude(interpreter: &mut Interpreter, invocation: &Invocation<'_>, answer: 
     match answer {
         Answer::Lines(lines) => {
             for line in lines {
-                let _ = invocation.io.write_line(1, &line);
+                invocation.io.write_line(1, &line).ok();
             }
             interpreter.finish(0)
         }

@@ -1067,7 +1067,7 @@ pub extern "C" fn napi_open_handle_scope(
         let handle_scope = scope.handle_scope_open();
         out(
             result,
-            (u64::from(handle_scope.mark()) + 1) as usize as napi_handle_scope,
+            num_traits::AsPrimitive::<usize>::as_(u64::from(handle_scope.mark()) + 1) as napi_handle_scope,
         )
     })
 }
@@ -1083,7 +1083,7 @@ pub extern "C" fn napi_close_handle_scope(
         if mark == 0 {
             return Err(status::INVALID_ARG);
         }
-        scope.handle_scope_close(nurt_js::HandleScope::from_raw((mark - 1) as u32));
+        scope.handle_scope_close(nurt_js::HandleScope::from_raw(num_traits::AsPrimitive::<u32>::as_(mark - 1)));
         Ok(())
     })
 }

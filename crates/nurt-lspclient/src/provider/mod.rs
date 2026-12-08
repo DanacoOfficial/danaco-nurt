@@ -482,7 +482,7 @@ impl Session<'_> {
             max_bytes: settings.file_bytes_max,
         };
         for path in sync::candidate_files(&self.root, &word, accept, limits) {
-            let _ = self.open(&path, None);
+            self.open(&path, None).ok();
         }
     }
 

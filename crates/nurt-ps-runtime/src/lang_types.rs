@@ -696,16 +696,16 @@ fn string_method(
             let length = if args.len() == 2 {
                 arg_long(args, 1, cx)?
             } else {
-                chars.len() as i64 - start
+                num_traits::AsPrimitive::<i64>::as_(chars.len()) - start
             };
-            if start < 0 || start as usize > chars.len() {
+            if start < 0 || num_traits::AsPrimitive::<usize>::as_(start) > chars.len() {
                 return Err(call_error(
                     name,
                     args.len(),
                     "startIndex cannot be larger than length of string. (Parameter 'startIndex')",
                 ));
             }
-            if length < 0 || start as usize + length as usize > chars.len() {
+            if length < 0 || num_traits::AsPrimitive::<usize>::as_(start) + num_traits::AsPrimitive::<usize>::as_(length) > chars.len() {
                 return Err(call_error(
                     name,
                     args.len(),
@@ -745,24 +745,24 @@ fn string_method(
         ("indexof", 1) | ("indexof", 2) => {
             let needle: Vec<char> = arg_text(args, 0, cx)?.chars().collect();
             let start = if args.len() == 2 {
-                arg_long(args, 1, cx)?.max(0) as usize
+                num_traits::AsPrimitive::<usize>::as_(arg_long(args, 1, cx)?.max(0))
             } else {
                 0
             };
             match find_sub(&chars, &needle, start.min(chars.len())) {
-                Some(index) => Value::Int32(index as i32),
+                Some(index) => Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)),
                 None => Value::Int32(-1),
             }
         }
         ("lastindexof", 1) => {
             let needle: Vec<char> = arg_text(args, 0, cx)?.chars().collect();
             match rfind_sub(&chars, &needle) {
-                Some(index) => Value::Int32(index as i32),
+                Some(index) => Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)),
                 None => Value::Int32(-1),
             }
         }
         ("padleft", 1) | ("padleft", 2) | ("padright", 1) | ("padright", 2) => {
-            let width = arg_long(args, 0, cx)?.max(0) as usize;
+            let width = num_traits::AsPrimitive::<usize>::as_(arg_long(args, 0, cx)?.max(0));
             let pad = if args.len() == 2 {
                 char_list(&arg(args, 1), cx).first().copied().unwrap_or(' ')
             } else {
@@ -779,14 +779,14 @@ fn string_method(
         ("insert", 2) => {
             let index = arg_long(args, 0, cx)?;
             let value = arg_text(args, 1, cx)?;
-            if index < 0 || index as usize > chars.len() {
+            if index < 0 || num_traits::AsPrimitive::<usize>::as_(index) > chars.len() {
                 return Err(call_error(
                     name,
                     2,
                     "Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')",
                 ));
             }
-            let (head, tail) = chars.split_at(index as usize);
+            let (head, tail) = chars.split_at(num_traits::AsPrimitive::<usize>::as_(index));
             s(format!(
                 "{}{}{}",
                 chars_to_string(head),
@@ -799,9 +799,9 @@ fn string_method(
             let count = if args.len() == 2 {
                 arg_long(args, 1, cx)?
             } else {
-                chars.len() as i64 - start
+                num_traits::AsPrimitive::<i64>::as_(chars.len()) - start
             };
-            if start < 0 || count < 0 || (start + count) as usize > chars.len() {
+            if start < 0 || count < 0 || num_traits::AsPrimitive::<usize>::as_(start + count) > chars.len() {
                 return Err(call_error(
                     name,
                     args.len(),
@@ -827,7 +827,7 @@ fn string_method(
                     Value::Enum(e) => remove_empty = e.value & 1 != 0,
                     other => {
                         if let Some(n) = int_of(other) {
-                            limit = Some(n.max(0) as usize);
+                            limit = Some(num_traits::AsPrimitive::<usize>::as_(n.max(0)));
                         }
                     }
                 }
@@ -877,7 +877,7 @@ fn string_method(
             Value::Array(PsArray::typed(items, string_type(cx)?))
         }
         ("tochararray", 0) => {
-            let items: Vec<Value> = text.chars().map(|c| Value::Char(c as u32 as u16)).collect();
+            let items: Vec<Value> = text.chars().map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c as u32))).collect();
             let element = cx.types().resolve("System.Char", &[], &[]);
             match element {
                 Some(element) => Value::Array(PsArray::typed(items, element)),
@@ -966,14 +966,14 @@ fn date_part(date: PsDateTime, name: &str, cx: &mut dyn CallContext) -> Option<V
     let civil = numfmt::civil_from_ticks(date.ticks);
     Some(match name {
         "year" => Value::Int32(civil.year),
-        "month" => Value::Int32(civil.month as i32),
-        "day" => Value::Int32(civil.day as i32),
-        "hour" => Value::Int32(civil.hour as i32),
-        "minute" => Value::Int32(civil.minute as i32),
-        "second" => Value::Int32(civil.second as i32),
-        "millisecond" => Value::Int32((civil.sub_ticks / 10_000) as i32),
+        "month" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.month)),
+        "day" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.day)),
+        "hour" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.hour)),
+        "minute" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.minute)),
+        "second" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.second)),
+        "millisecond" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.sub_ticks / 10_000)),
         "ticks" => Value::Int64(date.ticks),
-        "dayofyear" => Value::Int32(civil.day_of_year as i32),
+        "dayofyear" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(civil.day_of_year)),
         "dayofweek" => {
             let enum_type = cx.types().resolve("System.DayOfWeek", &[], &[])?;
             Value::Enum(EnumValue {
@@ -1007,7 +1007,7 @@ fn add_months(date: PsDateTime, months: i64) -> Option<PsDateTime> {
     let civil = numfmt::civil_from_ticks(date.ticks);
     let total = i64::from(civil.year) * 12 + i64::from(civil.month) - 1 + months;
     let year = i32::try_from(total.div_euclid(12)).ok()?;
-    let month = (total.rem_euclid(12) + 1) as u32;
+    let month = num_traits::AsPrimitive::<u32>::as_(total.rem_euclid(12) + 1);
     let day = civil.day.min(numfmt::days_in_month(year, month));
     let ticks = numfmt::ticks_from_civil(
         year,
@@ -1032,18 +1032,18 @@ fn date_method(
         |ticks: i64| -> Value { Value::DateTime(PsDateTime::new(date.ticks + ticks, date.kind())) };
     let result = match (lower.as_str(), args.len()) {
         ("adddays", 1) => {
-            shift((arg_double(args, 0, cx)? * numfmt::TICKS_PER_DAY as f64).round() as i64)
+            shift(num_traits::AsPrimitive::<i64>::as_((arg_double(args, 0, cx)? * numfmt::TICKS_PER_DAY as f64).round()))
         }
         ("addhours", 1) => {
-            shift((arg_double(args, 0, cx)? * 3600.0 * TICKS_PER_SECOND as f64).round() as i64)
+            shift(num_traits::AsPrimitive::<i64>::as_((arg_double(args, 0, cx)? * 3600.0 * TICKS_PER_SECOND as f64).round()))
         }
         ("addminutes", 1) => {
-            shift((arg_double(args, 0, cx)? * 60.0 * TICKS_PER_SECOND as f64).round() as i64)
+            shift(num_traits::AsPrimitive::<i64>::as_((arg_double(args, 0, cx)? * 60.0 * TICKS_PER_SECOND as f64).round()))
         }
         ("addseconds", 1) => {
-            shift((arg_double(args, 0, cx)? * TICKS_PER_SECOND as f64).round() as i64)
+            shift(num_traits::AsPrimitive::<i64>::as_((arg_double(args, 0, cx)? * TICKS_PER_SECOND as f64).round()))
         }
-        ("addmilliseconds", 1) => shift((arg_double(args, 0, cx)? * 10_000.0).round() as i64),
+        ("addmilliseconds", 1) => shift(num_traits::AsPrimitive::<i64>::as_((arg_double(args, 0, cx)? * 10_000.0).round())),
         ("addticks", 1) => shift(arg_long(args, 0, cx)?),
         ("addmonths", 1) => match add_months(date, arg_long(args, 0, cx)?) {
             Some(result) => Value::DateTime(result),
@@ -1122,7 +1122,7 @@ fn span_part(span: PsTimeSpan, name: &str) -> Option<Value> {
     let per_day = i128::from(numfmt::TICKS_PER_DAY);
     let per_second = i128::from(TICKS_PER_SECOND);
     Some(match name {
-        "days" => Value::Int32((ticks / per_day) as i32),
+        "days" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(ticks / per_day)),
         "hours" => Value::Int32(((ticks / (per_second * 3600)) % 24) as i32),
         "minutes" => Value::Int32(((ticks / (per_second * 60)) % 60) as i32),
         "seconds" => Value::Int32(((ticks / per_second) % 60) as i32),
@@ -1196,7 +1196,7 @@ fn local_now() -> PsDateTime {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
-    let mut date = PsDateTime::from_unix(now.as_secs() as i64, now.subsec_nanos());
+    let mut date = PsDateTime::from_unix(num_traits::AsPrimitive::<i64>::as_(now.as_secs()), now.subsec_nanos());
     date.kind = crate::value::DateTimeKindOrd(DateTimeKind::Local);
     date
 }
@@ -1379,10 +1379,10 @@ impl LangType {
                 ("islower", Some(c)) => Value::Bool(c.is_lowercase()),
                 ("ispunctuation", Some(c)) => Value::Bool(c.is_ascii_punctuation()),
                 ("toupper", Some(c)) => {
-                    Value::Char(c.to_uppercase().next().unwrap_or(c) as u32 as u16)
+                    Value::Char(num_traits::AsPrimitive::<u16>::as_(c.to_uppercase().next().unwrap_or(c) as u32))
                 }
                 ("tolower", Some(c)) => {
-                    Value::Char(c.to_lowercase().next().unwrap_or(c) as u32 as u16)
+                    Value::Char(num_traits::AsPrimitive::<u16>::as_(c.to_lowercase().next().unwrap_or(c) as u32))
                 }
                 _ => return Ok(None),
             }));
@@ -1414,8 +1414,8 @@ impl LangType {
                     }
                 }
                 ("daysinmonth", 2) => {
-                    let year = arg_long(args, 0, cx)? as i32;
-                    let month = arg_long(args, 1, cx)? as u32;
+                    let year = num_traits::AsPrimitive::<i32>::as_(arg_long(args, 0, cx)?);
+                    let month = num_traits::AsPrimitive::<u32>::as_(arg_long(args, 1, cx)?);
                     if !(1..=12).contains(&month) {
                         return Err(call_error(
                             name,
@@ -1423,10 +1423,10 @@ impl LangType {
                             "Year, Month, and Day parameters describe an un-representable DateTime.",
                         ));
                     }
-                    Value::Int32(numfmt::days_in_month(year, month) as i32)
+                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(numfmt::days_in_month(year, month)))
                 }
                 ("isleapyear", 1) => {
-                    Value::Bool(numfmt::is_leap_year(arg_long(args, 0, cx)? as i32))
+                    Value::Bool(numfmt::is_leap_year(num_traits::AsPrimitive::<i32>::as_(arg_long(args, 0, cx)?)))
                 }
                 _ => return Ok(None),
             }));
@@ -1435,7 +1435,7 @@ impl LangType {
             let unit = |factor: f64, cx: &mut dyn CallContext| -> Result<Value, RuntimeError> {
                 let amount = arg_double(args, 0, cx)?;
                 Ok(Value::TimeSpan(PsTimeSpan::from_ticks(
-                    (amount * factor).round() as i64,
+                    num_traits::AsPrimitive::<i64>::as_((amount * factor).round()),
                 )))
             };
             return Ok(Some(match (lower.as_str(), args.len()) {
@@ -1610,7 +1610,7 @@ impl PsType for LangType {
                 }
                 [c, count] => {
                     let ch = char_list(c, cx).first().copied().unwrap_or(' ');
-                    let n = arg_long(std::slice::from_ref(count), 0, cx)?.max(0) as usize;
+                    let n = num_traits::AsPrimitive::<usize>::as_(arg_long(std::slice::from_ref(count), 0, cx)?.max(0));
                     Ok(s(std::iter::repeat_n(ch, n).collect()))
                 }
                 _ => Err(no_overload("new", args.len())),
@@ -1629,13 +1629,13 @@ impl PsType for LangType {
                         *slot = arg_long(args, index, cx)?;
                     }
                     let ticks = numfmt::ticks_from_civil(
-                        parts[0] as i32,
-                        parts[1] as u32,
-                        parts[2] as u32,
-                        parts[3] as u32,
-                        parts[4] as u32,
-                        parts[5] as u32,
-                        (parts[6] * 10_000) as u32,
+                        num_traits::AsPrimitive::<i32>::as_(parts[0]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[1]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[2]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[3]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[4]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[5]),
+                        num_traits::AsPrimitive::<u32>::as_(parts[6] * 10_000),
                     );
                     match ticks {
                         Some(ticks) => Ok(Value::DateTime(PsDateTime::new(ticks, DateTimeKind::Unspecified))),
@@ -1686,7 +1686,7 @@ impl PsType for LangType {
                 None => Ok(Value::Object(Arc::new(crate::psobject::PsObject::custom()))),
             },
             LangKind::Array { element, .. } => {
-                let count = arg_long(args, 0, cx)?.max(0) as usize;
+                let count = num_traits::AsPrimitive::<usize>::as_(arg_long(args, 0, cx)?.max(0));
                 let default = match element.full_name() {
                     "System.String" => Value::Null,
                     other => match prim_of(other) {
@@ -1824,7 +1824,7 @@ impl PsType for LangType {
         let lower = name.to_ascii_lowercase();
         match (&self.which, target) {
             (LangKind::Primitive(Prim::Str), Value::String(text)) => Ok(match lower.as_str() {
-                "length" => Some(Value::Int32(text.chars().count() as i32)),
+                "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(text.chars().count()))),
                 _ => None,
             }),
             (LangKind::Primitive(Prim::DateTime), Value::DateTime(date)) => {
@@ -1840,7 +1840,7 @@ impl PsType for LangType {
             }),
             (LangKind::Array { .. } | LangKind::ArrayBase, Value::Array(array)) => {
                 Ok(match lower.as_str() {
-                    "length" | "count" | "longlength" => Some(Value::Int32(array.len() as i32)),
+                    "length" | "count" | "longlength" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(array.len()))),
                     "rank" => Some(Value::Int32(1)),
                     "isfixedsize" => Some(Value::Bool(true)),
                     "isreadonly" => Some(Value::Bool(false)),
@@ -1850,7 +1850,7 @@ impl PsType for LangType {
                 })
             }
             (LangKind::Hashtable { .. }, Value::Hashtable(table)) => Ok(match lower.as_str() {
-                "count" => Some(Value::Int32(table.len() as i32)),
+                "count" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(table.len()))),
                 "keys" => Some(Value::array(
                     table.entries().into_iter().map(|(k, _)| k).collect(),
                 )),
@@ -1960,7 +1960,7 @@ impl PsType for LangType {
                         None => Err(call_error(name, 1, "Object must be of the same type.")),
                     },
                     ("gethashcode", 0) => {
-                        Ok(Some(Value::Int32(int_of(number).unwrap_or(0) as i32)))
+                        Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(int_of(number).unwrap_or(0)))))
                     }
                     _ => Ok(None),
                 }
@@ -2016,7 +2016,7 @@ impl PsType for LangType {
                         }
                         Ok(Some(Value::Int32(-1)))
                     }
-                    ("getlength", 1) => Ok(Some(Value::Int32(array.len() as i32))),
+                    ("getlength", 1) => Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(array.len())))),
                     ("getenumerator", 0) => Ok(Some(target.clone())),
                     ("add", 1) | ("remove", 1) | ("insert", 2) | ("removeat", 1) | ("clear", 0) => {
                         Err(call_error(

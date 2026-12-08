@@ -201,7 +201,7 @@ impl CacheStore {
         ));
         let written = fs::write(&temp, bytes).and_then(|()| fs::rename(&temp, path));
         if written.is_err() {
-            let _ = fs::remove_file(&temp);
+            fs::remove_file(&temp).ok();
         }
         written
     }
@@ -233,8 +233,8 @@ impl CacheStore {
             if total <= self.max_size {
                 break;
             }
-            let _ = fs::remove_file(self.path(&key, META_SUFFIX));
-            let _ = fs::remove_file(self.path(&key, BODY_SUFFIX));
+            fs::remove_file(self.path(&key, META_SUFFIX)).ok();
+            fs::remove_file(self.path(&key, BODY_SUFFIX)).ok();
             total = total.saturating_sub(size);
         }
         Ok(())

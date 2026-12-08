@@ -1254,7 +1254,7 @@ mod tests {
                     for entry in entries.into_iter().filter(|entry| entry.kind == FileKind::File) {
                         let target = ArchiveAddress { archive: p(name), inner: entry.path };
                         if let Ok(mut reader) = provider.open(&target) {
-                            let _ = reader.read_to_end(&mut Vec::new());
+                            reader.read_to_end(&mut Vec::new()).ok();
                         }
                     }
                 }

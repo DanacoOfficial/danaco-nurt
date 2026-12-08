@@ -204,7 +204,7 @@ fn csv_lines(
         let mut fields: Vec<String> = Vec::new();
         for column in &columns {
             let value = if scalar_item {
-                Value::Int32(cx.to_text(item).encode_utf16().count() as i32)
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(cx.to_text(item).encode_utf16().count()))
             } else {
                 get_member(cx, item, column)?.unwrap_or(Value::Null)
             };

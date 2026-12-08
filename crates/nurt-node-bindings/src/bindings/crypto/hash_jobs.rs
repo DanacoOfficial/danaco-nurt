@@ -49,7 +49,7 @@ fn number(scope: &mut dyn Scope, value: Value) -> Option<f64> {
 
 /// The length in bytes of an output length given in bits.
 fn bytes_of_bits(bits: f64) -> usize {
-    (bits.max(0.0) / 8.0).ceil() as usize
+    num_traits::AsPrimitive::<usize>::as_((bits.max(0.0) / 8.0).ceil())
 }
 
 fn strength_of(name: &str, prefix: &str) -> Option<Strength> {
@@ -143,9 +143,9 @@ pub(super) fn turboshake_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
             "TurboShakeParams.domainSeparation must be in range 0x01-0x7f",
         ));
     }
-    let domain = domain as u8;
+    let domain = num_traits::AsPrimitive::<u8>::as_(domain);
     let length = call.arg(scope, 3);
-    let length = number(scope, length).map_or(0, |length| length.max(0.0) as usize);
+    let length = number(scope, length).map_or(0, |length| num_traits::AsPrimitive::<usize>::as_(length.max(0.0)));
     let data = call.arg(scope, 4);
     let data = bytes(scope, data)?;
     Ok(Box::new(move |scope| {
@@ -167,7 +167,7 @@ pub(super) fn kangaroo_twelve_job(scope: &mut dyn Scope, call: &CallInfo<'_>) ->
     let customization = call.arg(scope, 2);
     let customization = optional_bytes(scope, customization)?;
     let length = call.arg(scope, 3);
-    let length = number(scope, length).map_or(0, |length| length.max(0.0) as usize);
+    let length = number(scope, length).map_or(0, |length| num_traits::AsPrimitive::<usize>::as_(length.max(0.0)));
     let data = call.arg(scope, 4);
     let data = bytes(scope, data)?;
     Ok(Box::new(move |scope| {

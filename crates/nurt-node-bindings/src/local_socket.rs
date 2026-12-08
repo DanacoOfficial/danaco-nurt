@@ -209,7 +209,7 @@ fn bind_path(local: &LocalState, _stream: &StreamState, path: &str) -> i32 {
 pub(crate) fn listen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     stream_of(scope, call.this)?;
     let backlog = call.arg(scope, 0);
-    let backlog = scope.as_number(backlog).unwrap_or(511.0) as i32;
+    let backlog = num_traits::AsPrimitive::<i32>::as_(scope.as_number(backlog).unwrap_or(511.0));
     let Some(local) = local_state(scope, call.this, false)? else {
         return Ok(error_value(scope, "EINVAL"));
     };
@@ -312,7 +312,7 @@ fn accept_loop(listener: Accepting, stop: &AtomicBool, remote: &LoopRemote, targ
         let result = match listener.accept() {
             Ok((stream, _)) => {
                 // A socket that BSD systems accept from a nonblocking listener is nonblocking too.
-                let _ = stream.set_nonblocking(false);
+                stream.set_nonblocking(false).ok();
                 Ok(stream)
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => continue,
@@ -513,7 +513,7 @@ pub(crate) fn connect(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
 /// `fchmod(mode)`: the permission flags `UV_READABLE` and `UV_WRITABLE`.
 pub(crate) fn fchmod(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mode = call.arg(scope, 0);
-    let mode = scope.to_number(mode)? as i32;
+    let mode = num_traits::AsPrimitive::<i32>::as_(scope.to_number(mode)?);
     if mode != UV_READABLE && mode != UV_WRITABLE && mode != (UV_READABLE | UV_WRITABLE) {
         return Ok(error_value(scope, "EINVAL"));
     }
@@ -588,7 +588,7 @@ fn release(scope: &mut dyn Scope, this: Value) -> JsResult<()> {
     if let Some(bound) = bound
         && !crate::sockets::is_abstract(&bound.path)
     {
-        let _ = std::fs::remove_file(&bound.path);
+        std::fs::remove_file(&bound.path).ok();
     }
     #[cfg(windows)]
     drop(bound);

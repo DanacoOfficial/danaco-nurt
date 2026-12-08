@@ -124,7 +124,7 @@ impl<'a> JobStore<'a> {
     pub(crate) fn sweep(&self) -> Result<()> {
         let ttl = self.ctx.config().output.spool_ttl.as_std();
         for id in self.table.expired(self.ctx.clock().now(), ttl)? {
-            let _ = self.remove_files(&id);
+            self.remove_files(&id).ok();
         }
         Ok(())
     }

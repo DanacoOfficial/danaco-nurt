@@ -650,7 +650,7 @@ impl Journal {
     fn ensure_recovered(&self) {
         // A failed recovery is recorded in the context and reported by every
         // transaction as `trash_error`; the operation itself proceeds.
-        let _ = recovery::ensure_recovered(&self.ctx);
+        recovery::ensure_recovered(&self.ctx).ok();
     }
 }
 
@@ -675,7 +675,7 @@ impl JournalStore for Journal {
         let recovered = recovery::recover(&self.ctx);
         // The first pass of the process also serves as the recovery before
         // the first transaction.
-        let _ = self.ctx.startup.set(recovered.clone());
+        self.ctx.startup.set(recovered.clone()).ok();
         let mut report = recovered?;
         let swept = retention::expiry::sweep_if_due(&self.ctx).map_err(|error| {
             error.with_detail(

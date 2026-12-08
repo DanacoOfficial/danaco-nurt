@@ -168,7 +168,7 @@ fn context_of(cx: &mut dyn CmdletContext, args: &Args) -> (usize, usize) {
         .items("Context")
         .iter()
         .filter_map(crate::values::num_i64)
-        .map(|n| n.max(0) as usize)
+        .map(|n| num_traits::AsPrimitive::<usize>::as_(n.max(0)))
         .collect();
     let _ = cx;
     match numbers.as_slice() {
@@ -238,7 +238,7 @@ fn scan_lines(
             .to_vec();
         let info = match_info_object(
             path,
-            (index + 1) as i64,
+            num_traits::AsPrimitive::<i64>::as_(index + 1),
             line,
             &pattern_text,
             options.ignore_case,
@@ -279,10 +279,10 @@ fn scan_with_engine(
         .opt_raw("mode", if simple { "literal" } else { "regex" })
         .opt_bool("case_sensitive", case_sensitive);
     if options.before > 0 {
-        program = program.opt_int("before", options.before as i64);
+        program = program.opt_int("before", num_traits::AsPrimitive::<i64>::as_(options.before));
     }
     if options.after > 0 {
-        program = program.opt_int("after", options.after as i64);
+        program = program.opt_int("after", num_traits::AsPrimitive::<i64>::as_(options.after));
     }
     let result = run_nurt(cx, &program.text(), false)?;
     let mut current_line: i64 = -1;
@@ -294,7 +294,7 @@ fn scan_with_engine(
     for record in &result.records {
         let number = record.get("no").and_then(|v| v.as_i64()).unwrap_or(0);
         let span = MatchSpan {
-            index: (record.get("column").and_then(|v| v.as_i64()).unwrap_or(1) - 1).max(0) as usize,
+            index: num_traits::AsPrimitive::<usize>::as_((record.get("column").and_then(|v| v.as_i64()).unwrap_or(1) - 1).max(0)),
             length: record
                 .get("text")
                 .and_then(|v| v.as_str())

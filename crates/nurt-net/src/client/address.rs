@@ -252,8 +252,8 @@ impl Target {
     pub fn without_credentials(&self) -> Url {
         let mut url = self.url.clone();
         if self.has_userinfo() {
-            let _ = url.set_username("");
-            let _ = url.set_password(None);
+            url.set_username("").ok();
+            url.set_password(None).ok();
         }
         url
     }

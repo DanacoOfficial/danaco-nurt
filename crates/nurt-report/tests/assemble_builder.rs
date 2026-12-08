@@ -594,8 +594,8 @@ const ENTRIES: [EntryKind; 4] = [
 ];
 
 fn random_change(sequence: &mut Sequence, index: u64) -> TargetChange {
-    let action = ACTIONS[sequence.below(ACTIONS.len() as u64) as usize];
-    let entry = ENTRIES[sequence.below(ENTRIES.len() as u64) as usize];
+    let action = ACTIONS[num_traits::AsPrimitive::<usize>::as_(sequence.below(ACTIONS.len() as u64))];
+    let entry = ENTRIES[num_traits::AsPrimitive::<usize>::as_(sequence.below(ENTRIES.len() as u64))];
     let path = format!("/srv/p{}/f{index}", sequence.below(7));
     let change = Change {
         from: (action == ChangeAction::Rename).then(|| Path::new(format!("/srv/old/{index}"))),

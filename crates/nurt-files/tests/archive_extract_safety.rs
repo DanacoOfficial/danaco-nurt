@@ -386,12 +386,12 @@ fn less_common_escaping_names_never_write_outside_the_destination() {
             )
             .expect("the archive is stored");
         // A refusal of the whole archive is as safe as a rejected member.
-        let _ = run_effect(
+        run_effect(
             &test,
             "archive.extract",
             &extract_args("/safe/in/odd.tar", "/safe/out", &[]),
             StageInput::none(),
-        );
+        ).ok();
         let outside: Vec<_> = mutated_paths(&test)
             .into_iter()
             .filter(|changed| !changed.starts_with(&abs("/safe/out")))
@@ -419,12 +419,12 @@ fn members_with_the_same_name_do_not_follow_a_link_created_by_an_earlier_member(
             ]),
         )
         .expect("the archive is stored");
-    let _ = run_effect(
+    run_effect(
         &test,
         "archive.extract",
         &extract_args("/safe/in/chain.tar", "/safe/out", &[]),
         StageInput::none(),
-    );
+    ).ok();
     assert!(!test.fs().exists(&abs("/elsewhere/payload.txt")));
 }
 

@@ -265,7 +265,7 @@ impl JobRun {
         };
         // A call cancelled during the preparation must not start the program.
         if let Err(error) = ctx.cancel().check() {
-            let _ = self.components.spool.remove(ctx, &self.id);
+            self.components.spool.remove(ctx, &self.id).ok();
             return Err(rolled_back(tx, error));
         }
         let cancel = CancelToken::new();
@@ -279,13 +279,13 @@ impl JobRun {
         let mut process = match self.components.control.spawn(spawn, sink, cancel.clone()) {
             Ok(process) => process,
             Err(error) => {
-                let _ = self.components.spool.remove(ctx, &self.id);
+                self.components.spool.remove(ctx, &self.id).ok();
                 return Err(rolled_back(tx, error));
             }
         };
         let file = self.started_file(process.as_ref());
         if let Err(error) = self.record_start(&file) {
-            let _ = process.stop(Signal::Kill, Duration::ZERO);
+            process.stop(Signal::Kill, Duration::ZERO).ok();
             return Err(rolled_back(tx, error));
         }
         // The cancellation is a state of the call, not an event: one that was
@@ -356,7 +356,7 @@ impl JobRun {
             // run that the call waits for ends with it, and the whole group
             // of its processes is stopped before the call goes on.
             if !job.file.detached {
-                let _ = self.ctx.checkpoint();
+                self.ctx.checkpoint().ok();
             }
             // The cancellation goes first: a call cancelled in the cycle in
             // which its wait elapses must stop the run, not leave it in the

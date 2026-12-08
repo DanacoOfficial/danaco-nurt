@@ -610,6 +610,7 @@ fn extensions_hold_trait_objects() {
 #[test]
 fn interfaces_are_thread_safe_objects() {
     fn assert_send_sync<T: Send + Sync + ?Sized>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
         true
     }
     assert!(assert_send_sync::<dyn StageImpl>());
@@ -621,6 +622,7 @@ fn interfaces_are_thread_safe_objects() {
     assert!(assert_send_sync::<ExecCtx>());
     assert!(assert_send_sync::<CancelToken>());
     fn assert_send<T: Send>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
         true
     }
     assert!(assert_send::<RecordStream<'static>>());

@@ -440,7 +440,7 @@ impl Socket {
                 libc::SOL_SOCKET,
                 libc::SO_RCVTIMEO,
                 (&raw const timeout).cast::<c_void>(),
-                size_of::<libc::timeval>() as libc::socklen_t,
+                num_traits::AsPrimitive::<libc::socklen_t>::as_(size_of::<libc::timeval>()),
             )
         };
         if code == 0 {
@@ -456,7 +456,7 @@ impl Socket {
     fn send(&self, request: &[u8]) -> NativeResult<()> {
         // SAFETY: a zeroed `sockaddr_nl` is valid; the family is set below.
         let mut kernel: libc::sockaddr_nl = unsafe { std::mem::zeroed() };
-        kernel.nl_family = libc::AF_NETLINK as libc::sa_family_t;
+        kernel.nl_family = num_traits::AsPrimitive::<libc::sa_family_t>::as_(libc::AF_NETLINK);
         // SAFETY: `request` is readable for its length, `kernel` is a valid
         // `sockaddr_nl` and the length passed is its size.
         let sent = unsafe {
@@ -466,7 +466,7 @@ impl Socket {
                 request.len(),
                 0,
                 (&raw const kernel).cast::<libc::sockaddr>(),
-                size_of::<libc::sockaddr_nl>() as libc::socklen_t,
+                num_traits::AsPrimitive::<libc::socklen_t>::as_(size_of::<libc::sockaddr_nl>()),
             )
         };
         if sent < 0 {

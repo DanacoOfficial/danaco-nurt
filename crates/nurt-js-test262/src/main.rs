@@ -172,7 +172,7 @@ fn main() {
         }
     }
     for worker in workers {
-        let _ = worker.join();
+        worker.join().ok();
     }
     let results = results
         .lock()

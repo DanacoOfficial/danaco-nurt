@@ -105,7 +105,7 @@ pub fn main_with_args<I: IntoIterator<Item = OsString>>(args: I) -> ExitCode {
         match argument.into_string() {
             Ok(word) => words.push(word),
             Err(_) => {
-                let _ = writeln!(io::stderr(), "nurt: an argument is not valid UTF-8");
+                writeln!(io::stderr(), "nurt: an argument is not valid UTF-8").ok();
                 return ExitCode::from(exit::USAGE);
             }
         }
@@ -120,7 +120,7 @@ pub fn main_with_args<I: IntoIterator<Item = OsString>>(args: I) -> ExitCode {
     // sequences of the colours as text until the process turns them on. A
     // console that refuses is left as it is.
     if terminal.stdout || terminal.stderr {
-        let _ = nurt_core::system::enable_console_virtual_terminal();
+        _ = nurt_core::system::enable_console_virtual_terminal();
     }
     // The lock of the standard input is taken per read: the servers of `mcp`
     // and `lsp` read the same stream from their own threads and would block

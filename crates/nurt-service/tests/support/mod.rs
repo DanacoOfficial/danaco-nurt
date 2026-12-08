@@ -114,7 +114,7 @@ impl Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
-        let _ = self.shutdown();
+        self.shutdown().ok();
     }
 }
 
@@ -125,7 +125,7 @@ pub(crate) fn next_event(client: ControlClient) -> (ControlClient, String, Value
     thread::spawn(move || {
         let mut client = client;
         let event = client.next_event();
-        let _ = sender.send((client, event));
+        sender.send((client, event)).ok();
     });
     let (client, event) = receiver
         .recv_timeout(PATIENCE)

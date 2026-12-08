@@ -109,11 +109,11 @@ impl FileOut {
     }
 
     fn flush(&self) {
-        let _ = self
+        self
             .file
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .flush();
+            .flush().ok();
     }
 }
 
@@ -301,10 +301,10 @@ impl Capture {
             (stdout_writers, stderr_writers)
         };
         if stdout_writers == 0 {
-            let _ = store.finish(OutputStream::Stdout);
+            store.finish(OutputStream::Stdout).ok();
         }
         if stderr_writers == 0 && !merged {
-            let _ = store.finish(OutputStream::Stderr);
+            store.finish(OutputStream::Stderr).ok();
         }
         Self {
             store,
@@ -338,9 +338,9 @@ impl Capture {
     /// Ends the streams that no writer ended: used when the pipe ends with an
     /// error, so that the spool is complete.
     pub(super) fn finish_all(&self) {
-        let _ = self.store.finish(OutputStream::Stdout);
+        self.store.finish(OutputStream::Stdout).ok();
         if !self.merged {
-            let _ = self.store.finish(OutputStream::Stderr);
+            self.store.finish(OutputStream::Stderr).ok();
         }
     }
 }

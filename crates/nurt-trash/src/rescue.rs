@@ -343,8 +343,8 @@ fn store_file(
             .and_then(|()| blob::sync_parents(fs, &scope, &[&staged, &target]))
     };
     if let Err(error) = kept {
-        let _ = blob::remove_entry(fs, &scope, &target);
-        let _ = blob::remove_entry(fs, &scope, &staged);
+        blob::remove_entry(fs, &scope, &target).ok();
+        blob::remove_entry(fs, &scope, &staged).ok();
         prune(fs, &scope, dir);
         return Err(error);
     }
@@ -371,7 +371,7 @@ fn describe(ctx: &JournalCtx, subject: &Subject<'_>, dir: &AbsPath, stem: &str, 
         "content": target.to_language_string(),
     });
     if let Ok(bytes) = serde_json::to_vec_pretty(&body) {
-        let _ = manifest::write_atomic(fs, &scope, &tmp, &description, &bytes);
+        manifest::write_atomic(fs, &scope, &tmp, &description, &bytes).ok();
     }
 }
 
@@ -381,9 +381,9 @@ fn describe(ctx: &JournalCtx, subject: &Subject<'_>, dir: &AbsPath, stem: &str, 
 /// ignored.
 fn prune(fs: &dyn FsWrite, scope: &TxScope, dir: &AbsPath) {
     if let Ok(tmp) = dir.join_name(TEMP_DIR) {
-        let _ = fs.remove_dir(scope, &tmp);
+        fs.remove_dir(scope, &tmp).ok();
     }
-    let _ = fs.remove_dir(scope, dir);
+    fs.remove_dir(scope, dir).ok();
 }
 
 /// Reads at most `limit` bytes of the file `path`; `None` when the file is
@@ -643,7 +643,7 @@ pub(crate) fn release(fs: &dyn FsWrite, scope: &TxScope, recorded: &[String]) {
         let Some(file) = external_path(name) else {
             continue;
         };
-        let _ = blob::remove_entry(fs, scope, &file);
+        blob::remove_entry(fs, scope, &file).ok();
         let description = file
             .parent()
             .zip(file.file_name().and_then(|name| name.to_str()))
@@ -652,7 +652,7 @@ pub(crate) fn release(fs: &dyn FsWrite, scope: &TxScope, recorded: &[String]) {
                 directory.join_name(&format!("{stem}.json")).ok()
             });
         if let Some(description) = description {
-            let _ = blob::remove_entry(fs, scope, &description);
+            blob::remove_entry(fs, scope, &description).ok();
         }
         if let Some(directory) = file.parent() {
             prune(fs, scope, &directory);

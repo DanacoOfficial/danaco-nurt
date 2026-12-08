@@ -85,10 +85,10 @@ fn now(ctx: &ExecCtx) -> Instant {
 /// change.
 fn notify_changed(ctx: &ExecCtx) {
     if let Some(link) = running_link(ctx) {
-        let _ = link.request(ModuleRequest::new(
+        link.request(ModuleRequest::new(
             "schedule.changed",
             serde_json::json!({}),
-        ));
+        )).ok();
     }
 }
 

@@ -310,12 +310,12 @@ struct Reading<'a>(&'a str, SyntaxVariant);
 impl Drop for Reading<'_> {
     fn drop(&mut self) {
         if std::thread::panicking() {
-            let _ = writeln!(
+            writeln!(
                 std::io::stderr(),
                 "input being read in variant {:?}: {:?}",
                 self.1,
                 self.0
-            );
+            ).ok();
         }
     }
 }

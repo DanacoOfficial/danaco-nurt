@@ -2,8 +2,88 @@
   "schema": "danaco.verify/1",
   "mode": "report",
   "base": "origin/main",
-  "quality": {"coverage": 100, "mutation": 90},
-  "configurability": {"config_modules": [], "external_variables": [], "ignore": ["tools/standard/*", "tools/verify/*"]},
-  "ecosystems": {"accepted": ["c", "c++", "php", "ruby"]},
-  "contract": {"directories": ["contracts"], "openapi": "", "base_url_variable": ""}
+  "quality": {
+    "coverage": 100,
+    "mutation": 90
+  },
+  "configurability": {
+    "config_modules": [],
+    "external_variables": [],
+    "ignore": [
+      "tools/standard/*",
+      "tools/verify/*"
+    ]
+  },
+  "ecosystems": {
+    "accepted": [
+      "c",
+      "c++",
+      "php",
+      "ruby"
+    ]
+  },
+  "contract": {
+    "directories": [
+      "contracts"
+    ],
+    "openapi": "",
+    "base_url_variable": ""
+  },
+  "areas": {
+    "dependencies": {
+      "ignore": [
+        "c",
+        "core-foundation",
+        "core_foundation",
+        "crypto-bigint",
+        "danaco_verify",
+        "express",
+        "fewer",
+        "google",
+        "google-genai",
+        "it",
+        "kamadak-exif",
+        "langchain-anthropic",
+        "langchain_core",
+        "libc",
+        "lodash",
+        "lz4_flex",
+        "lzma-rust2",
+        "macos-unifiedlogs",
+        "macos_unifiedlogs",
+        "md-5",
+        "md5",
+        "nix",
+        "nurt-space",
+        "objc2",
+        "objc2-foundation",
+        "objc2-os-log",
+        "objc2_foundation",
+        "objc2_os_log",
+        "on_curve",
+        "postscript",
+        "puppeteer-core",
+        "reedline",
+        "regex",
+        "rust-ini",
+        "rustix",
+        "sched",
+        "security-framework",
+        "security_framework",
+        "sharp",
+        "skia",
+        "skia-python",
+        "the",
+        "vscode",
+        "windows",
+        "windows-service",
+        "windows-sys",
+        "windows_service",
+        "windows_sys",
+        "winreg",
+        "xattr",
+        "zbus"
+      ]
+    }
+  }
 }

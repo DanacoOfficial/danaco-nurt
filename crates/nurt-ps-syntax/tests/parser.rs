@@ -1389,9 +1389,9 @@ fn deep_nesting_does_not_overflow_the_stack() {
             let script = parse_input(&source);
             assert!(!script.is_valid());
             let source = format!("{}1{}", "{ ".repeat(3000), " }".repeat(3000));
-            let _ = parse_input(&source);
+            _ = parse_input(&source);
             let source = "if ($a) { ".repeat(2000);
-            let _ = parse_input(&source);
+            _ = parse_input(&source);
         });
     if let Ok(handle) = worker {
         assert!(handle.join().is_ok());
@@ -1432,8 +1432,8 @@ fn hostile_input_terminates() {
             Some(TokenKind::EndOfInput),
             "{source}"
         );
-        let _ = ast_to_json(&script);
-        let _ = tokenize(source);
+        _ = ast_to_json(&script);
+        _ = tokenize(source);
     }
 }
 

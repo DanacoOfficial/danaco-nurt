@@ -919,7 +919,7 @@ impl Run {
             {
                 entry.insert("version".to_owned(), Value::String(next.clone()));
             }
-            let _ = std::fs::write(&lock_path, manifest::to_json(&lock, "  "));
+            std::fs::write(&lock_path, manifest::to_json(&lock, "  ")).ok();
         }
         if let Err(error) = self.root_lifecycle(&["version"]) {
             return fail(&error);

@@ -87,7 +87,7 @@ pub(crate) fn run(io: &mut Io<'_>, source: &dyn EngineSource) -> u8 {
 }
 
 fn refuse(io: &mut Io<'_>, code: u8, message: &str) -> u8 {
-    let _ = writeln!(io.err, "nurt: {message}");
+    writeln!(io.err, "nurt: {message}").ok();
     code
 }
 

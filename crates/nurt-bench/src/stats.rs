@@ -303,7 +303,7 @@ impl SplitMix64 {
         loop {
             let value = self.next_u64();
             if value < zone {
-                return (value % bound) as usize;
+                return num_traits::AsPrimitive::<usize>::as_(value % bound);
             }
         }
     }
@@ -333,8 +333,8 @@ pub struct Interval {
 /// interpolation between order statistics).
 fn quantile(sorted: &[f64], q: f64) -> f64 {
     let position = q * (sorted.len() - 1) as f64;
-    let lower = position.floor() as usize;
-    let upper = position.ceil() as usize;
+    let lower = num_traits::AsPrimitive::<usize>::as_(position.floor());
+    let upper = num_traits::AsPrimitive::<usize>::as_(position.ceil());
     let weight = position - lower as f64;
     value_at(sorted, lower) * (1.0 - weight) + value_at(sorted, upper) * weight
 }
@@ -584,8 +584,8 @@ mod tests {
 
     #[test]
     fn medians() {
-        assert_eq!(median(&[3.0, 1.0, 2.0]), 2.0);
-        assert_eq!(median(&[4.0, 1.0, 2.0, 3.0]), 2.5);
+        assert!(median(&[3.0, 1.0, 2.0]).total_cmp(&2.0).is_eq());
+        assert!(median(&[4.0, 1.0, 2.0, 3.0]).total_cmp(&2.5).is_eq());
         assert!(median(&[]).is_nan());
     }
 

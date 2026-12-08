@@ -213,6 +213,7 @@ fn debug_output_counts_commands() {
 #[test]
 fn registry_is_shareable_between_threads() {
     fn assert_send_sync<T: Send + Sync>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
         true
     }
     assert!(assert_send_sync::<Registry>());

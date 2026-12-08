@@ -11,7 +11,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/nurt", "crates/nurt-*", "crates/jaq-json", "crates/third_party/*"]
+members = ["crates/nurt", "crates/nurt-*", "crates/third_party/*"]
 exclude = ["packaging/windows-installer"]
 
 [workspace.package]
@@ -178,7 +178,7 @@ csv = "1.4.0"
 plist = "1.10.4"
 jaq-core = "3.1.2"
 jaq-std = "3.0.4"
-jaq-json = { path = "crates/jaq-json", version = "2.0.3" }
+jaq-json = { path = "crates/third_party/jaq-json", version = "2.0.3" }
 rusqlite = { version = "0.43.0", features = ["bundled", "hooks", "load_extension"] }
 rust-ini = "0.21.3"
 
@@ -370,6 +370,7 @@ parking_lot = "0.12.5"
 # Numbers of the PowerShell interpreter: [decimal] and [bigint].
 rust_decimal = "1.36.0"
 num-bigint = "0.4.8"
+num-traits = "0.2.19"
 indexmap = { version = "2.14.2", features = ["serde"] }
 smallvec = "1.16.6"
 bytes = "1.12.2"

@@ -260,7 +260,7 @@ fn exact_integer(value: &Value) -> Option<i128> {
 
 fn float_integer(number: f64) -> Option<i128> {
     // Integral and below 2^53 in magnitude, so the conversion is exact.
-    (number.fract() == 0.0 && number.abs() < EXACT_FLOAT_LIMIT).then_some(number as i128)
+    (number.fract() == 0.0 && number.abs() < EXACT_FLOAT_LIMIT).then_some(num_traits::AsPrimitive::<i128>::as_(number))
 }
 
 fn as_float(value: &Value) -> Option<f64> {

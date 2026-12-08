@@ -197,8 +197,8 @@ fn drain(mut source: impl Read + Send + 'static) -> thread::JoinHandle<Vec<u8>> 
     thread::spawn(move || {
         let mut kept = Vec::new();
         let mut limited = Read::take(&mut source, CAPTURE_LIMIT);
-        let _ = limited.read_to_end(&mut kept);
-        let _ = io::copy(&mut source, &mut io::sink());
+        limited.read_to_end(&mut kept).ok();
+        io::copy(&mut source, &mut io::sink()).ok();
         kept
     })
 }
@@ -219,7 +219,7 @@ fn time_process(spec: &ProcessSpec) -> Result<Timed> {
     let stderr = child.stderr.take().map(drain);
     let (sender, receiver) = mpsc::channel();
     let waiter = thread::spawn(move || {
-        let _ = sender.send(child.wait());
+        sender.send(child.wait()).ok();
     });
     let received = match receiver.recv_timeout(spec.timeout) {
         Ok(status) => Some((status, false)),
@@ -230,7 +230,7 @@ fn time_process(spec: &ProcessSpec) -> Result<Timed> {
         Err(mpsc::RecvTimeoutError::Disconnected) => None,
     };
     let elapsed = started.elapsed();
-    let _ = waiter.join();
+    waiter.join().ok();
     let (status, timed_out) = received
         .ok_or_else(|| BenchError::Process(format!("lost the wait for {}", spec.program)))?;
     let status = status.map_err(|error| {

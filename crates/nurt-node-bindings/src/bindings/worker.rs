@@ -155,7 +155,7 @@ static ENTRY: OnceLock<WorkerEntry> = OnceLock::new();
 
 /// Registers the entry function of worker threads. The first call wins.
 pub fn set_entry(entry: WorkerEntry) {
-    let _ = ENTRY.set(entry);
+    ENTRY.set(entry).ok();
 }
 
 /// The context of a worker thread, stored in the host data of its runtime.

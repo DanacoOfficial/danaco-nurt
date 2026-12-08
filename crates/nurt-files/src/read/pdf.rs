@@ -552,9 +552,9 @@ fn layout_row(row: &[Glyph], left: f64, cell: f64) -> String {
     for glyph in row {
         let starts_word = previous_end.is_none_or(|end| glyph.x - end > glyph.size * WORD_GAP);
         if starts_word {
-            let target = ((glyph.x - left) / cell)
+            let target = num_traits::AsPrimitive::<usize>::as_(((glyph.x - left) / cell)
                 .round()
-                .clamp(0.0, MAX_LAYOUT_COLUMNS) as usize;
+                .clamp(0.0, MAX_LAYOUT_COLUMNS));
             if target > column {
                 line.extend(std::iter::repeat_n(' ', target - column));
                 column = target;
@@ -633,7 +633,7 @@ mod tests {
                         .iter()
                         .position(|(letter, _)| *letter == ch)
                         .unwrap();
-                    FIRST_POLISH_CODE + index as u8
+                    FIRST_POLISH_CODE + num_traits::AsPrimitive::<u8>::as_(index)
                 }
             })
             .collect()
@@ -684,7 +684,7 @@ mod tests {
         }
         let mut tree = Dictionary::new();
         tree.set("Type", name("Pages"));
-        tree.set("Count", Object::Integer(kids.len() as i64));
+        tree.set("Count", Object::Integer(num_traits::AsPrimitive::<i64>::as_(kids.len())));
         tree.set("Kids", Object::Array(kids));
         tree.set("Resources", Object::Dictionary(resources));
         tree.set(
@@ -893,7 +893,7 @@ mod tests {
                 }
                 Ok(document) => {
                     for page in 1..=document.page_count() {
-                        let _ = document.page_text(page, PdfTextMode::Text);
+                        document.page_text(page, PdfTextMode::Text).ok();
                     }
                 }
             }

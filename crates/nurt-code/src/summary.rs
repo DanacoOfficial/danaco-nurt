@@ -498,14 +498,14 @@ pub fn render_markdown_in(summary: &SessionSummary, base: Option<&str>) -> Strin
     out.push('\n');
     if !summary.expired.is_empty() {
         let expired = u64::try_from(summary.expired.len()).unwrap_or(u64::MAX);
-        let _ = writeln!(
+        writeln!(
             out,
             "\n{} of the range expired, so their changes are not listed.",
             plural(expired, "operation", "operations")
-        );
+        ).ok();
     }
     for (directory, files) in by_directory(&summary.files, base) {
-        let _ = write!(out, "\n## {directory}\n\n");
+        write!(out, "\n## {directory}\n\n").ok();
         for file in files {
             out.push_str(&file_line(file));
             out.push('\n');
@@ -526,7 +526,7 @@ pub fn render_markdown_in(summary: &SessionSummary, base: Option<&str>) -> Strin
     if !summary.commits.is_empty() {
         out.push_str("\n## Commits\n\n");
         for (op, message) in &summary.commits {
-            let _ = writeln!(out, "- {} (operation {op})", first_line(message));
+            writeln!(out, "- {} (operation {op})", first_line(message)).ok();
         }
     }
     out

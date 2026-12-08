@@ -791,7 +791,7 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let server = thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
-            let _ = stream.write_all(&[b'x'; 10_000]);
+            stream.write_all(&[b'x'; 10_000]).ok();
         });
         let context = nurt_testkit::ctx::TestContext::new();
         let ctx = context.ctx();

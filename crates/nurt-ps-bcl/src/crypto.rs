@@ -679,20 +679,20 @@ fn random_call(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberRe
             if max <= 0 {
                 return Err(arg_range("toExclusive"));
             }
-            Ok(Some(Value::Int32(random_below(max as u32) as i32)))
+            Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(random_below(num_traits::AsPrimitive::<u32>::as_(max))))))
         }
         ("getint32", 2) => {
             let (min, max) = (to_i32(cx, &arg(args, 0))?, to_i32(cx, &arg(args, 1))?);
             if min >= max {
                 return Err(arg_range("toExclusive"));
             }
-            let span = (i64::from(max) - i64::from(min)) as u64;
+            let span = num_traits::AsPrimitive::<u64>::as_(i64::from(max) - i64::from(min));
             let offset = if span > u64::from(u32::MAX) {
                 0
             } else {
-                u64::from(random_below(span as u32))
+                u64::from(random_below(num_traits::AsPrimitive::<u32>::as_(span)))
             };
-            Ok(Some(Value::Int32((i64::from(min) + offset as i64) as i32)))
+            Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(i64::from(min) + num_traits::AsPrimitive::<i64>::as_(offset)))))
         }
         _ => Ok(None),
     }
@@ -883,7 +883,7 @@ impl Module for DeriveModule {
             return Ok(None);
         };
         Ok(match name {
-            "iterationcount" => Some(Value::Int32(state.iterations as i32)),
+            "iterationcount" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(state.iterations))),
             "salt" => Some(byte_array(cx, &state.salt)),
             "hashalgorithm" => Some(hash_name_value(state.kind.name())?),
             _ => None,
@@ -998,7 +998,7 @@ fn apply_padding(data: &mut Vec<u8>, padding: i128) -> Result<(), RuntimeError> 
         }
         PAD_PKCS7 | PAD_ANSIX923 | PAD_ISO10126 => {
             let pad = BLOCK - remainder;
-            let marker = pad as u8;
+            let marker = num_traits::AsPrimitive::<u8>::as_(pad);
             match padding {
                 PAD_PKCS7 => data.extend(std::iter::repeat_n(marker, pad)),
                 PAD_ANSIX923 => {
@@ -1152,7 +1152,7 @@ impl AesState {
     fn key_bytes(&mut self) -> Vec<u8> {
         let bits = self.key_bits;
         self.key
-            .get_or_insert_with(|| random_bytes((bits / 8) as usize))
+            .get_or_insert_with(|| random_bytes(num_traits::AsPrimitive::<usize>::as_(bits / 8)))
             .clone()
     }
 
@@ -1296,7 +1296,7 @@ impl Module for AesModule {
                         "Specified key is not a valid size for this algorithm.",
                     ));
                 }
-                guard.key_bits = (key.len() * 8) as i32;
+                guard.key_bits = num_traits::AsPrimitive::<i32>::as_(key.len() * 8);
                 guard.key = Some(key);
             }
             "iv" => {
@@ -1339,7 +1339,7 @@ impl Module for AesModule {
             ("generatekey", 0) => {
                 let mut guard = state.0.lock();
                 let bits = guard.key_bits;
-                guard.key = Some(random_bytes((bits / 8) as usize));
+                guard.key = Some(random_bytes(num_traits::AsPrimitive::<usize>::as_(bits / 8)));
                 Ok(Some(Value::AutomationNull))
             }
             ("generateiv", 0) => {
@@ -1502,7 +1502,7 @@ impl Module for TransformModule {
                 {
                     *slot = Value::Byte(*byte);
                 }
-                Ok(Some(Value::Int32(out.len() as i32)))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(out.len()))))
             }
             _ => Ok(None),
         }
@@ -1510,7 +1510,7 @@ impl Module for TransformModule {
 
     fn obj_get(&self, _obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
-            "inputblocksize" | "outputblocksize" => Some(Value::Int32(BLOCK as i32)),
+            "inputblocksize" | "outputblocksize" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(BLOCK))),
             "canreusetransform" | "cantransformmultipleblocks" => Some(Value::Bool(true)),
             _ => None,
         })
@@ -1776,7 +1776,7 @@ fn parse_certificate(bytes: &[u8]) -> Result<CertData, RuntimeError> {
         subject: name_text(&cert.subject().to_string()),
         issuer: name_text(&cert.issuer().to_string()),
         serial: cert.raw_serial_as_string().replace(':', "").to_uppercase(),
-        version: cert.version().0 as i32 + 1,
+        version: num_traits::AsPrimitive::<i32>::as_(cert.version().0) + 1,
         not_before: cert.validity().not_before.timestamp(),
         not_after: cert.validity().not_after.timestamp(),
         der: der.clone(),

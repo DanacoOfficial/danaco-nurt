@@ -55,7 +55,7 @@ impl RawAddress {
                 let target = std::ptr::addr_of_mut!(storage).cast::<libc::sockaddr_in>();
                 // SAFETY: sockaddr_storage is large enough and aligned for sockaddr_in.
                 unsafe {
-                    (*target).sin_family = libc::AF_INET as libc::sa_family_t;
+                    (*target).sin_family = num_traits::AsPrimitive::<libc::sa_family_t>::as_(libc::AF_INET);
                     (*target).sin_port = v4.port().to_be();
                     (*target).sin_addr = libc::in_addr {
                         s_addr: u32::from_ne_bytes(v4.ip().octets()),
@@ -67,7 +67,7 @@ impl RawAddress {
                 let target = std::ptr::addr_of_mut!(storage).cast::<libc::sockaddr_in6>();
                 // SAFETY: sockaddr_storage is large enough and aligned for sockaddr_in6.
                 unsafe {
-                    (*target).sin6_family = libc::AF_INET6 as libc::sa_family_t;
+                    (*target).sin6_family = num_traits::AsPrimitive::<libc::sa_family_t>::as_(libc::AF_INET6);
                     (*target).sin6_port = v6.port().to_be();
                     (*target).sin6_flowinfo = v6.flowinfo();
                     (*target).sin6_addr = libc::in6_addr {
@@ -80,7 +80,7 @@ impl RawAddress {
         };
         RawAddress {
             storage,
-            length: length as libc::socklen_t,
+            length: num_traits::AsPrimitive::<libc::socklen_t>::as_(length),
         }
     }
 
@@ -140,7 +140,7 @@ pub(crate) fn set_int_option(
             level,
             name,
             std::ptr::addr_of!(value).cast::<libc::c_void>(),
-            std::mem::size_of::<libc::c_int>() as libc::socklen_t,
+            num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::c_int>()),
         )
     };
     if status == 0 {
@@ -157,7 +157,7 @@ pub(crate) fn int_option(
     name: libc::c_int,
 ) -> io::Result<libc::c_int> {
     let mut value: libc::c_int = 0;
-    let mut length = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+    let mut length = num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::c_int>());
     // SAFETY: the pointers describe the integer and its length on the stack.
     let status = unsafe {
         libc::getsockopt(
@@ -193,7 +193,7 @@ pub(crate) fn set_ipv4_option(
             level,
             name,
             std::ptr::addr_of!(value).cast::<libc::c_void>(),
-            std::mem::size_of::<libc::in_addr>() as libc::socklen_t,
+            num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::in_addr>()),
         )
     };
     if status == 0 {
@@ -236,7 +236,7 @@ pub(crate) fn source_membership(
             libc::IPPROTO_IP,
             name,
             std::ptr::addr_of!(request).cast::<libc::c_void>(),
-            std::mem::size_of::<libc::ip_mreq_source>() as libc::socklen_t,
+            num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::ip_mreq_source>()),
         )
     };
     if status == 0 {
@@ -320,13 +320,13 @@ pub(crate) fn udp_socket(address: &SocketAddr, flags: u32) -> io::Result<std::ne
 pub(crate) fn udp_disconnect(fd: RawFd) -> io::Result<()> {
     // SAFETY: a zeroed sockaddr is a valid value of the type.
     let mut unspecified: libc::sockaddr = unsafe { std::mem::zeroed() };
-    unspecified.sa_family = libc::AF_UNSPEC as libc::sa_family_t;
+    unspecified.sa_family = num_traits::AsPrimitive::<libc::sa_family_t>::as_(libc::AF_UNSPEC);
     // SAFETY: the pointer and length describe the sockaddr on the stack.
     let status = unsafe {
         libc::connect(
             fd,
             &unspecified,
-            std::mem::size_of::<libc::sockaddr>() as libc::socklen_t,
+            num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::sockaddr>()),
         )
     };
     if status == 0 {
@@ -341,7 +341,7 @@ pub(crate) fn udp_disconnect(fd: RawFd) -> io::Result<()> {
 pub(crate) fn unix_address(path: &str) -> io::Result<(libc::sockaddr_un, libc::socklen_t)> {
     // SAFETY: an all-zero sockaddr_un is a valid value of the type.
     let mut address: libc::sockaddr_un = unsafe { std::mem::zeroed() };
-    address.sun_family = libc::AF_UNIX as libc::sa_family_t;
+    address.sun_family = num_traits::AsPrimitive::<libc::sa_family_t>::as_(libc::AF_UNIX);
     let bytes = path.as_bytes();
     let capacity = std::mem::size_of_val(&address.sun_path);
     let abstract_name = bytes.first() == Some(&0);
@@ -358,10 +358,10 @@ pub(crate) fn unix_address(path: &str) -> io::Result<(libc::sockaddr_un, libc::s
         }));
     }
     for (slot, byte) in address.sun_path.iter_mut().zip(bytes) {
-        *slot = *byte as libc::c_char;
+        *slot = num_traits::AsPrimitive::<libc::c_char>::as_(*byte);
     }
     let length = std::mem::offset_of!(libc::sockaddr_un, sun_path) + needed;
-    Ok((address, length as libc::socklen_t))
+    Ok((address, num_traits::AsPrimitive::<libc::socklen_t>::as_(length)))
 }
 
 /// A new Unix stream socket.

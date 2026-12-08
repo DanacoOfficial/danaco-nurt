@@ -205,7 +205,7 @@ pub(crate) fn mark_session(ctx: &JournalCtx, request: &MarkRequest) -> Result<Ma
     write_marks(&store, &file)?;
     // Removing the marks of ended sessions is housekeeping; a failure of it
     // never fails the mark written before it.
-    let _ = prune(&store, now);
+    prune(&store, now).ok();
     Ok(MarkOutcome {
         mark: Some(mark),
         previous,

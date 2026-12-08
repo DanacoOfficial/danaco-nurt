@@ -170,14 +170,14 @@ fn minimal_bytes(value: u64) -> Vec<u8> {
 /// `left_encode` of NIST SP 800-185.
 fn left_encode(value: u64) -> Vec<u8> {
     let mut out = minimal_bytes(value);
-    out.insert(0, out.len() as u8);
+    out.insert(0, num_traits::AsPrimitive::<u8>::as_(out.len()));
     out
 }
 
 /// `right_encode` of NIST SP 800-185.
 fn right_encode(value: u64) -> Vec<u8> {
     let mut out = minimal_bytes(value);
-    out.push(out.len() as u8);
+    out.push(num_traits::AsPrimitive::<u8>::as_(out.len()));
     out
 }
 
@@ -424,7 +424,7 @@ mod tests {
     }
 
     fn pattern(length: usize) -> Vec<u8> {
-        (0..length).map(|index| (index % 251) as u8).collect()
+        (0..length).map(|index| num_traits::AsPrimitive::<u8>::as_(index % 251)).collect()
     }
 
     #[test]
@@ -502,7 +502,7 @@ mod tests {
             hex(&kmac(Strength::Bits128, &key, &data, b"My Tagged Application", 32).unwrap()),
             "3b1fba963cd8b0b59e8c1a6d71888b7143651af8ba0a7070c0979e2811324aa5"
         );
-        let long: Vec<u8> = (0..200).map(|byte| byte as u8).collect();
+        let long: Vec<u8> = (0..200).map(num_traits::AsPrimitive::<u8>::as_).collect();
         assert_eq!(
             hex(&kmac(Strength::Bits256, &key, &long, b"My Tagged Application", 64).unwrap()),
             "b58618f71f92e1d56c1b8c55ddd7cd188b97b4ca4d99831eb2699a837da2e4d970fbacfde50033aea585f1a2708510c32d07880801bd182898fe476876fc8965"

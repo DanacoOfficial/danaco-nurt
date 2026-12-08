@@ -71,7 +71,7 @@ pub(super) struct Files {
 impl Drop for Files {
     fn drop(&mut self) {
         for path in &self.paths {
-            let _ = std::fs::remove_file(path);
+            std::fs::remove_file(path).ok();
         }
     }
 }

@@ -351,8 +351,8 @@ fn the_continuation_names_the_lines_left_out_of_the_file() {
     assert_eq!(continuation.shown, 30);
     let text = std::fs::read_to_string(path).unwrap();
     let lines: Vec<&str> = text.lines().collect();
-    assert!(lines[from as usize - 1].starts_with("row 00010"));
-    assert!(lines[to as usize - 1].starts_with("row 00279"));
+    assert!(lines[num_traits::AsPrimitive::<usize>::as_(from) - 1].starts_with("row 00010"));
+    assert!(lines[num_traits::AsPrimitive::<usize>::as_(to) - 1].starts_with("row 00279"));
 }
 
 #[test]
@@ -384,8 +384,8 @@ fn the_continuation_counts_lines_of_the_file_when_lines_were_collapsed() {
     );
     assert_eq!((from, to), (102, 148));
     let text = std::fs::read_to_string(path).unwrap();
-    assert_eq!(text.lines().nth(from as usize - 1), Some("item aa"));
-    assert_eq!(text.lines().nth(to as usize - 1), Some("item bu"));
+    assert_eq!(text.lines().nth(num_traits::AsPrimitive::<usize>::as_(from) - 1), Some("item aa"));
+    assert_eq!(text.lines().nth(num_traits::AsPrimitive::<usize>::as_(to) - 1), Some("item bu"));
 }
 
 #[test]

@@ -114,16 +114,16 @@ mod tests {
         out[..4].copy_from_slice(&PKGDB_MAGIC.to_le_bytes());
         out[OFFSET_SLOT_PAGES..OFFSET_SLOT_PAGES + 4].copy_from_slice(&1u32.to_le_bytes());
         for (number, data) in blobs.iter().enumerate() {
-            let index = number as u32 + 1;
+            let index = num_traits::AsPrimitive::<u32>::as_(number) + 1;
             let offset = out.len() / BLOCK_SIZE;
             let slot = HEADER_SIZE + number * SLOT_SIZE;
             out[slot..slot + 4].copy_from_slice(&SLOT_MAGIC.to_le_bytes());
             out[slot + 4..slot + 8].copy_from_slice(&index.to_le_bytes());
-            out[slot + 8..slot + 12].copy_from_slice(&(offset as u32).to_le_bytes());
+            out[slot + 8..slot + 12].copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(offset).to_le_bytes());
             out.extend(BLOB_MAGIC.to_le_bytes());
             out.extend(index.to_le_bytes());
             out.extend(0u32.to_le_bytes());
-            out.extend((data.len() as u32).to_le_bytes());
+            out.extend(num_traits::AsPrimitive::<u32>::as_(data.len()).to_le_bytes());
             out.extend(*data);
             while !out.len().is_multiple_of(BLOCK_SIZE) {
                 out.push(0);

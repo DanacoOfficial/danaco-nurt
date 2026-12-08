@@ -301,7 +301,7 @@ impl JournalLog {
                     std::fs::write(path, bytes).unwrap();
                 }
                 None => {
-                    let _ = std::fs::remove_file(path);
+                    std::fs::remove_file(path).ok();
                 }
             }
         }
@@ -606,8 +606,8 @@ fn position(text: &str, offset: usize) -> TextPosition {
     let line = before.matches('\n').count() + 1;
     let line_start = before.rfind('\n').map_or(0, |n| n + 1);
     TextPosition {
-        line: line as u32,
-        column: text[line_start..offset].chars().count() as u32 + 1,
+        line: num_traits::AsPrimitive::<u32>::as_(line),
+        column: num_traits::AsPrimitive::<u32>::as_(text[line_start..offset].chars().count()) + 1,
     }
 }
 
@@ -812,7 +812,7 @@ impl CodeService for ToyCode {
             found.push(reference(text, *start, *end, role, SpanClass::Code));
         }
         for region in &lexed.spans {
-            let (from, to) = (region.bytes.start as usize, region.bytes.end as usize);
+            let (from, to) = (num_traits::AsPrimitive::<usize>::as_(region.bytes.start), num_traits::AsPrimitive::<usize>::as_(region.bytes.end));
             for (offset, _) in text[from..to].match_indices(name) {
                 let start = from + offset;
                 if whole_word(text, start, name) {

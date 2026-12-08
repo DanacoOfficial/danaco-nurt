@@ -509,8 +509,8 @@ fn measure_counts_by_default() {
 #[test]
 fn measure_sum() {
     let mut out = run("Measure-Object", vec![("Sum", on())], ints(&[1, 2, 3]));
-    assert_eq!(number_of(&mut out, "Sum"), 6.0);
-    assert_eq!(number_of(&mut out, "Count"), 3.0);
+    assert!((number_of(&mut out, "Sum")).total_cmp(&6.0).is_eq());
+    assert!((number_of(&mut out, "Count")).total_cmp(&3.0).is_eq());
 }
 
 #[test]
@@ -520,7 +520,7 @@ fn measure_average() {
         vec![("Average", on())],
         ints(&[1, 2, 3, 4]),
     );
-    assert_eq!(number_of(&mut out, "Average"), 2.5);
+    assert!((number_of(&mut out, "Average")).total_cmp(&2.5).is_eq());
 }
 
 #[test]
@@ -530,8 +530,8 @@ fn measure_maximum_and_minimum() {
         vec![("Maximum", on()), ("Minimum", on())],
         ints(&[4, 9, 2]),
     );
-    assert_eq!(number_of(&mut out, "Maximum"), 9.0);
-    assert_eq!(number_of(&mut out, "Minimum"), 2.0);
+    assert!((number_of(&mut out, "Maximum")).total_cmp(&9.0).is_eq());
+    assert!((number_of(&mut out, "Minimum")).total_cmp(&2.0).is_eq());
 }
 
 #[test]
@@ -551,11 +551,11 @@ fn measure_standard_deviation_is_the_sample_deviation() {
 #[test]
 fn measure_all_stats() {
     let mut out = run("Measure-Object", vec![("AllStats", on())], ints(&[1, 2, 3]));
-    assert_eq!(number_of(&mut out, "Sum"), 6.0);
-    assert_eq!(number_of(&mut out, "Average"), 2.0);
-    assert_eq!(number_of(&mut out, "Maximum"), 3.0);
-    assert_eq!(number_of(&mut out, "Minimum"), 1.0);
-    assert_eq!(number_of(&mut out, "StandardDeviation"), 1.0);
+    assert!((number_of(&mut out, "Sum")).total_cmp(&6.0).is_eq());
+    assert!((number_of(&mut out, "Average")).total_cmp(&2.0).is_eq());
+    assert!((number_of(&mut out, "Maximum")).total_cmp(&3.0).is_eq());
+    assert!((number_of(&mut out, "Minimum")).total_cmp(&1.0).is_eq());
+    assert!((number_of(&mut out, "StandardDeviation")).total_cmp(&1.0).is_eq());
 }
 
 #[test]
@@ -569,7 +569,7 @@ fn measure_property_sum() {
         vec![("Property", text("Length")), ("Sum", on())],
         items,
     );
-    assert_eq!(number_of(&mut out, "Sum"), 42.0);
+    assert!((number_of(&mut out, "Sum")).total_cmp(&42.0).is_eq());
     let value = out.output[0].clone();
     assert_eq!(property(&mut out.context, &value, "Property"), "Length");
 }

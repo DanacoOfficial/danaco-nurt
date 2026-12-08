@@ -856,7 +856,7 @@ fn reply_value(cx: &mut dyn CallContext, host: &str, timeout_ms: i64) -> ValueRe
         &format!("{NET}.NetworkInformation.PingReply"),
         ReplyData {
             status: if received > 0 { 0 } else { 11010 },
-            round_trip: average.round() as i64,
+            round_trip: num_traits::AsPrimitive::<i64>::as_(average.round()),
             address,
         },
     )

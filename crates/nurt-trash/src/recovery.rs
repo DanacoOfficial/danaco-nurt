@@ -707,7 +707,7 @@ fn recover_entry(
     ) {
         // A lock file left behind is harmless: the next transaction or
         // recovery pass locks it again.
-        let _ = ctx.fs.remove_file(&entry.scope, &lock_path);
+        ctx.fs.remove_file(&entry.scope, &lock_path).ok();
     }
     result
 }
@@ -2630,7 +2630,7 @@ mod pass_tests {
             self.fs
                 .seed_file(&dir.state().unwrap(), &state.encode())
                 .unwrap();
-            let _ = self.fs.seed_dir(&dir.blobs().unwrap());
+            self.fs.seed_dir(&dir.blobs().unwrap()).ok();
             if marker {
                 self.fs
                     .seed_file(&layout.pending(entry.op).unwrap(), b"")
@@ -3817,7 +3817,7 @@ mod pass_tests {
         world.fs.seed_file(&abs("/a/src"), b"source").unwrap();
         world.fs.seed_file(&abs("/a/dst"), b"destination").unwrap();
         let entry = world.journal().entry(OpId(1)).unwrap();
-        let _ = world.fs.seed_dir(&entry.blobs().unwrap());
+        world.fs.seed_dir(&entry.blobs().unwrap()).ok();
         let meta = world
             .fs
             .extended_metadata(&abs("/a/m"), Follow::NoFollow)
@@ -3921,7 +3921,7 @@ mod pass_tests {
             subtree: None,
         };
         let entry = world.journal().entry(OpId(1)).unwrap();
-        let _ = world.fs.seed_dir(&entry.blobs().unwrap());
+        world.fs.seed_dir(&entry.blobs().unwrap()).ok();
         let blob_id = BlobId::new(TargetIndex(0), BlobRole::Previous);
         world
             .fs

@@ -324,7 +324,7 @@ impl Interp {
                 cell: variable.cell,
             };
         }
-        let _ = self.assign_var(path, Value::Null);
+        self.assign_var(path, Value::Null).ok();
         match self.find_variable(path) {
             Some(variable) => PsReference {
                 cell: variable.cell,
@@ -501,7 +501,7 @@ impl Interp {
                     Value::Int16(n) => Ok(Value::Int32(i32::from(!*n))),
                     Value::UInt16(n) => Ok(Value::Int32(i32::from(!*n))),
                     other => match float_of(other).and_then(crate::convert::round_to_i128) {
-                        Some(n) => Ok(Value::Int64(!(n as i64))),
+                        Some(n) => Ok(Value::Int64(!num_traits::AsPrimitive::<i64>::as_(n))),
                         None => Err(rt_err("The operand of -bnot must be an integer.")),
                     },
                 }
@@ -764,9 +764,9 @@ impl Interp {
         match value {
             Value::String(_) | Value::Bool(_) | Value::Char(_) => {
                 let converted = self.convert_prim(value, crate::convert::Prim::Int64).ok()?;
-                int_of(&converted).map(|n| n as i64)
+                int_of(&converted).map(num_traits::AsPrimitive::<i64>::as_)
             }
-            other => int_of(other).map(|n| n as i64),
+            other => int_of(other).map(num_traits::AsPrimitive::<i64>::as_),
         }
     }
 }

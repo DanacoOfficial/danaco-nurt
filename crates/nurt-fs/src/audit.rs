@@ -632,22 +632,22 @@ mod tests {
     #[should_panic(expected = "mutation outside a trash transaction: create_dir")]
     fn mutation_of_committed_operation_panics() {
         let fs = audited(&[(1, EntryState::Committed)]);
-        let _ = fs.create_dir(
+        fs.create_dir(
             &scope(1, ScopePurpose::Operation),
             &p("/home/user/project/d"),
             0o755,
-        );
+        ).ok();
     }
 
     #[test]
     #[should_panic(expected = "entry state None")]
     fn mutation_without_entry_panics() {
         let fs = audited(&[]);
-        let _ = fs.remove_tree(
+        fs.remove_tree(
             &scope(9, ScopePurpose::Operation),
             &p("/home/user/project"),
             1,
-        );
+        ).ok();
     }
 
     #[test]
@@ -687,34 +687,34 @@ mod tests {
     fn recovery_on_a_volume_without_journal_panics() {
         let fs = audited(&[]);
         fs.add_unjournaled_root(p("/home/user"));
-        let _ = fs.create_dir(
+        fs.create_dir(
             &scope(2, ScopePurpose::Recovery),
             &p("/home/user/project/d"),
             0o755,
-        );
+        ).ok();
     }
 
     #[test]
     #[should_panic(expected = "purpose Maintenance")]
     fn maintenance_outside_internal_roots_panics() {
         let fs = audited(&[(3, EntryState::Prepared)]);
-        let _ = fs.create_dir(
+        fs.create_dir(
             &scope(3, ScopePurpose::Maintenance),
             &p("/home/user/x"),
             0o755,
-        );
+        ).ok();
     }
 
     #[test]
     #[should_panic(expected = "/home/user/project/a (operation 4, purpose Reclaim")]
     fn move_from_internal_to_user_data_needs_a_transaction() {
         let fs = audited(&[]);
-        let _ = fs.rename(
+        fs.rename(
             &scope(4, ScopePurpose::Reclaim),
             &p("/state/a"),
             &p("/home/user/project/a"),
             RenameMode::Replace,
-        );
+        ).ok();
     }
 
     #[test]
@@ -947,11 +947,11 @@ mod tests {
     fn provider_change_outside_transaction_panics() {
         let oracle = |_: OpId| Some(EntryState::Undone);
         let provider = AuditProvider::new(Arc::new(TableProvider::default()), Arc::new(oracle));
-        let _ = provider.set(
+        provider.set(
             &scope(1, ScopePurpose::Operation),
             &table_key(),
             &ProviderValue::U32(1),
-        );
+        ).ok();
     }
 }
 

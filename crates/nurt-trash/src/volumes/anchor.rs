@@ -437,7 +437,7 @@ pub(crate) fn write_temp(
 /// the original failure is the one that explains the outcome, and a leftover
 /// temporary file carries no state.
 pub(crate) fn discard(fs: &dyn FsWrite, scope: &TxScope, temp: &AbsPath) {
-    let _ = fs.remove_file(scope, temp);
+    fs.remove_file(scope, temp).ok();
 }
 
 /// File system error for a failed read or write through a handle.

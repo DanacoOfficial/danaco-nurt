@@ -195,13 +195,13 @@ fn run_here(definition: &Definition, ctx: &ExecCtx) -> Result<Vec<Record>, Error
     // The run happened; a history that cannot be written does not hide its
     // result.
     let keep = ScheduleSettings::from_extensions(ctx.extensions()).history_keep;
-    let _ = record_run(
+    record_run(
         &store,
         definition,
         (started, timer.elapsed()),
         (state, message),
         keep,
-    );
+    ).ok();
     result
 }
 

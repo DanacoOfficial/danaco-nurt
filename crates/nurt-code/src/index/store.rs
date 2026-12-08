@@ -127,7 +127,7 @@ pub(crate) fn save(
     });
     let renamed = written.and_then(|()| rename_over(&temporary, file));
     if renamed.is_err() {
-        let _ = fs::remove_file(&temporary);
+        fs::remove_file(&temporary).ok();
     }
     renamed
 }

@@ -277,7 +277,7 @@ fn utf16_string(scope: &mut dyn Scope, bytes: &[u8]) -> JsResult<Value> {
 fn handle_arg(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<usize> {
     let value = call.arg(scope, 0);
     let number = scope.to_number(value)?;
-    Ok(number as usize)
+    Ok(num_traits::AsPrimitive::<usize>::as_(number))
 }
 
 /// The native functions that the JavaScript class calls.
@@ -372,7 +372,7 @@ fn native_object(scope: &mut dyn Scope) -> JsResult<Value> {
     let key = scope.function_from("key", 2, |scope: &mut dyn Scope, call: &CallInfo<'_>| {
         let handle = handle_arg(scope, call)?;
         let index = call.arg(scope, 1);
-        let index = scope.to_number(index)? as i64;
+        let index = num_traits::AsPrimitive::<i64>::as_(scope.to_number(index)?);
         let key: Option<Vec<u8>> = with_database(handle, |connection| {
             connection
                 .query_row("SELECT key FROM nodejs_webstorage LIMIT 1 OFFSET ?1", params![index], |row| row.get(0))

@@ -44,7 +44,7 @@ fn flag(name: &str) -> i32 {
     constants::entries()
         .into_iter()
         .find(|(entry, _)| *entry == name)
-        .map(|(_, value)| value as i32)
+        .map(|(_, value)| num_traits::AsPrimitive::<i32>::as_(value))
         .unwrap_or_else(|| panic!("constant {name} is missing"))
 }
 

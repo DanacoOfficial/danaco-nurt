@@ -59,7 +59,7 @@ fn measure(texts: &[&str], warm_up: usize, iterations: usize, run: impl Fn(&str)
     samples.sort_unstable();
     let at = |fraction: f64| {
         let last = samples.len().saturating_sub(1);
-        let index = (fraction * last as f64).round() as usize;
+        let index = num_traits::AsPrimitive::<usize>::as_((fraction * last as f64).round());
         samples.get(index).copied().unwrap_or_default()
     };
     Summary {

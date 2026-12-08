@@ -113,7 +113,7 @@ fn replay(name: &str, args: &[String]) -> ExitCode {
         Some(millis) => {
             for line in report.lines() {
                 write_out(&format!("{line}\n"));
-                let _ = std::io::stdout().flush();
+                std::io::stdout().flush().ok();
                 std::thread::sleep(std::time::Duration::from_millis(millis));
             }
         }
@@ -145,7 +145,7 @@ fn replay_stem(name: &str, args: &[String]) -> String {
 }
 
 fn write_out(text: &str) {
-    let _ = std::io::stdout().write_all(text.as_bytes());
+    std::io::stdout().write_all(text.as_bytes()).ok();
 }
 
 fn program_name() -> Option<String> {
@@ -169,7 +169,7 @@ fn format(tool: &Imitated, args: &[String]) -> ExitCode {
             "{}: give {} or {}\n",
             tool.name, tool.list_flag, tool.write_flag
         );
-        let _ = std::io::stderr().write_all(usage.as_bytes());
+        std::io::stderr().write_all(usage.as_bytes()).ok();
         return ExitCode::from(USAGE);
     }
     let mut files = Vec::new();

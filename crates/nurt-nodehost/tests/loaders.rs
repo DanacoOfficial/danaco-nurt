@@ -28,7 +28,7 @@ type Files<'a> = &'a [(&'a str, &'a str)];
 
 fn project(name: &str, files: Files<'_>) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("loaders-{name}"));
-    let _ = std::fs::remove_dir_all(&root);
+    std::fs::remove_dir_all(&root).ok();
     for (relative, content) in files {
         let target = root.join(relative);
         std::fs::create_dir_all(target.parent().unwrap()).unwrap();

@@ -111,7 +111,7 @@ impl ProcessHost for ScenarioProcessHost {
         let mut stdin = child.stdin.take();
         let writer = std::thread::spawn(move || {
             if let Some(pipe) = stdin.as_mut() {
-                let _ = pipe.write_all(&input);
+                pipe.write_all(&input).ok();
             }
         });
         let limit = spec.output_limit.unwrap_or(DEFAULT_OUTPUT_LIMIT);
@@ -129,12 +129,12 @@ impl ProcessHost for ScenarioProcessHost {
             let expired = started.elapsed() >= timeout;
             if expired || cancel.is_cancelled() {
                 kill_tree(&mut child);
-                let _ = child.wait();
+                child.wait().ok();
                 break (None, expired, !expired);
             }
             std::thread::sleep(POLL_INTERVAL);
         };
-        let _ = writer.join();
+        writer.join().ok();
         let (stdout, stdout_truncated) = stdout.join().unwrap_or_default();
         let (stderr, stderr_truncated) = stderr.join().unwrap_or_default();
         Ok(ProgramOutcome {
@@ -169,7 +169,7 @@ fn collect<R: Read + Send + 'static>(
         let Some(mut pipe) = pipe else {
             return (kept, false);
         };
-        let _ = pipe.by_ref().take(limit).read_to_end(&mut kept);
+        pipe.by_ref().take(limit).read_to_end(&mut kept).ok();
         // The rest is drained without being kept, so that a program with a
         // large output neither blocks on a full pipe nor fills the memory.
         let drained = std::io::copy(&mut pipe, &mut std::io::sink()).unwrap_or(0);
@@ -183,8 +183,8 @@ fn collect<R: Read + Send + 'static>(
 #[cfg(unix)]
 fn kill_tree(child: &mut std::process::Child) {
     let group = rustix::process::Pid::from_child(child);
-    let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
-    let _ = child.kill();
+    rustix::process::kill_process_group(group, rustix::process::Signal::KILL).ok();
+    child.kill().ok();
 }
 
 #[cfg(not(unix))]

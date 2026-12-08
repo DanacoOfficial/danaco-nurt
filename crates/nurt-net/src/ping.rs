@@ -370,7 +370,7 @@ mod tests {
     #[test]
     fn statistics_without_replies_reports_full_loss() {
         let result = statistics("host", "192.0.2.1".parse().unwrap(), 4, &[]);
-        assert_eq!(result.loss, 100.0);
+        assert!(result.loss.total_cmp(&100.0).is_eq());
         assert_eq!(result.received, 0);
         assert_eq!(result.rtt_min, None);
         assert_eq!(result.rtt_stddev, None);
@@ -379,7 +379,7 @@ mod tests {
     #[test]
     fn statistics_compute_population_deviation() {
         let result = statistics("host", "::1".parse().unwrap(), 2, &[1.0, 3.0]);
-        assert_eq!(result.loss, 0.0);
+        assert!(result.loss.total_cmp(&0.0).is_eq());
         assert_eq!(result.rtt_min, Some(1.0));
         assert_eq!(result.rtt_max, Some(3.0));
         assert_eq!(result.rtt_avg, Some(2.0));

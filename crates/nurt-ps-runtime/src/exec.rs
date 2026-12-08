@@ -286,7 +286,7 @@ impl Interp {
                         let value = crate::eval::value_of_output(items);
                         match &value {
                             Value::AutomationNull | Value::Null => 0,
-                            other => self.int_value(other).unwrap_or(0) as i32,
+                            other => num_traits::AsPrimitive::<i32>::as_(self.int_value(other).unwrap_or(0)),
                         }
                     }
                     None => 0,
@@ -596,7 +596,7 @@ impl Interp {
                         if let Some(group) = caps.get(index) {
                             let key = match name {
                                 Some(name) => Value::from(name),
-                                None => Value::Int32(index as i32),
+                                None => Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)),
                             };
                             table.insert(key, Value::from(group.as_str()));
                         }
@@ -928,7 +928,7 @@ impl Interp {
     /// `$_` helper: the integer value of a variable.
     pub(crate) fn var_int(&mut self, name: &str) -> Option<i64> {
         let value = self.lookup_var(name)?;
-        int_of(&value).map(|n| n as i64)
+        int_of(&value).map(num_traits::AsPrimitive::<i64>::as_)
     }
 }
 

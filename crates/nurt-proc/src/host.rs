@@ -318,9 +318,9 @@ impl Capture {
     /// Waits up to `timeout` until both streams ended.
     fn wait_closed(&self, timeout: Duration) {
         let state = lock(&self.state);
-        let _ = self
+        self
             .closed
-            .wait_timeout_while(state, timeout, |state| state.open > 0);
+            .wait_timeout_while(state, timeout, |state| state.open > 0).ok();
     }
 
     fn take(&self) -> Streams {
@@ -484,7 +484,7 @@ impl ServiceProcess {
     #[cfg(unix)]
     fn stop_group(&self) {
         let pid = rustix::process::Pid::from_child(&self.child);
-        let _ = rustix::process::kill_process_group(pid, rustix::process::Signal::KILL);
+        rustix::process::kill_process_group(pid, rustix::process::Signal::KILL).ok();
     }
 
     #[cfg(windows)]
@@ -566,7 +566,7 @@ impl ServiceChild for ServiceProcess {
 impl Drop for ServiceProcess {
     fn drop(&mut self) {
         if !self.ended {
-            let _ = self.kill_tree();
+            self.kill_tree().ok();
         }
     }
 }

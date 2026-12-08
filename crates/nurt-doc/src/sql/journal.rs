@@ -112,7 +112,7 @@ impl DatabaseFiles {
     pub(super) fn remove_created(&self, before: &[FileState]) {
         for (path, state) in self.paths.iter().zip(before) {
             if !state.exists {
-                let _ = fs::remove_file(path.as_path());
+                fs::remove_file(path.as_path()).ok();
             }
         }
     }

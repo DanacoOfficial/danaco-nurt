@@ -125,7 +125,7 @@ fn get_string_width(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
 
 fn icu_err_name(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let code = call.arg(scope, 0);
-    let code = scope.as_number(code).unwrap_or(0.0) as i32;
+    let code = num_traits::AsPrimitive::<i32>::as_(scope.as_number(code).unwrap_or(0.0));
     let name = match code {
         0 => "U_ZERO_ERROR",
         1 => "U_ILLEGAL_ARGUMENT_ERROR",
@@ -237,7 +237,7 @@ fn get_converter(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
     let name = call.arg(scope, 0);
     let name = scope.to_rust_string(name)?;
     let flags = call.arg(scope, 1);
-    let flags = scope.as_number(flags).unwrap_or(0.0) as u32;
+    let flags = num_traits::AsPrimitive::<u32>::as_(scope.as_number(flags).unwrap_or(0.0));
     let Some(encoding) = Encoding::from_name(&name) else {
         return Ok(scope.undefined());
     };
@@ -300,7 +300,7 @@ fn decode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         .ok_or_else(|| errors::invalid_this("TextDecoder converter"))?;
     let input = call.arg(scope, 1);
     let flags = call.arg(scope, 2);
-    let flags = scope.as_number(flags).unwrap_or(0.0) as u32;
+    let flags = num_traits::AsPrimitive::<u32>::as_(scope.as_number(flags).unwrap_or(0.0));
     let chunk = if scope.kind(input) == ValueKind::Undefined {
         Vec::new()
     } else {

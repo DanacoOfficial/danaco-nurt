@@ -333,7 +333,7 @@ pub(crate) fn expand_word_list(shell: &mut Shell, text: &str) -> Flow<Vec<String
         Some(value) if status.is_ok() => value.values(),
         _ => text.split_whitespace().map(str::to_owned).collect(),
     };
-    let _ = shell.state.vars.unset(TEMPORARY);
+    shell.state.vars.unset(TEMPORARY).ok();
     Ok(words)
 }
 
@@ -463,7 +463,7 @@ fn function_words(
         shell.error(&format!("completion: function `{function}' not found"));
         return Ok(Vec::new());
     };
-    let _ = shell.state.vars.unset("COMPREPLY");
+    shell.state.vars.unset("COMPREPLY").ok();
     let status = shell.call_function(
         function,
         &body,
@@ -483,7 +483,7 @@ fn function_words(
         .and_then(|variable| variable.value.clone())
         .map(|value| value.values())
         .unwrap_or_default();
-    let _ = shell.state.vars.unset("COMPREPLY");
+    shell.state.vars.unset("COMPREPLY").ok();
     Ok(words)
 }
 
@@ -499,7 +499,7 @@ fn command_words(shell: &mut Shell, command: &str, call: &Invocation<'_>) -> Flo
     );
     run_inner(shell, &script)?;
     let output = shell.state.vars.get_scalar(TEMPORARY).unwrap_or_default();
-    let _ = shell.state.vars.unset(TEMPORARY);
+    shell.state.vars.unset(TEMPORARY).ok();
     Ok(output
         .lines()
         .filter(|line| !line.is_empty())

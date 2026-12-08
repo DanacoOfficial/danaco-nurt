@@ -132,7 +132,7 @@ impl NetInstance for MemberCollection {
         _cx: &mut dyn CallContext,
     ) -> Result<Option<Value>, RuntimeError> {
         Ok(match name.to_ascii_lowercase().as_str() {
-            "count" | "length" => Some(Value::Int32(self.items.len() as i32)),
+            "count" | "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(self.items.len()))),
             _ => None,
         })
     }
@@ -468,7 +468,7 @@ impl Interp {
         };
         if let Some(items) = enumerable {
             if lower == "count" || lower == "length" {
-                return Ok(Some(Value::Int32(items.len() as i32)));
+                return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(items.len()))));
             }
             let mut results = Vec::new();
             for item in items {
@@ -496,7 +496,7 @@ impl Interp {
                 _ => None,
             };
             return Ok(Some(Value::Int32(
-                enumerated.map_or(1, |items| items.len() as i32),
+                enumerated.map_or(1, |items| num_traits::AsPrimitive::<i32>::as_(items.len())),
             )));
         }
         Ok(None)
@@ -672,7 +672,7 @@ impl Interp {
             Some(value) => self.text_of(value).to_ascii_lowercase(),
             None => "default".to_owned(),
         };
-        let limit = args.get(2).and_then(int_of).map(|n| n.max(0) as usize);
+        let limit = args.get(2).and_then(int_of).map(|n| num_traits::AsPrimitive::<usize>::as_(n.max(0)));
         let items = self.elements_of(target);
         let mut matched = Vec::new();
         let mut rest = Vec::new();
@@ -897,8 +897,8 @@ impl Interp {
     fn index_position(&mut self, index: &Value) -> Option<i64> {
         match index {
             Value::String(_) | Value::Bool(_) => None,
-            other => int_of(other).map(|n| n as i64).or_else(|| match other {
-                Value::Double(d) => Some(d.round_ties_even() as i64),
+            other => int_of(other).map(num_traits::AsPrimitive::<i64>::as_).or_else(|| match other {
+                Value::Double(d) => Some(num_traits::AsPrimitive::<i64>::as_(d.round_ties_even())),
                 Value::Char(c) => Some(i64::from(*c)),
                 _ => None,
             }),
@@ -915,7 +915,7 @@ impl Interp {
             Value::Array(array) => self.index_sequence(&array.to_vec(), index, false),
             Value::String(text) => {
                 let chars: Vec<Value> =
-                    text.chars().map(|c| Value::Char(c as u32 as u16)).collect();
+                    text.chars().map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c as u32))).collect();
                 self.index_sequence(&chars, index, true)
             }
             Value::Hashtable(table) => {
@@ -980,7 +980,7 @@ impl Interp {
     }
 
     fn index_sequence(&mut self, items: &[Value], index: &Value, is_text: bool) -> R<Value> {
-        let length = items.len() as i64;
+        let length = num_traits::AsPrimitive::<i64>::as_(items.len());
         let pick = |position: i64| -> Value {
             let resolved = if position < 0 {
                 position + length
@@ -1058,7 +1058,7 @@ impl Interp {
                         )));
                     }
                 };
-                let length = array.len() as i64;
+                let length = num_traits::AsPrimitive::<i64>::as_(array.len());
                 let resolved = if position < 0 {
                     position + length
                 } else {

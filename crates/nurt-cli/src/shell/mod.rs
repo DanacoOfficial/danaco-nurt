@@ -219,10 +219,10 @@ impl ShellState {
     pub fn restore(&mut self, saved: &persist::Saved) {
         self.env.clone_from(&saved.env);
         for (name, text) in &saved.aliases {
-            let _ = self.aliases.define(name, text);
+            self.aliases.define(name, text).ok();
         }
         for text in &saved.functions {
-            let _ = self.functions.define(text);
+            self.functions.define(text).ok();
         }
     }
 

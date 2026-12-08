@@ -111,7 +111,7 @@ pub fn secure_string(text: &str) -> Value {
     object.insert_type_name("System.Security.SecureString");
     object.set_member(PsMember::NoteProperty {
         name: "Length".to_owned(),
-        value: Value::Int32(text.chars().count() as i32),
+        value: Value::Int32(num_traits::AsPrimitive::<i32>::as_(text.chars().count())),
     });
     object.set_member(PsMember::NoteProperty {
         name: HIDDEN.to_owned(),
@@ -142,7 +142,7 @@ fn key_bytes(value: Option<Value>) -> Result<Vec<u8>, RuntimeError> {
     let mut bytes = Vec::new();
     for item in crate::values::items_of(&value) {
         match crate::values::num_i64(&item) {
-            Some(number) if (0..=255).contains(&number) => bytes.push(number as u8),
+            Some(number) if (0..=255).contains(&number) => bytes.push(num_traits::AsPrimitive::<u8>::as_(number)),
             _ => {
                 return Err(RuntimeError::argument(
                     "Cannot convert the key to bytes: every element must be a number from 0 to 255.",

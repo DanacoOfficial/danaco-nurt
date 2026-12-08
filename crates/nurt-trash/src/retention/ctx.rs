@@ -85,7 +85,7 @@ impl CtxStore<'_> {
     /// holder and is harmless.
     fn discard_entry_lock(&self, layout: &JournalLayout, scope: &TxScope, op: OpId) {
         if let Ok(lock) = layout.entry_lock(op) {
-            let _ = self.fs().remove_file(scope, &lock);
+            self.fs().remove_file(scope, &lock).ok();
         }
     }
 
@@ -743,7 +743,7 @@ impl RetentionStore for CtxStore<'_> {
         ops.push(FileOp::write(path.clone(), content.as_bytes().to_vec()));
         // A failed recovery is recorded in the context; the transaction then
         // keeps no previous content and reports `trash_error`.
-        let _ = recovery::ensure_recovered(self.0);
+        recovery::ensure_recovered(self.0).ok();
         let mut transaction = tx::begin(
             self.0,
             BeginRequest {

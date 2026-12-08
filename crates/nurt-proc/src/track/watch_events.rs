@@ -234,12 +234,12 @@ impl BarrierDir {
 
 impl Drop for BarrierDir {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
+        fs::remove_dir_all(&self.path).ok();
         // The private directory goes with the last barrier directory: a run
         // leaves nothing in the temporary directory. `remove_dir` fails while
         // another watch still has a directory in it, and that is intended.
         if let Some(parent) = self.path.parent() {
-            let _ = fs::remove_dir(parent);
+            fs::remove_dir(parent).ok();
         }
     }
 }

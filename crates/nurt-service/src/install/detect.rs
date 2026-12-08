@@ -296,7 +296,7 @@ mod tests {
             ("XDG_SESSION_TYPE", "tty"),
             ("DISPLAY", "")
         ])));
-        let _ = host_facts();
+        _ = host_facts();
     }
 }
 

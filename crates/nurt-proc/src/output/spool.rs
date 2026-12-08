@@ -269,7 +269,7 @@ fn write_meta(path: &Path, meta: &Meta) -> Result<()> {
     let mut staged = path.as_os_str().to_owned();
     staged.push(".tmp");
     let staged = PathBuf::from(staged);
-    let _ = fs::remove_file(&staged);
+    fs::remove_file(&staged).ok();
     let mut file = private_file(&staged)?;
     let written = file
         .write_all(&text)
@@ -278,7 +278,7 @@ fn write_meta(path: &Path, meta: &Meta) -> Result<()> {
     let stored = written
         .and_then(|()| fs::rename(&staged, path).map_err(|error| io_error("write", path, &error)));
     if stored.is_err() {
-        let _ = fs::remove_file(&staged);
+        fs::remove_file(&staged).ok();
     }
     stored
 }
@@ -398,7 +398,7 @@ impl Spool {
             Ok(opened) => opened,
             Err(error) => {
                 for path in &created {
-                    let _ = fs::remove_file(path);
+                    fs::remove_file(path).ok();
                 }
                 return Err(error);
             }
@@ -766,7 +766,7 @@ fn remove_expired(ctx: &ExecCtx, dir: &Path, live: &HashMap<PathBuf, Weak<Spool>
             id: id.to_owned(),
         };
         if is_expired(&paths, now, ttl) {
-            let _ = remove_files(&paths);
+            remove_files(&paths).ok();
         }
     }
 }

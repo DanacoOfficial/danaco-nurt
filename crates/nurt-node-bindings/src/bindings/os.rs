@@ -205,7 +205,7 @@ fn get_user_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
 
 fn get_priority(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let pid = call.arg(scope, 0);
-    let pid = scope.to_number(pid)? as i32;
+    let pid = num_traits::AsPrimitive::<i32>::as_(scope.to_number(pid)?);
     match priority(pid) {
         Ok(value) => Ok(scope.number(f64::from(value))),
         Err(error) => fail_with(scope, call, 1, &error, "uv_os_getpriority"),
@@ -214,9 +214,9 @@ fn get_priority(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn set_priority(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let pid = call.arg(scope, 0);
-    let pid = scope.to_number(pid)? as i32;
+    let pid = num_traits::AsPrimitive::<i32>::as_(scope.to_number(pid)?);
     let value = call.arg(scope, 1);
-    let value = scope.to_number(value)? as i32;
+    let value = num_traits::AsPrimitive::<i32>::as_(scope.to_number(value)?);
     match change_priority(pid, value) {
         Ok(()) => Ok(scope.number(0.0)),
         Err(error) => {
@@ -267,7 +267,7 @@ fn c_text(field: &[libc::c_char]) -> String {
     let bytes: Vec<u8> = field
         .iter()
         .take_while(|c| **c != 0)
-        .map(|c| *c as u8)
+        .map(|c| num_traits::AsPrimitive::<u8>::as_(*c))
         .collect();
     String::from_utf8_lossy(&bytes).into_owned()
 }
@@ -734,7 +734,7 @@ fn priority(pid: i32) -> std::io::Result<i32> {
     // SAFETY: errno is reset first so that a result of -1 can be told apart from an error.
     unsafe {
         *errno_location() = 0;
-        let value = libc::getpriority(libc::PRIO_PROCESS, pid as libc::id_t);
+        let value = libc::getpriority(libc::PRIO_PROCESS, num_traits::AsPrimitive::<libc::id_t>::as_(pid));
         if value == -1 && *errno_location() != 0 {
             return Err(std::io::Error::last_os_error());
         }
@@ -767,7 +767,7 @@ unsafe fn errno_location() -> *mut libc::c_int {
 #[cfg(unix)]
 fn change_priority(pid: i32, value: i32) -> std::io::Result<()> {
     // SAFETY: `setpriority` has no memory arguments.
-    if unsafe { libc::setpriority(libc::PRIO_PROCESS, pid as libc::id_t, value) } != 0 {
+    if unsafe { libc::setpriority(libc::PRIO_PROCESS, num_traits::AsPrimitive::<libc::id_t>::as_(pid), value) } != 0 {
         return Err(std::io::Error::last_os_error());
     }
     Ok(())

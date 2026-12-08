@@ -43,6 +43,7 @@ use nurt_contracts::stage::CancelToken;
 use nurt_contracts::value::{Record, Value};
 
 fn assert_service<T: ?Sized + Send + Sync>() -> bool {
+    let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
     true
 }
 
@@ -59,6 +60,7 @@ fn service_traits_are_object_safe_and_thread_safe() {
     assert!(assert_service::<dyn SyntaxPattern>());
     assert!(assert_service::<Services>());
     fn assert_send<T: ?Sized + Send>() -> bool {
+        let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
         true
     }
     assert!(assert_send::<dyn ServiceChild>());

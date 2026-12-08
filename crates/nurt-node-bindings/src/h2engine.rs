@@ -479,7 +479,7 @@ impl Engine {
                         match receiver.poll_data(context) {
                             Poll::Ready(Some(Ok(data))) => {
                                 let length = data.len();
-                                let _ = receiver.flow_control().release_capacity(length);
+                                receiver.flow_control().release_capacity(length).ok();
                                 self.events.push(Event::Data {
                                     id,
                                     data: data.to_vec(),
@@ -798,11 +798,11 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         number_property(scope, options, name).unwrap_or(default)
     };
     let settings = Settings {
-        initial_window_size: read(scope, "initialWindowSize", 65_535.0) as u32,
-        max_frame_size: read(scope, "maxFrameSize", 16_384.0) as u32,
-        max_concurrent_streams: read(scope, "maxConcurrentStreams", 4_294_967_295.0) as u32,
+        initial_window_size: num_traits::AsPrimitive::<u32>::as_(read(scope, "initialWindowSize", 65_535.0)),
+        max_frame_size: num_traits::AsPrimitive::<u32>::as_(read(scope, "maxFrameSize", 16_384.0)),
+        max_concurrent_streams: num_traits::AsPrimitive::<u32>::as_(read(scope, "maxConcurrentStreams", 4_294_967_295.0)),
         max_header_list_size: number_property(scope, options, "maxHeaderListSize")
-            .map(|size| size as u32),
+            .map(num_traits::AsPrimitive::<u32>::as_),
         enable_push: read(scope, "enablePush", 1.0) != 0.0,
         enable_connect_protocol: read(scope, "enableConnectProtocol", 0.0) != 0.0,
     };
@@ -972,7 +972,7 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
             native_fn(|scope, call| {
                 let handle = this_engine(scope, call)?;
                 let id = call.arg(scope, 0);
-                let id = scope.to_number(id)? as u32;
+                let id = num_traits::AsPrimitive::<u32>::as_(scope.to_number(id)?);
                 let list = call.arg(scope, 1);
                 let headers = pairs_of(scope, list)?;
                 let end = call.arg(scope, 2);
@@ -986,7 +986,7 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
             native_fn(|scope, call| {
                 let handle = this_engine(scope, call)?;
                 let id = call.arg(scope, 0);
-                let id = scope.to_number(id)? as u32;
+                let id = num_traits::AsPrimitive::<u32>::as_(scope.to_number(id)?);
                 let list = call.arg(scope, 1);
                 let headers = pairs_of(scope, list)?;
                 let result = handle.engine.borrow_mut().info(id, &headers);
@@ -998,7 +998,7 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
             native_fn(|scope, call| {
                 let handle = this_engine(scope, call)?;
                 let id = call.arg(scope, 0);
-                let id = scope.to_number(id)? as u32;
+                let id = num_traits::AsPrimitive::<u32>::as_(scope.to_number(id)?);
                 let value = call.arg(scope, 1);
                 let bytes = bytes_of(scope, value)?;
                 let end = call.arg(scope, 2);
@@ -1012,7 +1012,7 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
             native_fn(|scope, call| {
                 let handle = this_engine(scope, call)?;
                 let id = call.arg(scope, 0);
-                let id = scope.to_number(id)? as u32;
+                let id = num_traits::AsPrimitive::<u32>::as_(scope.to_number(id)?);
                 let list = call.arg(scope, 1);
                 let headers = pairs_of(scope, list)?;
                 let result = handle.engine.borrow_mut().trailers(id, &headers);
@@ -1024,9 +1024,9 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
             native_fn(|scope, call| {
                 let handle = this_engine(scope, call)?;
                 let id = call.arg(scope, 0);
-                let id = scope.to_number(id)? as u32;
+                let id = num_traits::AsPrimitive::<u32>::as_(scope.to_number(id)?);
                 let code = call.arg(scope, 1);
-                let code = scope.to_number(code)? as u32;
+                let code = num_traits::AsPrimitive::<u32>::as_(scope.to_number(code)?);
                 handle.engine.borrow_mut().reset(id, code);
                 Ok(scope.undefined())
             }),
@@ -1043,7 +1043,7 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
             native_fn(|scope, call| {
                 let handle = this_engine(scope, call)?;
                 let code = call.arg(scope, 0);
-                let code = scope.to_number(code)? as u32;
+                let code = num_traits::AsPrimitive::<u32>::as_(scope.to_number(code)?);
                 handle.engine.borrow_mut().goaway(code);
                 Ok(scope.undefined())
             }),

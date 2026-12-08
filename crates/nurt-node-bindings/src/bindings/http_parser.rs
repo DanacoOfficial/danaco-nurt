@@ -476,7 +476,7 @@ fn initialize(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let kind = call.arg(scope, 0);
     let request = scope.to_number(kind)? == REQUEST;
     let limit = call.arg(scope, 2);
-    let limit = scope.to_number(limit).ok().filter(|value| *value > 0.0).map_or(DEFAULT_MAX_HEADER_SIZE, |value| value as usize);
+    let limit = scope.to_number(limit).ok().filter(|value| *value > 0.0).map_or(DEFAULT_MAX_HEADER_SIZE, num_traits::AsPrimitive::<usize>::as_);
     *state.machine.borrow_mut() = Machine::new(request, limit);
     Ok(scope.undefined())
 }
@@ -523,7 +523,7 @@ fn deliver(scope: &mut dyn Scope, this: Value, event: Event, upgrade: bool, keep
             let upgrade = scope.boolean(upgrade);
             let keep_alive = scope.boolean(keep_alive);
             let answer = call_slot(scope, this, 2, &[major, minor, headers, method, url, status, reason, upgrade, keep_alive])?;
-            return Ok(scope.to_number(answer).unwrap_or(0.0) as i32);
+            return Ok(num_traits::AsPrimitive::<i32>::as_(scope.to_number(answer).unwrap_or(0.0)));
         }
         Event::Body(bytes) => {
             let buffer = crate::bindings::fs::codec::make_buffer(scope, bytes)?;

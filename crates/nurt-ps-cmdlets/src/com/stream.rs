@@ -114,7 +114,7 @@ impl Drop for TextStream {
     fn drop(&mut self) {
         let mut state = self.state.lock();
         if !state.closed && state.mode == Mode::Write {
-            let _ = flush(&mut state);
+            flush(&mut state).ok();
         }
     }
 }
@@ -410,7 +410,7 @@ impl Node for TextStream {
         let mut state = self.state.lock();
         if !state.closed {
             if state.mode == Mode::Write {
-                let _ = flush(&mut state);
+                flush(&mut state).ok();
             }
             state.closed = true;
         }

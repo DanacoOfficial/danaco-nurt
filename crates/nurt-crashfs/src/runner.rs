@@ -183,9 +183,9 @@ fn wait_for_marker(child: &mut Child, timeout: Duration) -> io::Result<()> {
     thread::spawn(move || {
         let found = find_marker(&mut stdout);
         let ready = found.is_ok();
-        let _ = sender.send(found);
+        sender.send(found).ok();
         if ready {
-            let _ = io::copy(&mut stdout, &mut io::sink());
+            io::copy(&mut stdout, &mut io::sink()).ok();
         }
     });
     match receiver.recv_timeout(timeout) {

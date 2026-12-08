@@ -224,12 +224,12 @@ fn ticks_of(time: std::time::SystemTime) -> i64 {
     match time.duration_since(UNIX_EPOCH) {
         Ok(d) => {
             UNIX_EPOCH_TICKS
-                + (d.as_secs() as i64) * TICKS_PER_SECOND
+                + num_traits::AsPrimitive::<i64>::as_(d.as_secs()) * TICKS_PER_SECOND
                 + i64::from(d.subsec_nanos() / 100)
         }
         Err(e) => {
             let d = e.duration();
-            UNIX_EPOCH_TICKS - (d.as_secs() as i64) * TICKS_PER_SECOND
+            UNIX_EPOCH_TICKS - num_traits::AsPrimitive::<i64>::as_(d.as_secs()) * TICKS_PER_SECOND
         }
     }
 }
@@ -1131,7 +1131,7 @@ impl Module for InfoModule {
                 dir_info(&full_text.chars().take(len).collect::<String>())?
             }
             "length" if !d.dir => match fs::metadata(&full) {
-                Ok(m) if m.is_file() => Value::Int64(m.len() as i64),
+                Ok(m) if m.is_file() => Value::Int64(num_traits::AsPrimitive::<i64>::as_(m.len())),
                 _ => return Err(missing(false)),
             },
             "isreadonly" if !d.dir => {
@@ -1498,8 +1498,8 @@ impl Module for DriveModule {
             "rootdirectory" => dir_info(&d.root)?,
             "drivetype" => enum_value("System.IO.DriveType", drive_type(d)),
             "isready" => Value::Bool(true),
-            "totalsize" => Value::Int64(d.total as i64),
-            "totalfreespace" | "availablefreespace" => Value::Int64(d.free as i64),
+            "totalsize" => Value::Int64(num_traits::AsPrimitive::<i64>::as_(d.total)),
+            "totalfreespace" | "availablefreespace" => Value::Int64(num_traits::AsPrimitive::<i64>::as_(d.free)),
             "driveformat" => Value::string(d.format.as_str()),
             "volumelabel" => Value::string(d.label.as_str()),
             _ => return Ok(None),

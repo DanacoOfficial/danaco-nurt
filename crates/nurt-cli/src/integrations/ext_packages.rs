@@ -154,7 +154,7 @@ impl Fetch for EngineFetch<'_> {
             );
             Err(CliError::Failure(format!("cannot read {url}: {reason}")))
         };
-        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::remove_dir_all(&directory).ok();
         outcome
     }
 }
@@ -244,11 +244,11 @@ fn git_checkout(url: &str, rev: &str) -> Result<(PathBuf, String), CliError> {
         .and_then(|_| run_git(&directory, &["rev-parse", "HEAD"]));
     match outcome {
         Ok(commit) => {
-            let _ = std::fs::remove_dir_all(directory.join(".git"));
+            std::fs::remove_dir_all(directory.join(".git")).ok();
             Ok((directory, commit))
         }
         Err(error) => {
-            let _ = std::fs::remove_dir_all(&directory);
+            std::fs::remove_dir_all(&directory).ok();
             Err(error)
         }
     }
@@ -404,7 +404,7 @@ fn install_from_git(
     let installed = find_extension_root(&directory)
         .and_then(|root| store.install(&root, replace))
         .map_err(to_cli);
-    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::remove_dir_all(&directory).ok();
     let installed = installed?;
     let mut entry = entry_of(&installed, format!("{GIT_PREFIX}{url}#{rev}"));
     entry.rev = Some(commit);
@@ -450,7 +450,7 @@ fn install_from_registry(
     };
     let installed = install_archive(store, &bytes, replace).map_err(to_cli)?;
     if !chosen.is_version(&installed.manifest.ext.version) {
-        let _ = store.remove(name);
+        store.remove(name).ok();
         return Err(CliError::Failure(format!(
             "the archive holds version {} of `{name}`, the index names {}",
             installed.manifest.ext.version, chosen.version
@@ -553,7 +553,7 @@ fn install_locked_package(
         };
         let installation = install_from_git(store, url, commit, true)?;
         if installation.entry.rev.as_deref() != Some(commit) {
-            let _ = store.remove(&package.name);
+            store.remove(&package.name).ok();
             return Err(CliError::Failure(format!(
                 "`{}` is at another commit than the lock file names",
                 package.name

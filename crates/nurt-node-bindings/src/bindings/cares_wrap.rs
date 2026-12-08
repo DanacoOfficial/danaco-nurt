@@ -175,7 +175,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     })?;
     scope.set_method(exports, "strerror", 1, |scope, call| {
         let code = call.arg(scope, 0);
-        let code = scope.to_number(code)? as i32;
+        let code = num_traits::AsPrimitive::<i32>::as_(scope.to_number(code)?);
         scope.string(&uv::message(code))
     })?;
     Ok(())
@@ -201,7 +201,7 @@ fn construct_channel(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
             *limit = number;
         }
     }
-    let settings = Settings::new(limits[0] as i64, limits[1] as i64, limits[2] as i64);
+    let settings = Settings::new(num_traits::AsPrimitive::<i64>::as_(limits[0]), num_traits::AsPrimitive::<i64>::as_(limits[1]), num_traits::AsPrimitive::<i64>::as_(limits[2]));
     let state = ChannelState { settings: RefCell::new(settings), epoch: Arc::new(AtomicU64::new(0)) };
     scope.wrap(call.this, Rc::new(state))?;
     Ok(call.this)
@@ -231,7 +231,7 @@ fn set_servers(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         let address = scope.get(item, PropertyKey::Index(1))?;
         let address = scope.to_rust_string(address)?;
         let port = scope.get(item, PropertyKey::Index(2))?;
-        let port = scope.to_number(port)? as u16;
+        let port = num_traits::AsPrimitive::<u16>::as_(scope.to_number(port)?);
         match address.parse::<IpAddr>() {
             Ok(ip) => servers.push(std::net::SocketAddr::new(ip, port)),
             Err(_) => return Ok(error_number(scope, "EINVAL")),
@@ -583,9 +583,9 @@ fn getaddrinfo(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let host = call.arg(scope, 1);
     let host = scope.to_rust_string(host)?;
     let family = call.arg(scope, 2);
-    let family = scope.to_number(family).unwrap_or(0.0) as u8;
+    let family = num_traits::AsPrimitive::<u8>::as_(scope.to_number(family).unwrap_or(0.0));
     let order = call.arg(scope, 4);
-    let order = scope.to_number(order).unwrap_or(0.0) as u8;
+    let order = num_traits::AsPrimitive::<u8>::as_(scope.to_number(order).unwrap_or(0.0));
     let environment = Environment::from_scope(scope)?;
     environment.loop_core().submit_work(
         Box::new(move || -> WorkOutput { Box::new(lookup(&host, family, order)) }),
@@ -645,9 +645,9 @@ fn name_info(address: &str, port: u16) -> Result<(String, String), i32> {
             pointer,
             length,
             host.as_mut_ptr(),
-            host.len() as libc::socklen_t,
+            num_traits::AsPrimitive::<libc::socklen_t>::as_(host.len()),
             service.as_mut_ptr(),
-            service.len() as libc::socklen_t,
+            num_traits::AsPrimitive::<libc::socklen_t>::as_(service.len()),
             0,
         )
     };
@@ -688,7 +688,7 @@ fn getnameinfo(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let host = call.arg(scope, 1);
     let host = scope.to_rust_string(host)?;
     let port = call.arg(scope, 2);
-    let port = scope.to_number(port)? as u16;
+    let port = num_traits::AsPrimitive::<u16>::as_(scope.to_number(port)?);
     let environment = Environment::from_scope(scope)?;
     environment.loop_core().submit_work(
         Box::new(move || -> WorkOutput { Box::new(name_info(&host, port)) }),

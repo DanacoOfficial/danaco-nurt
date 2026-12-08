@@ -1137,7 +1137,7 @@ impl<'a> Tx<'a> {
         fs.create_dir(&scope, tmp.dir(), JOURNAL_DIR_MODE)?;
         let filled = fill_entry_tmp(ctx, &scope, &tmp, &bytes, (&entry_dir, &ops_dir));
         if matches!(filled, Err(Fault::Fs(_))) {
-            let _ = fs.remove_tree(&scope, tmp.dir(), REMOVE_WORKERS);
+            fs.remove_tree(&scope, tmp.dir(), REMOVE_WORKERS).ok();
         }
         filled?;
         table_at_mut(&mut self.parts, part)?.prepared = true;
@@ -2353,7 +2353,7 @@ impl Tx<'_> {
         }
         self.phase = Phase::Applying;
         let staged = self.staged_path(position)?;
-        let _ = blob::discard(self.ctx.fs.as_ref(), &self.scope(), &staged);
+        blob::discard(self.ctx.fs.as_ref(), &self.scope(), &staged).ok();
         let handle = self
             .ctx
             .fs
@@ -2568,7 +2568,7 @@ impl Tx<'_> {
         };
         // A system that cannot set the time of a link keeps the time of the
         // creation.
-        let _ = fs.set_meta(&self.scope(), path, &timed);
+        fs.set_meta(&self.scope(), path, &timed).ok();
         Ok(())
     }
 
@@ -2701,7 +2701,7 @@ impl Tx<'_> {
                 fs.open_in_place(&scope, staged).map_err(as_target)?
             }
             Content::Copy { source, clone } => {
-                let _ = blob::discard(fs, &scope, staged);
+                blob::discard(fs, &scope, staged).ok();
                 // A copy by `copy_file` keeps the holes of a sparse file and
                 // does not pass the data through the process.
                 let shared = if *clone == CloneMode::Never {
@@ -2725,13 +2725,13 @@ impl Tx<'_> {
                 fs.open_in_place(&scope, staged).map_err(as_target)?
             }
             Content::At { .. } | Content::Length(_) if existed => {
-                let _ = blob::discard(fs, &scope, staged);
+                blob::discard(fs, &scope, staged).ok();
                 fs.copy_file(&scope, &path, staged).map_err(as_target)?;
                 cloned = true;
                 fs.open_in_place(&scope, staged).map_err(as_target)?
             }
             _ => {
-                let _ = blob::discard(fs, &scope, staged);
+                blob::discard(fs, &scope, staged).ok();
                 fs.create_new(&scope, staged).map_err(as_target)?
             }
         };
@@ -2792,7 +2792,7 @@ impl Tx<'_> {
             .get_mut(position)
             .and_then(|target| target.staged.take())
         {
-            let _ = blob::discard(self.ctx.fs.as_ref(), &self.scope(), &staged);
+            blob::discard(self.ctx.fs.as_ref(), &self.scope(), &staged).ok();
         }
     }
 
@@ -3280,7 +3280,7 @@ impl Tx<'_> {
                             });
                         }
                         Err(error) => {
-                            let _ = entry.tmp().and_then(|tmp| {
+                            entry.tmp().and_then(|tmp| {
                                 blob::remove_entry(
                                     fs,
                                     &scope,
@@ -3570,7 +3570,7 @@ impl Tx<'_> {
         let unserved = self.on_unserved_volume(position, reason);
         if unserved && self.op.is_none() {
             // The entry that names the kept content needs its number now.
-            let _ = self.number();
+            self.number().ok();
         }
         if rescue::cascades(reason) || unserved {
             self.rescue_target(position, reason);
@@ -3971,7 +3971,7 @@ impl Tx<'_> {
         let scope = self.scope();
         for target in &mut self.targets {
             if let Some(staged) = target.staged.take() {
-                let _ = blob::discard(fs, &scope, &staged);
+                blob::discard(fs, &scope, &staged).ok();
             }
         }
         if failed.is_empty() {
@@ -4021,7 +4021,7 @@ impl Tx<'_> {
                     entry.lock = None;
                 }
                 if let Ok(lock) = layout.entry_lock(op) {
-                    let _ = blob::discard(fs, &scope, &lock);
+                    blob::discard(fs, &scope, &lock).ok();
                 }
             }
         }
@@ -4183,7 +4183,7 @@ impl Tx<'_> {
         let staged = self
             .staged_path(position)
             .map_err(|_| FsError::new(FsErrorKind::InvalidPath, "restore", Some(path.as_path())))?;
-        let _ = blob::discard(fs, &scope, &staged);
+        blob::discard(fs, &scope, &staged).ok();
         let mut handle = fs.create_new(&scope, &staged)?;
         manifest::write_all(handle.as_mut(), bytes)?;
         if let Some(meta) = &target.old_meta {
@@ -4282,7 +4282,7 @@ impl Tx<'_> {
                     .entry
                     .blob(BlobId::new(index, BlobRole::Previous))
                 {
-                    let _ = blob::remove_entry(fs, &self.journal_scope(), &blob);
+                    blob::remove_entry(fs, &self.journal_scope(), &blob).ok();
                 }
             }
         }
@@ -4802,7 +4802,7 @@ impl MutationTx for Tx<'_> {
             // interval has passed, so that a long-running process does not
             // keep entries over the limits until its next start. A failure
             // of the review does not fail the change that was committed.
-            let _ = crate::retention::expiry::sweep_after_commit(self.ctx);
+            crate::retention::expiry::sweep_after_commit(self.ctx).ok();
         }
         result
     }
@@ -4839,7 +4839,7 @@ impl MutationTx for Tx<'_> {
 impl Drop for Tx<'_> {
     fn drop(&mut self) {
         if matches!(self.phase, Phase::Open | Phase::Applying) {
-            let _ = self.restore_all(UndoneCause::RolledBack);
+            self.restore_all(UndoneCause::RolledBack).ok();
             self.phase = Phase::Done;
         }
     }
@@ -6666,6 +6666,10 @@ mod tests {
             assert_eq!(handle.targets[0].irreversible, Some(expected));
             assert_eq!(env.read(&a), b"A");
         }
+    }
+
+    #[test]
+    fn a_class_of_volume_without_trash_keeps_the_content_in_the_cascade() {
         // A class of volume that holds no trash and that no other volume
         // serves is not a failure: the previous content goes to a directory of
         // the cascade of preservation paths and the entry names it.
@@ -6697,6 +6701,10 @@ mod tests {
             );
             assert_eq!(env.read(&a), b"A");
         }
+    }
+
+    #[test]
+    fn a_service_that_is_down_and_a_skipped_admission_report_the_reason() {
         let env = Env::new();
         *env.fixture.admission.liveness.lock().unwrap() = ServiceLiveness::Down;
         let a = env.file("vol-a/a.txt", b"a");
@@ -7023,7 +7031,7 @@ mod tests {
             };
             let failpoints = Arc::new(SeededFailpoints::new(plan));
             env.ctx.failpoints = failpoints.clone();
-            let _ = scenario(&env);
+            scenario(&env).ok();
             hit.extend(failpoints.record().hits.iter().map(|record| record.point));
         }
         for point in &PROTOCOL_POINTS[..19] {

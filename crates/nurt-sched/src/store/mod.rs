@@ -189,7 +189,7 @@ impl Store {
             .join(format!("{STATE_FILE}.{}.tmp", std::process::id()));
         let written = write_synced(&temporary, &bytes).and_then(|()| fs::rename(&temporary, &path));
         if let Err(error) = written {
-            let _ = fs::remove_file(&temporary);
+            fs::remove_file(&temporary).ok();
             return Err(io(&path, &error));
         }
         Ok(())

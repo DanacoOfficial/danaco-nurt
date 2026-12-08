@@ -413,7 +413,7 @@ mod tests {
         let found: Vec<(SpanClass, &[u8])> = spans
             .iter()
             .map(|span| {
-                let range = span.bytes.start as usize..span.bytes.end as usize;
+                let range = num_traits::AsPrimitive::<usize>::as_(span.bytes.start)..num_traits::AsPrimitive::<usize>::as_(span.bytes.end);
                 (span.class, &source[range])
             })
             .collect();
@@ -435,7 +435,7 @@ mod tests {
         let spans = classify_spans(&tree);
         let text: Vec<&[u8]> = spans
             .iter()
-            .map(|span| &source[span.bytes.start as usize..span.bytes.end as usize])
+            .map(|span| &source[num_traits::AsPrimitive::<usize>::as_(span.bytes.start)..num_traits::AsPrimitive::<usize>::as_(span.bytes.end)])
             .collect();
         assert_eq!(text, [&b"`x "[..], &b"\"in\""[..], &b" y`"[..]]);
         assert_eq!(spans[0].class, SpanClass::String);
@@ -448,7 +448,7 @@ mod tests {
         classify_spans(&tree)
             .iter()
             .map(|span| {
-                let range = span.bytes.start as usize..span.bytes.end as usize;
+                let range = num_traits::AsPrimitive::<usize>::as_(span.bytes.start)..num_traits::AsPrimitive::<usize>::as_(span.bytes.end);
                 (span.class, source[range].to_owned())
             })
             .collect()

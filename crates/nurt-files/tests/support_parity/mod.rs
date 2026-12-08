@@ -689,7 +689,7 @@ impl Model {
                     .iter()
                     .map(|s| s.case.as_deref().unwrap_or(&s.name))
                     .collect();
-                scenario_cases = cases.len() as u32;
+                scenario_cases = num_traits::AsPrimitive::<u32>::as_(cases.len());
                 for name in &host_names {
                     if cases.contains(name) {
                         problems.push(format!(

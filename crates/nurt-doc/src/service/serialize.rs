@@ -151,7 +151,7 @@ fn json_string(text: &str) -> String {
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
             c if u32::from(c) < 0x20 || c == '\u{7f}' => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
+                write!(out, "\\u{:04x}", u32::from(c)).ok();
             }
             c => out.push(c),
         }
@@ -264,12 +264,12 @@ fn toml(records: &[Record]) -> String {
         if position > 0 {
             out.push('\n');
         }
-        let _ = writeln!(out, "[[{}]]", toml_key(record.kind.as_str()));
+        writeln!(out, "[[{}]]", toml_key(record.kind.as_str())).ok();
         for (name, value) in fields_of(record) {
             if value.is_null() {
                 continue;
             }
-            let _ = writeln!(out, "{} = {}", toml_key(&name), toml_value(&value));
+            writeln!(out, "{} = {}", toml_key(&name), toml_value(&value)).ok();
         }
     }
     out

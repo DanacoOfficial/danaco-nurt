@@ -141,7 +141,7 @@ pub(crate) fn write(fs: &dyn FsWrite, dir: &AbsPath, heartbeat: &Heartbeat) -> F
     if result.is_err() {
         // The temporary file carries no state; the write error explains the
         // outcome, so a failed removal is not reported.
-        let _ = fs.remove_file(&scope, &temp);
+        fs.remove_file(&scope, &temp).ok();
     }
     result
 }

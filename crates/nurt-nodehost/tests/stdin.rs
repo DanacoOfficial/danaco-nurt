@@ -59,7 +59,7 @@ fn run_script(source: &str, input: &Input, name: &str) -> i32 {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("stdin-{name}"));
-    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::remove_dir_all(&directory).ok();
     std::fs::create_dir_all(&directory).unwrap();
     let script = directory.join("main.js");
     std::fs::write(&script, source).unwrap();
@@ -101,7 +101,7 @@ fn run_script(source: &str, input: &Input, name: &str) -> i32 {
     let arguments = vec![OsString::from("node"), script.into_os_string()];
     std::thread::spawn(move || {
         let code = nurt_nodehost::run(Invocation::from_arguments(arguments, None, None));
-        let _ = sender.send(code);
+        sender.send(code).ok();
     });
     let outcome = receiver.recv_timeout(LIMIT);
 

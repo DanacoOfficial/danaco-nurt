@@ -100,7 +100,7 @@ impl RtShared {
         let slot = table.len();
         let epoch = self.epoch.get();
         table.push(Slot { epoch, val });
-        Value::from_raw(slot as u32, epoch)
+        Value::from_raw(num_traits::AsPrimitive::<u32>::as_(slot), epoch)
     }
 
     /// The value behind a handle; `None` when the handle is stale.

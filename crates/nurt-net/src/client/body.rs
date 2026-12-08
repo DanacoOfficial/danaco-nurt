@@ -88,7 +88,7 @@ impl Drop for CancelWatch {
     fn drop(&mut self) {
         self.done.store(true, Ordering::Release);
         if let Some(handle) = self.handle.take() {
-            let _ = handle.join();
+            handle.join().ok();
         }
     }
 }

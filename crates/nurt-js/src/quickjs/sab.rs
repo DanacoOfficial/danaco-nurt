@@ -79,7 +79,7 @@ pub(crate) fn lookup(ptr: *mut u8) -> Option<SharedBlock> {
 }
 
 unsafe extern "C" fn sab_alloc(_opaque: *mut c_void, size: size_t) -> *mut c_void {
-    let block = SharedBlock::allocate(size as usize);
+    let block = SharedBlock::allocate(num_traits::AsPrimitive::<usize>::as_(size));
     register(&block) as *mut c_void
 }
 

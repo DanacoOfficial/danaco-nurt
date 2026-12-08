@@ -272,7 +272,7 @@ impl ExtStore {
         if let Err(problem) = switch_in(&staging, &target, &previous) {
             // The staging directory is still there when the switch failed
             // before it was renamed; the error of the switch is the one to report.
-            let _ = remove_if_present(&staging);
+            remove_if_present(&staging).ok();
             return Err(problem);
         }
         Ok(InstalledExt {

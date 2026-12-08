@@ -621,7 +621,7 @@ impl SurfaceFacts {
     /// makes the conversion exact.
     fn add_number(&mut self, value: f64) {
         if value.fract() == 0.0 && value.abs() < I64_LIMIT {
-            self.ints.push(value as i64);
+            self.ints.push(num_traits::AsPrimitive::<i64>::as_(value));
         }
     }
 

@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn a_replacement_is_kept_once_and_taken_once() {
-        let _ = take_replacement();
+        _ = take_replacement();
         submit(sample()).unwrap();
         let error = submit(sample()).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);

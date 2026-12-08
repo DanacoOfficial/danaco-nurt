@@ -1087,7 +1087,7 @@ impl<'p> Runner<'p> {
             .filter(|entry| entry.serves(params.max_size));
         if let Some(found) = self.answer_from_cache(target, cached.as_ref(), now)? {
             if let Some(store) = usable {
-                let _ = store.touch(&key, None, now);
+                store.touch(&key, None, now).ok();
             }
             return Ok(found);
         }
@@ -1099,7 +1099,7 @@ impl<'p> Runner<'p> {
         let mut exchange = self.client.send(&spec, ctx)?;
         if let (true, Some(entry), 304) = (revalidating, cached.as_ref(), exchange.head.status) {
             if let Some(store) = usable {
-                let _ = store.touch(&key, Some(now), now);
+                store.touch(&key, Some(now), now).ok();
             }
             return Ok(from_entry(entry));
         }

@@ -148,7 +148,7 @@ fn ordinal_diff(a: &[u16], b: &[u16]) -> i32 {
             return i32::from(*x) - i32::from(*y);
         }
     }
-    a.len() as i32 - b.len() as i32
+    num_traits::AsPrimitive::<i32>::as_(a.len()) - num_traits::AsPrimitive::<i32>::as_(b.len())
 }
 
 /// Compares two strings with a comparison argument (`None` is culture
@@ -266,8 +266,8 @@ pub(crate) fn composite_format(
             let mut text = format_value(cx, arg, &spec, culture)?;
             if let Some(a) = align_text {
                 let width: i32 = a.parse().map_err(|_| bad())?;
-                let len = text.encode_utf16().count() as i32;
-                let pad = (width.abs() - len).max(0) as usize;
+                let len = num_traits::AsPrimitive::<i32>::as_(text.encode_utf16().count());
+                let pad = num_traits::AsPrimitive::<usize>::as_((width.abs() - len).max(0));
                 if width < 0 {
                     text.push_str(&" ".repeat(pad));
                 } else {
@@ -387,7 +387,7 @@ fn split_units(s: &[u16], seps: &Seps, count: i64, options: i128) -> Vec<Vec<u16
     let mut start = 0usize;
     let mut i = 0usize;
     while i < s.len() {
-        if count > 0 && pieces.len() as i64 >= count - 1 {
+        if count > 0 && num_traits::AsPrimitive::<i64>::as_(pieces.len()) >= count - 1 {
             break;
         }
         match match_at(i) {
@@ -469,7 +469,7 @@ fn pad(
     } else {
         u16::from(b' ')
     };
-    let width = width as usize;
+    let width = num_traits::AsPrimitive::<usize>::as_(width);
     if width <= u.len() {
         return Ok(Value::string(from_u16(u)));
     }
@@ -679,7 +679,7 @@ impl Module for StringModule {
             return Ok(None);
         };
         Ok(match name {
-            "length" => Some(Value::Int32(text.encode_utf16().count() as i32)),
+            "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(text.encode_utf16().count()))),
             _ => None,
         })
     }
@@ -710,13 +710,13 @@ impl Module for StringModule {
                         "StartIndex cannot be less than zero. (Parameter 'startIndex')",
                     ));
                 }
-                if start as usize > len {
+                if num_traits::AsPrimitive::<usize>::as_(start) > len {
                     return Err(RuntimeError::new(
                         "System.ArgumentOutOfRangeException",
                         "startIndex cannot be larger than length of string. (Parameter 'startIndex')",
                     ));
                 }
-                let start = start as usize;
+                let start = num_traits::AsPrimitive::<usize>::as_(start);
                 let count = if argc == 2 {
                     let c = to_i64(cx, &arg(args, 1))?;
                     if c < 0 || start + c as usize > len {
@@ -725,7 +725,7 @@ impl Module for StringModule {
                             "Index and length must refer to a location within the string. (Parameter 'length')",
                         ));
                     }
-                    c as usize
+                    num_traits::AsPrimitive::<usize>::as_(c)
                 } else {
                     len - start
                 };
@@ -747,12 +747,12 @@ impl Module for StringModule {
                 let last = name == "lastindexof";
                 let found = if !last {
                     let start = numbers.first().copied().unwrap_or(0);
-                    if start < 0 || start as usize > len {
+                    if start < 0 || num_traits::AsPrimitive::<usize>::as_(start) > len {
                         return Err(arg_range("startIndex"));
                     }
                     let end = match numbers.get(1) {
                         Some(count) => {
-                            let end = start as usize + (*count).max(0) as usize;
+                            let end = num_traits::AsPrimitive::<usize>::as_(start) + num_traits::AsPrimitive::<usize>::as_((*count).max(0));
                             if end > len {
                                 return Err(arg_range("count"));
                             }
@@ -769,20 +769,20 @@ impl Module for StringModule {
                 } else {
                     let start = match numbers.first() {
                         Some(s) => {
-                            if *s < 0 || (*s as usize) >= len.max(1) {
+                            if *s < 0 || num_traits::AsPrimitive::<usize>::as_(*s) >= len.max(1) {
                                 if len == 0 && *s <= 0 {
                                     0
                                 } else {
                                     return Err(arg_range("startIndex"));
                                 }
                             } else {
-                                *s as usize
+                                num_traits::AsPrimitive::<usize>::as_(*s)
                             }
                         }
                         None => len.saturating_sub(1),
                     };
                     let lower = match numbers.get(1) {
-                        Some(count) => (start + 1).saturating_sub((*count).max(0) as usize),
+                        Some(count) => (start + 1).saturating_sub(num_traits::AsPrimitive::<usize>::as_((*count).max(0))),
                         None => 0,
                     };
                     let end = if len == 0 { 0 } else { start + 1 };
@@ -795,7 +795,7 @@ impl Module for StringModule {
                     )
                     .map(|p| p + lower)
                 };
-                Value::Int32(found.map_or(-1, |p| p as i32))
+                Value::Int32(found.map_or(-1, num_traits::AsPrimitive::<i32>::as_))
             }
             "indexofany" | "lastindexofany" => {
                 if argc == 0 {
@@ -814,7 +814,7 @@ impl Module for StringModule {
                         .rev()
                         .find(|&i| u.get(i).is_some_and(|unit| set.contains(unit)))
                 };
-                Value::Int32(found.map_or(-1, |p| p as i32))
+                Value::Int32(found.map_or(-1, num_traits::AsPrimitive::<i32>::as_))
             }
             "contains" => {
                 if argc == 0 || argc > 2 {
@@ -883,7 +883,7 @@ impl Module for StringModule {
                                     && i == 1
                                     && !matches!(other, Value::Enum(_)) =>
                             {
-                                count = n as i64;
+                                count = num_traits::AsPrimitive::<i64>::as_(n);
                             }
                             Some(n) => options = n,
                             None => {

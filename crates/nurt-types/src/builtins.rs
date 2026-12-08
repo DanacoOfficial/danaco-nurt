@@ -358,7 +358,7 @@ fn int(args: &Args) -> Result<Value> {
         Value::Null => return Ok(Value::Null),
         Value::Int(int) => Some(*int),
         Value::Number(float) if float.fract() == 0.0 && float.abs() <= MAX_INT as f64 => {
-            Some(*float as i64)
+            Some(num_traits::AsPrimitive::<i64>::as_(*float))
         }
         Value::Number(float) if float.is_finite() => {
             return Err(invalid_argument(
@@ -423,7 +423,7 @@ fn float_to_int(float: f64) -> Result<Value> {
         return Err(overflow("`round`", "int"));
     }
     // The value is a whole number in [-2^63, 2^63), so the conversion is exact.
-    Ok(Value::Int(float as i64))
+    Ok(Value::Int(num_traits::AsPrimitive::<i64>::as_(float)))
 }
 
 /// `min` and `max`: over the arguments, or over the items of a single list

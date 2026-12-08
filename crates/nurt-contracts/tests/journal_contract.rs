@@ -32,6 +32,7 @@ use nurt_contracts::report::Irreversible;
 use serde_json::json;
 
 fn assert_send_sync<T: ?Sized + Send + Sync>() -> bool {
+    let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
     true
 }
 

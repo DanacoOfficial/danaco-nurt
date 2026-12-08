@@ -252,8 +252,8 @@ fn run_case(
         session: Some(session),
         ..RequestOptions::default()
     });
-    let _ = context.engine.run(&undo);
-    let _ = std::fs::remove_dir_all(&sandbox);
+    _ = context.engine.run(&undo);
+    std::fs::remove_dir_all(&sandbox).ok();
     Verdict {
         label,
         passed,

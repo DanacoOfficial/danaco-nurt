@@ -134,7 +134,7 @@ fn get_date_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Ru
             ));
         }
         let day = args.int("Day").unwrap_or(i64::from(civil.day));
-        if day < 1 || day > i64::from(days_in_month(year, month as u32)) {
+        if day < 1 || day > i64::from(days_in_month(year, num_traits::AsPrimitive::<u32>::as_(month))) {
             return Err(out_of_range(
                 "Year, Month, and Day parameters describe an un-representable DateTime.",
             ));
@@ -221,7 +221,7 @@ fn sleep_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if milliseconds < 0.0 {
         return Err(out_of_range("The sleep duration must not be negative."));
     }
-    let mut remaining = milliseconds.round() as u64;
+    let mut remaining = num_traits::AsPrimitive::<u64>::as_(milliseconds.round());
     while remaining > 0 && !cx.stopping() {
         let slice = remaining.min(50);
         std::thread::sleep(std::time::Duration::from_millis(slice));

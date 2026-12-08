@@ -917,7 +917,7 @@ pub(crate) fn sweep_if_due(ctx: &JournalCtx) -> Result<SweepReport> {
     let report = sweep_store(&store)?;
     if !interval.is_zero() {
         // A record that cannot be written only makes the next start review.
-        let _ = review::record(&store);
+        review::record(&store).ok();
     }
     Ok(report)
 }
@@ -939,7 +939,7 @@ pub(crate) fn sweep_after_commit(ctx: &JournalCtx) -> Result<SweepReport> {
     }
     let report = sweep_store(&store)?;
     // A record that cannot be written only makes the next commit review.
-    let _ = review::record(&store);
+    review::record(&store).ok();
     Ok(report)
 }
 

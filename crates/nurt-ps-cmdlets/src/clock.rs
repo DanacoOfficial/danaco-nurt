@@ -88,8 +88,8 @@ pub(crate) fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let year = yoe + era * 400;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
-    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let month = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
+    let day = num_traits::AsPrimitive::<u32>::as_(doy - (153 * mp + 2) / 5 + 1);
+    let month = num_traits::AsPrimitive::<u32>::as_(if mp < 10 { mp + 3 } else { mp - 9 });
     let year = if month <= 2 { year + 1 } else { year };
     (year, month, day)
 }
@@ -122,15 +122,15 @@ pub(crate) fn civil_of(ticks: i64) -> Civil {
     let (year, month, day) = civil_from_days(unix_days);
     let seconds_in_day = in_day / TICKS_PER_SECOND;
     let fraction = in_day % TICKS_PER_SECOND;
-    let weekday = (unix_days + 4).rem_euclid(7) as u32;
-    let yday = (unix_days - days_from_civil(year, 1, 1) + 1) as u32;
+    let weekday = num_traits::AsPrimitive::<u32>::as_((unix_days + 4).rem_euclid(7));
+    let yday = num_traits::AsPrimitive::<u32>::as_(unix_days - days_from_civil(year, 1, 1) + 1);
     Civil {
         year,
         month,
         day,
-        hour: (seconds_in_day / 3600) as u32,
-        minute: ((seconds_in_day % 3600) / 60) as u32,
-        second: (seconds_in_day % 60) as u32,
+        hour: num_traits::AsPrimitive::<u32>::as_(seconds_in_day / 3600),
+        minute: num_traits::AsPrimitive::<u32>::as_((seconds_in_day % 3600) / 60),
+        second: num_traits::AsPrimitive::<u32>::as_(seconds_in_day % 60),
         fraction,
         weekday,
         yday,
@@ -154,7 +154,7 @@ pub(crate) fn ticks_of(
 /// The current time as a UTC date.
 pub(crate) fn now_utc() -> PsDateTime {
     match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
-        Ok(elapsed) => PsDateTime::from_unix(elapsed.as_secs() as i64, elapsed.subsec_nanos()),
+        Ok(elapsed) => PsDateTime::from_unix(num_traits::AsPrimitive::<i64>::as_(elapsed.as_secs()), elapsed.subsec_nanos()),
         Err(_) => PsDateTime::from_unix(0, 0),
     }
 }
@@ -259,7 +259,7 @@ pub(crate) fn parse_iso(text: &str) -> Option<PsDateTime> {
     {
         return None;
     }
-    if day > i64::from(days_in_month(year, month as u32)) {
+    if day > i64::from(days_in_month(year, num_traits::AsPrimitive::<u32>::as_(month))) {
         return None;
     }
     let mut position = 19;
