@@ -19,7 +19,8 @@
 #
 # Environment: NURT (required), WORKDIR (optional).
 
-. "$(dirname "$0")/common.sh"
+substitution_1=$(dirname "$0")
+. "${substitution_1}/common.sh"
 
 base=/usr/share/initramfs-tools
 [ -d "$base" ] || skip "initramfs-tools is not installed"
@@ -39,7 +40,8 @@ kernel=$(find /lib/modules -mindepth 1 -maxdepth 1 ! -name '.*' -printf '%f\n' 2
 
 reference=$(command -v dash || true)
 "$NURT" sh /usr/sbin/mkinitramfs -o "$WORKDIR/nurt.img" "$kernel" >"$WORKDIR/nurt.log" 2>&1 ||
-  failure "mkinitramfs under the interpreter failed: $(tail -n 1 "$WORKDIR/nurt.log")"
+  substitution_2=$(tail -n 1 "$WORKDIR/nurt.log")
+  failure "mkinitramfs under the interpreter failed: ${substitution_2}"
 
 if [ -s "$WORKDIR/nurt.img" ]; then
   lsinitramfs "$WORKDIR/nurt.img" | sort >"$WORKDIR/nurt.list"
@@ -53,7 +55,8 @@ if [ -n "$reference" ]; then
   if [ -s "$WORKDIR/dash.img" ] && [ -s "$WORKDIR/nurt.list" ]; then
     lsinitramfs "$WORKDIR/dash.img" | sort >"$WORKDIR/dash.list"
     if ! diff -q "$WORKDIR/dash.list" "$WORKDIR/nurt.list" >/dev/null; then
-      failure "the file lists of the images differ: $(diff "$WORKDIR/dash.list" "$WORKDIR/nurt.list" | head -n 5 | tr '\n' ' ')"
+      substitution_3=$(diff "$WORKDIR/dash.list" "$WORKDIR/nurt.list" | head -n 5 | tr '\n' ' ')
+      failure "the file lists of the images differ: ${substitution_3}"
     fi
   fi
 fi

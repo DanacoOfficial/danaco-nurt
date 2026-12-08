@@ -121,7 +121,9 @@ partial_parse() {
   case $t in
     '' | '*' | x | X) return 0 ;;
   esac
-  if [[ $t =~ $SEMVER_RE ]]; then
+  if
+    [[ "$t" =~ $SEMVER_RE ]]
+  then
     semver_split "$t"
     P_N=3 P_MAJOR=$((10#$SV_MAJOR)) P_MINOR=$((10#$SV_MINOR)) P_PATCH=$((10#$SV_PATCH))
     P_FULL=${t%%+*}

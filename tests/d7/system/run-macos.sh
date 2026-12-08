@@ -54,7 +54,9 @@ done
 cleanup() {
   local label
   for label in "${labels[@]}"; do
-    if [[ " ${existing[*]-} " != *" $label "* && -e $agents/$label.plist ]]; then
+    if
+      [[ " ${existing[*]-} " != *" $label "* && -e "$agents/$label.plist" ]]
+    then
       launchctl bootout "$domain/$label" >/dev/null 2>&1 || true
       rm -f "$agents/$label.plist"
     fi
@@ -69,14 +71,7 @@ has_nextest_profile() {
 
 # Sums the counters of the `test result:` lines of a log.
 counts() {
-  awk '/^test result:/ {
-         for (i = 1; i <= NF; i++) {
-           if ($(i + 1) ~ /^passed/) p += $i
-           if ($(i + 1) ~ /^failed/) f += $i
-           if ($(i + 1) ~ /^ignored/) g += $i
-         }
-       }
-       END { printf "\"passed\": %d, \"failed\": %d, \"ignored\": %d", p, f, g }' "$1"
+  awk '/^test result:/ { for (i = 1; i <= NF; i++) { if ($(i + 1) ~ /^passed/) p += $i; if ($(i + 1) ~ /^failed/) f += $i; if ($(i + 1) ~ /^ignored/) g += $i } } END { printf "\"passed\": %d, \"failed\": %d, \"ignored\": %d", p, f, g }' "$1"
 }
 
 run_suite() {
@@ -98,8 +93,9 @@ run_suite() {
     cp "$src/target/nextest/ci/junit.xml" "$out/junit-$suite.xml" 2>/dev/null || true
   fi
   (cd "$src" && cargo test --locked "${crates[@]}" -- ${args[@]+"${args[@]}"}) >>"$log" 2>&1 || status=$?
+  substitution_1=$(counts "$log") || true
   printf '%s{"suite": "%s", "exit_code": %d, %s}' "$separator" "$suite" "$status" \
-    "$(counts "$log")" >>"$out/summary.json"
+    "${substitution_1}" >>"$out/summary.json"
   separator=", "
   return "$status"
 }

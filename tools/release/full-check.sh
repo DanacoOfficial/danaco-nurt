@@ -164,7 +164,8 @@ if [ -z "$out" ]; then
   short="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)"
   out="${TMPDIR:-/tmp}/nurt-full-check-$short-$(date -u +%Y%m%dT%H%M%SZ)"
 fi
-if [ -e "$out" ] && [ -n "$(ls -A "$out")" ]; then
+substitution_1=$(ls -A "$out")
+if [ -e "$out" ] && [ -n "${substitution_1}" ]; then
   printf '[full-check] error: output directory is not empty: %s\n' "$out" >&2
   exit 2
 fi

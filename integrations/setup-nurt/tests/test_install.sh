@@ -71,33 +71,44 @@ assert_eq 'installs an exact version with verification' 0 $?
 assert_file 'places the executable in the tool cache' "$cache/nurt/1.2.3/x64/nurt"
 assert_file 'writes the completion marker' "$cache/nurt/1.2.3/x64.complete"
 assert_file 'keeps the notice file from the archive' "$cache/nurt/1.2.3/x64/NOTICE"
-assert_contains 'reports verification' 'verified SHA-256' "$(cat "$work/stdout")"
-assert_contains 'outputs the executable path' "path=$(native_path "$cache/nurt/1.2.3/x64/nurt")" "$(cat "$work/github_output")"
-assert_contains 'outputs the resolved version' 'version=1.2.3' "$(cat "$work/github_output")"
-assert_eq 'adds the install directory to the path' "$(native_path "$cache/nurt/1.2.3/x64")" "$(cat "$work/github_path")"
-assert_eq 'installed executable runs' 'Danaco Nurt 1.2.3' "$("$cache/nurt/1.2.3/x64/nurt")"
+substitution_1=$(cat "$work/stdout")
+assert_contains 'reports verification' 'verified SHA-256' "${substitution_1}"
+substitution_2=$(native_path "$cache/nurt/1.2.3/x64/nurt")
+substitution_3=$(cat "$work/github_output")
+assert_contains 'outputs the executable path' "path=${substitution_2}" "${substitution_3}"
+substitution_4=$(cat "$work/github_output")
+assert_contains 'outputs the resolved version' 'version=1.2.3' "${substitution_4}"
+substitution_5=$(native_path "$cache/nurt/1.2.3/x64")
+substitution_6=$(cat "$work/github_path")
+assert_eq 'adds the install directory to the path' "${substitution_5}" "${substitution_6}"
+substitution_7=$("$cache/nurt/1.2.3/x64/nurt")
+assert_eq 'installed executable runs' 'Danaco Nurt 1.2.3' "${substitution_7}"
 
 rm -rf "$release/v1.2.3"
 run_setup 1.2.3 true "$cache"
 assert_eq 'reuses the cached version without downloading' 0 $?
-assert_contains 'reports the cache hit' 'using cached Danaco Nurt 1.2.3' "$(cat "$work/stdout")"
+substitution_8=$(cat "$work/stdout")
+assert_contains 'reports the cache hit' 'using cached Danaco Nurt 1.2.3' "${substitution_8}"
 make_release 1.2.3
 
 cache="$work/cache-b"
 run_setup latest true "$cache"
 assert_eq 'resolves latest to the highest stable release' 0 $?
-assert_contains 'latest ignores the pre-release' 'version=1.4.0' "$(cat "$work/github_output")"
+substitution_9=$(cat "$work/github_output")
+assert_contains 'latest ignores the pre-release' 'version=1.4.0' "${substitution_9}"
 
 cache="$work/cache-c"
 run_setup '~1.2.0' true "$cache"
 assert_eq 'resolves a range' 0 $?
-assert_contains 'range selects the matching release' 'version=1.2.3' "$(cat "$work/github_output")"
+substitution_10=$(cat "$work/github_output")
+assert_contains 'range selects the matching release' 'version=1.2.3' "${substitution_10}"
 
 cache="$work/cache-d"
 printf 'tampered' >>"$release/v1.2.3/nurt-1.2.3-$target.tar.gz"
 run_setup 1.2.3 true "$cache"
 assert_eq 'fails on checksum mismatch' 1 $?
-assert_contains 'explains the mismatch' 'checksum mismatch' "$(cat "$work/stderr")"
+substitution_11=$(cat "$work/stderr")
+assert_contains 'explains the mismatch' 'checksum mismatch' "${substitution_11}"
 assert_no_file 'leaves no completion marker after a failure' "$cache/nurt/1.2.3/x64.complete"
 assert_no_file 'leaves no executable after a failure' "$cache/nurt/1.2.3/x64/nurt"
 
@@ -112,21 +123,25 @@ cache="$work/cache-e"
 rm "$release/v1.2.3/checksums.txt"
 run_setup 1.2.3 true "$cache"
 assert_eq 'fails when the checksum list is missing' 1 $?
-assert_contains 'names the missing checksum list' 'checksums.txt' "$(cat "$work/stderr")"
+substitution_12=$(cat "$work/stderr")
+assert_contains 'names the missing checksum list' 'checksums.txt' "${substitution_12}"
 make_release 1.2.3
 
 cache="$work/cache-f"
 run_setup 9.9.9 true "$cache"
 assert_eq 'fails when the release is missing' 1 $?
-assert_contains 'names the missing archive' 'cannot download' "$(cat "$work/stderr")"
+substitution_13=$(cat "$work/stderr")
+assert_contains 'names the missing archive' 'cannot download' "${substitution_13}"
 
 run_setup '>=7.0.0' true "$cache"
 assert_eq 'fails when no release satisfies the range' 1 $?
-assert_contains 'reports the unsatisfied range' "no release satisfies version '>=7.0.0'" "$(cat "$work/stderr")"
+substitution_14=$(cat "$work/stderr")
+assert_contains 'reports the unsatisfied range' "no release satisfies version '>=7.0.0'" "${substitution_14}"
 
 run_setup 1.2.3 maybe "$cache"
 assert_eq 'rejects an invalid verify value' 1 $?
-assert_contains 'explains the verify values' "input 'verify'" "$(cat "$work/stderr")"
+substitution_15=$(cat "$work/stderr")
+assert_contains 'explains the verify values' "input 'verify'" "${substitution_15}"
 
 cache="$work/cache-g"
 stage=$(mktemp -d "$work/stage.XXXXXX")
@@ -135,7 +150,8 @@ tar -czf "$release/v1.2.3/nurt-1.2.3-$target.tar.gz" -C "$stage" README
 (cd "$release/v1.2.3" && { sha256sum "nurt-1.2.3-$target.tar.gz" 2>/dev/null || shasum -a 256 "nurt-1.2.3-$target.tar.gz"; } >checksums.txt)
 run_setup 1.2.3 true "$cache"
 assert_eq 'fails when the archive lacks the executable' 1 $?
-assert_contains 'names the missing executable' 'does not contain nurt' "$(cat "$work/stderr")"
+substitution_16=$(cat "$work/stderr")
+assert_contains 'names the missing executable' 'does not contain nurt' "${substitution_16}"
 
 cache="$work/cache-i"
 stage=$(mktemp -d "$work/stage.XXXXXX")
@@ -159,8 +175,10 @@ tar -czf "$release/v1.2.3/nurt-1.2.3-$gnu.tar.gz" -C "$stage" "nurt-1.2.3-$gnu"
 (cd "$release/v1.2.3" && { sha256sum "nurt-1.2.3-$gnu.tar.gz" 2>/dev/null || shasum -a 256 "nurt-1.2.3-$gnu.tar.gz"; } >checksums.txt)
 run_setup 1.2.3 true "$cache"
 assert_eq 'installs the glibc archive of a release without a musl archive' 0 $?
-assert_contains 'reports the missing musl archive' 'no musl archive in version 1.2.3' "$(cat "$work/stdout")"
-assert_contains 'verifies the glibc archive' "verified SHA-256 of nurt-1.2.3-$gnu.tar.gz" "$(cat "$work/stdout")"
+substitution_17=$(cat "$work/stdout")
+assert_contains 'reports the missing musl archive' 'no musl archive in version 1.2.3' "${substitution_17}"
+substitution_18=$(cat "$work/stdout")
+assert_contains 'verifies the glibc archive' "verified SHA-256 of nurt-1.2.3-$gnu.tar.gz" "${substitution_18}"
 assert_file 'places the executable of the glibc archive in the tool cache' "$cache/nurt/1.2.3/x64/nurt"
 make_release 1.2.3
 
@@ -168,8 +186,10 @@ cache="$work/cache-k"
 runner_os=macOS runner_arch=ARM64
 run_setup 1.2.3 true "$cache"
 assert_eq 'fails when the release has no archive for the platform' 1 $?
-assert_contains 'names the missing archive' 'cannot download nurt-1.2.3-aarch64-apple-darwin.tar.gz' "$(cat "$work/stderr")"
-assert_contains 'states that the release has no archive for the platform' 'has no archive for aarch64-apple-darwin' "$(cat "$work/stderr")"
+substitution_19=$(cat "$work/stderr")
+assert_contains 'names the missing archive' 'cannot download nurt-1.2.3-aarch64-apple-darwin.tar.gz' "${substitution_19}"
+substitution_20=$(cat "$work/stderr")
+assert_contains 'states that the release has no archive for the platform' 'has no archive for aarch64-apple-darwin' "${substitution_20}"
 assert_no_file 'installs nothing for the missing platform' "$cache/nurt/1.2.3/arm64/nurt"
 runner_os=Linux runner_arch=X64
 
@@ -187,7 +207,8 @@ cache="$work/cache-h"
 env RUNNER_OS=FreeBSD RUNNER_ARCH=X64 RUNNER_TOOL_CACHE="$cache" INPUT_VERSION=1.2.3 \
   bash "$setup" >/dev/null 2>"$work/stderr"
 assert_eq 'fails on an unsupported system' 1 $?
-assert_contains 'names the unsupported system' "unsupported operating system 'FreeBSD'" "$(cat "$work/stderr")"
+substitution_21=$(cat "$work/stderr")
+assert_contains 'names the unsupported system' "unsupported operating system 'FreeBSD'" "${substitution_21}"
 
 finish_tests
 
