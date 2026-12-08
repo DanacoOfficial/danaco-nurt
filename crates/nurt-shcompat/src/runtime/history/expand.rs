@@ -85,33 +85,35 @@ pub(crate) fn tokenize(line: &str) -> Vec<String> {
             break;
         }
         let start = i;
-        let c = chars[i];
-        if matches!(c, '(' | ')') {
-            i += 1;
-        } else if matches!(c, '<' | '>' | ';' | '&' | '|' | '$') {
-            let next = chars.get(i + 1).copied();
-            if next == Some(c) && c != '$' {
-                i += 2;
-            } else if next == Some('&') && matches!(c, '<' | '>') {
-                i += 2;
-            } else if next == Some('>') && c == '&' {
-                i += 2;
-            } else if next == Some('|') && c == '>' {
-                i += 2;
-            } else if next == Some('(') && matches!(c, '$' | '<' | '>') {
-                i += 2;
-                i = skip_group(&chars, i);
-            } else if c == '$' {
-                i = scan_word(&chars, i);
-            } else {
-                i += 1;
-            }
-        } else {
-            i = scan_word(&chars, i);
-        }
+        i = word_end(&chars, i);
         words.push(chars[start..i.min(chars.len())].iter().collect());
     }
     words
+}
+
+/// Returns the index after the word or the operator that starts at `from`.
+fn word_end(chars: &[char], from: usize) -> usize {
+    let c = chars[from];
+    if matches!(c, '(' | ')') {
+        return from + 1;
+    }
+    if !matches!(c, '<' | '>' | ';' | '&' | '|' | '$') {
+        return scan_word(chars, from);
+    }
+    let next = chars.get(from + 1).copied();
+    let doubled = (next == Some(c) && c != '$')
+        || (next == Some('&') && matches!(c, '<' | '>'))
+        || (next == Some('>') && c == '&')
+        || (next == Some('|') && c == '>');
+    if doubled {
+        from + 2
+    } else if next == Some('(') && matches!(c, '$' | '<' | '>') {
+        skip_group(chars, from + 2)
+    } else if c == '$' {
+        scan_word(chars, from)
+    } else {
+        from + 1
+    }
 }
 
 /// Skips to the character after the `)` that closes a group opened before

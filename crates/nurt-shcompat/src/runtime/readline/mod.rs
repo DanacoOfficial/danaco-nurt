@@ -66,11 +66,19 @@ impl KeyMap {
         }
     }
 
-    /// Returns the sequences bound to a function.
+    /// Returns the sequences bound to a function; the two names of the function
+    /// that inserts the last argument count as the same function, as they do in
+    /// the function table of the readline library.
     pub(crate) fn keys_of(&self, function: &str) -> Vec<&[u8]> {
+        fn alias(name: &str) -> &str {
+            match name {
+                "insert-last-argument" => "yank-last-arg",
+                other => other,
+            }
+        }
         self.entries
             .iter()
-            .filter(|(_, action)| matches!(action, Action::Function(name) if name == function))
+            .filter(|(_, action)| matches!(action, Action::Function(name) if alias(name) == alias(function)))
             .map(|(keys, _)| keys.as_slice())
             .collect()
     }

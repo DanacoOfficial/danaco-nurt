@@ -229,9 +229,8 @@ def run_case(case, command, candidate=None):
             for name in ("bash", "rbash", "sh"):
                 target = os.path.join(bin_directory, name)
                 if candidate:
-                    with open(target, "w", encoding="utf-8") as handle:
-                        handle.write('#!/bin/sh\nexec "%s" %s "$@"\n' % (candidate, name))
-                    os.chmod(target, 0o755)
+                    # The example program picks its shell from the name of the link.
+                    os.symlink(candidate, target)
                 elif name == "sh" and os.path.exists("/usr/bin/dash"):
                     os.symlink("/usr/bin/dash", target)
                 else:

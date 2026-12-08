@@ -549,6 +549,17 @@ impl Shell {
                 environment.insert(format!("BASH_FUNC_{function}%%"), format!("() {source}"));
             }
         }
+        if self.state.dialect == Dialect::Bash {
+            // Bash passes the full name of the command in the variable `_`.
+            environment.insert("_".to_owned(), path.clone());
+        }
+        if self.oneshot
+            && let Some(level) = environment
+                .get("SHLVL")
+                .and_then(|text| text.trim().parse::<i64>().ok())
+        {
+            environment.insert("SHLVL".to_owned(), (level - 1).max(0).to_string());
+        }
         let forked = if in_place {
             Ok(Fork::Child)
         } else {
@@ -631,6 +642,19 @@ impl Shell {
             }
         }
         let message = super::redirect::os_message(error);
+        if error.kind() == std::io::ErrorKind::NotFound
+            && let Some(interpreter) = missing_interpreter(path)
+        {
+            let name = self
+                .state
+                .source_name
+                .clone()
+                .unwrap_or_else(|| self.state.arg0.clone());
+            self.err_text(&format!(
+                "{name}: {path}: {interpreter}: bad interpreter: {message}\n"
+            ));
+            return 126;
+        }
         self.error(&format!("{path}: {message}"));
         if error.kind() == std::io::ErrorKind::NotFound {
             127
@@ -638,6 +662,23 @@ impl Shell {
             126
         }
     }
+}
+
+/// Returns the interpreter that the first line `#!` of the file names when
+/// that interpreter does not exist.
+fn missing_interpreter(path: &str) -> Option<String> {
+    use std::io::Read;
+    let mut head = [0_u8; 256];
+    let count = std::fs::File::open(path).ok()?.read(&mut head).ok()?;
+    let line = String::from_utf8_lossy(head.get(..count)?).into_owned();
+    let interpreter = line
+        .strip_prefix("#!")?
+        .lines()
+        .next()?
+        .split_whitespace()
+        .next()?
+        .to_owned();
+    (!std::path::Path::new(&interpreter).exists()).then_some(interpreter)
 }
 
 #[cfg(test)]

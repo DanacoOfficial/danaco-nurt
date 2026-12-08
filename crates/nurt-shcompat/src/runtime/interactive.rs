@@ -77,10 +77,10 @@ impl Completer for Suggestions {
         if pointer.is_null() {
             return CompletionResult::fresh(Vec::new());
         }
-        // SAFETY: the pointer comes from the `&mut Shell` that `read_one` holds
-        // for the whole call of the editor; the editor calls the completion on
-        // the same thread from inside `read_line`, and nothing else uses the
-        // shell until `read_line` returns.
+        // The pointer comes from the `&mut Shell` that `read_one` holds for the
+        // whole call of the editor, and the editor calls the completion on the
+        // same thread from inside `read_line`.
+        // SAFETY: nothing else uses the shell until `read_line` returns.
         let shell = unsafe { &mut *pointer };
         let completion = complete_line(shell, line, pos);
         let suggestions: Vec<Suggestion> = completion
@@ -498,6 +498,9 @@ pub(crate) fn run(shell: &mut Shell) -> i32 {
     };
     let mut status = 0;
     let mut end_count = 0;
+    // The number of the next line of the input; `LINENO` counts the lines that
+    // a shell reads from a pipe or a file.
+    let mut input_line: u32 = 1;
     loop {
         notify_jobs(shell);
         let commands: Vec<String> = shell
@@ -547,8 +550,13 @@ pub(crate) fn run(shell: &mut Shell) -> i32 {
                 break;
             }
         };
+        let first_line = input_line;
+        input_line = input_line.saturating_add(u32::try_from(line.lines().count().max(1)).unwrap_or(1));
         if line.trim().is_empty() {
             continue;
+        }
+        if matches!(reader, Reader::Plain) {
+            shell.state.next_text_line = first_line;
         }
         if shell.state.dialect == Dialect::Bash && shell.state.vars.is_set("PS0") {
             let text = expand_prompt(shell, "PS0", "");

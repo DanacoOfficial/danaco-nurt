@@ -83,6 +83,8 @@ pub(crate) struct Options {
     pub(crate) privileged: bool,
     pub(crate) ignoreeof: bool,
     pub(crate) command_string: bool,
+    /// The commands come from the standard input (`-s`, or no script and no `-c`).
+    pub(crate) stdin_commands: bool,
     /// The shell is restricted (`-r`, `--restricted`, the name `rbash`).
     pub(crate) restricted: bool,
     shopts: BTreeSet<String>,
@@ -104,6 +106,7 @@ impl Options {
                 "globskipdots",
                 "hostcomplete",
                 "interactive_comments",
+                "set:interactive-comments",
                 "patsub_replacement",
                 "progcomp",
                 "promptvars",
@@ -136,6 +139,7 @@ impl Options {
             privileged: false,
             ignoreeof: false,
             command_string: false,
+            stdin_commands: false,
             restricted: false,
             shopts,
         }
@@ -172,6 +176,7 @@ impl Options {
     pub(crate) fn flags(&self) -> String {
         let table = [
             ('a', self.allexport),
+            ('b', self.shopt("set:notify")),
             ('e', self.errexit),
             ('f', self.noglob),
             ('h', self.hashall),
@@ -188,9 +193,11 @@ impl Options {
             ('B', self.braceexpand),
             ('C', self.noclobber),
             ('E', self.errtrace),
-            ('T', self.functrace),
+            ('H', self.shopt("set:histexpand")),
             ('P', self.physical),
+            ('T', self.functrace),
             ('c', self.command_string),
+            ('s', self.stdin_commands),
         ];
         table
             .iter()
@@ -488,6 +495,7 @@ impl State {
                 .to_string(),
             ),
             "_" if self.dialect == Dialect::Bash => Some(self.last_argument.clone()),
+            "BASH_ARGV0" if self.dialect == Dialect::Bash => Some(self.arg0.clone()),
             "BASH_SUBSHELL" if self.dialect == Dialect::Bash => {
                 Some(self.bash_subshell.to_string())
             }

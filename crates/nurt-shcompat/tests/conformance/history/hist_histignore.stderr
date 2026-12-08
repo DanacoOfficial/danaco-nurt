@@ -2,7 +2,7 @@ bash: cannot set terminal process group (-1): Inappropriate ioctl for device
 bash: no job control in this shell
 bash-5.3$ HISTIGNORE='ls:ls *:&:history*'
 bash-5.3$ ls
-bash-5.3$ ls -l
+bash-5.3$ ls -a
 bash-5.3$ echo a
 bash-5.3$ echo a
 bash-5.3$ echo b

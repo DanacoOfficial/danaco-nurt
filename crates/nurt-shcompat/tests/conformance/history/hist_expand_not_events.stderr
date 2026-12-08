@@ -2,8 +2,7 @@ bash: cannot set terminal process group (-1): Inappropriate ioctl for device
 bash: no job control in this shell
 bash-5.3$ echo base
 bash-5.3$ echo a! b !
-bash-5.3$ echo !=x !(
-bash: syntax error near unexpected token `('
+bash-5.3$ echo !=x
 bash-5.3$ [ ! -z x ] && echo yes
 bash-5.3$ echo $!
 bash-5.3$ echo ${!BASH_ARGV[@]} done

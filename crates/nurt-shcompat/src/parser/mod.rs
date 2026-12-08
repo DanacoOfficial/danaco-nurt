@@ -67,6 +67,9 @@ pub struct Parser {
     /// Whether extended pattern groups such as `@(a|b)` are read in words
     /// outside `[[ ]]`; bash reads them only while `shopt extglob` is on.
     extglob: bool,
+    /// Whether a word that starts with `#` begins a comment; an interactive
+    /// shell with `shopt -u interactive_comments` reads it as an ordinary word.
+    comments: bool,
     /// Whether more text may follow the text that the parser holds; then a
     /// here-document that the text ends, or a line that ends with a
     /// backslash, asks for more text instead of ending at the end of the text.
@@ -125,6 +128,7 @@ impl Parser {
             alias_blank_end: None,
             last_text: String::new(),
             extglob: true,
+            comments: true,
             streaming: false,
             need_more: false,
         }
@@ -181,6 +185,12 @@ impl Parser {
     /// the shell passes the state of `shopt extglob` before every line.
     pub fn set_extglob(&mut self, on: bool) {
         self.extglob = on;
+    }
+
+    /// Sets whether a word that starts with `#` begins a comment in the text
+    /// that follows.
+    pub fn set_comments(&mut self, on: bool) {
+        self.comments = on;
     }
 
     /// Replaces the aliases that the parser expands at the position of a
@@ -306,8 +316,14 @@ impl Parser {
     }
 
     pub(super) fn eof_error(&self) -> ParseError {
+        // Bash counts the end of a text that lacks a final newline as the next line.
+        let line = if self.src.last().is_some_and(|c| *c != '\n') {
+            self.line + 1
+        } else {
+            self.line
+        };
         ParseError::new(
-            self.line,
+            line,
             self.column(),
             "syntax error: unexpected end of file",
         )
@@ -395,7 +411,7 @@ impl Parser {
                     self.bump();
                     self.bump();
                 }
-                Some('#') => {
+                Some('#') if self.comments => {
                     while self.peek().is_some_and(|c| c != '\n') {
                         self.bump();
                     }

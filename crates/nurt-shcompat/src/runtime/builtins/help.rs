@@ -85,9 +85,24 @@ fn man_page(name: &str, text: &str) -> String {
     page
 }
 
-/// Returns whether a pattern has characters that stand for other characters.
+/// Returns whether a pattern has characters that stand for other characters,
+/// as the library function `glob_pattern_p` of bash decides: `*` and `?`, and
+/// a `[` only when a `]` follows it.
 fn has_wildcards(pattern: &str) -> bool {
-    pattern.contains(['*', '?', '['])
+    let mut open = false;
+    let mut chars = pattern.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '*' | '?' => return true,
+            '[' => open = true,
+            ']' if open => return true,
+            '\\' => {
+                chars.next();
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 /// The builtin `help`.
@@ -127,31 +142,35 @@ pub(crate) fn help(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         }
         return Ok(0);
     }
-    let mut status = 1;
+    let mut found = false;
     for pattern in patterns {
         let compiled = has_wildcards(pattern).then(|| Pattern::parse(pattern, true, false));
-        let matches: Vec<&(&str, &str)> = all
-            .iter()
-            .filter(|(topic, _)| *topic != LIST_TOPIC)
-            .filter(|(topic, _)| {
-                topic.starts_with(pattern.as_str())
-                    || compiled.as_ref().is_some_and(|c| c.matches(topic))
-            })
-            .collect();
-        if matches.is_empty() {
-            shell.builtin_error(
-                name,
-                &format!(
-                    "no help topics match `{pattern}'.  Try `help help' or `man -k {pattern}' or `info {pattern}'."
-                ),
-            );
-            continue;
-        }
-        status = 0;
         let mut text = String::new();
         if compiled.is_some() {
-            text.push_str(&format!("Shell commands matching keyword `{pattern}'\n\n"));
+            // The header names every pattern of the call, as bash prints it.
+            let (noun, list) = (
+                if patterns.len() > 1 { "keywords" } else { "keyword" },
+                patterns.join(", "),
+            );
+            text.push_str(&format!("Shell commands matching {noun} `{list}'\n\n"));
         }
+        let candidates = all.iter().filter(|(topic, _)| *topic != LIST_TOPIC);
+        let exact: Vec<&(&str, &str)> = candidates
+            .clone()
+            .filter(|(topic, _)| *topic == pattern.as_str())
+            .collect();
+        // A topic that has the name of the pattern is the only match.
+        let matches: Vec<&(&str, &str)> = if exact.is_empty() {
+            candidates
+                .filter(|(topic, _)| {
+                    topic.starts_with(pattern.as_str())
+                        || compiled.as_ref().is_some_and(|c| c.matches(topic))
+                })
+                .collect()
+        } else {
+            exact
+        };
+        found |= !matches.is_empty();
         for (topic, body) in matches {
             if describe {
                 text.push_str(&format!("{topic} - {}\n", description(body)));
@@ -165,7 +184,17 @@ pub(crate) fn help(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         }
         shell.out(&text);
     }
-    Ok(status)
+    if found {
+        return Ok(0);
+    }
+    let first = &patterns[0];
+    shell.builtin_error(
+        name,
+        &format!(
+            "no help topics match `{first}'.  Try `help help' or `man -k {first}' or `info {first}'."
+        ),
+    );
+    Ok(1)
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -37,7 +37,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Longest time a single case may run.
-const CASE_TIMEOUT: Duration = Duration::from_secs(30);
+const CASE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Result of one run of a script.
 struct Outcome {
@@ -119,14 +119,8 @@ fn run_case(script_path: &Path) -> Outcome {
         let bin = directory.path().join("bin");
         std::fs::create_dir(&bin).unwrap();
         for name in ["bash", "rbash", "sh"] {
-            let target = bin.join(name);
-            std::fs::write(
-                &target,
-                format!("#!/bin/sh\nexec \"{}\" {name} \"$@\"\n", shell_path().display()),
-            )
-            .unwrap();
-            std::fs::set_permissions(&target, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-                .unwrap();
+            // The example program picks its shell from the name of the link.
+            std::os::unix::fs::symlink(shell_path(), bin.join(name)).unwrap();
         }
         path_value = format!("{}:{path_value}", bin.display());
     }

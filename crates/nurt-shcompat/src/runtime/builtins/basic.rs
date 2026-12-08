@@ -303,12 +303,14 @@ fn parse_status(text: &str) -> Option<i32> {
 
 /// The builtins `exit` and `logout`.
 pub(crate) fn exit(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
-    // An interactive bash says that it leaves, except in a subshell.
-    if shell.state.options.interactive
+    // The builtin `exit` of an interactive bash says that it leaves, except in a
+    // subshell; `logout` says nothing.
+    if name == "exit"
+        && shell.state.options.interactive
         && shell.subshell_level == 0
         && shell.state.dialect == crate::dialect::Dialect::Bash
     {
-        shell.err_text(if name == "logout" { "logout\n" } else { "exit\n" });
+        shell.err_text(if shell.state.options.login { "logout\n" } else { "exit\n" });
     }
     if shell.state.options.login
         && shell.subshell_level == 0

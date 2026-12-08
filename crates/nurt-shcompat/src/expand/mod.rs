@@ -415,6 +415,11 @@ pub(crate) fn assign_scalar(
             return Ok(true);
         }
         "LINENO" => return Ok(true),
+        "BASH_ARGV0" if state.dialect == Dialect::Bash => {
+            // Assigning the variable renames the shell: it changes `$0`.
+            state.arg0 = value;
+            return Ok(true);
+        }
         "OPTIND" => state.getopts_position = 0,
         _ => {}
     }

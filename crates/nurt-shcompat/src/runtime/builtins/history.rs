@@ -197,7 +197,8 @@ fn delete_entry(shell: &mut Shell, name: &str, offset: &str) -> i32 {
         }
     };
     if first > last {
-        return 0;
+        // Bash deletes nothing and fails without a message when the range runs backwards.
+        return 1;
     }
     for number in (first..=last).rev() {
         let index = usize::try_from(number - base).unwrap_or(0);

@@ -344,32 +344,9 @@ fn split_raw_words(text: &str, separators: &str) -> Vec<String> {
             current.push(c);
             continue;
         }
-        if quote != Some('\'') {
-            if let Some(&closer) = closers.last() {
-                if c == closer {
-                    closers.pop();
-                } else if c == '(' && closer == ')' {
-                    closers.push(')');
-                } else if c == '{' && before == '$' {
-                    closers.push('}');
-                }
-                current.push(c);
-                continue;
-            }
-            if before == '$' && (c == '(' || c == '{') {
-                closers.push(if c == '(' { ')' } else { '}' });
-                current.push(c);
-                continue;
-            }
-            if c == '`' {
-                backquoted = !backquoted;
-                current.push(c);
-                continue;
-            }
-            if backquoted {
-                current.push(c);
-                continue;
-            }
+        if quote != Some('\'') && inside_construct(c, before, &mut closers, &mut backquoted) {
+            current.push(c);
+            continue;
         }
         match (c, quote) {
             ('\\', None | Some('"')) => {
@@ -396,6 +373,30 @@ fn split_raw_words(text: &str, separators: &str) -> Vec<String> {
         words.push(current);
     }
     words
+}
+
+/// Follows the constructs `$(`, `$((`, `${` and the backquotes while text is
+/// split; returns true when `c` belongs to one of them and must be kept as it is.
+fn inside_construct(c: char, before: char, closers: &mut Vec<char>, backquoted: &mut bool) -> bool {
+    if let Some(&closer) = closers.last() {
+        if c == closer {
+            closers.pop();
+        } else if c == '(' && closer == ')' {
+            closers.push(')');
+        } else if c == '{' && before == '$' {
+            closers.push('}');
+        }
+        return true;
+    }
+    if before == '$' && (c == '(' || c == '{') {
+        closers.push(if c == '(' { ')' } else { '}' });
+        return true;
+    }
+    if c == '`' {
+        *backquoted = !*backquoted;
+        return true;
+    }
+    *backquoted
 }
 
 /// Puts a backslash before the unquoted characters that the shell would read

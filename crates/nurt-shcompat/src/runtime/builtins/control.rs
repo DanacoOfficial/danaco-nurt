@@ -235,11 +235,18 @@ pub(crate) fn exec(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
             };
         }
     };
-    let environment: BTreeMap<String, String> = if clear {
+    let mut environment: BTreeMap<String, String> = if clear {
         BTreeMap::new()
     } else {
         shell.state.vars.exported().into_iter().collect()
     };
+    // The program replaces this shell, so the level of nesting drops by one.
+    if let Some(level) = environment
+        .get("SHLVL")
+        .and_then(|text| text.trim().parse::<i64>().ok())
+    {
+        environment.insert("SHLVL".to_owned(), (level - 1).max(0).to_string());
+    }
     let mut display = argv0.unwrap_or_else(|| command.clone());
     if login {
         display.insert(0, '-');

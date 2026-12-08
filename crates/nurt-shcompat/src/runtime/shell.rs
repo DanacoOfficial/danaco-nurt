@@ -117,6 +117,9 @@ pub(crate) struct Shell {
     /// Set in a process of a pipeline that runs one simple command: when the
     /// command is a program, the process becomes that program.
     pub(crate) exec_directly: bool,
+    /// Set when a command string is one simple command: bash starts that
+    /// program in place of the shell, so the level of nesting does not grow.
+    pub(crate) oneshot: bool,
 }
 
 impl Shell {
@@ -141,6 +144,7 @@ impl Shell {
             inherited_traps: BTreeMap::new(),
             keep_jobs: false,
             exec_directly: false,
+            oneshot: false,
             hashed: HashMap::new(),
             jobs: Jobs::new(),
             dir_stack: Vec::new(),
@@ -754,6 +758,9 @@ impl Shell {
         loop {
             parser.set_aliases(self.active_aliases());
             parser.set_extglob(self.state.options.shopt("extglob"));
+            parser.set_comments(
+                !self.state.options.interactive || self.state.options.shopt("interactive_comments"),
+            );
             if let Some(feed) = feeder.as_mut()
                 && parser.at_end()
             {

@@ -80,11 +80,11 @@ impl Field {
             .collect()
     }
 
-    /// Returns whether an unquoted part of the field contains a wildcard.
+    /// Returns whether an unquoted part of the field contains a wildcard; a
+    /// bracket expression counts when its brackets stand in different parts, as
+    /// in `[${set}]`.
     pub(super) fn has_wildcard(&self, extglob: bool) -> bool {
-        self.pieces
-            .iter()
-            .any(|piece| !piece.quoted && has_wildcard(&piece.text, extglob))
+        has_wildcard(&self.pattern(), extglob)
     }
 }
 

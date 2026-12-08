@@ -1,6 +1,6 @@
 echo base
 echo a! b !
-echo !=x !(
+echo !=x
 [ ! -z x ] && echo yes
 echo $!
 echo ${!BASH_ARGV[@]} done

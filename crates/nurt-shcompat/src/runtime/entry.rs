@@ -63,6 +63,25 @@ fn apply_options(shell: &mut Shell, options: &ShellOptions) {
     }
     target.interactive = options.interactive;
     target.login = options.login;
+    target.keyword |= options.keyword;
+    target.privileged |= options.privileged;
+    target.errtrace |= options.errtrace;
+    target.functrace |= options.functrace;
+    target.onecmd |= options.onecmd;
+    target.physical |= options.physical;
+    target.monitor |= options.monitor;
+    if let Some(on) = options.braceexpand {
+        target.braceexpand = on;
+    }
+    if let Some(on) = options.hashall {
+        target.hashall = on;
+    }
+    if options.notify {
+        target.set_shopt("set:notify", true);
+    }
+    if options.histexpand {
+        target.set_shopt("set:histexpand", true);
+    }
     for (name, on) in &options.shopt {
         target.set_shopt(name, *on);
     }
@@ -184,7 +203,7 @@ fn run_startup_files(shell: &mut Shell, options: &ShellOptions, interactive: boo
     }
     let variable = if !bash && interactive {
         "ENV"
-    } else if bash && !interactive {
+    } else if bash && !interactive && !shell.state.options.posix {
         "BASH_ENV"
     } else {
         return None;
@@ -255,6 +274,59 @@ fn feed_standard_input(bytes: &[u8]) {
     }
 }
 
+/// Returns whether the command string is one simple command, which bash starts
+/// in place of the shell.
+fn is_single_simple_command(text: &str, dialect: Dialect) -> bool {
+    crate::parser::parse(text, dialect).is_ok_and(|program| {
+        program.items.len() == 1
+            && program.items[0].and_or.rest.is_empty()
+            && program.items[0].and_or.first.commands.len() == 1
+            && matches!(
+                program.items[0].and_or.first.commands.first(),
+                Some(Command::Simple(_))
+            )
+    })
+}
+
+/// Returns the full name of the shell program: the name as invoked when it holds
+/// a `/`, else the first file of that name in the directories of `PATH`.
+fn invoked_path(program: &str, shell: &Shell) -> String {
+    let fallback = || {
+        std::env::current_exe()
+            .map(|path| path.to_string_lossy().into_owned())
+            .unwrap_or_else(|_| "/bin/bash".to_owned())
+    };
+    if program.is_empty() {
+        return fallback();
+    }
+    if program.contains('/') {
+        return if program.starts_with('/') {
+            program.to_owned()
+        } else {
+            std::env::current_dir()
+                .map(|directory| {
+                    directory
+                        .join(program.trim_start_matches("./"))
+                        .to_string_lossy()
+                        .into_owned()
+                })
+                .unwrap_or_else(|_| program.to_owned())
+        };
+    }
+    let search = shell
+        .state
+        .vars
+        .get_scalar("PATH")
+        .unwrap_or_else(|| "/usr/local/bin:/usr/bin:/bin".to_owned());
+    search
+        .split(':')
+        .filter(|directory| !directory.is_empty())
+        .map(|directory| Path::new(directory).join(program))
+        .find(|candidate| candidate.is_file())
+        .map(|candidate| candidate.to_string_lossy().into_owned())
+        .unwrap_or_else(fallback)
+}
+
 /// Runs a request in the current process and returns the exit status.
 #[allow(
     clippy::cognitive_complexity,
@@ -263,7 +335,11 @@ fn feed_standard_input(bytes: &[u8]) {
 pub(crate) fn run_request(request: &Request) -> i32 {
     sys::raise_stack_limit(STACK_BYTES);
     let _ = sys::set_signal(libc::SIGPIPE, Disposition::Default);
-    let shell_name = request.dialect.as_str();
+    let shell_name = if request.options.program.is_empty() {
+        request.dialect.as_str()
+    } else {
+        request.options.program.as_str()
+    };
     if let Some(directory) = &request.cwd
         && let Err(error) = std::env::set_current_dir(directory)
     {
@@ -288,6 +364,22 @@ pub(crate) fn run_request(request: &Request) -> i32 {
     }
     let mut shell = Shell::new(request.dialect, &arg0, request.env.clone());
     shell.state.options.command_string = matches!(request.source, Source::Command(_));
+    if let Source::Command(text) = &request.source {
+        shell.oneshot = is_single_simple_command(text, request.dialect);
+    }
+    if request.dialect == Dialect::Bash {
+        let invoked = invoked_path(&request.options.program, &shell);
+        let _ = shell.state.vars.set_scalar("BASH", invoked);
+        // `$_` starts as the name that the parent passes in the environment.
+        let inherited = match &request.env {
+            Some(pairs) => pairs
+                .iter()
+                .find(|(name, _)| name == "_")
+                .map(|(_, value)| value.clone()),
+            None => std::env::var("_").ok(),
+        };
+        shell.state.last_argument = inherited.unwrap_or_default();
+    }
     if request.dialect == Dialect::Bash {
         // The options that the environment passes on are on from the start.
         if let Some(text) = shell.state.vars.get_scalar("SHELLOPTS") {
@@ -296,8 +388,26 @@ pub(crate) fn run_request(request: &Request) -> i32 {
         if let Some(text) = shell.state.vars.get_scalar("BASHOPTS") {
             builtins::import_bashopts(&mut shell.state.options, &text);
         }
+        // Bash keeps both variables read-only: the shell alone changes them.
+        for name in ["SHELLOPTS", "BASHOPTS"] {
+            shell.state.vars.attributes_mut(name).readonly = true;
+        }
+    }
+    if let Some(name) = request
+        .options
+        .shopt
+        .iter()
+        .map(|(name, _)| name)
+        .find(|name| !builtins::SHOPT_NAMES.contains(&name.as_str()))
+    {
+        write_stderr(&format!("{arg0}: line 0: {name}: invalid shell option name\n"));
+        return 2;
     }
     apply_options(&mut shell, &request.options);
+    shell.state.options.stdin_commands = matches!(request.source, Source::Stdin);
+    if let Some(minus) = request.options.list_options {
+        let _ = shell.run_script_text(if minus { "set -o\n" } else { "set +o\n" }, false);
+    }
     let interactive = is_interactive(request);
     shell.state.options.interactive = interactive;
     if interactive {
@@ -358,8 +468,15 @@ pub(crate) fn run_request(request: &Request) -> i32 {
             let bytes = match std::fs::read(path) {
                 Ok(bytes) => bytes,
                 Err(error) => {
+                    // A directory opens, and the failure comes when the shell reads
+                    // it, so the message already carries the script as the shell name.
+                    let prefix = if error.raw_os_error() == Some(libc::EISDIR) {
+                        path.display().to_string()
+                    } else {
+                        shell_name.to_owned()
+                    };
                     write_stderr(&format!(
-                        "{shell_name}: {}: {}\n",
+                        "{prefix}: {}: {}\n",
                         path.display(),
                         os_message(&error)
                     ));
