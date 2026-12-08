@@ -5,7 +5,7 @@ section: project
 order: 4
 eyebrow: Project
 lead: "Changes are accepted as pull requests and merged once they meet the repository guidelines."
-updated: 2026-12-06
+updated: 2026-12-08
 related: [project/support, project/license, quality/engineering-standards, project/status]
 keywords: [contributing, pull request, DCO, conventional commits, code of conduct]
 ---
@@ -66,7 +66,7 @@ cargo test --workspace --locked
 
 ## Pull request requirements
 
-A pull request is merged only when all of the following succeed; continuous integration runs them on Linux, macOS and Windows.
+A pull request is merged only when all of the following succeed; the quick checks of every pull request (formatting, dependency policy without advisories, ShellCheck, `actionlint` and the commit check, at most about 2 minutes) run on GitHub Actions, and the full run of continuous integration on Linux, macOS and Windows is started manually once for a release, on the head of the branch `release-X.Y.Z`, before the release is merged into `main`.
 
 ```sh
 cargo fmt --all --check

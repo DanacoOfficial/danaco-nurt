@@ -5,7 +5,7 @@ section: quality
 order: 7
 eyebrow: Quality
 lead: "The rules for selecting dependencies, the process of building and signing releases, and the verification of downloaded files."
-updated: 2026-12-06
+updated: 2026-12-08
 related: [quality/security, quality/engineering-standards, architecture/dependencies, project/releases]
 keywords: [cargo-deny, licences, signature, checksums, reproducible, release, DCO, fuzz]
 ---
@@ -28,7 +28,7 @@ The policy is the file `deny.toml`, checked by `cargo deny --locked check`. All 
 
 Banned crates include `openssl` and `openssl-sys` (TLS uses rustls), `git2` and `libgit2-sys` (Git support is `gix`), `curl-sys`, `serde_yaml` (unmaintained), `sequoia-openpgp` (LGPL; OpenPGP signatures are made by GnuPG started as a program) and `unrar` (its licence forbids creating a RAR compressor). The workspace code is licensed under Apache-2.0; the crate `nurt-pdf-extract` is a copy of `pdf-extract` 0.12.1 under MIT.
 
-In the workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) the job `deny` runs `bans licenses sources` and `advisories` as separate steps, and the workflow has a daily scheduled run (04:17 UTC) for new security advisories and toolchain regressions. The check of version 0.1.8 passed with no findings (6 December 2026).
+In the workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) the job `deny` runs `bans licenses sources` and `advisories` as separate steps in the full run of a release, which is started manually once on the head of the branch `release-X.Y.Z` before the release is merged into `main`; a new security advisory stops that run. The quick checks of `quick.yml`, which run on every pull request and on every push to `main` and to the `release-*` branches, run `bans licenses sources` only. The check of version 0.1.8 passed with no findings (6 December 2026).
 
 ## Lock files and fuzz testing
 
@@ -69,6 +69,6 @@ The public key is `packaging/release/danaco-nurt.asc`. The tag of every release 
 
 ## Commit signatures and sign-off
 
-Every commit of the `main` branch is signed with a separate OpenPGP key used for commits only, certified by the release key (`packaging/release/danaco-nurt-commit-signing.asc`, fingerprint `62F8 7C0F 4898 35EF 1C94  EF96 0664 7EE7 17FB BC62`). The history is verified with `git log --show-signature` or `git verify-commit`. Contributions are accepted under the Developer Certificate of Origin 1.1; every commit has a `Signed-off-by` trailer matching its author, and `tools/ci/check-commits.sh` checks it in the `commits` job of the hygiene workflow on every pull request ([engineering standards](/quality/engineering-standards/)). The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them ([commit conventions](/docs/conventions/commits/)). The transfer into the public repository recreated 145 commits with signatures and corrected subjects (version 0.1.1, 27 November 2026).
+Every commit of the `main` branch is signed with a separate OpenPGP key used for commits only, certified by the release key (`packaging/release/danaco-nurt-commit-signing.asc`, fingerprint `62F8 7C0F 4898 35EF 1C94  EF96 0664 7EE7 17FB BC62`). The history is verified with `git log --show-signature` or `git verify-commit`. Contributions are accepted under the Developer Certificate of Origin 1.1; every commit has a `Signed-off-by` trailer matching its author, and `tools/ci/check-commits.sh` checks it in the job Commit messages and sign-off of the quick checks (`quick.yml`) on every pull request and in the same job of `ci.yml` in the full run of a release ([engineering standards](/quality/engineering-standards/)). The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them ([commit conventions](/docs/conventions/commits/)). The transfer into the public repository recreated 145 commits with signatures and corrected subjects (version 0.1.1, 27 November 2026).
 
 See also [security](/quality/security/) and [dependencies](/architecture/dependencies/).

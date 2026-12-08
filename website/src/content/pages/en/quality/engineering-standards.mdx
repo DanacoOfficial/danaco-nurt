@@ -5,7 +5,7 @@ section: quality
 order: 8
 eyebrow: Quality
 lead: "Rules for code, commits and files in the repository, and the automated checks that enforce them."
-updated: 2026-12-07
+updated: 2026-12-08
 related: [quality/supply-chain, project/contributing, quality/testing]
 keywords: [clippy, rustfmt, conventional commits, DCO, hygiene, headers, CI, review]
 ---
@@ -42,7 +42,7 @@ Commit messages follow Conventional Commits 1.0.0: `<type>(<scope>)[!]: <summary
 feat(trash): record the pre-image of truncated files
 ```
 
-Every commit carries the sign-off of the Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <range>` checks the subject and the trailer of each commit in a range and exits with 1 when any commit is invalid. The job Commit messages and sign-off of `ci.yml` runs it on every pull request except those of the dependency bot. The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them.
+Every commit carries the sign-off of the Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <range>` checks the subject and the trailer of each commit in a range and exits with 1 when any commit is invalid. The job Commit messages and sign-off of `quick.yml` runs it on every pull request except those of the dependency bot, and the job of the same name in `ci.yml` runs it on `origin/main..HEAD` in the full run of a release. The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them.
 
 ## Licence headers
 
@@ -50,7 +50,7 @@ The licence of the product is stated only in `LICENSE` (Apache-2.0). Source file
 
 ## Automated checks
 
-`tools/ci/repo-hygiene.sh` has three groups of checks, run by the job Repository content of the workflow `ci.yml` as three steps; the jobs Shell scripts, Workflow files and Commit messages and sign-off of the same workflow check shell scripts with ShellCheck, workflow files with `actionlint`, and commits. The script runs a single check or a group with `--only` and lists them with `--list`; the allow list `tools/ci/hygiene-allow.txt` holds lines of the form `<check> <glob>`.
+`tools/ci/repo-hygiene.sh` has three groups of checks, run by the job Repository content of the workflow `ci.yml` as three steps, in the full run of a release; the jobs Shell scripts, Workflow files and Commit messages and sign-off, which exist in `ci.yml` and in the quick checks of `quick.yml`, check shell scripts with ShellCheck, workflow files with `actionlint`, and commits. The script runs a single check or a group with `--only` and lists them with `--list`; the allow list `tools/ci/hygiene-allow.txt` holds lines of the form `<check> <glob>`.
 
 | Group | Checks |
 |---|---|
@@ -62,7 +62,7 @@ The checks `content`, `style` and `headers` of version 0.1.8 passed (6 December 
 
 ## Code review and continuous integration
 
-A pull request is merged only when these commands succeed; CI runs the formatting, lint and test commands on Linux, macOS and Windows:
+A pull request is merged only when these commands succeed. Two levels of CI check them: the quick checks of `quick.yml` run on every pull request and on every push to `main` and to the `release-*` branches, take at most about 2 minutes and run the formatting command, the dependency policy without advisories, ShellCheck, `actionlint` and the commit check; the full run of a release runs the formatting, lint and test commands on Linux, macOS and Windows:
 
 ```sh
 cargo fmt --all --check
@@ -75,7 +75,7 @@ bash tools/ci/repo-hygiene.sh
 bash tools/ci/check-commits.sh origin/main..HEAD
 ```
 
-The workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) has the jobs Format, Clippy, Test (three operating systems), Coverage, Documentation, Dependency policy and a check of four more targets, and a daily scheduled run. Coverage is measured with `cargo-llvm-cov`: at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` and `nurt-ffi`. The scheduled run sets `NURT_PROPTEST_FULL=1` for property tests (100,000 cases for most properties). The workflows `bindings-*`, `integrations-*`, `bench-oracles`, `packaging` and `release` cover the bindings, integrations, benchmarks and packages.
+The workflow [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) has the jobs Format, Clippy, Test (three operating systems), Coverage, Documentation, Dependency policy, a check of four more targets and Acceptance Node.js (Linux). It is started manually (`workflow_dispatch`), once, on the head of the branch `release-X.Y.Z`, before the release is merged into `main`; a pull request, a push, a merge group and a schedule do not start it, and a new security advisory stops the run. Coverage is measured with `cargo-llvm-cov`: at least 80 percent of lines for the workspace and 90 percent for `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` and `nurt-ffi`. The property tests run the full number of cases (100,000 for most properties) locally with `NURT_PROPTEST_FULL=1`. The workflows `bindings-*`, `integrations-*` and `bench-oracles` cover the bindings, integrations and benchmarks and are started manually in the same way; the workflows `packaging` and `release` cover the packages.
 
 Review: a maintainer reviews every pull request; commits are merged as they are, so each one must pass the commit and sign-off rules ([`CONTRIBUTING.md`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/CONTRIBUTING.md)). A pull request stays on one change, and user-visible changes are recorded in the `Unreleased` section of the changelog.
 

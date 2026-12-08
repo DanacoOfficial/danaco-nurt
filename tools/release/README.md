@@ -13,7 +13,7 @@
 
 Scripts that build, check and verify a release. They run from any directory and locate the repository from their own path.
 
-The order of a release, the branches and the rule that `main` equals the current release are described in [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md). A release is built from the head of the branch `release-X.Y.Z` after continuous integration and the full check (`full-check.sh`) pass for it, and the branch is merged into `main` only after the full check is green.
+The order of a release, the branches and the rule that `main` equals the current release are described in [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md). A release is built from the head of the branch `release-X.Y.Z` after the full run of continuous integration and the full check (`full-check.sh`) pass for it, and the branch is merged into `main` only after the full check is green.
 
 | Script | Purpose |
 |---|---|
@@ -31,7 +31,7 @@ tools/release/full-check.sh --only fmt,commits --base origin/main
 tools/release/full-check.sh --list
 ```
 
-Every pull request runs the whole workflow `ci.yml`, and the workflows of the bindings (`bindings-*.yml`) run for a pull request that changes their paths. The full check repeats these checks, adds the refresh of the patterns and the checks of every binding, and runs them before the merge, on a clean tree of the head of `release-X.Y.Z` (`--allow-dirty` records a tree with changes and does not fail on it). The release is merged into `main` only after the full check is green: the summary has no `FAIL` and the exit code is 0. The rule is part of [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md#the-full-check).
+The workflow `ci.yml` and the workflows of the bindings (`bindings-*.yml`), of the integrations and of the benchmark oracles run only on request (`workflow_dispatch`), once, on the head of `release-X.Y.Z`, before the release is merged into `main` (`gh workflow run <file> --ref release-X.Y.Z`); a pull request, a push and a schedule do not start them. The quick checks of `quick.yml` run on every pull request and on every push to `main` and to the `release-*` branches. The full check repeats the checks of the full run, adds the refresh of the patterns and the checks of every binding, and runs them before that run and before the merge, on a clean tree of the head of `release-X.Y.Z` (`--allow-dirty` records a tree with changes and does not fail on it). The release is merged into `main` only after the full check is green: the summary has no `FAIL` and the exit code is 0. The rule is part of [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md#the-full-check).
 
 The steps run in this order and all of them run even when one fails, so that one run lists every fault:
 

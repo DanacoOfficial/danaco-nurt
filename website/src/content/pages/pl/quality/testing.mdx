@@ -5,7 +5,7 @@ section: quality
 order: 2
 eyebrow: Jakość
 lead: "Zestawy testów, sposób ich uruchamiania oraz wyniki w systemie Linux i na czystych instalacjach."
-updated: 2026-12-06
+updated: 2026-12-08
 toc: true
 related: [quality/overview, quality/conformance, quality/performance, project/status]
 keywords: [testy, nextest, ci, root, aarch64, windows, scenariusze, pakowanie]
@@ -32,7 +32,7 @@ cargo test --workspace --doc --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 ```
 
-Zadanie Test w [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) działa na Linuksie, macOS i Windows. Buduje z `--all-targets`, uruchamia `cargo nextest run --workspace --locked --no-fail-fast --no-tests=fail` i używa `cargo test`, gdy nie da się zainstalować nextest. Następnie uruchamia testy dokumentacji. Na Linuksie dodaje testy różnicowe poleceń plikowych (`cargo test -p nurt-files --features differential`), które porównują polecenia z programami systemu. Przepływ działa przy wypchnięciach do `main`, pull requestach, grupach scalania i codziennie; przebieg codzienny ustawia `NURT_PROPTEST_FULL=1`, więc testy własności generują pełną liczbę przypadków (100 000 dla większości własności, kilkaset w zwykłym przebiegu).
+Zadanie Test w [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.8/.github/workflows/ci.yml) działa na Linuksie, macOS i Windows. Buduje z `--all-targets`, uruchamia `cargo nextest run --workspace --locked --no-fail-fast --no-tests=fail` i używa `cargo test`, gdy nie da się zainstalować nextest. Następnie uruchamia testy dokumentacji. Na Linuksie dodaje testy różnicowe poleceń plikowych (`cargo test -p nurt-files --features differential`), które porównują polecenia z programami systemu. Przepływ jest uruchamiany ręcznie (`workflow_dispatch`), raz, na szczycie gałęzi `release-X.Y.Z`, przed scaleniem wydania do `main`; pull request i wypchnięcie uruchamiają tylko szybkie kontrole `quick.yml`, które nie budują ani nie testują kodu. Lokalny przebieg z `NURT_PROPTEST_FULL=1` powoduje, że testy własności generują pełną liczbę przypadków (100 000 dla większości własności, kilkaset w zwykłym przebiegu).
 
 Osobne zadanie mierzy pokrycie wierszy przez `cargo llvm-cov nextest`. Wymaga co najmniej 80 procent wierszy dla przestrzeni roboczej i 90 procent dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` i `nurt-ffi`, a raport `lcov.info` przekazuje jako artefakt.
 
