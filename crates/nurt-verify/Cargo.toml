@@ -31,7 +31,6 @@ external-tools = []
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
 nurt-proc = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -31,7 +31,6 @@ testing = ["nurt-fs/conformance"]
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
 nurt-log = { workspace = true }
 nurt-fs = { workspace = true }
 serde = { workspace = true }

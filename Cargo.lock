@@ -108,12 +108,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 
 [[package]]
-name = "ambient-authority"
-version = "0.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9d4ee0d472d1cd2e28c97dfa124b3d8d992e10eb0a035f33f5d12e3a177ba3b"
-
-[[package]]
 name = "android_system_properties"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -710,33 +704,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f3a53fac24f34a81bc9954b5d6cfce0c21e18ec6959f44f56e8e90e4bb7c346c"
 dependencies = [
  "libbz2-rs-sys",
-]
-
-[[package]]
-name = "camino"
-version = "1.2.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbbad30e4b4c14a39e3cc8aed085a12a327257c316619c93581e017bc52be591"
-dependencies = [
- "serde_core",
-]
-
-[[package]]
-name = "cap-primitives"
-version = "4.0.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b5f74729fd2f44701d1a8eb47e906cdb3ccd9ec0f02baad85a744b791940b18"
-dependencies = [
- "ambient-authority",
- "fs-set-times",
- "io-extras",
- "io-lifetimes 3.0.1",
- "ipnet",
- "maybe-owned",
- "rustix",
- "rustix-linux-procfs",
- "windows-sys 0.60.2",
- "winx",
 ]
 
 [[package]]
@@ -2179,15 +2146,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 
 [[package]]
-name = "file-id"
-version = "0.2.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1fc6a637b6dc58414714eddd9170ff187ecb0933d4c7024d1abbd23a3cc26e9"
-dependencies = [
- "windows-sys 0.60.2",
-]
-
-[[package]]
 name = "filetime"
 version = "0.2.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2285,17 +2243,6 @@ checksum = "e5ff35a391aef949120a0340d690269b3d9f63460a6106e99bd07b961f345ea9"
 dependencies = [
  "swc_macros_common",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "fs-set-times"
-version = "0.20.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94e7099f6313ecacbe1256e8ff9d617b75d1bcb16a6fddef94866d225a01a14a"
-dependencies = [
- "io-lifetimes 2.0.4",
- "rustix",
- "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4117,18 +4064,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "insta"
-version = "1.49.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b67d3d2e287e4b86c10b3f3b641033d1f89b74bdb39d05f34952e2b9a6fe21cd"
-dependencies = [
- "once_cell",
- "serde",
- "similar 2.7.0",
- "tempfile",
-]
-
-[[package]]
 name = "io-close"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4137,28 +4072,6 @@ dependencies = [
  "libc",
  "winapi",
 ]
-
-[[package]]
-name = "io-extras"
-version = "0.19.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20fd6de4ccfcc187e38bc21cfa543cb5a302cb86a8b114eb7f0bf0dc9f8ac00f"
-dependencies = [
- "io-lifetimes 3.0.1",
- "windows-sys 0.60.2",
-]
-
-[[package]]
-name = "io-lifetimes"
-version = "2.0.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "06432fb54d3be7964ecd3649233cddf80db2832f47fec34c01f65b3d9d774983"
-
-[[package]]
-name = "io-lifetimes"
-version = "3.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f0fb0570afe1fed943c5c3d4102d5358592d8625fda6a0007fdbe65a92fba96"
 
 [[package]]
 name = "ipconfig"
@@ -4914,12 +4827,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 
 [[package]]
-name = "maybe-owned"
-version = "0.3.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4facc753ae494aeb6e3c22f839b158aebd4f9270f55cd3c79906c45476c47ab4"
-
-[[package]]
 name = "md-5"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5411,12 +5318,10 @@ name = "nurt-archive"
 version = "0.1.8"
 dependencies = [
  "bzip2",
- "cap-primitives",
  "flate2",
  "liblzma",
  "lz4_flex",
  "nurt-contracts",
- "nurt-types",
  "sevenz-rust2",
  "tar",
  "tempfile",
@@ -5541,18 +5446,14 @@ dependencies = [
  "globset",
  "ignore",
  "indexmap",
- "insta",
  "nurt-contracts",
  "nurt-testkit",
- "nurt-types",
- "proptest",
  "regex",
  "serde",
  "serde_json",
  "sha2 0.11.1",
- "similar 3.2.1",
+ "similar",
  "tempfile",
- "thiserror",
  "tree-sitter",
  "tree-sitter-bash",
  "tree-sitter-c",
@@ -5565,7 +5466,6 @@ dependencies = [
  "tree-sitter-javascript",
  "tree-sitter-json",
  "tree-sitter-kotlin-ng",
- "tree-sitter-language",
  "tree-sitter-md",
  "tree-sitter-php",
  "tree-sitter-powershell",
@@ -5665,7 +5565,6 @@ name = "nurt-correct"
 version = "0.1.8"
 dependencies = [
  "hex",
- "insta",
  "jiff 1.0.2",
  "nurt-catalog",
  "nurt-contracts",
@@ -5715,14 +5614,12 @@ dependencies = [
  "csv",
  "encoding_rs",
  "indexmap",
- "insta",
  "jaq-core",
  "jaq-json",
  "jaq-std",
  "jsonc-parser",
  "nurt-contracts",
  "nurt-testkit",
- "nurt-types",
  "plist",
  "proptest",
  "quick-xml",
@@ -5730,10 +5627,8 @@ dependencies = [
  "rust-ini",
  "saphyr",
  "saphyr-parser",
- "serde",
  "serde_json",
  "tempfile",
- "thiserror",
  "toml",
  "toml_edit",
 ]
@@ -5757,7 +5652,6 @@ dependencies = [
 name = "nurt-exec"
 version = "0.1.8"
 dependencies = [
- "crossbeam-channel",
  "nurt-catalog",
  "nurt-contracts",
  "nurt-plan",
@@ -5817,8 +5711,6 @@ dependencies = [
  "image",
  "infer",
  "kamadak-exif",
- "lopdf",
- "memmap2",
  "mime_guess",
  "nurt-archive",
  "nurt-contracts",
@@ -5826,7 +5718,6 @@ dependencies = [
  "nurt-pdf-extract",
  "nurt-testkit",
  "nurt-text",
- "nurt-types",
  "regex",
  "serde",
  "serde_json",
@@ -5841,21 +5732,14 @@ dependencies = [
 name = "nurt-fs"
 version = "0.1.8"
 dependencies = [
- "camino",
  "core-foundation 0.10.1",
- "dunce",
- "file-id",
- "filetime",
  "flate2",
- "fs4",
  "libc",
  "nurt-contracts",
  "nurt-testkit",
- "nurt-types",
  "proptest",
  "reflink-copy",
  "rustix",
- "same-file",
  "serde",
  "sha2 0.11.1",
  "tar",
@@ -5878,22 +5762,16 @@ dependencies = [
  "gix-blame",
  "gix-config",
  "gix-date",
- "gix-diff",
- "gix-dir",
  "gix-filter",
  "gix-fs",
  "gix-hash",
  "gix-imara-diff",
  "gix-index",
  "gix-object",
- "gix-odb",
  "gix-path",
  "gix-pathspec",
  "gix-ref",
  "gix-revision",
- "gix-revwalk",
- "gix-status",
- "gix-traverse",
  "gix-worktree",
  "hex",
  "indexmap",
@@ -5901,8 +5779,6 @@ dependencies = [
  "nurt-contracts",
  "nurt-git-transport",
  "nurt-testkit",
- "nurt-types",
- "proptest",
  "regex",
  "serde",
  "serde_json",
@@ -5910,7 +5786,6 @@ dependencies = [
  "sha2 0.11.1",
  "smallvec",
  "tempfile",
- "thiserror",
  "toml",
 ]
 
@@ -5924,9 +5799,6 @@ dependencies = [
  "nurt-contracts",
  "nurt-git",
  "nurt-git-ops",
- "nurt-git-transport",
- "nurt-testkit",
- "nurt-types",
  "russh",
  "rustix",
  "serde",
@@ -5945,19 +5817,14 @@ dependencies = [
  "bstr",
  "gix",
  "gix-actor",
- "gix-config",
- "gix-date",
  "gix-diff",
- "gix-dir",
  "gix-filter",
  "gix-hash",
  "gix-imara-diff",
  "gix-index",
  "gix-merge",
  "gix-object",
- "gix-ref",
  "gix-revision",
- "gix-status",
  "gix-worktree",
  "hex",
  "jiff 1.0.2",
@@ -5965,15 +5832,11 @@ dependencies = [
  "nurt-git",
  "nurt-git-transport",
  "nurt-testkit",
- "nurt-types",
- "proptest",
  "russh",
- "serde",
  "serde_json",
  "sha1 0.11.0",
  "sha2 0.11.1",
  "tempfile",
- "thiserror",
  "tokio",
  "toml",
 ]
@@ -5990,23 +5853,17 @@ dependencies = [
  "gix-object",
  "gix-pack",
  "gix-packetline",
- "gix-protocol",
  "gix-quote",
  "gix-sec",
  "gix-transport",
  "gix-url",
  "gix-utils",
  "hex",
- "hmac",
  "jiff 1.0.2",
  "nurt-contracts",
  "nurt-testkit",
- "nurt-types",
  "percent-encoding",
- "proptest",
  "rand 0.10.4",
- "rcgen",
- "rusqlite",
  "russh",
  "rustls",
  "rustls-native-certs",
@@ -6016,11 +5873,9 @@ dependencies = [
  "sha2 0.11.1",
  "ssh-key",
  "tempfile",
- "thiserror",
  "tokio",
  "ureq",
  "url",
- "windows-sys 0.61.2",
  "zbus",
 ]
 
@@ -6068,7 +5923,6 @@ dependencies = [
  "lsp-server",
  "lsp-types",
  "nurt-bind",
- "nurt-catalog",
  "nurt-contracts",
  "nurt-correct",
  "nurt-help",
@@ -6097,7 +5951,6 @@ dependencies = [
  "nurt-code",
  "nurt-contracts",
  "nurt-testkit",
- "proptest",
  "serde",
  "serde_json",
  "tempfile",
@@ -6153,7 +6006,6 @@ dependencies = [
  "base64 0.23.1",
  "blake3",
  "chardetng",
- "ciborium",
  "encoding_rs",
  "flate2",
  "getrandom 0.4.3",
@@ -6164,12 +6016,9 @@ dependencies = [
  "libc",
  "nurt-contracts",
  "nurt-testkit",
- "nurt-types",
  "percent-encoding",
- "proptest",
  "rcgen",
  "regex",
- "rustix",
  "rustls",
  "rustls-native-certs",
  "serde",
@@ -6177,7 +6026,6 @@ dependencies = [
  "sha1 0.11.0",
  "sha2 0.11.1",
  "tempfile",
- "thiserror",
  "toml",
  "tree-sitter",
  "tree-sitter-html",
@@ -6367,7 +6215,6 @@ dependencies = [
  "notify",
  "nurt-contracts",
  "nurt-interp-host",
- "nurt-types",
  "regex",
  "rustix",
  "serde",
@@ -6394,7 +6241,6 @@ dependencies = [
  "lz4_flex",
  "memchr",
  "nurt-contracts",
- "nurt-types",
  "plist",
  "proptest",
  "quick-xml",
@@ -6527,7 +6373,6 @@ dependencies = [
  "nurt-contracts",
  "nurt-testkit",
  "nurt-types",
- "schemars",
  "serde",
  "serde_json",
  "unicode-width",
@@ -6542,7 +6387,6 @@ dependencies = [
  "indexmap",
  "jiff 1.0.2",
  "nurt-contracts",
- "nurt-types",
  "serde",
  "serde_json",
  "serde_json_canonicalizer",
@@ -6591,12 +6435,10 @@ dependencies = [
  "nurt-fs",
  "nurt-testkit",
  "nurt-trash",
- "nurt-types",
  "proptest",
  "rayon",
  "serde",
  "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -6605,7 +6447,6 @@ version = "0.1.8"
 dependencies = [
  "ciborium",
  "hex",
- "insta",
  "jsonschema",
  "logos",
  "nurt-contracts",
@@ -6633,11 +6474,8 @@ dependencies = [
  "notify",
  "nurt-contracts",
  "nurt-programs",
- "nurt-syslog",
  "nurt-testkit",
- "nurt-types",
  "plist",
- "proptest",
  "quick-xml",
  "regex",
  "rusqlite",
@@ -6660,23 +6498,19 @@ dependencies = [
 name = "nurt-syslog"
 version = "0.1.8"
 dependencies = [
- "block2",
  "globset",
  "indexmap",
- "jiff 1.0.2",
  "libc",
  "lz4_flex",
  "lzma-rust2",
  "macos-unifiedlogs",
  "nurt-contracts",
- "nurt-types",
  "objc2",
  "objc2-foundation",
  "objc2-os-log",
  "proptest",
  "quick-xml",
  "regex",
- "serde",
  "serde_json",
  "siphasher 1.0.4",
  "tempfile",
@@ -6707,7 +6541,6 @@ dependencies = [
  "blake3",
  "bstr",
  "chardetng",
- "codepage",
  "crc32fast",
  "encoding_rs",
  "fancy-regex",
@@ -6716,16 +6549,13 @@ dependencies = [
  "md-5",
  "memchr",
  "nurt-contracts",
- "nurt-types",
  "oem_cp",
  "proptest",
  "regex",
  "sha1 0.11.0",
  "sha2 0.11.1",
- "similar 3.2.1",
+ "similar",
  "tempfile",
- "unicode-normalization",
- "unicode-width",
 ]
 
 [[package]]
@@ -6751,13 +6581,12 @@ dependencies = [
  "nurt-log",
  "nurt-testkit",
  "nurt-trash",
- "nurt-types",
  "proptest",
  "serde",
  "serde_json",
  "serde_json_canonicalizer",
  "sha2 0.11.1",
- "similar 3.2.1",
+ "similar",
  "tempfile",
  "toml_edit",
  "uuid",
@@ -6773,7 +6602,6 @@ dependencies = [
  "nurt-contracts",
  "proptest",
  "regex",
- "serde",
  "serde_json",
  "url",
  "uuid",
@@ -6788,7 +6616,6 @@ dependencies = [
  "nurt-contracts",
  "nurt-proc",
  "nurt-testkit",
- "nurt-types",
  "quick-xml",
  "regex",
  "serde",
@@ -8172,16 +7999,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustix-linux-procfs"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2fc84bf7e9aa16c4f2c758f27412dc9841341e16aa682d9c7ac308fe3ee12056"
-dependencies = [
- "once_cell",
- "rustix",
-]
-
-[[package]]
 name = "rustls"
 version = "0.23.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8704,12 +8521,6 @@ name = "simdutf8"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
-
-[[package]]
-name = "similar"
-version = "2.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbbb5d9659141646ae647b42fe094daf6c6192d1620870b449d9557f748b2daa"
 
 [[package]]
 name = "similar"
@@ -11093,16 +10904,6 @@ checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
  "windows-sys 0.60.2",
-]
-
-[[package]]
-name = "winx"
-version = "0.36.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f3fd376f71958b862e7afb20cfe5a22830e1963462f3a17f49d82a6c1d1f42d"
-dependencies = [
- "bitflags 2.13.2",
- "windows-sys 0.59.0",
 ]
 
 [[package]]

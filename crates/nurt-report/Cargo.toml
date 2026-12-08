@@ -29,7 +29,6 @@ nurt-contracts = { workspace = true }
 nurt-types = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-schemars = { workspace = true }
 unicode-width = { workspace = true }
 
 [dev-dependencies]

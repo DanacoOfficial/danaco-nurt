@@ -26,7 +26,6 @@ workspace = true
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
 nurt-fs = { workspace = true }
 nurt-trash = { workspace = true }
 rayon = { workspace = true }
@@ -36,7 +35,6 @@ crc32fast = { workspace = true }
 
 [dev-dependencies]
 nurt-testkit = { workspace = true }
-tempfile = { workspace = true }
 proptest = { workspace = true }
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

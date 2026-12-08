@@ -58,14 +58,7 @@ windows-sys = { workspace = true, features = [
 
 [dependencies]
 nurt-contracts = { workspace = true }
-nurt-types = { workspace = true }
-camino = { workspace = true }
-dunce = { workspace = true }
 reflink-copy = { workspace = true }
-fs4 = { workspace = true }
-filetime = { workspace = true }
-file-id = { workspace = true }
-same-file = { workspace = true }
 unicode-normalization = { workspace = true }
 serde = { workspace = true }
 sha2 = { workspace = true }

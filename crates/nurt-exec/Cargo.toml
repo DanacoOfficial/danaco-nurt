@@ -31,7 +31,6 @@ nurt-plan = { workspace = true }
 nurt-catalog = { workspace = true }
 nurt-report = { workspace = true }
 rayon = { workspace = true }
-crossbeam-channel = { workspace = true }
 regex = { workspace = true }
 serde_json = { workspace = true }
 
