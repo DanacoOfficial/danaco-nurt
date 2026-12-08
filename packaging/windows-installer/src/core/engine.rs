@@ -1973,7 +1973,7 @@ fn entries_of(file: &Path, keep: fn(&Entry) -> bool) -> Vec<Entry> {
 }
 
 #[cfg(test)]
-#[path = "engine_tests.rs"]
+#[path = "engine_test.rs"]
 mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

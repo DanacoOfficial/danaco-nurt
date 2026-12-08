@@ -50,7 +50,7 @@ function stripFrontMatter(text: string): { front: Record<string, unknown>; rest:
   let parsed: unknown;
   try {
     parsed = parse(match[1]);
-  } catch (error) {
+  } catch {
     parsed = parseLenient(match[1]);
   }
   const front = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};

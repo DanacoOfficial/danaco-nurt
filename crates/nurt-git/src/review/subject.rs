@@ -68,11 +68,12 @@ const NON_IMPERATIVE: [&str; 36] = [
 ];
 
 #[expect(
-    clippy::expect_used,
+    clippy::panic,
     reason = "the pattern is a constant checked by the tests of this module"
 )]
-static HEADER: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(HEADER_PATTERN).expect("valid header pattern"));
+static HEADER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(HEADER_PATTERN).unwrap_or_else(|error| panic!("invalid header pattern: {error}"))
+});
 
 /// A finding of the commit message.
 #[derive(Debug, Clone, PartialEq, Eq)]

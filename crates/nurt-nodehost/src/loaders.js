@@ -14,7 +14,7 @@
 // and the engine provide (see `install_natives` in loaders.rs). The function
 // returns the loader object that the host calls: runMain, preload, prepareEval,
 // loadCommonJs, requireBuiltin and exportNames.
-
+// oxlint-disable-next-line no-unused-expressions -- the host evaluates the file as one function expression
 (function loaders(native, process, console) {
   'use strict';
 

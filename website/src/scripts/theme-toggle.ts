@@ -33,7 +33,7 @@ function toggle(): void {
   document.documentElement.setAttribute('data-theme', next);
   try {
     window.localStorage.setItem(STORAGE_KEY, next);
-  } catch (error) {
+  } catch {
     document.documentElement.setAttribute('data-theme', next);
   }
   reflect();

@@ -31,6 +31,7 @@ var built = "";
 for (var j = 0; j < 50000; j++) {
   built += String.fromCharCode(97 + (j % 26));
 }
+// oxlint-disable-next-line unicorn/no-array-reverse -- the engines under test predate toReversed
 var reversed = built.split("").reverse().join("");
 
 var codeHash = 0;

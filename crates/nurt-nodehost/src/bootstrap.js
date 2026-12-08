@@ -14,7 +14,7 @@
 // the timer functions and `queueMicrotask` on the global object and returns the
 // object of the hooks that the host calls: beforeExit, exit, fatal,
 // formatError, processRejection and print.
-
+// oxlint-disable-next-line no-unused-expressions -- the host evaluates the file as one function expression
 (function bootstrap(host, internalBinding, config) {
   'use strict';
 
@@ -141,6 +141,7 @@
     const double = text.includes('"');
     let mark = "'";
     if (single) mark = double ? (text.includes('`') ? "'" : '`') : '"';
+    // oxlint-disable-next-line no-control-regex -- the control characters are the ones to escape
     const escaped = text.replace(/[\\\n\r\t\b\f\v\x00-\x1f]/g, (char) => {
       switch (char) {
         case '\\': return '\\\\';
@@ -795,7 +796,8 @@
     warn(...args) { writeLine(2, format(...args)); },
     trace(...args) {
       const holder = {};
-      Error.captureStackTrace ? Error.captureStackTrace(holder) : (holder.stack = new Error().stack);
+      if (Error.captureStackTrace) Error.captureStackTrace(holder);
+      else holder.stack = new Error().stack;
       writeLine(2, `Trace${args.length ? `: ${format(...args)}` : ''}\n${String(holder.stack).split('\n').slice(1).join('\n')}`);
     },
     dir(value, options) { writeLine(1, inspect(value, options)); },
@@ -857,9 +859,9 @@
   }
 
   const libraryTimers = {
-    setupTimers(processImmediate, processTimers) {
-      library.processImmediate = processImmediate;
-      library.processTimers = processTimers;
+    setupTimers(immediateCallback, timersCallback) {
+      library.processImmediate = immediateCallback;
+      library.processTimers = timersCallback;
     },
     scheduleTimer(duration) {
       library.expiry = timersBinding.getLibuvNow() + Math.max(duration, 1);

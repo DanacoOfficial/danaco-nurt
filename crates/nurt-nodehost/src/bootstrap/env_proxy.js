@@ -13,6 +13,7 @@
 // that holds the initial variables and a flag that tells whether names are
 // case-insensitive (Windows). The result is the Proxy that becomes
 // process.env.
+// oxlint-disable-next-line no-unused-expressions -- the host evaluates the file as one function expression
 (function createEnvironmentProxy(initial, caseInsensitive) {
   'use strict';
 

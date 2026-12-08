@@ -50,7 +50,7 @@ async function start(host: HTMLElement): Promise<void> {
   try {
     pagefind = (await import(/* @vite-ignore */ `${base}pagefind.js`)) as PagefindModule;
     await pagefind.options({ baseUrl: base.replace(/pagefind\/$/, '') });
-  } catch (error) {
+  } catch {
     status.textContent = host.dataset.unavailable ?? '';
     input.disabled = true;
     return;

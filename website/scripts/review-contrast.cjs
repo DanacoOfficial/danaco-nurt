@@ -41,7 +41,7 @@ function measure() {
       }
     }
     const canvas = parse(getComputedStyle(document.documentElement).colorScheme.includes('dark') ? '#000' : '#fff').rgb;
-    return layers.reverse().reduce((below, layer) => over(layer.rgb, layer.alpha, below), canvas);
+    return layers.toReversed().reduce((below, layer) => over(layer.rgb, layer.alpha, below), canvas);
   };
   const found = {};
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
