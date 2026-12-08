@@ -572,11 +572,13 @@ fn kind_of(value: &Value) -> &'static str {
 mod tests {
     use super::*;
 
-    fn assert_send_sync<T: Send + Sync>() {}
+    fn assert_send_sync<T: Send + Sync>() -> bool {
+        true
+    }
 
     #[test]
     fn engine_is_shared_between_threads() {
-        assert_send_sync::<Embedded>();
+        assert!(assert_send_sync::<Embedded>());
     }
 
     #[test]

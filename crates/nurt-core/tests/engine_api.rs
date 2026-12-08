@@ -210,9 +210,11 @@ fn in_session(request: Request, session: &str) -> Request {
 
 #[test]
 fn engine_and_handles_are_shared_between_threads() {
-    fn shared<T: Send + Sync>() {}
-    shared::<Engine>();
-    shared::<ExecHandle>();
+    fn shared<T: Send + Sync>() -> bool {
+        true
+    }
+    assert!(shared::<Engine>());
+    assert!(shared::<ExecHandle>());
 }
 
 #[test]

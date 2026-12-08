@@ -212,8 +212,10 @@ fn debug_output_counts_commands() {
 
 #[test]
 fn registry_is_shareable_between_threads() {
-    fn assert_send_sync<T: Send + Sync>() {}
-    assert_send_sync::<Registry>();
+    fn assert_send_sync<T: Send + Sync>() -> bool {
+        true
+    }
+    assert!(assert_send_sync::<Registry>());
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -82,8 +82,10 @@ pub enum Val {
 #[cfg(feature = "sync")]
 #[test]
 fn val_send_sync() {
-    fn send_sync<T: Send + Sync>(_: T) {}
-    send_sync(Val::default())
+    fn send_sync<T: Send + Sync>(_: T) -> bool {
+        true
+    }
+    assert!(send_sync(Val::default()));
 }
 
 #[cfg(target_arch = "x86_64")]
