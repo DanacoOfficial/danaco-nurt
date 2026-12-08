@@ -362,50 +362,8 @@ fn decode_one(text: &str) -> Option<(String, usize)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn decodes_named_and_numeric_references() {
-        assert_eq!(
-            decode_entities("a &amp; b &#261;&#x142; &unknown; &"),
-            "a & b \u{105}\u{142} &unknown; &"
-        );
-    }
-
-    #[test]
-    fn hostile_nesting_does_not_exhaust_the_stack() {
-        let depth = 20_000;
-        let source = format!(
-            "{}deep text{}",
-            "<div>".repeat(depth),
-            "</div>".repeat(depth)
-        );
-        let root = parse(&source);
-        assert!(root.text().contains("deep text"));
-        let page = crate::html::convert_html(&source, &crate::html::ConvertOptions::default());
-        assert!(
-            page.blocks
-                .iter()
-                .any(|block| block.text.contains("deep text"))
-        );
-    }
-
-    #[test]
-    fn builds_elements_with_attributes_and_text() {
-        let root = parse(
-            "<html lang=\"pl\"><body><p class='x'>Tom &amp; Jerry<br>next</p>\
-             <script>var a = '<b>';</script></body></html>",
-        );
-        let html = root.find("html").unwrap();
-        assert_eq!(html.attr("lang"), Some("pl"));
-        let p = root.find("p").unwrap();
-        assert_eq!(p.attr("class"), Some("x"));
-        assert_eq!(p.text(), "Tom & Jerry next");
-        let script = root.find("script").unwrap();
-        assert!(matches!(&script.children[0], Node::Text(text) if text.contains("<b>")));
-    }
-}
+#[path = "dom_tests.rs"]
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
