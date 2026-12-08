@@ -73,6 +73,7 @@ mod xpath;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]
+#[path = "unit_test.rs"]
 mod unit_tests;
 
 pub use crate::psmisc::{new_secure_string, secure_string_text};

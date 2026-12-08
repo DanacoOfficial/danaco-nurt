@@ -38,6 +38,7 @@
 mod canonical;
 pub(crate) mod command;
 #[cfg(test)]
+#[path = "fixture_test.rs"]
 pub(crate) mod fixture;
 mod funcname;
 mod hunk;

@@ -609,6 +609,7 @@ fn parse_error(text: &str, dialect: Dialect, error: &syntax::SyntaxError) -> Err
 }
 
 #[cfg(test)]
+#[path = "corpus_test.rs"]
 mod corpus_tests;
 #[cfg(test)]
 mod tests;

@@ -31,6 +31,7 @@ pub(crate) mod pkt;
 mod refs;
 mod report;
 #[cfg(any(test, feature = "testutil"))]
+#[path = "support_test.rs"]
 pub mod testing;
 
 pub use advertisement::{AdvertisedRef, Advertisement, discover};

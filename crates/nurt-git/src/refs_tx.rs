@@ -41,6 +41,7 @@ mod plan;
 mod read;
 mod reflog;
 #[cfg(test)]
+#[path = "refs_tx/journal_test.rs"]
 pub(crate) mod test_journal;
 #[cfg(test)]
 mod tests;

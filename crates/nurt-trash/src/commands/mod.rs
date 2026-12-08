@@ -60,6 +60,7 @@ mod redo;
 mod space;
 mod status;
 #[cfg(test)]
+#[path = "support_test.rs"]
 mod testing;
 mod undo;
 mod view;

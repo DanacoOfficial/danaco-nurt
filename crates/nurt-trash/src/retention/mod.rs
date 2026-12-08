@@ -27,6 +27,7 @@ pub(crate) mod port;
 pub(crate) mod resolve;
 pub(crate) mod review;
 #[cfg(test)]
+#[path = "support_test.rs"]
 mod testing;
 pub(crate) mod tomb;
 

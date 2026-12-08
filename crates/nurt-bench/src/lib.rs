@@ -56,6 +56,7 @@ pub mod variants;
 
 #[cfg(test)]
 #[cfg(unix)]
+#[path = "end_to_end_test.rs"]
 mod end_to_end;
 
 pub use condition::Condition;

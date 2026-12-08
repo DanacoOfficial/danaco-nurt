@@ -29,6 +29,7 @@ mod conflict;
 mod driver;
 mod finish;
 #[cfg(test)]
+#[path = "fixture_test.rs"]
 mod fixture;
 mod message;
 mod source;
@@ -36,6 +37,7 @@ mod stage;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+#[path = "command_test.rs"]
 mod tests_command;
 mod trees;
 

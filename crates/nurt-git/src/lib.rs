@@ -42,6 +42,7 @@ pub mod stage;
 pub mod status;
 pub mod tag;
 #[cfg(any(test, feature = "testutil"))]
+#[path = "testutil/mod_test.rs"]
 pub mod testutil;
 pub mod worktree;
 
