@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           branding/guidelines/build.py
-# Responsibility:   Implements build.
+# Responsibility:   Constructs the mark of Danaco Nurt from two identical chevrons on a grid of 96 x 96 units and writes its SVG files.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.8, 2026-12-08

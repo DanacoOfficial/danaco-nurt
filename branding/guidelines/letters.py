@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           branding/guidelines/letters.py
-# Responsibility:   Implements letters.
+# Responsibility:   Draws the letters of the name Danaco Nurt on a construction grid from straight stems and circular arcs of one stroke width.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.8, 2026-12-08

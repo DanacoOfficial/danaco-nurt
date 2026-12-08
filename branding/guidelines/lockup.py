@@ -4,7 +4,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           branding/guidelines/lockup.py
-# Responsibility:   Implements lockup.
+# Responsibility:   Writes the wordmark and the lockups of Danaco Nurt as SVG files, with the name set in an open font and converted to outlines.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.8, 2026-12-08
