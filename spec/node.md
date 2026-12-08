@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Node compatibility. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-07 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Node compatibility
@@ -255,7 +255,7 @@ origin of the implementation.
 | `os` | P | binding `os` | `platform`, `arch`, `type`, `release`, `version`, `hostname`, `homedir`, `tmpdir`, `cpus`, `totalmem`, `freemem`, `uptime`, `loadavg`, `networkInterfaces`, `userInfo`, `EOL`, `constants`, `availableParallelism`, `machine`, `endianness`, `devNull` |
 | `child_process` | P | binding `spawn_sync`, `process_wrap`, `pipe_wrap` | `spawn`, `spawnSync`, `exec`, `execSync`, `execFile`, `execFileSync`, `fork` (starts `nurt node` with an IPC channel), the option `stdio` (`pipe`, `inherit`, `ignore`, descriptors, `ipc`), `shell: true` (starts the system shell: the `sh` compatibility interpreter of Nurt on Unix, the `cmd` compatibility interpreter on Windows, no external shells), `env`, `cwd`, `timeout`, `killSignal`, `windowsVerbatimArguments`, `windowsHide`, `detached`, `signal`; `node` in `spawn('node')` resolves to `nurt` with the personality `node` |
 | `http`, `https` | P (HTTP/1.1 client and server) | lib + binding `http_parser` (crate `httparse`), `tcp_wrap`, `tls_wrap` (`rustls`) | `createServer`, `request`, `get`, `Agent` (keep-alive), `IncomingMessage`, `ServerResponse`, `STATUS_CODES`, `METHODS`, headers, `chunked`, `Upgrade` (WebSocket for `ws`), `http.setMaxIdleHTTPParsers`; HTTPS with `rustls` and the certificate store of the system |
-| `http2`, `dgram`, `cluster`, `inspector`, `repl` (advanced), `trace_events`, `wasi`, `v8`, `sqlite` | W or N | | `cluster`, `dgram` and `http2` load in 0.1.8; `repl`, `sqlite`, `inspector` and `trace_events` do not load in 0.1.8 |
+| `http2`, `dgram`, `cluster`, `inspector`, `repl` (advanced), `trace_events`, `wasi`, `v8`, `sqlite` | W or N | | `cluster`, `dgram`, `http2`, `v8` and `wasi` load in 0.1.8 (`wasi` with the `ExperimentalWarning` of Node.js); `repl` (the module `internal/deps/acorn/acorn/dist/acorn` is missing), `sqlite` (the internal module `sqlite` is missing), `inspector` and `trace_events` do not load in 0.1.8 |
 | `net` | P | binding `tcp_wrap`, `pipe_wrap`, `stream_wrap` | `createServer`, `connect`, `Socket`, `Server`, `isIP`, Unix domain sockets and Windows named pipes, `BlockList`, `SocketAddress` |
 | `tls` | Z | binding `tls_wrap` (`rustls`) | `connect`, `createServer` for TLS 1.2 and 1.3, SNI, ALPN, PEM certificates; `createSecureContext` in part |
 | `dns` | Z | binding `cares_wrap` (`hickory-resolver`) | `lookup`, `resolve*`, `promises`, `Resolver` |
