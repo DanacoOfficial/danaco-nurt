@@ -33,7 +33,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 ROOT = support.PACKAGING.parent
 

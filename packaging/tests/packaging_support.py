@@ -2,8 +2,8 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           packaging/tests/support.py
-# Responsibility:   Script support.py.
+# Module:           packaging/tests/packaging_support.py
+# Responsibility:   Mock release artifact and shared helpers of the packaging tests: paths of the packaging tree, archives and executables under test.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.2, 2026-11-28

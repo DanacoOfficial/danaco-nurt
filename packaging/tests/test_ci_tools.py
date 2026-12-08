@@ -19,7 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 TOOLS = support.PACKAGING.parent / "tools" / "ci"
 CHECK_COMMITS = TOOLS / "check-commits.sh"

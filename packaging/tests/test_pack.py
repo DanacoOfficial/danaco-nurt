@@ -20,7 +20,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-import support
+import packaging_support as support
 
 SCRIPT = support.PACKAGING / "release" / "pack.py"
 

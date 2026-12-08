@@ -19,7 +19,7 @@ import sys
 import unittest
 from typing import Dict, List
 
-import support
+import binding_support as support
 
 EXIT_USAGE = 2
 EXIT_NOT_FOUND = 127

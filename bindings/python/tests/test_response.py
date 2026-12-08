@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import unittest
 
-import support  # noqa: F401  (puts the package on the import path)
+import binding_support as support  # noqa: F401  (puts the package on the import path)
 
 from nurt._response import Response
 

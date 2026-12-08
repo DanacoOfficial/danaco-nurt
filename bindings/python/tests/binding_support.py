@@ -2,8 +2,8 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           bindings/python/tests/support.py
-# Responsibility:   Script support.py.
+# Module:           bindings/python/tests/binding_support.py
+# Responsibility:   Mock server and library, locators of the real artifacts and shared helpers of the tests of the Python binding.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.1, 2026-11-27

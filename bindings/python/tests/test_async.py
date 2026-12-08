@@ -18,7 +18,7 @@ import threading
 import unittest
 from typing import Any, Dict, List
 
-import support
+import binding_support as support
 
 from nurt import AsyncNurt, NurtError, NurtTimeoutError
 

@@ -26,7 +26,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict
 
-import support
+import binding_support as support
 
 HOST_TARGETS = {
     ("linux", "x86_64"): "x86_64-unknown-linux-gnu",

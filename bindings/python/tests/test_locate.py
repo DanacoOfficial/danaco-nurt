@@ -19,7 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import support  # noqa: F401  (puts the package on the import path)
+import binding_support as support  # noqa: F401  (puts the package on the import path)
 
 from nurt import NurtError
 from nurt._locate import (
