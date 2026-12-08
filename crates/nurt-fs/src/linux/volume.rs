@@ -6,7 +6,7 @@
 // Responsibility:   Volume identity, class, capabilities and space figures.
 // Dependencies:     nurt_contracts, rustix
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Volume identity, class, capabilities and space figures.
@@ -95,12 +95,25 @@ impl VolumeCache {
 
 /// Nearest existing entry of `path` and its `statx` data. The last
 /// component is not followed; ancestors are, because entries created below
-/// a symbolic link to a directory land on the volume of its target.
+/// a symbolic link to a directory land on the volume of its target. A
+/// symbolic link itself lives on the volume of its directory, and the calls
+/// that describe a volume by a path follow a link (and fail for a dangling
+/// one), so the directory of a link stands for it.
 fn nearest_existing(path: &Path) -> FsResult<(PathBuf, Statx)> {
     let mut current = path.to_path_buf();
     let mut flags = AtFlags::SYMLINK_NOFOLLOW;
     loop {
         match retry(|| rustix::fs::statx(CWD, &current, flags, VOLUME_MASK)) {
+            Ok(stat)
+                if flags == AtFlags::SYMLINK_NOFOLLOW
+                    && kind_from_mode(u32::from(stat.stx_mode)) == FileKind::Symlink
+                    && current
+                        .parent()
+                        .is_some_and(|dir| !dir.as_os_str().is_empty()) =>
+            {
+                current.pop();
+                flags = AtFlags::empty();
+            }
             Ok(stat) => return Ok((current, stat)),
             Err(Errno::NOENT | Errno::NOTDIR) => {
                 if !current.pop() {
@@ -539,6 +552,23 @@ mod tests {
         let dir = tempfile::tempdir().expect("directory");
         let error = nearest_existing(&dir.path().join("n".repeat(300))).expect_err("overlong name");
         assert_eq!(error.kind, FsErrorKind::NameTooLong);
+    }
+
+    #[test]
+    fn a_dangling_symbolic_link_belongs_to_the_volume_of_its_directory() {
+        let dir = tempfile::tempdir().expect("directory");
+        let link = dir.path().join("dangling");
+        std::os::unix::fs::symlink("missing-target", &link).expect("link");
+        let (existing, stat) = nearest_existing(&link).expect("directory of the link");
+        assert_eq!(existing, dir.path());
+        assert_eq!(
+            kind_from_mode(u32::from(stat.stx_mode)),
+            FileKind::Directory
+        );
+        let cache = VolumeCache::default();
+        let own = volume(&cache, dir.path()).expect("volume of the directory");
+        let of_link = volume(&cache, &link).expect("volume of the link");
+        assert_eq!(of_link.id, own.id);
     }
 
     #[test]
