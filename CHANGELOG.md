@@ -481,6 +481,9 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The Go binding ships the current `NOTICE` of the repository, which names
+  the undici bundle of the Node host; the lint job of `bindings-go.yml`
+  compares the two files.
 - Clippy passes on Windows: the test of the Node-API exports of
   `nurt.exe` reads the PE export table with a function that returns an error
   instead of calling `panic!` and `expect`.
