@@ -2517,13 +2517,18 @@ impl Tx<'_> {
         self.step(FailPoint::StageWritten, index)?;
         let previous = self.targets[position].old_meta.as_ref().filter(|_| existed);
         let mut writable = true;
+        let mut recorded_state: Option<ExtendedMeta> = None;
         let complete = match self
             .metadata_for(index, previous, &staged, copied.as_ref())
             .map_err(as_target)?
         {
             Some(meta) => {
                 writable = meta.basic.mode & ACCOUNT_WRITE != 0;
-                handle.apply_meta(&meta).map_err(as_target)?.is_complete()
+                let done = handle.apply_meta(&meta).map_err(as_target)?.is_complete();
+                if self.has_recorded_meta(index) {
+                    recorded_state = Some(meta);
+                }
+                done
             }
             None => true,
         };
@@ -2545,7 +2550,12 @@ impl Tx<'_> {
             self.check_expect(&self.targets[position])?;
         }
         if existed {
-            self.switch_existing(position, &path, &staged, complete, deferred)?;
+            self.switch_existing(
+                position,
+                (&path, &staged),
+                (complete, deferred),
+                recorded_state.as_ref(),
+            )?;
         } else {
             match fs.rename(&scope, &staged, &path, RenameMode::NoReplace) {
                 Ok(()) => {}
@@ -2883,13 +2893,17 @@ impl Tx<'_> {
 
     /// Switches new content over an existing file, keeping the previous
     /// file in the journal when the plan allows it.
+    ///
+    /// `recorded` is the metadata that an undo or a redo brings back with the
+    /// content. A write into the existing file, which the file system could
+    /// not avoid, keeps the metadata of that file, so the recorded permission
+    /// bits and times are applied to it after the copy.
     fn switch_existing(
         &mut self,
         position: usize,
-        path: &AbsPath,
-        staged: &AbsPath,
-        complete: bool,
-        deferred: bool,
+        (path, staged): (&AbsPath, &AbsPath),
+        (complete, deferred): (bool, bool),
+        recorded: Option<&ExtendedMeta>,
     ) -> Result<()> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
@@ -2968,7 +2982,14 @@ impl Tx<'_> {
             handle
                 .set_length(0)
                 .and_then(|()| blob::stream_copy(fs, staged, handle.as_mut(), None).map(|_| ()))
-                .and_then(|()| handle.sync(Durability::Full))
+                .map_err(|error| target_error(index, error))?;
+            if let Some(meta) = recorded {
+                handle
+                    .apply_meta(meta)
+                    .map_err(|error| target_error(index, error))?;
+            }
+            handle
+                .sync(Durability::Full)
                 .map_err(|error| target_error(index, error))?;
             drop(handle);
             let timed = MetaChange {
@@ -2992,6 +3013,15 @@ impl Tx<'_> {
         }
         self.targets[position].staged = None;
         Ok(())
+    }
+
+    /// Whether an undo or a redo recorded the metadata of the state that the
+    /// target is brought back to.
+    fn has_recorded_meta(&self, index: TargetIndex) -> bool {
+        usize::try_from(index.0)
+            .ok()
+            .and_then(|position| self.link.recorded.get(position))
+            .is_some_and(|recorded| recorded.inline.is_some() || recorded.blob.is_some())
     }
 
     fn security_kept(&self, position: usize, path: &AbsPath) -> bool {

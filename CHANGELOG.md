@@ -935,6 +935,11 @@ their own version numbers, described in the specification.
   directory with them; `on_conflict: force` removes them into the undo entry,
   where `redo` brings them back. A link that another program replaced by a link
   with a target of another length counts as changed as well.
+- `redo` of a move over a file across volumes gives the destination the
+  permission bits recorded with the moved content. When the metadata could not
+  be carried to the staged file and the content is copied into the existing
+  file, the recorded metadata is applied to that file after the copy, so the
+  destination no longer keeps the bits of the file it replaced.
 
 ## [0.1.7] - 2026-12-04
 
