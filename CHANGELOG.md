@@ -878,6 +878,11 @@ their own version numbers, described in the specification.
   (`nurt.trash`, `.nurt` and the other names of a journal) when it scans and
   when it reads events, so a run on a watched volume records only its own
   changes and not the entries that its own trash writes.
+- `undo` of a block `steps` or of several entries that changed the same file
+  restores the file once, from before the oldest change, and checks it once
+  against the state after the newest one, and no longer fails with
+  `E_STALE` because the path was restored twice in one transaction. The
+  older changes are marked undone with it.
 
 ## [0.1.7] - 2026-12-04
 
