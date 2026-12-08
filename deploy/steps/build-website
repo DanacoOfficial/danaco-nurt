@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           deploy/steps/build-website
+# Responsibility:   Builds the website of Danaco Nurt for danaco-release.
+# Dependencies:     node, npm
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-08
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+#
+# Usage: deploy/steps/build-website SOURCE OUTPUT
+#   SOURCE  tree of the commit (git archive)
+#   OUTPUT  release directory; receives the content of website/dist and the file RELEASE
+#
+# The site reads the documentation, the specification, the schemas, the
+# installers and the counted numbers from the directories beside website/, so
+# the build runs on the whole tree of the commit.
+set -euo pipefail
+
+source="${1:?missing source directory}"
+output="${2:?missing output directory}"
+
+cd "$source/website"
+npm ci --no-audit --no-fund >/dev/null
+npm run build
+npm run check
+[ -f dist/index.html ] || { echo "build-website: dist/index.html is missing" >&2; exit 1; }
+
+cp -a dist/. "$output/"
+version="$(node -p "require('./package.json').version")"
+{
+  echo "version=$version"
+  echo "built=$(date -u +%Y-%m-%d)"
+  echo "source=website of the commit built by danaco-release"
+  echo "site=${SITE_URL:-https://nurt.danaco-group.pl}/"
+} > "$output/RELEASE"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
