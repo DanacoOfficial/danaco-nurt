@@ -7,6 +7,13 @@ since: 0.1.0
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/commands/notebook.clear_outputs.md -->
+<!-- Responsibility:   Documents notebook.clear_outputs.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # notebook.clear_outputs
 
@@ -100,3 +107,7 @@ notebook.clear_outputs "/home/user/sales.ipynb" id: ["plot"]
 `notebook.cells` wyświetla komórki i ich identyfikatory; `notebook.ops`
 stosuje kilka zmian w jednym zapisie; `read` pokazuje notatnik jako `content`
 wraz z jego komórkami. `help skill: "notebooks"` opisuje pracę z notatnikami.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

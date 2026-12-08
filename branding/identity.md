@@ -2,7 +2,7 @@
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
-<!-- Module:           branding/IDENTITY.md -->
+<!-- Module:           branding/identity.md -->
 <!-- Responsibility:   Specification of the production identity of Danaco Nurt: decisions, values, rules of use, inventory of the branding folder. -->
 <!-- Dependencies:     the files of the branding folder. -->
 <!-- Author:           Danaco Official -->

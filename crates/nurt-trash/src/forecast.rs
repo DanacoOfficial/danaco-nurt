@@ -190,3 +190,7 @@ fn trash_volume(ctx: &JournalCtx, group: &Group) -> Result<VolumeInfo, Irreversi
     // journal can name it, so `undo` cannot bring it back.
     fallback.ok_or_else(|| reason.irreversible())
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

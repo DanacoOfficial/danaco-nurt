@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           branding/guidelines/book_production.py
+# Responsibility:   Implements book_production.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-08
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Write the identity guidelines of Danaco Nurt, edition 0.1.1, as a PDF of 1600 x 900 pages.
 
 The edition describes the production identity 1.0.0 as shipped in release 0.1.1.

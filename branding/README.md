@@ -4,13 +4,13 @@
 <!-- -->
 <!-- Module:           branding/README.md -->
 <!-- Responsibility:   Inventory of the branding folder and the rules of use of the Danaco Nurt identity. -->
-<!-- Dependencies:     IDENTITY.md and the files of this folder. -->
+<!-- Dependencies:     identity.md and the files of this folder. -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.5, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Danaco Nurt identity
 
-This folder holds the production identity 1.0.0 of Danaco Nurt, accepted on 2026-11-26 and shipped with release 0.1.1: the mark, the wordmark, the lockups, the grounds, the application icons, the renders, the approval boards, the print specification and the reference drawings of the terminal banner. The assets are produced from the design pack of Danaco Official and are not regenerated in this repository. `IDENTITY.md` is the specification: decisions, values, construction, rules of use.
+This folder holds the production identity 1.0.0 of Danaco Nurt, accepted on 2026-11-26 and shipped with release 0.1.1: the mark, the wordmark, the lockups, the grounds, the application icons, the renders, the approval boards, the print specification and the reference drawings of the terminal banner. The assets are produced from the design pack of Danaco Official and are not regenerated in this repository. `identity.md` is the specification: decisions, values, construction, rules of use.
 
 ## The mark
 

@@ -57,3 +57,7 @@ What a remote program changes is recorded by the remote engine, and the local tr
 ## Checking on a host
 
 The unit tests run on every system: the messages of `nurt serve`, the command line of `ssh`, the SOAP messages and the steps of WinRM with a scripted connection, the NTLM messages, and the reading of HTTP. The scenario `tools/windows/remote-check.nurt` runs both commands against a Windows host over ssh and over WinRM and against a Linux host over ssh; it takes the names and the credentials from the variables of the environment.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

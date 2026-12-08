@@ -6,6 +6,13 @@ commands: [evaluate, eval]
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/guides/functions.md -->
+<!-- Responsibility:   Documents functions.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # funkcje {#functions}
 
@@ -56,3 +63,7 @@ when apply("double", 21) == 42 {
 ## Pliki funkcji {#files-of-functions}
 
 `import "/srv/lib/deploy.nurt"` wczytuje funkcje pliku przed powiązaniem programu. Plik zawiera wyłącznie instrukcje `define` i `import`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

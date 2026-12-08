@@ -1,11 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           website.src.styles.fonts
- * Responsibility:   Web font faces: Geist and Geist Mono (SIL Open Font License 1.1), variable weight, subset for Polish and English.
- * Dependencies:     src/assets/fonts/geist-variable.woff2, src/assets/fonts/geist-mono-variable.woff2
- */
+/* */
+/* Module:           website/src/styles/fonts.css */
+/* Responsibility:   Web font faces: Geist and Geist Mono (SIL Open Font License 1.1), variable weight, subset for Polish and English. */
+/* Dependencies:     src/assets/fonts/geist-variable.woff2, src/assets/fonts/geist-mono-variable.woff2 */
+/* Author:           Danaco Official */
+/* Version:          0.1.8, 2026-12-08 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 @font-face {
   font-family: 'Geist';
@@ -22,3 +24,7 @@
   font-display: swap;
   src: url('../assets/fonts/geist-mono-variable.woff2') format('woff2');
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

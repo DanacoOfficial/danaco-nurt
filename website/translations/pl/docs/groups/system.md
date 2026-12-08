@@ -5,6 +5,13 @@ summary: Procesy, porty, dyski, host, środowisko, dzienniki systemowe, sygnały
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/translations/pl/docs/groups/system.md -->
+<!-- Responsibility:   Documents system.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grupa system
 
@@ -201,3 +208,7 @@ sleep 2s
 [Grupa administration](administration.md) zarządza usługami, które zgłaszają
 `processes` i `ports`. [Grupa program](program.md) opisuje zainstalowane
 programy. Stroną polecenia `sleep` jest [sleep](../commands/sleep.md).
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

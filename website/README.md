@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           website/README.md -->
+<!-- Responsibility:   Documents README.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # The website of Danaco Nurt
 
@@ -87,7 +94,7 @@ The corporate site `www.danaco-group.pl` introduces the product on the page `dan
 | `config/docs.ts` | which directories of the repository become which documentation sections |
 | `config/downloads.json` | the downloads of the site: the identity files and the training packages, with their titles in both languages |
 | `config/seo.ts`, `config/search.ts`, `config/theme.ts`, `config/icons.ts` | metadata defaults, search limits, colour themes, the icons in use |
-| `src/content/pages/<locale>/<section>/<slug>.mdx` | the authored pages; `AUTHORING.md` is their contract |
+| `src/content/pages/<locale>/<section>/<slug>.mdx` | the authored pages; `authoring.md` is their contract |
 | `src/content.config.ts` | the content collections and their schemas |
 | `src/lib/docs/` | the import of the documentation: front matter, link rewriting, the loader, the navigation model |
 | `src/lib/urls.ts`, `src/lib/pages.ts` | addresses and page lookups |
@@ -150,3 +157,7 @@ The three-dimensional mark (`src/scripts/motion/mark-scene.ts`) is built from th
 | Pagefind | MIT |
 | Geist, Geist Mono | SIL Open Font License 1.1 |
 | Lucide | ISC |
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

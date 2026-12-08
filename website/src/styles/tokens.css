@@ -1,11 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           website.src.styles.tokens
- * Responsibility:   Design tokens of the site: the brand colours of the production identity 1.0.0, the semantic colours of the dark and the light theme, spacing, type, radii, shadows and motion.
- * Dependencies:     none.
- */
+/* */
+/* Module:           website/src/styles/tokens.css */
+/* Responsibility:   Design tokens of the site: the brand colours of the production identity 1.0.0, the semantic colours of the dark and the light theme, spacing, type, radii, shadows and motion. */
+/* Dependencies:     none. */
+/* Author:           Danaco Official */
+/* Version:          0.1.8, 2026-12-08 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 :root {
   --brand-graphite: #0b0c0e;
@@ -177,3 +179,7 @@
     --selection: rgba(163, 114, 42, 0.26);
   }
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

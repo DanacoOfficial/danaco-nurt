@@ -153,3 +153,7 @@ Narzędzie `nurt-js-test262` uruchamia zestaw zgodności test262 na silniku;
 plik `tests/js/test262-baseline.toml` zapisuje liczbę zaliczonych testów.
 Skrypt `tools/node-tests/run_node_tests.py` uruchamia wybrane testy Node.js
 przez `nurt node` i zapisuje `tests/node/status.toml`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -1,11 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           website.src.styles.components.header
- * Responsibility:   The site header: the sticky bar, the navigation, the tools and the menu panel on narrow screens.
- * Dependencies:     website.src.styles.tokens, website.src.styles.components.button
- */
+/* */
+/* Module:           website/src/styles/components/header.css */
+/* Responsibility:   The site header: the sticky bar, the navigation, the tools and the menu panel on narrow screens. */
+/* Dependencies:     website.src.styles.tokens, website.src.styles.components.button */
+/* Author:           Danaco Official */
+/* Version:          0.1.8, 2026-12-08 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .site-header {
   position: sticky;
@@ -218,3 +220,7 @@
 .site-header.is-compact .site-header__tools {
   margin-left: auto;
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

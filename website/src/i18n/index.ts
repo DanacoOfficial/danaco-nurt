@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.i18n.index
+// Module:           website/src/i18n/index.ts
 // Responsibility:   Access to the interface dictionary of a language and the formatting of dates in that language.
 // Dependencies:     website.config.i18n, website.src.i18n.ui.en, website.src.i18n.ui.pl
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { Locale } from '../../config/i18n';
 import { en, type UiStrings } from './ui/en';
@@ -40,3 +43,7 @@ export function formatNumber(value: number, locale: Locale): string {
 }
 
 export type { UiStrings };
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

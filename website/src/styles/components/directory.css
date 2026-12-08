@@ -1,11 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           website.src.styles.components.directory
- * Responsibility:   The directory of the site: columns with a heading, a lead and a list of linked rows; a row shows an icon, a title, a short text and an arrow that moves on hover.
- * Dependencies:     website.src.styles.tokens
- */
+/* */
+/* Module:           website/src/styles/components/directory.css */
+/* Responsibility:   The directory of the site: columns with a heading, a lead and a list of linked rows; a row shows an icon, a title, a short text and an arrow that moves on hover. */
+/* Dependencies:     website.src.styles.tokens */
+/* Author:           Danaco Official */
+/* Version:          0.1.8, 2026-12-08 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .directory {
   display: grid;
@@ -223,3 +225,7 @@
     grid-template-columns: minmax(0, 1.25fr) minmax(20rem, 1fr);
   }
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

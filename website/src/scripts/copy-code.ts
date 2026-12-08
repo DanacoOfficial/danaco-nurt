@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.scripts.copy-code
+// Module:           website/src/scripts/copy-code.ts
 // Responsibility:   Adds a copy button to every code block of a page and copies the text of the block to the clipboard: through the clipboard interface of the browser and, where the browser refuses it, through a selection in a hidden field.
 // Dependencies:     none.
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 function label(name: 'copy' | 'copied' | 'failed'): string {
   const root = document.documentElement;
@@ -71,3 +74,7 @@ document.querySelectorAll<HTMLElement>('.prose pre, .code-block pre, .terminal p
   pre.classList.add('has-copy');
   attach(pre);
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

@@ -74,3 +74,7 @@ The preview (`preview: true`) shows the change of the target and the directories
 ## Checking on a host
 
 The unit tests run on every system: the scanner and the editor of the XML on samples of the file, the commands on a fake system. The scenario for a Windows host with the role Web-Server is `tools/windows/iis-check.nurt`, run with `nurt script` in an elevated session: it creates a pool, a site, a binding, an application and a directory, stops and starts the site, recycles the pool, undoes each change and removes what it created.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

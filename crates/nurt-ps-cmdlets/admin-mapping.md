@@ -2,7 +2,7 @@
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
-<!-- Module:           crates/nurt-ps-cmdlets/ADMIN-MAPPING.md -->
+<!-- Module:           crates/nurt-ps-cmdlets/admin-mapping.md -->
 <!-- Responsibility:   Mapping of the administration cmdlets to the commands of the Nurt engine. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->

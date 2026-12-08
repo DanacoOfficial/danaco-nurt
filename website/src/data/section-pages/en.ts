@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.data.section-pages.en
+// Module:           website/src/data/section-pages/en.ts
 // Responsibility:   The English content of the landing pages of the sections. Every statement summarises a page of the section; figures that the build counts come from website.src.data.facts.
 // Dependencies:     website.src.data.section-pages.types
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { SectionPagesContent } from './types';
 
@@ -339,3 +342,7 @@ export const sectionPagesEn: SectionPagesContent = {
     },
   },
 };
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

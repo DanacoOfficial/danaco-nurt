@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.scripts.menu
+// Module:           website/src/scripts/menu.ts
 // Responsibility:   Opens and closes the navigation panel on narrow screens: the toggle state, the Escape key and the click outside the panel. Fits the header to the width of its navigation, and records a choice made with the language switch, so the first visit of a Polish browser to an English page does not undo it.
 // Dependencies:     none.
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 const button = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
 const panel = document.getElementById('site-menu');
@@ -79,3 +82,7 @@ document.querySelectorAll<HTMLAnchorElement>('.language-switch a').forEach((link
     }
   });
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

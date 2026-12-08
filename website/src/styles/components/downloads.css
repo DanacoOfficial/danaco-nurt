@@ -1,11 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           website.src.styles.components.downloads
- * Responsibility:   The list of downloads: one framed entry per file with the link row (icon, title, size), the content line and the facts (file name, license, SHA-256 sum).
- * Dependencies:     website.src.styles.tokens
- */
+/* */
+/* Module:           website/src/styles/components/downloads.css */
+/* Responsibility:   The list of downloads: one framed entry per file with the link row (icon, title, size), the content line and the facts (file name, license, SHA-256 sum). */
+/* Dependencies:     website.src.styles.tokens */
+/* Author:           Danaco Official */
+/* Version:          0.1.8, 2026-12-08 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .downloads {
   margin-block: var(--space-6);
@@ -100,3 +102,7 @@
 .downloads__sum {
   overflow-wrap: anywhere;
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

@@ -220,3 +220,7 @@ fn a_malformed_line_before_the_last_row_does_not_stop_the_last_row() {
 
     assert_eq!(last_index_row(&fixture.fs, &path).unwrap(), Some(row(2)));
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

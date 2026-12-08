@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.data.docs-descriptions
+// Module:           website/src/data/docs-descriptions.ts
 // Responsibility:   Descriptions for search engines of the documentation pages whose source file has no description of its own and whose first paragraph is longer than a search result shows. Each description states what the page holds in at most 160 characters; the key is the address of the English page, and a language without an entry keeps the description taken from the source.
 // Dependencies:     website.config.i18n
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { Locale } from '../../config/i18n';
 
@@ -127,3 +130,7 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
     pl: 'Drzewa składni Danaco Nurt: tekst programu staje się drzewem nurt-ast/1, a po powiązaniu z katalogiem drzewem nurt-bound/1; Nurt wykonuje drzewo, nie tekst.',
   },
 };
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

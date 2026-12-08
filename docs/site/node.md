@@ -152,3 +152,7 @@ The tool `nurt-js-test262` runs the conformance suite test262 on the engine;
 the file `tests/js/test262-baseline.toml` records the count of passed tests.
 The script `tools/node-tests/run_node_tests.py` runs the selected tests of
 Node.js with `nurt node` and writes `tests/node/status.toml`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.content.config
+// Module:           website/src/content.config.ts
 // Responsibility:   Content collections: the authored pages in two languages, the imported documentation and the translations of the imported documentation.
 // Dependencies:     astro:content, astro/loaders, website.config.sections, website.src.lib.docs.loader
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
@@ -52,3 +55,7 @@ const docsTranslations = defineCollection({
 });
 
 export const collections = { pages, docs, docsTranslations };
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

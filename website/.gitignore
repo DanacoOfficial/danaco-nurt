@@ -5,6 +5,9 @@
 # Module:           website/.gitignore
 # Responsibility:   Paths of the website that Git does not track: installed packages, build outputs, the downloads and the published repository files made by the build and the cache of the build.
 # Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.8, 2026-12-08
+# License:          see the LICENSE file or https://www.danaco-group.pl
 
 node_modules/
 dist/
@@ -16,3 +19,7 @@ public/schema/
 .astro/
 .DS_Store
 *.log
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

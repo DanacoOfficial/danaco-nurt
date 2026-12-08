@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           bench/data/DATASHEET.md -->
+<!-- Responsibility:   Documents DATASHEET.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Datasheet: nurt-bench pairs
 
 Data set of pairs "task → Danaco Nurt program", format `nurt-bench-pair/2`
@@ -84,3 +91,7 @@ services; example hosts use `example.com`.
   to train models that are later evaluated on the held-out set.
 - The programs follow version 1 of the language; later versions may accept
   other forms.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

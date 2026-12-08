@@ -1,3 +1,14 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           crates/nurt-shcompat/progress.md -->
+<!-- Responsibility:   Documents progress.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.8, 2026-12-08 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
 # nurt-shcompat: progress of the conformance corpus
 
 Reference shells: `/usr/bin/bash` 5.3.9 (locale C) for the dialect `bash`;
@@ -64,3 +75,7 @@ nurt-shcompat -j 6` (all unit, behaviour, conformance and doc tests) pass.
 * The values of the computed variables in `declare -p` without names
   (`RANDOM`, `SECONDS`, `BASHPID`, `LINENO` and others) are not printed, as in
   bash; their order and attributes equal those of bash.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

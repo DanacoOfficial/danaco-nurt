@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.lib.markdown.hast-command-links
+// Module:           website/src/lib/markdown/hast-command-links.ts
 // Responsibility:   Hast plugin of the Sätteri Markdown processor that links a command name written as inline code to the page of that command in the language of the document. A name with a group (git.status) is linked wherever it stands; a name without a group (find) is also an ordinary word, a parameter or a value, so it is linked only in running text, not in a table, and two names that mostly stand for a value or a field are left out. Code in a code block, in a link or a linked card, in a heading and on the page of the command itself stays as it is.
 // Dependencies:     satteri, node:fs, node:path, website.config.site
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -86,3 +89,7 @@ export const commandLinks = defineHastPlugin({
     },
   },
 });
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

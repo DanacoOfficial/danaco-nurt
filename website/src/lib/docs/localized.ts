@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.src.lib.docs.localized
+// Module:           website/src/lib/docs/localized.ts
 // Responsibility:   The documentation seen in one language: the title, the description and the address of each entry, taken from the Polish translation where one exists and from the English original otherwise.
 // Dependencies:     website.config.i18n, website.src.lib.docs.model, website.src.lib.docs.translations, website.src.lib.urls
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { Locale } from '../../../config/i18n';
 import { entryUrl, type DocsEntry } from './model';
@@ -35,3 +38,7 @@ export async function localizedDocs(locale: Locale): Promise<LocalizedDocs> {
     translated: (entry) => translations.has(entry.id),
   };
 }
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

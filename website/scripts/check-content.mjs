@@ -2,9 +2,12 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           website.scripts.check-content
-// Responsibility:   Checks the authored pages against the map of the site: every slug of config/sections.ts has a page in every locale and no page lies outside the map, the front matter names its own section, the description is 40 to 220 characters long, every related slug exists, the prose of a page stays within 1000 words, and no page carries a phrase that announces an absence, a limit or a justification (the editorial rule of AUTHORING.md). The exit code is 1 when a check fails.
+// Module:           website/scripts/check-content.mjs
+// Responsibility:   Checks the authored pages against the map of the site: every slug of config/sections.ts has a page in every locale and no page lies outside the map, the front matter names its own section, the description is 40 to 220 characters long, every related slug exists, the prose of a page stays within 1000 words, and no page carries a phrase that announces an absence, a limit or a justification (the editorial rule of authoring.md). The exit code is 1 when a check fails.
 // Dependencies:     node:fs, node:path, yaml, website.config.sections
+// Author:           Danaco Official
+// Version:          0.1.8, 2026-12-08
+// License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -45,7 +48,7 @@ function proseWords(body) {
   return prose.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 }
 
-// The editorial rule of AUTHORING.md section 3: a page states what the product is and does. These phrases announce an absence, a limit or a justification and are not written.
+// The editorial rule of authoring.md section 3: a page states what the product is and does. These phrases announce an absence, a limit or a justification and are not written.
 const editorialPatterns = {
   en: [
     /\bnot (yet|published|measured|verified|recorded|confirmed|audited|released|claimed)\b/i,
@@ -151,3 +154,7 @@ for (const line of problems) {
 }
 console.log(`check-content: ${expected.size} slugs × ${locales.length} locales, ${problems.length} errors, ${warnings.length} warnings`);
 process.exit(problems.length > 0 ? 1 : 0);
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

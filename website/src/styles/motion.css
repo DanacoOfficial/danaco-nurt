@@ -1,11 +1,13 @@
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
-/*
- * Module:           website.src.styles.motion
- * Responsibility:   The motion layer: entrances of elements as they scroll into view, the opening of the hero, the flow of the stream trace, the perspective tilt and highlight of cards, and the movement of buttons. Every rule applies only under the class motion of the document, which the head script sets when the reader has not asked for reduced motion; the list of entering elements equals the list in website.src.scripts.motion.targets.
- * Dependencies:     website.src.styles.tokens
- */
+/* */
+/* Module:           website/src/styles/motion.css */
+/* Responsibility:   The motion layer: entrances of elements as they scroll into view, the opening of the hero, the flow of the stream trace, the perspective tilt and highlight of cards, and the movement of buttons. Every rule applies only under the class motion of the document, which the head script sets when the reader has not asked for reduced motion; the list of entering elements equals the list in website.src.scripts.motion.targets. */
+/* Dependencies:     website.src.styles.tokens */
+/* Author:           Danaco Official */
+/* Version:          0.1.8, 2026-12-08 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 :root {
   --motion-enter: 720ms;
@@ -206,3 +208,7 @@
     transition: none !important;
   }
 }
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

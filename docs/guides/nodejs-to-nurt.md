@@ -140,3 +140,7 @@ Nurt is not a general language for programs of any size, and the forms below do 
 | `require`, `import` of JavaScript | `run` of the program, or a recipe |
 
 Every example above is a form of the catalog, and `nurt migrate` and the correction of the command line translate the forms of bash and PowerShell, not those of JavaScript.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
