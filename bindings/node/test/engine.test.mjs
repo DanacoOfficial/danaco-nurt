@@ -62,7 +62,7 @@ describe("the real engine", { skip }, () => {
   it("serves a schema and rejects an unknown one", async () => {
     await withClient(engine(), async (client) => {
       assert.equal((await client.schema("ast")).title, "nurt-ast/1");
-      await assert.rejects(client.schema("unknown"), (error) => error.status === "NURT_E_ARG");
+      await assert.rejects(client.schema("unknown"), (error) => /** @type {{ status?: string }} */ (error).status === "NURT_E_ARG");
     });
   });
 

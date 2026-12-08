@@ -154,6 +154,6 @@
     "@vscode/vsce": "^3.0.0",
     "mocha": "^11.7.0",
     "ovsx": "^0.10.0",
-    "typescript": "^5.5.0"
+    "typescript": "5.9.3"
   }
 }
