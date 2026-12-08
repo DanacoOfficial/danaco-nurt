@@ -694,342 +694,15 @@ impl Module for StringModule {
         args: &[Value],
         cx: &mut dyn CallContext,
     ) -> MemberResult {
-        let Value::String(text) = target else {
+        let Value::String(_) = target else {
             return Ok(None);
         };
-        let u = u16s(text);
-        let len = u.len();
-        let argc = args.len();
-        let result: Value = match name {
-            "substring" => {
-                if argc == 0 || argc > 2 {
-                    return Err(no_overload("Substring", argc));
-                }
-                let start = to_i64(cx, &arg(args, 0))?;
-                if start < 0 {
-                    return Err(RuntimeError::new(
-                        "System.ArgumentOutOfRangeException",
-                        "StartIndex cannot be less than zero. (Parameter 'startIndex')",
-                    ));
-                }
-                if num_traits::AsPrimitive::<usize>::as_(start) > len {
-                    return Err(RuntimeError::new(
-                        "System.ArgumentOutOfRangeException",
-                        "startIndex cannot be larger than length of string. (Parameter 'startIndex')",
-                    ));
-                }
-                let start = num_traits::AsPrimitive::<usize>::as_(start);
-                let count = if argc == 2 {
-                    let c = to_i64(cx, &arg(args, 1))?;
-                    if c < 0 || start + num_traits::AsPrimitive::<usize>::as_(c) > len {
-                        return Err(RuntimeError::new(
-                            "System.ArgumentOutOfRangeException",
-                            "Index and length must refer to a location within the string. (Parameter 'length')",
-                        ));
-                    }
-                    num_traits::AsPrimitive::<usize>::as_(c)
-                } else {
-                    len - start
-                };
-                Value::string(from_u16(u.get(start..start + count).unwrap_or_default()))
+        for group in STRING_CALL_GROUPS {
+            if let Ok(value) = group(target, name, args, cx)? {
+                return Ok(value);
             }
-            "indexof" | "lastindexof" => {
-                if argc == 0 || argc > 4 {
-                    return Err(no_overload(name, argc));
-                }
-                let needle = needle_units(cx, &arg(args, 0), "value")?;
-                let mut ic = false;
-                let mut numbers: Vec<i64> = Vec::new();
-                for arg in args.get(1..).unwrap_or_default() {
-                    match arg {
-                        Value::Enum(_) | Value::Bool(_) => ic = ignore_case_of(arg),
-                        other => numbers.push(to_i64(cx, other)?),
-                    }
-                }
-                let last = name == "lastindexof";
-                let found = if !last {
-                    let start = numbers.first().copied().unwrap_or(0);
-                    if start < 0 || num_traits::AsPrimitive::<usize>::as_(start) > len {
-                        return Err(arg_range("startIndex"));
-                    }
-                    let end = match numbers.get(1) {
-                        Some(count) => {
-                            let end = num_traits::AsPrimitive::<usize>::as_(start)
-                                + num_traits::AsPrimitive::<usize>::as_((*count).max(0));
-                            if end > len {
-                                return Err(arg_range("count"));
-                            }
-                            end
-                        }
-                        None => len,
-                    };
-                    find_units(
-                        u.get(..end).unwrap_or_default(),
-                        &needle,
-                        num_traits::AsPrimitive::<usize>::as_(start),
-                        ic,
-                    )
-                } else {
-                    let start = match numbers.first() {
-                        Some(s) => {
-                            if *s < 0 || num_traits::AsPrimitive::<usize>::as_(*s) >= len.max(1) {
-                                if len == 0 && *s <= 0 {
-                                    0
-                                } else {
-                                    return Err(arg_range("startIndex"));
-                                }
-                            } else {
-                                num_traits::AsPrimitive::<usize>::as_(*s)
-                            }
-                        }
-                        None => len.saturating_sub(1),
-                    };
-                    let lower = match numbers.get(1) {
-                        Some(count) => (start + 1)
-                            .saturating_sub(num_traits::AsPrimitive::<usize>::as_((*count).max(0))),
-                        None => 0,
-                    };
-                    let end = if len == 0 { 0 } else { start + 1 };
-                    let lower = lower.min(end);
-                    rfind_units(
-                        u.get(lower..end).unwrap_or_default(),
-                        &needle,
-                        end - lower,
-                        ic,
-                    )
-                    .map(|p| p + lower)
-                };
-                Value::Int32(found.map_or(-1, num_traits::AsPrimitive::<i32>::as_))
-            }
-            "indexofany" | "lastindexofany" => {
-                if argc == 0 {
-                    return Err(no_overload(name, argc));
-                }
-                let set = needle_set(cx, &arg(args, 0))?;
-                let start = if argc >= 2 {
-                    to_usize(cx, &arg(args, 1), "startIndex")?
-                } else {
-                    0
-                };
-                let found = if name == "indexofany" {
-                    (start..len).find(|&i| u.get(i).is_some_and(|unit| set.contains(unit)))
-                } else {
-                    (0..len)
-                        .rev()
-                        .find(|&i| u.get(i).is_some_and(|unit| set.contains(unit)))
-                };
-                Value::Int32(found.map_or(-1, num_traits::AsPrimitive::<i32>::as_))
-            }
-            "contains" => {
-                if argc == 0 || argc > 2 {
-                    return Err(no_overload("Contains", argc));
-                }
-                let needle = needle_units(cx, &arg(args, 0), "value")?;
-                let ic = argc == 2 && ignore_case_of(&arg(args, 1));
-                Value::Bool(find_units(&u, &needle, 0, ic).is_some())
-            }
-            "startswith" | "endswith" => {
-                if argc == 0 || argc > 3 {
-                    return Err(no_overload(name, argc));
-                }
-                let needle = needle_units(cx, &arg(args, 0), "value")?;
-                let ic = args.get(1).is_some_and(ignore_case_of);
-                let (h, n) = if ic {
-                    (fold_units(&u), fold_units(&needle))
-                } else {
-                    (u.clone(), needle)
-                };
-                Value::Bool(if name == "startswith" {
-                    h.starts_with(&n)
-                } else {
-                    h.ends_with(&n)
-                })
-            }
-            "replace" => {
-                if !(2..=4).contains(&argc) {
-                    return Err(no_overload("Replace", argc));
-                }
-                let old = needle_units(cx, &arg(args, 0), "oldValue")?;
-                if old.is_empty() {
-                    return Err(RuntimeError::argument(
-                        "String cannot be of zero length. (Parameter 'oldValue')",
-                    ));
-                }
-                let new = match &arg(args, 1) {
-                    Value::Char(c) => vec![*c],
-                    other => u16s(&text_arg(cx, other)),
-                };
-                let ic = args.get(2).is_some_and(ignore_case_of);
-                let mut out: Vec<u16> = Vec::with_capacity(len);
-                let mut pos = 0usize;
-                while let Some(hit) = find_units(&u, &old, pos, ic) {
-                    out.extend_from_slice(u.get(pos..hit).unwrap_or_default());
-                    out.extend_from_slice(&new);
-                    pos = hit + old.len();
-                }
-                out.extend_from_slice(u.get(pos..).unwrap_or_default());
-                Value::string(from_u16(&out))
-            }
-            "split" => {
-                let mut options: i128 = 0;
-                let mut count: i64 = -1;
-                let mut sep_value: Option<&Value> = None;
-                for (i, arg) in args.iter().enumerate() {
-                    if i == 0 {
-                        sep_value = Some(arg);
-                        continue;
-                    }
-                    match arg {
-                        Value::Enum(e) => options = e.value,
-                        other => match plain_i128(other) {
-                            Some(n)
-                                if args.len() >= 2
-                                    && i == 1
-                                    && !matches!(other, Value::Enum(_)) =>
-                            {
-                                count = num_traits::AsPrimitive::<i64>::as_(n);
-                            }
-                            Some(n) => options = n,
-                            None => {
-                                if let Some(flags) =
-                                    enum_arg(other, crate::enums::STRING_SPLIT_OPTIONS)
-                                {
-                                    options = flags;
-                                }
-                            }
-                        },
-                    }
-                }
-                if args.len() == 3 {
-                    if let Some(n) = plain_i128(&arg(args, 1)) {
-                        count = num_traits::AsPrimitive::<i64>::as_(n);
-                    }
-                    if let Some(flags) = enum_arg(&arg(args, 2), crate::enums::STRING_SPLIT_OPTIONS)
-                    {
-                        options = flags;
-                    }
-                }
-                let seps = separators(cx, sep_value)?;
-                if matches!(&seps, Seps::Chars(c) if c.is_empty())
-                    || matches!(&seps, Seps::Strings(s) if s.is_empty())
-                {
-                    return Ok(Some(string_pieces(cx, vec![u.clone()])));
-                }
-                string_pieces(cx, split_units(&u, &seps, count, options))
-            }
-            "trim" | "trimstart" | "trimend" => {
-                let set = trim_set(cx, args)?;
-                let start = name != "trimend";
-                let end = name != "trimstart";
-                Value::string(from_u16(&trim_units(&u, &set, start, end)))
-            }
-            "padleft" => pad(cx, &u, args, true)?,
-            "padright" => pad(cx, &u, args, false)?,
-            "toupper" | "toupperinvariant" => Value::string(text.to_uppercase()),
-            "tolower" | "tolowerinvariant" => Value::string(text.to_lowercase()),
-            "insert" => {
-                if argc != 2 {
-                    return Err(no_overload("Insert", argc));
-                }
-                let at = to_usize(cx, &arg(args, 0), "startIndex")?;
-                if at > len {
-                    return Err(arg_range("startIndex"));
-                }
-                let add = u16s(&text_arg(cx, &arg(args, 1)));
-                let mut out = u.get(..at).unwrap_or_default().to_vec();
-                out.extend(add);
-                out.extend_from_slice(u.get(at..).unwrap_or_default());
-                Value::string(from_u16(&out))
-            }
-            "remove" => {
-                if argc == 0 || argc > 2 {
-                    return Err(no_overload("Remove", argc));
-                }
-                let at = to_usize(cx, &arg(args, 0), "startIndex")?;
-                if at > len {
-                    return Err(arg_range("startIndex"));
-                }
-                let count = if argc == 2 {
-                    to_usize(cx, &arg(args, 1), "count")?
-                } else {
-                    len - at
-                };
-                if at + count > len {
-                    return Err(arg_range("count"));
-                }
-                let mut out = u.get(..at).unwrap_or_default().to_vec();
-                out.extend_from_slice(u.get(at + count..).unwrap_or_default());
-                Value::string(from_u16(&out))
-            }
-            "tochararray" => {
-                if argc == 2 {
-                    let start = to_usize(cx, &arg(args, 0), "startIndex")?;
-                    let count = to_usize(cx, &arg(args, 1), "length")?;
-                    if start + count > len {
-                        return Err(arg_range("length"));
-                    }
-                    char_array(cx, u.get(start..start + count).unwrap_or_default())
-                } else {
-                    char_array(cx, &u)
-                }
-            }
-            "normalize" => {
-                let form = match args.first() {
-                    Some(v) => enum_arg(v, crate::enums::NORMALIZATION_FORM).unwrap_or(1),
-                    None => 1,
-                };
-                let normalized: String = match form {
-                    2 => text.nfd().collect(),
-                    5 => text.nfkc().collect(),
-                    6 => text.nfkd().collect(),
-                    _ => text.nfc().collect(),
-                };
-                Value::string(normalized)
-            }
-            "isnormalized" => {
-                let normalized: String = text.nfc().collect();
-                Value::Bool(normalized == **text)
-            }
-            "chars" => {
-                if argc != 1 {
-                    return Err(no_overload("Chars", argc));
-                }
-                let i = to_i64(cx, &arg(args, 0))?;
-                if i < 0 || num_traits::AsPrimitive::<usize>::as_(i) >= len {
-                    return Err(RuntimeError::new(
-                        "System.IndexOutOfRangeException",
-                        "Index was outside the bounds of the array.",
-                    ));
-                }
-                Value::Char(
-                    u.get(num_traits::AsPrimitive::<usize>::as_(i))
-                        .copied()
-                        .unwrap_or_default(),
-                )
-            }
-            "equals" if argc == 2 => {
-                let other = text_arg(cx, &arg(args, 0));
-                let equal = if ignore_case_of(&arg(args, 1)) {
-                    fold_case(text) == fold_case(&other)
-                } else {
-                    **text == *other
-                };
-                Value::Bool(equal)
-            }
-            "compareto" if argc == 1 => {
-                if arg(args, 0).is_null() {
-                    return Ok(Some(Value::Int32(1)));
-                }
-                let other = text_arg(cx, &arg(args, 0));
-                Value::Int32(compare_strings(text, &other, None, false))
-            }
-            "tostring" | "clone" | "trim_end" if argc <= 1 => target.clone(),
-            "getenumerator" | "tolist" => return Ok(None),
-            "lines" => return Ok(None),
-            "copyto" => return Ok(None),
-            _ => return Ok(None),
-        };
-        Ok(Some(result))
+        }
+        Ok(None)
     }
 
     fn static_members(&self) -> Vec<MemberInfo> {
@@ -1177,6 +850,542 @@ impl Module for StringModule {
         )
     }
 }
+
+/// Handles the members of `string_call` from `substring` onward that belong to this group.
+fn string_call_substring(
+    target: &Value,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> Result<Result<Option<Value>, ()>, RuntimeError> {
+    let text = match target {
+        Value::String(t) => t,
+        _ => return Ok(Ok(None)),
+    };
+    let u = u16s(text);
+    let len = u.len();
+    let argc = args.len();
+    let result: Value = match name {
+        "substring" => {
+            if argc == 0 || argc > 2 {
+                return Err(no_overload("Substring", argc));
+            }
+            let start = to_i64(cx, &arg(args, 0))?;
+            if start < 0 {
+                return Err(RuntimeError::new(
+                    "System.ArgumentOutOfRangeException",
+                    "StartIndex cannot be less than zero. (Parameter 'startIndex')",
+                ));
+            }
+            if num_traits::AsPrimitive::<usize>::as_(start) > len {
+                return Err(RuntimeError::new(
+                    "System.ArgumentOutOfRangeException",
+                    "startIndex cannot be larger than length of string. (Parameter 'startIndex')",
+                ));
+            }
+            let start = num_traits::AsPrimitive::<usize>::as_(start);
+            let count = if argc == 2 {
+                let c = to_i64(cx, &arg(args, 1))?;
+                if c < 0 || start + num_traits::AsPrimitive::<usize>::as_(c) > len {
+                    return Err(RuntimeError::new(
+                        "System.ArgumentOutOfRangeException",
+                        "Index and length must refer to a location within the string. (Parameter 'length')",
+                    ));
+                }
+                num_traits::AsPrimitive::<usize>::as_(c)
+            } else {
+                len - start
+            };
+            Value::string(from_u16(u.get(start..start + count).unwrap_or_default()))
+        }
+        _ => return Ok(Err(())),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `string_call` from `indexof` onward that belong to this group.
+fn string_call_indexof(
+    target: &Value,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> Result<Result<Option<Value>, ()>, RuntimeError> {
+    let text = match target {
+        Value::String(t) => t,
+        _ => return Ok(Ok(None)),
+    };
+    let u = u16s(text);
+    let len = u.len();
+    let argc = args.len();
+    let result: Value = match name {
+        "indexof" | "lastindexof" => {
+            if argc == 0 || argc > 4 {
+                return Err(no_overload(name, argc));
+            }
+            let needle = needle_units(cx, &arg(args, 0), "value")?;
+            let mut ic = false;
+            let mut numbers: Vec<i64> = Vec::new();
+            for arg in args.get(1..).unwrap_or_default() {
+                match arg {
+                    Value::Enum(_) | Value::Bool(_) => ic = ignore_case_of(arg),
+                    other => numbers.push(to_i64(cx, other)?),
+                }
+            }
+            let last = name == "lastindexof";
+            let found = if !last {
+                let start = numbers.first().copied().unwrap_or(0);
+                if start < 0 || num_traits::AsPrimitive::<usize>::as_(start) > len {
+                    return Err(arg_range("startIndex"));
+                }
+                let end = match numbers.get(1) {
+                    Some(count) => {
+                        let end = num_traits::AsPrimitive::<usize>::as_(start)
+                            + num_traits::AsPrimitive::<usize>::as_((*count).max(0));
+                        if end > len {
+                            return Err(arg_range("count"));
+                        }
+                        end
+                    }
+                    None => len,
+                };
+                find_units(
+                    u.get(..end).unwrap_or_default(),
+                    &needle,
+                    num_traits::AsPrimitive::<usize>::as_(start),
+                    ic,
+                )
+            } else {
+                let start = match numbers.first() {
+                    Some(s) => {
+                        if *s < 0 || num_traits::AsPrimitive::<usize>::as_(*s) >= len.max(1) {
+                            if len == 0 && *s <= 0 {
+                                0
+                            } else {
+                                return Err(arg_range("startIndex"));
+                            }
+                        } else {
+                            num_traits::AsPrimitive::<usize>::as_(*s)
+                        }
+                    }
+                    None => len.saturating_sub(1),
+                };
+                let lower = match numbers.get(1) {
+                    Some(count) => (start + 1)
+                        .saturating_sub(num_traits::AsPrimitive::<usize>::as_((*count).max(0))),
+                    None => 0,
+                };
+                let end = if len == 0 { 0 } else { start + 1 };
+                let lower = lower.min(end);
+                rfind_units(
+                    u.get(lower..end).unwrap_or_default(),
+                    &needle,
+                    end - lower,
+                    ic,
+                )
+                .map(|p| p + lower)
+            };
+            Value::Int32(found.map_or(-1, num_traits::AsPrimitive::<i32>::as_))
+        }
+        _ => return Ok(Err(())),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `string_call` from `indexofany` onward that belong to this group.
+fn string_call_indexofany(
+    target: &Value,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> Result<Result<Option<Value>, ()>, RuntimeError> {
+    let text = match target {
+        Value::String(t) => t,
+        _ => return Ok(Ok(None)),
+    };
+    let u = u16s(text);
+    let len = u.len();
+    let argc = args.len();
+    let result: Value = match name {
+        "indexofany" | "lastindexofany" => {
+            if argc == 0 {
+                return Err(no_overload(name, argc));
+            }
+            let set = needle_set(cx, &arg(args, 0))?;
+            let start = if argc >= 2 {
+                to_usize(cx, &arg(args, 1), "startIndex")?
+            } else {
+                0
+            };
+            let found = if name == "indexofany" {
+                (start..len).find(|&i| u.get(i).is_some_and(|unit| set.contains(unit)))
+            } else {
+                (0..len)
+                    .rev()
+                    .find(|&i| u.get(i).is_some_and(|unit| set.contains(unit)))
+            };
+            Value::Int32(found.map_or(-1, num_traits::AsPrimitive::<i32>::as_))
+        }
+        "contains" => {
+            if argc == 0 || argc > 2 {
+                return Err(no_overload("Contains", argc));
+            }
+            let needle = needle_units(cx, &arg(args, 0), "value")?;
+            let ic = argc == 2 && ignore_case_of(&arg(args, 1));
+            Value::Bool(find_units(&u, &needle, 0, ic).is_some())
+        }
+        _ => return Ok(Err(())),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `string_call` from `startswith` onward that belong to this group.
+fn string_call_startswith(
+    target: &Value,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> Result<Result<Option<Value>, ()>, RuntimeError> {
+    let text = match target {
+        Value::String(t) => t,
+        _ => return Ok(Ok(None)),
+    };
+    let u = u16s(text);
+    let argc = args.len();
+    let result: Value = match name {
+        "startswith" | "endswith" => {
+            if argc == 0 || argc > 3 {
+                return Err(no_overload(name, argc));
+            }
+            let needle = needle_units(cx, &arg(args, 0), "value")?;
+            let ic = args.get(1).is_some_and(ignore_case_of);
+            let (h, n) = if ic {
+                (fold_units(&u), fold_units(&needle))
+            } else {
+                (u.clone(), needle)
+            };
+            Value::Bool(if name == "startswith" {
+                h.starts_with(&n)
+            } else {
+                h.ends_with(&n)
+            })
+        }
+        _ => return Ok(Err(())),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `string_call` from `replace` onward that belong to this group.
+fn string_call_replace(
+    target: &Value,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> Result<Result<Option<Value>, ()>, RuntimeError> {
+    let text = match target {
+        Value::String(t) => t,
+        _ => return Ok(Ok(None)),
+    };
+    let u = u16s(text);
+    let len = u.len();
+    let argc = args.len();
+    let result: Value = match name {
+        "replace" => {
+            if !(2..=4).contains(&argc) {
+                return Err(no_overload("Replace", argc));
+            }
+            let old = needle_units(cx, &arg(args, 0), "oldValue")?;
+            if old.is_empty() {
+                return Err(RuntimeError::argument(
+                    "String cannot be of zero length. (Parameter 'oldValue')",
+                ));
+            }
+            let new = match &arg(args, 1) {
+                Value::Char(c) => vec![*c],
+                other => u16s(&text_arg(cx, other)),
+            };
+            let ic = args.get(2).is_some_and(ignore_case_of);
+            let mut out: Vec<u16> = Vec::with_capacity(len);
+            let mut pos = 0usize;
+            while let Some(hit) = find_units(&u, &old, pos, ic) {
+                out.extend_from_slice(u.get(pos..hit).unwrap_or_default());
+                out.extend_from_slice(&new);
+                pos = hit + old.len();
+            }
+            out.extend_from_slice(u.get(pos..).unwrap_or_default());
+            Value::string(from_u16(&out))
+        }
+        _ => return Ok(Err(())),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `string_call` from `split` onward that belong to this group.
+fn string_call_split(
+    target: &Value,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> Result<Result<Option<Value>, ()>, RuntimeError> {
+    let text = match target {
+        Value::String(t) => t,
+        _ => return Ok(Ok(None)),
+    };
+    let u = u16s(text);
+    let result: Value = match name {
+        "split" => {
+            let mut options: i128 = 0;
+            let mut count: i64 = -1;
+            let mut sep_value: Option<&Value> = None;
+            for (i, arg) in args.iter().enumerate() {
+                if i == 0 {
+                    sep_value = Some(arg);
+                    continue;
+                }
+                match arg {
+                    Value::Enum(e) => options = e.value,
+                    other => match plain_i128(other) {
+                        Some(n)
+                            if args.len() >= 2 && i == 1 && !matches!(other, Value::Enum(_)) =>
+                        {
+                            count = num_traits::AsPrimitive::<i64>::as_(n);
+                        }
+                        Some(n) => options = n,
+                        None => {
+                            if let Some(flags) = enum_arg(other, crate::enums::STRING_SPLIT_OPTIONS)
+                            {
+                                options = flags;
+                            }
+                        }
+                    },
+                }
+            }
+            if args.len() == 3 {
+                if let Some(n) = plain_i128(&arg(args, 1)) {
+                    count = num_traits::AsPrimitive::<i64>::as_(n);
+                }
+                if let Some(flags) = enum_arg(&arg(args, 2), crate::enums::STRING_SPLIT_OPTIONS) {
+                    options = flags;
+                }
+            }
+            let seps = separators(cx, sep_value)?;
+            if matches!(&seps, Seps::Chars(c) if c.is_empty())
+                || matches!(&seps, Seps::Strings(s) if s.is_empty())
+            {
+                return Ok(Ok(Some(string_pieces(cx, vec![u.clone()]))));
+            }
+            string_pieces(cx, split_units(&u, &seps, count, options))
+        }
+        _ => return Ok(Err(())),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `string_call` from `trim` onward that belong to this group.
+fn string_call_trim(
+    target: &Value,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> Result<Result<Option<Value>, ()>, RuntimeError> {
+    let text = match target {
+        Value::String(t) => t,
+        _ => return Ok(Ok(None)),
+    };
+    let u = u16s(text);
+    let len = u.len();
+    let argc = args.len();
+    let result: Value = match name {
+        "trim" | "trimstart" | "trimend" => {
+            let set = trim_set(cx, args)?;
+            let start = name != "trimend";
+            let end = name != "trimstart";
+            Value::string(from_u16(&trim_units(&u, &set, start, end)))
+        }
+        "padleft" => pad(cx, &u, args, true)?,
+        "padright" => pad(cx, &u, args, false)?,
+        "toupper" | "toupperinvariant" => Value::string(text.to_uppercase()),
+        "tolower" | "tolowerinvariant" => Value::string(text.to_lowercase()),
+        "insert" => {
+            if argc != 2 {
+                return Err(no_overload("Insert", argc));
+            }
+            let at = to_usize(cx, &arg(args, 0), "startIndex")?;
+            if at > len {
+                return Err(arg_range("startIndex"));
+            }
+            let add = u16s(&text_arg(cx, &arg(args, 1)));
+            let mut out = u.get(..at).unwrap_or_default().to_vec();
+            out.extend(add);
+            out.extend_from_slice(u.get(at..).unwrap_or_default());
+            Value::string(from_u16(&out))
+        }
+        _ => return Ok(Err(())),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `string_call` from `remove` onward that belong to this group.
+fn string_call_remove(
+    target: &Value,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> Result<Result<Option<Value>, ()>, RuntimeError> {
+    let text = match target {
+        Value::String(t) => t,
+        _ => return Ok(Ok(None)),
+    };
+    let u = u16s(text);
+    let len = u.len();
+    let argc = args.len();
+    let result: Value = match name {
+        "remove" => {
+            if argc == 0 || argc > 2 {
+                return Err(no_overload("Remove", argc));
+            }
+            let at = to_usize(cx, &arg(args, 0), "startIndex")?;
+            if at > len {
+                return Err(arg_range("startIndex"));
+            }
+            let count = if argc == 2 {
+                to_usize(cx, &arg(args, 1), "count")?
+            } else {
+                len - at
+            };
+            if at + count > len {
+                return Err(arg_range("count"));
+            }
+            let mut out = u.get(..at).unwrap_or_default().to_vec();
+            out.extend_from_slice(u.get(at + count..).unwrap_or_default());
+            Value::string(from_u16(&out))
+        }
+        "tochararray" => {
+            if argc == 2 {
+                let start = to_usize(cx, &arg(args, 0), "startIndex")?;
+                let count = to_usize(cx, &arg(args, 1), "length")?;
+                if start + count > len {
+                    return Err(arg_range("length"));
+                }
+                char_array(cx, u.get(start..start + count).unwrap_or_default())
+            } else {
+                char_array(cx, &u)
+            }
+        }
+        _ => return Ok(Err(())),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `string_call` from `normalize` onward that belong to this group.
+fn string_call_normalize(
+    target: &Value,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> Result<Result<Option<Value>, ()>, RuntimeError> {
+    let text = match target {
+        Value::String(t) => t,
+        _ => return Ok(Ok(None)),
+    };
+    let u = u16s(text);
+    let len = u.len();
+    let argc = args.len();
+    let result: Value = match name {
+        "normalize" => {
+            let form = match args.first() {
+                Some(v) => enum_arg(v, crate::enums::NORMALIZATION_FORM).unwrap_or(1),
+                None => 1,
+            };
+            let normalized: String = match form {
+                2 => text.nfd().collect(),
+                5 => text.nfkc().collect(),
+                6 => text.nfkd().collect(),
+                _ => text.nfc().collect(),
+            };
+            Value::string(normalized)
+        }
+        "isnormalized" => {
+            let normalized: String = text.nfc().collect();
+            Value::Bool(normalized == **text)
+        }
+        "chars" => {
+            if argc != 1 {
+                return Err(no_overload("Chars", argc));
+            }
+            let i = to_i64(cx, &arg(args, 0))?;
+            if i < 0 || num_traits::AsPrimitive::<usize>::as_(i) >= len {
+                return Err(RuntimeError::new(
+                    "System.IndexOutOfRangeException",
+                    "Index was outside the bounds of the array.",
+                ));
+            }
+            Value::Char(
+                u.get(num_traits::AsPrimitive::<usize>::as_(i))
+                    .copied()
+                    .unwrap_or_default(),
+            )
+        }
+        _ => return Ok(Err(())),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// Handles the members of `string_call` from `equals` onward that belong to this group.
+fn string_call_equals(
+    target: &Value,
+    name: &str,
+    args: &[Value],
+    cx: &mut dyn CallContext,
+) -> Result<Result<Option<Value>, ()>, RuntimeError> {
+    let text = match target {
+        Value::String(t) => t,
+        _ => return Ok(Ok(None)),
+    };
+    let argc = args.len();
+    let result: Value = match name {
+        "equals" if argc == 2 => {
+            let other = text_arg(cx, &arg(args, 0));
+            let equal = if ignore_case_of(&arg(args, 1)) {
+                fold_case(text) == fold_case(&other)
+            } else {
+                **text == *other
+            };
+            Value::Bool(equal)
+        }
+        "compareto" if argc == 1 => {
+            if arg(args, 0).is_null() {
+                return Ok(Ok(Some(Value::Int32(1))));
+            }
+            let other = text_arg(cx, &arg(args, 0));
+            Value::Int32(compare_strings(text, &other, None, false))
+        }
+        "tostring" | "clone" | "trim_end" if argc <= 1 => target.clone(),
+        "getenumerator" | "tolist" => return Ok(Ok(None)),
+        "lines" => return Ok(Ok(None)),
+        "copyto" => return Ok(Ok(None)),
+        _ => return Ok(Err(())),
+    };
+    Ok(Ok(Some(result)))
+}
+
+/// The groups of `string_call`, tried in order until one handles the call.
+const STRING_CALL_GROUPS: [fn(
+    &Value,
+    &str,
+    &[Value],
+    &mut dyn CallContext,
+) -> Result<Result<Option<Value>, ()>, RuntimeError>; 10] = [
+    string_call_substring,
+    string_call_indexof,
+    string_call_indexofany,
+    string_call_startswith,
+    string_call_replace,
+    string_call_split,
+    string_call_trim,
+    string_call_remove,
+    string_call_normalize,
+    string_call_equals,
+];
 
 fn needle_set(cx: &mut dyn CallContext, value: &Value) -> Result<Vec<u16>, RuntimeError> {
     match value {
