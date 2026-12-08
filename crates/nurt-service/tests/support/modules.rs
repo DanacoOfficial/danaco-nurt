@@ -245,9 +245,11 @@ impl ServiceModule for MockModule {
 
     fn start(&self, ctx: ServiceCtx) -> Result<()> {
         self.starts.fetch_add(1, Ordering::SeqCst);
-        if self.behaviour == Behaviour::PanicOnStart {
-            panic!("injected failure of the module `{}`", self.name);
-        }
+        assert!(
+            self.behaviour != Behaviour::PanicOnStart,
+            "injected failure of the module `{}`",
+            self.name
+        );
         *lock(&self.stop) = Some(ctx.stop.clone());
         *lock(&self.events) = Some(Arc::clone(&ctx.events));
         let _ = ctx.stop.wait_timeout(Duration::MAX);

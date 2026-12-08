@@ -429,8 +429,8 @@ fn the_version_check_accepts_only_the_same_major_and_a_minor_not_above_the_libra
 
 #[test]
 fn a_successful_call_keeps_the_last_error_of_the_thread() {
-    // SAFETY: A null execution handle is rejected without being read.
     assert_eq!(
+        // SAFETY: A null execution handle is rejected without being read.
         unsafe { nurt_exec_cancel(ptr::null_mut()) },
         NurtStatus::Arg
     );
@@ -450,8 +450,8 @@ fn null_handles_are_accepted_where_the_interface_allows_them() {
         nurt_buf_free(ptr::null_mut());
         nurt_set_log_callback(None, ptr::null_mut());
     }
-    // SAFETY: A null execution handle is rejected without being read.
     assert_eq!(
+        // SAFETY: A null execution handle is rejected without being read.
         unsafe { nurt_exec_cancel(ptr::null_mut()) },
         NurtStatus::Arg
     );
