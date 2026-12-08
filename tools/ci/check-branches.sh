@@ -7,8 +7,10 @@
 # Responsibility:   Checks the branches of the repository and the base of a pull request against the branch rules.
 # Dependencies:     gh, jq
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-05
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -euo pipefail
 
 #
 # Checks the branch rules of docs/conventions/branches-and-releases.md:
@@ -28,8 +30,6 @@
 #              outside an authenticated gh session).
 #
 # Exit code: 0 when every rule holds, 1 when a rule is broken, 2 on wrong use.
-
-set -euo pipefail
 
 if [ "$#" -ne 0 ] && [ "$#" -ne 2 ]; then
   echo "usage: tools/ci/check-branches.sh [<base-branch> <head-branch>]" >&2

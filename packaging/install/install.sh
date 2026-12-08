@@ -7,8 +7,10 @@
 # Responsibility:   Installs the nurt executable of a Danaco Nurt release.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -eu
 
 # Installs the nurt executable of a Danaco Nurt release.
 #
@@ -44,8 +46,6 @@
 #   NURT_RELEASES_URL  release location; URL, directory or file:// URL with
 #                      the layout of GitHub releases (default:
 #                      https://github.com/DanacoOfficial/danaco-nurt/releases)
-
-set -eu
 
 releases_url=${NURT_RELEASES_URL:-https://github.com/DanacoOfficial/danaco-nurt/releases}
 version=${NURT_VERSION:-}

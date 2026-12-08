@@ -7,8 +7,10 @@
 # Responsibility:   Registers and unregisters the names of the compatibility interpreters of nurt in the system of a Linux package.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -eu
 
 # Registers the names sh, bash, pwsh, powershell, node, npm and npx for the
 # package of nurt.
@@ -33,8 +35,6 @@
 #
 # Environment (for tests): NURT_COMPAT_LIBDIR, NURT_COMPAT_BINDIR,
 # NURT_COMPAT_ALTERNATIVES (name of the alternatives tool, or "none").
-
-set -eu
 
 libdir=${NURT_COMPAT_LIBDIR:-/usr/lib/nurt}
 bindir=${NURT_COMPAT_BINDIR:-/usr/bin}

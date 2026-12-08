@@ -7,8 +7,10 @@
 # Responsibility:   Builds the archives of the executable and of nurt-lib for every target and writes their checksums.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -euo pipefail
 
 #
 # Release build.
@@ -109,8 +111,6 @@
 # neither printed nor passed in an argument. The time stamp of a signature comes
 # from the first of three servers that answers (RFC 3161); when none answers,
 # the files are signed without a time stamp and the script says so.
-
-set -euo pipefail
 
 LINUX_GNU=x86_64-unknown-linux-gnu
 LINUX_MUSL=x86_64-unknown-linux-musl
