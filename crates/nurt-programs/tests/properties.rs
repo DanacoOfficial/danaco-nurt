@@ -116,7 +116,7 @@ proptest! {
     #[test]
     fn rpm_header_round_trip(
         name in "[a-z][a-z0-9+._-]{0,30}",
-        version in "[0-9]{1,3}(\\.[0-9]{1,3}){0,2}",
+        version in "[0-9]{1,3}(\\.[0-9]{1,3})?(\\.[0-9]{1,3})?",
         release in "[0-9]{1,2}\\.[a-z0-9]{1,6}",
         files in prop::collection::vec("[a-z][a-z0-9-]{0,12}", 1..6),
     ) {
@@ -188,6 +188,8 @@ proptest! {
         let _ = pacman::package_from_desc(&text);
         let _ = pacman::executables_from_files(&text);
         let _ = pacman::db_path_from_conf(&text);
+        prop_assert_eq!(pacman::executables_from_files(&text), pacman::executables_from_files(&text));
+        prop_assert_eq!(pacman::db_path_from_conf(&text), pacman::db_path_from_conf(&text));
     }
 
     #[test]
@@ -211,6 +213,8 @@ proptest! {
         let _ = strip_escapes(&body);
         let _ = split_name_line(&body);
         let _ = parse_whatis(&body);
+        prop_assert_eq!(strip_escapes(&body), strip_escapes(&body));
+        prop_assert_eq!(parse_whatis(&body), parse_whatis(&body));
     }
 
     #[test]
@@ -230,7 +234,8 @@ proptest! {
         let _ = entry.localized("Name");
         let _ = entry.list("Categories");
         let _ = entry.is_visible_application();
-        let _ = exec_command(&text);
+        prop_assert_eq!(exec_command(&text), exec_command(&text));
+        prop_assert_eq!(entry.is_visible_application(), entry.is_visible_application());
     }
 
     #[test]
