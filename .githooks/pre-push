@@ -7,11 +7,11 @@
 # Responsibility:   Pre-push hook: no push to main, gitleaks on the pushed range, pre-push level of the local verification.
 # Dependencies:     tools/verify/verify.py, gitleaks
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-# Hak pre-push: zakaz bezpośredniego push do main i usunięcia main, gitleaks na wypychanym zakresie, testy.
-# Zmiany trafiają do main przez pull request i kolejkę scalania.
+# Pre-push hook: forbids pushing directly to main and deleting main, runs gitleaks on the pushed range and the tests.
+# Changes reach main through a pull request and the merge queue.
 set -euo pipefail
 
 zero=0000000000000000000000000000000000000000
@@ -20,7 +20,7 @@ cd "$root"
 
 while read -r _ local_sha remote_ref remote_sha; do
   if [ "$remote_ref" = "refs/heads/main" ]; then
-    echo "pre-push: push do main jest zablokowany; utwórz gałąź i pull request" >&2
+    echo "pre-push: pushing to main is blocked; create a branch and a pull request" >&2
     exit 1
   fi
   if [ "$local_sha" = "$zero" ]; then
@@ -34,7 +34,7 @@ while read -r _ local_sha remote_ref remote_sha; do
   if command -v gitleaks >/dev/null 2>&1; then
     gitleaks git --no-banner --redact --log-opts="$range" . >/dev/null
   else
-    echo "pre-push: brak programu gitleaks; zainstaluj go przed wypchnięciem" >&2
+    echo "pre-push: the program gitleaks is missing; install it before pushing" >&2
     exit 1
   fi
 done
