@@ -76,6 +76,9 @@ const DEFAULT_DIR_MODE: u32 = 0o755;
 pub(crate) struct RestoreItem {
     /// Entry and index of the item being reversed.
     pub(crate) source: ItemSource,
+    /// Newer items of the same address that the restore of `source` makes
+    /// unnecessary: they are undone with it.
+    pub(crate) also: Vec<ItemSource>,
     /// The item as recorded by its entry.
     pub(crate) target: TargetOutcome,
     /// Role of the record for renames across volumes.
@@ -88,6 +91,14 @@ pub(crate) struct RestoreItem {
     /// a text file with the changes of the operation undone and the later
     /// changes kept.
     pub(crate) merged: Option<Vec<u8>>,
+}
+
+impl RestoreItem {
+    /// Every item that the restore of this one reverses: the item itself and
+    /// the newer items of its address that it supersedes.
+    pub(crate) fn sources(&self) -> impl Iterator<Item = ItemSource> + '_ {
+        std::iter::once(self.source).chain(self.also.iter().copied())
+    }
 }
 
 /// Transaction parameters of an undo or redo entry.
@@ -1262,13 +1273,45 @@ where
         overridden.entry((found.op, &found.path)).or_insert(found);
     }
     let mut restored: HashMap<ItemKey, Expect> = HashMap::new();
-    let mut items = Vec::with_capacity(plan.items.len());
+    let mut items: Vec<RestoreItem> = Vec::with_capacity(plan.items.len());
+    // Position in `items` of the restore of an address that plain items
+    // (no rename, no merge) restore, and the addresses restored by other
+    // items. Plain items of one address are older and older changes of it:
+    // the oldest of them that brings the address back completely takes the
+    // place of the newer ones, so that one undo restores an address once and
+    // checks it once against the state after the newest change.
+    let mut plain_at: HashMap<ItemKey, usize> = HashMap::new();
+    let mut restored_otherwise: HashSet<ItemKey> = HashSet::new();
     for planned in &plan.items {
         let target = &planned.item.target;
         let role = planned.item.role;
         let primary = conflict::primary(target, role);
         let key = store.item_key(&primary)?;
         let merged = plan.merged.get(&(planned.op, target.index));
+        let plain = role == TargetRole::Whole
+            && merged.is_none()
+            && !matches!(target.action, TargetAction::Rename { .. });
+        if plain
+            && !restored_otherwise.contains(&key)
+            && let Some(&position) = plain_at.get(&key)
+            && supersedes(target.mode, items[position].target.mode)
+            && !(target.mode == PreserveMode::Created && items[position].expect == Expect::Absent)
+        {
+            let newest = &mut items[position];
+            let replaced = std::mem::replace(
+                &mut newest.source,
+                ItemSource {
+                    op: planned.op,
+                    index: target.index,
+                },
+            );
+            newest.also.push(replaced);
+            newest.target = target.clone();
+            for (address, state) in state_after_restore(target, role) {
+                restored.insert(store.item_key(&address)?, state);
+            }
+            continue;
+        }
         let expect = match (restored.get(&key), merged) {
             (Some(expect), _) => expect.clone(),
             (None, Some(merged)) => Expect::Hash(merged.current),
@@ -1280,11 +1323,17 @@ where
         for (address, state) in state_after_restore(target, role) {
             restored.insert(store.item_key(&address)?, state);
         }
+        if plain {
+            plain_at.entry(key).or_insert(items.len());
+        } else {
+            restored_otherwise.insert(key);
+        }
         items.push(RestoreItem {
             source: ItemSource {
                 op: planned.op,
                 index: target.index,
             },
+            also: Vec::new(),
             target: target.clone(),
             role,
             expect,
@@ -1292,6 +1341,24 @@ where
         });
     }
     Ok(items)
+}
+
+/// Whether restoring an older item of an address brings it to the state that
+/// restoring a newer item and then the older one would reach: an item that
+/// kept the whole entry supersedes any newer one, and the changes of
+/// attributes and the appends supersede only those of their own kind.
+fn supersedes(older: PreserveMode, newer: PreserveMode) -> bool {
+    match older {
+        PreserveMode::Moved
+        | PreserveMode::Exchange
+        | PreserveMode::ReplaceBackup
+        | PreserveMode::Hardlink
+        | PreserveMode::Clone
+        | PreserveMode::Copy
+        | PreserveMode::Created => true,
+        PreserveMode::Meta | PreserveMode::Append => older == newer,
+        _ => false,
+    }
 }
 
 /// Expected state of the newest item of an address: the state after the
@@ -1831,7 +1898,7 @@ impl CtxRestore<'_> {
 /// names the item it reverses once per target, so that target `n` of the
 /// entry reverses `items[n]`.
 fn link_of(plan: &RestorePlan, spans: &[std::ops::Range<usize>], steps: &[Step]) -> Link {
-    let sources: Vec<ItemSource> = plan.items.iter().map(|item| item.source).collect();
+    let sources: Vec<ItemSource> = plan.items.iter().flat_map(RestoreItem::sources).collect();
     let (scope, cause) = (plan.scope, plan.cause);
     Link {
         undo_of: plan.undo_of.clone(),
@@ -2313,7 +2380,7 @@ pub(crate) mod testkit {
     use nurt_fs::failpoint::{FailPoint, Failpoints, NoFailpoints};
     use sha2::{Digest, Sha256};
 
-    use super::{Executed, RestorePlan, RestoreTx, UndoBackend};
+    use super::{Executed, RestoreItem, RestorePlan, RestoreTx, UndoBackend};
     use crate::conflict::{self, ItemKey, Observed, TargetProbe};
     use crate::history::{EntryItem, EntrySource, ItemSource, JournalEntry};
     use crate::manifest::TargetRole;
@@ -3357,7 +3424,12 @@ pub(crate) mod testkit {
             drop(state);
             self.finished = true;
             self.taken.clear();
-            let sources: Vec<ItemSource> = self.plan.items.iter().map(|item| item.source).collect();
+            let sources: Vec<ItemSource> = self
+                .plan
+                .items
+                .iter()
+                .flat_map(RestoreItem::sources)
+                .collect();
             super::update_sources(self.journal, op, self.plan.scope, &sources, self.plan.cause)
                 .map_err(|error| error.with_effect_applied(true))?;
             Ok(Executed {
@@ -5494,6 +5566,70 @@ mod journal_ctx_tests {
         undo(&world.ctx, &select(UndoSelector::Last)).unwrap();
         assert_eq!(world.read("/a/src").as_deref(), Some(&b"source"[..]));
         assert_eq!(world.read("/a/dst").as_deref(), Some(&b"displaced"[..]));
+    }
+
+    #[test]
+    fn undo_of_an_entry_that_changes_one_file_twice_restores_the_oldest_content_once() {
+        let world = World::new();
+        world.fs.seed_file(&abs("/a/f"), b"old").unwrap();
+        let op = world.run(vec![
+            FileOp::write(abs("/a/f"), b"one".to_vec()),
+            FileOp::write(abs("/a/f"), b"two".to_vec()),
+        ]);
+        assert_eq!(world.read("/a/f").as_deref(), Some(&b"two"[..]));
+        undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
+        assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
+        assert_eq!(world.state(op).state, EntryState::Undone);
+        redo(&world.ctx, &redo_latest()).unwrap();
+        assert_eq!(world.read("/a/f").as_deref(), Some(&b"two"[..]));
+        undo(&world.ctx, &select(UndoSelector::Last)).unwrap();
+        assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
+    }
+
+    #[test]
+    fn undo_of_an_entry_that_writes_and_then_removes_a_file_restores_the_oldest_content() {
+        let world = World::new();
+        world.fs.seed_file(&abs("/a/f"), b"old").unwrap();
+        let op = world.run(vec![
+            FileOp::write(abs("/a/f"), b"new".to_vec()),
+            FileOp::remove(abs("/a/f")),
+        ]);
+        assert_eq!(world.read("/a/f"), None);
+        undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
+        assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
+        assert_eq!(world.state(op).state, EntryState::Undone);
+    }
+
+    #[test]
+    fn undo_of_an_entry_that_appends_twice_truncates_to_the_oldest_length() {
+        let world = World::new();
+        world.fs.seed_file(&abs("/a/f"), b"old\n").unwrap();
+        let op = world.run(vec![
+            FileOp::append(abs("/a/f"), b"one\n".to_vec()),
+            FileOp::append(abs("/a/f"), b"two\n".to_vec()),
+        ]);
+        assert_eq!(world.read("/a/f").as_deref(), Some(&b"old\none\ntwo\n"[..]));
+        undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
+        assert_eq!(world.read("/a/f").as_deref(), Some(&b"old\n"[..]));
+        assert_eq!(world.state(op).state, EntryState::Undone);
+    }
+
+    #[test]
+    fn undo_of_several_entries_that_change_one_file_restores_the_oldest_content() {
+        let world = World::new();
+        world.fs.seed_file(&abs("/a/f"), b"old").unwrap();
+        let first = world.run(vec![FileOp::write(abs("/a/f"), b"one".to_vec())]);
+        world.run(vec![FileOp::write(abs("/a/f"), b"two".to_vec())]);
+        undo(
+            &world.ctx,
+            &select(UndoSelector::To {
+                after: OpId(first.0 - 1),
+                all_sessions: false,
+            }),
+        )
+        .unwrap();
+        assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
+        assert_eq!(world.state(first).state, EntryState::Undone);
     }
 
     #[test]
