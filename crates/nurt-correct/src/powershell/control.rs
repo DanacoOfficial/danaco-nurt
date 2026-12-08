@@ -6,7 +6,7 @@
 // Responsibility:   Translation of the control statements of PowerShell: if, foreach, for, while, do, switch, try, trap, function, return, exit, dot sourcing, Import-Module and Invoke-Expression.
 // Dependencies:     lex, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of the control statements of PowerShell.
@@ -169,7 +169,7 @@ pub(super) fn applies(tokens: &[Token], script_mode: bool) -> bool {
 }
 
 fn starts_control(tokens: &[Token], index: usize, script_mode: bool) -> bool {
-    let TokenKind::Word(word) = &tokens[index].kind else {
+    let Some(TokenKind::Word(word)) = tokens.get(index).map(|token| &token.kind) else {
         return false;
     };
     let word = word.to_ascii_lowercase();
@@ -350,17 +350,20 @@ impl Reader<'_> {
             return Err(self.fail(self.tokens.get(self.pos), "a parenthesis is missing"));
         }
         let open = self.pos;
+        let Some(open_end) = self.tokens.get(open).map(|token| token.end) else {
+            return Err(self.fail(self.tokens.get(open), "a parenthesis is missing"));
+        };
         let mut depth = 0_usize;
-        for index in open..self.tokens.len() {
-            match self.tokens[index].kind {
+        for (index, token) in self.tokens.iter().enumerate().skip(open) {
+            match token.kind {
                 TokenKind::OpenParen | TokenKind::SubExprOpen | TokenKind::ArrayOpen => depth += 1,
                 TokenKind::CloseParen => {
                     depth -= 1;
                     if depth == 0 {
                         self.pos = index + 1;
                         return Ok(Part {
-                            start: self.tokens[open].end,
-                            end: self.tokens[index].start,
+                            start: open_end,
+                            end: token.start,
                         });
                     }
                 }
@@ -393,9 +396,11 @@ impl Reader<'_> {
             }
             self.pos += 1;
         }
-        (self.pos > first).then(|| Part {
-            start: self.tokens[first].start,
-            end: self.tokens[self.pos - 1].end,
+        let head = self.tokens.get(first)?;
+        let tail = self.tokens.get(self.pos.checked_sub(1)?)?;
+        (self.pos > first).then_some(Part {
+            start: head.start,
+            end: tail.end,
         })
     }
 
@@ -581,9 +586,13 @@ impl Reader<'_> {
             if self.pos == first {
                 return Err(self.fail(self.tokens.get(self.pos), "a case of `switch` has no label"));
             }
+            let (Some(head), Some(tail)) = (self.tokens.get(first), self.tokens.get(self.pos - 1))
+            else {
+                return Err(self.fail(self.tokens.get(self.pos), "a case of `switch` has no label"));
+            };
             let label = Part {
-                start: self.tokens[first].start,
-                end: self.tokens[self.pos - 1].end,
+                start: head.start,
+                end: tail.end,
             };
             arms.push((label, self.block()?));
         }
@@ -1223,11 +1232,10 @@ fn plain_literal(raw: &str) -> Option<String> {
     if (quote != '\'' && quote != '"') || chars.len() < 2 || chars.last() != Some(&quote) {
         return None;
     }
-    let inner = &chars[1..chars.len() - 1];
+    let inner = chars.get(1..chars.len() - 1)?;
     let mut text = String::new();
     let mut i = 0;
-    while i < inner.len() {
-        let c = inner[i];
+    while let Some(&c) = inner.get(i) {
         if c == quote {
             if inner.get(i + 1) == Some(&quote) {
                 text.push(quote);
@@ -1260,8 +1268,7 @@ fn expression(raw: &str) -> Result<String, String> {
     let mut out = String::new();
     let mut i = 0;
     let mut regex_next = false;
-    while i < chars.len() {
-        let c = chars[i];
+    while let Some(&c) = chars.get(i) {
         if c.is_whitespace() {
             out.push(' ');
             i += 1;
@@ -1314,12 +1321,24 @@ fn expression(raw: &str) -> Result<String, String> {
     Ok(out.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
-fn word_at(chars: &[char], start: usize) -> (String, usize) {
-    let mut end = start;
-    while end < chars.len() && (chars[end].is_alphanumeric() || matches!(chars[end], '_' | '-')) {
-        end += 1;
+/// The characters from `from` up to `to`, empty for a range outside `chars`.
+fn chars_between(chars: &[char], from: usize, to: usize) -> &[char] {
+    chars.get(from..to).unwrap_or_default()
+}
+
+/// The position of the first character at or after `at` that `keep` rejects.
+fn skip_chars(chars: &[char], mut at: usize, keep: impl Fn(char) -> bool) -> usize {
+    while chars.get(at).is_some_and(|c| keep(*c)) {
+        at += 1;
     }
-    (chars[start..end].iter().collect(), end)
+    at
+}
+
+fn word_at(chars: &[char], start: usize) -> (String, usize) {
+    let end = skip_chars(chars, start, |c| {
+        c.is_alphanumeric() || matches!(c, '_' | '-')
+    });
+    (chars_between(chars, start, end).iter().collect(), end)
 }
 
 /// The operator `-name` of PowerShell as the word of the language, and
@@ -1351,24 +1370,24 @@ fn operator(name: &str) -> Result<(&'static str, bool), String> {
 fn variable(chars: &[char], start: usize) -> Result<(String, usize), String> {
     let mut end = start + 1;
     let name: String = if chars.get(end) == Some(&'{') {
-        let close = chars[end..]
+        let close = chars
+            .get(end..)
+            .unwrap_or_default()
             .iter()
             .position(|c| *c == '}')
             .ok_or_else(|| "a variable name without its closing brace".to_owned())?;
-        let name = chars[end + 1..end + close].iter().collect();
+        let name = chars_between(chars, end + 1, end + close).iter().collect();
         end += close + 1;
         name
     } else {
         let from = end;
-        while end < chars.len()
-            && (chars[end].is_alphanumeric() || matches!(chars[end], '_' | ':' | '?'))
-        {
-            end += 1;
-        }
+        end = skip_chars(chars, end, |c| {
+            c.is_alphanumeric() || matches!(c, '_' | ':' | '?')
+        });
         if end == from {
             return Err("a `$` without a variable name".to_owned());
         }
-        chars[from..end].iter().collect()
+        chars_between(chars, from, end).iter().collect()
     };
     if chars.get(end) == Some(&'.') && chars.get(end + 1).is_some_and(|c| c.is_alphabetic()) {
         return Err(format!(
@@ -1400,12 +1419,13 @@ fn variable(chars: &[char], start: usize) -> Result<(String, usize), String> {
 /// A quoted string of PowerShell as a text literal; a double-quoted string
 /// with variables is a concatenation.
 fn string(chars: &[char], start: usize) -> Result<(String, usize), String> {
-    let quote = chars[start];
+    let Some(&quote) = chars.get(start) else {
+        return Err("a string without its opening quotation mark".to_owned());
+    };
     let mut i = start + 1;
     let mut parts: Vec<String> = Vec::new();
     let mut text = String::new();
-    while i < chars.len() {
-        let c = chars[i];
+    while let Some(&c) = chars.get(i) {
         if c == quote {
             if chars.get(i + 1) == Some(&quote) {
                 text.push(quote);
@@ -1417,8 +1437,11 @@ fn string(chars: &[char], start: usize) -> Result<(String, usize), String> {
             }
             return Ok((parts.join(" + "), i + 1));
         }
-        if quote == '"' && c == '`' && i + 1 < chars.len() {
-            text.push(match chars[i + 1] {
+        if quote == '"'
+            && c == '`'
+            && let Some(&escaped) = chars.get(i + 1)
+        {
+            text.push(match escaped {
                 'n' => '\n',
                 't' => '\t',
                 other => other,
@@ -1452,11 +1475,8 @@ fn string(chars: &[char], start: usize) -> Result<(String, usize), String> {
 /// A variable inside a double-quoted string ends at the first character that
 /// is not part of a name, so `"$name.txt"` reads `$name`.
 fn variable_in_string(chars: &[char], start: usize) -> Result<(String, usize), String> {
-    let mut end = start + 1;
-    while end < chars.len() && (chars[end].is_alphanumeric() || chars[end] == '_') {
-        end += 1;
-    }
-    let name: String = chars[start + 1..end].iter().collect();
+    let end = skip_chars(chars, start + 1, |c| c.is_alphanumeric() || c == '_');
+    let name: String = chars_between(chars, start + 1, end).iter().collect();
     let lower = name.to_ascii_lowercase();
     let text = match lower.as_str() {
         "true" | "false" | "null" => lower,
@@ -1469,8 +1489,8 @@ fn variable_in_string(chars: &[char], start: usize) -> Result<(String, usize), S
 fn regex_of(chars: &[char], start: usize) -> Result<String, String> {
     let mut i = start + 1;
     let mut pattern = String::new();
-    while i < chars.len() {
-        if chars[i] == '\'' {
+    while let Some(&current) = chars.get(i) {
+        if current == '\'' {
             if chars.get(i + 1) == Some(&'\'') {
                 pattern.push('\'');
                 i += 2;
@@ -1478,7 +1498,7 @@ fn regex_of(chars: &[char], start: usize) -> Result<String, String> {
             }
             return Ok(format!("/{}/", pattern.replace('/', "\\/")));
         }
-        pattern.push(chars[i]);
+        pattern.push(current);
         i += 1;
     }
     Err("a string without its closing quotation mark".to_owned())
@@ -1486,14 +1506,16 @@ fn regex_of(chars: &[char], start: usize) -> Result<String, String> {
 
 fn number(chars: &[char], start: usize) -> (String, usize) {
     let mut end = start;
-    while end < chars.len() && (chars[end].is_ascii_digit() || chars[end] == '.') {
-        if chars[end] == '.' && chars.get(end + 1) == Some(&'.') {
+    while let Some(&current) = chars.get(end).filter(|c| c.is_ascii_digit() || **c == '.') {
+        if current == '.' && chars.get(end + 1) == Some(&'.') {
             break;
         }
         end += 1;
     }
-    let digits: String = chars[start..end].iter().collect();
-    let suffix: String = chars[end..]
+    let digits: String = chars_between(chars, start, end).iter().collect();
+    let suffix: String = chars
+        .get(end..)
+        .unwrap_or_default()
         .iter()
         .take(2)
         .collect::<String>()
@@ -1516,10 +1538,7 @@ fn number(chars: &[char], start: usize) -> (String, usize) {
 fn bare(word: &str, chars: &[char], next: usize) -> Result<(String, usize), String> {
     match word.to_ascii_lowercase().as_str() {
         "test-path" => {
-            let mut i = next;
-            while i < chars.len() && chars[i].is_whitespace() {
-                i += 1;
-            }
+            let i = skip_chars(chars, next, char::is_whitespace);
             if chars.get(i) == Some(&'-') {
                 return Err(
                     "`Test-Path` with a parameter other than the path has no translation"
@@ -1530,11 +1549,8 @@ fn bare(word: &str, chars: &[char], next: usize) -> Result<(String, usize), Stri
                 Some('$') => variable(chars, i)?,
                 Some('\'' | '"') => string(chars, i)?,
                 Some(_) => {
-                    let mut end = i;
-                    while end < chars.len() && !chars[end].is_whitespace() && chars[end] != ')' {
-                        end += 1;
-                    }
-                    let written: String = chars[i..end].iter().collect();
+                    let end = skip_chars(chars, i, |c| !c.is_whitespace() && c != ')');
+                    let written: String = chars_between(chars, i, end).iter().collect();
                     (text_literal(&windows_path(&written)), end)
                 }
                 None => return Err("`Test-Path` without a path".to_owned()),
@@ -1552,7 +1568,7 @@ fn bare(word: &str, chars: &[char], next: usize) -> Result<(String, usize), Stri
 /// A Windows path in the notation of the language: `C:\x\y` is `C:/x/y`.
 fn windows_path(written: &str) -> String {
     let bytes = written.as_bytes();
-    let drive = bytes.len() > 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+    let drive = matches!(bytes, [letter, b':', _, ..] if letter.is_ascii_alphabetic());
     if drive {
         let mut path = written.replace('\\', "/");
         path.replace_range(..1, &written[..1].to_ascii_uppercase());

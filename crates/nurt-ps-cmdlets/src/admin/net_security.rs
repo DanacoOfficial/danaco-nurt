@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of the NetSecurity module on the firewall.* commands.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of the `NetSecurity` module on the `firewall.*` commands.
@@ -419,10 +419,9 @@ fn new_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError>
         .next()
         .and_then(optional);
     let profiles = list(cx, "Profile");
-    let zone = if profiles.len() == 1 {
-        profile_zone(&profiles[0])
-    } else {
-        None
+    let zone = match profiles.as_slice() {
+        [profile] => profile_zone(profile),
+        _ => None,
     };
     if matches!(text(cx, "Enabled").as_deref(), Some(value) if value.eq_ignore_ascii_case("false"))
     {
@@ -588,8 +587,8 @@ fn set_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError>
         if let Some(value) = &source {
             changed.source = optional(value.clone());
         }
-        if profiles.len() == 1 {
-            changed.zone = profile_zone(&profiles[0]);
+        if let [profile] = profiles.as_slice() {
+            changed.zone = profile_zone(profile);
         }
         statements.push(create_statement(&changed));
     }

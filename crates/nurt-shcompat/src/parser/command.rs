@@ -150,7 +150,7 @@ impl Parser {
             && self.peek_at(1) == Some('(')
             && let Some(end) = self.scan_double_paren(self.pos + 2)
         {
-            let text: String = self.src[self.pos + 2..end].iter().collect();
+            let text = self.text_range(self.pos + 2, end);
             self.jump(end + 2);
             let expression = self.sub_word(&text)?;
             let redirects = self.parse_trailing_redirects()?;
@@ -330,15 +330,15 @@ impl Parser {
         let Some(end) = self.scan_double_paren(self.pos + 2) else {
             return Err(self.quote_error(')', start_line));
         };
-        let text: String = self.src[self.pos + 2..end].iter().collect();
+        let text = self.text_range(self.pos + 2, end);
         let sections = split_arith_for(&text);
-        if sections.len() != 3 {
+        let [init_text, condition_text, step_text] = sections.as_slice() else {
             return Err(self.error("syntax error: arithmetic for needs three expressions"));
-        }
+        };
         self.jump(end + 2);
-        let init = self.sub_word(&sections[0])?;
-        let condition = self.sub_word(&sections[1])?;
-        let step = self.sub_word(&sections[2])?;
+        let init = self.sub_word(init_text)?;
+        let condition = self.sub_word(condition_text)?;
+        let step = self.sub_word(step_text)?;
         self.skip_blanks();
         if self.peek() == Some(';') {
             self.bump();
@@ -527,7 +527,7 @@ impl Parser {
         if !matches!(body, Command::Compound(_)) {
             return Err(self.error("syntax error: function body must be a compound command"));
         }
-        let source: String = self.src[start..self.pos].iter().collect();
+        let source = self.text_range(start, self.pos);
         Ok(Command::Function(FunctionDef {
             name,
             body: Rc::new(body),
@@ -598,9 +598,7 @@ impl Parser {
         {
             return Err(self.token_err());
         }
-        command.text = self.src[text_start..text_end.max(text_start)]
-            .iter()
-            .collect();
+        command.text = self.text_range(text_start, text_end.max(text_start));
         Ok(Command::Simple(command))
     }
 
@@ -644,7 +642,7 @@ impl Parser {
                 }
                 j += 1;
             }
-            index = Some(self.src[start..j].iter().collect::<String>());
+            index = Some(self.text_range(start, j));
             i = j + 1;
         }
         let mut append = false;
@@ -733,7 +731,7 @@ impl Parser {
             if self.peek() == Some('[')
                 && let Some(close) = self.find_element_key_end()
             {
-                let text: String = self.src[self.pos + 1..close].iter().collect();
+                let text = self.text_range(self.pos + 1, close);
                 key = Some(self.subscript_word(&text)?);
                 self.jump(close + 2);
             }
@@ -783,7 +781,7 @@ impl Parser {
         if len == 0 {
             return false;
         }
-        let name: String = self.src[self.pos..self.pos + len].iter().collect();
+        let name = self.text_range(self.pos, self.pos + len);
         let Some(value) = self.aliases.get(&name).cloned() else {
             return false;
         };

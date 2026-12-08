@@ -6,7 +6,7 @@
 // Responsibility:   Resolve-Path, Convert-Path, Split-Path, Join-Path and Get-PSProvider.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Resolve-Path`, `Convert-Path`, `Split-Path`, `Join-Path` and
@@ -125,7 +125,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
 /// absolute.
 pub(crate) fn qualifier_of(path: &str) -> (String, &str) {
     let bytes = path.as_bytes();
-    if bytes.len() >= 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic() {
+    if matches!(bytes, [letter, b':', ..] if letter.is_ascii_alphabetic()) {
         return (path[..2].to_owned(), &path[2..]);
     }
     if let Some(index) = path.find(':') {
@@ -242,21 +242,23 @@ pub(crate) fn relative_to(platform: Platform, base: &str, path: &str) -> String 
         }
     };
     let mut common = 0;
-    while common < from.len() && common < to.len() && same(&from[common], &to[common]) {
+    while let (Some(left), Some(right)) = (from.get(common), to.get(common))
+        && same(left, right)
+    {
         common += 1;
     }
     let mut parts: Vec<String> = Vec::new();
     for _ in common..from.len() {
         parts.push("..".to_owned());
     }
-    for part in &to[common..] {
+    for part in to.iter().skip(common) {
         parts.push(part.clone());
     }
     if parts.is_empty() {
         return format!(".{sep}");
     }
     let joined = parts.join(&sep.to_string());
-    if parts[0] == ".." {
+    if parts.first().is_some_and(|part| part == "..") {
         joined
     } else {
         format!(".{sep}{joined}")

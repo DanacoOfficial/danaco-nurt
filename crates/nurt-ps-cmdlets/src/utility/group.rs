@@ -6,7 +6,7 @@
 // Responsibility:   Group-Object and Measure-Object.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Group-Object` and `Measure-Object`.
@@ -112,10 +112,9 @@ fn group_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -
     if args.flag("AsHashTable") {
         let table = PsHashtable::new(false);
         for group in groups {
-            let key = if args.flag("AsString") || group.values.len() != 1 {
-                Value::from(group.key.clone())
-            } else {
-                group.values[0].clone()
+            let key = match group.values.as_slice() {
+                [only] if !args.flag("AsString") => only.clone(),
+                _ => Value::from(group.key.clone()),
             };
             table.insert(key, Value::array(group.items));
         }

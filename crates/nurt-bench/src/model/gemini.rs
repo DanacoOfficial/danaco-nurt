@@ -6,7 +6,7 @@
 // Responsibility:   Adapter of the Google Gemini API (`generateContent`).
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Adapter of the Google Gemini API (`generateContent`).
@@ -114,8 +114,9 @@ pub(crate) fn decode(
         .ok_or_else(|| "the response has no candidates".to_owned())?;
     let mut text = String::new();
     let mut tool_calls = Vec::new();
-    for part in candidate["content"]["parts"]
-        .as_array()
+    for part in candidate
+        .pointer("/content/parts")
+        .and_then(Value::as_array)
         .into_iter()
         .flatten()
     {
@@ -175,7 +176,7 @@ impl ModelClient for GeminiClient {
         );
         let body = json!({"contents": [{"role": "user", "parts": [{"text": text}]}]});
         let response = self.http.post(&url, &self.headers(), &body)?;
-        Ok(response["totalTokens"].as_u64())
+        Ok(response.get("totalTokens").and_then(Value::as_u64))
     }
 
     fn set_time_limit(&mut self, remaining: std::time::Duration) {

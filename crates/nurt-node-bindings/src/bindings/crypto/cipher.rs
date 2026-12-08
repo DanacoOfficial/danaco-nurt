@@ -6,7 +6,7 @@
 // Responsibility:   The symmetric ciphers of the crypto binding: AES in the modes ECB, CBC, CFB, CFB8, OFB, CTR and GCM, ChaCha20 and ChaCha20-Poly1305, AES-KW and the CipherBase class.
 // Dependencies:     nurt_js, aes, chacha20, ghash, poly1305, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Symmetric ciphers.
@@ -217,8 +217,14 @@ impl Aes {
 }
 
 fn block_of(bytes: &[u8]) -> [u8; 16] {
+    bytes.first_chunk::<16>().copied().unwrap_or_default()
+}
+
+fn join_blocks(left: [u8; 8], right: [u8; 8]) -> [u8; 16] {
     let mut block = [0_u8; 16];
-    block.copy_from_slice(&bytes[..16]);
+    for (target, source) in block.iter_mut().zip(left.iter().chain(&right)) {
+        *target = *source;
+    }
     block
 }
 
@@ -282,7 +288,10 @@ fn strip_padding(out: &mut Vec<u8>) -> Option<()> {
     if pad == 0 || pad > 16 || pad > out.len() {
         return None;
     }
-    if !out[out.len() - pad..].iter().all(|byte| usize::from(*byte) == pad) {
+    if !out
+        .get(out.len() - pad..)
+        .is_some_and(|tail| tail.iter().all(|byte| usize::from(*byte) == pad))
+    {
         return None;
     }
     out.truncate(out.len() - pad);
@@ -342,18 +351,22 @@ pub(crate) fn aes_kw_unwrap(key: &[u8], data: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     let n = data.len() / 8 - 1;
-    let mut a: [u8; 8] = data[..8].try_into().ok()?;
-    let mut r: Vec<[u8; 8]> = data[8..].chunks(8).map(|chunk| chunk.try_into().unwrap_or([0; 8])).collect();
+    let (head, body) = data.split_first_chunk::<8>()?;
+    let mut a: [u8; 8] = *head;
+    let mut r: Vec<[u8; 8]> = body.as_chunks::<8>().0.to_vec();
     for j in (0..6).rev() {
         for i in (0..n).rev() {
             let t = (n * j + i + 1) as u64;
-            let mut block = [0_u8; 16];
-            block[..8].copy_from_slice(&a);
-            xor_into(&mut block[..8], &t.to_be_bytes());
-            block[8..].copy_from_slice(&r[i]);
+            let mut masked = a;
+            xor_into(&mut masked, &t.to_be_bytes());
+            let item = r.get_mut(i)?;
+            let mut block = join_blocks(masked, *item);
             aes.decrypt(&mut block);
-            a.copy_from_slice(&block[..8]);
-            r[i].copy_from_slice(&block[8..]);
+            let [left, right] = block.as_chunks::<8>().0 else {
+                return None;
+            };
+            a = *left;
+            *item = *right;
         }
     }
     if a != [0xa6; 8] {
@@ -458,7 +471,7 @@ impl Gcm {
                 increment(&mut self.counter, 32);
                 self.used = 0;
             }
-            *byte ^= self.stream[self.used];
+            *byte ^= self.stream.get(self.used).copied().unwrap_or_default();
             self.used += 1;
         }
     }
@@ -495,7 +508,7 @@ pub(crate) fn gcm_seal(key: &[u8], iv: &[u8], aad: &[u8], data: &[u8], tag_lengt
     let mut out = data.to_vec();
     gcm.encrypt(&mut out);
     let tag = gcm.tag();
-    out.extend_from_slice(&tag[..tag_length.min(16)]);
+    out.extend_from_slice(tag.get(..tag_length.min(16)).unwrap_or_default());
     Some(out)
 }
 
@@ -512,7 +525,7 @@ pub(crate) fn gcm_open(key: &[u8], iv: &[u8], aad: &[u8], data: &[u8], tag_lengt
     let mut out = body.to_vec();
     gcm.decrypt(&mut out);
     let tag = gcm.tag();
-    constant_time_equal(&tag[..tag_length], expected).then_some(out)
+    constant_time_equal(tag.get(..tag_length).unwrap_or_default(), expected).then_some(out)
 }
 
 pub(crate) fn constant_time_equal(a: &[u8], b: &[u8]) -> bool {
@@ -730,8 +743,11 @@ impl Cipher {
             Mode::Ctr => Engine::Counter { aes: aes()?, counter: block_of(iv), stream: [0; 16], used: 16 },
             Mode::Gcm => Engine::Gcm(Gcm::new(aes()?, iv)),
             Mode::ChaCha20 => {
-                let counter = u32::from_le_bytes([iv[0], iv[1], iv[2], iv[3]]);
-                let mut stream = chacha20::ChaCha20::new_from_slices(key, &iv[4..]).map_err(|_| invalid_iv())?;
+                let Some((counter_bytes, nonce)) = iv.split_first_chunk::<4>() else {
+                    return Err(invalid_iv());
+                };
+                let counter = u32::from_le_bytes(*counter_bytes);
+                let mut stream = chacha20::ChaCha20::new_from_slices(key, nonce).map_err(|_| invalid_iv())?;
                 stream.seek(u64::from(counter) * 64);
                 Engine::ChaCha(stream)
             }
@@ -813,7 +829,7 @@ impl Cipher {
                                 aes.encrypt(register);
                                 *used = 0;
                             }
-                            *byte ^= register[*used];
+                            *byte ^= register.get(*used).copied().unwrap_or_default();
                             *used += 1;
                         }
                         _ => {
@@ -822,8 +838,10 @@ impl Cipher {
                                 *used = 0;
                             }
                             let input = *byte;
-                            *byte ^= register[*used];
-                            register[*used] = if encrypt { *byte } else { input };
+                            if let Some(slot) = register.get_mut(*used) {
+                                *byte ^= *slot;
+                                *slot = if encrypt { *byte } else { input };
+                            }
                             *used += 1;
                         }
                     }
@@ -837,7 +855,7 @@ impl Cipher {
                         increment(counter, 128);
                         *used = 0;
                     }
-                    *byte ^= stream[*used];
+                    *byte ^= stream.get(*used).copied().unwrap_or_default();
                     *used += 1;
                 }
             }
@@ -914,11 +932,11 @@ impl Cipher {
 
     fn finish_aead(&mut self, tag: [u8; 16]) -> JsResult<Vec<u8>> {
         if self.encrypt {
-            self.tag = Some(tag[..self.tag_length].to_vec());
+            self.tag = Some(tag.get(..self.tag_length).unwrap_or_default().to_vec());
             return Ok(Vec::new());
         }
         match &self.tag {
-            Some(expected) if self.tag_set && constant_time_equal(&tag[..expected.len()], expected) => Ok(Vec::new()),
+            Some(expected) if self.tag_set && constant_time_equal(tag.get(..expected.len()).unwrap_or_default(), expected) => Ok(Vec::new()),
             _ => Err(authentication_failed()),
         }
     }

@@ -6,7 +6,7 @@
 // Responsibility:   Interpreter of `tr` as a stage over lines: deleting, squeezing and replacing single characters.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interpreter of `tr` as a stage over lines.
@@ -263,7 +263,7 @@ fn parse_set(text: &str) -> Option<Vec<Item>> {
     while let Some(&c) = chars.get(index) {
         if c == '[' && chars.get(index + 1) == Some(&':') {
             let end = text_find(&chars, index + 2, &[':', ']'])?;
-            let name: String = chars[index + 2..end].iter().collect();
+            let name: String = chars.get(index + 2..end)?.iter().collect();
             items.push(Item::Class(match name.as_str() {
                 "digit" => "0-9",
                 "space" => "\\s",
@@ -295,8 +295,11 @@ fn parse_set(text: &str) -> Option<Vec<Item>> {
 
 /// The position of `pattern` in `chars` from `from`.
 fn text_find(chars: &[char], from: usize, pattern: &[char]) -> Option<usize> {
-    (from..chars.len().saturating_sub(pattern.len() - 1))
-        .find(|&at| chars[at..].starts_with(pattern))
+    (from..chars.len().saturating_sub(pattern.len() - 1)).find(|&at| {
+        chars
+            .get(at..)
+            .is_some_and(|tail| tail.starts_with(pattern))
+    })
 }
 
 /// One character with its escape `\t`, `\\` or an octal `\NNN` resolved;

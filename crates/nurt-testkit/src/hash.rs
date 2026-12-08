@@ -6,7 +6,7 @@
 // Responsibility:   SHA-256 of content, as used by entity tags and journal records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! SHA-256 of content, as used by entity tags and journal records.
@@ -116,12 +116,21 @@ pub fn sha256(bytes: &[u8]) -> ContentHash {
         .unwrap_or(u64::MAX)
         .wrapping_mul(8);
     let mut tail = [0_u8; 128];
-    tail[..rest.len()].copy_from_slice(rest);
-    tail[rest.len()] = 0x80;
-    let tail_size = if rest.len() < 56 { 64 } else { 128 };
-    tail[tail_size - 8..tail_size].copy_from_slice(&bit_length.to_be_bytes());
-    let (tail_blocks, _) = tail[..tail_size].as_chunks::<64>();
-    for block in tail_blocks {
+    for (slot, byte) in tail.iter_mut().zip(rest) {
+        *slot = *byte;
+    }
+    if let Some(slot) = tail.get_mut(rest.len()) {
+        *slot = 0x80;
+    }
+    let tail_size: usize = if rest.len() < 56 { 64 } else { 128 };
+    for (slot, byte) in tail
+        .iter_mut()
+        .skip(tail_size - 8)
+        .zip(bit_length.to_be_bytes())
+    {
+        *slot = byte;
+    }
+    for block in tail.as_chunks::<64>().0.iter().take(tail_size / 64) {
         compress(&mut state, block);
     }
     let mut digest = [0_u8; 32];
@@ -137,14 +146,18 @@ fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
         *word = u32::from_be_bytes(*chunk);
     }
     for index in 16..64 {
-        let early = schedule[index - 15];
-        let late = schedule[index - 2];
+        let back = |distance: usize| schedule.get(index - distance).copied().unwrap_or(0);
+        let early = back(15);
+        let late = back(2);
         let sigma0 = early.rotate_right(7) ^ early.rotate_right(18) ^ (early >> 3);
         let sigma1 = late.rotate_right(17) ^ late.rotate_right(19) ^ (late >> 10);
-        schedule[index] = schedule[index - 16]
+        let word = back(16)
             .wrapping_add(sigma0)
-            .wrapping_add(schedule[index - 7])
+            .wrapping_add(back(7))
             .wrapping_add(sigma1);
+        if let Some(slot) = schedule.get_mut(index) {
+            *slot = word;
+        }
     }
     let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = *state;
     for (constant, word) in ROUND_CONSTANTS.iter().zip(schedule) {

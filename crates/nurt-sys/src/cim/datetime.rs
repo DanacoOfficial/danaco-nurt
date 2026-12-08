@@ -6,7 +6,7 @@
 // Responsibility:   Values of the CIM type `datetime`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values of the CIM type `datetime`.
@@ -47,7 +47,7 @@ pub(crate) enum CimTime {
 /// layout or has unknown fields.
 pub(crate) fn parse(text: &str) -> Option<CimTime> {
     let bytes = text.as_bytes();
-    if bytes.len() != LENGTH || bytes[DOT] != b'.' {
+    if bytes.len() != LENGTH || bytes.get(DOT) != Some(&b'.') {
         return None;
     }
     let digits_ok = bytes
@@ -57,9 +57,11 @@ pub(crate) fn parse(text: &str) -> Option<CimTime> {
     if !digits_ok {
         return None;
     }
-    match bytes[SIGN] {
-        b'+' | b'-' => parse_instant(text).map(CimTime::Instant),
-        b':' if &text[SIGN + 1..] == INTERVAL_SUFFIX => parse_interval(text).map(CimTime::Interval),
+    match bytes.get(SIGN).copied() {
+        Some(b'+' | b'-') => parse_instant(text).map(CimTime::Instant),
+        Some(b':') if &text[SIGN + 1..] == INTERVAL_SUFFIX => {
+            parse_interval(text).map(CimTime::Interval)
+        }
         _ => None,
     }
 }

@@ -6,7 +6,7 @@
 // Responsibility:   The operations of the fs binding on owned data, usable on the loop and on the thread pool.
 // Dependencies:     std, nurt_fs, crate::bindings::fs::{plan, fdio, stat, errmap, codec}
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The operations of the `fs` binding.
@@ -366,7 +366,7 @@ pub fn write_fd_many(fd: i32, chunks: &[Vec<u8>], position: Option<u64>) -> OpRe
         while written < chunk.len() {
             let count = write_fd(
                 fd,
-                &chunk[written..],
+                chunk.get(written..).unwrap_or_default(),
                 at.map(|start| start + written as u64),
             )?;
             if count == 0 {
@@ -553,7 +553,7 @@ fn random_suffix() -> String {
         state ^= state << 13;
         state ^= state >> 7;
         state ^= state << 17;
-        text.push(char::from(TEMP_SYMBOLS[(state % 62) as usize]));
+        text.push(char::from(TEMP_SYMBOLS.get((state % 62) as usize).copied().unwrap_or(b'0')));
     }
     text
 }
@@ -767,7 +767,7 @@ pub fn simplified(path: PathBuf) -> PathBuf {
     }
     if let Some(rest) = text.strip_prefix(r"\\?\") {
         let bytes = rest.as_bytes();
-        if bytes.len() >= 2 && bytes[1] == b':' {
+        if bytes.get(1) == Some(&b':') {
             return PathBuf::from(rest);
         }
     }

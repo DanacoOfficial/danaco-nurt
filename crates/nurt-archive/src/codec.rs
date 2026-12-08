@@ -6,7 +6,7 @@
 // Responsibility:   Streaming compression codecs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Streaming compression codecs.
@@ -331,7 +331,7 @@ impl Lz4Tracker {
                 Lz4Phase::Untracked => return,
                 Lz4Phase::Skip { remaining, then } => {
                     let take = remaining.min(data.len() as u64);
-                    data = &data[take as usize..];
+                    data = data.get(take as usize..).unwrap_or_default();
                     self.skip(remaining - take, then);
                 }
                 Lz4Phase::Signature | Lz4Phase::BlockHeader | Lz4Phase::Descriptor => {
@@ -340,9 +340,12 @@ impl Lz4Tracker {
                         _ => 4,
                     };
                     let take = (wanted - self.filled).min(data.len());
-                    self.head[self.filled..self.filled + take].copy_from_slice(&data[..take]);
+                    let (chunk, rest) = data.split_at(take);
+                    if let Some(slot) = self.head.get_mut(self.filled..self.filled + take) {
+                        slot.copy_from_slice(chunk);
+                    }
                     self.filled += take;
-                    data = &data[take..];
+                    data = rest;
                     if self.filled == wanted {
                         self.filled = 0;
                         self.gathered();
@@ -416,7 +419,7 @@ impl<R: Read> Read for Lz4Source<R> {
         if count == 0 && !buf.is_empty() {
             self.ended = true;
         }
-        self.tracker.feed(&buf[..count]);
+        self.tracker.feed(buf.get(..count).unwrap_or_default());
         Ok(count)
     }
 }
@@ -520,7 +523,7 @@ impl<R: Read> Read for LimitedReader<R> {
             };
         }
         let window = usize::try_from(self.remaining).map_or(buf.len(), |n| n.min(buf.len()));
-        let count = self.inner.read(&mut buf[..window])?;
+        let count = self.inner.read(buf.split_at_mut(window).0)?;
         self.remaining -= count as u64;
         Ok(count)
     }

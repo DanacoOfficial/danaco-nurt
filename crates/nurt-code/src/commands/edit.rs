@@ -6,7 +6,7 @@
 // Responsibility:   The `code.edit` stage: a change of a definition named by its symbol.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.edit` stage: a change of a definition named by its symbol.
@@ -1043,7 +1043,7 @@ fn after_line(text: &str, byte: usize) -> usize {
 /// range that ends at the start of a line.
 fn after_range(text: &str, end: usize) -> usize {
     let end = end.min(text.len());
-    if end > 0 && text.as_bytes()[end - 1] == b'\n' {
+    if end > 0 && text.as_bytes().get(end - 1) == Some(&b'\n') {
         end
     } else {
         after_line(text, end)
@@ -1195,12 +1195,13 @@ fn difference(path: &str, old: &str, new: &str) -> Option<(Hunk, u64, u64)> {
     let new_lines: Vec<&str> = new.split_inclusive('\n').collect();
     let common = old_lines.len().min(new_lines.len());
     let mut prefix = 0;
-    while prefix < common && old_lines[prefix] == new_lines[prefix] {
+    while prefix < common && old_lines.get(prefix) == new_lines.get(prefix) {
         prefix += 1;
     }
     let mut suffix = 0;
     while suffix < common - prefix
-        && old_lines[old_lines.len() - 1 - suffix] == new_lines[new_lines.len() - 1 - suffix]
+        && old_lines.get(old_lines.len() - 1 - suffix)
+            == new_lines.get(new_lines.len() - 1 - suffix)
     {
         suffix += 1;
     }
@@ -1215,16 +1216,16 @@ fn difference(path: &str, old: &str, new: &str) -> Option<(Hunk, u64, u64)> {
             lines.push(NO_NEWLINE_MARKER.to_owned());
         }
     };
-    for line in old_lines[from..prefix].iter().copied() {
+    for line in old_lines.get(from..prefix).unwrap_or_default() {
         push(' ', line);
     }
-    for line in old_lines[prefix..old_end].iter().copied() {
+    for line in old_lines.get(prefix..old_end).unwrap_or_default() {
         push('-', line);
     }
-    for line in new_lines[prefix..new_end].iter().copied() {
+    for line in new_lines.get(prefix..new_end).unwrap_or_default() {
         push('+', line);
     }
-    for line in old_lines[old_end..old_end + after].iter().copied() {
+    for line in old_lines.get(old_end..old_end + after).unwrap_or_default() {
         push(' ', line);
     }
     let old_len = old_end + after - from;

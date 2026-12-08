@@ -6,7 +6,7 @@
 // Responsibility:   The tick queue of process.nextTick and the tracking of unhandled rejections.
 // Dependencies:     std, nurt_js, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The tick queue and the tracking of rejected promises.
@@ -141,8 +141,8 @@ impl TaskQueue {
         if handled {
             let mut records = self.rejections.borrow_mut();
             let mut index = 0;
-            while index < records.len() {
-                let stored = scope.persistent_get(records[index].promise);
+            while let Some(record) = records.get(index) {
+                let stored = scope.persistent_get(record.promise);
                 let same = stored.is_some_and(|stored| scope.strict_equals(stored, promise));
                 if same {
                     let removed = records.remove(index);

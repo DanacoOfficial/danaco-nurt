@@ -6,7 +6,7 @@
 // Responsibility:   The cheat sheets for bash and PowerShell users, checked against the correction pipeline that `nurt <program>` runs.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -25,6 +25,7 @@
 //! compared. Two programs are the same when they bind, without correction, to
 //! the same tree, so that `to: "/b"` and a positional `"/b"` are one program.
 
+#![allow(clippy::indexing_slicing)]
 mod bind_support;
 
 use std::fmt::Write as _;

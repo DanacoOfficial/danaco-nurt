@@ -6,7 +6,7 @@
 // Responsibility:   Reader of the NDB package file of rpm (`Packages.db`).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reader of the NDB package file of rpm (`Packages.db`).
@@ -50,7 +50,7 @@ pub struct NdbContent {
 
 fn le32(bytes: &[u8], at: usize) -> Option<u32> {
     let slice = bytes.get(at..at.checked_add(4)?)?;
-    Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
+    Some(u32::from_le_bytes(<[u8; 4]>::try_from(slice).ok()?))
 }
 
 /// Reads the stored headers of an NDB file.

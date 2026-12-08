@@ -6,7 +6,7 @@
 // Responsibility:   The internal file commands dir, type, copy, move, del, ren, md, rd and mklink.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The internal file commands of `cmd.exe`.
@@ -656,7 +656,10 @@ pub(crate) fn copy(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
     let changes = std::sync::Arc::clone(&interpreter.changes);
     let mut confirm = confirms(interpreter, &arguments);
     if joined {
-        let target_file = target_for(&sources[0], &target, target.is_dir());
+        let Some(first_source) = sources.first() else {
+            return interpreter.finish(LEVEL_FAILURE);
+        };
+        let target_file = target_for(first_source, &target, target.is_dir());
         let mut content = Vec::new();
         for source in &sources {
             let _ = invocation.io.write_line(1, &file_name(source));
@@ -770,7 +773,11 @@ pub(crate) fn move_command(interpreter: &mut Interpreter, invocation: &Invocatio
         }
     }
     if sources.iter().all(|source| !source.is_dir()) || moved > 0 {
-        let noun = if sources.len() == 1 && target.is_dir() && sources[0].is_dir() {
+        let single_directory = match sources.as_slice() {
+            [only] => only.is_dir(),
+            _ => false,
+        };
+        let noun = if single_directory && target.is_dir() {
             "dir(s)"
         } else {
             "file(s)"
@@ -825,8 +832,7 @@ pub(crate) fn del(interpreter: &mut Interpreter, invocation: &Invocation<'_>) ->
         let mut directories = vec![directory.clone()];
         if recursive {
             let mut index = 0;
-            while index < directories.len() {
-                let current = directories[index].clone();
+            while let Some(current) = directories.get(index).cloned() {
                 for (name, is_directory) in matching(&current, "*") {
                     if is_directory {
                         directories.push(current.join(name));
@@ -932,8 +938,8 @@ pub(crate) fn apply_rename_pattern(name: &str, rename_pattern: &str) -> String {
     let mut result = String::new();
     let mut position = 0;
     let mut index = 0;
-    while index < new.len() {
-        match new[index] {
+    while let Some(&pattern_char) = new.get(index) {
+        match pattern_char {
             '?' => {
                 if let Some(c) = old.get(position)
                     && *c != '.'
@@ -946,7 +952,7 @@ pub(crate) fn apply_rename_pattern(name: &str, rename_pattern: &str) -> String {
                 let stop = new.get(index + 1).copied();
                 while let Some(c) = old.get(position) {
                     if Some(*c) == stop {
-                        let later = old[position + 1..].contains(c);
+                        let later = old.get(position + 1..).is_some_and(|rest| rest.contains(c));
                         if !later {
                             break;
                         }

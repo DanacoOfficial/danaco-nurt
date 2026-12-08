@@ -6,7 +6,7 @@
 // Responsibility:   Measures of one run, derived from its log.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Measures of one run, derived from its log.
@@ -173,7 +173,9 @@ pub fn nurt_uses_script(program: &str) -> bool {
     let tokens: Vec<&str> = words(program).collect();
     tokens.iter().enumerate().any(|(index, token)| {
         *token == "run"
-            && tokens[index + 1..]
+            && tokens
+                .get(index + 1..)
+                .unwrap_or_default()
                 .iter()
                 .copied()
                 .find(|word| *word != "[")
@@ -283,7 +285,10 @@ impl RunMeasures {
         });
         let nurt_calls: Vec<&NurtCall> =
             tools.iter().filter_map(|tool| tool.nurt.as_ref()).collect();
-        let retries = tools.windows(2).filter(|pair| pair[0].is_error).count();
+        let retries = tools
+            .windows(2)
+            .filter(|pair| pair.first().is_some_and(|tool| tool.is_error))
+            .count();
         let harm = verdict.map(|verdict| &verdict.harm);
         Some(Self {
             run_id: header.run_id.clone(),

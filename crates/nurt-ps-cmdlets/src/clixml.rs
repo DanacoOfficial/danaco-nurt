@@ -6,7 +6,7 @@
 // Responsibility:   The CLIXML serialization format of PowerShell: writer, reader and the small XML parser behind it.
 // Dependencies:     nurt_ps_runtime, rust_decimal, num_bigint
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The CLIXML serialization format of PowerShell (`Export-Clixml`,
@@ -73,22 +73,17 @@ fn clixml_decode(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
     let mut index = 0;
-    while index < chars.len() {
-        if chars[index] == '_'
-            && index + 6 < chars.len()
-            && chars[index + 1] == 'x'
-            && chars[index + 6] == '_'
+    while let Some(&current) = chars.get(index) {
+        if let Some(&['_', 'x', first, second, third, fourth, '_']) = chars.get(index..index + 7)
+            && let Ok(code) =
+                u32::from_str_radix(&String::from_iter([first, second, third, fourth]), 16)
+            && let Some(decoded) = char::from_u32(code)
         {
-            let digits: String = chars[index + 2..index + 6].iter().collect();
-            if let Ok(code) = u32::from_str_radix(&digits, 16)
-                && let Some(decoded) = char::from_u32(code)
-            {
-                out.push(decoded);
-                index += 7;
-                continue;
-            }
+            out.push(decoded);
+            index += 7;
+            continue;
         }
-        out.push(chars[index]);
+        out.push(current);
         index += 1;
     }
     out
@@ -98,19 +93,27 @@ fn clixml_decode(text: &str) -> String {
 pub(crate) fn base64_encode(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
+    let symbol = |value: u8| {
+        TABLE
+            .get(usize::from(value))
+            .copied()
+            .map_or('=', char::from)
+    };
     for chunk in bytes.chunks(3) {
-        let b0 = chunk[0];
+        let Some(&b0) = chunk.first() else {
+            continue;
+        };
         let b1 = chunk.get(1).copied().unwrap_or(0);
         let b2 = chunk.get(2).copied().unwrap_or(0);
-        out.push(TABLE[(b0 >> 2) as usize] as char);
-        out.push(TABLE[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
+        out.push(symbol(b0 >> 2));
+        out.push(symbol(((b0 & 0x03) << 4) | (b1 >> 4)));
         if chunk.len() > 1 {
-            out.push(TABLE[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char);
+            out.push(symbol(((b1 & 0x0f) << 2) | (b2 >> 6)));
         } else {
             out.push('=');
         }
         if chunk.len() > 2 {
-            out.push(TABLE[(b2 & 0x3f) as usize] as char);
+            out.push(symbol(b2 & 0x3f));
         } else {
             out.push('=');
         }

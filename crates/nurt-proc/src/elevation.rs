@@ -6,7 +6,7 @@
 // Responsibility:   Elevation backends: the programs that run `nurt elevated-exec` with the rights of the administrator.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Elevation backends: the programs that run `nurt elevated-exec` with the
@@ -385,11 +385,14 @@ pub fn run_backend(
     let program = locate(backend, path).ok_or(Refusal::NotInstalled)?;
     let line = command_line(backend, &program, executable, as_user)
         .ok_or(Refusal::Failed("no program".to_owned()))?;
-    let mut command = Command::new(&line[0]);
+    let Some((head, arguments)) = line.split_first() else {
+        return Err(Refusal::Failed("no program".to_owned()));
+    };
+    let mut command = Command::new(head);
     command
         .env_clear()
         .envs(backend_environment(std::env::vars()))
-        .args(&line[1..])
+        .args(arguments)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

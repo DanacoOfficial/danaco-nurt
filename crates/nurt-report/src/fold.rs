@@ -6,7 +6,7 @@
 // Responsibility:   Folding of the changes made by a run into one line per directory.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Folding of the changes made by a run into one line per directory.
@@ -133,7 +133,7 @@ fn folding_directory(path: &str, base: Option<&str>) -> Option<(String, bool)> {
         .find(|(index, name)| is_tool_directory(name) && *index + 1 < components.len())
         .map(|(index, _)| index)
     {
-        return Some((components[..=index].join("/"), true));
+        return Some((components.get(..=index)?.join("/"), true));
     }
     if let Some(base) = base.map(|base| base.trim_end_matches('/')) {
         let relative = path.strip_prefix(base).and_then(|r| r.strip_prefix('/'));
@@ -192,8 +192,12 @@ pub fn fold_changes(changes: &[Change], base: Option<&str>) -> (Vec<Change>, Vec
             ..FoldedDirectory::default()
         };
         for &index in members {
-            folded_at[index] = true;
-            let change = &changes[index];
+            if let Some(slot) = folded_at.get_mut(index) {
+                *slot = true;
+            }
+            let Some(change) = changes.get(index) else {
+                continue;
+            };
             line.bytes += size_of(change);
             match change_marker(change.action) {
                 "+" => line.created += 1,

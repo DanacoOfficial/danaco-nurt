@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('zlib') binding: deflate, inflate, gzip and gunzip engines, CRC-32 and the zlib constants.
 // Dependencies:     nurt_js, flate2, crc32fast, crate::environment, crate::registry
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `zlib` binding.
@@ -221,14 +221,12 @@ impl Machine {
     }
 
     fn drain_pending(&mut self, output: &mut [u8], produced: &mut usize) {
-        while *produced < output.len() {
-            match self.pending.pop_front() {
-                Some(byte) => {
-                    output[*produced] = byte;
-                    *produced += 1;
-                }
-                None => break,
-            }
+        while let Some(slot) = output.get_mut(*produced) {
+            let Some(byte) = self.pending.pop_front() else {
+                break;
+            };
+            *slot = byte;
+            *produced += 1;
         }
     }
 
@@ -262,12 +260,16 @@ impl Machine {
                     };
                     let (in_before, out_before) = (compress.total_in(), compress.total_out());
                     let status = compress
-                        .compress(&input[consumed..], &mut output[produced..], mode)
+                        .compress(
+                            input.get(consumed..).unwrap_or_default(),
+                            output.get_mut(produced..).unwrap_or_default(),
+                            mode,
+                        )
                         .map_err(|error| (error.to_string(), Z_BUF_ERROR))?;
                     let read = (compress.total_in() - in_before) as usize;
                     let wrote = (compress.total_out() - out_before) as usize;
                     if let Framing::GzipOut { crc, size } = &mut self.framing {
-                        crc.update(&input[consumed..consumed + read]);
+                        crc.update(input.get(consumed..consumed + read).unwrap_or_default());
                         *size = size.wrapping_add(read as u32);
                     }
                     consumed += read;
@@ -311,8 +313,10 @@ impl Machine {
         let data_error = |message: &str| (message.to_owned(), Z_DATA_ERROR);
         match &mut self.framing {
             Framing::Detect { bytes } => {
-                while bytes.len() < 2 && *consumed < input.len() {
-                    bytes.push(input[*consumed]);
+                while bytes.len() < 2
+                    && let Some(&byte) = input.get(*consumed)
+                {
+                    bytes.push(byte);
                     *consumed += 1;
                 }
                 if bytes.len() < 2 {
@@ -331,14 +335,18 @@ impl Machine {
                         .decompress(&first, &mut scratch, FlushDecompress::None)
                         .map_err(|_| data_error("incorrect header check"))?;
                     let wrote = decompress.total_out() as usize;
-                    output[*produced..*produced + wrote].copy_from_slice(&scratch[..wrote]);
+                    if let (Some(target), Some(source)) =
+                        (output.get_mut(*produced..*produced + wrote), scratch.get(..wrote))
+                    {
+                        target.copy_from_slice(source);
+                    }
                     *produced += wrote;
                 }
                 Ok(true)
             }
             Framing::GzipHeader { bytes } => {
-                while *consumed < input.len() {
-                    bytes.push(input[*consumed]);
+                while let Some(&byte) = input.get(*consumed) {
+                    bytes.push(byte);
                     *consumed += 1;
                     match gzip_header_length(bytes) {
                         Some(Ok(_)) => {
@@ -364,7 +372,11 @@ impl Machine {
                 let mode = if flush == Z_FINISH { FlushDecompress::Finish } else { FlushDecompress::None };
                 let (in_before, out_before) = (decompress.total_in(), decompress.total_out());
                 let status = decompress
-                    .decompress(&input[*consumed..], &mut output[*produced..], mode)
+                    .decompress(
+                        input.get(*consumed..).unwrap_or_default(),
+                        output.get_mut(*produced..).unwrap_or_default(),
+                        mode,
+                    )
                     .map_err(|error| {
                         let text = error.to_string();
                         data_error(if text.is_empty() { "invalid stored block lengths" } else { &text })
@@ -372,7 +384,7 @@ impl Machine {
                 let read = (decompress.total_in() - in_before) as usize;
                 let wrote = (decompress.total_out() - out_before) as usize;
                 if let Framing::GzipBody { crc, size } = &mut self.framing {
-                    crc.update(&output[*produced..*produced + wrote]);
+                    crc.update(output.get(*produced..*produced + wrote).unwrap_or_default());
                     *size = size.wrapping_add(wrote as u32);
                 }
                 *consumed += read;
@@ -389,22 +401,24 @@ impl Machine {
                 Ok(read > 0 || wrote > 0)
             }
             Framing::GzipTrailer { bytes, crc, size } => {
-                while bytes.len() < 8 && *consumed < input.len() {
-                    bytes.push(input[*consumed]);
+                while bytes.len() < 8
+                    && let Some(&byte) = input.get(*consumed)
+                {
+                    bytes.push(byte);
                     *consumed += 1;
                 }
-                if bytes.len() < 8 {
+                let Some(&[c0, c1, c2, c3, s0, s1, s2, s3]) = bytes.first_chunk::<8>() else {
                     return Ok(false);
-                }
-                let expected_crc = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-                let expected_size = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+                };
+                let expected_crc = u32::from_le_bytes([c0, c1, c2, c3]);
+                let expected_size = u32::from_le_bytes([s0, s1, s2, s3]);
                 if expected_crc != *crc {
                     return Err(data_error("incorrect data check"));
                 }
                 if expected_size != *size {
                     return Err(data_error("incorrect length check"));
                 }
-                if input.len() >= *consumed + 2 && input[*consumed] == 0x1f && input[*consumed + 1] == 0x8b {
+                if input.get(*consumed..).is_some_and(|rest| rest.starts_with(&[0x1f, 0x8b])) {
                     self.framing = Framing::GzipHeader { bytes: Vec::new() };
                 } else {
                     self.framing = Framing::GzipDone;
@@ -426,22 +440,20 @@ impl Machine {
 /// The length of a complete gzip header at the start of `bytes`, `None` when
 /// more bytes are needed, or an error for a header that is not gzip.
 fn gzip_header_length(bytes: &[u8]) -> Option<Result<usize, &'static str>> {
-    if !bytes.is_empty() && bytes[0] != 0x1f || bytes.len() > 1 && bytes[1] != 0x8b {
+    if bytes.first().is_some_and(|&byte| byte != 0x1f) || bytes.get(1).is_some_and(|&byte| byte != 0x8b) {
         return Some(Err("incorrect header check"));
     }
-    if bytes.len() > 2 && bytes[2] != 8 {
+    if bytes.get(2).is_some_and(|&byte| byte != 8) {
         return Some(Err("unknown compression method"));
     }
     if bytes.len() < 10 {
         return None;
     }
-    let flags = bytes[3];
+    let flags = bytes.get(3).copied()?;
     let mut position = 10;
     if flags & 4 != 0 {
-        if bytes.len() < position + 2 {
-            return None;
-        }
-        position += 2 + usize::from(u16::from_le_bytes([bytes[position], bytes[position + 1]]));
+        let extra = bytes.get(position..)?.first_chunk::<2>()?;
+        position += 2 + usize::from(u16::from_le_bytes(*extra));
     }
     for flag in [8_u8, 16] {
         if flags & flag != 0 {
@@ -561,7 +573,7 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, asynchronous: bool) -> JsRe
     let mut input = Vec::new();
     scope.with_bytes(input_value, &mut |bytes: &mut [u8]| {
         let end = in_off.saturating_add(in_len).min(bytes.len());
-        input.extend_from_slice(&bytes[in_off.min(end)..end]);
+        input.extend_from_slice(bytes.get(in_off.min(end)..end).unwrap_or_default());
     });
     let mut output = vec![0_u8; out_len];
     let outcome = match state.machine.borrow_mut().as_mut() {
@@ -590,8 +602,10 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, asynchronous: bool) -> JsRe
     };
     scope.with_bytes(output_value, &mut |bytes: &mut [u8]| {
         let end = out_off.saturating_add(produced).min(bytes.len());
-        if out_off < end {
-            bytes[out_off..end].copy_from_slice(&output[..end - out_off]);
+        if out_off < end
+            && let (Some(target), Some(source)) = (bytes.get_mut(out_off..end), output.get(..end - out_off))
+        {
+            target.copy_from_slice(source);
         }
     });
     let free = (out_len - produced) as u32;
@@ -600,9 +614,11 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, asynchronous: bool) -> JsRe
         && let Some(array) = scope.persistent_get(kept)
     {
         scope.with_bytes(array, &mut |bytes: &mut [u8]| {
-            if bytes.len() >= 8 {
-                bytes[..4].copy_from_slice(&free.to_ne_bytes());
-                bytes[4..8].copy_from_slice(&unread.to_ne_bytes());
+            if let Some((head, tail)) = bytes.split_first_chunk_mut::<4>()
+                && let Some(second) = tail.first_chunk_mut::<4>()
+            {
+                *head = free.to_ne_bytes();
+                *second = unread.to_ne_bytes();
             }
         });
     }

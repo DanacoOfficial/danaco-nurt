@@ -6,7 +6,7 @@
 // Responsibility:   Parser of the mount table of a process (`/proc/<pid>/mountinfo`).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of the mount table of a process (`/proc/<pid>/mountinfo`).
@@ -27,8 +27,6 @@ use std::fmt;
 
 /// Number of fields before the optional fields of a line.
 const FIXED_FIELDS: usize = 6;
-/// Number of fields after the `-` separator.
-const TAIL_FIELDS: usize = 3;
 /// File system type of the kernel overlay file system.
 const OVERLAY_TYPE: &str = "overlay";
 
@@ -96,7 +94,7 @@ impl MountEntry {
         self.super_options.iter().find_map(|option| {
             let rest = option.strip_prefix(name)?;
             match rest.split_first() {
-                None => Some(&rest[..0]),
+                None => Some(rest),
                 Some((b'=', value)) => Some(value),
                 Some(_) => None,
             }
@@ -271,25 +269,37 @@ fn parse_line(line: &[u8]) -> Option<MountEntry> {
         .position(|field| *field == b"-")?
         + FIXED_FIELDS;
     let tail = fields.get(separator + 1..)?;
-    if tail.len() != TAIL_FIELDS {
+    let [fs_type, source, super_options] = tail else {
         return None;
-    }
-    let (major, minor) = parse_device(fields[2])?;
+    };
+    let [
+        mount_id,
+        parent_id,
+        device,
+        root,
+        mount_point,
+        mount_options,
+        ..,
+    ] = fields.as_slice()
+    else {
+        return None;
+    };
+    let (major, minor) = parse_device(device)?;
     Some(MountEntry {
-        mount_id: parse_number(fields[0])?,
-        parent_id: parse_number(fields[1])?,
+        mount_id: parse_number(mount_id)?,
+        parent_id: parse_number(parent_id)?,
         major,
         minor,
-        root: unescape(fields[3]),
-        mount_point: unescape(fields[4]),
-        mount_options: fields[5]
+        root: unescape(root),
+        mount_point: unescape(mount_point),
+        mount_options: mount_options
             .split(|&byte| byte == b',')
             .filter(|option| !option.is_empty())
             .map(|option| String::from_utf8_lossy(option).into_owned())
             .collect(),
-        fs_type: String::from_utf8_lossy(tail[0]).into_owned(),
-        source: unescape(tail[1]),
-        super_options: tail[2]
+        fs_type: String::from_utf8_lossy(fs_type).into_owned(),
+        source: unescape(source),
+        super_options: super_options
             .split(|&byte| byte == b',')
             .filter(|option| !option.is_empty())
             .map(unescape)
@@ -304,8 +314,8 @@ fn parse_number<T: std::str::FromStr>(field: &[u8]) -> Option<T> {
 fn parse_device(field: &[u8]) -> Option<(u32, u32)> {
     let colon = field.iter().position(|&byte| byte == b':')?;
     Some((
-        parse_number(&field[..colon])?,
-        parse_number(&field[colon + 1..])?,
+        parse_number(field.get(..colon)?)?,
+        parse_number(field.get(colon + 1..)?)?,
     ))
 }
 
@@ -319,7 +329,7 @@ fn unescape(field: &[u8]) -> Vec<u8> {
             && let Some(value) = octal_byte(tail)
         {
             out.push(value);
-            rest = &tail[3..];
+            rest = tail.get(3..).unwrap_or_default();
             continue;
         }
         out.push(byte);
@@ -350,7 +360,7 @@ fn split_layers(value: &[u8]) -> Vec<Vec<u8>> {
         match byte {
             b'\\' if tail.first() == Some(&b':') => {
                 current.push(b':');
-                rest = &tail[1..];
+                rest = tail.get(1..).unwrap_or_default();
                 continue;
             }
             b':' => {

@@ -6,7 +6,7 @@
 // Responsibility:   Approximate call hierarchy: the calls written in the body of each function.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approximate call hierarchy: the calls written in the body of each
@@ -17,7 +17,7 @@
 //! expression. Calls are matched to functions by name only, so a call of a
 //! method of another type with the same name is counted as well.
 
-use nurt_contracts::services::{SymbolInfo, SymbolKind, TextSpan};
+use nurt_contracts::services::{ByteRange, SymbolInfo, SymbolKind, TextSpan};
 
 use super::{LocalAnalysis, advance, rules};
 use crate::registry::{ParsedSource, to_u64};
@@ -84,11 +84,21 @@ impl<'s> Callers<'s> {
             .collect();
         let mut parent = Vec::with_capacity(callable.len());
         let mut open: Vec<usize> = Vec::new();
-        for (position, index) in callable.iter().enumerate() {
-            let bytes = symbols[*index].span.bytes;
+        let span_at = |position: usize| {
+            callable
+                .get(position)
+                .and_then(|index| symbols.get(*index))
+                .map(|symbol| symbol.span.bytes)
+        };
+        for position in 0..callable.len() {
+            let Some(bytes) = span_at(position) else {
+                parent.push(None);
+                continue;
+            };
             while let Some(top) = open.last() {
-                let outer = symbols[callable[*top]].span.bytes;
-                if outer.start <= bytes.start && bytes.end <= outer.end {
+                if span_at(*top)
+                    .is_some_and(|outer| outer.start <= bytes.start && bytes.end <= outer.end)
+                {
                     break;
                 }
                 open.pop();
@@ -106,25 +116,35 @@ impl<'s> Callers<'s> {
     /// Index of the innermost function whose definition contains `offset`;
     /// of several with the same span, the first.
     fn of(&self, offset: u64) -> Option<usize> {
-        let upper = self
-            .callable
-            .partition_point(|index| self.symbols[*index].span.bytes.start <= offset);
+        let upper = self.callable.partition_point(|index| {
+            self.symbols
+                .get(*index)
+                .is_some_and(|symbol| symbol.span.bytes.start <= offset)
+        });
         let mut current = upper.checked_sub(1);
         while let Some(position) = current {
-            let bytes = self.symbols[self.callable[position]].span.bytes;
+            let bytes = self.span_at(position)?;
             if offset < bytes.end {
                 let mut found = position;
-                while let Some(outer) = self.parent[found] {
-                    if self.symbols[self.callable[outer]].span.bytes != bytes {
+                while let Some(outer) = self.parent.get(found).copied().flatten() {
+                    if self.span_at(outer) != Some(bytes) {
                         break;
                     }
                     found = outer;
                 }
-                return Some(self.callable[found]);
+                return self.callable.get(found).copied();
             }
-            current = self.parent[position];
+            current = self.parent.get(position).copied().flatten();
         }
         None
+    }
+
+    /// Span of the function at `position` among the callable symbols.
+    fn span_at(&self, position: usize) -> Option<ByteRange> {
+        self.callable
+            .get(position)
+            .and_then(|index| self.symbols.get(*index))
+            .map(|symbol| symbol.span.bytes)
     }
 }
 

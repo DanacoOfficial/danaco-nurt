@@ -6,7 +6,7 @@
 // Responsibility:   Helpers of the archive command tests.
 // Dependencies:     nurt_archive, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Helpers of the archive command tests: stages and arguments, archives
@@ -19,7 +19,7 @@
 #![allow(dead_code)]
 // Tests report failures by panicking.
 #![allow(clippy::expect_used)]
-
+#![allow(clippy::indexing_slicing)]
 use std::collections::HashMap;
 use std::sync::Arc;
 

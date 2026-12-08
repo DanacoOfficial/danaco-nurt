@@ -6,7 +6,7 @@
 // Responsibility:   Parser of the program notation of the parity scenarios.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of the program notation of the parity scenarios.
@@ -19,6 +19,7 @@
 //! that fits none of these forms is kept as raw text, so that programs of
 //! stages outside this crate still parse.
 
+#![allow(clippy::indexing_slicing)]
 /// Literal value of the notation.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Lit {

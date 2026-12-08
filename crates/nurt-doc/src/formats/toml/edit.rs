@@ -6,7 +6,7 @@
 // Responsibility:   Planning and verification of changes to TOML documents.
 // Dependencies:     nurt_contracts, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning and verification of changes to TOML documents.
@@ -132,13 +132,14 @@ fn creation_path(doc: &TomlDocument, key: &KeyPath) -> Result<Vec<KeySegment>, E
     let segments = key.segments();
     let value_of = |node: &Node| doc.node_value(node);
     for depth in (0..segments.len()).rev() {
-        let Ok(prefix) = KeyPath::new(None, segments[..depth].to_vec()) else {
+        let Ok(prefix) = KeyPath::new(None, segments.get(..depth).unwrap_or_default().to_vec())
+        else {
             continue;
         };
         if let Ok(hits) = resolve(doc.tree(), &prefix, &value_of)
             && let [hit] = hits.as_slice()
         {
-            let rest = &segments[depth..];
+            let rest = segments.get(depth..).unwrap_or_default();
             if rest.iter().any(|s| !matches!(s, KeySegment::Key(_))) {
                 return Err(key_conflict(
                     "a new key is addressed by names; remove indices and wildcards after the existing part",
@@ -326,7 +327,7 @@ impl<'a> Planner<'a> {
 
     /// Inserts `line` as a new line after the line `index`.
     fn insert_after_line(&mut self, index: usize, line: &str) {
-        let target = self.doc.lines()[index];
+        let target = self.doc.line(index);
         let text = if target.end == target.content_end {
             format!("{}{line}", self.newline)
         } else {
@@ -425,14 +426,16 @@ impl<'a> Planner<'a> {
         }
         if items.len() < spans.len() {
             let from = items.len();
-            let start = if from == 0 {
-                spans[0].start
-            } else {
-                spans[from - 1].end
+            let start = match from.checked_sub(1) {
+                None => spans.first().map(|span| span.start),
+                Some(before) => spans.get(before).map(|span| span.end),
             };
-            self.removed.push(start..spans[spans.len() - 1].end);
+            let (Some(start), Some(last)) = (start, spans.last()) else {
+                return Err(Self::layout());
+            };
+            self.removed.push(start..last.end);
         } else if items.len() > spans.len() {
-            self.array_insert(array, &items[spans.len()..])?;
+            self.array_insert(array, items.get(spans.len()..).unwrap_or_default())?;
         }
         self.expect_set(path, &Value::List(items.to_vec()));
         Ok(())
@@ -531,7 +534,7 @@ impl<'a> Planner<'a> {
             match segment {
                 KeySegment::Key(name) => names.push(name.clone()),
                 KeySegment::Index(index) => {
-                    let located = self.doc.locate(&path[..depth])?;
+                    let located = self.doc.locate(path.get(..depth).unwrap_or_default())?;
                     let Found::Tables(tables) = located.found else {
                         return None;
                     };
@@ -626,15 +629,22 @@ impl<'a> Planner<'a> {
     fn create(&mut self, path: &[KeySegment], value: &Value) -> Result<(), Error> {
         let depth = (0..path.len())
             .rev()
-            .find(|&depth| self.doc.locate(&path[..depth]).is_some())
+            .find(|&depth| {
+                self.doc
+                    .locate(path.get(..depth).unwrap_or_default())
+                    .is_some()
+            })
             .unwrap_or(0);
         let anchor = self
             .doc
-            .locate(&path[..depth])
+            .locate(path.get(..depth).unwrap_or_default())
             .ok_or_else(|| Self::missing(path))?;
-        let rest = names_of(&path[depth..]).ok_or_else(|| Self::missing(path))?;
+        let rest =
+            names_of(path.get(depth..).unwrap_or_default()).ok_or_else(|| Self::missing(path))?;
         match anchor.found {
-            Found::Table(table) => self.create_in_table(&path[..depth], table, &rest, value)?,
+            Found::Table(table) => {
+                self.create_in_table(path.get(..depth).unwrap_or_default(), table, &rest, value)?
+            }
             Found::Value(toml_edit::Value::InlineTable(table)) => {
                 self.create_in_inline(table, &rest, value)?;
             }
@@ -642,7 +652,7 @@ impl<'a> Planner<'a> {
                 return Err(key_conflict(
                     &format!(
                         "key path passes through a value at `{}`; address a table",
-                        print_path(&path[..depth])
+                        print_path(path.get(..depth).unwrap_or_default())
                     ),
                     "value",
                     &[],
@@ -703,12 +713,16 @@ impl<'a> Planner<'a> {
     /// header (or the root).
     fn dotted_prefix(&self, table_path: &[KeySegment]) -> Vec<String> {
         for depth in (0..table_path.len()).rev() {
-            let header = match self.doc.locate(&table_path[..depth]).map(|l| l.found) {
+            let header = match self
+                .doc
+                .locate(table_path.get(..depth).unwrap_or_default())
+                .map(|l| l.found)
+            {
                 Some(Found::Table(table)) => depth == 0 || header_span(table).is_some(),
                 _ => true,
             };
             if header {
-                return names_of(&table_path[depth..]).unwrap_or_default();
+                return names_of(table_path.get(depth..).unwrap_or_default()).unwrap_or_default();
             }
         }
         Vec::new()
@@ -756,7 +770,7 @@ impl<'a> Planner<'a> {
         let Some(span) = key.span() else {
             return (String::new(), DEFAULT_SEPARATOR.to_owned());
         };
-        let line = self.doc.lines()[self.doc.line_of(span.start)];
+        let line = self.doc.line(self.doc.line_of(span.start));
         let content = line.content(self.text);
         let indent = &content[..content.len() - content.trim_start().len()];
         let value_start = find_value_start(table, key);
@@ -773,10 +787,10 @@ impl<'a> Planner<'a> {
         match self.doc.headers.first() {
             Some(&first) => {
                 let mut index = first;
-                while index > 0 && self.doc.comment_lines[index - 1] {
+                while index > 0 && self.doc.is_comment_line(index - 1) {
                     index -= 1;
                 }
-                let offset = self.doc.lines()[index].start;
+                let offset = self.doc.line(index).start;
                 let text = format!("{line}{0}{0}", self.newline);
                 self.insert(offset, &text);
             }
@@ -837,9 +851,11 @@ impl<'a> Planner<'a> {
             return Ok(());
         };
         let between = self.text.get(last.end..close).ok_or_else(Self::layout)?;
-        let multiline = self.text[span.start..elements[0].start].contains('\n');
+        let multiline = elements
+            .first()
+            .is_some_and(|first| self.text[span.start..first.start].contains('\n'));
         let indent = if multiline {
-            let line = self.doc.lines()[self.doc.line_of(last.start)];
+            let line = self.doc.line(self.doc.line_of(last.start));
             let content = line.content(self.text);
             content[..content.len() - content.trim_start().len()].to_owned()
         } else {
@@ -1008,7 +1024,9 @@ fn member_spans(table: &InlineTable) -> Result<Vec<Range<usize>>, Error> {
 /// element is on another line.
 fn element_range(text: &str, spans: &[Range<usize>], index: usize) -> Result<Range<usize>, Error> {
     let bytes = text.as_bytes();
-    let span = spans[index].clone();
+    let Some(span) = spans.get(index).cloned() else {
+        return Err(Planner::layout());
+    };
     let line_start = text[..span.start].rfind('\n').map_or(0, |at| at + 1);
     let alone = text[line_start..span.start]
         .bytes()
@@ -1037,7 +1055,9 @@ fn element_range(text: &str, spans: &[Range<usize>], index: usize) -> Result<Ran
 /// Offset of the first byte at or after `from` that is not a space or a
 /// tab.
 fn skip_blanks(bytes: &[u8], from: usize) -> usize {
-    bytes[from..]
+    bytes
+        .get(from..)
+        .unwrap_or_default()
         .iter()
         .position(|b| *b != b' ' && *b != b'\t')
         .map_or(bytes.len(), |at| from + at)
@@ -1049,7 +1069,7 @@ fn own_line(bytes: &[u8], line_start: usize, alone: bool, end: usize) -> Option<
     if !alone {
         return None;
     }
-    match &bytes[end..] {
+    match bytes.get(end..).unwrap_or_default() {
         [] => Some(line_start..end),
         [b'\n', ..] => Some(line_start..end + 1),
         [b'\r', b'\n', ..] => Some(line_start..end + 2),

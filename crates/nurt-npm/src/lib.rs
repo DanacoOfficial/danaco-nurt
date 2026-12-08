@@ -6,7 +6,7 @@
 // Responsibility:   The npm and npx personalities of Nurt: entry point and dispatch of the commands.
 // Dependencies:     nurt-interp-host, crate::cli, crate::commands
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The npm and npx of Nurt.
@@ -156,11 +156,7 @@ pub fn run(invocation: Invocation) -> i32 {
         "prune" => run.prune(),
         "run-script" => {
             let name = script_args.first().cloned();
-            let rest = if script_args.is_empty() {
-                Vec::new()
-            } else {
-                script_args[1..].to_vec()
-            };
+            let rest = script_args.get(1..).unwrap_or_default().to_vec();
             run.run_script(name.as_deref(), &rest)
         }
         "test" | "start" | "stop" | "restart" => {

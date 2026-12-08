@@ -6,7 +6,7 @@
 // Responsibility:   Performance tests of the journal.
 // Dependencies:     harness, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Performance tests of the journal.
@@ -17,6 +17,7 @@
 //! Tests at full scale run on request with `--ignored`.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

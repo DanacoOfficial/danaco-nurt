@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('modules') binding: the reader of package.json files and the compile cache switches.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `modules` binding.
@@ -252,16 +252,18 @@ fn url_to_path(text: &str) -> String {
     let mut bytes = Vec::with_capacity(rest.len());
     let raw = rest.as_bytes();
     let mut index = 0;
-    while index < raw.len() {
-        if raw[index] == b'%' && index + 2 < raw.len() {
-            let pair = std::str::from_utf8(&raw[index + 1..index + 3]).ok();
+    while let Some(&byte) = raw.get(index) {
+        if byte == b'%' && index + 2 < raw.len() {
+            let pair = raw
+                .get(index + 1..index + 3)
+                .and_then(|digits| std::str::from_utf8(digits).ok());
             if let Some(value) = pair.and_then(|digits| u8::from_str_radix(digits, 16).ok()) {
                 bytes.push(value);
                 index += 3;
                 continue;
             }
         }
-        bytes.push(raw[index]);
+        bytes.push(byte);
         index += 1;
     }
     let decoded = String::from_utf8_lossy(&bytes).into_owned();

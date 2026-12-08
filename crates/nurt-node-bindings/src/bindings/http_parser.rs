@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('http_parser') binding: an incremental HTTP/1.1 parser and the connections list.
 // Dependencies:     nurt_js, crate::environment, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `http_parser` binding.
@@ -57,7 +57,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
         all.push(scope.string(name)?);
     }
     let all_methods = scope.new_array_from(&all)?;
-    let methods = scope.new_array_from(&all[..HTTP_METHODS])?;
+    let methods = scope.new_array_from(all.get(..HTTP_METHODS).unwrap_or_default())?;
     scope.set_named(exports, "allMethods", all_methods)?;
     scope.set_named(exports, "methods", methods)?;
     let mut parser = ClassSpec::new("HTTPParser", 0, native_fn(construct));
@@ -315,15 +315,16 @@ impl Machine {
             match self.phase {
                 Phase::Upgraded => return Ok(position),
                 Phase::StartLine | Phase::Headers | Phase::Trailers | Phase::ChunkSize | Phase::ChunkDataEnd => {
-                    let Some(end) = data[position..].iter().position(|byte| *byte == b'\n') else {
-                        self.line.extend_from_slice(&data[position..]);
+                    let rest = data.get(position..).unwrap_or_default();
+                    let Some(end) = rest.iter().position(|byte| *byte == b'\n') else {
+                        self.line.extend_from_slice(rest);
                         self.header_bytes += data.len() - position;
                         if self.header_bytes > self.max_header_size {
                             return Err((ParseError { code: "HPE_HEADER_OVERFLOW", reason: "Header overflow" }, position));
                         }
                         return Ok(data.len());
                     };
-                    self.line.extend_from_slice(&data[position..position + end]);
+                    self.line.extend_from_slice(rest.get(..end).unwrap_or_default());
                     self.header_bytes += end + 1;
                     position += end + 1;
                     if self.line.last() == Some(&b'\r') {
@@ -334,7 +335,7 @@ impl Machine {
                 }
                 Phase::Length(remaining) => {
                     let take = remaining.min((data.len() - position) as u64) as usize;
-                    on_event(Event::Body(data[position..position + take].to_vec()), false, false);
+                    on_event(Event::Body(data.get(position..position + take).unwrap_or_default().to_vec()), false, false);
                     position += take;
                     let left = remaining - take as u64;
                     if left == 0 {
@@ -346,13 +347,13 @@ impl Machine {
                 }
                 Phase::ChunkData(remaining) => {
                     let take = remaining.min((data.len() - position) as u64) as usize;
-                    on_event(Event::Body(data[position..position + take].to_vec()), false, false);
+                    on_event(Event::Body(data.get(position..position + take).unwrap_or_default().to_vec()), false, false);
                     position += take;
                     let left = remaining - take as u64;
                     self.phase = if left == 0 { Phase::ChunkDataEnd } else { Phase::ChunkData(left) };
                 }
                 Phase::UntilEnd => {
-                    on_event(Event::Body(data[position..].to_vec()), false, false);
+                    on_event(Event::Body(data.get(position..).unwrap_or_default().to_vec()), false, false);
                     position = data.len();
                 }
             }

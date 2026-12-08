@@ -6,7 +6,7 @@
 // Responsibility:   Brace expansion of the words of a command: `{a,b}`, `{1..10}`, `{1..10..2}` and `{a..e}`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Brace expansion of the words of a command: `{a,b}`, `{1..10}`,
@@ -88,19 +88,19 @@ fn expand_parts(parts: &[WordPart], out: &mut Vec<Vec<WordPart>>) -> Option<()> 
         out.push(parts.to_vec());
         return Some(());
     };
-    let WordPart::Literal { text, .. } = &parts[index] else {
+    let Some(WordPart::Literal { text, .. }) = parts.get(index) else {
         return None;
     };
     let before = &text[..group.start];
     let after = &text[group.end + 1..];
     for alternative in &group.alternatives {
         let mut next = Vec::with_capacity(parts.len());
-        next.extend_from_slice(&parts[..index]);
+        next.extend_from_slice(parts.get(..index).unwrap_or_default());
         next.push(WordPart::Literal {
             text: format!("{before}{alternative}{after}"),
             quoting: Quoting::None,
         });
-        next.extend_from_slice(&parts[index + 1..]);
+        next.extend_from_slice(parts.get(index + 1..).unwrap_or_default());
         expand_parts(&next, out)?;
     }
     Some(())

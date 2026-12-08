@@ -6,7 +6,7 @@
 // Responsibility:   Shaping of stored results for the output of a command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shaping of stored results for the output of a command.
@@ -70,14 +70,16 @@ pub(super) fn edge_lines(text: &str, limit: usize) -> String {
     let tail = (limit / 2).clamp(1, limit.max(1));
     let head = limit.saturating_sub(tail);
     let omitted = lines.len() - head - tail;
-    let mut kept: Vec<String> = lines[..head]
+    let mut kept: Vec<String> = lines
         .iter()
+        .take(head)
         .map(|line| (*line).to_owned())
         .collect();
     kept.push(format!("[{omitted} lines omitted]"));
     kept.extend(
-        lines[lines.len() - tail..]
+        lines
             .iter()
+            .skip(lines.len() - tail)
             .map(|line| (*line).to_owned()),
     );
     kept.join("\n")

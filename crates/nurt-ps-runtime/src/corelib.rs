@@ -6,7 +6,7 @@
 // Responsibility:   Cmdlets of the language core: pipeline, streams, variables, locations.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets that belong to the language itself.
@@ -240,16 +240,21 @@ impl ForEachObject {
         let mut begin_blocks = begin;
         let mut end_blocks = end;
         let listed = &self.blocks;
-        if begin_blocks.is_empty() && end_blocks.is_empty() && listed.len() >= 2 {
-            begin_blocks.push(listed[0].clone());
-            if listed.len() == 2 {
-                process.push(listed[1].clone());
-            } else {
-                process.extend(listed[1..listed.len() - 1].iter().cloned());
-                end_blocks.push(listed[listed.len() - 1].clone());
+        match listed.as_slice() {
+            [first, middle @ ..]
+                if begin_blocks.is_empty() && end_blocks.is_empty() && !middle.is_empty() =>
+            {
+                begin_blocks.push(first.clone());
+                match middle {
+                    [] => {}
+                    [only] => process.push(only.clone()),
+                    [inner @ .., last] => {
+                        process.extend(inner.iter().cloned());
+                        end_blocks.push(last.clone());
+                    }
+                }
             }
-        } else {
-            process.extend(listed.iter().cloned());
+            _ => process.extend(listed.iter().cloned()),
         }
         (begin_blocks, process, end_blocks)
     }

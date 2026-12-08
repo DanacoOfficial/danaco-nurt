@@ -6,7 +6,7 @@
 // Responsibility:   Applications registered with Windows.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Applications registered with Windows.
@@ -152,12 +152,12 @@ impl VersionInfo {
 
 fn u16_at(bytes: &[u8], offset: usize) -> Option<u16> {
     let pair = bytes.get(offset..offset.checked_add(2)?)?;
-    Some(u16::from_le_bytes([pair[0], pair[1]]))
+    Some(u16::from_le_bytes(<[u8; 2]>::try_from(pair).ok()?))
 }
 
 fn u32_at(bytes: &[u8], offset: usize) -> Option<u32> {
     let quad = bytes.get(offset..offset.checked_add(4)?)?;
-    Some(u32::from_le_bytes([quad[0], quad[1], quad[2], quad[3]]))
+    Some(u32::from_le_bytes(<[u8; 4]>::try_from(quad).ok()?))
 }
 
 fn to_usize(value: u32) -> Option<usize> {
@@ -326,7 +326,10 @@ fn read_block(data: &[u8], start: usize, depth: usize) -> Option<(VersionBlock<'
     let mut children = Vec::new();
     let mut child = align4(value_end);
     while depth < MAX_DEPTH && child + VERSION_BLOCK_HEADER <= end {
-        let Some((block, next)) = read_block(&data[..end], child, depth + 1) else {
+        let Some((block, next)) = data
+            .get(..end)
+            .and_then(|window| read_block(window, child, depth + 1))
+        else {
             break;
         };
         children.push(block);
@@ -334,7 +337,7 @@ fn read_block(data: &[u8], start: usize, depth: usize) -> Option<(VersionBlock<'
     }
     let block = VersionBlock {
         key: String::from_utf16_lossy(&key_units),
-        value: &data[value_start..value_end],
+        value: data.get(value_start..value_end)?,
         children,
     };
     Some((block, align4(end)))
@@ -550,7 +553,7 @@ impl App {
             !location.is_empty()
                 && path.len() > location.len()
                 && path.starts_with(&location)
-                && matches!(path.as_bytes()[location.len()], b'\\' | b'/')
+                && matches!(path.as_bytes().get(location.len()), Some(b'\\' | b'/'))
         })
     }
 }

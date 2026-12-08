@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of a program file on the command line.
 // Dependencies:     nurt_contracts, nurt_core, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of a program file on the command line.
@@ -46,8 +46,7 @@ pub fn from_words(words: &[String]) -> Result<Option<Map<String, Json>>, CliErro
     }
     let mut values = Map::new();
     let mut index = 0;
-    while index < words.len() {
-        let word = &words[index];
+    while let Some(word) = words.get(index) {
         let (name, value, used) = if let Some(name) = word.strip_suffix(':').filter(|n| is_name(n))
         {
             let value = words.get(index + 1).ok_or_else(|| {

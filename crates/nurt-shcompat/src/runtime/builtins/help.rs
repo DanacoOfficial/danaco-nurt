@@ -134,7 +134,7 @@ pub(crate) fn help(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         }
         index += 1;
     }
-    let patterns = &args[index..];
+    let patterns = args.get(index..).unwrap_or_default();
     let all = topics();
     if patterns.is_empty() {
         if let Some((_, text)) = all.iter().find(|(topic, _)| *topic == LIST_TOPIC) {
@@ -191,7 +191,7 @@ pub(crate) fn help(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     if found {
         return Ok(0);
     }
-    let first = &patterns[0];
+    let first = patterns.first().map_or("", String::as_str);
     shell.builtin_error(
         name,
         &format!(

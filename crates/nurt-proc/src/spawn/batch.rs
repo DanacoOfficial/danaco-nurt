@@ -6,7 +6,7 @@
 // Responsibility:   Runs over record streams: arguments split into batches and run one after another or several at a time, with results in batch order.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runs over record streams: arguments split into batches and run one after
@@ -52,7 +52,13 @@ where
             if failed && bail {
                 stopped.store(true, Ordering::SeqCst);
             }
-            results.lock().unwrap_or_else(PoisonError::into_inner)[index] = Some(result);
+            if let Some(slot) = results
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get_mut(index)
+            {
+                *slot = Some(result);
+            }
         }
     };
     if workers == 1 {

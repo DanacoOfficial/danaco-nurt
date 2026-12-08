@@ -6,7 +6,7 @@
 // Responsibility:   YAML sequences: indices, appending, removal of items and the text of new values written into sequences.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! YAML sequences: indices, appending, removal of items and the text of new
@@ -334,7 +334,9 @@ fn remove_block(
     sequence: &SequenceNode,
     position: usize,
 ) -> Vec<ByteEdit> {
-    let item = &sequence.items[position];
+    let Some(item) = sequence.items.get(position) else {
+        return Vec::new();
+    };
     let start = item
         .dash
         .as_ref()
@@ -404,7 +406,9 @@ fn remove_only_block_item(
 
 fn remove_flow(model: &YamlModel, sequence: &SequenceNode, position: usize) -> Vec<ByteEdit> {
     let items = &sequence.items;
-    let item = &items[position];
+    let Some(item) = items.get(position) else {
+        return Vec::new();
+    };
     let node = model.node(item.node).full_span();
     let item_end = item.comma.as_ref().map_or(node.end, |comma| comma.end);
     if let Some(next) = items.get(position + 1) {

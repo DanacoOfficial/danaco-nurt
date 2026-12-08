@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of PowerShell literals: paths, wildcard patterns, numbers and durations.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of PowerShell literals: paths, wildcard patterns, numbers and
@@ -111,10 +111,7 @@ pub(crate) fn is_windows_path(written: &str) -> bool {
 /// the drive and is not absolute.
 fn is_drive_path(written: &str) -> bool {
     let bytes = written.as_bytes();
-    bytes.len() >= 3
-        && bytes[0].is_ascii_alphabetic()
-        && bytes[1] == b':'
-        && matches!(bytes[2], b'\\' | b'/')
+    matches!(bytes, [letter, b':', b'\\' | b'/', ..] if letter.is_ascii_alphabetic())
 }
 
 /// Removes doubled separators (keeping the leading `//` of a UNC path) and a

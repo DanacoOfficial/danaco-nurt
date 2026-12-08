@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of a command name to a program, a batch file or a document through PATH and PATHEXT.
 // Dependencies:     builtins::core
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of a command name through `PATH` and `PATHEXT`.
@@ -199,12 +199,12 @@ pub(crate) fn is_gui_image(bytes: &[u8]) -> bool {
     const SUBSYSTEM_GUI: u16 = 2;
     const SUBSYSTEM_OFFSET: usize = 24 + 68;
     let read_u16 = |at: usize| -> Option<u16> {
-        let pair = bytes.get(at..at.checked_add(2)?)?;
-        Some(u16::from_le_bytes([pair[0], pair[1]]))
+        let pair: [u8; 2] = bytes.get(at..at.checked_add(2)?)?.try_into().ok()?;
+        Some(u16::from_le_bytes(pair))
     };
     let read_u32 = |at: usize| -> Option<u32> {
-        let quad = bytes.get(at..at.checked_add(4)?)?;
-        Some(u32::from_le_bytes([quad[0], quad[1], quad[2], quad[3]]))
+        let quad: [u8; 4] = bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
+        Some(u32::from_le_bytes(quad))
     };
     if !bytes.starts_with(b"MZ") {
         return false;

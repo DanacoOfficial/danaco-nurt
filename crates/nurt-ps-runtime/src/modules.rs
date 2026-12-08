@@ -6,7 +6,7 @@
 // Responsibility:   Execution of module plans: import, export, remove, automatic loading.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Modules.
@@ -372,7 +372,9 @@ impl Interp {
         scope: &Scope,
     ) -> R<()> {
         let saved_scopes = std::mem::take(&mut self.scopes);
-        self.scopes.push(saved_scopes[0].clone());
+        if let Some(global) = saved_scopes.first() {
+            self.scopes.push(global.clone());
+        }
         self.scopes.push(scope.clone());
         let mut result: R<()> = Ok(());
         let mut scripts: Vec<PathBuf> = Vec::new();
@@ -428,9 +430,9 @@ impl Interp {
     /// Makes the exports of a loaded module visible to the caller.
     pub(crate) fn export_into_scope(&mut self, module: &LoadedModule, options: &ImportOptions) {
         let target = if options.global {
-            self.scopes[0].clone()
+            self.global_scope()
         } else {
-            self.scopes[self.scopes.len() - 1].clone()
+            self.current_scope()
         };
         let source = module.scope.data.read();
         for name in &module.functions {
@@ -519,7 +521,9 @@ impl Interp {
         });
         self.export_requests.push(ExportRequest::default());
         let saved_scopes = std::mem::take(&mut self.scopes);
-        self.scopes.push(saved_scopes[0].clone());
+        if let Some(global) = saved_scopes.first() {
+            self.scopes.push(global.clone());
+        }
         self.scopes.push(scope.clone());
         let mut frame = crate::interp::Frame::new(block.source.clone(), block.file.clone(), name);
         frame.state = state;

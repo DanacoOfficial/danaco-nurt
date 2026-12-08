@@ -6,7 +6,7 @@
 // Responsibility:   Verification of SSH host keys against `known_hosts` files.
 // Dependencies:     base64, nurt_contracts, russh, sha1
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Verification of SSH host keys against `known_hosts` files.
@@ -411,9 +411,13 @@ fn hmac_sha1(key: &[u8], message: &[u8]) -> Vec<u8> {
     let mut block = [0u8; SHA1_BLOCK];
     if key.len() > SHA1_BLOCK {
         let digest = Sha1::digest(key);
-        block[..digest.len()].copy_from_slice(&digest);
+        for (target, byte) in block.iter_mut().zip(digest.iter()) {
+            *target = *byte;
+        }
     } else {
-        block[..key.len()].copy_from_slice(key);
+        for (target, byte) in block.iter_mut().zip(key) {
+            *target = *byte;
+        }
     }
     let pad = |byte: u8| block.iter().map(move |k| k ^ byte).collect::<Vec<u8>>();
     let mut inner = Sha1::new();

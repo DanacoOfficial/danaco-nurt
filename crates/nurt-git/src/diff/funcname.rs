@@ -104,7 +104,7 @@ impl FuncMatcher {
         let first = start.min(lines.len().checked_sub(1)?);
         (0..=first)
             .rev()
-            .find(|&index| self.is_function(lines[index]))
+            .find(|&index| lines.get(index).is_some_and(|line| self.is_function(line)))
     }
 }
 
@@ -113,7 +113,7 @@ fn default_rule(body: &[u8]) -> Option<Vec<u8>> {
     if !(first.is_ascii_alphabetic() || first == b'_' || first == b'$') {
         return None;
     }
-    let cut = &body[..body.len().min(FUNCNAME_MAX)];
+    let cut = body.get(..body.len().min(FUNCNAME_MAX)).unwrap_or_default();
     Some(trim_end(cut).to_vec())
 }
 
@@ -128,7 +128,7 @@ fn pattern_rule(patterns: &[Pattern], body: &[u8]) -> Option<Vec<u8>> {
         }
         let found = captures.get(1).or_else(|| captures.get(0))?;
         let text = found.as_bytes();
-        let cut = &text[..text.len().min(FUNCNAME_MAX)];
+        let cut = text.get(..text.len().min(FUNCNAME_MAX)).unwrap_or_default();
         return Some(trim_end(cut).to_vec());
     }
     None
@@ -139,7 +139,7 @@ fn trim_end(text: &[u8]) -> &[u8] {
         .iter()
         .rposition(|&byte| !is_space(byte))
         .map_or(0, |index| index + 1);
-    &text[..end]
+    text.get(..end).unwrap_or_default()
 }
 
 /// Function line patterns of the built-in drivers selected by the attribute

@@ -6,7 +6,7 @@
 // Responsibility:   Tool executors: shell processes for bash and PowerShell, and `nurt serve` for Danaco Nurt.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tool executors: shell processes for bash and PowerShell, and `nurt
@@ -227,8 +227,9 @@ impl NurtTool {
         let Value::Object(fields) = input else {
             return Err("the arguments must be an object with the member \"program\"".to_owned());
         };
-        let mut envelope = Value::Object(fields.clone());
-        envelope["nurt"] = json!(ENVELOPE_VERSION);
+        let mut members = fields.clone();
+        members.insert("nurt".to_owned(), json!(ENVELOPE_VERSION));
+        let mut envelope = Value::Object(members);
         let options = envelope
             .as_object_mut()
             .map(|object| object.entry("options").or_insert_with(|| json!({})));
@@ -247,7 +248,9 @@ impl NurtTool {
             .client
             .request("check", request, crate::rpc::CALL_TIMEOUT)?;
         let mut used = BTreeSet::new();
-        groups_of(&check["bound"], &mut used);
+        if let Some(bound) = check.get("bound") {
+            groups_of(bound, &mut used);
+        }
         let mut loaded = Vec::new();
         for group in used {
             if self.loaded.insert(group.clone()) {
@@ -306,7 +309,10 @@ pub fn nurt_call(response: &Value) -> NurtCall {
     }
     NurtCall {
         status: report["status"].as_str().map(str::to_owned),
-        error_code: report["error"]["code"].as_str().map(str::to_owned),
+        error_code: report
+            .pointer("/error/code")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         corrections,
         changes,
     }
@@ -337,9 +343,17 @@ impl ToolExecutor for NurtTool {
             Err(error) => return Err(error),
         };
         let call = nurt_call(&response);
-        let output = response["rendered"]["text"]
-            .as_str()
-            .map_or_else(|| response["report"].to_string(), str::to_owned);
+        let output = response
+            .pointer("/rendered/text")
+            .and_then(Value::as_str)
+            .map_or_else(
+                || {
+                    response
+                        .get("report")
+                        .map_or_else(|| "null".to_owned(), ToString::to_string)
+                },
+                str::to_owned,
+            );
         let is_error = call.error_code.is_some()
             || call
                 .status

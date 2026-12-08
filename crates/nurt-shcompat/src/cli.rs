@@ -298,7 +298,12 @@ pub fn parse_command_line(
         request.args = rest.to_vec();
         request
     } else {
-        Request::script(dialect, rest[0].clone(), rest[1..].to_vec())
+        let (script, script_args) = rest
+            .split_first()
+            .map_or((String::new(), Vec::new()), |(script, tail)| {
+                (script.clone(), tail.to_vec())
+            });
+        Request::script(dialect, script, script_args)
     };
     request.options = options;
     Ok(CommandLine::Run(request))

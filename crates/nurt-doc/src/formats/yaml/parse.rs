@@ -6,7 +6,7 @@
 // Responsibility:   Construction of a [`YamlModel`] from source text.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of a [`YamlModel`] from source text.
@@ -434,14 +434,14 @@ impl<'a> Builder<'a> {
     fn directive_at(&self, start: usize) -> Directive {
         let line_end = self.model.line_end(start);
         let mut end = line_end;
-        let line = &self.bytes[start..line_end];
+        let line = self.bytes.get(start..line_end).unwrap_or_default();
         if let Some(hash) = line
             .windows(2)
-            .position(|pair| matches!(pair[0], b' ' | b'\t') && pair[1] == b'#')
+            .position(|pair| matches!(pair, [b' ' | b'\t', b'#']))
         {
             end = start + hash;
         }
-        while end > start && matches!(self.bytes[end - 1], b' ' | b'\t') {
+        while end > start && matches!(byte_at(self.bytes, end - 1), b' ' | b'\t') {
             end -= 1;
         }
         let words: Vec<&str> = self.text[start + 1..end].split_whitespace().collect();
@@ -578,7 +578,7 @@ impl<'a> Builder<'a> {
         let style = if content.is_empty() {
             ScalarStyle::Plain
         } else {
-            match self.bytes[content.start] {
+            match byte_at(self.bytes, content.start) {
                 b'\'' => ScalarStyle::SingleQuoted,
                 b'"' => ScalarStyle::DoubleQuoted,
                 b'|' => ScalarStyle::Literal,
@@ -619,7 +619,7 @@ impl<'a> Builder<'a> {
         let mut chomping = Chomping::Clip;
         let mut indicator = None;
         while end < limit {
-            match self.bytes[end] {
+            match byte_at(self.bytes, end) {
                 b'-' => chomping = Chomping::Strip,
                 b'+' => chomping = Chomping::Keep,
                 digit @ b'1'..=b'9' => indicator = Some(digit - b'0'),
@@ -632,7 +632,10 @@ impl<'a> Builder<'a> {
         let mut content_indent = None;
         while line < limit {
             let line_end = self.model.line_end(line);
-            let spaces = self.bytes[line..line_end]
+            let spaces = self
+                .bytes
+                .get(line..line_end)
+                .unwrap_or_default()
                 .iter()
                 .take_while(|&&byte| byte == b' ')
                 .count();
@@ -658,20 +661,22 @@ impl<'a> Builder<'a> {
         let bytes = self.bytes;
         let mut end = raw_end.min(bytes.len());
         if chomping == Chomping::Keep {
-            if end > 0 && bytes[end - 1] == b'\n' {
+            if end > 0 && byte_at(bytes, end - 1) == b'\n' {
                 end -= 1;
             }
-            if end > 0 && bytes[end - 1] == b'\r' {
+            if end > 0 && byte_at(bytes, end - 1) == b'\r' {
                 end -= 1;
             }
             return end;
         }
         loop {
-            while end > 0 && matches!(bytes[end - 1], b'\n' | b'\r') {
+            while end > 0 && matches!(byte_at(bytes, end - 1), b'\n' | b'\r') {
                 end -= 1;
             }
             let start = self.model.line_start(end.saturating_sub(1));
-            let blank = bytes[start..end]
+            let blank = bytes
+                .get(start..end)
+                .unwrap_or_default()
                 .iter()
                 .all(|&byte| byte == b' ' || byte == b'\t');
             if blank && start > 0 && start < end {
@@ -702,7 +707,7 @@ impl<'a> Builder<'a> {
         };
         let mut position = start;
         while position < limit {
-            match bytes[position] {
+            match byte_at(bytes, position) {
                 b'&' if props.anchor.is_none() => {
                     let end = token_end(bytes, position + 1, limit);
                     props.anchor = Some(Property {
@@ -713,7 +718,9 @@ impl<'a> Builder<'a> {
                 }
                 b'!' if props.tag.is_none() => {
                     let end = if bytes.get(position + 1) == Some(&b'<') {
-                        bytes[position..limit]
+                        bytes
+                            .get(position..limit)
+                            .unwrap_or_default()
                             .iter()
                             .position(|&byte| byte == b'>')
                             .map_or(limit, |offset| position + offset + 1)
@@ -726,13 +733,13 @@ impl<'a> Builder<'a> {
                 _ => break,
             }
             props.end = position;
-            while position < limit && matches!(bytes[position], b' ' | b'\t') {
+            while position < limit && matches!(byte_at(bytes, position), b' ' | b'\t') {
                 position += 1;
             }
         }
         props.same_line = position < bytes.len()
             && position < limit
-            && !matches!(bytes[position], b'\n' | b'\r' | b'#');
+            && !matches!(byte_at(bytes, position), b'\n' | b'\r' | b'#');
         props
     }
 
@@ -800,14 +807,15 @@ impl<'a> Builder<'a> {
             }),
         };
         let indent = self.model.column(start);
-        let node = self.model.node_mut(id);
-        node.span = start..end.max(start);
-        node.kind = NodeKind::Mapping(MappingNode {
-            style,
-            delimiters,
-            indent,
-            entries,
-        });
+        if let Some(node) = self.model.node_mut(id) {
+            node.span = start..end.max(start);
+            node.kind = NodeKind::Mapping(MappingNode {
+                style,
+                delimiters,
+                indent,
+                entries,
+            });
+        }
         self.register_anchor(id);
         id
     }
@@ -922,18 +930,19 @@ impl<'a> Builder<'a> {
             }),
         };
         let indent = self.model.column(start);
-        let node = self.model.node_mut(id);
-        node.span = start..end.max(start);
-        node.kind = NodeKind::Sequence(SequenceNode {
-            style: if flow {
-                CollectionStyle::Flow
-            } else {
-                CollectionStyle::Block
-            },
-            delimiters,
-            indent,
-            items,
-        });
+        if let Some(node) = self.model.node_mut(id) {
+            node.span = start..end.max(start);
+            node.kind = NodeKind::Sequence(SequenceNode {
+                style: if flow {
+                    CollectionStyle::Flow
+                } else {
+                    CollectionStyle::Block
+                },
+                delimiters,
+                indent,
+                items,
+            });
+        }
         self.register_anchor(id);
         id
     }
@@ -951,8 +960,9 @@ impl<'a> Builder<'a> {
         if let Some(dash) = &dash
             && self.model.node(node).is_empty_node()
             && self.model.node(node).span.start < dash.end
+            && let Some(target) = self.model.node_mut(node)
         {
-            self.model.node_mut(node).span = dash.end..dash.end;
+            target.span = dash.end..dash.end;
         }
         let comma = if flow { self.comma() } else { None };
         let node_span = self.model.node(node).full_span();
@@ -996,7 +1006,9 @@ impl<'a> Builder<'a> {
             end_position
         } else {
             let start = skip_space_and_comments(self.bytes, self.cursor, self.bytes.len());
-            self.bytes[start..]
+            self.bytes
+                .get(start..)
+                .unwrap_or_default()
                 .iter()
                 .position(|&byte| byte == bracket)
                 .map_or(start, |offset| start + offset)
@@ -1018,7 +1030,11 @@ impl<'a> Builder<'a> {
         self.events
             .get(start_index + 1)
             .map_or(self.bytes.len(), |event| event.span.start)
-            .max(self.events[start_index].span.start)
+            .max(
+                self.events
+                    .get(start_index)
+                    .map_or(0, |event| event.span.start),
+            )
     }
 }
 
@@ -1030,14 +1046,21 @@ fn matching_ends(events: &[RawEvent]) -> Vec<usize> {
         match event.kind {
             RawKind::MappingStart | RawKind::SequenceStart => stack.push(index),
             RawKind::MappingEnd | RawKind::SequenceEnd => {
-                if let Some(start) = stack.pop() {
-                    ends[start] = index;
+                if let Some(start) = stack.pop()
+                    && let Some(end) = ends.get_mut(start)
+                {
+                    *end = index;
                 }
             }
             _ => {}
         }
     }
     ends
+}
+
+/// The byte at `index`, or NUL outside the text.
+fn byte_at(bytes: &[u8], index: usize) -> u8 {
+    bytes.get(index).copied().unwrap_or(0)
 }
 
 const fn is_blank(byte: u8) -> bool {
@@ -1061,10 +1084,10 @@ fn closes_with(bytes: &[u8], position: usize, bracket: u8) -> bool {
         return true;
     }
     let mut back = position.min(bytes.len());
-    while back > 0 && is_blank(bytes[back - 1]) {
+    while back > 0 && is_blank(byte_at(bytes, back - 1)) {
         back -= 1;
     }
-    back > 0 && bytes[back - 1] == bracket
+    back > 0 && byte_at(bytes, back - 1) == bracket
 }
 
 /// End of the content of a scalar starting at `start`: the loader reports
@@ -1082,7 +1105,7 @@ fn scalar_end(bytes: &[u8], start: usize, end: usize) -> usize {
 fn quoted_end(bytes: &[u8], start: usize, end: usize, quote: u8) -> usize {
     let mut position = start + 1;
     while position < end {
-        match bytes[position] {
+        match byte_at(bytes, position) {
             b'\\' if quote == b'"' => position += 2,
             b'\'' if quote == b'\'' && bytes.get(position + 1) == Some(&b'\'') => position += 2,
             byte if byte == quote => return position + 1,
@@ -1095,8 +1118,8 @@ fn quoted_end(bytes: &[u8], start: usize, end: usize, quote: u8) -> usize {
 fn plain_end(bytes: &[u8], start: usize, end: usize) -> usize {
     let mut last = start;
     for position in start..end.min(bytes.len()) {
-        let byte = bytes[position];
-        if byte == b'#' && position > start && is_blank(bytes[position - 1]) {
+        let byte = byte_at(bytes, position);
+        if byte == b'#' && position > start && is_blank(byte_at(bytes, position - 1)) {
             break;
         }
         if !is_blank(byte) {
@@ -1112,7 +1135,7 @@ fn raw_scalar_end(bytes: &[u8], span: &Range<usize>) -> usize {
     let mut start = span.start;
     while matches!(bytes.get(start), Some(b'&' | b'!')) {
         start = token_end(bytes, start + 1, span.end);
-        while start < span.end && is_blank(bytes[start]) {
+        while start < span.end && is_blank(byte_at(bytes, start)) {
             start += 1;
         }
     }
@@ -1131,8 +1154,8 @@ fn separated_at(bytes: &[u8], position: usize) -> bool {
 fn token_end(bytes: &[u8], start: usize, limit: usize) -> usize {
     let mut end = start;
     while end < limit
-        && !matches!(bytes[end], b' ' | b'\t' | b'\r' | b'\n')
-        && !FLOW_INDICATORS.contains(&bytes[end])
+        && !matches!(byte_at(bytes, end), b' ' | b'\t' | b'\r' | b'\n')
+        && !FLOW_INDICATORS.contains(&byte_at(bytes, end))
     {
         end += 1;
     }
@@ -1148,13 +1171,13 @@ pub(crate) fn skip_space_and_comments(bytes: &[u8], start: usize, limit: usize) 
             .get(position.wrapping_sub(1))
             .is_some_and(|&byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n'));
     while position < limit.min(bytes.len()) {
-        match bytes[position] {
+        match byte_at(bytes, position) {
             b' ' | b'\t' | b'\r' | b'\n' => {
                 after_blank = true;
                 position += 1;
             }
             b'#' if after_blank => {
-                while position < bytes.len() && !matches!(bytes[position], b'\n' | b'\r') {
+                while position < bytes.len() && !matches!(byte_at(bytes, position), b'\n' | b'\r') {
                     position += 1;
                 }
             }
@@ -1169,7 +1192,7 @@ fn inside(ranges: &[Range<usize>], offset: usize) -> bool {
     let index = ranges.partition_point(|range| range.start < offset);
     index
         .checked_sub(1)
-        .is_some_and(|last| ranges[last].end > offset)
+        .is_some_and(|last| ranges.get(last).is_some_and(|range| range.end > offset))
 }
 
 fn scan_comments(bytes: &[u8], scalars: &[Range<usize>]) -> Vec<Range<usize>> {
@@ -1177,25 +1200,28 @@ fn scan_comments(bytes: &[u8], scalars: &[Range<usize>]) -> Vec<Range<usize>> {
     let mut position = 0;
     let mut covered = 0;
     while position < bytes.len() {
-        if bytes[position] != b'#' {
+        if byte_at(bytes, position) != b'#' {
             position += 1;
             continue;
         }
-        while covered < scalars.len() && scalars[covered].end <= position {
+        while scalars
+            .get(covered)
+            .is_some_and(|range| range.end <= position)
+        {
             covered += 1;
         }
         let in_scalar = scalars
             .get(covered)
             .is_some_and(|range| range.start <= position && position < range.end);
         let after_blank = position == 0
-            || matches!(bytes[position - 1], b' ' | b'\t' | b'\r' | b'\n')
+            || matches!(byte_at(bytes, position - 1), b' ' | b'\t' | b'\r' | b'\n')
             || (position == BYTE_ORDER_MARK.len() && bytes.starts_with(BYTE_ORDER_MARK.as_bytes()));
         if in_scalar || !after_blank {
             position += 1;
             continue;
         }
         let start = position;
-        while position < bytes.len() && !matches!(bytes[position], b'\n' | b'\r') {
+        while position < bytes.len() && !matches!(byte_at(bytes, position), b'\n' | b'\r') {
             position += 1;
         }
         comments.push(start..position);
@@ -1239,7 +1265,7 @@ fn percent_decode(text: &str) -> String {
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;
     while index < bytes.len() {
-        let escape = (bytes[index] == b'%')
+        let escape = (byte_at(bytes, index) == b'%')
             .then(|| text.get(index + 1..index + PERCENT_ESCAPE_LEN))
             .flatten()
             .filter(|hex| hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
@@ -1248,7 +1274,7 @@ fn percent_decode(text: &str) -> String {
             decoded.push(byte);
             index += PERCENT_ESCAPE_LEN;
         } else {
-            decoded.push(bytes[index]);
+            decoded.push(byte_at(bytes, index));
             index += 1;
         }
     }

@@ -6,7 +6,7 @@
 // Responsibility:   Word differences in the porcelain form of `git diff --word-diff=porcelain`.
 // Dependencies:     bstr, regex
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Word differences in the porcelain form of `git diff --word-diff=porcelain`.
@@ -95,11 +95,11 @@ fn flush(out: &mut Vec<BString>, minus: &[u8], plus: &[u8], pattern: Option<&Reg
     let plus_words = split_words(plus, pattern);
     let minus_tokens: Vec<&[u8]> = minus_words
         .iter()
-        .map(|word| &minus[word.start..word.end])
+        .map(|word| minus.get(word.start..word.end).unwrap_or_default())
         .collect();
     let plus_tokens: Vec<&[u8]> = plus_words
         .iter()
-        .map(|word| &plus[word.start..word.end])
+        .map(|word| plus.get(word.start..word.end).unwrap_or_default())
         .collect();
     let options = LineOptions {
         indent_heuristic: false,
@@ -109,22 +109,40 @@ fn flush(out: &mut Vec<BString>, minus: &[u8], plus: &[u8], pattern: Option<&Reg
     for change in changes(&minus_tokens, &plus_tokens, &options) {
         let (minus_begin, minus_end) = span(&minus_words, &change.old);
         let (plus_begin, plus_end) = span(&plus_words, &change.new);
-        segment(out, b' ', &plus[current..plus_begin]);
-        segment(out, b'-', &minus[minus_begin..minus_end]);
-        segment(out, b'+', &plus[plus_begin..plus_end]);
+        segment(out, b' ', plus.get(current..plus_begin).unwrap_or_default());
+        segment(
+            out,
+            b'-',
+            minus.get(minus_begin..minus_end).unwrap_or_default(),
+        );
+        segment(
+            out,
+            b'+',
+            plus.get(plus_begin..plus_end).unwrap_or_default(),
+        );
         current = plus_end;
     }
-    segment(out, b' ', &plus[current..]);
+    segment(out, b' ', plus.get(current..).unwrap_or_default());
 }
 
 /// Byte span of a run of words; an empty run sits at the end of the word
 /// before it.
 fn span(words: &[Word], run: &std::ops::Range<usize>) -> (usize, usize) {
     if run.is_empty() {
-        let at = run.start.checked_sub(1).map_or(0, |index| words[index].end);
+        let at = run
+            .start
+            .checked_sub(1)
+            .and_then(|index| words.get(index))
+            .map_or(0, |word| word.end);
         return (at, at);
     }
-    (words[run.start].start, words[run.end - 1].end)
+    let start = words.get(run.start).map_or(0, |word| word.start);
+    let end = run
+        .end
+        .checked_sub(1)
+        .and_then(|last| words.get(last))
+        .map_or(0, |word| word.end);
+    (start, end)
 }
 
 fn segment(out: &mut Vec<BString>, prefix: u8, text: &[u8]) {

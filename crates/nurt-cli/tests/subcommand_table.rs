@@ -6,13 +6,14 @@
 // Responsibility:   The table of subcommands, the dispatcher, the usage text and the documentation list the same subcommands.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The table of subcommands, the dispatcher, the usage text and the
 //! documentation list the same subcommands.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

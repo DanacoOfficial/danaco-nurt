@@ -6,7 +6,7 @@
 // Responsibility:   Routing of requests that ask for elevated rights.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Routing of requests that ask for elevated rights.
@@ -617,7 +617,8 @@ fn stage_call(bound: &BoundDocument) -> Result<(Option<Privilege>, Option<String
     found.retain(|pair| pair.0.is_some() || pair.1.is_some());
     if found
         .windows(2)
-        .any(|pair| matches!(pair, [first, second] if first != second)) {
+        .any(|pair| matches!(pair, [first, second] if first != second))
+    {
         return Err(Error::new(
             ErrorCode::InvalidValue,
             "the pipelines of the program give different `privilege` or `as_user`; one call has one set of rights",

@@ -6,7 +6,7 @@
 // Responsibility:   Registry of the lexical correction rules.
 // Dependencies:     CorrectionClass, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry of the lexical correction rules.
@@ -123,7 +123,7 @@ impl Rule {
     /// Returns the description of the rule.
     #[must_use]
     pub fn info(self) -> &'static RuleInfo {
-        &RULES[self as usize]
+        RULES.get(self as usize).unwrap_or(&RULES[0])
     }
 
     /// Returns the identifier of the rule, for example `L13`.

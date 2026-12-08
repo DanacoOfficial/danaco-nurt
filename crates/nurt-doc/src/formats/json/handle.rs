@@ -6,7 +6,7 @@
 // Responsibility:   Registered formats `json` and `jsonc` and their document handle.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered formats `json` and `jsonc` and their document handle.
@@ -101,7 +101,7 @@ impl DocFormat for JsonFormat {
             .iter()
             .position(|b| !b.is_ascii_whitespace())
             .unwrap_or(content.len());
-        let rest = &content[start..];
+        let rest = content.get(start..).unwrap_or_default();
         let bracket = matches!(rest.first(), Some(b'{' | b'['));
         let comment = rest.starts_with(b"//") || rest.starts_with(b"/*");
         if !bracket && !(comment && self.dialect == Dialect::Jsonc) {
@@ -268,8 +268,8 @@ impl JsonHandle {
             let Target::Node { id, .. } = self.document.locate(&key)? else {
                 return Err(key_not_found(&key, &[]));
             };
-            let container = tree.nodes[id].parent.unwrap_or(id);
-            located.push((tree.nodes[id].span, span(tree.nodes[container].span), key));
+            let container = tree.node(id).parent.unwrap_or(id);
+            located.push((tree.node(id).span, span(tree.node(container).span), key));
         }
         located.sort_by_key(|(node, _, _)| (node.start, std::cmp::Reverse(node.end)));
         let mut kept: Vec<(syntax::Span, Span, KeyPath)> = Vec::with_capacity(located.len());
@@ -291,13 +291,16 @@ impl JsonHandle {
     /// The nodes of the members of `container` that are named `name`, in
     /// document order.
     fn occurrences(&self, container: NodeId, name: &str) -> Vec<NodeId> {
-        let entries = self.document.tree.nodes[container]
+        let entries = self
+            .document
+            .tree
+            .node(container)
             .entries()
             .unwrap_or_default();
         match self.document.indexed_members(container, name) {
             Some(positions) => positions
                 .iter()
-                .map(|position| entries[*position].value)
+                .map(|position| syntax::entry_at(entries, *position).value)
                 .collect(),
             None => entries
                 .iter()
@@ -323,14 +326,14 @@ impl JsonHandle {
             let Target::Node { id, duplicate } = self.document.locate(key)? else {
                 return Ok(None);
             };
-            let Some(container) = tree.nodes[id].parent else {
+            let Some(container) = tree.node(id).parent else {
                 return Ok(None);
             };
             primary.insert(id);
             selected.push((id, key));
             let occurrences = match key.segments().last() {
                 Some(KeySegment::Key(name))
-                    if matches!(tree.nodes[container].kind, syntax::NodeKind::Object(_)) =>
+                    if matches!(tree.node(container).kind, syntax::NodeKind::Object(_)) =>
                 {
                     self.occurrences(container, name)
                 }
@@ -350,26 +353,26 @@ impl JsonHandle {
         }
         let chosen: HashSet<NodeId> = selected.iter().map(|(id, _)| *id).collect();
         selected.retain(|(id, _)| {
-            let mut parent = tree.nodes[*id].parent;
+            let mut parent = tree.node(*id).parent;
             while let Some(outer) = parent {
                 if chosen.contains(&outer) {
                     return false;
                 }
-                parent = tree.nodes[outer].parent;
+                parent = tree.node(outer).parent;
             }
             true
         });
-        selected.sort_by_key(|(id, _)| std::cmp::Reverse(tree.nodes[*id].span.start));
+        selected.sort_by_key(|(id, _)| std::cmp::Reverse(tree.node(*id).span.start));
         let mut by_container: BTreeMap<NodeId, Vec<NodeId>> = BTreeMap::new();
         for (id, _) in &selected {
-            if let Some(container) = tree.nodes[*id].parent {
+            if let Some(container) = tree.node(*id).parent {
                 by_container.entry(container).or_default().push(*id);
             }
         }
         let editor = editor::Editor::new(TextLayout::new(self.document.text(), tree));
         let mut plan = EditPlan::new();
         for (container, members) in by_container {
-            let entries = tree.nodes[container].entries().unwrap_or_default();
+            let entries = tree.node(container).entries().unwrap_or_default();
             let positions: HashMap<NodeId, usize> = entries
                 .iter()
                 .enumerate()
@@ -383,7 +386,7 @@ impl JsonHandle {
             let Some(changes) = editor.remove_runs(container, &indices) else {
                 return Ok(None);
             };
-            plan.target(span(tree.nodes[container].span));
+            plan.target(span(tree.node(container).span));
             for change in changes {
                 plan.edit(ByteEdit::replace(
                     span(change.span),
@@ -509,7 +512,7 @@ fn build_tree(document: &JsonDocument) -> DocTree {
         vec![(tree.root, None, None)];
     while let Some((id, parent, entry)) = pending.pop() {
         let added = builder.node(parent, node_spec(document, id, entry));
-        if let Some(entries) = tree.nodes[id].entries() {
+        if let Some(entries) = tree.node(id).entries() {
             pending.extend(
                 entries
                     .iter()
@@ -522,7 +525,7 @@ fn build_tree(document: &JsonDocument) -> DocTree {
 }
 
 fn node_spec(document: &JsonDocument, id: syntax::NodeId, entry: Option<&Entry>) -> NodeSpec {
-    let node = &document.tree.nodes[id];
+    let node = &document.tree.node(id);
     let value_span = span(node.span);
     let (kind, value, scalar) = match &node.kind {
         syntax::NodeKind::Null => (NodeKind::Scalar, Some(Value::Null), ScalarStyle::Plain),

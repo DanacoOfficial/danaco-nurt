@@ -6,7 +6,7 @@
 // Responsibility:   State of the interpreter: scopes, frames, control flow and output sinks.
 // Dependencies:     nurt_ps_syntax, indexmap, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State of the interpreter.
@@ -344,6 +344,8 @@ pub(crate) struct Interp {
     pub(crate) host: Box<dyn PsHost>,
     pub(crate) scopes: Vec<Scope>,
     pub(crate) frames: Vec<Frame>,
+    /// The frame handed out when `frames` is empty and cannot be extended.
+    pub(crate) spare_frame: Frame,
     pub(crate) aliases: IndexMap<String, (String, String)>,
     pub(crate) drives: Vec<DriveInfo>,
     pub(crate) location: PsLocation,
@@ -382,8 +384,10 @@ impl Interp {
         if self.frames.is_empty() {
             self.frames.push(Frame::new(Arc::from(""), None, ""));
         }
-        let last = self.frames.len() - 1;
-        &mut self.frames[last]
+        match self.frames.last_mut() {
+            Some(frame) => frame,
+            None => &mut self.spare_frame,
+        }
     }
 
     /// The position of the statement being executed.
@@ -411,9 +415,20 @@ impl Interp {
         self.shared.counter.fetch_add(1, Ordering::Relaxed)
     }
 
+    /// The innermost scope.
+    pub(crate) fn current_scope(&self) -> Scope {
+        self.scopes
+            .last()
+            .cloned()
+            .unwrap_or_else(|| Scope::new(false))
+    }
+
     /// The global scope.
     pub(crate) fn global_scope(&self) -> Scope {
-        self.scopes[0].clone()
+        self.scopes
+            .first()
+            .cloned()
+            .unwrap_or_else(|| Scope::new(false))
     }
 
     /// Environment variable of the session, compared without regard to case

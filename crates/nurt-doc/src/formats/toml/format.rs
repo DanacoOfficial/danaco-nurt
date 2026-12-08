@@ -6,7 +6,7 @@
 // Responsibility:   Registered format `toml`.
 // Dependencies:     nurt_contracts, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered format `toml`.
@@ -129,8 +129,10 @@ impl TomlDocument {
     fn describe(&self, node: &Node, path: &[KeySegment]) -> NodeSpec {
         let whole = Span::new(0, self.text.len());
         let mut spec = NodeSpec::new(crate::model::NodeKind::Map, whole);
-        if let Node::Leaf(id) = node {
-            spec = spec.with_value(normalized_date(&self.leaves[*id]));
+        if let Node::Leaf(id) = node
+            && let Some(leaf) = self.leaves.get(*id)
+        {
+            spec = spec.with_value(normalized_date(leaf));
         }
         if path.is_empty() {
             return spec;

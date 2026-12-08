@@ -6,7 +6,7 @@
 // Responsibility:   Phase 0 of cmd.exe: logical lines of a batch file and the index of its labels.
 // Dependencies:     encoding
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Phase 0 of `cmd.exe`: logical lines of a batch file and the index of its
@@ -208,8 +208,7 @@ fn join_logical_line(physical: &[&str], start: usize) -> (String, usize) {
     let mut joined = String::new();
     let mut index = start;
     let mut continued = false;
-    while index < physical.len() {
-        let line = physical[index];
+    while let Some(&line) = physical.get(index) {
         index += 1;
         if continued && line.is_empty() {
             joined.pop();

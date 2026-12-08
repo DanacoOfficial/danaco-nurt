@@ -6,7 +6,7 @@
 // Responsibility:   OpenPGP signatures made and checked by GnuPG.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-06
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! OpenPGP signatures made and checked by GnuPG.
@@ -552,15 +552,12 @@ fn msys_build(runner: Runner<'_>, program: &str, cwd: &Path) -> bool {
 /// path (`C:\\dir` and `C:/dir` become `/c/dir`); other arguments unchanged.
 fn msys_path(arg: String) -> String {
     let bytes = arg.as_bytes();
-    let absolute = bytes.len() >= 3
-        && bytes[0].is_ascii_alphabetic()
-        && bytes[1] == b':'
-        && matches!(bytes[2], b'/' | b'\\');
-    if absolute {
-        let drive = char::from(bytes[0]).to_ascii_lowercase();
-        format!("/{drive}{}", arg[2..].replace('\\', "/"))
-    } else {
-        arg
+    match bytes {
+        [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic() => {
+            let drive = char::from(*drive).to_ascii_lowercase();
+            format!("/{drive}{}", arg[2..].replace('\\', "/"))
+        }
+        _ => arg,
     }
 }
 

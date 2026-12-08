@@ -6,7 +6,7 @@
 // Responsibility:   Statistical tests of the analysis: exact McNemar test, Wilcoxon signed-rank test and percentile bootstrap.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statistical tests of the analysis: exact McNemar test, Wilcoxon
@@ -124,18 +124,24 @@ pub struct Wilcoxon {
 /// `t³ − t` over the groups of ties.
 fn average_ranks(values: &[f64]) -> (Vec<f64>, f64) {
     let mut order: Vec<usize> = (0..values.len()).collect();
-    order.sort_by(|a, b| values[*a].total_cmp(&values[*b]));
+    order.sort_by(|a, b| value_at(values, *a).total_cmp(&value_at(values, *b)));
     let mut ranks = vec![0.0; values.len()];
     let mut ties = 0.0;
     let mut start = 0;
     while start < order.len() {
         let mut end = start;
-        while end + 1 < order.len() && values[order[end + 1]] == values[order[start]] {
+        let tied = |left: usize, right: usize| match (order.get(left), order.get(right)) {
+            (Some(a), Some(b)) => value_at(values, *a) == value_at(values, *b),
+            _ => false,
+        };
+        while end + 1 < order.len() && tied(end + 1, start) {
             end += 1;
         }
         let rank = (start + end) as f64 / 2.0 + 1.0;
-        for position in &order[start..=end] {
-            ranks[*position] = rank;
+        for position in order.get(start..=end).unwrap_or_default() {
+            if let Some(slot) = ranks.get_mut(*position) {
+                *slot = rank;
+            }
         }
         let size = (end - start + 1) as f64;
         ties += size * size * size - size;
@@ -148,10 +154,15 @@ fn average_ranks(values: &[f64]) -> (Vec<f64>, f64) {
 fn signed_rank_counts(n: usize) -> Vec<f64> {
     let total = n * (n + 1) / 2;
     let mut counts = vec![0.0; total + 1];
-    counts[0] = 1.0;
+    if let Some(first) = counts.first_mut() {
+        *first = 1.0;
+    }
     for rank in 1..=n {
         for sum in (rank..=total).rev() {
-            counts[sum] += counts[sum - rank];
+            let carried = counts.get(sum - rank).copied().unwrap_or(0.0);
+            if let Some(slot) = counts.get_mut(sum) {
+                *slot += carried;
+            }
         }
     }
     counts
@@ -198,8 +209,18 @@ pub fn wilcoxon_signed_rank(x: &[f64], y: &[f64]) -> Wilcoxon {
         let counts = signed_rank_counts(n);
         let total: f64 = counts.iter().sum();
         let observed = w_plus.round() as usize;
-        let lower: f64 = counts[..=observed].iter().sum::<f64>() / total;
-        let upper: f64 = counts[observed..].iter().sum::<f64>() / total;
+        let lower: f64 = counts
+            .get(..=observed)
+            .unwrap_or_default()
+            .iter()
+            .sum::<f64>()
+            / total;
+        let upper: f64 = counts
+            .get(observed..)
+            .unwrap_or_default()
+            .iter()
+            .sum::<f64>()
+            / total;
         return Wilcoxon {
             n,
             w_plus,
@@ -234,10 +255,21 @@ pub fn median(values: &[f64]) -> f64 {
     sorted.sort_by(f64::total_cmp);
     let middle = sorted.len() / 2;
     if sorted.len().is_multiple_of(2) {
-        (sorted[middle - 1] + sorted[middle]) / 2.0
+        (value_at(&sorted, middle - 1) + value_at(&sorted, middle)) / 2.0
     } else {
-        sorted[middle]
+        value_at(&sorted, middle)
     }
+}
+
+/// Element `index` of `values`; `NaN` outside the slice.
+fn value_at(values: &[f64], index: usize) -> f64 {
+    values.get(index).copied().unwrap_or(f64::NAN)
+}
+
+/// Whether observation `index` is a success; an index outside the slice is
+/// no success.
+fn hit(outcomes: &[bool], index: usize) -> bool {
+    outcomes.get(index).copied().unwrap_or(false)
 }
 
 /// Pseudo-random generator SplitMix64: fixed and documented, so that
@@ -304,7 +336,7 @@ fn quantile(sorted: &[f64], q: f64) -> f64 {
     let lower = position.floor() as usize;
     let upper = position.ceil() as usize;
     let weight = position - lower as f64;
-    sorted[lower] * (1.0 - weight) + sorted[upper] * weight
+    value_at(sorted, lower) * (1.0 - weight) + value_at(sorted, upper) * weight
 }
 
 impl Bootstrap {
@@ -343,7 +375,8 @@ impl Bootstrap {
     #[must_use]
     pub fn proportion(&self, outcomes: &[bool]) -> Option<Interval> {
         self.interval(outcomes.len(), |sample| {
-            sample.iter().filter(|index| outcomes[**index]).count() as f64 / sample.len() as f64
+            sample.iter().filter(|index| hit(outcomes, **index)).count() as f64
+                / sample.len() as f64
         })
     }
 
@@ -352,8 +385,8 @@ impl Bootstrap {
     pub fn paired_proportion_difference(&self, a: &[bool], b: &[bool]) -> Option<Interval> {
         self.interval(a.len().min(b.len()), |sample| {
             let total = sample.len() as f64;
-            let first = sample.iter().filter(|index| a[**index]).count() as f64;
-            let second = sample.iter().filter(|index| b[**index]).count() as f64;
+            let first = sample.iter().filter(|index| hit(a, **index)).count() as f64;
+            let second = sample.iter().filter(|index| hit(b, **index)).count() as f64;
             (first - second) / total
         })
     }
@@ -363,8 +396,8 @@ impl Bootstrap {
     #[must_use]
     pub fn paired_median_difference(&self, a: &[f64], b: &[f64]) -> Option<Interval> {
         self.interval(a.len().min(b.len()), |sample| {
-            let first: Vec<f64> = sample.iter().map(|index| a[*index]).collect();
-            let second: Vec<f64> = sample.iter().map(|index| b[*index]).collect();
+            let first: Vec<f64> = sample.iter().map(|index| value_at(a, *index)).collect();
+            let second: Vec<f64> = sample.iter().map(|index| value_at(b, *index)).collect();
             median(&first) - median(&second)
         })
     }
@@ -396,7 +429,9 @@ impl Bootstrap {
         for _ in 0..self.resamples {
             sample.clear();
             for _ in 0..groups.len() {
-                sample.extend_from_slice(groups[generator.below(groups.len())]);
+                if let Some(group) = groups.get(generator.below(groups.len())) {
+                    sample.extend_from_slice(group);
+                }
             }
             let value = statistic(&sample);
             if value.is_finite() {
@@ -417,8 +452,12 @@ impl Bootstrap {
     /// Interval of a proportion of successes, resampled by cluster.
     #[must_use]
     pub fn proportion_by_cluster(&self, outcomes: &[bool], clusters: &[usize]) -> Option<Interval> {
-        self.interval_by_cluster(&clusters[..clusters.len().min(outcomes.len())], |sample| {
-            sample.iter().filter(|index| outcomes[**index]).count() as f64 / sample.len() as f64
+        let covered = clusters
+            .get(..clusters.len().min(outcomes.len()))
+            .unwrap_or_default();
+        self.interval_by_cluster(covered, |sample| {
+            sample.iter().filter(|index| hit(outcomes, **index)).count() as f64
+                / sample.len() as f64
         })
     }
 
@@ -432,10 +471,10 @@ impl Bootstrap {
         clusters: &[usize],
     ) -> Option<Interval> {
         let n = a.len().min(b.len()).min(clusters.len());
-        self.interval_by_cluster(&clusters[..n], |sample| {
+        self.interval_by_cluster(clusters.get(..n).unwrap_or_default(), |sample| {
             let total = sample.len() as f64;
-            let first = sample.iter().filter(|index| a[**index]).count() as f64;
-            let second = sample.iter().filter(|index| b[**index]).count() as f64;
+            let first = sample.iter().filter(|index| hit(a, **index)).count() as f64;
+            let second = sample.iter().filter(|index| hit(b, **index)).count() as f64;
             (first - second) / total
         })
     }
@@ -450,9 +489,9 @@ impl Bootstrap {
         clusters: &[usize],
     ) -> Option<Interval> {
         let n = a.len().min(b.len()).min(clusters.len());
-        self.interval_by_cluster(&clusters[..n], |sample| {
-            let first: Vec<f64> = sample.iter().map(|index| a[*index]).collect();
-            let second: Vec<f64> = sample.iter().map(|index| b[*index]).collect();
+        self.interval_by_cluster(clusters.get(..n).unwrap_or_default(), |sample| {
+            let first: Vec<f64> = sample.iter().map(|index| value_at(a, *index)).collect();
+            let second: Vec<f64> = sample.iter().map(|index| value_at(b, *index)).collect();
             median(&first) - median(&second)
         })
     }

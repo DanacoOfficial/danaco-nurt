@@ -6,7 +6,7 @@
 // Responsibility:   Path forms passed to Windows system calls.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Path forms passed to Windows system calls.
@@ -56,7 +56,7 @@ pub fn until_nul(units: &[u16]) -> &[u16] {
         .iter()
         .position(|&unit| unit == ZERO)
         .unwrap_or(units.len());
-    &units[..end]
+    units.get(..end).unwrap_or(units)
 }
 
 fn is_drive_letter(unit: u16) -> bool {

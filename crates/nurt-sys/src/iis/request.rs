@@ -6,7 +6,7 @@
 // Responsibility:   The arguments of the IIS commands, their plans and the records of `iis.list`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The arguments of the IIS commands, their plans and the records of
@@ -779,8 +779,10 @@ fn matches_name(pattern: Option<&str>, name: &str) -> bool {
 fn glob(pattern: &[u8], text: &[u8]) -> bool {
     match pattern.split_first() {
         None => text.is_empty(),
-        Some((b'*', rest)) => (0..=text.len()).any(|skip| glob(rest, &text[skip..])),
-        Some((b'?', rest)) => !text.is_empty() && glob(rest, &text[1..]),
+        Some((b'*', rest)) => {
+            (0..=text.len()).any(|skip| glob(rest, text.get(skip..).unwrap_or_default()))
+        }
+        Some((b'?', rest)) => text.split_first().is_some_and(|(_, tail)| glob(rest, tail)),
         Some((&c, rest)) => text
             .split_first()
             .is_some_and(|(&t, tail)| t.eq_ignore_ascii_case(&c) && glob(rest, tail)),

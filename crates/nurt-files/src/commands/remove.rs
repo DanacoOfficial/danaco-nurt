@@ -6,7 +6,7 @@
 // Responsibility:   `remove`: removes files, links and directory trees, and lines and matches from files.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `remove`: removes files, links and directory trees, and lines and
@@ -582,8 +582,8 @@ fn line_starts(text: &str) -> Vec<usize> {
     let bytes = text.as_bytes();
     let mut starts = vec![0];
     let mut index = 0;
-    while index < bytes.len() {
-        match bytes[index] {
+    while let Some(&byte) = bytes.get(index) {
+        match byte {
             b'\n' => starts.push(index + 1),
             b'\r' => {
                 if bytes.get(index + 1) == Some(&b'\n') {

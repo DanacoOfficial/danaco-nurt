@@ -6,7 +6,7 @@
 // Responsibility:   Script classes and enums defined with `class` and `enum`.
 // Dependencies:     nurt_ps_syntax, indexmap, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classes and enums.
@@ -889,7 +889,9 @@ impl NetInstance for ClassInstance {
             return Ok(false);
         };
         let ip = runtime_of(cx)?;
-        let property = &class.props[index];
+        let Some(property) = class.props.get(index) else {
+            return Ok(false);
+        };
         let mut value = value;
         if let Some(type_name) = &property.ty {
             let ty = ip.resolve_type(type_name)?;

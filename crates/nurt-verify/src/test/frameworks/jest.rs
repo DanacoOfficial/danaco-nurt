@@ -6,7 +6,7 @@
 // Responsibility:   The command plan of a test run of Jest and the parsing of its JSON report.
 // Dependencies:     nurt_contracts, regex, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Jest.
@@ -256,8 +256,13 @@ fn split_stack(text: &str) -> (String, Option<String>) {
         .position(|line| frame.is_some_and(|frame| frame.is_match(line)));
     match first {
         Some(index) => (
-            lines[..index].join("\n").trim().to_owned(),
-            non_blank(&lines[index..].join("\n")),
+            lines
+                .get(..index)
+                .unwrap_or_default()
+                .join("\n")
+                .trim()
+                .to_owned(),
+            non_blank(&lines.get(index..).unwrap_or_default().join("\n")),
         ),
         None => (text.trim().to_owned(), None),
     }

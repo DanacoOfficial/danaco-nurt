@@ -6,7 +6,7 @@
 // Responsibility:   The executable as a shell: login shell, `-c`, `-i`, `-` and the name under which it was called.
 // Dependencies:     app, args, commands, params, repl, shell
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The executable as a shell.
@@ -114,7 +114,7 @@ pub fn parse(args: &[String]) -> Result<ShellOptions, CliError> {
         }
         index += 1;
     }
-    let mut rest = args[index.min(args.len())..].to_vec();
+    let mut rest = args.get(index..).unwrap_or_default().to_vec();
     if wants_command {
         if rest.is_empty() {
             return Err(CliError::Usage("`-c` needs a program".to_owned()));
@@ -332,7 +332,8 @@ fn run_other_line(
         return commands::run_in(context, &request, None, io);
     }
     if let Some(words) = simple
-        && (posix::is_program(&words[0]) || posix::looks_like_shell_text(line))
+        && (words.first().is_some_and(|word| posix::is_program(word))
+            || posix::looks_like_shell_text(line))
     {
         return start_program(&words, &saved.env, base.as_deref().map(Path::new));
     }

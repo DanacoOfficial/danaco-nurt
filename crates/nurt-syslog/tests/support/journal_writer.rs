@@ -6,7 +6,7 @@
 // Responsibility:   Writer of systemd journal files for tests.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Writer of systemd journal files for tests.
@@ -21,6 +21,7 @@
 //! the options and the entries, so equal input gives equal bytes.
 
 #![allow(
+    clippy::indexing_slicing,
     dead_code,
     unreachable_pub,
     reason = "test crates and fuzz targets include the writer as a private module and each uses a different part of it"

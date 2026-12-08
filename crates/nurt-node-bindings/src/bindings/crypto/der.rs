@@ -6,7 +6,7 @@
 // Responsibility:   A small reader and writer of DER, the encoding of the key, signature and certificate structures of the crypto binding.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! DER (X.690) for the structures of the crypto binding.
@@ -78,8 +78,8 @@ impl<'a> Reader<'a> {
         };
         let end = header.checked_add(length).ok_or(DerError)?;
         let whole = self.rest.get(..end).ok_or(DerError)?;
-        let content = &whole[header..];
-        self.rest = &self.rest[end..];
+        let content = whole.get(header..).ok_or(DerError)?;
+        self.rest = self.rest.get(end..).ok_or(DerError)?;
         Ok((tag, content, whole))
     }
 
@@ -147,7 +147,7 @@ pub(crate) fn strip_zeros(bytes: &[u8]) -> &[u8] {
         .iter()
         .position(|byte| *byte != 0)
         .unwrap_or(bytes.len().saturating_sub(1));
-    &bytes[start.min(bytes.len())..]
+    bytes.get(start.min(bytes.len())..).unwrap_or_default()
 }
 
 /// The dotted form of the content of an OBJECT IDENTIFIER.
@@ -194,9 +194,9 @@ pub(crate) fn oid_content(dotted: &str) -> Vec<u8> {
         groups.reverse();
         out.extend_from_slice(&groups);
     };
-    if arcs.len() >= 2 {
-        push(arcs[0] * 40 + arcs[1]);
-        for arc in &arcs[2..] {
+    if let [first, second, rest @ ..] = arcs.as_slice() {
+        push(*first * 40 + *second);
+        for arc in rest {
             push(*arc);
         }
     }
@@ -235,7 +235,7 @@ pub(crate) fn unsigned(bytes: &[u8]) -> Vec<u8> {
     if trimmed.is_empty() {
         content.push(0);
     } else {
-        if trimmed[0] & 0x80 != 0 {
+        if trimmed.first().is_some_and(|byte| byte & 0x80 != 0) {
             content.push(0);
         }
         content.extend_from_slice(trimmed);

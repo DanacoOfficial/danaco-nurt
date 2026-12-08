@@ -543,7 +543,9 @@ impl View {
     }
 
     fn get(&self, op: OpId) -> Option<&JournalEntry> {
-        self.index.get(&op).map(|&position| &self.entries[position])
+        self.index
+            .get(&op)
+            .and_then(|&position| self.entries.get(position))
     }
 
     /// Item of a loaded entry with the given target index.
@@ -1367,10 +1369,11 @@ where
         if plain
             && !restored_otherwise.contains(&key)
             && let Some(&position) = plain_at.get(&key)
-            && supersedes(target.mode, items[position].target.mode)
-            && !(target.mode == PreserveMode::Created && items[position].expect == Expect::Absent)
+            && let Some(older) = items.get(position)
+            && supersedes(target.mode, older.target.mode)
+            && !(target.mode == PreserveMode::Created && older.expect == Expect::Absent)
+            && let Some(newest) = items.get_mut(position)
         {
-            let newest = &mut items[position];
             let replaced = std::mem::replace(
                 &mut newest.source,
                 ItemSource {
@@ -1969,10 +1972,18 @@ impl CtxRestore<'_> {
 /// Relation of the new entry to its sources; the source updates run inside
 /// the commit, before the pending marker of the entry is removed. The entry
 /// names the item it reverses once per target, so that target `n` of the
-/// entry reverses `items[n]`.
+/// entry reverses `items[n]`; the newer items that a restore supersedes follow
+/// the targets, so that recovery of an interrupted entry marks them undone too.
 fn link_of(plan: &RestorePlan, spans: &[std::ops::Range<usize>], steps: &[Step]) -> Link {
     let sources: Vec<ItemSource> = plan.items.iter().flat_map(RestoreItem::sources).collect();
     let (scope, cause) = (plan.scope, plan.cause);
+    let superseded = plan.items.iter().flat_map(|item| {
+        item.also.iter().map(|source| ItemRef {
+            op: source.op,
+            index: source.index,
+            path: item.target.path.clone(),
+        })
+    });
     Link {
         undo_of: plan.undo_of.clone(),
         redo_of: plan.redo_of,
@@ -1988,6 +1999,7 @@ fn link_of(plan: &RestorePlan, spans: &[std::ops::Range<usize>], steps: &[Step])
                     path: item.target.path.clone(),
                 })
             })
+            .chain(superseded)
             .collect(),
         recorded: steps.iter().map(|step| step.meta.clone()).collect(),
         after_commit: Some(Box::new(move |ctx: &JournalCtx, op: OpId| {

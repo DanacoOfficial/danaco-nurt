@@ -6,7 +6,7 @@
 // Responsibility:   Line differences between two texts and their unified rendering.
 // Dependencies:     Mark
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Line differences between two texts and their unified rendering.
@@ -341,12 +341,16 @@ fn changed_lines(
     let mut old_changed = vec![false; old.len()];
     let mut new_changed = vec![false; new.len()];
     let (old_part, new_part) = compare(
-        &old[start..old_end],
-        &new[start..new_end],
+        old.get(start..old_end).unwrap_or_default(),
+        new.get(start..new_end).unwrap_or_default(),
         ignore_whitespace,
     );
-    old_changed[start..old_end].copy_from_slice(&old_part);
-    new_changed[start..new_end].copy_from_slice(&new_part);
+    if let Some(window) = old_changed.get_mut(start..old_end) {
+        window.copy_from_slice(&old_part);
+    }
+    if let Some(window) = new_changed.get_mut(start..new_end) {
+        window.copy_from_slice(&new_part);
+    }
     (old_changed, new_changed)
 }
 
@@ -372,8 +376,12 @@ fn compare(old: &[Line<'_>], new: &[Line<'_>], ignore_whitespace: bool) -> (Vec<
     let (old_classes, new_classes, class_count) = classify(old, new, ignore_whitespace);
     let mut old_count = vec![0_usize; class_count];
     let mut new_count = vec![0_usize; class_count];
-    old_classes.iter().for_each(|&class| old_count[class] += 1);
-    new_classes.iter().for_each(|&class| new_count[class] += 1);
+    for &class in &old_classes {
+        bump(&mut old_count, class);
+    }
+    for &class in &new_classes {
+        bump(&mut new_count, class);
+    }
     let old_marks = marks(&old_classes, &new_count);
     let new_marks = marks(&new_classes, &old_count);
     let (old_kept, old_index) = kept(&old_classes, &old_marks);
@@ -383,16 +391,27 @@ fn compare(old: &[Line<'_>], new: &[Line<'_>], ignore_whitespace: bool) -> (Vec<
     search.run();
     let mut old_changed: Vec<bool> = old_marks.iter().map(|&mark| mark != Mark::Keep).collect();
     let mut new_changed: Vec<bool> = new_marks.iter().map(|&mark| mark != Mark::Keep).collect();
-    for (position, &changed) in search.old_changed.iter().enumerate() {
-        old_changed[old_index[position]] |= changed;
+    for (&position, &changed) in old_index.iter().zip(&search.old_changed) {
+        if let Some(slot) = old_changed.get_mut(position) {
+            *slot |= changed;
+        }
     }
-    for (position, &changed) in search.new_changed.iter().enumerate() {
-        new_changed[new_index[position]] |= changed;
+    for (&position, &changed) in new_index.iter().zip(&search.new_changed) {
+        if let Some(slot) = new_changed.get_mut(position) {
+            *slot |= changed;
+        }
     }
 
     slide_runs(&old_classes, &mut old_changed, &new_changed);
     slide_runs(&new_classes, &mut new_changed, &old_changed);
     (old_changed, new_changed)
+}
+
+/// Counts one more line of `class`; a class outside the table is ignored.
+fn bump(counts: &mut [usize], class: usize) {
+    if let Some(count) = counts.get_mut(class) {
+        *count += 1;
+    }
 }
 
 /// Assigns each line a class number; lines of one class are equal.
@@ -478,11 +497,13 @@ fn marks(classes: &[usize], other_count: &[usize]) -> Vec<Mark> {
     }
     let mut marks: Vec<Mark> = classes
         .iter()
-        .map(|&class| match other_count[class] {
-            0 => Mark::Discard,
-            count if count > many => Mark::Provisional,
-            _ => Mark::Keep,
-        })
+        .map(
+            |&class| match other_count.get(class).copied().unwrap_or(0) {
+                0 => Mark::Discard,
+                count if count > many => Mark::Provisional,
+                _ => Mark::Keep,
+            },
+        )
         .collect();
     settle(&mut marks);
     marks
@@ -493,19 +514,23 @@ fn marks(classes: &[usize], other_count: &[usize]) -> Vec<Mark> {
 /// discarded line.
 fn settle(marks: &mut [Mark]) {
     let mut i = 0;
-    while i < marks.len() {
-        match marks[i] {
-            Mark::Provisional => marks[i] = Mark::Keep,
+    while let Some(&current) = marks.get(i) {
+        match current {
+            Mark::Provisional => set_mark(marks, i, Mark::Keep),
             Mark::Discard => {
-                let mut end = i + marks[i..]
+                let mut end = i + marks
+                    .get(i..)
+                    .unwrap_or_default()
                     .iter()
                     .take_while(|&&mark| mark != Mark::Keep)
                     .count();
-                while end > i && marks[end - 1] == Mark::Provisional {
+                while end > i && marks.get(end - 1) == Some(&Mark::Provisional) {
                     end -= 1;
-                    marks[end] = Mark::Keep;
+                    set_mark(marks, end, Mark::Keep);
                 }
-                let run = &mut marks[i..end];
+                let Some(run) = marks.get_mut(i..end) else {
+                    break;
+                };
                 let provisional = run
                     .iter()
                     .filter(|&&mark| mark == Mark::Provisional)
@@ -525,6 +550,13 @@ fn settle(marks: &mut [Mark]) {
     }
 }
 
+/// Sets the mark of the line `index`; an index outside the slice is ignored.
+fn set_mark(marks: &mut [Mark], index: usize, mark: Mark) {
+    if let Some(slot) = marks.get_mut(index) {
+        *slot = mark;
+    }
+}
+
 /// Decides the provisional marks of a run of discarded lines whose first and
 /// last lines are discarded.
 fn settle_run(run: &mut [Mark]) {
@@ -541,15 +573,15 @@ fn settle_run(run: &mut [Mark]) {
     }
     minimum += 1;
     let (mut j, mut consecutive) = (0, 0);
-    while j < run.len() {
-        if run[j] == Mark::Provisional {
+    while let Some(&current) = run.get(j) {
+        if current == Mark::Provisional {
             consecutive += 1;
             if consecutive == minimum {
                 j = j + 1 - consecutive;
                 continue;
             }
             if consecutive > minimum {
-                run[j] = Mark::Keep;
+                set_mark(run, j, Mark::Keep);
             }
         } else {
             consecutive = 0;
@@ -672,18 +704,22 @@ impl<'s> Search<'s> {
     fn run(&mut self) {
         let mut pending = vec![(0, self.old.len(), 0, self.new.len(), false)];
         while let Some((mut x_lo, mut x_hi, mut y_lo, mut y_hi, minimal)) = pending.pop() {
-            while x_lo < x_hi && y_lo < y_hi && self.old[x_lo] == self.new[y_lo] {
+            while x_lo < x_hi && y_lo < y_hi && self.same(x_lo, y_lo) {
                 x_lo += 1;
                 y_lo += 1;
             }
-            while x_lo < x_hi && y_lo < y_hi && self.old[x_hi - 1] == self.new[y_hi - 1] {
+            while x_lo < x_hi && y_lo < y_hi && self.same(x_hi - 1, y_hi - 1) {
                 x_hi -= 1;
                 y_hi -= 1;
             }
             if x_lo == x_hi {
-                self.new_changed[y_lo..y_hi].fill(true);
+                if let Some(window) = self.new_changed.get_mut(y_lo..y_hi) {
+                    window.fill(true);
+                }
             } else if y_lo == y_hi {
-                self.old_changed[x_lo..x_hi].fill(true);
+                if let Some(window) = self.old_changed.get_mut(x_lo..x_hi) {
+                    window.fill(true);
+                }
             } else {
                 let bounds = Bounds {
                     x_lo: to_isize(x_lo),
@@ -700,6 +736,42 @@ impl<'s> Search<'s> {
 
     fn slot(&self, diagonal: isize) -> usize {
         to_usize(diagonal + self.origin)
+    }
+
+    /// Whether line `x` of the old text and line `y` of the new text are in
+    /// one class.
+    fn same(&self, x: usize, y: usize) -> bool {
+        matches!((self.old.get(x), self.new.get(y)), (Some(a), Some(b)) if a == b)
+    }
+
+    /// Furthest reaching `x` of the forward search on `diagonal`.
+    fn forward_at(&self, diagonal: isize) -> isize {
+        self.forward
+            .get(self.slot(diagonal))
+            .copied()
+            .unwrap_or(FORWARD_NONE)
+    }
+
+    /// Furthest reaching `x` of the backward search on `diagonal`.
+    fn backward_at(&self, diagonal: isize) -> isize {
+        self.backward
+            .get(self.slot(diagonal))
+            .copied()
+            .unwrap_or(BACKWARD_NONE)
+    }
+
+    fn set_forward(&mut self, diagonal: isize, x: isize) {
+        let slot = self.slot(diagonal);
+        if let Some(cell) = self.forward.get_mut(slot) {
+            *cell = x;
+        }
+    }
+
+    fn set_backward(&mut self, diagonal: isize, x: isize) {
+        let slot = self.slot(diagonal);
+        if let Some(cell) = self.backward.get_mut(slot) {
+            *cell = x;
+        }
     }
 
     fn equal(&self, x: isize, y: isize) -> bool {
@@ -726,10 +798,8 @@ impl<'s> Search<'s> {
         // With an odd distance between the middle diagonals the paths meet
         // during a forward step, otherwise during a backward step.
         let odd = (forward_mid - backward_mid) % 2 != 0;
-        let slot = self.slot(forward_mid);
-        self.forward[slot] = bounds.x_lo;
-        let slot = self.slot(backward_mid);
-        self.backward[slot] = bounds.x_hi;
+        self.set_forward(forward_mid, bounds.x_lo);
+        self.set_backward(backward_mid, bounds.x_hi);
         let mut forward = (forward_mid, forward_mid);
         let mut backward = (backward_mid, backward_mid);
 
@@ -760,26 +830,24 @@ impl<'s> Search<'s> {
         let none = if forward { FORWARD_NONE } else { BACKWARD_NONE };
         if low > d_min {
             low -= 1;
-            let slot = self.slot(low - 1);
-            self.values(forward)[slot] = none;
+            self.set_value(forward, low - 1, none);
         } else {
             low += 1;
         }
         if high < d_max {
             high += 1;
-            let slot = self.slot(high + 1);
-            self.values(forward)[slot] = none;
+            self.set_value(forward, high + 1, none);
         } else {
             high -= 1;
         }
         (low, high)
     }
 
-    fn values(&mut self, forward: bool) -> &mut [isize] {
+    fn set_value(&mut self, forward: bool, diagonal: isize, x: isize) {
         if forward {
-            &mut self.forward
+            self.set_forward(diagonal, x);
         } else {
-            &mut self.backward
+            self.set_backward(diagonal, x);
         }
     }
 
@@ -792,17 +860,16 @@ impl<'s> Search<'s> {
     ) -> Option<Split> {
         let mut d = f_max;
         while d >= f_min {
-            let below = self.forward[self.slot(d - 1)];
-            let above = self.forward[self.slot(d + 1)];
+            let below = self.forward_at(d - 1);
+            let above = self.forward_at(d + 1);
             let mut x = if below < above { above } else { below + 1 };
             let mut y = x - d;
             while x < bounds.x_hi && y < bounds.y_hi && self.equal(x, y) {
                 x += 1;
                 y += 1;
             }
-            let slot = self.slot(d);
-            self.forward[slot] = x;
-            if odd && (b_min..=b_max).contains(&d) && self.backward[slot] <= x {
+            self.set_forward(d, x);
+            if odd && (b_min..=b_max).contains(&d) && self.backward_at(d) <= x {
                 return Some(Split::exact(x, y));
             }
             d -= 2;
@@ -819,17 +886,16 @@ impl<'s> Search<'s> {
     ) -> Option<Split> {
         let mut d = b_max;
         while d >= b_min {
-            let below = self.backward[self.slot(d - 1)];
-            let above = self.backward[self.slot(d + 1)];
+            let below = self.backward_at(d - 1);
+            let above = self.backward_at(d + 1);
             let mut x = if below < above { below } else { above - 1 };
             let mut y = x - d;
             while x > bounds.x_lo && y > bounds.y_lo && self.equal(x - 1, y - 1) {
                 x -= 1;
                 y -= 1;
             }
-            let slot = self.slot(d);
-            self.backward[slot] = x;
-            if !odd && (f_min..=f_max).contains(&d) && x <= self.forward[slot] {
+            self.set_backward(d, x);
+            if !odd && (f_min..=f_max).contains(&d) && x <= self.forward_at(d) {
                 return Some(Split::exact(x, y));
             }
             d -= 2;
@@ -849,7 +915,7 @@ impl<'s> Search<'s> {
         let (mut forward_sum, mut forward_x) = (-1, 0);
         let mut d = f_max;
         while d >= f_min {
-            let x = self.forward[self.slot(d)].min(bounds.x_hi);
+            let x = self.forward_at(d).min(bounds.x_hi);
             let (x, y) = if bounds.y_hi < x - d {
                 (bounds.y_hi + d, bounds.y_hi)
             } else {
@@ -863,7 +929,7 @@ impl<'s> Search<'s> {
         let (mut backward_sum, mut backward_x) = (isize::MAX, 0);
         let mut d = b_max;
         while d >= b_min {
-            let x = self.backward[self.slot(d)].max(bounds.x_lo);
+            let x = self.backward_at(d).max(bounds.x_lo);
             let (x, y) = if x - d < bounds.y_lo {
                 (bounds.y_lo + d, bounds.y_lo)
             } else {
@@ -926,7 +992,7 @@ fn slide_runs(classes: &[usize], changed: &mut [bool], other: &[bool]) {
     let end = runs.changed.len();
     let mut i = 0;
     loop {
-        while i < end && !runs.changed[i] {
+        while i < end && !runs.is_changed(i) {
             runs.partner.pass_unchanged();
             i += 1;
         }
@@ -934,7 +1000,7 @@ fn slide_runs(classes: &[usize], changed: &mut [bool], other: &[bool]) {
             return;
         }
         let start = i;
-        while i < end && runs.changed[i] {
+        while i < end && runs.is_changed(i) {
             i += 1;
         }
         runs.partner.skip_changed();
@@ -950,6 +1016,22 @@ struct Runs<'a> {
 }
 
 impl Runs<'_> {
+    /// Whether line `index` is changed; a line outside the text is not.
+    fn is_changed(&self, index: usize) -> bool {
+        self.changed.get(index).copied().unwrap_or(false)
+    }
+
+    fn set_changed(&mut self, index: usize, value: bool) {
+        if let Some(flag) = self.changed.get_mut(index) {
+            *flag = value;
+        }
+    }
+
+    /// Whether lines `a` and `b` are in one class.
+    fn same_class(&self, a: usize, b: usize) -> bool {
+        matches!((self.classes.get(a), self.classes.get(b)), (Some(x), Some(y)) if x == y)
+    }
+
     /// Moves the run `start..end` to its canonical position; returns the end
     /// of the run there.
     fn place(&mut self, mut start: usize, mut end: usize) -> usize {
@@ -969,9 +1051,9 @@ impl Runs<'_> {
         }
         while aligned_end < end {
             start -= 1;
-            self.changed[start] = true;
+            self.set_changed(start, true);
             end -= 1;
-            self.changed[end] = false;
+            self.set_changed(end, false);
             self.partner.step_back();
         }
         end
@@ -980,12 +1062,12 @@ impl Runs<'_> {
     /// Slides the run up while the line before it equals its last line,
     /// joining runs it meets.
     fn slide_up(&mut self, mut start: usize, mut end: usize) -> (usize, usize) {
-        while start > 0 && self.classes[start - 1] == self.classes[end - 1] {
+        while start > 0 && self.same_class(start - 1, end - 1) {
             start -= 1;
-            self.changed[start] = true;
+            self.set_changed(start, true);
             end -= 1;
-            self.changed[end] = false;
-            while start > 0 && self.changed[start - 1] {
+            self.set_changed(end, false);
+            while start > 0 && self.is_changed(start - 1) {
                 start -= 1;
             }
             self.partner.step_back();
@@ -1003,12 +1085,12 @@ impl Runs<'_> {
         mut aligned_end: usize,
     ) -> (usize, usize, usize) {
         let limit = self.changed.len();
-        while end < limit && self.classes[start] == self.classes[end] {
-            self.changed[start] = false;
+        while end < limit && self.same_class(start, end) {
+            self.set_changed(start, false);
             start += 1;
-            self.changed[end] = true;
+            self.set_changed(end, true);
             end += 1;
-            while end < limit && self.changed[end] {
+            while end < limit && self.is_changed(end) {
                 end += 1;
             }
             if self.partner.step_forward() {
@@ -1081,15 +1163,16 @@ fn collect_changes(old_changed: &[bool], new_changed: &[bool]) -> Vec<Change> {
     let (mut i, mut j) = (0, 0);
     let mut changes = Vec::new();
     loop {
-        while i < old_end && j < new_end && !old_changed[i] && !new_changed[j] {
+        let flag = |flags: &[bool], index: usize| flags.get(index).copied().unwrap_or(false);
+        while i < old_end && j < new_end && !flag(old_changed, i) && !flag(new_changed, j) {
             i += 1;
             j += 1;
         }
         let (old, new) = (i, j);
-        while i < old_end && old_changed[i] {
+        while i < old_end && flag(old_changed, i) {
             i += 1;
         }
-        while j < new_end && new_changed[j] {
+        while j < new_end && flag(new_changed, j) {
             j += 1;
         }
         if i == old && j == new {
@@ -1113,7 +1196,16 @@ fn group_hunks(changes: &[Change], context: usize) -> impl Iterator<Item = &[Cha
 
 fn build_hunk(group: &[Change], old: &[Line<'_>], new: &[Line<'_>], context: usize) -> Hunk {
     // Groups produced by `chunk_by` are never empty.
-    let (first, last) = (group[0], group[group.len() - 1]);
+    let (Some(&first), Some(&last)) = (group.first(), group.last()) else {
+        return Hunk {
+            old_start: 0,
+            old_len: 0,
+            new_start: 0,
+            new_len: 0,
+            header: None,
+            lines: Vec::new(),
+        };
+    };
     let old_from = first.old.saturating_sub(context);
     let new_from = first.new.saturating_sub(context);
     let old_to = (last.old + last.removed)
@@ -1134,20 +1226,28 @@ fn build_hunk(group: &[Change], old: &[Line<'_>], new: &[Line<'_>], context: usi
         let removed = change.old..change.old + change.removed;
         let added = change.new..change.new + change.added;
         lines.extend(
-            old[i..change.old]
+            old.get(i..change.old)
+                .unwrap_or_default()
                 .iter()
                 .map(|line| line_of(LineKind::Context, line)),
         );
         lines.extend(
-            old[removed]
+            old.get(removed)
+                .unwrap_or_default()
                 .iter()
                 .map(|line| line_of(LineKind::Removed, line)),
         );
-        lines.extend(new[added].iter().map(|line| line_of(LineKind::Added, line)));
+        lines.extend(
+            new.get(added)
+                .unwrap_or_default()
+                .iter()
+                .map(|line| line_of(LineKind::Added, line)),
+        );
         i = change.old + change.removed;
     }
     lines.extend(
-        old[i..old_to]
+        old.get(i..old_to)
+            .unwrap_or_default()
             .iter()
             .map(|line| line_of(LineKind::Context, line)),
     );

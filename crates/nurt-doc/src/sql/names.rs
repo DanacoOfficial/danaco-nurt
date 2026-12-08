@@ -6,7 +6,7 @@
 // Responsibility:   Database names of `ATTACH` and `VACUUM INTO`: plain paths and `file:` URIs, and their resolution like every path argument.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Database names of `ATTACH` and `VACUUM INTO`: plain paths and `file:`
@@ -99,14 +99,11 @@ fn database_name_on(name: &str, windows: bool) -> DatabaseName {
 /// `/C:/db/a.db` of a URI is the path `C:/db/a.db` on Windows, as SQLite
 /// reads it.
 fn without_slash_before_drive(path: &str) -> &str {
-    let bytes = path.as_bytes();
-    if bytes.len() >= 3
-        && bytes[0] == b'/'
-        && bytes[1].is_ascii_alphabetic()
-        && bytes[2] == b':'
-        && bytes.get(3).is_none_or(|next| matches!(next, b'/' | b'\\'))
+    if let [b'/', drive, b':', rest @ ..] = path.as_bytes()
+        && drive.is_ascii_alphabetic()
+        && rest.first().is_none_or(|next| matches!(next, b'/' | b'\\'))
     {
-        &path[1..]
+        path.get(1..).unwrap_or(path)
     } else {
         path
     }
@@ -116,13 +113,13 @@ fn percent_decode(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'%' {
+    while let Some(&byte) = bytes.get(index) {
+        if byte == b'%' {
             let digits = text.get(index + 1..index + 3)?;
             decoded.push(u8::from_str_radix(digits, 16).ok()?);
             index += 3;
         } else {
-            decoded.push(bytes[index]);
+            decoded.push(byte);
             index += 1;
         }
     }

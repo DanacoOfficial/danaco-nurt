@@ -6,7 +6,7 @@
 // Responsibility:   Matching of configuration subsections such as `http.<url>.*` and `credential.<url>.*` against a remote address, with the rules of `git`.
 // Dependencies:     bstr
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Matching of configuration subsections such as `http.<url>.*` and
@@ -110,7 +110,11 @@ fn host_matches(pattern: &str, host: &str) -> bool {
 fn label_matches(pattern: &[u8], label: &[u8]) -> bool {
     match pattern.split_first() {
         None => label.is_empty(),
-        Some((b'*', rest)) => (0..=label.len()).any(|skip| label_matches(rest, &label[skip..])),
+        Some((b'*', rest)) => (0..=label.len()).any(|skip| {
+            label
+                .get(skip..)
+                .is_some_and(|tail| label_matches(rest, tail))
+        }),
         Some((first, rest)) => label
             .split_first()
             .is_some_and(|(l, label_rest)| l == first && label_matches(rest, label_rest)),

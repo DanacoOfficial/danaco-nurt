@@ -6,7 +6,7 @@
 // Responsibility:   Subset of the OpenSSH client configuration (`ssh_config(5)`).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Subset of the OpenSSH client configuration (`ssh_config(5)`).
@@ -313,10 +313,10 @@ impl Walker<'_> {
     fn matches(&mut self, args: &[String], location: Location) -> bool {
         let mut result = true;
         let mut index = 0;
-        while index < args.len() {
-            let (negated, criterion) = match args[index].strip_prefix('!') {
+        while let Some(arg) = args.get(index) {
+            let (negated, criterion) = match arg.strip_prefix('!') {
                 Some(rest) => (true, rest.to_ascii_lowercase()),
-                None => (false, args[index].to_ascii_lowercase()),
+                None => (false, arg.to_ascii_lowercase()),
             };
             let value = args.get(index + 1).map(String::as_str).unwrap_or_default();
             let (matched, consumed) = match criterion.as_str() {

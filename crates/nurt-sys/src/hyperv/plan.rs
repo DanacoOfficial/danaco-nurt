@@ -6,7 +6,7 @@
 // Responsibility:   Planning and execution of the Hyper-V commands on the interface of WMI.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning and execution of the Hyper-V commands on the interface of WMI.
@@ -919,7 +919,8 @@ pub(crate) fn disk_format(path: &str) -> Result<u16> {
             invalid("the path of a disk must not have a control character").with_found(path),
         );
     }
-    let absolute = (path.len() > 2 && path.as_bytes()[1] == b':') || path.starts_with("\\\\");
+    let absolute =
+        (path.len() > 2 && path.as_bytes().get(1) == Some(&b':')) || path.starts_with("\\\\");
     if !absolute {
         return Err(invalid(format!(
             "`{path}` is not an absolute path such as D:\\vm\\disk.vhdx"

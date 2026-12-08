@@ -222,7 +222,7 @@ pub(crate) fn parse_flags<'a>(
         }
         index += 1;
     }
-    Ok((flags, &args[index..]))
+    Ok((flags, args.get(index..).unwrap_or_default()))
 }
 
 /// Returns the usage text that bash prints for a builtin, or `None` when the

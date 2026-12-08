@@ -6,7 +6,7 @@
 // Responsibility:   The `read` command: text of files with line selections, conditional reads, outlines, document keys and notebook cells.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `read` command: text of files with line selections, conditional
@@ -207,7 +207,7 @@ fn signature_first(
     let mut handle = fs.open_read(path)?;
     let mut prefix = Vec::with_capacity(SIGNATURE_LEN);
     if let Some(mapped) = handle.as_bytes() {
-        prefix.extend_from_slice(&mapped[..SIGNATURE_LEN.min(mapped.len())]);
+        prefix.extend_from_slice(mapped.get(..SIGNATURE_LEN).unwrap_or(mapped));
     } else {
         handle
             .by_ref()

@@ -6,7 +6,7 @@
 // Responsibility:   Typing of YAML plain scalars and the quoting rules of YAML, INI and environment files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::config::YamlVersion;
@@ -263,8 +263,10 @@ fn yaml11_float(unsigned: &str) -> Option<PlainKind> {
 fn is_timestamp(text: &str) -> bool {
     let bytes = text.as_bytes();
     let year_ok = bytes.len() >= "0000-0-0".len()
-        && bytes[..4].iter().all(u8::is_ascii_digit)
-        && bytes[4] == b'-';
+        && bytes
+            .get(..4)
+            .is_some_and(|head| head.iter().all(u8::is_ascii_digit))
+        && bytes.get(4) == Some(&b'-');
     if !year_ok {
         return false;
     }
@@ -299,11 +301,11 @@ fn is_time_part(text: &str) -> bool {
     let (clock, zone) = time.split_at(clock_end);
     let (hms, _) = clock.split_once('.').unwrap_or((clock, ""));
     let parts: Vec<&str> = hms.split(':').collect();
-    let clock_ok = parts.len() == 3
-        && (1..=2).contains(&parts[0].len())
-        && parts[1].len() == 2
-        && parts[2].len() == 2
-        && parts.iter().all(|part| digits(part, 10));
+    let clock_ok = matches!(
+        parts.as_slice(),
+        [hours, minutes, seconds]
+            if (1..=2).contains(&hours.len()) && minutes.len() == 2 && seconds.len() == 2
+    ) && parts.iter().all(|part| digits(part, 10));
     let zone = zone.trim_start_matches([' ', '\t']);
     let zone_ok = zone.is_empty()
         || zone == "Z"

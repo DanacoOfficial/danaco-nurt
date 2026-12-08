@@ -6,7 +6,7 @@
 // Responsibility:   Lookup of the program file in the search path of the child environment.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lookup of the program file in the search path of the child environment.
@@ -293,7 +293,9 @@ fn not_found(command: &[String], cwd: &Path, env: &ChildEnv, extensions: &[Strin
         .any(|path| file_state(&path, platform) == FileState::Runnable);
     if local {
         let mut replaced = command.to_vec();
-        replaced[0] = format!("./{name}");
+        if let Some(first) = replaced.first_mut() {
+            *first = format!("./{name}");
+        }
         error = error.with_fix(program_text(&replaced));
     }
     let similar = similar_names(&wanted, cwd, env, extensions);
@@ -304,7 +306,9 @@ fn not_found(command: &[String], cwd: &Path, env: &ChildEnv, extensions: &[Strin
     });
     for (rank, (_, display, path)) in similar.into_iter().enumerate() {
         let mut replaced = command.to_vec();
-        replaced[0].clone_from(&display);
+        if let Some(first) = replaced.first_mut() {
+            first.clone_from(&display);
+        }
         let program = program_text(&replaced);
         if rank == 0 && !local && sure {
             error = error.with_fix(program.clone());
@@ -390,18 +394,20 @@ fn similar_names(
 fn edit_distance(left: &str, right: &str) -> usize {
     let right: Vec<char> = right.chars().collect();
     let mut previous: Vec<usize> = (0..=right.len()).collect();
-    let mut current = vec![0; right.len() + 1];
     for (row, left_char) in left.chars().enumerate() {
-        current[0] = row + 1;
-        for (column, right_char) in right.iter().enumerate() {
-            let substitution = previous[column] + usize::from(left_char != *right_char);
-            current[column + 1] = substitution
-                .min(previous[column + 1] + 1)
-                .min(current[column] + 1);
+        let mut current = Vec::with_capacity(previous.len());
+        current.push(row + 1);
+        for (right_char, pair) in right.iter().zip(previous.windows(2)) {
+            let [diagonal, above] = pair else {
+                continue;
+            };
+            let before = current.last().copied().unwrap_or(row + 1);
+            let substitution = diagonal + usize::from(left_char != *right_char);
+            current.push(substitution.min(above + 1).min(before + 1));
         }
-        std::mem::swap(&mut previous, &mut current);
+        previous = current;
     }
-    previous[right.len()]
+    previous.last().copied().unwrap_or(0)
 }
 
 #[cfg(test)]

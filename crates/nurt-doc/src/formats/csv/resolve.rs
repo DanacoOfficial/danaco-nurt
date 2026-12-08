@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of key paths to rows and cells.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of key paths to rows and cells.
@@ -181,7 +181,11 @@ fn select_cells(
     access: Access,
 ) -> Result<Vec<Target>, Error> {
     let width = match row {
-        Target::Row(index) => table.rows()[index].fields.len().max(header_width(table)),
+        Target::Row(index) => table
+            .rows()
+            .get(index)
+            .map_or(0, |record| record.fields.len())
+            .max(header_width(table)),
         _ => header_width(table),
     };
     let columns = match segment {
@@ -292,7 +296,11 @@ fn recursive_cells(
                 Wanted::Any => true,
                 Wanted::Column(wanted) => column == wanted,
                 Wanted::FromEnd(back) => {
-                    let width = table.rows()[row].fields.len().max(header_width(table));
+                    let width = table
+                        .rows()
+                        .get(row)
+                        .map_or(0, |record| record.fields.len())
+                        .max(header_width(table));
                     width.checked_sub(back) == Some(column)
                 }
             },

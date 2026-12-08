@@ -6,7 +6,7 @@
 // Responsibility:   The `insert` command: insertion of lines before or after lines and matches, or at the start or end of files.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `insert` command: insertion of lines before or after lines and
@@ -257,7 +257,9 @@ fn record_targets(
             });
             targets.len() - 1
         });
-        let target = &mut targets[slot];
+        let Some(target) = targets.get_mut(slot) else {
+            continue;
+        };
         if !etag.is_empty() {
             target.etag.get_or_insert(etag);
         }
