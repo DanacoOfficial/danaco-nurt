@@ -266,7 +266,7 @@ impl Shell {
                 break;
             };
             let reply = line.trim_end_matches('\n').to_owned();
-            let _ = self.state.vars.set_scalar("REPLY", reply.clone());
+            self.state.vars.set_scalar("REPLY", reply.clone()).ok();
             if reply.is_empty() {
                 show_menu = true;
                 continue;
@@ -348,8 +348,8 @@ impl Shell {
         };
         match sys::fork() {
             Ok(Fork::Child) => {
-                let _ = sys::dup2(to_child_read, 0);
-                let _ = sys::dup2(from_child_write, 1);
+                sys::dup2(to_child_read, 0).ok();
+                sys::dup2(from_child_write, 1).ok();
                 for fd in [
                     to_child_read,
                     to_child_write,
@@ -368,11 +368,11 @@ impl Shell {
                 let mut ends = BTreeMap::new();
                 ends.insert(0, from_child_read.to_string());
                 ends.insert(1, to_child_write.to_string());
-                let _ = self.state.vars.set_value(&name, Value::Indexed(ends));
-                let _ = self
+                self.state.vars.set_value(&name, Value::Indexed(ends)).ok();
+                self
                     .state
                     .vars
-                    .set_scalar(&format!("{name}_PID"), pid.to_string());
+                    .set_scalar(&format!("{name}_PID"), pid.to_string()).ok();
                 self.state.background_pid = u32::try_from(pid).ok();
                 let text = format!("coproc {}", quote_for_reuse(&name));
                 self.jobs.add(pid, vec![pid], text);

@@ -431,7 +431,7 @@ mod tests {
                     });
                     let waiting = Arc::clone(&run);
                     std::thread::spawn(move || {
-                        let _ = waiting.cancel.wait_timeout(Duration::from_secs(60));
+                        _ = waiting.cancel.wait_timeout(Duration::from_secs(60));
                         drop(listener);
                     });
                     Ok(run)

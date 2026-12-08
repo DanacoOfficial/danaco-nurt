@@ -244,7 +244,7 @@ fn address_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, first: usize) -> JsRe
     let text = call.arg(scope, first);
     let text = scope.to_rust_string(text)?;
     let port = call.arg(scope, first + 1);
-    let port = scope.to_number(port)? as u16;
+    let port = num_traits::AsPrimitive::<u16>::as_(scope.to_number(port)?);
     Ok(parse_ip(&text).map(|(ip, zone)| socket_address(ip, zone, port)))
 }
 
@@ -324,7 +324,7 @@ fn bind(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         return Ok(code_value(scope, "EINVAL"));
     };
     let flags = call.arg(scope, 2);
-    let flags = scope.as_number(flags).unwrap_or(0.0) as u32;
+    let flags = num_traits::AsPrimitive::<u32>::as_(scope.as_number(flags).unwrap_or(0.0));
     if state.socket.borrow().is_some() {
         return Ok(code_value(scope, "EINVAL"));
     }
@@ -343,7 +343,7 @@ fn open(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     {
         let state = udp_of(scope, call.this)?;
         let fd = call.arg(scope, 0);
-        let fd = scope.to_number(fd)? as i32;
+        let fd = num_traits::AsPrimitive::<i32>::as_(scope.to_number(fd)?);
         if state.socket.borrow().is_some() {
             return Ok(code_value(scope, "EINVAL"));
         }
@@ -440,7 +440,7 @@ fn destination_arg(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Resul
         return Ok(Ok(None));
     }
     let port = call.arg(scope, 3);
-    let port = scope.to_number(port)? as u16;
+    let port = num_traits::AsPrimitive::<u16>::as_(scope.to_number(port)?);
     let text = call.arg(scope, 4);
     let text = scope.to_rust_string(text)?;
     Ok(parse_ip(&text).map(|(ip, zone)| Some(socket_address(ip, zone, port))).ok_or(()))
@@ -713,7 +713,7 @@ fn set_broadcast(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
 fn hop_limit(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Option<u32>> {
     let value = call.arg(scope, 0);
     let value = scope.to_number(value)?;
-    Ok((1.0..=255.0).contains(&value).then_some(value as u32))
+    Ok((1.0..=255.0).contains(&value).then_some(num_traits::AsPrimitive::<u32>::as_(value)))
 }
 
 fn is_ipv6(socket: &UdpSocket) -> bool {
@@ -762,7 +762,7 @@ fn set_multicast_loopback(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
 #[cfg(unix)]
 fn ipv6_hops(socket: &UdpSocket, hops: u32, multicast: bool) -> io::Result<()> {
     let name = if multicast { libc::IPV6_MULTICAST_HOPS } else { libc::IPV6_UNICAST_HOPS };
-    crate::sockets::set_int_option(std::os::fd::AsRawFd::as_raw_fd(socket), libc::IPPROTO_IPV6, name, hops as i32)
+    crate::sockets::set_int_option(std::os::fd::AsRawFd::as_raw_fd(socket), libc::IPPROTO_IPV6, name, num_traits::AsPrimitive::<i32>::as_(hops))
 }
 
 #[cfg(not(unix))]
@@ -784,7 +784,7 @@ fn multicast_interface(socket: &UdpSocket, ip: IpAddr, zone: u32) -> io::Result<
     let fd = std::os::fd::AsRawFd::as_raw_fd(socket);
     match ip {
         IpAddr::V4(v4) => crate::sockets::set_ipv4_option(fd, libc::IPPROTO_IP, libc::IP_MULTICAST_IF, v4),
-        IpAddr::V6(_) => crate::sockets::set_int_option(fd, libc::IPPROTO_IPV6, libc::IPV6_MULTICAST_IF, zone as i32),
+        IpAddr::V6(_) => crate::sockets::set_int_option(fd, libc::IPPROTO_IPV6, libc::IPV6_MULTICAST_IF, num_traits::AsPrimitive::<i32>::as_(zone)),
     }
 }
 
@@ -1058,7 +1058,7 @@ fn windows_disconnect(socket: &UdpSocket) -> io::Result<()> {
 fn buffer_size(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = udp_of(scope, call.this)?;
     let size = call.arg(scope, 0);
-    let size = scope.to_number(size)? as i32;
+    let size = num_traits::AsPrimitive::<i32>::as_(scope.to_number(size)?);
     let receive = call.arg(scope, 1);
     let receive = scope.to_boolean(receive);
     let context = call.arg(scope, 2);
@@ -1111,7 +1111,7 @@ fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let socket = state.socket.borrow_mut().take();
     match (state.handle.take(), socket) {
         (Some(handle), Some(mut socket)) => {
-            let _ = core.io_deregister(handle, &mut socket);
+            core.io_deregister(handle, &mut socket).ok();
         }
         (Some(handle), None) => core.handle_close(handle, None),
         _ => {}

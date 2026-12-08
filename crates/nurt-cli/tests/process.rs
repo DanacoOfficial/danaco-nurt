@@ -954,11 +954,11 @@ impl Drop for PrivateJournal {
     fn drop(&mut self) {
         for root in &self.roots {
             for ancestor in root.ancestors() {
-                let _ = std::fs::remove_dir_all(ancestor.join(&self.name));
+                std::fs::remove_dir_all(ancestor.join(&self.name)).ok();
             }
         }
         if let Some(user_home) = std::env::var_os("HOME") {
-            let _ = std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&self.name));
+            std::fs::remove_dir_all(std::path::Path::new(&user_home).join(&self.name)).ok();
         }
     }
 }

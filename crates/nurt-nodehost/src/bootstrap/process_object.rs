@@ -73,7 +73,7 @@ fn raw_debug(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         parts.push(scope.to_rust_string(argument)?);
     }
     let mut stream = std::io::stderr().lock();
-    let _ = writeln!(stream, "{}", parts.join(" "));
+    writeln!(stream, "{}", parts.join(" ")).ok();
     Ok(scope.undefined())
 }
 

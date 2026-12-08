@@ -253,7 +253,7 @@ fn read_process_input(spec: Spec, ctx: &ExecCtx) -> Result<Vec<u8>> {
     }
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
-        let _ = sender.send(read_limited(stdin, spec.max_bytes));
+        sender.send(read_limited(stdin, spec.max_bytes)).ok();
     });
     let started = Instant::now();
     loop {

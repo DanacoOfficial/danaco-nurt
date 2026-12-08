@@ -29,7 +29,7 @@ fn read_in_every_variant(text: &str) -> bool {
     let tables = load_embedded().expect("embedded tables");
     let catalog = Catalog::load();
     for variant in [SyntaxVariant::A, SyntaxVariant::B, SyntaxVariant::C] {
-        let _ = front(text, &syntax(variant), &correction(), &tables, &catalog);
+        front(text, &syntax(variant), &correction(), &tables, &catalog).ok();
     }
     true
 }

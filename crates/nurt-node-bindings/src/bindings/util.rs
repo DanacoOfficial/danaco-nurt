@@ -225,7 +225,7 @@ fn is_array_index(text: &str) -> bool {
 fn get_own_non_index_properties(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let object = call.arg(scope, 0);
     let filter = call.arg(scope, 1);
-    let bits = scope.as_number(filter).unwrap_or(0.0) as u32;
+    let bits = num_traits::AsPrimitive::<u32>::as_(scope.as_number(filter).unwrap_or(0.0));
     let selection = KeyFilter {
         own_only: true,
         strings: bits & FILTER_SKIP_STRINGS == 0,
@@ -397,7 +397,7 @@ fn guess_handle_type(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     let value = call.arg(scope, 0);
     let number = scope.as_number(value).unwrap_or(-1.0);
     let fd = if number >= 0.0 && number <= f64::from(i32::MAX) {
-        number as i32
+        num_traits::AsPrimitive::<i32>::as_(number)
     } else {
         -1
     };
@@ -444,7 +444,7 @@ mod handle {
             return "UNKNOWN";
         }
         let mut socket_type: libc::c_int = 0;
-        let mut length = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+        let mut length = num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::c_int>());
         // SAFETY: the pointers refer to a c_int and its length.
         let queried = unsafe {
             libc::getsockopt(
@@ -460,7 +460,7 @@ mod handle {
         }
         // SAFETY: a zeroed sockaddr_storage is a valid out buffer for getsockname.
         let mut address: libc::sockaddr_storage = unsafe { std::mem::zeroed() };
-        let mut address_length = std::mem::size_of::<libc::sockaddr_storage>() as libc::socklen_t;
+        let mut address_length = num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::sockaddr_storage>());
         // SAFETY: the pointers refer to the storage and its length.
         let named = unsafe {
             libc::getsockname(
@@ -577,7 +577,7 @@ fn current_frames(scope: &mut dyn Scope) -> JsResult<Vec<Frame>> {
 
 fn get_call_sites(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let count = call.arg(scope, 0);
-    let count = scope.as_number(count).unwrap_or(10.0).max(0.0) as usize;
+    let count = num_traits::AsPrimitive::<usize>::as_(scope.as_number(count).unwrap_or(10.0).max(0.0));
     let frames = current_frames(scope)?;
     let mut sites = Vec::new();
     for frame in frames.into_iter().skip(1).take(count) {
@@ -630,7 +630,7 @@ fn parse_env(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 fn sleep(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let milliseconds = call.arg(scope, 0);
     let milliseconds = scope.as_number(milliseconds).unwrap_or(0.0).max(0.0);
-    std::thread::sleep(Duration::from_millis(milliseconds as u64));
+    std::thread::sleep(Duration::from_millis(num_traits::AsPrimitive::<u64>::as_(milliseconds)));
     Ok(scope.undefined())
 }
 

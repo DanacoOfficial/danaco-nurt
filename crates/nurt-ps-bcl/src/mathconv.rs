@@ -42,7 +42,7 @@ fn midpoint_mode(value: &Value) -> Option<i128> {
 }
 
 fn round_double(x: f64, digits: i64, mode: i128) -> f64 {
-    let scale = 10f64.powi(digits as i32);
+    let scale = 10f64.powi(num_traits::AsPrimitive::<i32>::as_(digits));
     let scaled = if digits == 0 { x } else { x * scale };
     let rounded = match mode {
         1 => scaled.round(),
@@ -221,7 +221,7 @@ impl Module for MathModule {
                     ));
                 }
                 if let Value::Decimal(d) = &args[0] {
-                    return Ok(Some(Value::Decimal(round_decimal(*d, digits as u32, mode))));
+                    return Ok(Some(Value::Decimal(round_decimal(*d, num_traits::AsPrimitive::<u32>::as_(digits), mode))));
                 }
                 let x = to_f64(cx, &args[0])?;
                 if !x.is_finite() {
@@ -311,19 +311,19 @@ impl Module for MathModule {
                         "Attempted to divide by zero.",
                     ));
                 }
-                set_ref(&args[2], Value::Int32((a % b) as i32));
-                Ok(Some(Value::Int32((a / b) as i32)))
+                set_ref(&args[2], Value::Int32(num_traits::AsPrimitive::<i32>::as_(a % b)));
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(a / b))))
             }
             ("scaleb", 2) => {
                 let (x, n) = (to_f64(cx, &args[0])?, to_i64(cx, &args[1])?);
-                Ok(Some(Value::Double(x * 2f64.powi(n as i32))))
+                Ok(Some(Value::Double(x * 2f64.powi(num_traits::AsPrimitive::<i32>::as_(n)))))
             }
             ("maxmagnitude" | "minmagnitude", 2) => {
                 let (x, y) = (to_f64(cx, &args[0])?, to_f64(cx, &args[1])?);
                 let pick_x = if name == "maxmagnitude" {
-                    x.abs() > y.abs() || (x.abs() == y.abs() && x > y)
+                    x.abs() > y.abs() || (x.abs().partial_cmp(&y.abs()) == Some(std::cmp::Ordering::Equal) && x > y)
                 } else {
-                    x.abs() < y.abs() || (x.abs() == y.abs() && x < y)
+                    x.abs() < y.abs() || (x.abs().partial_cmp(&y.abs()) == Some(std::cmp::Ordering::Equal) && x < y)
                 };
                 Ok(Some(Value::Double(if pick_x { x } else { y })))
             }
@@ -413,7 +413,7 @@ fn integer_of(value: &Value) -> Option<i128> {
     match value {
         Value::Double(d) => {
             if d.is_finite() {
-                Some(d.round_ties_even() as i128)
+                Some(num_traits::AsPrimitive::<i128>::as_(d.round_ties_even()))
             } else {
                 None
             }
@@ -421,7 +421,7 @@ fn integer_of(value: &Value) -> Option<i128> {
         Value::Single(s) => {
             let d = f64::from(*s);
             if d.is_finite() {
-                Some(d.round_ties_even() as i128)
+                Some(num_traits::AsPrimitive::<i128>::as_(d.round_ties_even()))
             } else {
                 None
             }
@@ -459,7 +459,7 @@ fn parse_radix(text: &str, radix: u32, kind: NumKind) -> Result<Value, RuntimeEr
     let value: i128 = if low < 0 && bits < 64 && raw >> (bits - 1) & 1 == 1 && raw >> bits == 0 {
         i128::from(raw) - (1i128 << bits)
     } else if low < 0 && bits == 64 {
-        i128::from(raw as i64)
+        i128::from(num_traits::AsPrimitive::<i64>::as_(raw))
     } else {
         i128::from(raw)
     };
@@ -526,7 +526,7 @@ fn convert_number(
         )),
         other => match kind {
             NumKind::Double => Ok(Value::Double(to_f64(cx, other)?)),
-            NumKind::Single => Ok(Value::Single(to_f64(cx, other)? as f32)),
+            NumKind::Single => Ok(Value::Single(num_traits::AsPrimitive::<f32>::as_(to_f64(cx, other)?))),
             NumKind::Decimal => match other {
                 Value::Double(d) => Decimal::from_f64(*d)
                     .map(Value::Decimal)
@@ -557,9 +557,9 @@ fn radix_text(value: &Value, radix: u32) -> Option<String> {
         _ => 64,
     };
     let masked: u128 = if bits >= 128 {
-        n as u128
+        num_traits::AsPrimitive::<u128>::as_(n)
     } else {
-        (n as u128) & ((1u128 << bits) - 1)
+        num_traits::AsPrimitive::<u128>::as_(n) & ((1u128 << bits) - 1)
     };
     Some(match radix {
         2 => format!("{masked:b}"),
@@ -931,16 +931,16 @@ impl Module for BitConverterModule {
                 Ok(Some(Value::string(parts.join("-"))))
             }
             ("doubletoint64bits", 1) => {
-                Ok(Some(Value::Int64(to_f64(cx, &args[0])?.to_bits() as i64)))
+                Ok(Some(Value::Int64(num_traits::AsPrimitive::<i64>::as_(to_f64(cx, &args[0])?.to_bits()))))
             }
             ("int64bitstodouble", 1) => Ok(Some(Value::Double(f64::from_bits(
-                to_i64(cx, &args[0])? as u64,
+                num_traits::AsPrimitive::<u64>::as_(to_i64(cx, &args[0])?),
             )))),
             ("singletoint32bits", 1) => Ok(Some(Value::Int32(
-                (to_f64(cx, &args[0])? as f32).to_bits() as i32,
+                num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<f32>::as_(to_f64(cx, &args[0])?).to_bits()),
             ))),
             ("int32bitstosingle", 1) => Ok(Some(Value::Single(f32::from_bits(
-                to_i64(cx, &args[0])? as u32,
+                num_traits::AsPrimitive::<u32>::as_(to_i64(cx, &args[0])?),
             )))),
             _ => Ok(None),
         }
@@ -991,7 +991,7 @@ fn next_u64(state: &RandomState) -> u64 {
 
 fn random_value(seed: Option<i64>) -> ValueResult {
     let start = match seed {
-        Some(s) => s as u64,
+        Some(s) => num_traits::AsPrimitive::<u64>::as_(s),
         None => {
             let mut buf = [0u8; 8];
             random_fill(&mut buf);
@@ -1002,12 +1002,12 @@ fn random_value(seed: Option<i64>) -> ValueResult {
 }
 
 fn bounded(state: &RandomState, min: i64, max: i64) -> i64 {
-    let range = (max as i128 - min as i128) as u128;
+    let range = num_traits::AsPrimitive::<u128>::as_(max as i128 - min as i128);
     if range == 0 {
         return min;
     }
     let draw = u128::from(next_u64(state)) % range;
-    (min as i128 + draw as i128) as i64
+    num_traits::AsPrimitive::<i64>::as_(min as i128 + num_traits::AsPrimitive::<i128>::as_(draw))
 }
 
 /// `System.Random`.
@@ -1041,14 +1041,14 @@ impl Module for RandomModule {
         };
         match (name, args.len()) {
             ("next", 0) => Ok(Some(Value::Int32(
-                bounded(state, 0, i64::from(i32::MAX)) as i32
+                num_traits::AsPrimitive::<i32>::as_(bounded(state, 0, i64::from(i32::MAX)))
             ))),
             ("next", 1) => {
                 let max = to_i64(cx, &args[0])?;
                 if max < 0 {
                     return Err(arg_range("maxValue"));
                 }
-                Ok(Some(Value::Int32(bounded(state, 0, max) as i32)))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(bounded(state, 0, max)))))
             }
             ("next", 2) => {
                 let (min, max) = (to_i64(cx, &args[0])?, to_i64(cx, &args[1])?);
@@ -1058,7 +1058,7 @@ impl Module for RandomModule {
                         "'minValue' cannot be greater than maxValue. (Parameter 'minValue')",
                     ));
                 }
-                Ok(Some(Value::Int32(bounded(state, min, max) as i32)))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(bounded(state, min, max)))))
             }
             ("nextint64", 0) => Ok(Some(Value::Int64(bounded(state, 0, i64::MAX)))),
             ("nextint64", 1) => {

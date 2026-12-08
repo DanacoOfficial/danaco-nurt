@@ -1347,10 +1347,10 @@ impl<'a> Session<'a> {
         let request = Request::program(self.shell.functions.program(&call)).with_options(options);
         let response = self.engine.run(&request);
         if exit::for_report(&response.report) != exit::SUCCESS {
-            let _ = writeln!(
+            writeln!(
                 err,
                 "nurt: the function `prompt` failed; the default prompt is used"
-            );
+            ).ok();
             let _ = self
                 .shell
                 .execute(Command::Prompt(command::PromptCommand::Reset));
@@ -1510,7 +1510,7 @@ impl<'a> Session<'a> {
             .map_err(|error| error.to_string())
             .and_then(|()| run_editor(args.editor.as_deref(), &file))
             .and_then(|()| std::fs::read_to_string(&file).map_err(|error| error.to_string()));
-        let _ = std::fs::remove_file(&file);
+        std::fs::remove_file(&file).ok();
         match edited {
             Ok(text) => {
                 writeln!(out, "{}", text.trim_end())?;
@@ -1889,7 +1889,7 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
     // A recorded volume that did not answer is skipped for the session. The
     // warning is shown once, also when the session is not interactive.
     if let Some(note) = context.engine.volume_note() {
-        let _ = writeln!(err, "nurt: {note}");
+        writeln!(err, "nurt: {note}").ok();
     }
     if banner_for(*terminal).is_some() {
         writeln!(
@@ -1903,7 +1903,7 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
             )
         )?;
         if let Err(problem) = interrupt.install_handler() {
-            let _ = writeln!(err, "nurt: Ctrl-C does not cancel programs: {problem}");
+            writeln!(err, "nurt: Ctrl-C does not cancel programs: {problem}").ok();
         }
         // Programs that need a terminal get the terminal of the user, and a
         // program that stops becomes a job of the session.
@@ -1911,24 +1911,24 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
         if let Some(problem) = context.engine.journal_problem() {
             // The session runs, but nothing a change replaces is kept until
             // the journal starts again, so the person is told at once.
-            let _ = writeln!(
+            writeln!(
                 err,
                 "nurt: the trash did not start, so changes cannot be undone: {problem}"
-            );
+            ).ok();
             for cause in recovery_causes(problem) {
-                let _ = writeln!(err, "nurt: cause: {cause}");
+                writeln!(err, "nurt: cause: {cause}").ok();
             }
-            let _ = writeln!(
+            writeln!(
                 err,
                 "nurt: `nurt trash salvage <volume>` lists the entries that need repair"
-            );
+            ).ok();
         }
         let vocabulary = Vocabulary::from_engine(&context.engine);
         let editor = match context.engine.state_dir() {
             Some(state) => EditorLines::new(&vocabulary, state.root().join(HISTORY_FILE))
                 .unwrap_or_else(|problem| {
                     // The session continues; the history is lost on exit.
-                    let _ = writeln!(err, "nurt: the history is not saved: {problem}");
+                    writeln!(err, "nurt: the history is not saved: {problem}").ok();
                     EditorLines::without_history(&vocabulary)
                 }),
             None => EditorLines::without_history(&vocabulary),
@@ -2189,7 +2189,7 @@ mod tests {
     fn editor_is_created_with_and_without_a_history_file() {
         let temp = tempfile::tempdir().unwrap();
         assert!(EditorLines::new(&vocabulary(), temp.path().join(HISTORY_FILE)).is_ok());
-        let _ = EditorLines::without_history(&vocabulary());
+        _ = EditorLines::without_history(&vocabulary());
         assert!(EditorLines::new(&vocabulary(), temp.path().to_path_buf()).is_err());
     }
 }

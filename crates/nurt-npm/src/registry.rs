@@ -295,7 +295,7 @@ impl Registry {
         if let Some(parent) = file.parent()
             && std::fs::create_dir_all(parent).is_ok()
         {
-            let _ = std::fs::write(&file, &data);
+            std::fs::write(&file, &data).ok();
         }
         Ok(data)
     }

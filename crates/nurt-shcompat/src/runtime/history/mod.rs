@@ -224,7 +224,7 @@ pub(crate) fn truncate_file(path: &str, limit: usize) {
     let first = entry_starts[entry_starts.len() - limit];
     let mut kept = lines[first..].join("\n");
     kept.push('\n');
-    let _ = std::fs::write(path, kept);
+    std::fs::write(path, kept).ok();
 }
 
 /// Returns whether a line of a history file is a timestamp.
@@ -276,7 +276,7 @@ pub(crate) fn load(shell: &mut Shell) {
     };
     let limit = size_limit(shell);
     let mut history = std::mem::take(&mut shell.history);
-    let _ = history.read_file(&path, false, limit);
+    history.read_file(&path, false, limit).ok();
     history.session = 0;
     shell.history = history;
 }

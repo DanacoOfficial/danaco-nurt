@@ -94,8 +94,8 @@ impl CodeService for FakeCode {
 
     fn function_metrics(&self, bytes: &[u8], _: &LanguageId) -> Result<Vec<FunctionMetrics>> {
         let text = String::from_utf8_lossy(bytes);
-        let lines = text.lines().count() as u32;
-        let decisions = text.matches(DECISION).count() as u32;
+        let lines = num_traits::AsPrimitive::<u32>::as_(text.lines().count());
+        let decisions = num_traits::AsPrimitive::<u32>::as_(text.matches(DECISION).count());
         let position = |line| TextPosition { line, column: 1 };
         Ok(vec![FunctionMetrics {
             name: "main".to_owned(),

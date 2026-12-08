@@ -350,7 +350,7 @@ impl ScheduleModule {
                 .map(str::to_owned),
             exit_code: body.get("exit_code").and_then(Json::as_i64),
         };
-        let _ = pending.sender.send(ack);
+        pending.sender.send(ack).ok();
         Ok(json!({}))
     }
 }
@@ -548,7 +548,7 @@ impl Shared {
         self.publish(core);
         drop(guard);
         if let Some((waiter, record)) = reply {
-            let _ = waiter.send((record, output));
+            waiter.send((record, output)).ok();
         }
         self.wake();
     }

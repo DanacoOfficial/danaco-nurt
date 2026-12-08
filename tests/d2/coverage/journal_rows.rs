@@ -424,7 +424,7 @@ pub(crate) fn undo_partial_is_undone_and_redone(_case: &Case) {
     options.space.soft = Some(SizeOrPercent::Size(SizeSetting::from_mib(12)));
     let fixture = Fixture::open(options);
     let small = fixture.seed_file("work/small.txt", BEFORE);
-    let large = fixture.seed_file("work/large.bin", &vec![7; FILE_SIZE as usize]);
+    let large = fixture.seed_file("work/large.bin", &vec![7; num_traits::AsPrimitive::<usize>::as_(FILE_SIZE)]);
     let op = overwrite(&fixture, &[&small, &large]);
     fixture.seed_file("work/filler.bin", &vec![9; FILLER_SIZE]);
     let other = fixture.seed_file("work/other.txt", BEFORE);

@@ -267,7 +267,7 @@ async fn pump(
     };
     if let Some(error) = aborted {
         status.lock().aborted = Some(error);
-        let _ = write_half.close().await;
+        write_half.close().await.ok();
     }
 }
 
@@ -316,7 +316,7 @@ async fn send(
             return;
         }
     }
-    let _ = write_half.eof().await;
+    write_half.eof().await.ok();
     std::future::pending::<()>().await;
 }
 

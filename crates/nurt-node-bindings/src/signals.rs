@@ -60,7 +60,7 @@ impl SignalWatch {
     pub(crate) fn stop(mut self) {
         self.handle.close();
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }

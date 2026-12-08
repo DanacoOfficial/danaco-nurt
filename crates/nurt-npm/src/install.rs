@@ -123,7 +123,7 @@ pub fn unpack(data: &[u8], target: &Path) -> Result<(), String> {
             use std::os::unix::fs::PermissionsExt as _;
             let mode = entry.header().mode().unwrap_or(0o644);
             let mode = if mode & 0o111 != 0 { 0o755 } else { 0o644 };
-            let _ = std::fs::set_permissions(&destination, std::fs::Permissions::from_mode(mode));
+            std::fs::set_permissions(&destination, std::fs::Permissions::from_mode(mode)).ok();
         }
     }
     Ok(())
@@ -132,10 +132,10 @@ pub fn unpack(data: &[u8], target: &Path) -> Result<(), String> {
 fn remove_path(path: &Path) {
     match std::fs::symlink_metadata(path) {
         Ok(meta) if meta.file_type().is_symlink() || meta.is_file() => {
-            let _ = std::fs::remove_file(path).or_else(|_| std::fs::remove_dir(path));
+            std::fs::remove_file(path).or_else(|_| std::fs::remove_dir(path)).ok();
         }
         Ok(_) => {
-            let _ = std::fs::remove_dir_all(path);
+            std::fs::remove_dir_all(path).ok();
         }
         Err(_) => {}
     }
@@ -215,7 +215,7 @@ pub fn link_bin(bin_dir: &Path, command: &str, package: &Path, file: &str) -> st
         remove_path(&link);
         if let Ok(meta) = std::fs::metadata(&target) {
             let mode = meta.permissions().mode() | 0o111;
-            let _ = std::fs::set_permissions(&target, std::fs::Permissions::from_mode(mode));
+            std::fs::set_permissions(&target, std::fs::Permissions::from_mode(mode)).ok();
         }
         std::os::unix::fs::symlink(relative, link)
     }
@@ -461,12 +461,12 @@ pub fn reify(
     }
     let hidden = project.join("node_modules").join(".package-lock.json");
     if placed.nodes.is_empty() {
-        let _ = std::fs::remove_file(&hidden);
+        std::fs::remove_file(&hidden).ok();
     } else if let Ok(root) = crate::manifest::Manifest::read(project) {
-        let _ = std::fs::write(
+        std::fs::write(
             &hidden,
             crate::manifest::to_json(&placed.to_lock(&root), "  "),
-        );
+        ).ok();
     }
     Ok((report, placed))
 }

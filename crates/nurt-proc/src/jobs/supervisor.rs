@@ -166,7 +166,7 @@ impl NoticeWatch {
     fn end(mut self) {
         self.done.store(true, Ordering::Release);
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }
@@ -180,7 +180,7 @@ fn watch_notice(path: PathBuf, token: CancelToken) -> NoticeWatch {
             while !flag.load(Ordering::Acquire) {
                 if path.exists() {
                     token.cancel(CancelReason::Requested);
-                    let _ = withdraw(&path);
+                    withdraw(&path).ok();
                     return;
                 }
                 std::thread::sleep(POLL_INTERVAL);

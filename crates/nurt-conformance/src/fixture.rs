@@ -169,10 +169,10 @@ impl Drop for HttpFixture {
         // The server thread may already have ended; both results are
         // irrelevant once the fixture is no longer used.
         if let Some(stop) = self.stop.take() {
-            let _ = stop.send(());
+            stop.send(()).ok();
         }
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }

@@ -83,7 +83,7 @@ pub(super) fn derive(input: &Argon2Input) -> Result<Vec<u8>, &'static str> {
 }
 
 fn number(scope: &mut dyn Scope, value: Value) -> u32 {
-    scope.as_number(value).unwrap_or(0.0) as u32
+    num_traits::AsPrimitive::<u32>::as_(scope.as_number(value).unwrap_or(0.0))
 }
 
 fn bytes(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {

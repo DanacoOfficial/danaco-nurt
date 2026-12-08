@@ -182,7 +182,7 @@ impl FileListService for FileList {
                 if let Err(error) = delivered {
                     // A send fails only after the iterator was dropped, when
                     // nobody is left to receive the error.
-                    let _ = sender.send(Err(error));
+                    sender.send(Err(error)).ok();
                 }
             })
             .map_err(|_| Error::new(ErrorCode::Internal, "cannot start a thread to list files"))?;

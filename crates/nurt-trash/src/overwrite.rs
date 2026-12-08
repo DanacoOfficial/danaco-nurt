@@ -140,7 +140,7 @@ pub(crate) fn switch(
                 .map_or(Ok(()), |dir| fs.sync_dir(scope, &dir))
                 .and_then(|()| fs.rename(scope, staged, target, RenameMode::Replace));
             if let Err(error) = switched {
-                let _ = fs.remove_file(scope, blob);
+                fs.remove_file(scope, blob).ok();
                 return Err(Switch::Before(error));
             }
             Ok(())

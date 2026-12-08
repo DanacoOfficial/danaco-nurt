@@ -425,11 +425,11 @@ fn resume_job(shell: &mut Shell, name: &str, args: &[String], foreground: bool) 
     shell.jobs.make_current(id);
     if foreground {
         shell.out(&format!("{}\n", job.command));
-        let _ = sys::tcsetpgrp(0, job.group);
+        sys::tcsetpgrp(0, job.group).ok();
     } else {
         shell.out(&format!("[{}]+ {} &\n", job.id, job.command));
     }
-    let _ = sys::kill(-job.group, libc::SIGCONT);
+    sys::kill(-job.group, libc::SIGCONT).ok();
     if let Some(entry) = shell.jobs.get_mut(id) {
         entry.state = JobState::Running;
     }
@@ -461,7 +461,7 @@ fn resume_job(shell: &mut Shell, name: &str, args: &[String], foreground: bool) 
             }
         }
     }
-    let _ = sys::tcsetpgrp(0, sys::getpgrp());
+    sys::tcsetpgrp(0, sys::getpgrp()).ok();
     if shell
         .jobs
         .get(id)

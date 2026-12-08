@@ -212,7 +212,7 @@ impl Engine {
     /// left as it was written.
     fn hand_over_state(&self) {
         if let (Some(state), Some(account)) = (&self.inner.state, &self.inner.account) {
-            let _ = state.hand_over_to_account(account);
+            state.hand_over_to_account(account).ok();
         }
     }
 

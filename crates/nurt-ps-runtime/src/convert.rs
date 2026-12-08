@@ -182,14 +182,14 @@ impl Prim {
     /// Wraps `value`, known to be in range, in the variant of the type.
     pub(crate) fn make_int(self, value: i128) -> Value {
         match self {
-            Prim::SByte => Value::SByte(value as i8),
-            Prim::Byte => Value::Byte(value as u8),
-            Prim::Int16 => Value::Int16(value as i16),
-            Prim::UInt16 => Value::UInt16(value as u16),
-            Prim::Int32 => Value::Int32(value as i32),
-            Prim::UInt32 => Value::UInt32(value as u32),
-            Prim::Int64 => Value::Int64(value as i64),
-            _ => Value::UInt64(value as u64),
+            Prim::SByte => Value::SByte(num_traits::AsPrimitive::<i8>::as_(value)),
+            Prim::Byte => Value::Byte(num_traits::AsPrimitive::<u8>::as_(value)),
+            Prim::Int16 => Value::Int16(num_traits::AsPrimitive::<i16>::as_(value)),
+            Prim::UInt16 => Value::UInt16(num_traits::AsPrimitive::<u16>::as_(value)),
+            Prim::Int32 => Value::Int32(num_traits::AsPrimitive::<i32>::as_(value)),
+            Prim::UInt32 => Value::UInt32(num_traits::AsPrimitive::<u32>::as_(value)),
+            Prim::Int64 => Value::Int64(num_traits::AsPrimitive::<i64>::as_(value)),
+            _ => Value::UInt64(num_traits::AsPrimitive::<u64>::as_(value)),
         }
     }
 }
@@ -227,7 +227,7 @@ pub(crate) fn round_to_i128(value: f64) -> Option<i128> {
     if !rounded.is_finite() || rounded.abs() > 1.0e38 {
         return None;
     }
-    Some(rounded as i128)
+    Some(num_traits::AsPrimitive::<i128>::as_(rounded))
 }
 
 fn multiplier_of(suffix: &str) -> Option<i128> {
@@ -271,9 +271,9 @@ pub(crate) fn parse_number_text(text: &str) -> Option<Value> {
         let value = u128::from_str_radix(digits, radix).ok()?;
         let wide = digits.len() > if radix == 16 { 8 } else { 32 };
         let signed: i128 = if value <= u128::from(u32::MAX) && !wide {
-            i128::from(value as u32 as i32)
+            i128::from(num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<u32>::as_(value)))
         } else if value <= u128::from(u64::MAX) {
-            i128::from(value as u64 as i64)
+            i128::from(num_traits::AsPrimitive::<i64>::as_(num_traits::AsPrimitive::<u64>::as_(value)))
         } else {
             return None;
         };
@@ -831,7 +831,7 @@ impl Interp {
                 other => {
                     let number = self.number_of(other, target)?;
                     match int_of(&number) {
-                        Some(n) if (0..=0xFFFF).contains(&n) => Ok(Value::Char(n as u16)),
+                        Some(n) if (0..=0xFFFF).contains(&n) => Ok(Value::Char(num_traits::AsPrimitive::<u16>::as_(n))),
                         _ => {
                             let text = self.text_of(other);
                             Err(cast_error(
@@ -952,7 +952,7 @@ impl Interp {
                 Ok(if prim == Prim::Double {
                     Value::Double(f)
                 } else {
-                    Value::Single(f as f32)
+                    Value::Single(num_traits::AsPrimitive::<f32>::as_(f))
                 })
             }
             _ => {
@@ -1109,7 +1109,7 @@ impl Interp {
         let items = match value {
             Value::String(text) if element.full_name() == "System.Char" => text
                 .chars()
-                .map(|c| Value::Char(c as u32 as u16))
+                .map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c as u32)))
                 .collect::<Vec<_>>(),
             other => match self.enumerate_value(other) {
                 Some(items) => items,

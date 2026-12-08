@@ -407,7 +407,7 @@ pub(super) fn unload(paths: &Paths, name: &str) -> NativeResult<()> {
             .any(|module| module.name == dependency && module.users == 0);
         if idle {
             // A dependency that another module claimed in the meantime stays.
-            let _ = remove(&dependency);
+            remove(&dependency).ok();
         }
     }
     Ok(())

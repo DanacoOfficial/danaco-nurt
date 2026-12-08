@@ -478,7 +478,7 @@ pub(crate) fn perform(
             ctx.clock()
                 .now()
                 .0
-                .saturating_sub(elapsed.as_nanos() as i128),
+                .saturating_sub(num_traits::AsPrimitive::<i128>::as_(elapsed.as_nanos())),
         )
         .unwrap_or(0),
     );

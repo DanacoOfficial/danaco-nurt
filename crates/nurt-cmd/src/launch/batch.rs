@@ -99,7 +99,7 @@ impl Interpreter {
             return None;
         }
         loop {
-            let _ = self.console.write_text(1, TERMINATE_PROMPT);
+            self.console.write_text(1, TERMINATE_PROMPT).ok();
             let answer = match self.console.read_line(0) {
                 Ok(Some(line)) => line,
                 Ok(None) | Err(_) => String::from("y"),

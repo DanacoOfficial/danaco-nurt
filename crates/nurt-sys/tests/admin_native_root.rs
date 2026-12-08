@@ -73,7 +73,7 @@ fn a_kernel_parameter_is_written_through_proc_sys() {
     let path = "/proc/sys/vm/swappiness";
     let original = read(path);
     let _restore = Restore(|| {
-        let _ = std::fs::write(path, format!("{original}\n"));
+        std::fs::write(path, format!("{original}\n")).ok();
     });
     let wanted = if original == "33" { "34" } else { "33" };
     run_command(
@@ -98,9 +98,9 @@ fn a_file_system_is_mounted_and_unmounted_through_system_calls() {
             .any(|line| line.contains(&format!(" {target} ")))
     };
     let _restore = Restore(|| {
-        let _ = std::process::Command::new("/bin/umount")
+        std::process::Command::new("/bin/umount")
             .arg(&target)
-            .output();
+            .output().ok();
     });
     run_command(
         "mount",
@@ -139,9 +139,9 @@ fn a_kernel_module_is_loaded_and_unloaded_through_system_calls() {
         return;
     }
     let _restore = Restore(|| {
-        let _ = std::process::Command::new("/sbin/rmmod")
+        std::process::Command::new("/sbin/rmmod")
             .arg(module)
-            .output();
+            .output().ok();
     });
     run_command("modules.load", &[("name", text(module))]);
     assert!(loaded());
@@ -171,9 +171,9 @@ fn listed_routes() -> Vec<(String, String)> {
 fn a_route_is_added_and_removed_through_netlink() {
     let link = variable("NURT_TEST_LINK");
     let _restore = Restore(|| {
-        let _ = std::process::Command::new("/sbin/ip")
+        std::process::Command::new("/sbin/ip")
             .args(["route", "del", "198.51.100.0/24"])
-            .output();
+            .output().ok();
     });
     run(
         &RouteChange::ADD,
@@ -208,9 +208,9 @@ fn the_time_zone_and_network_time_are_changed_through_timedated() {
         .map(|target| target.to_string_lossy().into_owned())
         .unwrap_or_default();
     let _restore = Restore(|| {
-        let _ = std::process::Command::new("/usr/bin/timedatectl")
+        std::process::Command::new("/usr/bin/timedatectl")
             .args(["set-timezone", if zone.is_empty() { "UTC" } else { &zone }])
-            .output();
+            .output().ok();
     });
     let other = if current.ends_with("Pacific/Auckland") {
         "UTC"

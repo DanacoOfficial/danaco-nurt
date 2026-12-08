@@ -194,13 +194,13 @@ mod tests {
     use super::*;
 
     fn reader(len: usize, cache: u64) -> BlockReader {
-        let bytes: Vec<u8> = (0..len).map(|index| (index % 251) as u8).collect();
+        let bytes: Vec<u8> = (0..len).map(|index| num_traits::AsPrimitive::<u8>::as_(index % 251)).collect();
         BlockReader::new(Source::Memory(bytes), cache).unwrap()
     }
 
     #[test]
     fn reads_across_block_boundaries() {
-        let mut reader = reader(3 * BLOCK_SIZE as usize, 0);
+        let mut reader = reader(3 * num_traits::AsPrimitive::<usize>::as_(BLOCK_SIZE), 0);
         let offset = BLOCK_SIZE - 3;
         let bytes = reader.read(offset, 6).unwrap();
         let expected: Vec<u8> = (offset..offset + 6)
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn large_reads_bypass_the_cache() {
-        let mut reader = reader(3 * BLOCK_SIZE as usize, 0);
+        let mut reader = reader(3 * num_traits::AsPrimitive::<usize>::as_(BLOCK_SIZE), 0);
         let bytes = reader.read(1, BLOCK_SIZE + 10).unwrap();
         assert_eq!(bytes.len() as u64, BLOCK_SIZE + 10);
         assert!(reader.blocks.is_empty());
@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn cache_keeps_at_most_capacity_blocks() {
-        let mut reader = reader(8 * BLOCK_SIZE as usize, 3 * BLOCK_SIZE);
+        let mut reader = reader(8 * num_traits::AsPrimitive::<usize>::as_(BLOCK_SIZE), 3 * BLOCK_SIZE);
         for index in 0..8 {
             reader.read(index * BLOCK_SIZE, 1).unwrap();
         }

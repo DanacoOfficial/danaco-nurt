@@ -369,7 +369,7 @@ fn the_corpus_parses_without_panic() {
             "{}",
             file_name(&script)
         );
-        let _ = ast_to_json(&parsed);
+        _ = ast_to_json(&parsed);
     }
 }
 

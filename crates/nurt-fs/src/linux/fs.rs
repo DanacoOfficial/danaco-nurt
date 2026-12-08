@@ -199,7 +199,7 @@ pub(super) fn remove_created(dir: &OwnedFd, name: &OsStr, created: (u64, u64)) {
     let same = rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW)
         .is_ok_and(|stat| (stat.st_dev, stat.st_ino) == created);
     if same {
-        let _ = rustix::fs::unlinkat(dir, name, AtFlags::empty());
+        rustix::fs::unlinkat(dir, name, AtFlags::empty()).ok();
     }
 }
 
@@ -239,7 +239,7 @@ pub(super) fn emulate_noreplace(from: &Path, to: &Path, refused: Errno) -> FsRes
         },
     )?;
     if let Err(errno) = retry(|| rustix::fs::unlinkat(CWD, from, AtFlags::empty())) {
-        let _ = retry(|| rustix::fs::unlinkat(CWD, to, AtFlags::empty()));
+        retry(|| rustix::fs::unlinkat(CWD, to, AtFlags::empty())).ok();
         return Err(sys_error(errno, OP, from));
     }
     Ok(())

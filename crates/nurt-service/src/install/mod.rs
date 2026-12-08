@@ -536,11 +536,11 @@ pub(crate) fn write_file(path: &Path, bytes: &[u8]) -> Result<(), Error> {
         .open(&temp)
         .and_then(|mut file| file.write_all(bytes));
     if let Err(error) = written {
-        let _ = fs::remove_file(&temp);
+        fs::remove_file(&temp).ok();
         return Err(io_error(&temp, &error));
     }
     fs::rename(&temp, path).map_err(|error| {
-        let _ = fs::remove_file(&temp);
+        fs::remove_file(&temp).ok();
         io_error(path, &error)
     })
 }

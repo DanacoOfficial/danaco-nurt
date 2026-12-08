@@ -131,7 +131,7 @@ impl Drop for ThreadPool {
         self.shared.wake.notify_all();
         let handles: Vec<JoinHandle<()>> = std::mem::take(&mut *lock(&self.threads));
         for handle in handles {
-            let _ = handle.join();
+            handle.join().ok();
         }
     }
 }

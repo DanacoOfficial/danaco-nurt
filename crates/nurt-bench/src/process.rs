@@ -136,7 +136,7 @@ pub fn run(spec: &ProcessSpec) -> Result<ProcessOutput> {
         .map_err(|error| BenchError::Process(format!("cannot start {}: {error}", spec.program)))?;
     if let (Some(data), Some(mut stdin)) = (spec.stdin.clone(), child.stdin.take()) {
         thread::spawn(move || {
-            let _ = stdin.write_all(&data);
+            stdin.write_all(&data).ok();
         });
     }
     let stdout = child.stdout.take().map(spawn_reader);
@@ -167,7 +167,7 @@ fn wait(child: &mut Child, timeout: Duration) -> Result<(Option<i32>, bool)> {
         }
         if Instant::now() >= deadline {
             kill_tree(child);
-            let _ = child.wait();
+            child.wait().ok();
             return Ok((None, true));
         }
         thread::sleep(POLL_INTERVAL);
@@ -178,7 +178,7 @@ fn wait(child: &mut Child, timeout: Duration) -> Result<(Option<i32>, bool)> {
 /// tree (Windows).
 pub fn kill_tree(child: &mut Child) {
     if !kill_tree_by_id(child.id()) {
-        let _ = child.kill();
+        child.kill().ok();
     }
 }
 

@@ -84,7 +84,7 @@ pub(crate) fn normalize(value: &Value) -> Result<Value, Error> {
 /// members are compared without regard to order.
 pub(crate) fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
-        (Value::Number(x), Value::Number(y)) => x == y || (x.is_nan() && y.is_nan()),
+        (Value::Number(x), Value::Number(y)) => x.total_cmp(y).is_eq() || (x.is_nan() && y.is_nan()),
         (Value::Date(x), Value::Date(y)) => {
             let canonical = |text: &str| {
                 text.parse::<toml_edit::Datetime>()

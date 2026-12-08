@@ -70,7 +70,7 @@ impl Shell {
         for saved in undo.into_iter().rev() {
             match saved.backup {
                 Some(backup) => {
-                    let _ = sys::dup2(backup, saved.fd);
+                    sys::dup2(backup, saved.fd).ok();
                     sys::close(backup);
                 }
                 None => sys::close(saved.fd),
@@ -115,7 +115,7 @@ impl Shell {
                     }
                 };
                 sys::close(source);
-                let _ = sys::set_cloexec(moved, false);
+                sys::set_cloexec(moved, false).ok();
                 assign_scalar(self, &name, moved.to_string(), false)?;
                 Ok(true)
             }
@@ -330,7 +330,7 @@ impl Shell {
         let source = if text.len() <= PIPE_LIMIT {
             match sys::pipe() {
                 Ok((read_end, write_end)) => {
-                    let _ = sys::write_all_fd(write_end, text.as_bytes());
+                    sys::write_all_fd(write_end, text.as_bytes()).ok();
                     sys::close(write_end);
                     read_end
                 }
@@ -372,7 +372,7 @@ pub(crate) fn temporary_file(data: &[u8]) -> io::Result<RawFd> {
         .mode(0o600)
         .custom_flags(libc::O_CLOEXEC)
         .open(&path)?;
-    let _ = std::fs::remove_file(&path);
+    std::fs::remove_file(&path).ok();
     let fd = file.into_raw_fd();
     sys::write_all_fd(fd, data)?;
     sys::seek(fd, 0, libc::SEEK_SET)?;

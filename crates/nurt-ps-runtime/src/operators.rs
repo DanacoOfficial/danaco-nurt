@@ -363,7 +363,7 @@ fn arithmetic(op: char, a: &Value, b: &Value) -> Result<Value, RuntimeError> {
             _ => x % y,
         };
         return Ok(if both_single {
-            Value::Single(result as f32)
+            Value::Single(num_traits::AsPrimitive::<f32>::as_(result))
         } else {
             Value::Double(result)
         });
@@ -612,10 +612,10 @@ pub(crate) fn match_object(caps: &fancy_regex::Captures<'_, str>, regex: &Regex)
     let object = PsObject::custom();
     object.set_note("Success", Value::Bool(true));
     object.set_note("Value", Value::from(whole.map_or("", |m| m.as_str())));
-    object.set_note("Index", Value::Int32(whole.map_or(0, |m| m.start() as i32)));
+    object.set_note("Index", Value::Int32(whole.map_or(0, |m| num_traits::AsPrimitive::<i32>::as_(m.start()))));
     object.set_note(
         "Length",
-        Value::Int32(whole.map_or(0, |m| m.as_str().chars().count() as i32)),
+        Value::Int32(whole.map_or(0, |m| num_traits::AsPrimitive::<i32>::as_(m.as_str().chars().count()))),
     );
     let groups = PsHashtable::new(true);
     for (index, name) in regex.capture_names().enumerate() {
@@ -627,13 +627,13 @@ pub(crate) fn match_object(caps: &fancy_regex::Captures<'_, str>, regex: &Regex)
             Value::from(name.map_or_else(|| index.to_string(), str::to_owned)),
         );
         item.set_note("Value", Value::from(group.map_or("", |m| m.as_str())));
-        item.set_note("Index", Value::Int32(group.map_or(0, |m| m.start() as i32)));
+        item.set_note("Index", Value::Int32(group.map_or(0, |m| num_traits::AsPrimitive::<i32>::as_(m.start()))));
         item.set_note(
             "Length",
-            Value::Int32(group.map_or(0, |m| m.as_str().chars().count() as i32)),
+            Value::Int32(group.map_or(0, |m| num_traits::AsPrimitive::<i32>::as_(m.as_str().chars().count()))),
         );
         let item = Value::Object(Arc::new(item));
-        groups.insert(Value::Int32(index as i32), item.clone());
+        groups.insert(Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)), item.clone());
         if let Some(name) = name {
             groups.insert(Value::from(name), item);
         }
@@ -986,7 +986,7 @@ impl Interp {
             if name.is_none()
                 && let Some(group) = caps.get(index)
             {
-                table.insert(Value::Int32(index as i32), Value::from(group.as_str()));
+                table.insert(Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)), Value::from(group.as_str()));
             }
         }
         for (index, name) in names.iter().enumerate() {
@@ -1121,7 +1121,7 @@ impl Interp {
                     return x == y;
                 }
                 match (float_of(a), float_of(b)) {
-                    (Some(x), Some(y)) => x == y,
+                    (Some(x), Some(y)) => x.partial_cmp(&y) == Some(std::cmp::Ordering::Equal),
                     _ => false,
                 }
             }
@@ -1378,11 +1378,11 @@ impl Interp {
                         )
                         .into());
                     }
-                    return Ok(Value::from(text.repeat(n as usize)));
+                    return Ok(Value::from(text.repeat(num_traits::AsPrimitive::<usize>::as_(n))));
                 }
                 Value::Array(array) => {
                     let count = self.operand_number(&right, "*")?;
-                    let n = int_of(&count).unwrap_or(0).max(0) as usize;
+                    let n = num_traits::AsPrimitive::<usize>::as_(int_of(&count).unwrap_or(0).max(0));
                     let items = array.to_vec();
                     let mut repeated = Vec::with_capacity(items.len() * n);
                     for _ in 0..n {
@@ -1394,7 +1394,7 @@ impl Interp {
                     let factor = self.operand_number(&right, "*")?;
                     let f = float_of(&factor).unwrap_or(0.0);
                     return Ok(Value::TimeSpan(PsTimeSpan::from_ticks(
-                        (span.ticks as f64 * f).round() as i64,
+                        num_traits::AsPrimitive::<i64>::as_((span.ticks as f64 * f).round()),
                     )));
                 }
                 _ => {}
@@ -1460,26 +1460,26 @@ impl Interp {
             BinaryOperator::Bor => x | y,
             BinaryOperator::Bxor => x ^ y,
             BinaryOperator::Shl => {
-                let shift = (y as u32) % width;
+                let shift = num_traits::AsPrimitive::<u32>::as_(y) % width;
                 if width == 32 {
-                    i128::from((x as i32).wrapping_shl(shift))
+                    i128::from(num_traits::AsPrimitive::<i32>::as_(x).wrapping_shl(shift))
                 } else {
-                    i128::from((x as i64).wrapping_shl(shift))
+                    i128::from(num_traits::AsPrimitive::<i64>::as_(x).wrapping_shl(shift))
                 }
             }
             _ => {
-                let shift = (y as u32) % width;
+                let shift = num_traits::AsPrimitive::<u32>::as_(y) % width;
                 if width == 32 {
-                    i128::from((x as i32).wrapping_shr(shift))
+                    i128::from(num_traits::AsPrimitive::<i32>::as_(x).wrapping_shr(shift))
                 } else {
-                    i128::from((x as i64).wrapping_shr(shift))
+                    i128::from(num_traits::AsPrimitive::<i64>::as_(x).wrapping_shr(shift))
                 }
             }
         };
         if width == 32 {
-            Value::Int32(result as i32)
+            Value::Int32(num_traits::AsPrimitive::<i32>::as_(result))
         } else {
-            Value::Int64(result as i64)
+            Value::Int64(num_traits::AsPrimitive::<i64>::as_(result))
         }
     }
 
@@ -1499,9 +1499,9 @@ impl Interp {
         };
         if let (Some(a), Some(b)) = (as_char(left), as_char(right)) {
             let items: Vec<Value> = if a <= b {
-                (a..=b).map(|c| Value::Char(c as u16)).collect()
+                (a..=b).map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c))).collect()
             } else {
-                (b..=a).rev().map(|c| Value::Char(c as u16)).collect()
+                (b..=a).rev().map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c))).collect()
             };
             return Ok(Value::array(items));
         }
@@ -1515,7 +1515,7 @@ impl Interp {
                     .with_id("RangeError"),
                 )
             })?;
-            Ok(int_of(&number).unwrap_or(0) as i64)
+            Ok(num_traits::AsPrimitive::<i64>::as_(int_of(&number).unwrap_or(0)))
         };
         let a = to_bound(self, left)?;
         let b = to_bound(self, right)?;
@@ -1528,7 +1528,7 @@ impl Interp {
             (a..=b)
                 .map(|n| {
                     if fits(n) {
-                        Value::Int32(n as i32)
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(n))
                     } else {
                         Value::Int64(n)
                     }
@@ -1539,7 +1539,7 @@ impl Interp {
                 .rev()
                 .map(|n| {
                     if fits(n) {
-                        Value::Int32(n as i32)
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(n))
                     } else {
                         Value::Int64(n)
                     }
@@ -1691,7 +1691,7 @@ impl Interp {
                         let output = self.invoke_script_block_values(
                             block,
                             Some(object),
-                            vec![Value::from(text.clone()), Value::Int32(index as i32)],
+                            vec![Value::from(text.clone()), Value::Int32(num_traits::AsPrimitive::<i32>::as_(index))],
                         )?;
                         let hit = output.last().is_some_and(|v| self.truth(v));
                         if hit && (max <= 0 || count + 1 < max) {

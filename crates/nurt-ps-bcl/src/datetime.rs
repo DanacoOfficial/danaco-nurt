@@ -80,7 +80,7 @@ fn add_ticks(dt: PsDateTime, delta: i128) -> Result<PsDateTime, RuntimeError> {
     if !(0..=i128::from(MAX_TICKS)).contains(&total) {
         return Err(unrepresentable());
     }
-    Ok(PsDateTime::new(total as i64, dt.kind()))
+    Ok(PsDateTime::new(num_traits::AsPrimitive::<i64>::as_(total), dt.kind()))
 }
 
 fn units_to_ticks(
@@ -93,7 +93,7 @@ fn units_to_ticks(
     if !ticks.is_finite() || ticks.abs() > 9.3e18 {
         return Err(unrepresentable());
     }
-    Ok(ticks as i128)
+    Ok(num_traits::AsPrimitive::<i128>::as_(ticks))
 }
 
 fn add_months(dt: PsDateTime, months: i64) -> Result<PsDateTime, RuntimeError> {
@@ -337,7 +337,7 @@ impl Module for DateTimeModule {
                 if !(1..=12).contains(&m) {
                     return Err(arg_range("month"));
                 }
-                Ok(Some(Value::Int32(days_in_month(y, m) as i32)))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(days_in_month(y, m)))))
             }
             ("isleapyear", 1) => {
                 let y = to_i64(cx, &args[0])?;
@@ -374,7 +374,7 @@ impl Module for DateTimeModule {
             }
             ("fromoadate", 1) => {
                 let days = to_f64(cx, &args[0])?;
-                let ticks = oa_base() + (days * TICKS_PER_DAY as f64).round() as i64;
+                let ticks = oa_base() + num_traits::AsPrimitive::<i64>::as_((days * TICKS_PER_DAY as f64).round());
                 if !(0..=MAX_TICKS).contains(&ticks) {
                     return Err(arg_range("d"));
                 }
@@ -412,18 +412,18 @@ impl Module for DateTimeModule {
         };
         let p = parts_of(dt.ticks);
         Ok(Some(match name {
-            "year" => Value::Int32(p.year as i32),
-            "month" => Value::Int32(p.month as i32),
-            "day" => Value::Int32(p.day as i32),
-            "hour" => Value::Int32(p.hour as i32),
-            "minute" => Value::Int32(p.minute as i32),
-            "second" => Value::Int32(p.second as i32),
-            "millisecond" => Value::Int32((p.frac / TICKS_PER_MS) as i32),
+            "year" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.year)),
+            "month" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.month)),
+            "day" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.day)),
+            "hour" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.hour)),
+            "minute" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.minute)),
+            "second" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.second)),
+            "millisecond" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.frac / TICKS_PER_MS)),
             "microsecond" => Value::Int32(((p.frac / 10) % 1000) as i32),
-            "nanosecond" => Value::Int32(((p.frac % 10) * 100) as i32),
+            "nanosecond" => Value::Int32(num_traits::AsPrimitive::<i32>::as_((p.frac % 10) * 100)),
             "ticks" => Value::Int64(dt.ticks),
             "dayofweek" => enum_value("System.DayOfWeek", i128::from(p.dow)),
-            "dayofyear" => Value::Int32(p.doy as i32),
+            "dayofyear" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.doy)),
             "date" => Value::DateTime(PsDateTime::new(
                 dt.ticks - dt.ticks.rem_euclid(TICKS_PER_DAY),
                 dt.kind(),
@@ -650,7 +650,7 @@ fn dto_of(value: &Value) -> Option<&Dto> {
 }
 
 fn offset_minutes_of(value: &Value) -> Option<i32> {
-    ts_of(value).map(|t| (t.ticks / (TICKS_PER_SECOND * 60)) as i32)
+    ts_of(value).map(|t| num_traits::AsPrimitive::<i32>::as_(t.ticks / (TICKS_PER_SECOND * 60)))
 }
 
 fn raw_ticks(parts: &DateParts) -> Option<i64> {
@@ -830,17 +830,17 @@ impl Module for DateTimeOffsetModule {
         };
         let p = parts_of(d.local);
         Ok(Some(match name {
-            "year" => Value::Int32(p.year as i32),
-            "month" => Value::Int32(p.month as i32),
-            "day" => Value::Int32(p.day as i32),
-            "hour" => Value::Int32(p.hour as i32),
-            "minute" => Value::Int32(p.minute as i32),
-            "second" => Value::Int32(p.second as i32),
-            "millisecond" => Value::Int32((p.frac / TICKS_PER_MS) as i32),
+            "year" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.year)),
+            "month" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.month)),
+            "day" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.day)),
+            "hour" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.hour)),
+            "minute" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.minute)),
+            "second" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.second)),
+            "millisecond" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.frac / TICKS_PER_MS)),
             "ticks" => Value::Int64(d.local),
             "utcticks" => Value::Int64(d.utc()),
             "dayofweek" => enum_value("System.DayOfWeek", i128::from(p.dow)),
-            "dayofyear" => Value::Int32(p.doy as i32),
+            "dayofyear" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(p.doy)),
             "datetime" => Value::DateTime(PsDateTime::new(d.local, DateTimeKind::Unspecified)),
             "utcdatetime" => Value::DateTime(PsDateTime::new(d.utc(), DateTimeKind::Utc)),
             "localdatetime" => {
@@ -1101,7 +1101,7 @@ fn span_from(
             "TimeSpan overflowed because the duration is too long.",
         ));
     }
-    Ok(PsTimeSpan::from_ticks(ticks as i64))
+    Ok(PsTimeSpan::from_ticks(num_traits::AsPrimitive::<i64>::as_(ticks)))
 }
 
 fn span_total(
@@ -1259,13 +1259,13 @@ impl Module for TimeSpanModule {
         };
         let t = ts.ticks;
         Ok(Some(match name {
-            "days" => Value::Int32((t / TICKS_PER_DAY) as i32),
+            "days" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(t / TICKS_PER_DAY)),
             "hours" => Value::Int32(((t / 36_000_000_000) % 24) as i32),
             "minutes" => Value::Int32(((t / 600_000_000) % 60) as i32),
             "seconds" => Value::Int32(((t / TICKS_PER_SECOND) % 60) as i32),
             "milliseconds" => Value::Int32(((t / TICKS_PER_MS) % 1000) as i32),
             "microseconds" => Value::Int32(((t / 10) % 1000) as i32),
-            "nanoseconds" => Value::Int32(((t % 10) * 100) as i32),
+            "nanoseconds" => Value::Int32(num_traits::AsPrimitive::<i32>::as_((t % 10) * 100)),
             "ticks" => Value::Int64(t),
             "totaldays" => Value::Double(t as f64 / TICKS_PER_DAY as f64),
             "totalhours" => Value::Double(t as f64 / 36_000_000_000.0),

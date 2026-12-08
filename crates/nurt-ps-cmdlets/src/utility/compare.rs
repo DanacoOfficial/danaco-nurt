@@ -198,7 +198,7 @@ fn compare_done(difference: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &
     let mut equal_pairs: Vec<usize> = Vec::new();
     for (i, left) in reference_keys.iter().enumerate() {
         for (j, right) in difference_keys.iter().enumerate() {
-            if used[j] || (j as i64 - i as i64).abs() > window {
+            if used[j] || (num_traits::AsPrimitive::<i64>::as_(j) - num_traits::AsPrimitive::<i64>::as_(i)).abs() > window {
                 continue;
             }
             if same(cx, left, right, case_sensitive, false) {

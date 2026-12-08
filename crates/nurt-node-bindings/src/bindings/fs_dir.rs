@@ -123,7 +123,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
         let handle = handle_state(scope, call.this)?;
         let encoding_value = call.arg(scope, 0);
         let encoding = encoding_arg(scope, encoding_value);
-        let size = int_or(scope, call, 1, 32).max(1) as usize;
+        let size = num_traits::AsPrimitive::<usize>::as_(int_or(scope, call, 1, 32).max(1));
         let directory = handle.shared.clone();
         run(
             scope,

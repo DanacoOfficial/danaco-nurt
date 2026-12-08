@@ -138,7 +138,7 @@ pub(crate) fn store(path: &Path, cached: &Cached) -> bool {
             })
             .and_then(|()| std::fs::rename(&temp, path));
         if stored.is_err() {
-            let _ = std::fs::remove_file(&temp);
+            std::fs::remove_file(&temp).ok();
         }
         stored
     };

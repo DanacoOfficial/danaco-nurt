@@ -72,7 +72,7 @@ fn produce(database: &Database, request: &SqlRequest, sender: &SyncSender<Result
     };
     if let Err(error) = database.run(request, &mut sink) {
         // The consumer may already be gone; the error then has no reader.
-        let _ = sender.send(Err(error));
+        sender.send(Err(error)).ok();
     }
 }
 

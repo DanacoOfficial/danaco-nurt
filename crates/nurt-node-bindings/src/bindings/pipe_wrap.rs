@@ -64,7 +64,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 fn open(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     let fd = call.arg(scope, 0);
-    let fd = scope.to_number(fd)? as i32;
+    let fd = num_traits::AsPrimitive::<i32>::as_(scope.to_number(fd)?);
     match pipe_endpoint(fd) {
         Ok(endpoint) => {
             state.fd.set(fd);

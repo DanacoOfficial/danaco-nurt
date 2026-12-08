@@ -450,13 +450,13 @@ impl Interp {
             let mut out_text = String::new();
             if let Some(mut stdout) = stdout {
                 let mut bytes = Vec::new();
-                let _ = stdout.read_to_end(&mut bytes);
+                stdout.read_to_end(&mut bytes).ok();
                 out_text = String::from_utf8_lossy(&bytes).into_owned();
             }
             let mut err_text = String::new();
             if let Some(mut stderr) = stderr {
                 let mut bytes = Vec::new();
-                let _ = stderr.read_to_end(&mut bytes);
+                stderr.read_to_end(&mut bytes).ok();
                 err_text = String::from_utf8_lossy(&bytes).into_owned();
             }
             let code = {
@@ -534,12 +534,12 @@ impl Interp {
             if *job.state.lock() != JobState::Running {
                 let handle = job.handle.lock().take();
                 if let Some(handle) = handle {
-                    let _ = handle.join();
+                    handle.join().ok();
                 }
                 return true;
             }
             if let Some(limit) = timeout_ms
-                && start.elapsed().as_millis() as u64 >= limit
+                && num_traits::AsPrimitive::<u64>::as_(start.elapsed().as_millis()) >= limit
             {
                 return false;
             }
@@ -559,7 +559,7 @@ impl Interp {
             }
         }
         if let Some(child) = job.child.lock().as_mut() {
-            let _ = child.kill();
+            child.kill().ok();
         }
     }
 
@@ -598,7 +598,7 @@ impl Interp {
                 let results = results.clone();
                 let block = block.clone();
                 let builder = std::thread::Builder::new().stack_size(64 * 1024 * 1024);
-                let _ = builder.spawn_scoped(scope, move || {
+                builder.spawn_scoped(scope, move || {
                     loop {
                         let next = {
                             let mut guard = queue.lock();
@@ -613,7 +613,7 @@ impl Interp {
                             child.invoke_script_block_values(&block, Some(item), Vec::new());
                         results.lock()[index] = Some(outcome);
                     }
-                });
+                }).ok();
             }
         });
         for (stream, text) in logs.lock().drain(..) {

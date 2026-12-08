@@ -534,7 +534,7 @@ fn link(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
     let mut links = Vec::with_capacity(length);
     for (index, request) in record.requests.iter().enumerate() {
-        let item = scope.get(list, PropertyKey::Index(index as u32))?;
+        let item = scope.get(list, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index)))?;
         let target = record_of(scope, item)?;
         links.push((request.specifier.clone(), target.url.clone()));
     }

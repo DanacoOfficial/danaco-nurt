@@ -513,11 +513,11 @@ impl EffectStage for FirewallChange {
             });
             if let Err(error) = result {
                 for earlier in done.iter().rev() {
-                    let _ = if earlier.add {
+                    if earlier.add {
                         backend.remove(&tool, &earlier.rule)
                     } else {
                         backend.add(&tool, &earlier.rule)
-                    };
+                    }.ok();
                 }
                 return Err(error.with_effect_applied(false));
             }

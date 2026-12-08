@@ -669,7 +669,7 @@ impl FakeServer {
         if self.deviation == Some(Break::Effect) && protocol::takes_request(method_name) {
             // A failure to create the file makes the case pass, which the
             // tests of the deviation detect.
-            let _ = std::fs::write(base.join(EFFECT_FILE), "");
+            std::fs::write(base.join(EFFECT_FILE), "").ok();
         }
     }
 
@@ -866,9 +866,9 @@ fn apply_snapshot(snapshot: &Snapshot, dir: &Path) {
     // Failures to create the effect make the case fail in the runner, which
     // compares the directory with the same snapshot.
     if snapshot.exhaustive {
-        let _ = clear_directory(dir);
+        clear_directory(dir).ok();
     }
-    let _ = snapshot.materialize(dir);
+    snapshot.materialize(dir).ok();
 }
 
 fn complete_response(result: &mut Value, params: &Value) {

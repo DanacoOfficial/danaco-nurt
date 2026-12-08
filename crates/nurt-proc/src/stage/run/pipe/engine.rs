@@ -135,7 +135,7 @@ pub(super) fn run(
     let ended = match start_and_wait(ctx, components, job, &redirects, &store) {
         Ok(ended) => ended,
         Err(error) => {
-            let _ = components.spool.remove(ctx, &name);
+            components.spool.remove(ctx, &name).ok();
             return Err(error);
         }
     };
@@ -272,7 +272,7 @@ fn start_and_wait(
 fn stop_all(processes: &mut [Box<dyn RunningProcess>], ended: &[bool]) {
     for (index, process) in processes.iter_mut().enumerate() {
         if !ended.get(index).copied().unwrap_or(false) {
-            let _ = process.stop(Signal::Kill, Duration::ZERO);
+            process.stop(Signal::Kill, Duration::ZERO).ok();
         }
     }
 }

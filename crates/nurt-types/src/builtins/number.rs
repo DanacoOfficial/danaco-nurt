@@ -158,7 +158,7 @@ fn whole(function: &str, float: f64) -> Result<Value> {
         return Err(overflow(&context(function), "int"));
     }
     // The value is a whole number in [-2^63, 2^63), so the conversion is exact.
-    Ok(Value::Int(float as i64))
+    Ok(Value::Int(num_traits::AsPrimitive::<i64>::as_(float)))
 }
 
 /// A bit operation on two integers.

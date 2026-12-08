@@ -274,14 +274,14 @@ fn select_step(state: &mut SelectState, cx: &mut dyn CmdletContext, args: &Args)
     }
     if let Some(last) = args.int("Last") {
         state.tail.push_back(item);
-        while state.tail.len() as i64 > last.max(0) {
+        while num_traits::AsPrimitive::<i64>::as_(state.tail.len()) > last.max(0) {
             state.tail.pop_front();
         }
         return Ok(());
     }
     if let Some(skip_last) = args.int("SkipLast") {
         state.held.push_back(item);
-        while state.held.len() as i64 > skip_last.max(0) {
+        while num_traits::AsPrimitive::<i64>::as_(state.held.len()) > skip_last.max(0) {
             if let Some(ready) = state.held.pop_front() {
                 emit(state, cx, args, &ready)?;
             }

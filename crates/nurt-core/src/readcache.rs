@@ -295,7 +295,7 @@ impl ReadCache {
             return;
         };
         if write_atomic(&stem.with_extension(DATA_EXTENSION), data).is_ok() {
-            let _ = write_atomic(&stem.with_extension(META_EXTENSION), &meta);
+            write_atomic(&stem.with_extension(META_EXTENSION), &meta).ok();
         }
     }
 
@@ -312,8 +312,8 @@ impl ReadCache {
 
     fn remove_files(&self, key: &Key) {
         if let Some(stem) = self.file_stem(key) {
-            let _ = fs::remove_file(stem.with_extension(META_EXTENSION));
-            let _ = fs::remove_file(stem.with_extension(DATA_EXTENSION));
+            fs::remove_file(stem.with_extension(META_EXTENSION)).ok();
+            fs::remove_file(stem.with_extension(DATA_EXTENSION)).ok();
         }
     }
 }

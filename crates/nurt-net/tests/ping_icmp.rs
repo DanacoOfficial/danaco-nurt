@@ -48,7 +48,7 @@ fn ping_loopback() {
     assert_eq!(result.address, "127.0.0.1");
     assert_eq!(result.sent, 2);
     assert_eq!(result.received, 2);
-    assert_eq!(result.loss, 0.0);
+    assert!(result.loss.total_cmp(&0.0).is_eq());
     assert!(result.rtt_min.unwrap() <= result.rtt_max.unwrap());
 }
 

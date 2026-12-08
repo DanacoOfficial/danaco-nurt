@@ -312,24 +312,24 @@ impl Wasi {
     #[allow(clippy::cognitive_complexity, reason = "one table of the system calls")]
     fn call(&self, scope: &mut dyn Scope, name: &str, a: &[u64]) -> JsResult<u32> {
         let arg = |index: usize| a.get(index).copied().unwrap_or(0);
-        let fd = arg(0) as u32;
+        let fd = num_traits::AsPrimitive::<u32>::as_(arg(0));
         let result = match name {
-            "args_sizes_get" => self.sizes(&self.args, arg(0) as u32, arg(1) as u32),
-            "args_get" => self.strings(&self.args, arg(0) as u32, arg(1) as u32),
-            "environ_sizes_get" => self.sizes(&self.environment, arg(0) as u32, arg(1) as u32),
-            "environ_get" => self.strings(&self.environment, arg(0) as u32, arg(1) as u32),
-            "clock_res_get" => self.with_mem(|memory| put_u64(memory, arg(1) as u32, 1_000)),
+            "args_sizes_get" => self.sizes(&self.args, num_traits::AsPrimitive::<u32>::as_(arg(0)), num_traits::AsPrimitive::<u32>::as_(arg(1))),
+            "args_get" => self.strings(&self.args, num_traits::AsPrimitive::<u32>::as_(arg(0)), num_traits::AsPrimitive::<u32>::as_(arg(1))),
+            "environ_sizes_get" => self.sizes(&self.environment, num_traits::AsPrimitive::<u32>::as_(arg(0)), num_traits::AsPrimitive::<u32>::as_(arg(1))),
+            "environ_get" => self.strings(&self.environment, num_traits::AsPrimitive::<u32>::as_(arg(0)), num_traits::AsPrimitive::<u32>::as_(arg(1))),
+            "clock_res_get" => self.with_mem(|memory| put_u64(memory, num_traits::AsPrimitive::<u32>::as_(arg(1)), 1_000)),
             "clock_time_get" => {
                 let value = match arg(0) {
                     0 | 2 | 3 => nanoseconds(SystemTime::now()),
                     _ => nanoseconds_monotonic(),
                 };
-                self.with_mem(|memory| put_u64(memory, arg(2) as u32, value))
+                self.with_mem(|memory| put_u64(memory, num_traits::AsPrimitive::<u32>::as_(arg(2)), value))
             }
             "random_get" => {
-                let mut bytes = vec![0_u8; arg(1) as usize];
-                let _ = getrandom::fill(&mut bytes);
-                self.with_mem(|memory| put(memory, arg(0) as u32, &bytes))
+                let mut bytes = vec![0_u8; num_traits::AsPrimitive::<usize>::as_(arg(1))];
+                getrandom::fill(&mut bytes).ok();
+                self.with_mem(|memory| put(memory, num_traits::AsPrimitive::<u32>::as_(arg(0)), &bytes))
             }
             "sched_yield" | "fd_sync" | "fd_datasync" | "fd_advise" | "fd_fdstat_set_flags"
             | "fd_fdstat_set_rights" | "fd_allocate" | "fd_filestat_set_times" | "path_filestat_set_times"
@@ -353,7 +353,7 @@ impl Wasi {
                 let mut table = self.descriptors.borrow_mut();
                 match table.remove(&fd) {
                     Some(descriptor) => {
-                        table.insert(arg(1) as u32, descriptor);
+                        table.insert(num_traits::AsPrimitive::<u32>::as_(arg(1)), descriptor);
                         Ok(())
                     }
                     None => Err(EBADF),
@@ -361,16 +361,16 @@ impl Wasi {
             }
             "fd_write" | "fd_pwrite" => {
                 let positioned = name == "fd_pwrite";
-                self.fd_write(fd, arg(1) as u32, arg(2) as u32, positioned, arg(3), arg(if positioned { 4 } else { 3 }) as u32)
+                self.fd_write(fd, num_traits::AsPrimitive::<u32>::as_(arg(1)), num_traits::AsPrimitive::<u32>::as_(arg(2)), positioned, arg(3), num_traits::AsPrimitive::<u32>::as_(arg(if positioned { 4 } else { 3 })))
             }
             "fd_read" | "fd_pread" => {
                 let positioned = name == "fd_pread";
-                self.fd_read(fd, arg(1) as u32, arg(2) as u32, positioned, arg(3), arg(if positioned { 4 } else { 3 }) as u32)
+                self.fd_read(fd, num_traits::AsPrimitive::<u32>::as_(arg(1)), num_traits::AsPrimitive::<u32>::as_(arg(2)), positioned, arg(3), num_traits::AsPrimitive::<u32>::as_(arg(if positioned { 4 } else { 3 })))
             }
-            "fd_seek" => self.fd_seek(fd, arg(1) as i64, arg(2) as u32, arg(3) as u32),
-            "fd_tell" => self.fd_seek(fd, 0, 1, arg(1) as u32),
-            "fd_fdstat_get" => self.fd_fdstat_get(fd, arg(1) as u32),
-            "fd_filestat_get" => self.fd_filestat_get(fd, arg(1) as u32),
+            "fd_seek" => self.fd_seek(fd, num_traits::AsPrimitive::<i64>::as_(arg(1)), num_traits::AsPrimitive::<u32>::as_(arg(2)), num_traits::AsPrimitive::<u32>::as_(arg(3))),
+            "fd_tell" => self.fd_seek(fd, 0, 1, num_traits::AsPrimitive::<u32>::as_(arg(1))),
+            "fd_fdstat_get" => self.fd_fdstat_get(fd, num_traits::AsPrimitive::<u32>::as_(arg(1))),
+            "fd_filestat_get" => self.fd_filestat_get(fd, num_traits::AsPrimitive::<u32>::as_(arg(1))),
             "fd_filestat_set_size" => {
                 let mut table = self.descriptors.borrow_mut();
                 match table.get_mut(&fd) {
@@ -379,13 +379,13 @@ impl Wasi {
                     None => Err(EBADF),
                 }
             }
-            "fd_prestat_get" => self.fd_prestat_get(fd, arg(1) as u32),
-            "fd_prestat_dir_name" => self.fd_prestat_dir_name(fd, arg(1) as u32, arg(2) as u32),
-            "fd_readdir" => self.fd_readdir(fd, arg(1) as u32, arg(2) as u32, arg(3), arg(4) as u32),
+            "fd_prestat_get" => self.fd_prestat_get(fd, num_traits::AsPrimitive::<u32>::as_(arg(1))),
+            "fd_prestat_dir_name" => self.fd_prestat_dir_name(fd, num_traits::AsPrimitive::<u32>::as_(arg(1)), num_traits::AsPrimitive::<u32>::as_(arg(2))),
+            "fd_readdir" => self.fd_readdir(fd, num_traits::AsPrimitive::<u32>::as_(arg(1)), num_traits::AsPrimitive::<u32>::as_(arg(2)), arg(3), num_traits::AsPrimitive::<u32>::as_(arg(4))),
             "path_open" => self.path_open(a),
-            "path_filestat_get" => self.path_filestat_get(fd, arg(1) as u32, arg(2) as u32, arg(3) as u32, arg(4) as u32),
+            "path_filestat_get" => self.path_filestat_get(fd, num_traits::AsPrimitive::<u32>::as_(arg(1)), num_traits::AsPrimitive::<u32>::as_(arg(2)), num_traits::AsPrimitive::<u32>::as_(arg(3)), num_traits::AsPrimitive::<u32>::as_(arg(4))),
             "path_create_directory" | "path_remove_directory" | "path_unlink_file" => {
-                self.path_simple(name, fd, arg(1) as u32, arg(2) as u32)
+                self.path_simple(name, fd, num_traits::AsPrimitive::<u32>::as_(arg(1)), num_traits::AsPrimitive::<u32>::as_(arg(2)))
             }
             "path_rename" => self.path_rename(a),
             "path_readlink" | "path_symlink" | "path_link" => Err(ENOTSUP),
@@ -401,8 +401,8 @@ impl Wasi {
     fn sizes(&self, items: &[String], count_at: u32, size_at: u32) -> Result<(), u32> {
         let size: usize = items.iter().map(|item| item.len() + 1).sum();
         self.with_mem(|memory| {
-            put_u32(memory, count_at, items.len() as u32)?;
-            put_u32(memory, size_at, size as u32)
+            put_u32(memory, count_at, num_traits::AsPrimitive::<u32>::as_(items.len()))?;
+            put_u32(memory, size_at, num_traits::AsPrimitive::<u32>::as_(size))
         })
     }
 
@@ -410,10 +410,10 @@ impl Wasi {
         self.with_mem(|memory| {
             let mut cursor = buffer;
             for (index, item) in items.iter().enumerate() {
-                put_u32(memory, pointers + index as u32 * 4, cursor)?;
+                put_u32(memory, pointers + num_traits::AsPrimitive::<u32>::as_(index) * 4, cursor)?;
                 put(memory, cursor, item.as_bytes())?;
-                put(memory, cursor + item.len() as u32, &[0])?;
-                cursor += item.len() as u32 + 1;
+                put(memory, cursor + num_traits::AsPrimitive::<u32>::as_(item.len()), &[0])?;
+                cursor += num_traits::AsPrimitive::<u32>::as_(item.len()) + 1;
             }
             Ok(())
         })
@@ -430,7 +430,7 @@ impl Wasi {
         })?;
         let _ = vectors;
         let written = self.write_all(fd, &data, positioned.then_some(offset))?;
-        self.with_mem(|memory| put_u32(memory, result, written as u32))
+        self.with_mem(|memory| put_u32(memory, result, num_traits::AsPrimitive::<u32>::as_(written)))
     }
 
     fn fd_read(&self, fd: u32, list: u32, count: u32, positioned: bool, offset: u64, result: u32) -> Result<(), u32> {
@@ -444,7 +444,7 @@ impl Wasi {
                 put(memory, *address, &data[position..position + take])?;
                 position += take;
             }
-            put_u32(memory, result, data.len() as u32)
+            put_u32(memory, result, num_traits::AsPrimitive::<u32>::as_(data.len()))
         })
     }
 
@@ -454,7 +454,7 @@ impl Wasi {
             match table.get_mut(&fd).ok_or(EBADF)? {
                 Descriptor::File { file, .. } => {
                     let from = match whence {
-                        0 => SeekFrom::Start(offset as u64),
+                        0 => SeekFrom::Start(num_traits::AsPrimitive::<u64>::as_(offset)),
                         1 => SeekFrom::Current(offset),
                         _ => SeekFrom::End(offset),
                     };
@@ -504,7 +504,7 @@ impl Wasi {
         match table.get(&fd) {
             Some(Descriptor::Directory { guest: Some(name), .. }) => {
                 let mut out = [0_u8; 8];
-                out[4..8].copy_from_slice(&(name.len() as u32).to_le_bytes());
+                out[4..8].copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(name.len()).to_le_bytes());
                 drop(table);
                 self.with_mem(|memory| put(memory, result, &out))
             }
@@ -546,11 +546,11 @@ impl Wasi {
             ));
         }
         let mut out: Vec<u8> = Vec::new();
-        for (index, (name, kind, inode)) in names.iter().enumerate().skip(cookie as usize) {
+        for (index, (name, kind, inode)) in names.iter().enumerate().skip(num_traits::AsPrimitive::<usize>::as_(cookie)) {
             let mut header = [0_u8; 24];
             header[0..8].copy_from_slice(&(index as u64 + 1).to_le_bytes());
             header[8..16].copy_from_slice(&inode.to_le_bytes());
-            header[16..20].copy_from_slice(&(name.len() as u32).to_le_bytes());
+            header[16..20].copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(name.len()).to_le_bytes());
             header[20] = *kind;
             out.extend_from_slice(&header);
             out.extend_from_slice(name.as_bytes());
@@ -559,7 +559,7 @@ impl Wasi {
             }
         }
         out.truncate(length as usize);
-        let used = out.len() as u32;
+        let used = num_traits::AsPrimitive::<u32>::as_(out.len());
         self.with_mem(|memory| {
             put(memory, buffer, &out)?;
             put_u32(memory, result, used)
@@ -569,7 +569,7 @@ impl Wasi {
     fn path_open(&self, a: &[u64]) -> Result<(), u32> {
         let arg = |index: usize| a.get(index).copied().unwrap_or(0);
         let (dirfd, path_at, path_len, oflags, rights, fdflags, result) =
-            (arg(0) as u32, arg(2) as u32, arg(3) as u32, arg(4) as u32, arg(5), arg(7) as u32, arg(8) as u32);
+            (num_traits::AsPrimitive::<u32>::as_(arg(0)), num_traits::AsPrimitive::<u32>::as_(arg(2)), num_traits::AsPrimitive::<u32>::as_(arg(3)), num_traits::AsPrimitive::<u32>::as_(arg(4)), arg(5), num_traits::AsPrimitive::<u32>::as_(arg(7)), num_traits::AsPrimitive::<u32>::as_(arg(8)));
         let root = self.directory(dirfd)?;
         let guest = self.with_mem(|memory| self.guest_path(memory, path_at, path_len))?;
         let host = resolve(&root, &guest)?;
@@ -625,7 +625,7 @@ impl Wasi {
     }
 
     fn path_rename(&self, a: &[u64]) -> Result<(), u32> {
-        let arg = |index: usize| a.get(index).copied().unwrap_or(0) as u32;
+        let arg = |index: usize| num_traits::AsPrimitive::<u32>::as_(a.get(index).copied().unwrap_or(0));
         let from_root = self.directory(arg(0))?;
         let to_root = self.directory(arg(3))?;
         let (from, to) = self.with_mem(|memory| {
@@ -635,7 +635,7 @@ impl Wasi {
     }
 
     fn poll_oneoff(&self, a: &[u64]) -> Result<(), u32> {
-        let arg = |index: usize| a.get(index).copied().unwrap_or(0) as u32;
+        let arg = |index: usize| num_traits::AsPrimitive::<u32>::as_(a.get(index).copied().unwrap_or(0));
         let (input, output, count, result) = (arg(0), arg(1), arg(2), arg(3));
         let mut events: Vec<[u8; 32]> = Vec::new();
         let mut sleep_ns = 0_u64;
@@ -661,9 +661,9 @@ impl Wasi {
         }
         self.with_mem(|memory| {
             for (index, event) in events.iter().enumerate() {
-                put(memory, output + index as u32 * 32, event)?;
+                put(memory, output + num_traits::AsPrimitive::<u32>::as_(index) * 32, event)?;
             }
-            put_u32(memory, result, events.len() as u32)
+            put_u32(memory, result, num_traits::AsPrimitive::<u32>::as_(events.len()))
         })
     }
 }
@@ -737,9 +737,9 @@ fn strings_of(scope: &mut dyn Scope, list: Value) -> JsResult<Vec<String>> {
 
 fn argument_number(scope: &mut dyn Scope, value: Value) -> u64 {
     if let Some((number, _)) = scope.as_bigint_i64(value) {
-        return number as u64;
+        return num_traits::AsPrimitive::<u64>::as_(number);
     }
-    scope.as_number(value).map_or(0, |number| if number < 0.0 { (number as i64) as u64 } else { number as u64 })
+    scope.as_number(value).map_or(0, |number| if number < 0.0 { num_traits::AsPrimitive::<u64>::as_(num_traits::AsPrimitive::<i64>::as_(number)) } else { num_traits::AsPrimitive::<u64>::as_(number) })
 }
 
 fn construct(scope: &mut dyn Scope, call: &nurt_js::CallInfo<'_>) -> JsResult<Value> {
@@ -752,9 +752,9 @@ fn construct(scope: &mut dyn Scope, call: &nurt_js::CallInfo<'_>) -> JsResult<Va
     let preopens = strings_of(scope, preopen_list)?;
     let mut stdio = [0, 1, 2];
     for (index, slot) in stdio.iter_mut().enumerate() {
-        let item = scope.get(stdio_list, PropertyKey::Index(index as u32))?;
+        let item = scope.get(stdio_list, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index)))?;
         if let Some(number) = scope.as_number(item) {
-            *slot = number as i32;
+            *slot = num_traits::AsPrimitive::<i32>::as_(number);
         }
     }
     let wasi = Rc::new(Wasi {
@@ -768,7 +768,7 @@ fn construct(scope: &mut dyn Scope, call: &nurt_js::CallInfo<'_>) -> JsResult<Va
     {
         let mut table = wasi.descriptors.borrow_mut();
         for (index, host) in wasi.stdio.iter().enumerate() {
-            table.insert(index as u32, Descriptor::Standard(*host));
+            table.insert(num_traits::AsPrimitive::<u32>::as_(index), Descriptor::Standard(*host));
         }
     }
     for pair in preopens.chunks(2) {
@@ -796,7 +796,7 @@ fn construct(scope: &mut dyn Scope, call: &nurt_js::CallInfo<'_>) -> JsResult<Va
         let key = scope.symbol_for("nurt.wasm.handle")?;
         let handle = scope.get(memory, PropertyKey::Value(key))?;
         match scope.as_number(handle) {
-            Some(id) => state.memory.set(Some(id as usize)),
+            Some(id) => state.memory.set(Some(num_traits::AsPrimitive::<usize>::as_(id))),
             None => {
                 return Err(errors::node_error(
                     nurt_js::ErrorKind::TypeError,

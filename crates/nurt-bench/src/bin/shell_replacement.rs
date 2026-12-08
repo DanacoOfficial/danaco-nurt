@@ -113,7 +113,7 @@ fn main() -> ExitCode {
     match execute(Cli::parse()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let _ = writeln!(std::io::stderr(), "shell-replacement: {error}");
+            writeln!(std::io::stderr(), "shell-replacement: {error}").ok();
             ExitCode::FAILURE
         }
     }

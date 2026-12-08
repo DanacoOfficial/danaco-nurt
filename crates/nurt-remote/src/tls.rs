@@ -126,7 +126,7 @@ pub fn client_config(verify: bool) -> Result<Arc<ClientConfig>> {
     let config = if verify {
         let mut roots = RootCertStore::empty();
         for certificate in rustls_native_certs::load_native_certs().certs {
-            let _ = roots.add(certificate);
+            roots.add(certificate).ok();
         }
         builder.with_root_certificates(roots).with_no_client_auth()
     } else {

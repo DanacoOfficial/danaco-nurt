@@ -78,7 +78,7 @@ impl Interpreter {
 
     /// Writes `text` and a line terminator to the standard error handle.
     pub(crate) fn write_error(&self, text: &str) {
-        let _ = self.io.write_line(2, text);
+        self.io.write_line(2, text).ok();
     }
 
     /// Reports a malformed command and sets the ERRORLEVEL to 1.

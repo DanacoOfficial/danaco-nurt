@@ -177,7 +177,7 @@ fn zero(ty: &ValType) -> Val {
 
 fn to_int32(number: f64) -> i32 {
     if number.is_finite() {
-        (number.trunc().rem_euclid(4_294_967_296.0)) as u32 as i32
+        num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<u32>::as_(number.trunc().rem_euclid(4_294_967_296.0)))
     } else {
         0
     }
@@ -198,7 +198,7 @@ fn to_val(scope: &mut dyn Scope, ty: &ValType, value: Value) -> JsResult<Val> {
                 ));
             }
         },
-        ValType::F32 => Val::F32((scope.to_number(value)? as f32).to_bits()),
+        ValType::F32 => Val::F32(num_traits::AsPrimitive::<f32>::as_(scope.to_number(value)?).to_bits()),
         ValType::F64 => Val::F64(scope.to_number(value)?.to_bits()),
         _ => Val::null_func_ref(),
     })
@@ -230,7 +230,7 @@ fn number_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize) -> JsRes
 }
 
 fn index_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize) -> JsResult<usize> {
-    Ok(number_arg(scope, call, index)? as usize)
+    Ok(num_traits::AsPrimitive::<usize>::as_(number_arg(scope, call, index)?))
 }
 
 /// The failure of a call into a module: the pending exception of an import, or
@@ -297,14 +297,14 @@ fn module_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         scope.set_string(entry, "module", import.module())?;
         scope.set_string(entry, "name", import.name())?;
         scope.set_string(entry, "kind", kind_name(&import.ty()))?;
-        scope.set(imports, PropertyKey::Index(position as u32), entry)?;
+        scope.set(imports, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)), entry)?;
     }
     let exports = scope.new_array()?;
     for (position, export) in module.exports().enumerate() {
         let entry = scope.new_object()?;
         scope.set_string(entry, "name", export.name())?;
         scope.set_string(entry, "kind", kind_name(&export.ty()))?;
-        scope.set(exports, PropertyKey::Index(position as u32), entry)?;
+        scope.set(exports, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)), entry)?;
     }
     let info = scope.new_object()?;
     scope.set_named(info, "imports", imports)?;
@@ -369,7 +369,7 @@ fn import_function(ty: &FuncType, function: u64) -> JsResult<Func> {
                 1 => out[0] = to_val(scope, &results[0], returned)?,
                 _ => {
                     for (position, ty) in results.iter().enumerate() {
-                        let item = scope.get(returned, PropertyKey::Index(position as u32))?;
+                        let item = scope.get(returned, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)))?;
                         out[position] = to_val(scope, ty, item)?;
                     }
                 }
@@ -388,14 +388,14 @@ fn import_function(ty: &FuncType, function: u64) -> JsResult<Func> {
 }
 
 fn descriptor(scope: &mut dyn Scope, list: Value, index: usize) -> JsResult<(String, Value)> {
-    let entry = scope.get(list, PropertyKey::Index(index as u32))?;
+    let entry = scope.get(list, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index)))?;
     let kind = scope.get(entry, PropertyKey::Index(0))?;
     let value = scope.get(entry, PropertyKey::Index(1))?;
     Ok((scope.to_rust_string(kind)?, value))
 }
 
 fn handle_of(scope: &mut dyn Scope, value: Value) -> JsResult<usize> {
-    Ok(scope.to_number(value)? as usize)
+    Ok(num_traits::AsPrimitive::<usize>::as_(scope.to_number(value)?))
 }
 
 fn instantiate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
@@ -496,7 +496,7 @@ fn instantiate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         scope.set(entry, PropertyKey::Index(2), id_value)?;
         let extra_value = scope.number(extra as f64);
         scope.set(entry, PropertyKey::Index(3), extra_value)?;
-        scope.set(exports, PropertyKey::Index(position as u32), entry)?;
+        scope.set(exports, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)), entry)?;
     }
     Ok(exports)
 }
@@ -512,7 +512,7 @@ fn func_call(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let results: Vec<ValType> = ty.results().collect();
     let mut values = Vec::with_capacity(params.len());
     for (position, param) in params.iter().enumerate() {
-        let item = scope.get(arguments, PropertyKey::Index(position as u32))?;
+        let item = scope.get(arguments, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(position)))?;
         values.push(to_val(scope, param, item)?);
     }
     let mut out: Vec<Val> = results.iter().map(zero).collect();
@@ -536,11 +536,11 @@ fn func_call(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 // Memories.
 
 fn memory_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    let initial = number_arg(scope, call, 0)? as u32;
+    let initial = num_traits::AsPrimitive::<u32>::as_(number_arg(scope, call, 0)?);
     let maximum = call.arg(scope, 1);
     let maximum = match scope.kind(maximum) {
         ValueKind::Undefined | ValueKind::Null => None,
-        _ => Some(scope.to_number(maximum)? as u32),
+        _ => Some(num_traits::AsPrimitive::<u32>::as_(scope.to_number(maximum)?)),
     };
     let range = |error: wasmtime::Error| errors::node_error(ErrorKind::RangeError, "WASM_RANGE", format!("{error}"));
     let ty = MemoryType::new(initial, maximum).map_err(range)?;
@@ -593,7 +593,7 @@ fn memory_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
 
 fn memory_grow(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let id = index_arg(scope, call, 0)?;
-    let delta = number_arg(scope, call, 1)? as u64;
+    let delta = num_traits::AsPrimitive::<u64>::as_(number_arg(scope, call, 1)?);
     let Some(memory) = host(|host| host.memories.get(id).map(|record| record.memory)) else {
         return Err(failure("WASM_RUNTIME", "invalid memory handle"));
     };
@@ -610,11 +610,11 @@ fn memory_grow(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 // Tables.
 
 fn table_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
-    let initial = number_arg(scope, call, 0)? as u32;
+    let initial = num_traits::AsPrimitive::<u32>::as_(number_arg(scope, call, 0)?);
     let maximum = call.arg(scope, 1);
     let maximum = match scope.kind(maximum) {
         ValueKind::Undefined | ValueKind::Null => None,
-        _ => Some(scope.to_number(maximum)? as u32),
+        _ => Some(num_traits::AsPrimitive::<u32>::as_(scope.to_number(maximum)?)),
     };
     let range = |error: wasmtime::Error| errors::node_error(ErrorKind::RangeError, "WASM_RANGE", format!("{error}"));
     let ty = TableType::new(RefType::FUNCREF, initial, maximum).map_err(range)?;
@@ -629,7 +629,7 @@ fn table_of(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Table> {
 
 fn table_get(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let table = table_of(scope, call)?;
-    let index = number_arg(scope, call, 1)? as u64;
+    let index = num_traits::AsPrimitive::<u64>::as_(number_arg(scope, call, 1)?);
     match table.get(store(), index) {
         Some(Ref::Func(Some(func))) => {
             let id = register_func(func);
@@ -648,12 +648,12 @@ fn table_get(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn table_set(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let table = table_of(scope, call)?;
-    let index = number_arg(scope, call, 1)? as u64;
+    let index = num_traits::AsPrimitive::<u64>::as_(number_arg(scope, call, 1)?);
     let target = call.arg(scope, 2);
     let reference = match scope.kind(target) {
         ValueKind::Null | ValueKind::Undefined => Ref::Func(None),
         _ => {
-            let id = scope.to_number(target)? as usize;
+            let id = num_traits::AsPrimitive::<usize>::as_(scope.to_number(target)?);
             match host(|host| host.funcs.get(id).copied()) {
                 Some(func) => Ref::Func(Some(func)),
                 None => return Err(failure("WASM_RUNTIME", "invalid function handle")),
@@ -668,7 +668,7 @@ fn table_set(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn table_grow(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let table = table_of(scope, call)?;
-    let delta = number_arg(scope, call, 1)? as u64;
+    let delta = num_traits::AsPrimitive::<u64>::as_(number_arg(scope, call, 1)?);
     match table.grow(store(), delta, Ref::Func(None)) {
         Ok(previous) => Ok(scope.number(previous as f64)),
         Err(_) => Err(errors::node_error(

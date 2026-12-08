@@ -130,7 +130,7 @@ fn average_ranks(values: &[f64]) -> (Vec<f64>, f64) {
     let mut start = 0;
     while start < order.len() {
         let mut end = start;
-        while end + 1 < order.len() && values[order[end + 1]] == values[order[start]] {
+        while end + 1 < order.len() && values[order[end + 1]].total_cmp(&values[order[start]]).is_eq() {
             end += 1;
         }
         let rank = (start + end) as f64 / 2.0 + 1.0;
@@ -197,7 +197,7 @@ pub fn wilcoxon_signed_rank(x: &[f64], y: &[f64]) -> Wilcoxon {
     if ties == 0.0 && n <= WILCOXON_EXACT_MAX {
         let counts = signed_rank_counts(n);
         let total: f64 = counts.iter().sum();
-        let observed = w_plus.round() as usize;
+        let observed = num_traits::AsPrimitive::<usize>::as_(w_plus.round());
         let lower: f64 = counts[..=observed].iter().sum::<f64>() / total;
         let upper: f64 = counts[observed..].iter().sum::<f64>() / total;
         return Wilcoxon {
@@ -271,7 +271,7 @@ impl SplitMix64 {
         loop {
             let value = self.next_u64();
             if value < zone {
-                return (value % bound) as usize;
+                return num_traits::AsPrimitive::<usize>::as_(value % bound);
             }
         }
     }
@@ -301,8 +301,8 @@ pub struct Interval {
 /// interpolation between order statistics).
 fn quantile(sorted: &[f64], q: f64) -> f64 {
     let position = q * (sorted.len() - 1) as f64;
-    let lower = position.floor() as usize;
-    let upper = position.ceil() as usize;
+    let lower = num_traits::AsPrimitive::<usize>::as_(position.floor());
+    let upper = num_traits::AsPrimitive::<usize>::as_(position.ceil());
     let weight = position - lower as f64;
     sorted[lower] * (1.0 - weight) + sorted[upper] * weight
 }
@@ -545,8 +545,8 @@ mod tests {
 
     #[test]
     fn medians() {
-        assert_eq!(median(&[3.0, 1.0, 2.0]), 2.0);
-        assert_eq!(median(&[4.0, 1.0, 2.0, 3.0]), 2.5);
+        assert!(median(&[3.0, 1.0, 2.0]).total_cmp(&2.0).is_eq());
+        assert!(median(&[4.0, 1.0, 2.0, 3.0]).total_cmp(&2.5).is_eq());
         assert!(median(&[]).is_nan());
     }
 

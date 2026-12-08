@@ -288,7 +288,7 @@ fn make_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 /// the memory of the runtime.
 fn measure_memory(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mode = call.arg(scope, 0);
-    let detailed = scope.as_number(mode).is_some_and(|mode| mode == 1.0);
+    let detailed = scope.as_number(mode).is_some_and(|mode| mode.partial_cmp(&1.0) == Some(std::cmp::Ordering::Equal));
     let estimate = scope.memory_usage().allocated_bytes as f64;
     let shape = |scope: &mut dyn Scope| -> JsResult<Value> {
         let entry = scope.new_object()?;
@@ -337,8 +337,8 @@ impl Watchdog {
 
     /// Ends the watchdog; `true` when it stopped the script.
     fn stop(self) -> bool {
-        let _ = self.cancel.send(());
-        let _ = self.thread.join();
+        self.cancel.send(()).ok();
+        self.thread.join().ok();
         self.fired.load(Ordering::SeqCst)
     }
 }
@@ -414,7 +414,7 @@ fn string_argument(
 fn line_offset(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize) -> u32 {
     let value = call.arg(scope, index);
     let offset = scope.as_number(value).unwrap_or(0.0);
-    (offset.max(0.0) as u32).saturating_add(1)
+    num_traits::AsPrimitive::<u32>::as_(offset.max(0.0)).saturating_add(1)
 }
 
 fn set_comment_properties(scope: &mut dyn Scope, target: Value, source: &str) -> JsResult<()> {
@@ -472,7 +472,7 @@ fn run_in_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     let timeout = scope
         .as_number(timeout)
         .filter(|millis| *millis > 0.0)
-        .map(|millis| millis as u64);
+        .map(num_traits::AsPrimitive::<u64>::as_);
     run_synced(scope, anchor, timeout, |scope| {
         scope.eval_script_in_realm(anchor, &state.code, &options)
     })

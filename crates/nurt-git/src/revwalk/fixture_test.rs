@@ -117,7 +117,7 @@ impl Fixture {
             match content {
                 Some(text) => write_bytes(&target, text.as_bytes()),
                 None => {
-                    let _ = std::fs::remove_file(target);
+                    std::fs::remove_file(target).ok();
                 }
             }
         }

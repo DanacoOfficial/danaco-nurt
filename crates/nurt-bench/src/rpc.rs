@@ -166,7 +166,7 @@ impl RpcClient {
             "params": {"request_id": id},
         });
         if let Some(writer) = self.writer.as_mut() {
-            let _ = writeln!(writer, "{message}").and_then(|()| writer.flush());
+            writeln!(writer, "{message}").and_then(|()| writer.flush()).ok();
         }
     }
 
@@ -228,7 +228,7 @@ impl RpcClient {
     /// Ends the session: `shutdown`, end of input, and the end of the server
     /// process, which is killed when it does not exit in time.
     pub fn shutdown(mut self) {
-        let _ = self.call("shutdown", json!({}), CALL_TIMEOUT);
+        self.call("shutdown", json!({}), CALL_TIMEOUT).ok();
         self.close();
     }
 
@@ -243,7 +243,7 @@ impl RpcClient {
                 thread::sleep(EXIT_POLL);
             }
             process::kill_tree(&mut child);
-            let _ = child.wait();
+            child.wait().ok();
         }
     }
 }

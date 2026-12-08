@@ -159,7 +159,7 @@ pub fn ping(paths: &ServicePaths, timeout: Duration) -> io::Result<(u32, Duratio
         .spawn(move || {
             let outcome = ControlClient::connect_limited(&paths, ABANDONED_PING_LIMIT)
                 .and_then(|mut client| client.call(protocol::OP_PING, json!({})));
-            let _ = sender.send(outcome);
+            sender.send(outcome).ok();
         })?;
     let outcome = receiver
         .recv_timeout(timeout)

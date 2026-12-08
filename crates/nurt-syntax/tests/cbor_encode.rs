@@ -107,7 +107,7 @@ fn check_simple(info: u8, bits: u64, start: usize) {
             #[allow(clippy::cast_possible_truncation)] // The truncation is the property tested.
             let narrowed = value as f32;
             assert!(
-                f64::from(narrowed) != value,
+                f64::from(narrowed).partial_cmp(&value) != Some(std::cmp::Ordering::Equal),
                 "64-bit float {value} fits 32 bits at byte {start}"
             );
         }
@@ -222,7 +222,7 @@ fn an_integral_num_node_stays_a_float() {
     let nurt_contracts::ast::Head::Stage(stage) = &pipeline.head else {
         panic!("not a stage");
     };
-    assert!(matches!(stage.args[0].value, Expr::Num { v, .. } if v == 3.0));
+    assert!(matches!(stage.args[0].value, Expr::Num { v, .. } if v.partial_cmp(&3.0) == Some(std::cmp::Ordering::Equal)));
     assert!(matches!(stage.args[1].value, Expr::Int { v: 3, .. }));
 }
 

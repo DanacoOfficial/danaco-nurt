@@ -853,7 +853,7 @@ fn outcome_of(result: &GatewayResult) -> Outcome {
         .or_else(|| {
             record
                 .and_then(|r| json_i64(r, "exit_code"))
-                .map(|c| c as i32)
+                .map(num_traits::AsPrimitive::<i32>::as_)
         })
         .unwrap_or(-1);
     let stdout = result
@@ -1001,7 +1001,7 @@ fn finish(
         return Ok(None);
     }
     let outcome = Outcome {
-        exit_code: json_i64(&record, "exit_code").map_or(-1, |c| c as i32),
+        exit_code: json_i64(&record, "exit_code").map_or(-1, num_traits::AsPrimitive::<i32>::as_),
         stdout: json_text(&record, "stdout").unwrap_or_default(),
         stderr: json_text(&record, "stderr").unwrap_or_default(),
         pid,
@@ -1172,8 +1172,8 @@ impl Module for ProcessModule {
             "id" => {
                 let guard = state.0.lock();
                 match &guard.mode {
-                    Mode::Finished(outcome) => Ok(Some(Value::Int32(outcome.pid as i32))),
-                    Mode::Job { pid, .. } => Ok(Some(Value::Int32(*pid as i32))),
+                    Mode::Finished(outcome) => Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(outcome.pid)))),
+                    Mode::Job { pid, .. } => Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(*pid)))),
                     Mode::Pending => Ok(Some(Value::Int32(0))),
                     Mode::NotStarted => Err(RuntimeError::invalid_operation(
                         "No process is associated with this object.",

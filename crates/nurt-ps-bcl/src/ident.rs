@@ -465,13 +465,13 @@ impl Module for VersionModule {
             ("tostring", 0) => Ok(Some(Value::string(self.obj_text(obj, cx)))),
             ("tostring", 1) => {
                 let count = to_i64(cx, &args[0])?;
-                let available = component_count(&v.parts) as i64;
+                let available = num_traits::AsPrimitive::<i64>::as_(component_count(&v.parts));
                 if !(0..=4).contains(&count) || count > available {
                     return Err(RuntimeError::argument(
                         "Specified argument was out of the range of valid values. (Parameter 'fieldCount')",
                     ));
                 }
-                Ok(Some(Value::string(version_text(&v.parts, count as usize))))
+                Ok(Some(Value::string(version_text(&v.parts, num_traits::AsPrimitive::<usize>::as_(count)))))
             }
             _ => Ok(None),
         }
@@ -653,12 +653,12 @@ impl Module for SemVerModule {
                 }
             }
             [major, rest @ ..] if rest.len() <= 4 => {
-                let mut numbers = vec![to_i64(cx, major)? as i32];
+                let mut numbers = vec![num_traits::AsPrimitive::<i32>::as_(to_i64(cx, major)?)];
                 let mut pre = String::new();
                 let mut build = String::new();
                 for (i, arg) in rest.iter().enumerate() {
                     match i {
-                        0 | 1 => numbers.push(to_i64(cx, arg)? as i32),
+                        0 | 1 => numbers.push(num_traits::AsPrimitive::<i32>::as_(to_i64(cx, arg)?)),
                         2 => pre = text_arg(cx, arg),
                         _ => build = text_arg(cx, arg),
                     }
@@ -1731,7 +1731,7 @@ impl Module for UriBuilderModule {
                 if !(-1..=65535).contains(&n) {
                     return Err(crate::util::arg_range("value"));
                 }
-                u.port = n as i32;
+                u.port = num_traits::AsPrimitive::<i32>::as_(n);
             }
             "path" => {
                 let text = text_arg(cx, &value);

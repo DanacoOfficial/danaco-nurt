@@ -308,8 +308,8 @@ fn session(io: &mut Io<'_>, source: &dyn EngineSource) -> u8 {
         Err(error) => {
             let code = report(&error, io);
             if window_is_ours {
-                let _ = writeln!(io.err, "{CLOSE_NOTICE}");
-                let _ = io.input.read_line(&mut String::new());
+                writeln!(io.err, "{CLOSE_NOTICE}").ok();
+                io.input.read_line(&mut String::new()).ok();
             }
             code
         }
@@ -332,9 +332,9 @@ fn keep_window_after_panic() {
     std::panic::set_hook(Box::new(move |info| {
         write_message(info);
         if std::thread::current().name() == Some(MAIN_THREAD) {
-            let _ = crossterm::terminal::disable_raw_mode();
-            let _ = writeln!(io::stderr(), "{CLOSE_NOTICE}");
-            let _ = io::stdin().read_line(&mut String::new());
+            crossterm::terminal::disable_raw_mode().ok();
+            writeln!(io::stderr(), "{CLOSE_NOTICE}").ok();
+            io::stdin().read_line(&mut String::new()).ok();
         }
     }));
 }

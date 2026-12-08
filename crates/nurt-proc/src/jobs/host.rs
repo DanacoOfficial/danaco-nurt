@@ -61,7 +61,7 @@ pub(crate) fn remove_cancel_notices(table: &JobTable) {
     };
     for entry in entries.filter_map(|entry| entry.ok()) {
         if entry.file_name().to_string_lossy().ends_with(CANCEL_SUFFIX) {
-            let _ = fs::remove_file(entry.path());
+            fs::remove_file(entry.path()).ok();
         }
     }
 }

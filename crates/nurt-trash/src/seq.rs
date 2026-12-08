@@ -71,7 +71,7 @@ pub(crate) fn allocate(ctx: &JournalCtx) -> Result<OpId, Fault> {
         Ok(()) => {}
         Err(Fault::Halt) => return Err(Fault::Halt),
         Err(fault) => {
-            let _ = ctx.fs.remove_file(&scope, &temp);
+            ctx.fs.remove_file(&scope, &temp).ok();
             return Err(fault);
         }
     }

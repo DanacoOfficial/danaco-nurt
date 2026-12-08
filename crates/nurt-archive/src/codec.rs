@@ -331,7 +331,7 @@ impl Lz4Tracker {
                 Lz4Phase::Untracked => return,
                 Lz4Phase::Skip { remaining, then } => {
                     let take = remaining.min(data.len() as u64);
-                    data = &data[take as usize..];
+                    data = &data[num_traits::AsPrimitive::<usize>::as_(take)..];
                     self.skip(remaining - take, then);
                 }
                 Lz4Phase::Signature | Lz4Phase::BlockHeader | Lz4Phase::Descriptor => {

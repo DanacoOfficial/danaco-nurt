@@ -879,7 +879,7 @@ fn action_counts(items: &[EntryItem]) -> String {
             if !text.is_empty() {
                 text.push_str(", ");
             }
-            let _ = write!(text, "{count} {label}");
+            write!(text, "{count} {label}").ok();
         }
     }
     text
@@ -899,7 +899,7 @@ fn op_list(ops: &[OpId]) -> String {
         if position > 0 {
             text.push_str(", ");
         }
-        let _ = write!(text, "{}", op.0);
+        write!(text, "{}", op.0).ok();
     }
     text
 }

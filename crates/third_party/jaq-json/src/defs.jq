@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           crates/jaq-json/src/defs.jq
+# Module:           crates/third_party/jaq-json/src/defs.jq
 # Responsibility:   Conversion functions of the jq language that the JSON values define in jq itself.
 # Dependencies:     none
 # Author:           Danaco Official

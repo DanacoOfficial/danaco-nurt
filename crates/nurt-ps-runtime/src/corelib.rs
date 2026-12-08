@@ -334,7 +334,7 @@ impl CmdletInstance for ForEachObject {
                 ));
             };
             let throttle = match cx.bound().get("ThrottleLimit").cloned() {
-                Some(value) => crate::convert::int_of(&value).unwrap_or(5) as usize,
+                Some(value) => num_traits::AsPrimitive::<usize>::as_(crate::convert::int_of(&value).unwrap_or(5)),
                 None => 5,
             };
             let items = std::mem::take(&mut self.parallel_items);
@@ -586,7 +586,7 @@ fn write_progress_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         cx.bound()
             .get(name)
             .and_then(crate::convert::int_of)
-            .map_or(default, |n| n as i32)
+            .map_or(default, num_traits::AsPrimitive::<i32>::as_)
     };
     let record = ProgressRecord {
         activity_id: int(cx, "Id", 0),
@@ -635,7 +635,7 @@ fn out_string_finish(cx: &mut dyn CmdletContext, items: Vec<Value>) -> Result<()
         .bound()
         .get("Width")
         .and_then(crate::convert::int_of)
-        .map(|n| n as usize);
+        .map(num_traits::AsPrimitive::<usize>::as_);
     let stream = flag(cx, "Stream");
     let no_newline = flag(cx, "NoNewline");
     let ip = interp_of(cx)?;
@@ -690,7 +690,7 @@ fn column_from_spec(cx: &mut dyn CmdletContext, spec: &Value) -> Column {
             let width = table
                 .get_str("Width")
                 .and_then(|v| crate::convert::int_of(&v))
-                .map(|n| n as usize);
+                .map(num_traits::AsPrimitive::<usize>::as_);
             let right = text(cx, "Alignment").map(|a| a.eq_ignore_ascii_case("right"));
             Column {
                 header,
@@ -735,7 +735,7 @@ fn format_options(cx: &mut dyn CmdletContext, kind: ViewKind) -> FormatOptions {
             .bound()
             .get("Column")
             .and_then(crate::convert::int_of)
-            .map(|n| n as usize),
+            .map(num_traits::AsPrimitive::<usize>::as_),
     }
 }
 

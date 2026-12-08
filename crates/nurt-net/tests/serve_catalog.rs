@@ -372,7 +372,7 @@ fn a_call_serves_a_request_and_reports_the_irreversible_effect() {
                 .write_all(b"GET /ping HTTP/1.1\r\nHost: test\r\n\r\n")
                 .unwrap();
             let mut answer = String::new();
-            let _ = stream.read_to_string(&mut answer);
+            stream.read_to_string(&mut answer).ok();
             answer
         })
     };

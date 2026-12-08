@@ -1322,7 +1322,7 @@ mod tests {
     }
 
     #[test]
-    fn errors_name_the_entries_and_count_the_items() {
+    fn errors_name_the_expired_entries_and_count_the_items() {
         let expired = expired_error(&[(OpId(3), None), (OpId(4), None)]);
         assert_eq!(expired.code, ErrorCode::JournalExpired);
         assert_eq!(expired.details["expired"], serde_json::json!([3, 4]));
@@ -1355,10 +1355,18 @@ mod tests {
             named.message
         );
 
+    }
+
+    #[test]
+    fn the_corrupt_error_names_the_entry() {
         let corrupt = corrupt_error(OpId(8));
         assert_eq!(corrupt.code, ErrorCode::JournalCorrupt);
         assert_eq!(corrupt.details["op"], 8);
 
+    }
+
+    #[test]
+    fn conflict_errors_count_the_items() {
         let conflict = |op: u64| Conflict {
             op: OpId(op),
             path: TargetPath::Fs(abs("/home/user/a")),
@@ -1373,6 +1381,10 @@ mod tests {
         assert!(two.message.starts_with("2 items changed"));
         assert_eq!(two.details["conflicts"].as_array().map(Vec::len), Some(2));
 
+    }
+
+    #[test]
+    fn the_noop_error_names_the_state_of_the_entry() {
         let unknown = noop_error(OpId(5), None);
         assert!(unknown.message.contains("is not in the trash"));
         assert!(!unknown.details.contains_key("state"));

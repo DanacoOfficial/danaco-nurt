@@ -177,7 +177,7 @@ mod tests {
 
     impl Write for Gated {
         fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-            let _ = self.0.recv();
+            self.0.recv().ok();
             Ok(buffer.len())
         }
 

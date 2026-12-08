@@ -634,12 +634,12 @@ impl Interp {
             "validatenotnullorempty" => Validator::NotNullOrEmpty,
             "validatenotnullorwhitespace" => Validator::NotNullOrWhiteSpace,
             "validatecount" => Validator::Count {
-                min: args.first().and_then(int_of).unwrap_or(0) as i64,
-                max: args.get(1).and_then(int_of).unwrap_or(i64::MAX as i128) as i64,
+                min: num_traits::AsPrimitive::<i64>::as_(args.first().and_then(int_of).unwrap_or(0)),
+                max: num_traits::AsPrimitive::<i64>::as_(args.get(1).and_then(int_of).unwrap_or(i64::MAX as i128)),
             },
             "validatelength" => Validator::Length {
-                min: args.first().and_then(int_of).unwrap_or(0) as i64,
-                max: args.get(1).and_then(int_of).unwrap_or(i64::MAX as i128) as i64,
+                min: num_traits::AsPrimitive::<i64>::as_(args.first().and_then(int_of).unwrap_or(0)),
+                max: num_traits::AsPrimitive::<i64>::as_(args.get(1).and_then(int_of).unwrap_or(i64::MAX as i128)),
             },
             _ => return Ok(None),
         };
@@ -690,7 +690,7 @@ impl Interp {
                 }
             }
             Validator::Count { min, max } => {
-                let count = elements.len() as i64;
+                let count = num_traits::AsPrimitive::<i64>::as_(elements.len());
                 if count < *min {
                     return Err(format!(
                         "The number of provided arguments ({count}) is fewer than the minimum number of allowed arguments ({min}). Specify more than {min} arguments and then try the command again."
@@ -705,7 +705,7 @@ impl Interp {
             Validator::Length { min, max } => {
                 for item in &elements {
                     let text = self.text_of(item);
-                    let length = text.chars().count() as i64;
+                    let length = num_traits::AsPrimitive::<i64>::as_(text.chars().count());
                     if length < *min {
                         return Err(format!(
                             "The character length of the {length} argument is too short. Specify an argument with a length that is greater than or equal to \"{min}\", and then try the command again."

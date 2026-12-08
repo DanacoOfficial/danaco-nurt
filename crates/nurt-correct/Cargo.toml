@@ -37,6 +37,7 @@ toml_edit = { workspace = true }
 unicode-normalization = { workspace = true }
 regex = { workspace = true }
 jiff = { workspace = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }

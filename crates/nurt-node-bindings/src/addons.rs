@@ -29,7 +29,7 @@ static LOADER: OnceLock<AddonLoader> = OnceLock::new();
 
 /// Registers the loader; the first registration counts.
 pub fn set_addon_loader(loader: AddonLoader) {
-    let _ = LOADER.set(loader);
+    LOADER.set(loader).ok();
 }
 
 /// The registered loader.

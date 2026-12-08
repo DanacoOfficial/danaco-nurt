@@ -89,7 +89,7 @@ fn decode(bytes: &[u8]) -> Option<&str> {
 fn report(failures: &[String], total: usize) -> String {
     let mut message = format!("{} of {total} checks failed:\n", failures.len());
     for failure in failures.iter().take(MAX_REPORTED) {
-        let _ = writeln!(message, "  {failure}");
+        writeln!(message, "  {failure}").ok();
     }
     message
 }

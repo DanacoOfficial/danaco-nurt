@@ -240,17 +240,17 @@ impl ServiceChild for RealChild {
     fn kill_tree(&mut self) -> Result<()> {
         if self.child.try_wait().ok().flatten().is_none() {
             let group = format!("-{}", self.child.id());
-            let _ = Command::new("kill").args(["-KILL", "--", &group]).status();
-            let _ = self.child.kill();
+            Command::new("kill").args(["-KILL", "--", &group]).status().ok();
+            self.child.kill().ok();
         }
-        let _ = self.child.wait();
+        self.child.wait().ok();
         Ok(())
     }
 }
 
 impl Drop for RealChild {
     fn drop(&mut self) {
-        let _ = self.kill_tree();
+        self.kill_tree().ok();
     }
 }
 

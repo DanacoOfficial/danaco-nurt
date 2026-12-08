@@ -382,7 +382,7 @@ pub fn index_tree(
     let mut stats = index.refresh(ctx, registry, &listing.files, &options)?;
     stats.truncated = listing.truncated;
     if stats.parsed > 0 || stats.removed > 0 {
-        let _ = index.save(ctx, registry);
+        index.save(ctx, registry).ok();
     }
     Ok((index, stats))
 }

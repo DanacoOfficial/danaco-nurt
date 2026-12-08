@@ -201,7 +201,7 @@ impl Drop for Harness {
         self.module.stop();
         self.stop.cancel(CancelReason::Shutdown);
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }
@@ -210,7 +210,7 @@ impl Drop for Harness {
 fn gated(release: &CancelToken) -> Arc<TestRunner> {
     let gate = release.clone();
     TestRunner::new(move |_| {
-        let _ = gate.wait_timeout(WAIT);
+        _ = gate.wait_timeout(WAIT);
         Ok(vec![exec_record("done\n", 0)])
     })
 }

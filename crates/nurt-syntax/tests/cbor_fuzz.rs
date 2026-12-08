@@ -35,7 +35,7 @@ const MAX_STACKED_MUTATIONS: usize = 4;
 const DEEP_NESTING: usize = 10_000;
 
 fn check(input: &[u8]) -> bool {
-    let _ = read(input);
+    read(input).ok();
     let mut accepted = false;
     for format in [Format::Surface, Format::Bound] {
         if let Ok(tree) = decode_cbor(format, input) {

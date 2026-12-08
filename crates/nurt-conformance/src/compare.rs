@@ -172,7 +172,7 @@ fn float_is(float: f64, integer: i128) -> bool {
     float.is_finite()
         && float.fract() == 0.0
         && float.abs() < EXACT_FLOAT_LIMIT
-        && (float as i128) == integer
+        && num_traits::AsPrimitive::<i128>::as_(float) == integer
 }
 
 /// Compares two numbers by value: integers and integral floating point

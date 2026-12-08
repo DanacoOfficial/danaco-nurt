@@ -129,7 +129,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
         let data = call.arg(scope, 0);
         let bytes = data_bytes(scope, data)?;
         let value = call.arg(scope, 1);
-        let initial = scope.to_number(value).unwrap_or(0.0) as u32;
+        let initial = num_traits::AsPrimitive::<u32>::as_(scope.to_number(value).unwrap_or(0.0));
         let mut hasher = crc32fast::Hasher::new_with_initial(initial);
         hasher.update(&bytes);
         Ok(scope.number(f64::from(hasher.finalize())))
@@ -138,7 +138,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
         let data = call.arg(scope, 0);
         let bytes = data_bytes(scope, data)?;
         let value = call.arg(scope, 1);
-        let initial = scope.to_number(value).unwrap_or(0.0) as u32;
+        let initial = num_traits::AsPrimitive::<u32>::as_(scope.to_number(value).unwrap_or(0.0));
         Ok(scope.number(f64::from(crc32c(initial, &bytes))))
     })?;
     Ok(())
@@ -202,7 +202,7 @@ const GZIP_HEADER: [u8; 10] = [0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, if cfg!(windows)
 
 impl Machine {
     pub(crate) fn new(mode: u32, level: i32, reject_garbage: bool) -> Machine {
-        let level = if (0..=9).contains(&level) { level as u32 } else { 6 };
+        let level = if (0..=9).contains(&level) { num_traits::AsPrimitive::<u32>::as_(level) } else { 6 };
         let compression = Compression::new(level);
         let (engine, framing, pending) = match mode {
             DEFLATE => (Engine::Compress(Compress::new(compression, true)), Framing::None, VecDeque::new()),
@@ -264,11 +264,11 @@ impl Machine {
                     let status = compress
                         .compress(&input[consumed..], &mut output[produced..], mode)
                         .map_err(|error| (error.to_string(), Z_BUF_ERROR))?;
-                    let read = (compress.total_in() - in_before) as usize;
-                    let wrote = (compress.total_out() - out_before) as usize;
+                    let read = num_traits::AsPrimitive::<usize>::as_(compress.total_in() - in_before);
+                    let wrote = num_traits::AsPrimitive::<usize>::as_(compress.total_out() - out_before);
                     if let Framing::GzipOut { crc, size } = &mut self.framing {
                         crc.update(&input[consumed..consumed + read]);
-                        *size = size.wrapping_add(read as u32);
+                        *size = size.wrapping_add(num_traits::AsPrimitive::<u32>::as_(read));
                     }
                     consumed += read;
                     produced += wrote;
@@ -330,7 +330,7 @@ impl Machine {
                     decompress
                         .decompress(&first, &mut scratch, FlushDecompress::None)
                         .map_err(|_| data_error("incorrect header check"))?;
-                    let wrote = decompress.total_out() as usize;
+                    let wrote = num_traits::AsPrimitive::<usize>::as_(decompress.total_out());
                     output[*produced..*produced + wrote].copy_from_slice(&scratch[..wrote]);
                     *produced += wrote;
                 }
@@ -369,11 +369,11 @@ impl Machine {
                         let text = error.to_string();
                         data_error(if text.is_empty() { "invalid stored block lengths" } else { &text })
                     })?;
-                let read = (decompress.total_in() - in_before) as usize;
-                let wrote = (decompress.total_out() - out_before) as usize;
+                let read = num_traits::AsPrimitive::<usize>::as_(decompress.total_in() - in_before);
+                let wrote = num_traits::AsPrimitive::<usize>::as_(decompress.total_out() - out_before);
                 if let Framing::GzipBody { crc, size } = &mut self.framing {
                     crc.update(&output[*produced..*produced + wrote]);
-                    *size = size.wrapping_add(wrote as u32);
+                    *size = size.wrapping_add(num_traits::AsPrimitive::<u32>::as_(wrote));
                 }
                 *consumed += read;
                 *produced += wrote;
@@ -476,7 +476,7 @@ fn state_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<ZlibState>> {
 
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mode = call.arg(scope, 0);
-    let mode = scope.to_number(mode)? as u32;
+    let mode = num_traits::AsPrimitive::<u32>::as_(scope.to_number(mode)?);
     if !(DEFLATE..=UNZIP).contains(&mode) {
         return Err(crate::errors::invalid_arg_value("mode", None, &mode.to_string()));
     }
@@ -497,7 +497,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = state_of(scope, call.this)?;
     let level = call.arg(scope, 1);
-    let level = scope.to_number(level).unwrap_or(-1.0) as i32;
+    let level = num_traits::AsPrimitive::<i32>::as_(scope.to_number(level).unwrap_or(-1.0));
     let write_state = call.arg(scope, 4);
     let callback = call.arg(scope, 5);
     let reject = call.arg(scope, 7);
@@ -534,7 +534,7 @@ fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn index(scope: &mut dyn Scope, call: &CallInfo<'_>, position: usize) -> JsResult<usize> {
     let value = call.arg(scope, position);
-    Ok(scope.to_number(value).unwrap_or(0.0).max(0.0) as usize)
+    Ok(num_traits::AsPrimitive::<usize>::as_(scope.to_number(value).unwrap_or(0.0).max(0.0)))
 }
 
 fn report_error(scope: &mut dyn Scope, this: Value, message: &str, code: i32) -> JsResult<()> {
@@ -551,7 +551,7 @@ fn report_error(scope: &mut dyn Scope, this: Value, message: &str, code: i32) ->
 fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, asynchronous: bool) -> JsResult<Value> {
     let state = state_of(scope, call.this)?;
     let flush = call.arg(scope, 0);
-    let flush = scope.to_number(flush).unwrap_or(0.0) as u32;
+    let flush = num_traits::AsPrimitive::<u32>::as_(scope.to_number(flush).unwrap_or(0.0));
     let input_value = call.arg(scope, 1);
     let in_off = index(scope, call, 2)?;
     let in_len = index(scope, call, 3)?;
@@ -594,8 +594,8 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, asynchronous: bool) -> JsRe
             bytes[out_off..end].copy_from_slice(&output[..end - out_off]);
         }
     });
-    let free = (out_len - produced) as u32;
-    let unread = (input.len() - consumed) as u32;
+    let free = num_traits::AsPrimitive::<u32>::as_(out_len - produced);
+    let unread = num_traits::AsPrimitive::<u32>::as_(input.len() - consumed);
     if let Some(kept) = *state.write_state.borrow()
         && let Some(array) = scope.persistent_get(kept)
     {

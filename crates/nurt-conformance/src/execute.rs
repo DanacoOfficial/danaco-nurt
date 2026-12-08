@@ -120,7 +120,7 @@ pub fn execute(
         }
         Plan::Golden(golden) => {
             // A broken connection ends the case; the failure is recorded.
-            let _ = run.golden(golden);
+            run.golden(golden).ok();
         }
     }
     Outcome {

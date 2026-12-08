@@ -145,7 +145,7 @@ pub(crate) fn now_utc_ticks() -> i64 {
     match SystemTime::now().duration_since(UNIX_EPOCH) {
         Ok(d) => {
             UNIX_EPOCH_TICKS
-                + (d.as_secs() as i64) * TICKS_PER_SECOND
+                + num_traits::AsPrimitive::<i64>::as_(d.as_secs()) * TICKS_PER_SECOND
                 + i64::from(d.subsec_nanos() / 100)
         }
         Err(_) => UNIX_EPOCH_TICKS,
@@ -181,7 +181,7 @@ pub(crate) fn local_to_utc(local_ticks: i64) -> i64 {
 /// The local offset in minutes that applies to a date.
 pub(crate) fn local_offset_minutes(local_ticks: i64) -> i32 {
     let utc = local_to_utc(local_ticks);
-    ((local_ticks - utc) / (TICKS_PER_SECOND * 60)) as i32
+    num_traits::AsPrimitive::<i32>::as_((local_ticks - utc) / (TICKS_PER_SECOND * 60))
 }
 
 /// Converts a date to UTC.
@@ -320,8 +320,8 @@ fn format_pattern(
                 match n {
                     1 => out.push_str(&p.day.to_string()),
                     2 => out.push_str(&format!("{:02}", p.day)),
-                    3 => out.push_str(c.days_abbr[p.dow as usize]),
-                    _ => out.push_str(c.days[p.dow as usize]),
+                    3 => out.push_str(c.days_abbr[num_traits::AsPrimitive::<usize>::as_(p.dow)]),
+                    _ => out.push_str(c.days[num_traits::AsPrimitive::<usize>::as_(p.dow)]),
                 }
                 i += n;
             }
@@ -378,7 +378,7 @@ fn format_pattern(
                 i += n;
             }
             'M' => {
-                let index = (p.month - 1) as usize;
+                let index = num_traits::AsPrimitive::<usize>::as_(p.month - 1);
                 match n {
                     1 => out.push_str(&p.month.to_string()),
                     2 => out.push_str(&format!("{:02}", p.month)),
@@ -687,13 +687,13 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
                     parts.month = Some(read_digits(&t, &mut pos, n, 2)?);
                 } else if n == 3 {
                     let index = match_name(&t, &mut pos, &c.months_abbr)?;
-                    parts.month = Some(index as i64 + 1);
+                    parts.month = Some(num_traits::AsPrimitive::<i64>::as_(index) + 1);
                 } else {
                     let index = match match_name(&t, &mut pos, &c.months_gen) {
                         Some(index) => index,
                         None => match_name(&t, &mut pos, &c.months)?,
                     };
-                    parts.month = Some(index as i64 + 1);
+                    parts.month = Some(num_traits::AsPrimitive::<i64>::as_(index) + 1);
                 }
                 i += n;
             }
@@ -725,14 +725,14 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
             'f' => {
                 let start = pos;
                 let v = read_digits(&t, &mut pos, n, n)?;
-                let used = (pos - start) as u32;
+                let used = num_traits::AsPrimitive::<u32>::as_(pos - start);
                 parts.frac = v * 10i64.pow(7u32.saturating_sub(used));
                 i += n;
             }
             'F' => {
                 let start = pos;
                 if let Some(v) = read_digits(&t, &mut pos, 0, n) {
-                    let used = (pos - start) as u32;
+                    let used = num_traits::AsPrimitive::<u32>::as_(pos - start);
                     if used > 0 {
                         parts.frac = v * 10i64.pow(7u32.saturating_sub(used));
                     }
@@ -801,7 +801,7 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
                 } else if let Some(m) = read_digits(&t, &mut pos, 2, 2) {
                     minutes = m;
                 }
-                parts.offset_minutes = Some(sign * (hours * 60 + minutes) as i32);
+                parts.offset_minutes = Some(sign * num_traits::AsPrimitive::<i32>::as_(hours * 60 + minutes));
                 i += if ch == 'K' { 1 } else { n };
             }
             ':' => {
@@ -1126,7 +1126,7 @@ pub(crate) fn parse_timespan(text: &str, c: &Culture) -> Result<PsTimeSpan, Runt
                     return Err(bad());
                 }
                 let value = fraction.parse::<i64>().map_err(|_| bad())?;
-                Ok((digits(whole)?, value * 10i64.pow(7 - fraction.len() as u32)))
+                Ok((digits(whole)?, value * 10i64.pow(7 - num_traits::AsPrimitive::<u32>::as_(fraction.len()))))
             }
             None => Ok((digits(s)?, 0)),
         }

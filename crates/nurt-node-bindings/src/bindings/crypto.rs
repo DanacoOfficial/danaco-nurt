@@ -752,7 +752,7 @@ fn hash_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     let source = call.arg(scope, 0);
     let length_value = call.arg(scope, 1);
     let length = match scope.kind(length_value) {
-        ValueKind::Number => Some(scope.to_number(length_value)? as usize),
+        ValueKind::Number => Some(num_traits::AsPrimitive::<usize>::as_(scope.to_number(length_value)?)),
         _ => None,
     };
     let running = if let Some(other) = wrapped::<HashState>(scope, source)? {
@@ -916,7 +916,7 @@ fn one_shot_digest(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     };
     let length = call.arg(scope, 6);
     let length = match scope.kind(length) {
-        ValueKind::Number => Some(scope.to_number(length)? as usize),
+        ValueKind::Number => Some(num_traits::AsPrimitive::<usize>::as_(scope.to_number(length)?)),
         _ => None,
     };
     if check_output_length(&digest, length).is_err() {
@@ -976,7 +976,7 @@ fn fill_random(scope: &mut dyn Scope, target: Value, offset: usize, length: Opti
 
 fn optional_index(scope: &mut dyn Scope, value: Value) -> JsResult<Option<usize>> {
     match scope.kind(value) {
-        ValueKind::Number => Ok(Some(scope.to_number(value)?.max(0.0) as usize)),
+        ValueKind::Number => Ok(Some(num_traits::AsPrimitive::<usize>::as_(scope.to_number(value)?.max(0.0)))),
         _ => Ok(None),
     }
 }
@@ -1037,9 +1037,9 @@ fn pbkdf2_job_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
     let salt = call.arg(scope, 2);
     let salt = data_bytes(scope, salt, undefined)?;
     let iterations = call.arg(scope, 3);
-    let iterations = scope.to_number(iterations)?.max(1.0) as u32;
+    let iterations = num_traits::AsPrimitive::<u32>::as_(scope.to_number(iterations)?.max(1.0));
     let length = call.arg(scope, 4);
-    let length = scope.to_number(length)?.max(0.0) as usize;
+    let length = num_traits::AsPrimitive::<usize>::as_(scope.to_number(length)?.max(0.0));
     let name = call.arg(scope, 5);
     let name = scope.to_rust_string(name)?;
     let Some(digest) = Digest::new(&name) else {

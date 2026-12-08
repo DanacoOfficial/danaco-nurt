@@ -298,7 +298,7 @@ fn group_lines(cx: &mut dyn CmdletContext, lines: Vec<Value>, count: i64) -> Run
     if count <= 0 {
         return cx.write_object(Value::array(lines));
     }
-    let size = count as usize;
+    let size = num_traits::AsPrimitive::<usize>::as_(count);
     for chunk in lines.chunks(size) {
         cx.write_object(Value::array(chunk.to_vec()))?;
     }

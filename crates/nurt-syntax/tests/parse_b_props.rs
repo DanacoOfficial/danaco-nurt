@@ -402,14 +402,14 @@ proptest! {
 
     #[test]
     fn parser_never_panics_on_any_text(text in any::<String>()) {
-        let _ = parse(&text, Variant::B, &ParseOptions::default());
+        parse(&text, Variant::B, &ParseOptions::default()).ok();
     }
 
     #[test]
     fn parser_never_panics_on_call_notation_alphabet(
         text in "[a-z0-9_ .,:=|>@()\\[\\]{}\"/#\n+*!~<-]{0,48}"
     ) {
-        let _ = parse(&text, Variant::B, &ParseOptions::default());
+        parse(&text, Variant::B, &ParseOptions::default()).ok();
     }
 
     #[test]

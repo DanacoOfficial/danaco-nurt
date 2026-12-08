@@ -121,10 +121,10 @@ impl QjsScope {
         text.extend_from_slice(source.as_bytes());
         text.push(0);
         let mut eval_options = JSEvalOptions {
-            version: JS_EVAL_OPTIONS_VERSION as c_int,
+            version: num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_OPTIONS_VERSION),
             eval_flags: flags,
             filename: filename.as_ptr(),
-            line_num: options.first_line.max(1) as c_int,
+            line_num: num_traits::AsPrimitive::<c_int>::as_(options.first_line.max(1)),
         };
         // SAFETY: the text is NUL terminated and outlives the call.
         unsafe {
@@ -139,7 +139,7 @@ impl QjsScope {
 
     fn strict_flag(options: &ScriptOptions) -> c_int {
         if options.strict {
-            JS_EVAL_FLAG_STRICT as c_int
+            num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_FLAG_STRICT)
         } else {
             0
         }
@@ -158,7 +158,7 @@ impl QjsScope {
     /// Compiles module source; the result is an owned module value.
     pub(crate) fn declare_module_source(&self, source: &str, url: &str) -> JsResult<JSValue> {
         let options = ScriptOptions::new(url);
-        let flags = JS_EVAL_TYPE_MODULE as c_int | JS_EVAL_FLAG_COMPILE_ONLY as c_int;
+        let flags = num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_TYPE_MODULE) | num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_FLAG_COMPILE_ONLY);
         let value = self.eval_raw(source, &options, flags);
         if Self::is_exception(value) {
             return Err(self.take_exception());
@@ -178,7 +178,7 @@ impl QjsScope {
                 self.ctx,
                 bytes.as_ptr(),
                 bytes.len() as size_t,
-                JS_READ_OBJ_BYTECODE as c_int,
+                num_traits::AsPrimitive::<c_int>::as_(JS_READ_OBJ_BYTECODE),
             )
         };
         if Self::is_exception(value) {
@@ -314,7 +314,7 @@ impl QjsScope {
         if !ptr.is_null() {
             return Some(RawBytes {
                 ptr,
-                len: size as usize,
+                len: num_traits::AsPrimitive::<usize>::as_(size),
             });
         }
         // SAFETY: queries the pending exception flag of the context.
@@ -360,7 +360,7 @@ impl QjsScope {
             return None;
         }
         let base = self.buffer_base(buffer.raw())?;
-        let (offset, length) = (offset as usize, length as usize);
+        let (offset, length) = (num_traits::AsPrimitive::<usize>::as_(offset), num_traits::AsPrimitive::<usize>::as_(length));
         if offset.checked_add(length)? > base.len {
             return None;
         }
@@ -393,8 +393,8 @@ impl QjsScope {
                     self.clear_exception();
                     return None;
                 }
-                let offset = self.prop_number(val, c"byteOffset")? as usize;
-                let length = self.prop_number(val, c"byteLength")? as usize;
+                let offset = num_traits::AsPrimitive::<usize>::as_(self.prop_number(val, c"byteOffset")?);
+                let length = num_traits::AsPrimitive::<usize>::as_(self.prop_number(val, c"byteLength")?);
                 let base = self.buffer_base(buffer.raw())?;
                 if offset.checked_add(length)? > base.len {
                     return None;
@@ -422,7 +422,7 @@ impl QjsScope {
                 }
                 return false;
             }
-            let flags = desc.flags as u32;
+            let flags = num_traits::AsPrimitive::<u32>::as_(desc.flags);
             JS_FreeValue(self.ctx, desc.value);
             JS_FreeValue(self.ctx, desc.getter);
             JS_FreeValue(self.ctx, desc.setter);
@@ -448,7 +448,7 @@ impl QjsScope {
         if attributes.configurable {
             flags |= JS_PROP_CONFIGURABLE;
         }
-        flags as c_int
+        num_traits::AsPrimitive::<c_int>::as_(flags)
     }
 
     fn member_atom(&self, name: &MemberName) -> JsResult<AtomGuard> {
@@ -472,7 +472,7 @@ impl QjsScope {
                 object,
                 atom,
                 sentinel,
-                (JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE) as c_int,
+                num_traits::AsPrimitive::<c_int>::as_(JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE),
             )
         };
         if rc < 0 {
@@ -524,13 +524,13 @@ impl QjsScope {
                     self.clear_exception();
                     return None;
                 }
-                let per_element = (per_element as usize).max(1);
+                let per_element = num_traits::AsPrimitive::<usize>::as_(per_element).max(1);
                 return Some(ViewInfo {
                     kind: Some(kind),
                     buffer: self.push(buffer),
-                    byte_offset: offset as usize,
-                    byte_length: length as usize,
-                    length: length as usize / per_element,
+                    byte_offset: num_traits::AsPrimitive::<usize>::as_(offset),
+                    byte_length: num_traits::AsPrimitive::<usize>::as_(length),
+                    length: num_traits::AsPrimitive::<usize>::as_(length) / per_element,
                 });
             }
             if JS_IsDataView(val) {
@@ -540,8 +540,8 @@ impl QjsScope {
                     return None;
                 }
                 let buffer = self.push(buffer);
-                let offset = self.prop_number(val, c"byteOffset")? as usize;
-                let length = self.prop_number(val, c"byteLength")? as usize;
+                let offset = num_traits::AsPrimitive::<usize>::as_(self.prop_number(val, c"byteOffset")?);
+                let length = num_traits::AsPrimitive::<usize>::as_(self.prop_number(val, c"byteLength")?);
                 return Some(ViewInfo {
                     kind: None,
                     buffer,
@@ -579,7 +579,7 @@ impl QjsScope {
                     drop(Box::from_raw(owner));
                     return std::ptr::null_mut();
                 }
-                let new_len = size as usize;
+                let new_len = num_traits::AsPrimitive::<usize>::as_(size);
                 if new_len > capacity {
                     if vec.try_reserve_exact(new_len - capacity).is_err() {
                         return std::ptr::null_mut();
@@ -645,7 +645,7 @@ unsafe extern "C" fn synthetic_init(ctx: *mut JSContext, module: *mut JSModuleDe
             return -1;
         }
         let name =
-            String::from_utf8_lossy(std::slice::from_raw_parts(raw as *const u8, len as usize))
+            String::from_utf8_lossy(std::slice::from_raw_parts(raw as *const u8, num_traits::AsPrimitive::<usize>::as_(len)))
                 .into_owned();
         JS_FreeCString(ctx, raw);
         JS_FreeAtom(ctx, atom);
@@ -907,7 +907,7 @@ impl Scope for QjsScope {
                 self.clear_exception();
                 return None;
             }
-            let units = std::slice::from_raw_parts(ptr, len as usize).to_vec();
+            let units = std::slice::from_raw_parts(ptr, num_traits::AsPrimitive::<usize>::as_(len)).to_vec();
             JS_FreeCStringUTF16(self.ctx, ptr);
             Some(units)
         }
@@ -933,9 +933,9 @@ impl Scope for QjsScope {
                 magnitude < (1u64 << 63)
             };
         let bits = if negative {
-            (magnitude as i64).wrapping_neg()
+            num_traits::AsPrimitive::<i64>::as_(magnitude).wrapping_neg()
         } else {
-            magnitude as i64
+            num_traits::AsPrimitive::<i64>::as_(magnitude)
         };
         Some((bits, lossless))
     }
@@ -1029,7 +1029,7 @@ impl Scope for QjsScope {
         for (index, item) in items.iter().enumerate() {
             let val = self.raw(*item)?;
             // SAFETY: the call consumes the duplicated value.
-            let rc = unsafe { JS_SetPropertyUint32(self.ctx, target, index as u32, self.dup(val)) };
+            let rc = unsafe { JS_SetPropertyUint32(self.ctx, target, num_traits::AsPrimitive::<u32>::as_(index), self.dup(val)) };
             self.check(rc)?;
         }
         Ok(array)
@@ -1141,7 +1141,7 @@ impl Scope for QjsScope {
                 value.unwrap_or(JS_UNDEFINED),
                 getter.unwrap_or(JS_UNDEFINED),
                 setter.unwrap_or(JS_UNDEFINED),
-                flags as c_int,
+                num_traits::AsPrimitive::<c_int>::as_(flags),
             )
         };
         Ok(self.check(rc)? > 0)
@@ -1163,7 +1163,7 @@ impl Scope for QjsScope {
             if found == 0 {
                 return Ok(None);
             }
-            let flags = desc.flags as u32;
+            let flags = num_traits::AsPrimitive::<u32>::as_(desc.flags);
             let value = self.push(desc.value);
             let getter = self.push(desc.getter);
             let setter = self.push(desc.setter);
@@ -1216,7 +1216,7 @@ impl Scope for QjsScope {
                     &mut table,
                     &mut count,
                     holder.raw(),
-                    flags as c_int,
+                    num_traits::AsPrimitive::<c_int>::as_(flags),
                 )
             };
             self.check(rc)?;
@@ -1438,7 +1438,7 @@ impl Scope for QjsScope {
                 self.ctx,
                 func,
                 receiver,
-                argv.len() as c_int,
+                num_traits::AsPrimitive::<c_int>::as_(argv.len()),
                 argv.as_mut_ptr(),
             )
         };
@@ -1453,7 +1453,7 @@ impl Scope for QjsScope {
             .collect::<JsResult<Vec<_>>>()?;
         // SAFETY: constructs with values of this context.
         let result =
-            unsafe { JS_CallConstructor(self.ctx, func, argv.len() as c_int, argv.as_mut_ptr()) };
+            unsafe { JS_CallConstructor(self.ctx, func, num_traits::AsPrimitive::<c_int>::as_(argv.len()), argv.as_mut_ptr()) };
         self.adopt(result)
     }
 
@@ -1686,7 +1686,7 @@ impl Scope for QjsScope {
         match self.class_tag(val).as_deref() {
             Some("ArrayBuffer") | Some("SharedArrayBuffer") => self
                 .prop_number(val, c"byteLength")
-                .map(|length| length as usize),
+                .map(num_traits::AsPrimitive::<usize>::as_),
             _ => None,
         }
     }
@@ -1795,7 +1795,7 @@ impl Scope for QjsScope {
     }
 
     fn eval_script(&mut self, source: &str, options: &ScriptOptions) -> JsResult<Value> {
-        let flags = JS_EVAL_TYPE_GLOBAL as c_int | Self::strict_flag(options);
+        let flags = num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_TYPE_GLOBAL) | Self::strict_flag(options);
         let value = self.eval_raw(source, options, flags);
         self.adopt(value)
     }
@@ -1807,7 +1807,7 @@ impl Scope for QjsScope {
         options: &ScriptOptions,
     ) -> JsResult<Value> {
         let source = format!("(function ({}) {{{}\n}})", parameters.join(", "), body);
-        let flags = JS_EVAL_TYPE_GLOBAL as c_int | Self::strict_flag(options);
+        let flags = num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_TYPE_GLOBAL) | Self::strict_flag(options);
         let value = self.eval_raw(&source, options, flags);
         self.adopt(value)
     }
@@ -1819,10 +1819,10 @@ impl Scope for QjsScope {
         options: &ScriptOptions,
     ) -> JsResult<()> {
         let base = match kind {
-            CodeKind::Script => JS_EVAL_TYPE_GLOBAL as c_int,
-            CodeKind::Module => JS_EVAL_TYPE_MODULE as c_int,
+            CodeKind::Script => num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_TYPE_GLOBAL),
+            CodeKind::Module => num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_TYPE_MODULE),
         };
-        let flags = base | JS_EVAL_FLAG_COMPILE_ONLY as c_int | Self::strict_flag(options);
+        let flags = base | num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_FLAG_COMPILE_ONLY) | Self::strict_flag(options);
         let previous = self.sh.syntax_only.replace(true);
         let value = self.eval_raw(source, options, flags);
         self.sh.syntax_only.set(previous);
@@ -1841,10 +1841,10 @@ impl Scope for QjsScope {
         options: &ScriptOptions,
     ) -> JsResult<Vec<u8>> {
         let base = match kind {
-            CodeKind::Script => JS_EVAL_TYPE_GLOBAL as c_int,
-            CodeKind::Module => JS_EVAL_TYPE_MODULE as c_int,
+            CodeKind::Script => num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_TYPE_GLOBAL),
+            CodeKind::Module => num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_TYPE_MODULE),
         };
-        let flags = base | JS_EVAL_FLAG_COMPILE_ONLY as c_int | Self::strict_flag(options);
+        let flags = base | num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_FLAG_COMPILE_ONLY) | Self::strict_flag(options);
         let value = self.owned(self.eval_raw(source, options, flags));
         if value.is_exception() {
             return Err(self.take_exception());
@@ -1856,7 +1856,7 @@ impl Scope for QjsScope {
                 self.ctx,
                 &mut size,
                 value.raw(),
-                JS_WRITE_OBJ_BYTECODE as c_int,
+                num_traits::AsPrimitive::<c_int>::as_(JS_WRITE_OBJ_BYTECODE),
             )
         };
         if buffer.is_null() {
@@ -1864,7 +1864,7 @@ impl Scope for QjsScope {
         }
         // SAFETY: copies and releases the buffer of the engine.
         unsafe {
-            let bytes = std::slice::from_raw_parts(buffer, size as usize).to_vec();
+            let bytes = std::slice::from_raw_parts(buffer, num_traits::AsPrimitive::<usize>::as_(size)).to_vec();
             js_free(self.ctx, buffer as *mut c_void);
             Ok(bytes)
         }
@@ -1877,7 +1877,7 @@ impl Scope for QjsScope {
                 self.ctx,
                 bytecode.as_ptr(),
                 bytecode.len() as size_t,
-                JS_READ_OBJ_BYTECODE as c_int,
+                num_traits::AsPrimitive::<c_int>::as_(JS_READ_OBJ_BYTECODE),
             )
         };
         if Self::is_exception(value) {
@@ -1909,7 +1909,7 @@ impl Scope for QjsScope {
             }
             let saved = std::mem::replace(&mut self.ctx, ctx);
             let options = ScriptOptions::new("nurt:realm");
-            let value = self.eval_raw("(function () {})", &options, JS_EVAL_TYPE_GLOBAL as c_int);
+            let value = self.eval_raw("(function () {})", &options, num_traits::AsPrimitive::<c_int>::as_(JS_EVAL_TYPE_GLOBAL));
             self.ctx = saved;
             JS_FreeContext(ctx);
             (ctx, value)
@@ -2286,7 +2286,7 @@ impl Scope for QjsScope {
             }
         };
         match outcome {
-            Ok(epoch) => Ok(Value::from_raw(index as u32, epoch)),
+            Ok(epoch) => Ok(Value::from_raw(num_traits::AsPrimitive::<u32>::as_(index), epoch)),
             Err(code) => {
                 // SAFETY: releases the duplicate that was not stored.
                 unsafe { JS_FreeValue(self.ctx, duplicate) };

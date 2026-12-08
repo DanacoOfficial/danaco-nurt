@@ -522,7 +522,7 @@ fn move_without_replacing(
     }
     retried(|| rustix::fs::linkat(from_dir, from, to_dir, to, AtFlags::empty()))?;
     if let Err(error) = retried(|| rustix::fs::unlinkat(from_dir, from, AtFlags::empty())) {
-        let _ = rustix::fs::unlinkat(to_dir, to, AtFlags::empty());
+        rustix::fs::unlinkat(to_dir, to, AtFlags::empty()).ok();
         return Err(error);
     }
     Ok(())

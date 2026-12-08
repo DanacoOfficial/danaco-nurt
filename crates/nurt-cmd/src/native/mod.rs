@@ -77,7 +77,7 @@ impl NativeIo<'_> {
     /// Reads standard input to its end; a read error ends the input.
     pub(crate) fn read_all(&mut self) -> Vec<u8> {
         let mut data = Vec::new();
-        let _ = self.stdin.read_to_end(&mut data);
+        self.stdin.read_to_end(&mut data).ok();
         data
     }
 }

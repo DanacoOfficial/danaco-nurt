@@ -155,7 +155,7 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
                 let value = value_of(attached, &mut rest).ok_or(SYNTAX)?;
                 match parse_number(&value) {
                     Some(length) if (1..=MAX_RECORD as u64).contains(&length) => {
-                        options.record = length as usize;
+                        options.record = num_traits::AsPrimitive::<usize>::as_(length);
                     }
                     _ => return Err(SYNTAX.to_owned()),
                 }
@@ -167,7 +167,7 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
                 options.output = Some(value_of(attached, &mut rest).ok_or(SYNTAX)?);
             }
             other => match other.strip_prefix("/+").and_then(parse_number) {
-                Some(column) if column >= 1 => options.column = column as usize,
+                Some(column) if column >= 1 => options.column = num_traits::AsPrimitive::<usize>::as_(column),
                 _ => return Err(format!("Invalid switch - {argument}")),
             },
         }

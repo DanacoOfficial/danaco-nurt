@@ -186,11 +186,11 @@ fn accept_loop(
                     .name(format!("nurt-service-{client}"))
                     .spawn(move || serve_connection(&client, accepted, &hub, &*control));
                 if spawned.is_err() {
-                    let _ = stop.wait_timeout(ACCEPT_RETRY);
+                    _ = stop.wait_timeout(ACCEPT_RETRY);
                 }
             }
             Err(_) => {
-                let _ = stop.wait_timeout(ACCEPT_RETRY);
+                _ = stop.wait_timeout(ACCEPT_RETRY);
             }
         }
     }
@@ -215,7 +215,7 @@ fn serve_connection(client: &str, accepted: Accepted, hub: &Hub, control: &dyn C
                         protocol::ERR_LINE_TOO_LONG,
                         "the request exceeds 65536 bytes; the connection is closed",
                     );
-                    let _ = write_line(&writer, &protocol::failure_line(&Value::Null, &error));
+                    write_line(&writer, &protocol::failure_line(&Value::Null, &error)).ok();
                     break;
                 }
                 Ok(LineRead::Eof) | Err(_) => break,

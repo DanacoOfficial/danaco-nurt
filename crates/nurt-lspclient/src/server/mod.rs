@@ -242,7 +242,7 @@ impl LanguageServer {
             .map_err(|error| unavailable(error.data().message.clone()))?;
         let streams = (child.take_stdin(), child.take_stdout(), child.take_stderr());
         let (Some(stdin), Some(stdout), stderr) = streams else {
-            let _ = child.kill_tree();
+            child.kill_tree().ok();
             return Err(unavailable(format!(
                 "language server {} has no piped standard streams",
                 spec.name
@@ -521,15 +521,15 @@ impl LanguageServer {
         }
         // The answer is not used; waiting for it is what the protocol asks
         // before `exit`, and an unresponsive server is stopped after the wait.
-        let _ = self.request(
+        self.request(
             "shutdown",
             Value::Null,
             SHUTDOWN_REPLY_WAIT,
             &CancelToken::new(),
-        );
+        ).ok();
         send(&self.shared, &Message::notification("exit", Value::Null));
         mark_closed(&self.shared, None);
-        let _ = lock(&self.shared.child).wait_timeout(EXIT_GRACE);
+        lock(&self.shared.child).wait_timeout(EXIT_GRACE).ok();
         finish(&self.shared);
     }
 }
@@ -548,7 +548,7 @@ impl Drop for LanguageServer {
 /// server never blocks on a full input pipe of the server.
 fn send(shared: &Shared, message: &Message) {
     if let Some(outbox) = lock(&shared.outbox).as_ref() {
-        let _ = outbox.send(message.to_value());
+        outbox.send(message.to_value()).ok();
     }
 }
 
@@ -583,11 +583,11 @@ fn spawn_stderr_reader(stream: Box<dyn Read + Send>, shared: &Shared) -> Receive
                     *lock(&tail) = Some(line.to_owned());
                 }
             }
-            let _ = done.send(());
+            done.send(()).ok();
         });
     if started.is_err() {
         let (done, finished) = bounded(1);
-        let _ = done.send(());
+        done.send(()).ok();
         return finished;
     }
     finished
@@ -607,7 +607,7 @@ fn read_loop(
         }
     }
     if let Some(done) = stderr_done {
-        let _ = done.recv_timeout(STDERR_GRACE);
+        done.recv_timeout(STDERR_GRACE).ok();
     }
     let detail = lock(&shared.stderr_tail).clone();
     mark_closed(shared, detail);
@@ -620,7 +620,7 @@ fn dispatch(shared: &Shared, message: Message) {
             if let RequestId::Number(id) = id
                 && let Some(pending) = lock(&shared.pending).remove(&id)
             {
-                let _ = pending.send(result);
+                pending.send(result).ok();
             }
         }
         Message::Notification { method, params } => on_notification(shared, &method, &params),
@@ -697,11 +697,11 @@ fn finish(shared: &Shared) {
     mark_closed(shared, None);
     {
         let mut child = lock(&shared.child);
-        let _ = child.kill_tree();
-        let _ = child.wait_timeout(EXIT_GRACE);
+        child.kill_tree().ok();
+        child.wait_timeout(EXIT_GRACE).ok();
     }
     if let Some(dir) = lock(&shared.temp_dir).take() {
-        let _ = dir.close();
+        dir.close().ok();
     }
 }
 

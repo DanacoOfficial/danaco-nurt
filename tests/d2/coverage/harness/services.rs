@@ -401,7 +401,7 @@ impl ServiceLink for FixtureLink {
         if let Some(service) = self.service.get().and_then(Weak::upgrade) {
             // A failed pass leaves the volume to the next wake, as the
             // service retries at its next tick.
-            let _ = service.reclaim(volume, RECLAIM_BUDGET);
+            service.reclaim(volume, RECLAIM_BUDGET).ok();
         }
     }
 }

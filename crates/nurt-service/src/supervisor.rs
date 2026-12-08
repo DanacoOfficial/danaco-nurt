@@ -234,7 +234,7 @@ impl Supervisor {
             .spawn(move || {
                 let result = panic::catch_unwind(AssertUnwindSafe(|| module.start(ctx)))
                     .map_err(|payload| panic_message(&*payload));
-                let _ = done.send(result);
+                done.send(result).ok();
             });
         if let Err(error) = worker {
             return Some(format!("cannot start the module thread: {error}"));
@@ -257,7 +257,7 @@ impl Supervisor {
                         ModuleState::Failed,
                         Some(format!("{reason}; the module did not stop within 10 s")),
                     );
-                    let _ = stop.wait_timeout(Duration::MAX);
+                    _ = stop.wait_timeout(Duration::MAX);
                     None
                 }
             }
@@ -311,7 +311,7 @@ impl Supervisor {
     pub(crate) fn reload(&self, config: &Config) -> ContractResult<&'static str> {
         if self.state() == ModuleState::Failed {
             if let Some(sender) = &*self.reset.lock().unwrap_or_else(PoisonError::into_inner) {
-                let _ = sender.send(());
+                sender.send(()).ok();
             }
             return Ok("restarted");
         }

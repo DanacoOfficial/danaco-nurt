@@ -128,9 +128,9 @@ impl Measures {
             if items.is_empty() {
                 continue;
             }
-            let _ = write!(text, "\n{title}:");
+            write!(text, "\n{title}:").ok();
             for item in items.iter().take(limit) {
-                let _ = write!(text, "\n  {item}");
+                write!(text, "\n  {item}").ok();
             }
         }
         text

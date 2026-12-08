@@ -574,7 +574,7 @@ impl<'scope, 'env> Connection<'scope, 'env> {
             }
             if let Some(id) = id {
                 // The receiver is gone only when the output of the server failed.
-                let _ = sender.send(protocol::reply(id, outcome));
+                sender.send(protocol::reply(id, outcome)).ok();
             }
         }));
     }
@@ -588,7 +588,7 @@ impl<'scope, 'env> Connection<'scope, 'env> {
         }
         for worker in self.workers.drain(..) {
             // The thread of a request catches the panics of the engine.
-            let _ = worker.join();
+            worker.join().ok();
         }
         if let End::Shutdown(Some(id)) = end {
             self.send(protocol::result_message(id.clone(), Value::Null));
@@ -603,7 +603,7 @@ impl<'scope, 'env> Connection<'scope, 'env> {
 
     fn send(&self, message: Value) {
         // The receiver is gone only when the output of the server failed.
-        let _ = self.sender.send(message);
+        self.sender.send(message).ok();
     }
 
     fn lock(&self) -> MutexGuard<'env, Inflight> {

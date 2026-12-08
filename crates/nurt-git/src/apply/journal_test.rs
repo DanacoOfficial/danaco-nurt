@@ -639,7 +639,7 @@ impl MutationTx for RecordingTx<'_> {
             .iter()
             .filter_map(|declared| declared.staged.as_ref())
         {
-            let _ = std::fs::remove_file(staged);
+            std::fs::remove_file(staged).ok();
         }
         if changed {
             let saved = self
@@ -668,7 +668,7 @@ impl MutationTx for RecordingTx<'_> {
         let mut restored = Vec::new();
         for declared in self.declared.iter().rev() {
             if let Some(staged) = &declared.staged {
-                let _ = std::fs::remove_file(staged);
+                std::fs::remove_file(staged).ok();
             }
             if declared.mutations > 0 {
                 for (path, before) in declared.saved.iter().rev() {

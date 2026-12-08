@@ -127,7 +127,7 @@ fn socket_address(scope: &mut dyn Scope, call: &CallInfo<'_>, first: usize) -> J
     let address = call.arg(scope, first);
     let address = scope.to_rust_string(address)?;
     let port = call.arg(scope, first + 1);
-    let port = scope.to_number(port)? as u16;
+    let port = num_traits::AsPrimitive::<u16>::as_(scope.to_number(port)?);
     let ip: std::net::IpAddr = match address.parse() {
         Ok(ip) => ip,
         Err(_) => return Ok(None),
@@ -152,7 +152,7 @@ fn bind(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 fn socket_role(fd: i32) -> std::io::Result<bool> {
     let read_option = |option: libc::c_int| -> std::io::Result<libc::c_int> {
         let mut value: libc::c_int = 0;
-        let mut length = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+        let mut length = num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::c_int>());
         // SAFETY: `value` and `length` are valid for writes of the size given.
         #[allow(unsafe_code, reason = "getsockopt on a descriptor given by the script")]
         let result = unsafe {
@@ -173,7 +173,7 @@ fn open(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let handle = server_of(scope, call.this)?;
     let state = stream_of(scope, call.this)?;
     let fd = call.arg(scope, 0);
-    let fd = scope.to_number(fd)? as i32;
+    let fd = num_traits::AsPrimitive::<i32>::as_(scope.to_number(fd)?);
     match socket_role(fd) {
         Err(error) => Ok(scope.number(f64::from(uv::from_io_error(&error)))),
         Ok(true) => {
@@ -246,7 +246,7 @@ fn listen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
             while !stop.load(Ordering::Relaxed) {
                 match listener.accept() {
                     Ok((stream, _)) => {
-                        let _ = stream.set_nonblocking(false);
+                        stream.set_nonblocking(false).ok();
                         if !remote.post(Box::new(move |scope: &mut dyn Scope| deliver_connection(scope, Persistent::from_raw(target_id), Ok(stream)))) {
                             return;
                         }
@@ -390,7 +390,7 @@ fn set_no_delay(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let enable = call.arg(scope, 0);
     let enable = scope.to_boolean(enable);
     if let Some(Endpoint::Tcp(stream)) = state.endpoint.borrow().as_ref() {
-        let _ = stream.set_nodelay(enable);
+        stream.set_nodelay(enable).ok();
     }
     Ok(scope.number(0.0))
 }
@@ -423,7 +423,7 @@ fn reset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 /// endpoint alone would leave the connection open for the peer.
 fn hang_up_tcp(state: &StreamState) {
     if let Some(Endpoint::Tcp(stream)) = state.endpoint.borrow().as_ref() {
-        let _ = stream.shutdown(std::net::Shutdown::Both);
+        stream.shutdown(std::net::Shutdown::Both).ok();
     }
 }
 

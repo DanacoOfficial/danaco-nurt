@@ -400,8 +400,8 @@ impl SpoolFactory for FileSpool {
 
     fn remove(&self, ctx: &ExecCtx, id: &str) -> Result<()> {
         let dir = spool_dir(ctx);
-        let _ = fs::remove_file(dir.join(format!("{id}.stdout")));
-        let _ = fs::remove_file(dir.join(format!("{id}.stderr")));
+        fs::remove_file(dir.join(format!("{id}.stdout"))).ok();
+        fs::remove_file(dir.join(format!("{id}.stderr"))).ok();
         Ok(())
     }
 }
@@ -2298,7 +2298,7 @@ mod process_entries {
         };
         assert!(!dir.is_empty(), "the supervisor tests give the state directory");
         let (ctx, _) = context(Path::new(&dir));
-        let _ = supervisor::serve(&ctx, &components());
+        supervisor::serve(&ctx, &components()).ok();
     }
 
     #[test]

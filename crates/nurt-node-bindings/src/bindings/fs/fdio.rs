@@ -155,7 +155,7 @@ mod imp {
             let count = unsafe {
                 match position {
                     Some(at) => {
-                        libc::pread(fd, buffer.as_mut_ptr().cast(), length, at as libc::off_t)
+                        libc::pread(fd, buffer.as_mut_ptr().cast(), length, num_traits::AsPrimitive::<libc::off_t>::as_(at))
                     }
                     None => libc::read(fd, buffer.as_mut_ptr().cast(), length),
                 }
@@ -163,7 +163,7 @@ mod imp {
             if count < 0 {
                 Err(io::Error::last_os_error())
             } else {
-                Ok(count as usize)
+                Ok(num_traits::AsPrimitive::<usize>::as_(count))
             }
         })
     }
@@ -177,14 +177,14 @@ mod imp {
             // bytes for the whole call.
             let count = unsafe {
                 match position {
-                    Some(at) => libc::pwrite(fd, buffer.as_ptr().cast(), length, at as libc::off_t),
+                    Some(at) => libc::pwrite(fd, buffer.as_ptr().cast(), length, num_traits::AsPrimitive::<libc::off_t>::as_(at)),
                     None => libc::write(fd, buffer.as_ptr().cast(), length),
                 }
             };
             if count < 0 {
                 Err(io::Error::last_os_error())
             } else {
-                Ok(count as usize)
+                Ok(num_traits::AsPrimitive::<usize>::as_(count))
             }
         })
     }
@@ -221,7 +221,7 @@ mod imp {
     /// Sets the length of an open file.
     pub(crate) fn ftruncate(fd: i32, length: u64) -> io::Result<()> {
         // SAFETY: no memory is passed.
-        retry(|| check(unsafe { libc::ftruncate(fd, length as libc::off_t) }))
+        retry(|| check(unsafe { libc::ftruncate(fd, num_traits::AsPrimitive::<libc::off_t>::as_(length)) }))
     }
 
     /// Changes the permission bits of an open file.
@@ -258,8 +258,8 @@ mod imp {
         let mut spec: libc::timespec = unsafe { std::mem::zeroed() };
         let whole = seconds.floor();
         let nanos = ((seconds - whole) * 1e9).round().clamp(0.0, 999_999_999.0);
-        spec.tv_sec = whole as _;
-        spec.tv_nsec = nanos as _;
+        spec.tv_sec = num_traits::AsPrimitive::<_>::as_(whole);
+        spec.tv_nsec = num_traits::AsPrimitive::<_>::as_(nanos);
         spec
     }
 
@@ -321,11 +321,11 @@ mod imp {
                 data.f_type as i64,
                 data.f_bsize as i64,
                 fragment,
-                data.f_blocks as i64,
-                data.f_bfree as i64,
-                data.f_bavail as i64,
-                data.f_files as i64,
-                data.f_ffree as i64,
+                num_traits::AsPrimitive::<i64>::as_(data.f_blocks),
+                num_traits::AsPrimitive::<i64>::as_(data.f_bfree),
+                num_traits::AsPrimitive::<i64>::as_(data.f_bavail),
+                num_traits::AsPrimitive::<i64>::as_(data.f_files),
+                num_traits::AsPrimitive::<i64>::as_(data.f_ffree),
             ],
         })
     }

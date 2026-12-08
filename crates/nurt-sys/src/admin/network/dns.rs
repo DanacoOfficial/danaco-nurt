@@ -689,7 +689,7 @@ impl EffectStage for DnsSet {
                         &before.servers,
                         Some(&before.search),
                     ) {
-                        let _ = tool.ok(&restore);
+                        tool.ok(&restore).ok();
                     }
                     return Err(error.with_effect_applied(false));
                 }

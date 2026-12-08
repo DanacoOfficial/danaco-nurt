@@ -207,7 +207,7 @@ impl Environment {
     {
         let mut environment = Self::new();
         for (name, value) in pairs {
-            let _ = environment.set(name.as_ref(), value.as_ref());
+            environment.set(name.as_ref(), value.as_ref()).ok();
         }
         environment
     }
@@ -346,20 +346,20 @@ impl Environment {
 
     /// Stores `directory` as the current directory of `drive`.
     pub fn set_drive_directory(&mut self, drive: char, directory: &str) {
-        let _ = self.set(&drive_variable(drive), directory);
+        self.set(&drive_variable(drive), directory).ok();
     }
 
     /// Stores the exit code of the last `exit` in the hidden variable
     /// `=ExitCode` as eight hexadecimal digits, and `=ExitCodeAscii` when the
     /// code is a printable ASCII character.
     pub fn set_exit_code(&mut self, code: i32) {
-        let _ = self.set("=ExitCode", &format!("{code:08X}"));
+        self.set("=ExitCode", &format!("{code:08X}")).ok();
         let ascii = u8::try_from(code)
             .ok()
             .filter(|byte| (0x20..0x7F).contains(byte))
             .map(|byte| char::from(byte).to_string())
             .unwrap_or_default();
-        let _ = self.set("=ExitCodeAscii", &ascii);
+        self.set("=ExitCodeAscii", &ascii).ok();
     }
 }
 

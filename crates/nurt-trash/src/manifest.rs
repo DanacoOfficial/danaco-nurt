@@ -984,7 +984,7 @@ pub fn write_atomic(
             fs.rename(scope, &temp, target, RenameMode::Replace)
         });
     if let Err(error) = written {
-        let _ = fs.remove_file(scope, &temp);
+        fs.remove_file(scope, &temp).ok();
         return Err(error);
     }
     let parent = target.parent();
@@ -1905,10 +1905,10 @@ pub(crate) mod tests {
     proptest! {
         #[test]
         fn decoding_arbitrary_bytes_never_panics(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
-            let _ = Manifest::decode(&bytes);
-            let _ = StateRecord::decode(&bytes);
-            let _ = Items::decode(&bytes);
-            let _ = parse_rows(&bytes);
+            Manifest::decode(&bytes).ok();
+            StateRecord::decode(&bytes).ok();
+            Items::decode(&bytes).ok();
+            parse_rows(&bytes).ok();
         }
 
         #[test]
@@ -1916,7 +1916,7 @@ pub(crate) mod tests {
             let mut bytes = sample().encode().unwrap();
             let position = position % bytes.len();
             bytes[position] = byte;
-            let _ = Manifest::decode(&bytes);
+            Manifest::decode(&bytes).ok();
         }
     }
 

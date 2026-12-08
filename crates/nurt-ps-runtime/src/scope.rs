@@ -180,7 +180,7 @@ impl Interp {
                 let text = self.location_text();
                 Value::from(text)
             }
-            "pid" => Value::Int32(std::process::id() as i32),
+            "pid" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(std::process::id())),
             "home" => Value::from(self.home_dir().to_string_lossy().into_owned()),
             "args" => Value::array(self.frame().args.clone()),
             // Without pipeline input the host may give the script its own
@@ -238,9 +238,9 @@ impl Interp {
         object.set_note("ExpectingInput", Value::Bool(frame.expecting_input));
         object.set_note(
             "ScriptLineNumber",
-            Value::Int32(frame.span.start.line as i32),
+            Value::Int32(num_traits::AsPrimitive::<i32>::as_(frame.span.start.line)),
         );
-        object.set_note("OffsetInLine", Value::Int32(frame.span.start.column as i32));
+        object.set_note("OffsetInLine", Value::Int32(num_traits::AsPrimitive::<i32>::as_(frame.span.start.column)));
         object.set_note(
             "ScriptName",
             match &frame.file {

@@ -70,8 +70,8 @@ pub(crate) fn ver(interpreter: &mut Interpreter, invocation: &Invocation<'_>) ->
     if !trim_blanks(invocation.arguments).is_empty() {
         return interpreter.syntax_error();
     }
-    let _ = invocation.io.write_line(1, "");
-    let _ = invocation.io.write_line(1, &version_banner());
+    invocation.io.write_line(1, "").ok();
+    invocation.io.write_line(1, &version_banner()).ok();
     interpreter.finish_keep()
 }
 
@@ -137,7 +137,7 @@ pub(crate) fn vol(interpreter: &mut Interpreter, invocation: &Invocation<'_>) ->
         return interpreter.finish(LEVEL_FAILURE);
     };
     for line in volume_lines(drive, &info) {
-        let _ = invocation.io.write_line(1, &line);
+        invocation.io.write_line(1, &line).ok();
     }
     interpreter.finish(0)
 }
@@ -147,9 +147,9 @@ pub(crate) fn chcp(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
     let operand = trim_blanks(invocation.arguments);
     if operand.is_empty() {
         let page = interpreter.system.code_page;
-        let _ = invocation
+        invocation
             .io
-            .write_line(1, &format!("Active code page: {page}"));
+            .write_line(1, &format!("Active code page: {page}")).ok();
         return interpreter.finish(0);
     }
     let Ok(page) = operand.parse::<u16>() else {
@@ -161,9 +161,9 @@ pub(crate) fn chcp(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
         return interpreter.finish(LEVEL_FAILURE);
     }
     interpreter.system.code_page = page;
-    let _ = invocation
+    invocation
         .io
-        .write_line(1, &format!("Active code page: {page}"));
+        .write_line(1, &format!("Active code page: {page}")).ok();
     interpreter.finish(0)
 }
 
@@ -176,7 +176,7 @@ pub(crate) fn verify(interpreter: &mut Interpreter, invocation: &Invocation<'_>)
         } else {
             "off"
         };
-        let _ = invocation.io.write_line(1, &format!("VERIFY is {state}."));
+        invocation.io.write_line(1, &format!("VERIFY is {state}.")).ok();
         return interpreter.finish_keep();
     }
     if operand.eq_ignore_ascii_case("on") {

@@ -1214,7 +1214,7 @@ impl Module for ClientModule {
         Ok(match name {
             "defaultrequestheaders" => Some(state.default_headers.clone()),
             "timeout" => Some(Value::TimeSpan(PsTimeSpan::from_ticks(
-                (state.timeout_seconds * 10_000_000.0) as i64,
+                num_traits::AsPrimitive::<i64>::as_(state.timeout_seconds * 10_000_000.0),
             ))),
             "baseaddress" => Some(match &state.base_address {
                 Some(text) => Value::string(text.as_str()),

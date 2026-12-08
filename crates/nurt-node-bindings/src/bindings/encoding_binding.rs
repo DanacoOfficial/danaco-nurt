@@ -99,8 +99,8 @@ fn encode_into(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     {
         scope.with_bytes(results, &mut |slots: &mut [u8]| {
             if slots.len() >= 8 {
-                slots[..4].copy_from_slice(&(read as u32).to_ne_bytes());
-                slots[4..8].copy_from_slice(&(written as u32).to_ne_bytes());
+                slots[..4].copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(read).to_ne_bytes());
+                slots[4..8].copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(written).to_ne_bytes());
             }
         });
     }

@@ -146,23 +146,23 @@ enum Reader {
 
 fn setup_terminal(shell: &mut Shell) {
     for signal in IGNORED_SIGNALS {
-        let _ = sys::set_signal(signal, Disposition::Ignore);
+        sys::set_signal(signal, Disposition::Ignore).ok();
     }
     if !sys::isatty(0) {
-        let _ = sys::set_signal(libc::SIGTTIN, Disposition::Ignore);
+        sys::set_signal(libc::SIGTTIN, Disposition::Ignore).ok();
         return;
     }
     for _ in 0..16 {
         match sys::tcgetpgrp(0) {
             Ok(foreground) if foreground != sys::getpgrp() => {
-                let _ = sys::kill(-sys::getpgrp(), libc::SIGTTIN);
+                sys::kill(-sys::getpgrp(), libc::SIGTTIN).ok();
             }
             _ => break,
         }
     }
-    let _ = sys::set_signal(libc::SIGTTIN, Disposition::Ignore);
-    let _ = sys::setpgid(0, 0);
-    let _ = sys::tcsetpgrp(0, sys::getpgrp());
+    sys::set_signal(libc::SIGTTIN, Disposition::Ignore).ok();
+    sys::setpgid(0, 0).ok();
+    sys::tcsetpgrp(0, sys::getpgrp()).ok();
     shell.state.options.monitor = true;
 }
 
@@ -199,9 +199,9 @@ fn build_editor(shell: &Shell, handle: ShellHandle) -> Reedline {
 /// the keys that walk through the history see what `history` shows.
 fn sync_editor_history(editor: &mut Reedline, shell: &Shell) {
     let list = editor.history_mut();
-    let _ = list.clear();
+    list.clear().ok();
     for entry in &shell.history.entries {
-        let _ = list.save(HistoryItem::from_command_line(entry.text.clone()));
+        list.save(HistoryItem::from_command_line(entry.text.clone())).ok();
     }
 }
 
@@ -219,13 +219,13 @@ fn run_bound_command(shell: &mut Shell, editor: &mut Reedline, host: &str) {
     };
     let line = editor.current_buffer_contents().to_owned();
     let point = editor.current_insertion_point();
-    let _ = shell.state.vars.set_scalar("READLINE_LINE", line.clone());
-    let _ = shell
+    shell.state.vars.set_scalar("READLINE_LINE", line.clone()).ok();
+    shell
         .state
         .vars
-        .set_scalar("READLINE_POINT", point.to_string());
+        .set_scalar("READLINE_POINT", point.to_string()).ok();
     let saved = shell.state.status;
-    let _ = shell.run_script_text(&command, false);
+    shell.run_script_text(&command, false).ok();
     shell.state.status = saved;
     let new_line = shell
         .state
@@ -239,8 +239,8 @@ fn run_bound_command(shell: &mut Shell, editor: &mut Reedline, host: &str) {
         .and_then(|text| text.trim().parse::<usize>().ok())
         .unwrap_or(point)
         .min(new_line.len());
-    let _ = shell.state.vars.unset("READLINE_LINE");
-    let _ = shell.state.vars.unset("READLINE_POINT");
+    shell.state.vars.unset("READLINE_LINE").ok();
+    shell.state.vars.unset("READLINE_POINT").ok();
     if new_line != line || new_point != point {
         editor.run_edit_commands(&[
             EditCommand::Clear,
@@ -289,9 +289,9 @@ fn read_plain_line(prompt_text: &str, echo: bool) -> Option<String> {
         // Readline writes a line break inside a prompt as carriage return and
         // line feed, also when the output is not a terminal.
         let shown = prompt_text.replace('\n', "\r\n");
-        let _ = std::io::stderr().write_all(shown.as_bytes());
+        std::io::stderr().write_all(shown.as_bytes()).ok();
     } else {
-        let _ = std::io::stderr().write_all(prompt_text.as_bytes());
+        std::io::stderr().write_all(prompt_text.as_bytes()).ok();
     }
     let mut bytes = Vec::new();
     loop {
@@ -309,7 +309,7 @@ fn read_plain_line(prompt_text: &str, echo: bool) -> Option<String> {
     if echo {
         let mut shown = bytes.clone();
         shown.push(b'\n');
-        let _ = std::io::stderr().write_all(&shown);
+        std::io::stderr().write_all(&shown).ok();
     }
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
@@ -485,8 +485,8 @@ fn update_window_size(shell: &mut Shell) {
         return;
     }
     if let Some((rows, columns)) = sys::window_size(2).or_else(|| sys::window_size(0)) {
-        let _ = shell.state.vars.set_scalar("LINES", rows.to_string());
-        let _ = shell.state.vars.set_scalar("COLUMNS", columns.to_string());
+        shell.state.vars.set_scalar("LINES", rows.to_string()).ok();
+        shell.state.vars.set_scalar("COLUMNS", columns.to_string()).ok();
     }
 }
 
@@ -548,7 +548,7 @@ pub(crate) fn run(shell: &mut Shell) -> i32 {
             .unwrap_or_default();
         for command in commands {
             let saved = shell.state.status;
-            let _ = shell.run_script_text(&command, false);
+            shell.run_script_text(&command, false).ok();
             shell.state.status = saved;
         }
         if let Err(Interrupt::Exit(code)) = shell.run_pending_traps() {

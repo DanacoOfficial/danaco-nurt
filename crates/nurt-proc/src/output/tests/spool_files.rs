@@ -247,7 +247,7 @@ fn the_tail_of_a_limit_is_a_quarter_of_it_and_at_most_64_mib() {
         Keep::of(Some(gib), true),
         Keep {
             head: gib - 64 * mib,
-            tail: 64 * mib as usize
+            tail: 64 * num_traits::AsPrimitive::<usize>::as_(mib)
         }
     );
     assert_eq!(Keep::of(Some(0), true), Keep { head: 0, tail: 0 });

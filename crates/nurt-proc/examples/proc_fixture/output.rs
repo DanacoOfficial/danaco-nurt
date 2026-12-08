@@ -84,7 +84,7 @@ fn emit_encoding(name: &str) -> Option<()> {
 fn emit_binary(length: usize) -> Option<()> {
     let (multiplier, increment) = BINARY_STEP;
     let bytes: Vec<u8> = (0..length)
-        .map(|index| ((index * multiplier + increment) % 256) as u8)
+        .map(|index| num_traits::AsPrimitive::<u8>::as_((index * multiplier + increment) % 256))
         .collect();
     let mut stdout = std::io::stdout().lock();
     stdout.write_all(&bytes).ok()?;

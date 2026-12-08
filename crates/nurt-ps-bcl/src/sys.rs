@@ -266,7 +266,7 @@ impl Module for EnvironmentModule {
                 )?
             }
             "processorcount" => Value::Int32(
-                std::thread::available_parallelism().map_or(1, std::num::NonZero::get) as i32,
+                num_traits::AsPrimitive::<i32>::as_(std::thread::available_parallelism().map_or(1, std::num::NonZero::get)),
             ),
             "is64bitoperatingsystem" | "is64bitprocess" => {
                 Value::Bool(cfg!(target_pointer_width = "64"))
@@ -274,11 +274,11 @@ impl Module for EnvironmentModule {
             "currentdirectory" => {
                 Value::string(cx.process_directory().to_string_lossy().into_owned())
             }
-            "tickcount64" => Value::Int64((sysinfo::System::uptime().unwrap_or(0) as i64) * 1000),
+            "tickcount64" => Value::Int64(num_traits::AsPrimitive::<i64>::as_(sysinfo::System::uptime().unwrap_or(0)) * 1000),
             "tickcount" => {
-                Value::Int32(((sysinfo::System::uptime().unwrap_or(0) as i64) * 1000) as i32)
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<i64>::as_(sysinfo::System::uptime().unwrap_or(0)) * 1000))
             }
-            "processid" => Value::Int32(std::process::id() as i32),
+            "processid" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(std::process::id())),
             "currentmanagedthreadid" => Value::Int32(1),
             "systempagesize" => Value::Int32(4096),
             "hasshutdownstarted" => Value::Bool(false),
@@ -376,13 +376,13 @@ impl Module for EnvironmentModule {
                 Ok(Some(string_array(cx, &drives)))
             }
             ("exit", 1) => {
-                let code = to_i64(cx, &args[0])? as i32;
-                let _ = std::io::stdout().flush();
-                let _ = std::io::stderr().flush();
+                let code = num_traits::AsPrimitive::<i32>::as_(to_i64(cx, &args[0])?);
+                std::io::stdout().flush().ok();
+                std::io::stderr().flush().ok();
                 std::process::exit(code)
             }
             ("failfast", 1 | 2) => {
-                let _ = std::io::stdout().flush();
+                std::io::stdout().flush().ok();
                 std::process::exit(134)
             }
             _ => Ok(None),
@@ -557,7 +557,7 @@ impl Module for ConsoleModule {
                 make("System.Text.Encoding", e)?
             }
             "windowwidth" | "bufferwidth" | "largestwindowwidth" => {
-                Value::Int32(cx.host().width() as i32)
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(cx.host().width()))
             }
             "windowheight" | "bufferheight" | "largestwindowheight" => Value::Int32(30),
             "cursorleft" | "cursortop" | "windowleft" | "windowtop" => Value::Int32(0),

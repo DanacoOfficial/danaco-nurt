@@ -73,7 +73,7 @@ pub(crate) fn param_detail(param: &ParamSpec) -> String {
     if param.required {
         detail.push_str(", required");
     } else if let Some(default) = &param.default {
-        let _ = write!(detail, ", default {default}");
+        write!(detail, ", default {default}").ok();
     }
     detail
 }
@@ -147,7 +147,7 @@ pub(crate) fn full_signature(spec: &StageSpec, variant: Variant) -> FullSignatur
         if param.required {
             label.push_str(&body);
         } else {
-            let _ = write!(label, "[{body}]");
+            write!(label, "[{body}]").ok();
         }
         params.push((start..label.len(), param));
     }
@@ -168,23 +168,23 @@ pub(crate) fn command_markdown(spec: &StageSpec, variant: Variant) -> String {
         signature(spec, variant),
         spec.summary
     );
-    let _ = writeln!(
+    writeln!(
         text,
         "Group `{}`, category `{}`, effect `{}`.",
         spec.group,
         tag(serde_json::to_value(spec.category)),
         tag(serde_json::to_value(spec.effect))
-    );
+    ).ok();
     if !spec.params.is_empty() {
         text.push_str("\nParameters:\n\n");
         for param in &spec.params {
-            let _ = writeln!(
+            writeln!(
                 text,
                 "- `{}` ({}): {}",
                 param.name,
                 param_detail(param),
                 param.summary
-            );
+            ).ok();
         }
     }
     text
@@ -205,7 +205,7 @@ pub(crate) fn param_markdown(spec: &StageSpec, param: &ParamSpec, variant: Varia
     let values = enum_values(param);
     if !values.is_empty() {
         let listed: Vec<String> = values.iter().map(|value| format!("`{value}`")).collect();
-        let _ = write!(text, " Values: {}.", listed.join(", "));
+        write!(text, " Values: {}.", listed.join(", ")).ok();
     }
     text.push('\n');
     text

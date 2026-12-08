@@ -109,7 +109,7 @@ impl Events {
     fn send_json(&self, params: Value) {
         if let Some(sender) = &self.sender {
             // The receiver is gone only when the output of the server failed.
-            let _ = sender.send(protocol::notification(EVENT_METHOD, params));
+            sender.send(protocol::notification(EVENT_METHOD, params)).ok();
         }
     }
 }

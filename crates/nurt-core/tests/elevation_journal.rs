@@ -142,7 +142,7 @@ impl Drop for World {
         // The journal directory is created in the first writable ancestor of
         // the state directory; the name is private to this test.
         for ancestor in self.dir.path().ancestors() {
-            let _ = std::fs::remove_dir_all(ancestor.join(&self.journal_name));
+            std::fs::remove_dir_all(ancestor.join(&self.journal_name)).ok();
         }
     }
 }

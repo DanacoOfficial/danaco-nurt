@@ -547,7 +547,7 @@ fn parse_pss_params(content: &[u8]) -> der::DerResult<PssParams> {
         }
     }
     if let Some(salt) = reader.context(2)? {
-        params.salt_length = Some(Reader::new(salt).small()? as u32);
+        params.salt_length = Some(num_traits::AsPrimitive::<u32>::as_(Reader::new(salt).small()?));
     }
     if params.hash.is_some() && params.mgf1_hash.is_none() {
         params.mgf1_hash = Some("sha1".to_owned());
@@ -891,7 +891,7 @@ fn pbes2_decrypt(bytes: &[u8], passphrase: &[u8]) -> JsResult<Vec<u8>> {
         }
         let mut kdf_params = kdf.sequence()?;
         let salt = kdf_params.expect_tag(der::OCTET_STRING)?.to_vec();
-        let iterations = kdf_params.small()? as u32;
+        let iterations = num_traits::AsPrimitive::<u32>::as_(kdf_params.small()?);
         if kdf_params.peek_tag() == Some(der::INTEGER) {
             kdf_params.small()?;
         }
@@ -1839,7 +1839,7 @@ pub(crate) fn equals(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
         Some(other) => {
             let a = handle.data.borrow();
             let b = other.data.borrow();
-            a.kind == b.kind && fingerprint(&a) == fingerprint(&b)
+            a.kind.total_cmp(&b.kind).is_eq() && fingerprint(&a) == fingerprint(&b)
         }
         None => false,
     };
@@ -1919,7 +1919,7 @@ fn incompatible_raw() -> Thrown {
 pub(crate) fn export_ec_public_raw(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let handle = this_key(scope, call)?;
     let form = call.arg(scope, 0);
-    let form = scope.as_number(form).unwrap_or(4.0) as u32;
+    let form = num_traits::AsPrimitive::<u32>::as_(scope.as_number(form).unwrap_or(4.0));
     let (curve, point) = match handle.data.borrow().asymmetric() {
         Some(Asymmetric::Ec { curve, point, .. }) => (*curve, point.clone()),
         _ => return Err(unsupported()),

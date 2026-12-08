@@ -267,7 +267,7 @@ fn toml_escape(text: &str) -> String {
             '\\' => out.push_str("\\\\"),
             '"' => out.push_str("\\\""),
             c if c.is_control() => {
-                let _ = write!(out, "\\u{:04X}", u32::from(c));
+                write!(out, "\\u{:04X}", u32::from(c)).ok();
             }
             c => out.push(c),
         }

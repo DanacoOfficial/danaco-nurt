@@ -492,7 +492,7 @@ fn write_atomic(path: &Path, bytes: &[u8], private: bool) -> Result<()> {
     let temp = path.with_file_name(format!(".{name}.{}.{counter}.tmp", std::process::id()));
     let result = write_new(&temp, bytes, private).and_then(|()| fs::rename(&temp, path));
     result.map_err(|error| {
-        let _ = fs::remove_file(&temp);
+        fs::remove_file(&temp).ok();
         io_error(&format!("write {}", path.display()), &error)
     })
 }

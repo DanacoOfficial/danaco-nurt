@@ -3345,7 +3345,7 @@ fn environment_and_console() {
     );
     let console_type = must(c.ty(console).map(Value::Type));
     if let Value::Type(ty) = &console_type {
-        let _ = ty.set_static("ForegroundColor", red, &mut c);
+        ty.set_static("ForegroundColor", red, &mut c).ok();
     }
     assert_value!(
         c,

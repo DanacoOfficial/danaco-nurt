@@ -157,18 +157,18 @@ fn run_case(script_path: &Path) -> Outcome {
     let mut child = command.spawn().unwrap();
     let mut stdin = child.stdin.take().unwrap();
     let writer = std::thread::spawn(move || {
-        let _ = stdin.write_all(&input);
+        stdin.write_all(&input).ok();
     });
     let mut out_pipe = child.stdout.take().unwrap();
     let mut err_pipe = child.stderr.take().unwrap();
     let out_reader = std::thread::spawn(move || {
         let mut buffer = Vec::new();
-        let _ = out_pipe.read_to_end(&mut buffer);
+        out_pipe.read_to_end(&mut buffer).ok();
         buffer
     });
     let err_reader = std::thread::spawn(move || {
         let mut buffer = Vec::new();
-        let _ = err_pipe.read_to_end(&mut buffer);
+        err_pipe.read_to_end(&mut buffer).ok();
         buffer
     });
     let started = Instant::now();
@@ -178,13 +178,13 @@ fn run_case(script_path: &Path) -> Outcome {
             Some(status) => break status,
             None if started.elapsed() > CASE_TIMEOUT => {
                 timed_out = true;
-                let _ = child.kill();
+                child.kill().ok();
                 break child.wait().unwrap();
             }
             None => std::thread::sleep(Duration::from_millis(2)),
         }
     };
-    let _ = writer.join();
+    writer.join().ok();
     let stdout = out_reader.join().unwrap();
     let stderr = err_reader.join().unwrap();
     let code = if timed_out {

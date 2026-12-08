@@ -252,7 +252,7 @@ impl ServiceModule for MockModule {
         );
         *lock(&self.stop) = Some(ctx.stop.clone());
         *lock(&self.events) = Some(Arc::clone(&ctx.events));
-        let _ = ctx.stop.wait_timeout(Duration::MAX);
+        _ = ctx.stop.wait_timeout(Duration::MAX);
         lock(&self.events).take();
         Ok(())
     }

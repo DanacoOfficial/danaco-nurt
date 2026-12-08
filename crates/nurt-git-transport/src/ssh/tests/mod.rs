@@ -247,7 +247,7 @@ impl server::Handler for Connection {
                 reply.accept().await;
                 tokio::spawn(async move {
                     let mut stream = channel.into_stream();
-                    let _ = tokio::io::copy_bidirectional(&mut stream, &mut tcp).await;
+                    tokio::io::copy_bidirectional(&mut stream, &mut tcp).await.ok();
                 });
             }
             Err(_) => reply.reject(ChannelOpenFailure::ConnectFailed).await,
@@ -356,10 +356,10 @@ impl TestServer {
 impl Drop for TestServer {
     fn drop(&mut self) {
         if let Some(stop) = self.stop.take() {
-            let _ = stop.send(());
+            stop.send(()).ok();
         }
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }
@@ -397,7 +397,7 @@ async fn serve(
                 let config = Arc::clone(&config);
                 tokio::spawn(async move {
                     if let Ok(session) = server::run_stream(config, stream, handler).await {
-                        let _ = session.await;
+                        session.await.ok();
                     }
                 });
             }

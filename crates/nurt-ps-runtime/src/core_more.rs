@@ -183,7 +183,7 @@ fn wait_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         .get("Timeout")
         .and_then(crate::convert::int_of)
         .filter(|n| *n >= 0)
-        .map(|n| (n as u64) * 1000);
+        .map(|n| num_traits::AsPrimitive::<u64>::as_(n) * 1000);
     let any = flag(cx, "Any");
     let ip = interp_of(cx)?;
     let jobs = ip.select_jobs(&values, &ids, &names);
@@ -197,7 +197,7 @@ fn wait_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
                     break 'outer;
                 }
             }
-            if jobs.is_empty() || timeout.is_some_and(|t| start.elapsed().as_millis() as u64 >= t) {
+            if jobs.is_empty() || timeout.is_some_and(|t| num_traits::AsPrimitive::<u64>::as_(start.elapsed().as_millis()) >= t) {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));

@@ -989,7 +989,7 @@ impl Module for RegexModule {
             }
             ("getgroupnames", 0) => Ok(Some(crate::util::string_array(cx, &r.names))),
             ("getgroupnumbers", 0) => {
-                let numbers: Vec<i32> = (0..r.names.len() as i32).collect();
+                let numbers: Vec<i32> = (0..num_traits::AsPrimitive::<i32>::as_(r.names.len())).collect();
                 Ok(Some(crate::util::int_array(cx, &numbers)))
             }
             ("groupnamefromnumber", 1) => {
@@ -1004,7 +1004,7 @@ impl Module for RegexModule {
                     r.names
                         .iter()
                         .position(|n| *n == wanted)
-                        .map_or(-1, |p| p as i32),
+                        .map_or(-1, num_traits::AsPrimitive::<i32>::as_),
                 )))
             }
             _ => Ok(None),
@@ -1135,8 +1135,8 @@ impl Module for MatchModule {
         Ok(Some(match name {
             "success" => Value::Bool(whole.success),
             "value" => Value::string(whole.value.as_str()),
-            "index" => Value::Int32(whole.index as i32),
-            "length" => Value::Int32(whole.length as i32),
+            "index" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(whole.index)),
+            "length" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(whole.length)),
             "name" => Value::string("0"),
             "groups" => {
                 let mut items = Vec::with_capacity(m.groups.len());
@@ -1239,8 +1239,8 @@ impl Module for GroupModule {
         Ok(Some(match name {
             "success" => Value::Bool(info.success),
             "value" => Value::string(info.value.as_str()),
-            "index" => Value::Int32(info.index as i32),
-            "length" => Value::Int32(info.length as i32),
+            "index" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(info.index)),
+            "length" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(info.length)),
             "name" => Value::string(info.name.as_str()),
             "captures" => list_value(
                 "System.Text.RegularExpressions.CaptureCollection",
@@ -1289,7 +1289,7 @@ impl Module for CollectionModule {
             return Ok(None);
         };
         match name {
-            "count" => Ok(Some(Value::Int32(l.items.len() as i32))),
+            "count" => Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(l.items.len())))),
             "issynchronized" => Ok(Some(Value::Bool(false))),
             "isreadonly" => Ok(Some(Value::Bool(true))),
             "keys" => Ok(Some(Value::array(

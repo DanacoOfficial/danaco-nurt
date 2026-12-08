@@ -232,11 +232,11 @@ fn computer_info_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
         ("CsUserName".to_owned(), text_or_null(&record, "user")),
         (
             "CsNumberOfLogicalProcessors".to_owned(),
-            Value::Int32(ji64(&record, "cpus").unwrap_or(0) as i32),
+            Value::Int32(num_traits::AsPrimitive::<i32>::as_(ji64(&record, "cpus").unwrap_or(0))),
         ),
         (
             "CsTotalPhysicalMemory".to_owned(),
-            Value::UInt64(memory.max(0) as u64),
+            Value::UInt64(num_traits::AsPrimitive::<u64>::as_(memory.max(0))),
         ),
         ("OsName".to_owned(), Value::from(os_name)),
         ("OsVersion".to_owned(), text_or_null(&record, "os_version")),
@@ -248,7 +248,7 @@ fn computer_info_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
         (
             "OsFreePhysicalMemory".to_owned(),
             match free {
-                Some(bytes) => Value::UInt64((bytes.max(0) / 1024) as u64),
+                Some(bytes) => Value::UInt64(num_traits::AsPrimitive::<u64>::as_(bytes.max(0) / 1024)),
                 None => Value::Null,
             },
         ),
@@ -401,14 +401,14 @@ fn test_connection_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args
                     "System.Object",
                 ],
                 vec![
-                    ("Ping", Value::Int32(index as i32 + 1)),
+                    ("Ping", Value::Int32(num_traits::AsPrimitive::<i32>::as_(index) + 1)),
                     ("Source", Value::from(source.as_str())),
                     ("Destination", Value::from(target.as_str())),
                     ("Address", Value::from(address.as_str())),
                     (
                         "Latency",
                         match (ok, latency) {
-                            (true, Some(ms)) => Value::Int64(ms.round() as i64),
+                            (true, Some(ms)) => Value::Int64(num_traits::AsPrimitive::<i64>::as_(ms.round())),
                             _ => Value::Int64(0),
                         },
                     ),
@@ -488,7 +488,7 @@ fn resolve_dns_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
                     Value::from(jstr(&record, "name").unwrap_or_else(|| name.clone())),
                 ),
                 ("Type", Value::from(record_type)),
-                ("TTL", Value::Int32(ttl_seconds as i32)),
+                ("TTL", Value::Int32(num_traits::AsPrimitive::<i32>::as_(ttl_seconds))),
                 ("Section", Value::from("Answer")),
             ];
             properties.extend(extra);
@@ -549,7 +549,7 @@ fn test_net_connection_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &
                         &["System.Net.NetworkInformation.PingReply", "System.Object"],
                         vec![
                             ("Status", Value::from("Success")),
-                            ("RoundtripTime", Value::Int64(ms.round() as i64)),
+                            ("RoundtripTime", Value::Int64(num_traits::AsPrimitive::<i64>::as_(ms.round()))),
                         ],
                     ),
                     None => Value::Null,

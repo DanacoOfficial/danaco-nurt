@@ -286,7 +286,7 @@ fn pss_salt(key: &Asymmetric, options: &SignOptions) -> i32 {
         return salt;
     }
     match key {
-        Asymmetric::Rsa { pss: Some(pss), .. } => pss.salt_length.map_or(SALT_MAX_OR_AUTO, |salt| salt as i32),
+        Asymmetric::Rsa { pss: Some(pss), .. } => pss.salt_length.map_or(SALT_MAX_OR_AUTO, num_traits::AsPrimitive::<i32>::as_),
         _ => SALT_MAX_OR_AUTO,
     }
 }
@@ -311,7 +311,7 @@ pub(crate) fn sign(key: &Asymmetric, digest: Option<&str>, data: &[u8], options:
                     let salt = match pss_salt(key, options) {
                         SALT_DIGEST => hashed.len(),
                         SALT_MAX_OR_AUTO => em_length.saturating_sub(hashed.len() + 2),
-                        salt if salt >= 0 => salt as usize,
+                        salt if salt >= 0 => num_traits::AsPrimitive::<usize>::as_(salt),
                         _ => return Err(ossl("ERR_OSSL_RSA_INVALID_SALT_LENGTH", "error:02000096:rsa routines::invalid salt length")),
                     };
                     pss_encode(name, &hashed, bits, salt)?
@@ -374,7 +374,7 @@ pub(crate) fn verify(
                     let salt = match pss_salt(key, options) {
                         SALT_DIGEST => Some(hashed.len()),
                         SALT_MAX_OR_AUTO => None,
-                        salt if salt >= 0 => Some(salt as usize),
+                        salt if salt >= 0 => Some(num_traits::AsPrimitive::<usize>::as_(salt)),
                         _ => return Ok(false),
                     };
                     Ok(pss_verify(name, &hashed, &block, bits, salt))
@@ -622,7 +622,7 @@ pub(crate) fn update(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
 }
 
 fn optional_int(scope: &mut dyn Scope, value: Value) -> Option<i32> {
-    scope.as_number(value).map(|number| number as i32)
+    scope.as_number(value).map(num_traits::AsPrimitive::<i32>::as_)
 }
 
 fn key_arguments(scope: &mut dyn Scope, call: &CallInfo<'_>, first: usize) -> [Value; 5] {

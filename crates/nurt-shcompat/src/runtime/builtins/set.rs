@@ -340,12 +340,12 @@ pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
                             if option == "posix" && shell.state.dialect == Dialect::Bash {
                                 // Posix mode is mirrored in `POSIXLY_CORRECT`.
                                 if on {
-                                    let _ = shell
+                                    shell
                                         .state
                                         .vars
-                                        .set_scalar("POSIXLY_CORRECT", "y".to_owned());
+                                        .set_scalar("POSIXLY_CORRECT", "y".to_owned()).ok();
                                 } else {
-                                    let _ = shell.state.vars.unset("POSIXLY_CORRECT");
+                                    shell.state.vars.unset("POSIXLY_CORRECT").ok();
                                 }
                             }
                         }

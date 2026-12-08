@@ -257,7 +257,7 @@ pub(crate) fn exec(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
             libc::SIGTTIN,
             libc::SIGTTOU,
         ] {
-            let _ = sys::set_signal(signal, Disposition::Default);
+            sys::set_signal(signal, Disposition::Default).ok();
         }
     }
     let error = Process::new(&path)
@@ -418,7 +418,7 @@ pub(crate) fn command(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
     if flags.contains(&'p') {
         let saved = shell.state.vars.snapshot("PATH");
         let default = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-        let _ = shell.state.vars.set_scalar("PATH", default.to_owned());
+        shell.state.vars.set_scalar("PATH", default.to_owned()).ok();
         let result = shell.dispatch(rest, &[], &[], false);
         shell.state.vars.restore("PATH", saved);
         return result;
@@ -700,13 +700,13 @@ pub(crate) fn trap(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
             None => {
                 shell.traps.remove(&key);
                 if let TrapKey::Signal(number) = key {
-                    let _ = sys::set_signal(number, Disposition::Default);
+                    sys::set_signal(number, Disposition::Default).ok();
                 }
             }
             Some("") => {
                 shell.traps.insert(key, String::new());
                 if let TrapKey::Signal(number) = key {
-                    let _ = sys::set_signal(number, Disposition::Ignore);
+                    sys::set_signal(number, Disposition::Ignore).ok();
                 }
             }
             Some(text) => {
@@ -715,7 +715,7 @@ pub(crate) fn trap(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
                     shell.return_trap_depth = Some(shell.frames.len());
                 }
                 if let TrapKey::Signal(number) = key {
-                    let _ = sys::set_signal(number, Disposition::Catch);
+                    sys::set_signal(number, Disposition::Catch).ok();
                 }
             }
         }

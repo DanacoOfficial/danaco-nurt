@@ -77,7 +77,7 @@ fn layout_digits(negative: bool, digits: &str, exponent: i32, high: i32) -> Stri
         text.push(if exponent < 0 { '-' } else { '+' });
         text.push_str(&format!("{:02}", exponent.abs()));
     } else if exponent >= 0 {
-        let integer_length = exponent as usize + 1;
+        let integer_length = num_traits::AsPrimitive::<usize>::as_(exponent) + 1;
         if digits.len() <= integer_length {
             text.push_str(digits);
             for _ in digits.len()..integer_length {
@@ -225,15 +225,15 @@ impl Dec {
     /// Multiplies by ten to the `places`.
     pub(crate) fn shifted(&self, places: i32) -> Dec {
         let mut all = format!("{}{}", self.int, self.frac);
-        let mut point = self.int.len() as i32 + places;
+        let mut point = num_traits::AsPrimitive::<i32>::as_(self.int.len()) + places;
         while point < 0 {
             all.insert(0, '0');
             point += 1;
         }
-        while point as usize > all.len() {
+        while num_traits::AsPrimitive::<usize>::as_(point) > all.len() {
             all.push('0');
         }
-        let (int, frac) = all.split_at(point as usize);
+        let (int, frac) = all.split_at(num_traits::AsPrimitive::<usize>::as_(point));
         let trimmed = int.trim_start_matches('0');
         Dec {
             negative: self.negative,
@@ -295,7 +295,7 @@ impl Num {
     fn default_text(self) -> String {
         match self {
             Num::Int(value, _, _) => value.to_string(),
-            Num::Float(value, true) => single_to_string(value as f32),
+            Num::Float(value, true) => single_to_string(num_traits::AsPrimitive::<f32>::as_(value)),
             Num::Float(value, false) => double_to_string(value),
             Num::Dec(value) => value.to_string(),
         }
@@ -351,7 +351,7 @@ fn general_text(number: Num, precision: usize, upper: bool) -> String {
     while digits.len() > 1 && digits.ends_with('0') {
         digits.pop();
     }
-    let text = layout_digits(negative, &digits, exponent, precision as i32);
+    let text = layout_digits(negative, &digits, exponent, num_traits::AsPrimitive::<i32>::as_(precision));
     if upper { text } else { text.replace('E', "e") }
 }
 
@@ -403,7 +403,7 @@ pub(crate) fn format_number(spec: &str, number: Num) -> Result<String, String> {
             } else {
                 (1u128 << bits) - 1
             };
-            let masked = (value as u128) & mask;
+            let masked = num_traits::AsPrimitive::<u128>::as_(value) & mask;
             let mut text = if letter == 'X' {
                 format!("{masked:X}")
             } else {
@@ -725,10 +725,10 @@ fn civil_from_days(days_since_unix: i64) -> (i32, u32, u32) {
     let year = yoe + era * 400;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
-    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    let day = num_traits::AsPrimitive::<u32>::as_(doy - (153 * mp + 2) / 5 + 1);
+    let month = num_traits::AsPrimitive::<u32>::as_(if mp < 10 { mp + 3 } else { mp - 9 });
     let year = if month <= 2 { year + 1 } else { year };
-    (year as i32, month, day)
+    (num_traits::AsPrimitive::<i32>::as_(year), month, day)
 }
 
 fn days_from_civil(year: i32, month: u32, day: u32) -> i64 {
@@ -773,12 +773,12 @@ pub(crate) fn civil_from_ticks(ticks: i64) -> Civil {
         year,
         month,
         day,
-        hour: (seconds / 3600) as u32,
-        minute: ((seconds / 60) % 60) as u32,
-        second: (seconds % 60) as u32,
-        sub_ticks: (in_day % TICKS_PER_SECOND) as u32,
-        weekday: ((days + 1).rem_euclid(7)) as u32,
-        day_of_year: (days - jan_first + 1) as u32,
+        hour: num_traits::AsPrimitive::<u32>::as_(seconds / 3600),
+        minute: num_traits::AsPrimitive::<u32>::as_((seconds / 60) % 60),
+        second: num_traits::AsPrimitive::<u32>::as_(seconds % 60),
+        sub_ticks: num_traits::AsPrimitive::<u32>::as_(in_day % TICKS_PER_SECOND),
+        weekday: num_traits::AsPrimitive::<u32>::as_((days + 1).rem_euclid(7)),
+        day_of_year: num_traits::AsPrimitive::<u32>::as_(days - jan_first + 1),
     }
 }
 
@@ -799,7 +799,7 @@ pub(crate) fn ticks_from_civil(
         || hour > 23
         || minute > 59
         || second > 59
-        || sub_ticks >= TICKS_PER_SECOND as u32
+        || sub_ticks >= num_traits::AsPrimitive::<u32>::as_(TICKS_PER_SECOND)
     {
         return None;
     }

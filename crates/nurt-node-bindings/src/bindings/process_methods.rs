@@ -99,7 +99,7 @@ fn dlopen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let module = call.arg(scope, 0);
     let filename = call.arg(scope, 1);
     let filename = scope.to_rust_string(filename)?;
-    let flags = call.get(2).and_then(|value| scope.as_number(value)).unwrap_or(0.0) as i32;
+    let flags = num_traits::AsPrimitive::<i32>::as_(call.get(2).and_then(|value| scope.as_number(value)).unwrap_or(0.0));
     let Some(loader) = crate::addons::addon_loader() else {
         return Err(errors::node_error(
             nurt_js::ErrorKind::Error,
@@ -132,7 +132,7 @@ fn hrtime_fn(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let ns = hrtime_ns();
     let seconds = ns / 1_000_000_000;
     let nanos = (ns % 1_000_000_000) as u32;
-    let words = [(seconds >> 32) as u32, seconds as u32, nanos];
+    let words = [(seconds >> 32) as u32, num_traits::AsPrimitive::<u32>::as_(seconds), nanos];
     let handle = state(scope)?.hrtime;
     let view = scope
         .persistent_get(handle)
@@ -196,7 +196,7 @@ fn umask(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
             if !(0.0..=4_294_967_295.0).contains(&number) || number.fract() != 0.0 {
                 return Err(errors::out_of_range("mask", ">= 0 && <= 4294967295", &format!("{number}")));
             }
-            Some(number as u32)
+            Some(num_traits::AsPrimitive::<u32>::as_(number))
         }
         _ => return Err(errors::invalid_arg_type(scope, "mask", &["number"], argument)),
     };
@@ -238,7 +238,7 @@ fn uptime(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
 
 fn exit_code_of(scope: &mut dyn Scope, value: Value) -> i32 {
     match scope.kind(value) {
-        ValueKind::Number => scope.as_number(value).map(|number| number as i64 as i32).unwrap_or(0),
+        ValueKind::Number => scope.as_number(value).map(|number| num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<i64>::as_(number))).unwrap_or(0),
         _ => 0,
     }
 }
@@ -249,8 +249,8 @@ fn really_exit(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let environment = Environment::from_scope(scope)?;
     environment.exit_info().set_exiting(true);
     if environment.role().is_main() {
-        let _ = std::io::stdout().flush();
-        let _ = std::io::stderr().flush();
+        std::io::stdout().flush().ok();
+        std::io::stderr().flush().ok();
         std::process::exit(code);
     }
     Err(environment.request_exit(code))
@@ -261,7 +261,7 @@ fn kill(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let (Some(pid), Some(signal)) = (scope.as_number(pid_value), scope.as_number(signal_value)) else {
         return Err(errors::invalid_arg_type(scope, "pid", &["number"], pid_value));
     };
-    let code = sys::kill(pid as i32, signal as i32);
+    let code = sys::kill(num_traits::AsPrimitive::<i32>::as_(pid), num_traits::AsPrimitive::<i32>::as_(signal));
     Ok(scope.number(f64::from(code)))
 }
 
@@ -273,7 +273,7 @@ fn raw_debug(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let argument = call.arg(scope, 0);
     let text = scope.to_rust_string(argument)?;
     let mut stderr = std::io::stderr();
-    let _ = writeln!(stderr, "{text}");
+    writeln!(stderr, "{text}").ok();
     Ok(scope.undefined())
 }
 

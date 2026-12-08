@@ -164,12 +164,12 @@ fn problems(shell: &str) -> String {
             _ => false,
         };
         if !agrees {
-            let _ = writeln!(
+            writeln!(
                 report,
                 "{id} [{}] `{habit}` expected `{}`, got {actual:?}",
                 field("outcome"),
                 field("canonical")
-            );
+            ).ok();
         }
     }
     report

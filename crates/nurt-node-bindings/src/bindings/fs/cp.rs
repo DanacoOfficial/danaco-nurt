@@ -162,7 +162,7 @@ pub fn check_paths(src: &Path, dest: &Path, dereference: bool, recursive: bool) 
     }
     if let Some(parent) = dest.parent()
         && !parent.as_os_str().is_empty() && !parent.exists() {
-            let _ = mkdir_all(parent, 0o777);
+            mkdir_all(parent, 0o777).ok();
         }
     Ok(())
 }

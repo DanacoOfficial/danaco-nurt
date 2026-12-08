@@ -244,7 +244,7 @@ pub(crate) fn aes_cbc_encrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Vec<u8> {
     let mut previous = block_of(iv);
     let pad = 16 - data.len() % 16;
     let mut padded = data.to_vec();
-    padded.extend(std::iter::repeat_n(pad as u8, pad));
+    padded.extend(std::iter::repeat_n(num_traits::AsPrimitive::<u8>::as_(pad), pad));
     let mut out = Vec::with_capacity(padded.len());
     for chunk in padded.chunks(16) {
         let mut block = block_of(chunk);
@@ -712,14 +712,14 @@ impl Cipher {
         let mut tag_length_value = 16;
         if info.is_aead() {
             if tag_length >= 0 {
-                let length = tag_length as usize;
+                let length = num_traits::AsPrimitive::<usize>::as_(tag_length);
                 if !valid_tag_length(info.mode, length) {
                     return Err(invalid_tag_length(length));
                 }
                 tag_length_value = length;
             }
         } else if tag_length >= 0 {
-            return Err(invalid_tag_length(tag_length as usize));
+            return Err(invalid_tag_length(num_traits::AsPrimitive::<usize>::as_(tag_length)));
         }
         let aes = || Aes::new(key).ok_or_else(invalid_key_length);
         let engine = match info.mode {
@@ -872,7 +872,7 @@ impl Cipher {
                 let mut out = Vec::new();
                 if self.encrypt && self.padding {
                     let pad = 16 - self.pending.len() % 16;
-                    let padding = vec![pad as u8; pad];
+                    let padding = vec![num_traits::AsPrimitive::<u8>::as_(pad); pad];
                     out = self.block_step(&padding);
                 } else if !self.pending.is_empty() && !self.pending.len().is_multiple_of(16) {
                     self.engine = None;
@@ -1008,7 +1008,7 @@ pub(crate) fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
         Some(data_bytes(scope, iv, undefined)?)
     };
     let tag_length = call.arg(scope, 4);
-    let tag_length = scope.as_number(tag_length).unwrap_or(-1.0) as i64;
+    let tag_length = num_traits::AsPrimitive::<i64>::as_(scope.as_number(tag_length).unwrap_or(-1.0));
     if info.mode == Mode::Ecb && iv.as_ref().is_some_and(|iv| !iv.is_empty()) {
         return Err(invalid_iv());
     }
@@ -1077,7 +1077,7 @@ pub(crate) fn set_aad(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
 pub(crate) fn get_cipher_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let selector = call.arg(scope, 0);
     let info = match scope.as_number(selector) {
-        Some(nid) => find_nid(nid as u32),
+        Some(nid) => find_nid(num_traits::AsPrimitive::<u32>::as_(nid)),
         None => {
             let name = scope.to_rust_string(selector)?;
             find_cipher(&name)
@@ -1086,13 +1086,13 @@ pub(crate) fn get_cipher_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsR
     let Some(info) = info else { return Ok(scope.undefined()) };
     let key_length = call.arg(scope, 1);
     if let Some(length) = scope.as_number(key_length)
-        && length as usize != info.key_length
+        && num_traits::AsPrimitive::<usize>::as_(length) != info.key_length
     {
         return Ok(scope.undefined());
     }
     let iv_length = call.arg(scope, 2);
     if let Some(length) = scope.as_number(iv_length) {
-        let length = length as usize;
+        let length = num_traits::AsPrimitive::<usize>::as_(length);
         let accepted = match info.mode {
             Mode::Gcm => length > 0,
             Mode::ChaCha20Poly1305 => length == 12,
@@ -1110,7 +1110,7 @@ pub(crate) fn get_cipher_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsR
     if let Some(block_size) = info.block_size() {
         scope.set_number(result, "blockSize", block_size as f64)?;
     }
-    let iv_length = scope.as_number(iv_length).map_or(info.iv_length(), |length| length as usize);
+    let iv_length = scope.as_number(iv_length).map_or(info.iv_length(), num_traits::AsPrimitive::<usize>::as_);
     if iv_length > 0 {
         scope.set_number(result, "ivLength", iv_length as f64)?;
     }

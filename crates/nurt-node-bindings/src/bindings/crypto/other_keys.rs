@@ -135,7 +135,7 @@ fn random(length: usize) -> JsResult<Vec<u8>> {
 }
 
 fn random_below(limit: &BigUint) -> BigUint {
-    let length = (limit.bits() as usize).div_ceil(8) + 8;
+    let length = num_traits::AsPrimitive::<usize>::as_(limit.bits()).div_ceil(8) + 8;
     let bytes = random(length).unwrap_or_else(|_| vec![7; length]);
     BigUint::from_bytes_be(&bytes) % limit
 }
@@ -921,7 +921,7 @@ pub(crate) fn sign(
             let r = signature.r().to_be_bytes();
             let s = signature.s().to_be_bytes();
             if p1363 {
-                let length = (q.bits() as usize).div_ceil(8);
+                let length = num_traits::AsPrimitive::<usize>::as_(q.bits()).div_ceil(8);
                 let mut out = keys::left_pad(&r, length);
                 out.extend(keys::left_pad(&s, length));
                 Ok(out)
@@ -989,7 +989,7 @@ pub(crate) fn verify(
                 return Ok(false);
             };
             let parts = if p1363 {
-                let length = (q.bits() as usize).div_ceil(8);
+                let length = num_traits::AsPrimitive::<usize>::as_(q.bits()).div_ceil(8);
                 if signature.len() != 2 * length {
                     return Ok(false);
                 }
@@ -1081,7 +1081,7 @@ pub(crate) fn shared_secret(private: &OtherKey, public: &OtherKey) -> Option<JsR
             let shared = y.modpow(x, p);
             Ok(keys::left_pad(
                 &shared.to_bytes_be(),
-                (p.bits() as usize).div_ceil(8),
+                num_traits::AsPrimitive::<usize>::as_(p.bits()).div_ceil(8),
             ))
         })()),
         _ => None,
@@ -1154,7 +1154,7 @@ pub(crate) fn generate_named(name: &str) -> Option<JsResult<OtherKey>> {
 
 /// A random odd number of exactly `bits` bits.
 fn random_bits(bits: u64) -> JsResult<BigUint> {
-    let bytes = random((bits as usize).div_ceil(8))?;
+    let bytes = random(num_traits::AsPrimitive::<usize>::as_(bits).div_ceil(8))?;
     let mut value = BigUint::from_bytes_be(&bytes);
     let excess = (bytes.len() as u64) * 8 - bits;
     value >>= excess;

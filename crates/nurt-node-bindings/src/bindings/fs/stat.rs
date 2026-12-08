@@ -89,7 +89,7 @@ impl StatRecord {
 
     /// `st_mode`.
     pub fn mode(&self) -> u32 {
-        self.get(MODE) as u32
+        num_traits::AsPrimitive::<u32>::as_(self.get(MODE))
     }
 
     /// `true` for a directory.
@@ -117,16 +117,16 @@ impl StatRecord {
         };
         StatRecord {
             fields: [
-                meta.dev() as i64,
+                num_traits::AsPrimitive::<i64>::as_(meta.dev()),
                 i64::from(meta.mode()),
-                meta.nlink() as i64,
+                num_traits::AsPrimitive::<i64>::as_(meta.nlink()),
                 i64::from(meta.uid()),
                 i64::from(meta.gid()),
-                meta.rdev() as i64,
-                meta.blksize() as i64,
-                meta.ino() as i64,
-                meta.size() as i64,
-                meta.blocks() as i64,
+                num_traits::AsPrimitive::<i64>::as_(meta.rdev()),
+                num_traits::AsPrimitive::<i64>::as_(meta.blksize()),
+                num_traits::AsPrimitive::<i64>::as_(meta.ino()),
+                num_traits::AsPrimitive::<i64>::as_(meta.size()),
+                num_traits::AsPrimitive::<i64>::as_(meta.blocks()),
                 meta.atime(),
                 meta.atime_nsec(),
                 meta.mtime(),
@@ -195,9 +195,9 @@ impl StatRecord {
     /// does not report on Windows.
     #[must_use]
     pub fn with_identity(mut self, device: u64, inode: u64, links: u64) -> StatRecord {
-        self.fields[DEV] = device as i64;
-        self.fields[INO] = inode as i64;
-        self.fields[NLINK] = links as i64;
+        self.fields[DEV] = num_traits::AsPrimitive::<i64>::as_(device);
+        self.fields[INO] = num_traits::AsPrimitive::<i64>::as_(inode);
+        self.fields[NLINK] = num_traits::AsPrimitive::<i64>::as_(links);
         self
     }
 }
@@ -206,10 +206,10 @@ impl StatRecord {
 /// before the epoch keep a non-negative nanosecond part.
 pub fn split_time(time: SystemTime) -> (i64, i64) {
     match time.duration_since(UNIX_EPOCH) {
-        Ok(after) => (after.as_secs() as i64, i64::from(after.subsec_nanos())),
+        Ok(after) => (num_traits::AsPrimitive::<i64>::as_(after.as_secs()), i64::from(after.subsec_nanos())),
         Err(error) => {
             let before = error.duration();
-            let seconds = -(before.as_secs() as i64);
+            let seconds = -num_traits::AsPrimitive::<i64>::as_(before.as_secs());
             let nanos = i64::from(before.subsec_nanos());
             if nanos > 0 {
                 (seconds - 1, 1_000_000_000 - nanos)

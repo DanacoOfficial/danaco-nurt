@@ -41,6 +41,7 @@ jiff = { workspace = true }
 num-bigint = { workspace = true }
 rust_decimal = { workspace = true }
 uuid = { workspace = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
 nurt-ps-cmdlets = { path = ".", features = ["testing"] }

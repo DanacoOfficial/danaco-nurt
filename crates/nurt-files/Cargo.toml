@@ -44,6 +44,7 @@ kamadak-exif = { workspace = true }
 infer = { workspace = true }
 mime_guess = { workspace = true }
 pdf-extract = { workspace = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
 nurt-testkit = { workspace = true }

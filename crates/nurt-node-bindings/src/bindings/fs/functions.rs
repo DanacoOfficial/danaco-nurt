@@ -55,7 +55,7 @@ fn unit(result: super::errmap::OpResult<()>) -> super::errmap::OpResult<Reply> {
 }
 
 fn mode_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize, default: u32) -> u32 {
-    int_or(scope, call, index, i64::from(default)) as u32
+    num_traits::AsPrimitive::<u32>::as_(int_or(scope, call, index, i64::from(default)))
 }
 
 fn view_length(scope: &mut dyn Scope, value: Value) -> Option<usize> {
@@ -164,7 +164,7 @@ fn run_write(
 
 fn access(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
-    let mode = int_or(scope, call, 1, 0) as i32;
+    let mode = num_traits::AsPrimitive::<i32>::as_(int_or(scope, call, 1, 0));
     run(
         scope,
         state,
@@ -285,7 +285,7 @@ fn close(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsR
 
 fn open(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
-    let flags = int_at(scope, call, 1, "flags")? as i32;
+    let flags = num_traits::AsPrimitive::<i32>::as_(int_at(scope, call, 1, "flags")?);
     let mode = mode_arg(scope, call, 2, 0o666);
     run(
         scope,
@@ -304,7 +304,7 @@ fn open_file_handle(
     call: &CallInfo<'_>,
 ) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
-    let flags = int_at(scope, call, 1, "flags")? as i32;
+    let flags = num_traits::AsPrimitive::<i32>::as_(int_at(scope, call, 1, "flags")?);
     let mode = mode_arg(scope, call, 2, 0o666);
     run(
         scope,
@@ -319,8 +319,8 @@ fn open_file_handle(
 
 fn read(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
-    let offset = int_at(scope, call, 2, "offset")?.max(0) as usize;
-    let length = int_at(scope, call, 3, "length")?.max(0) as usize;
+    let offset = num_traits::AsPrimitive::<usize>::as_(int_at(scope, call, 2, "offset")?.max(0));
+    let length = num_traits::AsPrimitive::<usize>::as_(int_at(scope, call, 3, "length")?.max(0));
     let buffer = buffer_checked(scope, call, 1, offset, length)?;
     let position_value = call.arg(scope, 4);
     let position = position_of(scope, position_value);
@@ -382,8 +382,8 @@ fn write_buffer(
     call: &CallInfo<'_>,
 ) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
-    let offset = int_at(scope, call, 2, "offset")?.max(0) as usize;
-    let length = int_at(scope, call, 3, "length")?.max(0) as usize;
+    let offset = num_traits::AsPrimitive::<usize>::as_(int_at(scope, call, 2, "offset")?.max(0));
+    let length = num_traits::AsPrimitive::<usize>::as_(int_at(scope, call, 3, "length")?.max(0));
     let buffer = buffer_checked(scope, call, 1, offset, length)?;
     let bytes = copy_range(scope, buffer, offset, length).unwrap_or_default();
     let position_value = call.arg(scope, 4);
@@ -394,7 +394,7 @@ fn write_buffer(
         call,
         5,
         6,
-        Box::new(move || ops::write_fd(fd, &bytes, position).map(|count| Reply::Int(count as i64))),
+        Box::new(move || ops::write_fd(fd, &bytes, position).map(|count| Reply::Int(num_traits::AsPrimitive::<i64>::as_(count)))),
     )
 }
 
@@ -427,7 +427,7 @@ fn write_buffers(
         3,
         "write",
         Box::new(move || {
-            ops::write_fd_many(fd, &chunks, position).map(|count| Reply::Int(count as i64))
+            ops::write_fd_many(fd, &chunks, position).map(|count| Reply::Int(num_traits::AsPrimitive::<i64>::as_(count)))
         }),
         Post::default(),
     )
@@ -451,7 +451,7 @@ fn write_string(
         call,
         4,
         5,
-        Box::new(move || ops::write_fd(fd, &bytes, position).map(|count| Reply::Int(count as i64))),
+        Box::new(move || ops::write_fd(fd, &bytes, position).map(|count| Reply::Int(num_traits::AsPrimitive::<i64>::as_(count)))),
     )
 }
 
@@ -461,7 +461,7 @@ fn read_file_utf8(
     call: &CallInfo<'_>,
 ) -> JsResult<Value> {
     let first = call.arg(scope, 0);
-    let flags = int_or(scope, call, 1, 0) as i32;
+    let flags = num_traits::AsPrimitive::<i32>::as_(int_or(scope, call, 1, 0));
     if scope.kind(first) == ValueKind::Number {
         let fd = fd_at(scope, call, 0)?;
         return sync_only(
@@ -498,7 +498,7 @@ fn write_file_utf8(
         None => scope.to_rust_string(data)?.into_bytes(),
     };
     let default_flags = open_flags::O_WRONLY | open_flags::O_CREAT | open_flags::O_TRUNC;
-    let flags = int_or(scope, call, 2, i64::from(default_flags)) as i32;
+    let flags = num_traits::AsPrimitive::<i32>::as_(int_or(scope, call, 2, i64::from(default_flags)));
     let mode = mode_arg(scope, call, 3, 0o666);
     if scope.kind(first) == ValueKind::Number {
         let fd = fd_at(scope, call, 0)?;
@@ -520,7 +520,7 @@ fn write_file_utf8(
 
 fn ftruncate(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
-    let length = int_or(scope, call, 1, 0).max(0) as u64;
+    let length = num_traits::AsPrimitive::<u64>::as_(int_or(scope, call, 1, 0).max(0));
     run(
         scope,
         state,
@@ -574,8 +574,8 @@ fn fchmod(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> Js
 
 fn fchown(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
-    let uid = int_or(scope, call, 1, 0) as u32;
-    let gid = int_or(scope, call, 2, 0) as u32;
+    let uid = num_traits::AsPrimitive::<u32>::as_(int_or(scope, call, 1, 0));
+    let gid = num_traits::AsPrimitive::<u32>::as_(int_or(scope, call, 2, 0));
     run(
         scope,
         state,
@@ -638,9 +638,9 @@ fn rmdir(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsR
 
 fn rm_sync(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
-    let retries = int_or(scope, call, 1, 0).max(0) as u32;
+    let retries = num_traits::AsPrimitive::<u32>::as_(int_or(scope, call, 1, 0).max(0));
     let recursive = flag_at(scope, call, 2);
-    let delay = int_or(scope, call, 3, 100).max(0) as u64;
+    let delay = num_traits::AsPrimitive::<u64>::as_(int_or(scope, call, 3, 100).max(0));
     sync_only(
         scope,
         state,
@@ -742,7 +742,7 @@ fn link(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsRe
 fn symlink(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let target = path_at(scope, call, 0, "target")?.path;
     let link = path_at(scope, call, 1, "path")?.path;
-    let flags = int_or(scope, call, 2, 0) as i32;
+    let flags = num_traits::AsPrimitive::<i32>::as_(int_or(scope, call, 2, 0));
     run(
         scope,
         state,
@@ -785,7 +785,7 @@ fn realpath(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> 
 fn copy_file(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let src = path_at(scope, call, 0, "src")?.path;
     let dest = path_at(scope, call, 1, "dest")?.path;
-    let mode = int_or(scope, call, 2, 0) as i32;
+    let mode = num_traits::AsPrimitive::<i32>::as_(int_or(scope, call, 2, 0));
     run(
         scope,
         state,
@@ -818,8 +818,8 @@ fn chown_with(
     follow: bool,
 ) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
-    let uid = int_or(scope, call, 1, 0) as u32;
-    let gid = int_or(scope, call, 2, 0) as u32;
+    let uid = num_traits::AsPrimitive::<u32>::as_(int_or(scope, call, 1, 0));
+    let gid = num_traits::AsPrimitive::<u32>::as_(int_or(scope, call, 2, 0));
     run(
         scope,
         state,
@@ -921,7 +921,7 @@ fn cp_sync_override_file(
 ) -> JsResult<Value> {
     let src = path_at(scope, call, 0, "src")?.path;
     let dest = path_at(scope, call, 1, "dest")?.path;
-    let mode = int_or(scope, call, 2, 0) as i32;
+    let mode = num_traits::AsPrimitive::<i32>::as_(int_or(scope, call, 2, 0));
     let preserve = flag_at(scope, call, 3);
     sync_only(
         scope,

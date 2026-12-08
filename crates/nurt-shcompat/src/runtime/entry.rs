@@ -36,7 +36,7 @@ const FUNCTION_PREFIX: &str = "BASH_FUNC_";
 const FUNCTION_SUFFIX: &str = "%%";
 
 fn write_stderr(text: &str) {
-    let _ = std::io::stderr().write_all(text.as_bytes());
+    std::io::stderr().write_all(text.as_bytes()).ok();
 }
 
 /// Makes the shell restricted, after the startup files ran: the variables
@@ -90,10 +90,10 @@ fn apply_options(shell: &mut Shell, options: &ShellOptions) {
     }
     if options.posix && shell.state.dialect == Dialect::Bash {
         // Bash in POSIX mode sets the variable that names the mode.
-        let _ = shell
+        shell
             .state
             .vars
-            .set_scalar("POSIXLY_CORRECT", "y".to_owned());
+            .set_scalar("POSIXLY_CORRECT", "y".to_owned()).ok();
     }
 }
 
@@ -111,7 +111,7 @@ fn import_functions(shell: &mut Shell) {
         .collect();
     for (variable, value) in candidates {
         let name = &variable[FUNCTION_PREFIX.len()..variable.len() - FUNCTION_SUFFIX.len()];
-        let _ = shell.state.vars.unset(&variable);
+        shell.state.vars.unset(&variable).ok();
         if name.is_empty() || !value.starts_with("()") {
             continue;
         }
@@ -127,7 +127,7 @@ fn import_functions(shell: &mut Shell) {
                     && program.items[0].and_or.first.commands.len() == 1
             });
         if defines_only_a_function {
-            let _ = shell.run_script_text(&text, false);
+            shell.run_script_text(&text, false).ok();
         }
     }
 }
@@ -269,7 +269,7 @@ fn check_script(shell_name: &str, path: &str, bytes: &[u8]) -> Result<(), i32> {
 fn feed_standard_input(bytes: &[u8]) {
     match super::exec::temporary_file(bytes) {
         Ok(fd) => {
-            let _ = sys::dup2(fd, 0);
+            sys::dup2(fd, 0).ok();
             if fd != 0 {
                 sys::close(fd);
             }
@@ -338,7 +338,7 @@ fn invoked_path(program: &str, shell: &Shell) -> String {
 )]
 pub(crate) fn run_request(request: &Request) -> i32 {
     sys::raise_stack_limit(STACK_BYTES);
-    let _ = sys::set_signal(libc::SIGPIPE, Disposition::Default);
+    sys::set_signal(libc::SIGPIPE, Disposition::Default).ok();
     let shell_name = if request.options.program.is_empty() {
         request.dialect.as_str()
     } else {
@@ -373,7 +373,7 @@ pub(crate) fn run_request(request: &Request) -> i32 {
     }
     if request.dialect == Dialect::Bash {
         let invoked = invoked_path(&request.options.program, &shell);
-        let _ = shell.state.vars.set_scalar("BASH", invoked);
+        shell.state.vars.set_scalar("BASH", invoked).ok();
         // `$_` starts as the name that the parent passes in the environment.
         let inherited = match &request.env {
             Some(pairs) => pairs
@@ -416,7 +416,7 @@ pub(crate) fn run_request(request: &Request) -> i32 {
         // editor off for a shell that has no terminal.
         let editing = shell.state.options.shopt("set:emacs");
         shell.state.options.set_shopt("set:emacs", true);
-        let _ = shell.run_script_text(if minus { "set -o\n" } else { "set +o\n" }, false);
+        shell.run_script_text(if minus { "set -o\n" } else { "set +o\n" }, false).ok();
         shell.state.options.set_shopt("set:emacs", editing);
     }
     let interactive = is_interactive(request);
@@ -425,11 +425,11 @@ pub(crate) fn run_request(request: &Request) -> i32 {
         // Only an interactive shell has a prompt.
         let bash = request.dialect == Dialect::Bash;
         if !shell.state.vars.is_set("PS2") {
-            let _ = shell.state.vars.set_scalar("PS2", "> ".to_owned());
+            shell.state.vars.set_scalar("PS2", "> ".to_owned()).ok();
         }
         if !shell.state.vars.is_set("PS1") {
             let default = if bash { "\\s-\\v\\$ " } else { "$ " };
-            let _ = shell.state.vars.set_scalar("PS1", default.to_owned());
+            shell.state.vars.set_scalar("PS1", default.to_owned()).ok();
         }
         if bash {
             // An interactive bash keeps a history: the file, its size and the size
@@ -437,14 +437,14 @@ pub(crate) fn run_request(request: &Request) -> i32 {
             if !shell.state.vars.is_set("HISTFILE")
                 && let Some(home) = shell.state.vars.get_scalar("HOME")
             {
-                let _ = shell
+                shell
                     .state
                     .vars
-                    .set_scalar("HISTFILE", format!("{home}/.bash_history"));
+                    .set_scalar("HISTFILE", format!("{home}/.bash_history")).ok();
             }
             for name in ["HISTSIZE", "HISTFILESIZE"] {
                 if !shell.state.vars.is_set(name) {
-                    let _ = shell.state.vars.set_scalar(name, "500".to_owned());
+                    shell.state.vars.set_scalar(name, "500".to_owned()).ok();
                 }
             }
             shell.state.options.set_shopt("set:history", true);
@@ -460,14 +460,14 @@ pub(crate) fn run_request(request: &Request) -> i32 {
         // number and the list with the last one first.
         let count = BTreeMap::from([(0, request.args.len().to_string())]);
         let values: BTreeMap<i64, String> = (0..).zip(request.args.iter().rev().cloned()).collect();
-        let _ = shell
+        shell
             .state
             .vars
-            .set_value("BASH_ARGC", Value::Indexed(count));
-        let _ = shell
+            .set_value("BASH_ARGC", Value::Indexed(count)).ok();
+        shell
             .state
             .vars
-            .set_value("BASH_ARGV", Value::Indexed(values));
+            .set_value("BASH_ARGV", Value::Indexed(values)).ok();
     }
     if !request.options.restricted {
         import_functions(&mut shell);
@@ -482,10 +482,10 @@ pub(crate) fn run_request(request: &Request) -> i32 {
         Source::Command(text) => {
             shell.state.syntax_label = "-c".to_owned();
             if request.dialect == Dialect::Bash {
-                let _ = shell
+                shell
                     .state
                     .vars
-                    .set_scalar("BASH_EXECUTION_STRING", text.clone());
+                    .set_scalar("BASH_EXECUTION_STRING", text.clone()).ok();
             }
             run_top(&mut shell, text)
         }

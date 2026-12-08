@@ -111,7 +111,7 @@ fn is_invalid_segment(segment: &str, empty_counts: bool) -> bool {
             let high = (bytes[index + 1] as char).to_digit(16);
             let low = (bytes[index + 2] as char).to_digit(16);
             if let (Some(high), Some(low)) = (high, low) {
-                decoded.push((high * 16 + low) as u8);
+                decoded.push(num_traits::AsPrimitive::<u8>::as_(high * 16 + low));
                 index += 3;
                 continue;
             }

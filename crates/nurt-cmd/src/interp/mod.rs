@@ -444,13 +444,13 @@ impl Interpreter {
             let produced = &mut produced;
             let interpreter = &mut *self;
             let builder = std::thread::Builder::new().stack_size(LARGE_STACK_BYTES);
-            let _ = builder.spawn_scoped(scope, move || {
+            builder.spawn_scoped(scope, move || {
                 if let Some(work) = pending.take() {
                     interpreter.large_stack = true;
                     *produced = Some(work(interpreter));
                     interpreter.large_stack = false;
                 }
-            });
+            }).ok();
         });
         match (produced, pending) {
             (Some(value), _) => value,
@@ -525,9 +525,9 @@ impl Interpreter {
     /// redirection changes, in the form `+<depth> <text>`.
     fn trace(&self, text: &str) {
         if self.tracing() {
-            let _ = self
+            self
                 .console
-                .write_line(2, &format!("+{} {}", self.frames.len(), text.trim()));
+                .write_line(2, &format!("+{} {}", self.frames.len(), text.trim())).ok();
         }
     }
 
@@ -626,7 +626,7 @@ impl Interpreter {
         }
         let prompt = self.prompt_text();
         let shown = text.trim_start_matches([' ', '\t']);
-        let _ = self.io.write_line(1, &format!("{prompt}{shown}"));
+        self.io.write_line(1, &format!("{prompt}{shown}")).ok();
     }
 
     /// Executes a command and everything it holds.

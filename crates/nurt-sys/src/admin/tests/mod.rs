@@ -1216,7 +1216,7 @@ mod system {
             match &op.mutation {
                 Mutation::WriteBytes(bytes) => std::fs::write(path.as_path(), bytes).unwrap(),
                 Mutation::Remove => {
-                    let _ = std::fs::remove_dir_all(path.as_path());
+                    std::fs::remove_dir_all(path.as_path()).ok();
                 }
                 other => panic!("unexpected mutation {other:?}"),
             }
@@ -1247,7 +1247,7 @@ mod system {
     impl Drop for Cleanup {
         fn drop(&mut self) {
             for call in self.0.iter().rev() {
-                let _ = ProcessSys.run(call);
+                ProcessSys.run(call).ok();
             }
         }
     }

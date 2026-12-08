@@ -405,7 +405,7 @@ mod tests {
 
     /// Input of the official BLAKE3 test vectors: byte `i` is `i % 251`.
     fn blake3_input(len: usize) -> Vec<u8> {
-        (0..len).map(|index| (index % 251) as u8).collect()
+        (0..len).map(|index| num_traits::AsPrimitive::<u8>::as_(index % 251)).collect()
     }
 
     fn hex_of(algorithm: HashAlgorithm, bytes: &[u8]) -> String {

@@ -502,7 +502,7 @@ fn edit_and_run(shell: &mut Shell, name: &str, program: &str, editor: Option<Str
         },
         other => other,
     };
-    let _ = std::fs::remove_file(&path);
+    std::fs::remove_file(&path).ok();
     result
 }
 

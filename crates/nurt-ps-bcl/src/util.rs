@@ -135,7 +135,7 @@ fn f64_to_i64(number: f64) -> Result<i64, RuntimeError> {
     if rounded.is_finite()
         && (-9.223_372_036_854_776e18..9.223_372_036_854_776e18).contains(&rounded)
     {
-        Ok(rounded as i64)
+        Ok(num_traits::AsPrimitive::<i64>::as_(rounded))
     } else {
         Err(overflow("Int64"))
     }

@@ -181,9 +181,9 @@ fn parse_hex(text: &str, kind: NumKind, style: &Style) -> Result<Value, Fail> {
     let (low, _) = kind.range();
     let signed = low < 0;
     let n: i128 = if signed && (raw >> (bits - 1)) & 1 == 1 {
-        raw as i128 - (1i128 << bits)
+        num_traits::AsPrimitive::<i128>::as_(raw) - (1i128 << bits)
     } else {
-        raw as i128
+        num_traits::AsPrimitive::<i128>::as_(raw)
     };
     kind.wrap(n).ok_or(Fail::Overflow)
 }
@@ -206,7 +206,7 @@ fn parse_kind(kind: NumKind, text: &str, style: &Style, c: &Culture) -> Result<V
         NumKind::Single | NumKind::Double => {
             if let Some(special) = parse_special(text) {
                 return Ok(if kind == NumKind::Single {
-                    Value::Single(special as f32)
+                    Value::Single(num_traits::AsPrimitive::<f32>::as_(special))
                 } else {
                     Value::Double(special)
                 });
@@ -214,7 +214,7 @@ fn parse_kind(kind: NumKind, text: &str, style: &Style, c: &Culture) -> Result<V
             let parsed = parse_number(text, c, style).ok_or(Fail::Format)?;
             let number = parsed.to_f64().ok_or(Fail::Format)?;
             Ok(if kind == NumKind::Single {
-                Value::Single(number as f32)
+                Value::Single(num_traits::AsPrimitive::<f32>::as_(number))
             } else {
                 Value::Double(number)
             })
@@ -873,7 +873,7 @@ impl Module for CharModule {
 fn big_of(cx: &mut dyn CallContext, value: &Value) -> Result<BigInt, RuntimeError> {
     match value {
         Value::BigInt(b) => Ok((**b).clone()),
-        Value::Double(d) => Ok(BigInt::from(d.trunc() as i128)),
+        Value::Double(d) => Ok(BigInt::from(num_traits::AsPrimitive::<i128>::as_(d.trunc()))),
         other => {
             if let Some(n) = plain_i128(other) {
                 return Ok(BigInt::from(n));

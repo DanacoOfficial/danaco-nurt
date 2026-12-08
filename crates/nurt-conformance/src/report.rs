@@ -251,30 +251,30 @@ impl ConformanceReport {
                 Status::Fail => "FAIL",
                 Status::Skip => "skip",
             };
-            let _ = write!(out, "{status} {} [{}]", result.id, result.class);
+            write!(out, "{status} {} [{}]", result.id, result.class).ok();
             if let Some(reason) = &result.reason {
-                let _ = write!(out, " ({reason})");
+                write!(out, " ({reason})").ok();
             }
             out.push('\n');
             for failure in &result.failures {
-                let _ = writeln!(out, "    {}", describe(failure));
+                writeln!(out, "    {}", describe(failure)).ok();
             }
         }
         let summary = &self.summary;
-        let _ = writeln!(
+        writeln!(
             out,
             "suite {} ({} cases), {}",
             self.suite.version, self.suite.cases, self.implementation.command
-        );
+        ).ok();
         for (name, counts) in [
             ("mandatory", summary.mandatory),
             ("optional", summary.optional),
         ] {
-            let _ = writeln!(
+            writeln!(
                 out,
                 "{name}: {} passed, {} failed, {} skipped",
                 counts.passed, counts.failed, counts.skipped
-            );
+            ).ok();
         }
         let verdict = match (summary.conformant, self.mandatory_passed()) {
             (true, _) => "conformant",
@@ -284,12 +284,12 @@ impl ConformanceReport {
         // Skipped mandatory cases do not break conformance, but they are shown.
         let skipped = summary.mandatory.skipped;
         if summary.conformant && skipped > 0 {
-            let _ = writeln!(
+            writeln!(
                 out,
                 "result: {verdict} ({skipped} mandatory case(s) skipped)"
-            );
+            ).ok();
         } else {
-            let _ = writeln!(out, "result: {verdict}");
+            writeln!(out, "result: {verdict}").ok();
         }
         out
     }
@@ -298,20 +298,20 @@ impl ConformanceReport {
 fn describe(failure: &Failure) -> String {
     let mut text = String::new();
     if let Some(step) = failure.step {
-        let _ = write!(text, "step {step}: ");
+        write!(text, "step {step}: ").ok();
     }
     if let Some(check) = &failure.check {
-        let _ = write!(text, "{check}: ");
+        write!(text, "{check}: ").ok();
     }
     if let Some(path) = &failure.path {
-        let _ = write!(text, "{path}: ");
+        write!(text, "{path}: ").ok();
     }
     text.push_str(&failure.message);
     if let Some(expected) = &failure.expected {
-        let _ = write!(text, "; expected {expected}");
+        write!(text, "; expected {expected}").ok();
     }
     if let Some(actual) = &failure.actual {
-        let _ = write!(text, "; actual {actual}");
+        write!(text, "; actual {actual}").ok();
     }
     text
 }

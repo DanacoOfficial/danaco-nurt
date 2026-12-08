@@ -227,7 +227,7 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     fs::write(&temp, bytes)
         .and_then(|()| fs::rename(&temp, path))
         .inspect_err(|_| {
-            let _ = fs::remove_file(&temp);
+            fs::remove_file(&temp).ok();
         })
 }
 

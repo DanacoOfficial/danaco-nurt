@@ -194,7 +194,7 @@ fn registry_value_of(record: &serde_json::Value) -> Value {
                 .iter()
                 .map(|item| match item {
                     serde_json::Value::String(text) => Value::from(text.as_str()),
-                    serde_json::Value::Number(n) => Value::Byte(n.as_u64().unwrap_or(0) as u8),
+                    serde_json::Value::Number(n) => Value::Byte(num_traits::AsPrimitive::<u8>::as_(n.as_u64().unwrap_or(0))),
                     _ => Value::Null,
                 })
                 .collect(),

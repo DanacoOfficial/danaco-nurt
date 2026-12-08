@@ -87,7 +87,7 @@ fn open_pair(src: &Path, dst: &Path, op: &str) -> FsResult<Pair> {
 /// Removes a destination created by this module after a failure; the
 /// original error is reported, not a failure of the removal.
 fn discard(dst: &Path) {
-    let _ = retry(|| rustix::fs::unlinkat(CWD, dst, AtFlags::empty()));
+    retry(|| rustix::fs::unlinkat(CWD, dst, AtFlags::empty())).ok();
 }
 
 pub(super) fn clone_file(src: &Path, dst: &Path) -> FsResult<()> {

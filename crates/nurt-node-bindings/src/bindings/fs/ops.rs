@@ -288,7 +288,7 @@ pub fn extensionless_format(path: &Path) -> i64 {
     };
     let mut signature = [0u8; 4];
     let read = fdio::read(fd, &mut signature, Some(0));
-    let _ = fdio::close(fd);
+    fdio::close(fd).ok();
     match read {
         Ok(4) if signature == [0x00, 0x61, 0x73, 0x6d] => 1,
         _ => 0,
@@ -457,7 +457,7 @@ pub fn read_file_job(path: &Path, open_flags: i32, limit: u64) -> OpResult<Reply
     let meta = match fdio::fstat(fd) {
         Ok(meta) => meta,
         Err(error) => {
-            let _ = fdio::close(fd);
+            fdio::close(fd).ok();
             return Err(fd_failure(&error, "fstat"));
         }
     };
@@ -544,7 +544,7 @@ fn random_suffix() -> String {
     static COUNTER: AtomicU64 = AtomicU64::new(0x9e37_79b9_7f4a_7c15);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_nanos() as u64);
+        .map_or(0, |elapsed| num_traits::AsPrimitive::<u64>::as_(elapsed.as_nanos()));
     let mut state = nanos
         ^ (u64::from(std::process::id()) << 32)
         ^ COUNTER.fetch_add(0x9e37_79b9_7f4a_7c15, Ordering::Relaxed);
@@ -917,7 +917,7 @@ pub fn read_dir_recursive(path: &Path, encoding: Encoding, with_types: bool) -> 
             }
         let entries =
             scan_dir(&directory).map_err(|error| io_failure(&error, "scandir", &directory))?;
-        counts.push(entries.len() as u32);
+        counts.push(num_traits::AsPrimitive::<u32>::as_(entries.len()));
         dirs.push(relative.clone());
         for (name, kind) in entries {
             let child_relative = join_relative(&relative, &name);
@@ -976,14 +976,14 @@ pub fn legacy_main_resolve(package: &Path, main: Option<&str>) -> Option<i64> {
         let initial = text_of(&package.join(main));
         for (index, extension) in EXTENSIONS.iter().take(7).enumerate() {
             if is_file(&format!("{initial}{extension}")) {
-                return Some(index as i64);
+                return Some(num_traits::AsPrimitive::<i64>::as_(index));
             }
         }
     }
     let fallback = text_of(&package.join("index"));
     for (index, extension) in EXTENSIONS.iter().enumerate().skip(7) {
         if is_file(&format!("{fallback}{extension}")) {
-            return Some(index as i64);
+            return Some(num_traits::AsPrimitive::<i64>::as_(index));
         }
     }
     None

@@ -312,7 +312,7 @@ pub(crate) fn reply(table: &JobTable, id: &str, name: &str, result: Result<Job>)
         Err(error) => ControlReply::Failed(error),
     };
     let path = table.control_dir(id).join(format!("{name}{REPLY_SUFFIX}"));
-    let _ = write_json(&path, &reply, true);
+    write_json(&path, &reply, true).ok();
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

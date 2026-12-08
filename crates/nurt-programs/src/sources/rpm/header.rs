@@ -302,8 +302,8 @@ mod tests {
 
     fn blob(entries: &[(u32, u32, u32, u32)], data: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
-        out.extend((entries.len() as u32).to_be_bytes());
-        out.extend((data.len() as u32).to_be_bytes());
+        out.extend(num_traits::AsPrimitive::<u32>::as_(entries.len()).to_be_bytes());
+        out.extend(num_traits::AsPrimitive::<u32>::as_(data.len()).to_be_bytes());
         for (tag, kind, offset, count) in entries {
             for value in [tag, kind, offset, count] {
                 out.extend(value.to_be_bytes());

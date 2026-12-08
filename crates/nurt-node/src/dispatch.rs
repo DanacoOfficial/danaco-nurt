@@ -822,10 +822,10 @@ mod tests {
             let (sender, receiver) = mpsc::channel();
             let sender = Mutex::new(sender);
             let sink: Sink = Arc::new(move |message| {
-                let _ = sender
+                sender
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .send(message);
+                    .send(message).ok();
             });
             let handle = native.start_ordered(&request, sink).unwrap();
             let mut events = Vec::new();

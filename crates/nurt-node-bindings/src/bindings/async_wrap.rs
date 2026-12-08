@@ -383,11 +383,11 @@ fn register_destroy_hook(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
         Box::new(move |scope: &mut dyn Scope| {
             if let Some(flag) = scope.persistent_get(flag) {
                 let truth = scope.boolean(true);
-                let _ = scope.set_named(flag, "destroyed", truth);
+                scope.set_named(flag, "destroyed", truth).ok();
             }
             scope.persistent_delete(flag);
             if let Ok(record) = state(scope) {
-                let _ = call_destroy(scope, &record, async_id);
+                call_destroy(scope, &record, async_id).ok();
             }
         }),
     )?;
@@ -423,7 +423,7 @@ fn push_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
     let previous_trigger = read_f64(scope, ids, K_TRIGGER_ASYNC_ID);
     write_f64(scope, stack, offset * 2, previous_execution);
     write_f64(scope, stack, offset * 2 + 1, previous_trigger);
-    write_u32(scope, record.fields, K_STACK_LENGTH, offset as u32 + 1)?;
+    write_u32(scope, record.fields, K_STACK_LENGTH, num_traits::AsPrimitive::<u32>::as_(offset) + 1)?;
     write_f64(scope, ids, K_EXECUTION_ASYNC_ID, async_id);
     write_f64(scope, ids, K_TRIGGER_ASYNC_ID, trigger_id);
     Ok(scope.undefined())
@@ -439,7 +439,7 @@ fn pop_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     }
     let ids = view(scope, record.id_fields)?;
     if read_u32(scope, record.fields, K_CHECK)? > 0
-        && read_f64(scope, ids, K_EXECUTION_ASYNC_ID) != async_id
+        && read_f64(scope, ids, K_EXECUTION_ASYNC_ID).total_cmp(&async_id).is_ne()
     {
         // Node ends the process with this message; the emulation throws it
         // as a plain `Error`, so that the script sees the same text.
@@ -457,7 +457,7 @@ fn pop_async_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     let previous_trigger = read_f64(scope, stack, 2 * offset + 1);
     write_f64(scope, ids, K_EXECUTION_ASYNC_ID, previous_execution);
     write_f64(scope, ids, K_TRIGGER_ASYNC_ID, previous_trigger);
-    write_u32(scope, record.fields, K_STACK_LENGTH, offset as u32)?;
+    write_u32(scope, record.fields, K_STACK_LENGTH, num_traits::AsPrimitive::<u32>::as_(offset))?;
     Ok(scope.boolean(offset > 0))
 }
 
@@ -469,7 +469,7 @@ fn execution_async_resource(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRes
     if index < 0.0 {
         return Ok(scope.undefined());
     }
-    scope.get(resources, PropertyKey::Index(index as u32))
+    scope.get(resources, PropertyKey::Index(num_traits::AsPrimitive::<u32>::as_(index)))
 }
 
 fn clear_async_id_stack(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {

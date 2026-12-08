@@ -145,7 +145,7 @@ pub fn execute(request: &Request) -> io::Result<Outcome> {
     let output = std::thread::scope(|scope| {
         if let (Some(bytes), Some(mut pipe)) = (&request.stdin, pipe) {
             scope.spawn(move || {
-                let _ = pipe.write_all(bytes);
+                pipe.write_all(bytes).ok();
             });
         }
         child.wait_with_output()

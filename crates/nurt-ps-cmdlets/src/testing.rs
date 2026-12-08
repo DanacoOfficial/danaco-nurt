@@ -326,7 +326,7 @@ impl CallContext for FakeContext {
         match type_name.to_ascii_lowercase().as_str() {
             "string" => Ok(Value::from(text_of(value))),
             "int" | "int32" => match crate::values::num_i64(value) {
-                Some(number) => Ok(Value::Int32(number as i32)),
+                Some(number) => Ok(Value::Int32(num_traits::AsPrimitive::<i32>::as_(number))),
                 None => Err(RuntimeError::invalid_cast(
                     &text_of(value),
                     "System.String",

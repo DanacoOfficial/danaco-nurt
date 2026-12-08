@@ -626,7 +626,7 @@ pub fn install_archive(store: &ExtStore, bytes: &[u8], replace: bool) -> Result<
     let installed = unpack_archive(bytes, &temporary)
         .and_then(|()| find_extension_root(&temporary))
         .and_then(|found| store.install(&found, replace));
-    let _ = fs::remove_dir_all(&temporary);
+    fs::remove_dir_all(&temporary).ok();
     installed
 }
 

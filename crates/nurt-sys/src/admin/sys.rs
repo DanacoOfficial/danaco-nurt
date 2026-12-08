@@ -416,7 +416,7 @@ impl Sys for ProcessSys {
             )
         })?;
         if let (Some(mut stdin), Some(text)) = (child.stdin.take(), &call.stdin) {
-            let _ = stdin.write_all(text.as_bytes());
+            stdin.write_all(text.as_bytes()).ok();
         }
         let output = child
             .wait_with_output()

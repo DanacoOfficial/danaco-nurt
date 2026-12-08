@@ -45,6 +45,7 @@ sha2 = { workspace = true }
 serde_json = { workspace = true }
 hex = { workspace = true }
 jiff = { workspace = true }
+num-traits = { workspace = true }
 
 [dev-dependencies]
 nurt-git = { workspace = true, features = ["testutil"] }

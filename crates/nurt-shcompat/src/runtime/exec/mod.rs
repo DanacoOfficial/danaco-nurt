@@ -60,13 +60,13 @@ impl Shell {
             Ok(Fork::Child) => {
                 self.enter_subshell();
                 if self.state.options.monitor {
-                    let _ = sys::setpgid(0, 0);
+                    sys::setpgid(0, 0).ok();
                 } else {
-                    let _ = sys::set_signal(libc::SIGINT, Disposition::Ignore);
-                    let _ = sys::set_signal(libc::SIGQUIT, Disposition::Ignore);
+                    sys::set_signal(libc::SIGINT, Disposition::Ignore).ok();
+                    sys::set_signal(libc::SIGQUIT, Disposition::Ignore).ok();
                     if let Ok(null) = std::fs::File::open("/dev/null") {
                         use std::os::fd::AsRawFd;
-                        let _ = sys::dup2(null.as_raw_fd(), 0);
+                        sys::dup2(null.as_raw_fd(), 0).ok();
                     }
                 }
                 let status = self.run_in_child(|shell| shell.run_and_or(&item.and_or));
@@ -74,7 +74,7 @@ impl Shell {
             }
             Ok(Fork::Parent(pid)) => {
                 if self.state.options.monitor {
-                    let _ = sys::setpgid(pid, pid);
+                    sys::setpgid(pid, pid).ok();
                 }
                 let id = self.jobs.add(pid, vec![pid], text);
                 self.state.background_pid = u32::try_from(pid).ok();
@@ -193,10 +193,10 @@ impl Shell {
             .enumerate()
             .map(|(index, status)| (i64::try_from(index).unwrap_or(0), status.to_string()))
             .collect();
-        let _ = self
+        self
             .state
             .vars
-            .set_value("PIPESTATUS", crate::vars::Value::Indexed(map));
+            .set_value("PIPESTATUS", crate::vars::Value::Indexed(map)).ok();
     }
 
     #[allow(
@@ -231,19 +231,19 @@ impl Shell {
             match sys::fork() {
                 Ok(Fork::Child) => {
                     if let Some(read_end) = previous_read {
-                        let _ = sys::dup2(read_end, 0);
+                        sys::dup2(read_end, 0).ok();
                     }
                     if let Some(write_end) = write_end {
-                        let _ = sys::dup2(write_end, 1);
+                        sys::dup2(write_end, 1).ok();
                         if pipeline.stderr_pipes.get(index).copied().unwrap_or(false) {
-                            let _ = sys::dup2(write_end, 2);
+                            sys::dup2(write_end, 2).ok();
                         }
                     }
                     for fd in [previous_read, next_read, write_end].into_iter().flatten() {
                         sys::close(fd);
                     }
                     if self.state.options.monitor {
-                        let _ = sys::setpgid(0, group);
+                        sys::setpgid(0, group).ok();
                     }
                     self.keep_jobs = true;
                     self.enter_subshell();
@@ -256,7 +256,7 @@ impl Shell {
                         group = pid;
                     }
                     if self.state.options.monitor {
-                        let _ = sys::setpgid(pid, group);
+                        sys::setpgid(pid, group).ok();
                     }
                     pids.push(pid);
                     if let Some(read_end) = previous_read {
@@ -315,19 +315,19 @@ impl Shell {
             sys::close(fd);
         }
         for pid in pids {
-            let _ = self.wait_foreground(*pid, &String::new);
+            self.wait_foreground(*pid, &String::new).ok();
         }
     }
 
     fn run_last_in_process(&mut self, command: &Command, read_end: Option<RawFd>) -> Flow<i32> {
         let saved = sys::dup_cloexec(0, 200).ok();
         if let Some(fd) = read_end {
-            let _ = sys::dup2(fd, 0);
+            sys::dup2(fd, 0).ok();
             sys::close(fd);
         }
         let result = self.run_command(command);
         if let Some(fd) = saved {
-            let _ = sys::dup2(fd, 0);
+            sys::dup2(fd, 0).ok();
             sys::close(fd);
         }
         result

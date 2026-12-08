@@ -228,7 +228,7 @@ fn store_words(shell: &mut Shell, name: &str, variable: &str, words: &[String]) 
         .enumerate()
         .map(|(index, word)| (i64::try_from(index).unwrap_or(0), word.clone()))
         .collect();
-    let _ = shell.state.vars.set_value(variable, Value::Indexed(map));
+    shell.state.vars.set_value(variable, Value::Indexed(map)).ok();
     i32::from(words.is_empty())
 }
 

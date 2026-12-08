@@ -253,18 +253,18 @@ impl AsciiSyntax {
         for (key, item) in entries {
             let rendered = self.render(item, Form::default(), &inner, multiline)?;
             if multiline {
-                let _ = write!(
+                write!(
                     out,
                     "{}{inner}{} = {rendered};",
                     self.eol,
                     string(key, Form::default())
-                );
+                ).ok();
             } else {
-                let _ = write!(out, " {} = {rendered};", string(key, Form::default()));
+                write!(out, " {} = {rendered};", string(key, Form::default())).ok();
             }
         }
         if multiline {
-            let _ = write!(out, "{}{indent}}}", self.eol);
+            write!(out, "{}{indent}}}", self.eol).ok();
         } else {
             out.push_str(" }");
         }
@@ -503,7 +503,7 @@ fn quoted(text: &str, quote: char) -> String {
                 out.push(character);
             }
             character if character.is_control() => {
-                let _ = write!(out, "\\U{:04x}", u32::from(character));
+                write!(out, "\\U{:04x}", u32::from(character)).ok();
             }
             character => out.push(character),
         }
@@ -518,7 +518,7 @@ fn data(bytes: &[u8], grouped: bool) -> String {
         if grouped && index > 0 && index % DATA_GROUP_BYTES == 0 {
             out.push(' ');
         }
-        let _ = write!(out, "{byte:02x}");
+        write!(out, "{byte:02x}").ok();
     }
     out.push('>');
     out

@@ -88,7 +88,7 @@ impl Module for SecureStringModule {
             return Ok(None);
         };
         Ok(match name {
-            "length" => Some(Value::Int32(s.chars.lock().len() as i32)),
+            "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(s.chars.lock().len()))),
             _ => None,
         })
     }
@@ -690,8 +690,8 @@ pub(crate) struct AstData {
 fn extent_object(text: &str, start: u32, end: u32, file: Option<&PathBuf>) -> Value {
     Value::Object(Arc::new(PsObject::with_properties(vec![
         ("Text".to_owned(), Value::string(text)),
-        ("StartOffset".to_owned(), Value::Int32(start as i32)),
-        ("EndOffset".to_owned(), Value::Int32(end as i32)),
+        ("StartOffset".to_owned(), Value::Int32(num_traits::AsPrimitive::<i32>::as_(start))),
+        ("EndOffset".to_owned(), Value::Int32(num_traits::AsPrimitive::<i32>::as_(end))),
         (
             "File".to_owned(),
             match file {
@@ -718,19 +718,19 @@ fn parse_to_values(
                     ("Text".to_owned(), Value::string(t.text.as_str())),
                     (
                         "StartLineNumber".to_owned(),
-                        Value::Int32(t.span.start.line as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(t.span.start.line)),
                     ),
                     (
                         "StartColumnNumber".to_owned(),
-                        Value::Int32(t.span.start.column as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(t.span.start.column)),
                     ),
                     (
                         "StartOffset".to_owned(),
-                        Value::Int32(t.span.start.offset as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(t.span.start.offset)),
                     ),
                     (
                         "EndOffset".to_owned(),
-                        Value::Int32(t.span.end.offset as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(t.span.end.offset)),
                     ),
                 ])))
             })
@@ -754,19 +754,19 @@ fn parse_to_values(
                     ),
                     (
                         "StartLineNumber".to_owned(),
-                        Value::Int32(e.span.start.line as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(e.span.start.line)),
                     ),
                     (
                         "StartColumnNumber".to_owned(),
-                        Value::Int32(e.span.start.column as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(e.span.start.column)),
                     ),
                     (
                         "StartOffset".to_owned(),
-                        Value::Int32(e.span.start.offset as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(e.span.start.offset)),
                     ),
                     (
                         "EndOffset".to_owned(),
-                        Value::Int32(e.span.end.offset as i32),
+                        Value::Int32(num_traits::AsPrimitive::<i32>::as_(e.span.end.offset)),
                     ),
                 ])))
             })
@@ -848,7 +848,7 @@ impl Module for AstModule {
         };
         let p = &a.parsed;
         Ok(Some(match name {
-            "extent" => extent_object(&p.source, 0, p.source.len() as u32, p.file.as_ref()),
+            "extent" => extent_object(&p.source, 0, num_traits::AsPrimitive::<u32>::as_(p.source.len()), p.file.as_ref()),
             "parent" => Value::Null,
             "paramblock" => Value::Null,
             _ => return Ok(None),

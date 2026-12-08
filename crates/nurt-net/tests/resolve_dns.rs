@@ -107,7 +107,7 @@ impl Drop for FakeDns {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         for thread in self.threads.drain(..) {
-            let _ = thread.join();
+            thread.join().ok();
         }
     }
 }
@@ -119,7 +119,7 @@ fn serve_udp(socket: &UdpSocket, stop: &AtomicBool) {
             continue;
         };
         if let Some(answer) = answer(&buffer[..length], false) {
-            let _ = socket.send_to(&answer, peer);
+            socket.send_to(&answer, peer).ok();
         }
     }
 }
@@ -141,7 +141,7 @@ fn serve_tcp(listener: &TcpListener, stop: &AtomicBool) {
         }
         if let Some(answer) = answer(&query, true) {
             let length = u16::try_from(answer.len()).unwrap().to_be_bytes();
-            let _ = stream.write_all(&[length.as_slice(), &answer].concat());
+            stream.write_all(&[length.as_slice(), &answer].concat()).ok();
         }
     }
 }

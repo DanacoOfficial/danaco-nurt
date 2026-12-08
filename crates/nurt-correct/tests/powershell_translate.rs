@@ -349,9 +349,9 @@ fn detection_keeps_posix_flags_with_bash() {
 /// returns only when they end, and a regression that does not end is stopped
 /// by the time limit that the test runner has for this test binary.
 fn read_text(text: &str) {
-    let _ = lex(text);
-    let _ = detect(text);
-    let _ = translate(text);
+    lex(text).ok();
+    _ = detect(text);
+    _ = translate(text);
 }
 
 #[test]

@@ -85,7 +85,7 @@ impl Interpreter {
         if let Some(directory) = snapshot.directory {
             let current = std::env::current_dir().ok();
             if current.as_ref() != Some(&directory) {
-                let _ = std::env::set_current_dir(directory);
+                std::env::set_current_dir(directory).ok();
             }
         }
         true

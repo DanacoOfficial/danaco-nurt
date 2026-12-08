@@ -298,9 +298,9 @@ impl<'a> Tokenizer<'a> {
             .get(line_start..offset)
             .map_or(0, |text| text.chars().map(char::len_utf16).sum());
         Position {
-            offset: offset as u32,
-            line: line as u32,
-            column: (units + 1) as u32,
+            offset: num_traits::AsPrimitive::<u32>::as_(offset),
+            line: num_traits::AsPrimitive::<u32>::as_(line),
+            column: num_traits::AsPrimitive::<u32>::as_(units + 1),
         }
     }
 
@@ -2053,9 +2053,9 @@ fn radix_constant(value: u128, suffix: Suffix, mult: u128) -> Option<Constant> {
     match suffix {
         Suffix::None => {
             if value <= u128::from(u32::MAX) {
-                Some(Constant::Int32(value as u32 as i32))
+                Some(Constant::Int32(num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<u32>::as_(value))))
             } else if value <= u128::from(u64::MAX) {
-                Some(Constant::Int64(value as u64 as i64))
+                Some(Constant::Int64(num_traits::AsPrimitive::<i64>::as_(num_traits::AsPrimitive::<u64>::as_(value))))
             } else {
                 None
             }

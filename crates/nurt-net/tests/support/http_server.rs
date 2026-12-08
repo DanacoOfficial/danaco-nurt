@@ -217,7 +217,7 @@ impl TestServer {
 impl Drop for TestServer {
     fn drop(&mut self) {
         self.state.stop.store(true, Ordering::SeqCst);
-        let _ = TcpStream::connect(self.address);
+        TcpStream::connect(self.address).ok();
     }
 }
 
@@ -231,7 +231,7 @@ fn accept(listener: &TcpListener, state: &Arc<State>) {
         thread::spawn(move || {
             let open = state.open.fetch_add(1, Ordering::SeqCst) + 1;
             state.peak.fetch_max(open, Ordering::SeqCst);
-            let _ = serve(stream, &state);
+            serve(stream, &state).ok();
             state.open.fetch_sub(1, Ordering::SeqCst);
         });
     }

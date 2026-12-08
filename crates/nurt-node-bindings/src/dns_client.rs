@@ -529,7 +529,7 @@ mod tests {
                     ));
                 }
                 if let Ok(bytes) = message.to_vec() {
-                    let _ = socket.send_to(&bytes, peer);
+                    socket.send_to(&bytes, peer).ok();
                 }
             }
         });

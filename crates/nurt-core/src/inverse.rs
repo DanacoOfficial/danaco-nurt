@@ -123,19 +123,19 @@ fn listing_of(program: &str, args: &[&str]) -> Option<String> {
         .spawn()
         .ok()?;
     let Some(mut stdout) = child.stdout.take() else {
-        let _ = child.kill();
-        let _ = child.wait();
+        child.kill().ok();
+        child.wait().ok();
         return None;
     };
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut bytes = Vec::new();
-        let _ = std::io::Read::read_to_end(&mut stdout, &mut bytes);
-        let _ = sender.send(bytes);
+        std::io::Read::read_to_end(&mut stdout, &mut bytes).ok();
+        sender.send(bytes).ok();
     });
     let listing = receiver.recv_timeout(LISTING_WAIT).ok();
-    let _ = child.kill();
-    let _ = child.wait();
+    child.kill().ok();
+    child.wait().ok();
     listing.map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
 
@@ -606,10 +606,10 @@ impl Engine {
             return last;
         }
         let companion = entry.companion;
-        let _ = log.append(&InverseOperation {
+        log.append(&InverseOperation {
             undone: true,
             ..entry.clone()
-        });
+        }).ok();
         let Some(companion) = companion else {
             return last;
         };
@@ -643,10 +643,10 @@ fn mark_restoring(log: &InverseLog, response: &Response, op: u64) {
     if let Some(written) = response.report.op
         && let Some(kept) = log.find(written)
     {
-        let _ = log.append(&InverseOperation {
+        log.append(&InverseOperation {
             restores: Some(op),
             ..kept
-        });
+        }).ok();
     }
 }
 
@@ -658,10 +658,10 @@ fn carry_companion(log: &InverseLog, last: Option<&Response>, restored: &Respons
         .and_then(|previous| previous.report.op)
         .and_then(|written| log.find(written));
     if let (Some(kept), Some(companion)) = (carried, restored.report.op) {
-        let _ = log.append(&InverseOperation {
+        log.append(&InverseOperation {
             companion: Some(companion),
             ..kept
-        });
+        }).ok();
     }
 }
 

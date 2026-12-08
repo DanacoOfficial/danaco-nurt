@@ -210,7 +210,7 @@ impl Database {
         if result.is_err() && script.open {
             // A failed ROLLBACK leaves the files to the journal, which
             // restores them when the executor rolls the operation back.
-            let _ = self.connection.execute_batch("ROLLBACK");
+            self.connection.execute_batch("ROLLBACK").ok();
         }
         result
     }
@@ -299,7 +299,7 @@ impl Database {
     /// that cannot be undone and were reported before are named in the error.
     fn rolled_back(&self, script: &mut Script<'_>, number: usize, files: &dyn Files) -> Error {
         if script.open {
-            let _ = self.connection.execute_batch("ROLLBACK");
+            self.connection.execute_batch("ROLLBACK").ok();
             script.open = false;
         }
         let mut kept = files.notes();

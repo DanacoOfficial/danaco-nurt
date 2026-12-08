@@ -43,7 +43,7 @@ pub fn to_json(value: &Value, indent: &str) -> String {
     let mut out = Vec::new();
     let formatter = serde_json::ser::PrettyFormatter::with_indent(indent.as_bytes());
     let mut serializer = serde_json::Serializer::with_formatter(&mut out, formatter);
-    let _ = serde::Serialize::serialize(value, &mut serializer);
+    serde::Serialize::serialize(value, &mut serializer).ok();
     let mut text = String::from_utf8(out).unwrap_or_default();
     text.push('\n');
     text

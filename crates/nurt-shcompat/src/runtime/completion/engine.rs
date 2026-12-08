@@ -232,12 +232,12 @@ fn set_variables(shell: &mut Shell, line: &str, point: usize, words: &[String], 
         .enumerate()
         .map(|(index, word)| (i64::try_from(index).unwrap_or(0), word.clone()))
         .collect();
-    let _ = vars.set_value("COMP_WORDS", Value::Indexed(indexed));
-    let _ = vars.set_scalar("COMP_CWORD", cword.to_string());
-    let _ = vars.set_scalar("COMP_LINE", line.to_owned());
-    let _ = vars.set_scalar("COMP_POINT", point.to_string());
-    let _ = vars.set_scalar("COMP_KEY", "9".to_owned());
-    let _ = vars.set_scalar("COMP_TYPE", "9".to_owned());
+    vars.set_value("COMP_WORDS", Value::Indexed(indexed)).ok();
+    vars.set_scalar("COMP_CWORD", cword.to_string()).ok();
+    vars.set_scalar("COMP_LINE", line.to_owned()).ok();
+    vars.set_scalar("COMP_POINT", point.to_string()).ok();
+    vars.set_scalar("COMP_KEY", "9".to_owned()).ok();
+    vars.set_scalar("COMP_TYPE", "9".to_owned()).ok();
 }
 
 /// Removes the variables that [`set_variables`] set.
@@ -250,7 +250,7 @@ fn clear_variables(shell: &mut Shell) {
         "COMP_KEY",
         "COMP_TYPE",
     ] {
-        let _ = shell.state.vars.unset(name);
+        shell.state.vars.unset(name).ok();
     }
 }
 

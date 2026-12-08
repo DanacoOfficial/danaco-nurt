@@ -53,7 +53,7 @@ struct Script {
 /// Reads the whole standard input.
 fn read_stdin() -> String {
     let mut bytes = Vec::new();
-    let _ = std::io::stdin().lock().read_to_end(&mut bytes);
+    std::io::stdin().lock().read_to_end(&mut bytes).ok();
     String::from_utf8_lossy(&bytes).into_owned()
 }
 

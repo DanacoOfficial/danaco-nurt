@@ -187,7 +187,7 @@ fn run_effect(
             StageResult::failed(&error, committed, true)
         }
         Err(error) => {
-            let _ = tx.rollback(RollbackReason::TargetFailed);
+            tx.rollback(RollbackReason::TargetFailed).ok();
             StageResult::failed(&error, None, true)
         }
     }

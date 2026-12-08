@@ -693,7 +693,7 @@ impl EffectStage for RouteChange {
                     } else {
                         add_call(os, earlier)
                     };
-                    let _ = tool.ok(&undo);
+                    tool.ok(&undo).ok();
                 }
                 return Err(error.with_effect_applied(false));
             }

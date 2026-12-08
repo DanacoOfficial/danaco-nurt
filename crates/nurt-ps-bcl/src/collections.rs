@@ -492,8 +492,8 @@ impl Module for CollectionModule {
             Store::Map(m) => m.len(),
         };
         Ok(Some(match name {
-            "count" => Value::Int32(count as i32),
-            "capacity" => Value::Int32(count.max(4) as i32),
+            "count" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(count)),
+            "capacity" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(count.max(4))),
             "isreadonly" | "issynchronized" => Value::Bool(false),
             "isfixedsize" => Value::Bool(false),
             "syncroot" => return Ok(None),
@@ -896,7 +896,7 @@ fn list_call(
             })
             .unwrap_or(0);
             Ok(Some(if arraylist {
-                Value::Int32(n as i32)
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(n))
             } else {
                 Value::AutomationNull
             }))
@@ -1034,12 +1034,12 @@ fn list_call(
                 .skip(start)
                 .find(|(_, v)| cx.equals(v, &args[0], true))
                 .map(|(i, _)| i);
-            Ok(Some(Value::Int32(found.map_or(-1, |i| i as i32))))
+            Ok(Some(Value::Int32(found.map_or(-1, num_traits::AsPrimitive::<i32>::as_))))
         }
         ("lastindexof", 1) => {
             let items = snapshot(c);
             let found = items.iter().rposition(|v| cx.equals(v, &args[0], true));
-            Ok(Some(Value::Int32(found.map_or(-1, |i| i as i32))))
+            Ok(Some(Value::Int32(found.map_or(-1, num_traits::AsPrimitive::<i32>::as_))))
         }
         ("sort", 0 | 1) => {
             let mut items = snapshot(c);
@@ -1117,7 +1117,7 @@ fn list_call(
             }
             for i in order {
                 if call_bool(cx, &args[0], vec![items[i].clone()])? {
-                    return Ok(Some(Value::Int32(i as i32)));
+                    return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(i))));
                 }
             }
             Ok(Some(Value::Int32(-1)))
@@ -1156,16 +1156,16 @@ fn list_call(
         ("trimtosize" | "trimexcess" | "ensurecapacity", _) => Ok(Some(Value::AutomationNull)),
         ("binarysearch", 1) => {
             let items = snapshot(c);
-            let (mut lo, mut hi) = (0i64, items.len() as i64 - 1);
+            let (mut lo, mut hi) = (0i64, num_traits::AsPrimitive::<i64>::as_(items.len()) - 1);
             while lo <= hi {
                 let mid = (lo + hi) / 2;
-                match cmp_values(cx, &items[mid as usize], &args[0]) {
-                    Ordering::Equal => return Ok(Some(Value::Int32(mid as i32))),
+                match cmp_values(cx, &items[num_traits::AsPrimitive::<usize>::as_(mid)], &args[0]) {
+                    Ordering::Equal => return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(mid)))),
                     Ordering::Less => lo = mid + 1,
                     Ordering::Greater => hi = mid - 1,
                 }
             }
-            Ok(Some(Value::Int32(!(lo as i32))))
+            Ok(Some(Value::Int32(!num_traits::AsPrimitive::<i32>::as_(lo))))
         }
         ("equals", 1) => Ok(Some(Value::Bool(this == args[0]))),
         _ => Ok(None),
@@ -1649,7 +1649,7 @@ fn map_call(
             Ok(Some(Value::Int32(
                 with_map(c, |m| m.get_index_of(&hk))
                     .flatten()
-                    .map_or(-1, |i| i as i32),
+                    .map_or(-1, num_traits::AsPrimitive::<i32>::as_),
             )))
         }
         ("removeat", 1) if kind == Kind::Sorted => {
@@ -1759,7 +1759,7 @@ impl Module for HashtableModule {
             return Ok(None);
         };
         Ok(Some(match name {
-            "count" => Value::Int32(t.len() as i32),
+            "count" => Value::Int32(num_traits::AsPrimitive::<i32>::as_(t.len())),
             "keys" => Value::array(t.entries().into_iter().map(|(k, _)| k).collect()),
             "values" => Value::array(t.entries().into_iter().map(|(_, v)| v).collect()),
             "isreadonly" | "isfixedsize" | "issynchronized" => Value::Bool(false),

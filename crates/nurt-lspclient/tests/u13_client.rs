@@ -171,7 +171,7 @@ type Shared<T> = Arc<Mutex<Option<T>>>;
 
 fn send(out: &Shared<FrameWriter<PipeWriter>>, message: &Value) {
     if let Some(writer) = out.lock().unwrap().as_mut() {
-        let _ = writer.send(message);
+        writer.send(message).ok();
     }
 }
 
@@ -241,8 +241,8 @@ fn on_request(
     if script.crash_on.as_deref() == Some(method) {
         drop(script);
         if let Some(writer) = err.lock().unwrap().as_mut() {
-            let _ = writeln!(writer, "starting analysis");
-            let _ = writeln!(writer, "fatal: index corrupted");
+            writeln!(writer, "starting analysis").ok();
+            writeln!(writer, "fatal: index corrupted").ok();
         }
         close(out, err);
         return false;

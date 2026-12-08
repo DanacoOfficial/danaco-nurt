@@ -268,7 +268,7 @@ fn serve_locked(
         guard.spawn(
             move || stop.cancel(CancelReason::Shutdown),
             move || {
-                let _ = reload_core.reload();
+                reload_core.reload().ok();
             },
         )
     });
@@ -279,15 +279,15 @@ fn serve_locked(
     if startup_failure.is_some() {
         setup.stop.cancel(CancelReason::Shutdown);
     }
-    let _ = setup.stop.wait_timeout(std::time::Duration::MAX);
+    _ = setup.stop.wait_timeout(std::time::Duration::MAX);
     module_stop.cancel(CancelReason::Shutdown);
     for thread in threads {
-        let _ = thread.join();
+        thread.join().ok();
     }
     server.shutdown();
     heartbeat_stop.cancel(CancelReason::Shutdown);
     if let Ok(thread) = heartbeat {
-        let _ = thread.join();
+        thread.join().ok();
     }
     #[cfg(unix)]
     if let Some(Ok(thread)) = signal_thread {

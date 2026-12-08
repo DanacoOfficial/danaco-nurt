@@ -292,7 +292,7 @@ allow-attribute crates/nurt-code/src/commands/hover.rs
 
 # Vendored third-party crate kept as published, without the producer header, the
 # style rules of this repository and the other checks.
-* crates/jaq-json/*
+* crates/third_party/jaq-json/*
 
 # The JavaScript library of Node.js (MIT license, NOTICE), copied from the
 # directory lib/ of the Node.js repository without changes. The files keep the

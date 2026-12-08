@@ -245,7 +245,7 @@ proptest! {
         let mut parsed = Notebook::parse(render(&value, indent).as_bytes()).unwrap();
         let index = target.index(parsed.len());
         parsed.replace(&Replace {
-            target: Some(CellRef::Index(index as i64)),
+            target: Some(CellRef::Index(num_traits::AsPrimitive::<i64>::as_(index))),
             source: Some(new_text.clone()),
             ..Replace::default()
         }).unwrap();

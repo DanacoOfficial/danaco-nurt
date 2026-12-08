@@ -940,7 +940,7 @@ impl CommandLauncher for Recorder {
             request.arguments.to_owned(),
             request.via_call,
         ));
-        let _ = request.io.write_line(1, "launched");
+        request.io.write_line(1, "launched").ok();
         LaunchOutcome::Finished(3)
     }
 }

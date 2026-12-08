@@ -111,13 +111,13 @@ fn fire_timers(scope: &mut dyn Scope, timers: &TimersState) -> JsResult<()> {
             return Err(thrown);
         }
     };
-    let expiry = scope.as_number(result).unwrap_or(0.0) as i64;
+    let expiry = num_traits::AsPrimitive::<i64>::as_(scope.as_number(result).unwrap_or(0.0));
     let Some(timer) = timers.timer_handle() else {
         return Ok(());
     };
     if expiry != 0 {
         let remaining = expiry.abs() - i64::try_from(timers.now()).unwrap_or(i64::MAX);
-        timers.schedule(if remaining > 0 { remaining as u64 } else { 1 });
+        timers.schedule(if remaining > 0 { num_traits::AsPrimitive::<u64>::as_(remaining) } else { 1 });
         if expiry > 0 {
             timers.lp.handle_ref(timer);
         } else {
@@ -210,7 +210,7 @@ fn schedule_timer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
         return Err(errors::invalid_arg_type(scope, "duration", &["number"], duration_value));
     };
     let timers = state(scope)?;
-    let delay = if duration.is_finite() && duration > 1.0 { duration as u64 } else { 1 };
+    let delay = if duration.is_finite() && duration > 1.0 { num_traits::AsPrimitive::<u64>::as_(duration) } else { 1 };
     timers.schedule(delay);
     Ok(scope.undefined())
 }

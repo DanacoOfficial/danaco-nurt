@@ -43,7 +43,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_number(exports, "UV_TTY_MODE_RAW_VT", 3.0)?;
     scope.set_method(exports, "isTTY", 1, |scope, call| {
         let fd = call.arg(scope, 0);
-        let fd = scope.to_number(fd)? as i32;
+        let fd = num_traits::AsPrimitive::<i32>::as_(scope.to_number(fd)?);
         Ok(scope.boolean(is_terminal(fd)))
     })?;
     let class = scope.new_class(
@@ -56,7 +56,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
 
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = call.arg(scope, 0);
-    let fd = scope.to_number(fd)? as i32;
+    let fd = num_traits::AsPrimitive::<i32>::as_(scope.to_number(fd)?);
     let state = StreamState::new();
     state.fd.set(fd);
     match endpoint_for(fd) {
@@ -98,7 +98,7 @@ fn set_raw_mode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mode = call.arg(scope, 0);
     let mode = match scope.kind(mode) {
         ValueKind::Boolean => i32::from(scope.to_boolean(mode)),
-        _ => scope.to_number(mode)? as i32,
+        _ => num_traits::AsPrimitive::<i32>::as_(scope.to_number(mode)?),
     };
     let code = match apply_mode(state.fd.get(), mode, &state) {
         Ok(()) => 0,

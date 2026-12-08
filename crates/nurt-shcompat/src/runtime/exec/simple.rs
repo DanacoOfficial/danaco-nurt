@@ -595,7 +595,7 @@ impl Shell {
                     Ok(false) | Err(_) => sys::exit_now(1),
                 }
                 if self.state.options.monitor && !in_place {
-                    let _ = sys::setpgid(0, 0);
+                    sys::setpgid(0, 0).ok();
                 }
                 if self.state.options.interactive {
                     for signal in [
@@ -610,11 +610,11 @@ impl Shell {
                             .get(&crate::runtime::shell::TrapKey::Signal(signal))
                             .is_some_and(String::is_empty);
                         if !ignored_by_trap {
-                            let _ = sys::set_signal(signal, Disposition::Default);
+                            sys::set_signal(signal, Disposition::Default).ok();
                         }
                     }
                 }
-                let _ = sys::set_signal(libc::SIGPIPE, Disposition::Default);
+                sys::set_signal(libc::SIGPIPE, Disposition::Default).ok();
                 let error = Process::new(&path)
                     .arg0(name)
                     .args(&words[1..])
@@ -626,7 +626,7 @@ impl Shell {
             }
             Ok(Fork::Parent(pid)) => {
                 if self.state.options.monitor {
-                    let _ = sys::setpgid(pid, pid);
+                    sys::setpgid(pid, pid).ok();
                     self.give_terminal(pid);
                     let text = words.join(" ");
                     let waited = self.wait_foreground_job(pid, &[pid], &text);

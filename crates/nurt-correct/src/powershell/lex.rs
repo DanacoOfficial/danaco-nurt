@@ -187,7 +187,7 @@ impl NumberLit {
             None => {
                 let product = self.value * factor as f64;
                 let whole = product.trunc();
-                (product >= 0.0 && whole == product && product < u64::MAX as f64)
+                (product >= 0.0 && whole.total_cmp(&product).is_eq() && product < u64::MAX as f64)
                     .then(|| format!("{whole:.0}").parse().ok())
                     .flatten()
             }

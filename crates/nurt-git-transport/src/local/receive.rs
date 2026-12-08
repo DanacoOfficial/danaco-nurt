@@ -375,7 +375,7 @@ impl ReceivePack {
             }
         }
         if let Some(path) = keep {
-            let _ = std::fs::remove_file(path);
+            std::fs::remove_file(path).ok();
         }
         if let Some(error) = failure {
             return Err(error);
