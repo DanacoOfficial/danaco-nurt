@@ -35,9 +35,9 @@ tempfile = { workspace = true }
 thiserror = { workspace = true }
 url = { workspace = true }
 which = { workspace = true }
-num-traits = { workspace = true }
 
 [dev-dependencies]
+num-traits = { workspace = true }
 nurt-testkit = { workspace = true }
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -65,7 +65,7 @@ function loadCases(directory) {
   try {
     names = readdirSync(directory);
   } catch (error) {
-    if (error.code === "ENOENT") {
+    if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") {
       return [];
     }
     throw error;
@@ -329,6 +329,7 @@ async function runCase(testCase) {
   const stateDir = mkdtempSync(join(tmpdir(), "nurt-state-"));
   const hasFiles = Array.isArray(testCase.fs) && testCase.fs.length > 0;
   const base = hasFiles ? mkdtempSync(join(tmpdir(), "nurt-case-")) : undefined;
+  /** @type {{ base: string | undefined, views: unknown[] }} */
   const context = { base, views: [] };
   const executions = new Map();
   const problems = [];
@@ -358,7 +359,7 @@ async function runCase(testCase) {
         }
         got = classify(step.call, view, failure);
       } catch (error) {
-        problems.push(`step ${number}: ${error.message}`);
+        problems.push(`step ${number}: ${/** @type {Error} */ (error).message}`);
         break;
       }
       context.views.push(got.view);

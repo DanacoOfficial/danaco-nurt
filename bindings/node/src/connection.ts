@@ -15,7 +15,6 @@ import { NurtError, type StatusName } from "./errors.js";
 import { encodeMessage, MessageDecoder, ProtocolError } from "./framing.js";
 import { isObject, type JsonObject } from "./json.js";
 import { toResponse } from "./response.js";
-import type { NurtEvent } from "./types.js";
 
 export type { CallHooks, ConnectionLimits } from "./channel.js";
 

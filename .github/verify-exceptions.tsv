@@ -1176,3 +1176,5 @@ url	*	https://site.invalid${page}	Public address fixed by the product identity, 
 url	*	https://www.powershellgallery.com	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
 url	*	https://{host}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
 url	*	ws://{}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+*	*_tests.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+*	*/tests.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
