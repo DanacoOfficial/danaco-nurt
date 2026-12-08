@@ -2296,6 +2296,7 @@ mod process_entries {
         let Some(dir) = std::env::var_os(STATE_ENV) else {
             return;
         };
+        assert!(!dir.is_empty(), "the supervisor tests give the state directory");
         let (ctx, _) = context(Path::new(&dir));
         let _ = supervisor::serve(&ctx, &components());
     }
