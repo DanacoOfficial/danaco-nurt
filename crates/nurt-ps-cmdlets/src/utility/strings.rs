@@ -28,6 +28,13 @@ const MODULE: &str = "Microsoft.PowerShell.Utility";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_convertfrom_stringdata(registry, platform);
+    register_convertto_html(registry, platform);
+    register_show_markdown(registry, platform);
+}
+
+/// Performs the step of `register` that covers `ConvertFrom-StringData`.
+fn register_convertfrom_stringdata(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "ConvertFrom-StringData",
         MODULE,
@@ -63,7 +70,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed(Vec::<Value>::new(), collect_input, join_done)
     });
+}
 
+/// Performs the step of `register` that covers `ConvertTo-Html`.
+fn register_convertto_html(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "ConvertTo-Html",
         MODULE,
@@ -102,7 +112,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), markdown_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Show-Markdown`.
+fn register_show_markdown(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Show-Markdown",
         MODULE,

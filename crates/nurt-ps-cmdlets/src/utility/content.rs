@@ -30,6 +30,14 @@ const UTILITY: &str = "Microsoft.PowerShell.Utility";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_get_content(registry, platform);
+    register_set_content(registry, platform);
+    register_clear_content(registry, platform);
+    register_get_filehash(registry, platform);
+}
+
+/// Performs the step of `register` that covers `Get-Content`.
+fn register_get_content(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-Content",
         MODULE,
@@ -56,7 +64,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), get_content_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Set-Content`.
+fn register_set_content(registry: &mut CommandRegistry, platform: Platform) {
     let writers: [(&'static str, &'static [&'static str], bool, &'static str); 2] = [
         (
             "Set-Content",
@@ -101,7 +112,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
             });
         }
     }
+}
 
+/// Performs the step of `register` that covers `Clear-Content`.
+fn register_clear_content(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Clear-Content",
         MODULE,
@@ -142,7 +156,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
         .add(registry, platform, || {
             Flow::boxed(Vec::<Value>::new(), collect_input, out_file_done)
         });
+}
 
+/// Performs the step of `register` that covers `Get-FileHash`.
+fn register_get_filehash(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-FileHash",
         UTILITY,

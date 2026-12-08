@@ -89,6 +89,15 @@ fn unit_double() -> f64 {
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_get_random(registry, platform);
+    register_read_host(registry, platform);
+    register_get_uiculture(registry, platform);
+    register_get_typedata(registry, platform);
+    register_get_formatdata(registry, platform);
+}
+
+/// Performs the step of `register` that covers `Get-Random`.
+fn register_get_random(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-Random",
         MODULE,
@@ -131,7 +140,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), new_object_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Read-Host`.
+fn register_read_host(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Read-Host",
         HOST_MODULE,
@@ -164,7 +176,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), get_culture_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Get-UICulture`.
+fn register_get_uiculture(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-UICulture",
         MODULE,
@@ -193,7 +208,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), get_error_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Get-TypeData`.
+fn register_get_typedata(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-TypeData",
         MODULE,
@@ -223,7 +241,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), update_type_data_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Get-FormatData`.
+fn register_get_formatdata(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-FormatData",
         MODULE,
@@ -613,14 +634,20 @@ fn get_host_step(_state: &mut (), cx: &mut dyn CmdletContext, _args: &Args) -> R
         (
             "WindowSize",
             custom(vec![
-                ("Width", Value::Int32(num_traits::AsPrimitive::<i32>::as_(width))),
+                (
+                    "Width",
+                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(width)),
+                ),
                 ("Height", Value::Int32(30)),
             ]),
         ),
         (
             "BufferSize",
             custom(vec![
-                ("Width", Value::Int32(num_traits::AsPrimitive::<i32>::as_(width))),
+                (
+                    "Width",
+                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(width)),
+                ),
                 ("Height", Value::Int32(3000)),
             ]),
         ),

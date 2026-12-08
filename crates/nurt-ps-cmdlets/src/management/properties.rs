@@ -36,6 +36,13 @@ const MODULE: &str = "Microsoft.PowerShell.Management";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_get_itemproperty(registry, platform);
+    register_set_itemproperty(registry, platform);
+    register_remove_itemproperty(registry, platform);
+}
+
+/// Performs the step of `register` that covers `Get-ItemProperty`.
+fn register_get_itemproperty(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-ItemProperty",
         MODULE,
@@ -71,7 +78,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), get_property_value_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Set-ItemProperty`.
+fn register_set_itemproperty(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Set-ItemProperty",
         MODULE,
@@ -118,7 +128,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), new_property_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Remove-ItemProperty`.
+fn register_remove_itemproperty(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Remove-ItemProperty",
         MODULE,
@@ -194,7 +207,9 @@ fn registry_value_of(record: &serde_json::Value) -> Value {
                 .iter()
                 .map(|item| match item {
                     serde_json::Value::String(text) => Value::from(text.as_str()),
-                    serde_json::Value::Number(n) => Value::Byte(num_traits::AsPrimitive::<u8>::as_(n.as_u64().unwrap_or(0))),
+                    serde_json::Value::Number(n) => {
+                        Value::Byte(num_traits::AsPrimitive::<u8>::as_(n.as_u64().unwrap_or(0)))
+                    }
                     _ => Value::Null,
                 })
                 .collect(),

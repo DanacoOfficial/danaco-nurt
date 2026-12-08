@@ -39,6 +39,17 @@ const MODULE: &str = "Microsoft.PowerShell.Management";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_get_childitem(registry, platform);
+    register_get_item(registry, platform);
+    register_copy_item(registry, platform);
+    register_move_item(registry, platform);
+    register_rename_item(registry, platform);
+    register_new_item(registry, platform);
+    register_invoke_item(registry, platform);
+}
+
+/// Performs the step of `register` that covers `Get-ChildItem`.
+fn register_get_childitem(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-ChildItem",
         MODULE,
@@ -66,7 +77,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), get_child_item_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Get-Item`.
+fn register_get_item(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Get-Item",
         MODULE,
@@ -107,7 +121,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), test_path_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Copy-Item`.
+fn register_copy_item(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Copy-Item",
         MODULE,
@@ -132,7 +149,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), copy_item_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Move-Item`.
+fn register_move_item(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Move-Item",
         MODULE,
@@ -170,7 +190,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
         .add(registry, platform, || {
             Flow::boxed((), remove_item_step, nothing)
         });
+}
 
+/// Performs the step of `register` that covers `Rename-Item`.
+fn register_rename_item(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Rename-Item",
         MODULE,
@@ -197,7 +220,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), rename_item_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `New-Item`.
+fn register_new_item(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new("New-Item", MODULE, "Creates a new item.")
         .aliases(&["ni"])
         .should_process(ConfirmImpact::Medium)
@@ -233,7 +259,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), clear_item_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Invoke-Item`.
+fn register_invoke_item(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Invoke-Item",
         MODULE,

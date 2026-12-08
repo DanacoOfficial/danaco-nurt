@@ -29,6 +29,12 @@ const MODULE: &str = "Microsoft.PowerShell.Utility";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_get_date(registry, platform);
+    register_new_timespan(registry, platform);
+}
+
+/// Performs the step of `register` that covers `Get-Date`.
+fn register_get_date(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new("Get-Date", MODULE, "Gets the current date and time.")
         .params(vec![
             p("Date", "datetime")
@@ -64,7 +70,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
         .add(registry, platform, || {
             Flow::boxed((), set_date_step, nothing)
         });
+}
 
+/// Performs the step of `register` that covers `New-TimeSpan`.
+fn register_new_timespan(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new("New-TimeSpan", MODULE, "Creates a TimeSpan object.")
         .params(vec![
             p("Start", "datetime")
@@ -134,7 +143,13 @@ fn get_date_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Ru
             ));
         }
         let day = args.int("Day").unwrap_or(i64::from(civil.day));
-        if day < 1 || day > i64::from(days_in_month(year, num_traits::AsPrimitive::<u32>::as_(month))) {
+        if day < 1
+            || day
+                > i64::from(days_in_month(
+                    year,
+                    num_traits::AsPrimitive::<u32>::as_(month),
+                ))
+        {
             return Err(out_of_range(
                 "Year, Month, and Day parameters describe an un-representable DateTime.",
             ));

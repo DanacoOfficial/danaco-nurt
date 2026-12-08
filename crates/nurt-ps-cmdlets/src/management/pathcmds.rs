@@ -30,6 +30,13 @@ const MODULE: &str = "Microsoft.PowerShell.Management";
 
 /// Registers the cmdlets of the module.
 pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
+    register_resolve_path(registry, platform);
+    register_split_path(registry, platform);
+    register_join_path(registry, platform);
+}
+
+/// Performs the step of `register` that covers `Resolve-Path`.
+fn register_resolve_path(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Resolve-Path",
         MODULE,
@@ -56,7 +63,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), convert_path_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Split-Path`.
+fn register_split_path(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Split-Path",
         MODULE,
@@ -90,7 +100,10 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || {
         Flow::boxed((), split_path_step, nothing)
     });
+}
 
+/// Performs the step of `register` that covers `Join-Path`.
+fn register_join_path(registry: &mut CommandRegistry, platform: Platform) {
     Spec::new(
         "Join-Path",
         MODULE,

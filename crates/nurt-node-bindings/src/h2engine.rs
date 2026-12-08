@@ -435,6 +435,12 @@ impl Engine {
     }
 
     fn poll_streams(&mut self, context: &mut Context<'_>) {
+        self.poll_streams_ids(context);
+        self.poll_streams_step_2(context);
+    }
+
+    /// Performs the step of `poll_streams` that is number 1.
+    fn poll_streams_ids(&mut self, context: &mut Context<'_>) {
         let ids: Vec<u32> = self.streams.keys().copied().collect();
         for id in ids {
             let Some(parts) = self.streams.get_mut(&id) else {
@@ -534,6 +540,10 @@ impl Engine {
                 self.streams.remove(&id);
             }
         }
+    }
+
+    /// Performs the step of `poll_streams` that is number 2.
+    fn poll_streams_step_2(&mut self, context: &mut Context<'_>) {
         if self.awaiting_pong {
             let answer = self.pings.as_mut().map(|pings| pings.poll_pong(context));
             if let Some(Poll::Ready(result)) = answer {
@@ -798,9 +808,17 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
         number_property(scope, options, name).unwrap_or(default)
     };
     let settings = Settings {
-        initial_window_size: num_traits::AsPrimitive::<u32>::as_(read(scope, "initialWindowSize", 65_535.0)),
+        initial_window_size: num_traits::AsPrimitive::<u32>::as_(read(
+            scope,
+            "initialWindowSize",
+            65_535.0,
+        )),
         max_frame_size: num_traits::AsPrimitive::<u32>::as_(read(scope, "maxFrameSize", 16_384.0)),
-        max_concurrent_streams: num_traits::AsPrimitive::<u32>::as_(read(scope, "maxConcurrentStreams", 4_294_967_295.0)),
+        max_concurrent_streams: num_traits::AsPrimitive::<u32>::as_(read(
+            scope,
+            "maxConcurrentStreams",
+            4_294_967_295.0,
+        )),
         max_header_list_size: number_property(scope, options, "maxHeaderListSize")
             .map(num_traits::AsPrimitive::<u32>::as_),
         enable_push: read(scope, "enablePush", 1.0) != 0.0,
