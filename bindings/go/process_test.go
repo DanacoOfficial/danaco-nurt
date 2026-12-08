@@ -484,6 +484,9 @@ func TestClosedClientRejectsCalls(t *testing.T) {
 func TestUnknownBackendIsRejected(t *testing.T) {
 	_, err := New(context.Background(), ClientOptions{Backend: "remote"})
 	wantStatus(t, err, StatusArg)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -109,7 +109,7 @@ SIGNATURES = {
 failures = []
 
 
-def check(condition, what):
+def check_that(condition, what):
     if not condition:
         failures.append(what)
         print("check failed: " + what, file=sys.stderr)
@@ -280,22 +280,22 @@ def test_matrix(lib):
     for function, statuses in MATRIX.items():
         for expected in statuses:
             actual = scenario(lib, function, expected)
-            check(actual == expected, "%s: expected status %d, got %d" % (function, expected, actual))
+            check_that(actual == expected, "%s: expected status %d, got %d" % (function, expected, actual))
 
 
 def test_run_json(lib):
     e = open_engine(lib)
     out = Buf()
-    check(lib.nurt_run_json(e, READ, out) == OK, "read request")
-    check(json.loads(text(lib, out))["report"]["records"]["matched"] == 148, "read response holds the records")
+    check_that(lib.nurt_run_json(e, READ, out) == OK, "read request")
+    check_that(json.loads(text(lib, out))["report"]["records"]["matched"] == 148, "read response holds the records")
     for request, code in ((SYNTAX_ERROR, "E_SYNTAX"), (TWO_INPUTS, "E_ARG")):
-        check(lib.nurt_run_json(e, request, out) == OK, "language error keeps NURT_OK")
-        check(json.loads(text(lib, out))["report"]["error"]["code"] == code, "language error " + code)
-    check(lib.nurt_run_json(e, b"not json", out) == ARG, "invalid JSON")
-    check(not out.ptr and out.len == 0, "failing call leaves the buffer empty")
-    check(lib.nurt_last_error(None, out) == OK, "last error")
+        check_that(lib.nurt_run_json(e, request, out) == OK, "language error keeps NURT_OK")
+        check_that(json.loads(text(lib, out))["report"]["error"]["code"] == code, "language error " + code)
+    check_that(lib.nurt_run_json(e, b"not json", out) == ARG, "invalid JSON")
+    check_that(not out.ptr and out.len == 0, "failing call leaves the buffer empty")
+    check_that(lib.nurt_last_error(None, out) == OK, "last error")
     record = json.loads(text(lib, out))
-    check(record["code"] == "NURT_E_ARG" and record["detail"]["function"] == "nurt_run_json", "last error record")
+    check_that(record["code"] == "NURT_E_ARG" and record["detail"]["function"] == "nurt_run_json", "last error record")
     lib.nurt_buf_free(out)
     lib.nurt_buf_free(None)
     lib.nurt_engine_close(e)
@@ -307,19 +307,19 @@ def test_events(lib):
     callback = EVENT_CB(lambda user, event: received.append(json.loads(event.decode("utf-8"))))
     x = P()
     out = Buf()
-    check(lib.nurt_exec_start(e, EVENTS, callback, None, ctypes.byref(x)) == OK, "start with events")
-    check(lib.nurt_exec_wait(x, WAIT_FOREVER, out) == OK, "wait for completion")
+    check_that(lib.nurt_exec_start(e, EVENTS, callback, None, ctypes.byref(x)) == OK, "start with events")
+    check_that(lib.nurt_exec_wait(x, WAIT_FOREVER, out) == OK, "wait for completion")
     text(lib, out)
     lib.nurt_exec_free(x)
-    check([event["t"] for event in received] == ["exec.started", "log", "progress", "progress", "exec.finished"], "event types")
-    check([event["seq"] for event in received] == [1, 2, 3, 4, 5], "seq increases from 1")
+    check_that([event["t"] for event in received] == ["exec.started", "log", "progress", "progress", "exec.finished"], "event types")
+    check_that([event["seq"] for event in received] == [1, 2, 3, 4, 5], "seq increases from 1")
     lib.nurt_engine_close(e)
 
 
 def main():
     lib = load(sys.argv[1])
-    check(lib.nurt_abi_version() == ABI_VERSION, "interface version")
-    check(len(lib.nurt_version()) > 0, "library version")
+    check_that(lib.nurt_abi_version() == ABI_VERSION, "interface version")
+    check_that(len(lib.nurt_version()) > 0, "library version")
     test_matrix(lib)
     test_run_json(lib)
     test_events(lib)
