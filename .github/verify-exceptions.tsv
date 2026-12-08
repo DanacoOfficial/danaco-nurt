@@ -531,3 +531,648 @@ variable-read-outside-config	crates/nurt-syslog/src/lib.rs		Test data of the mod
 variable-read-outside-config	crates/nurt-trash/src/commands/support_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 variable-read-outside-config	packaging/windows-installer/src/core/engine_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 *	crates/third_party/*		External code kept unchanged from its source: its literals are not settings of the product
+*	*/test/*		Test data and fixtures of the component: addresses, paths and names are inputs under test, not settings
+*	*.test.*		Test data and fixtures of the component: addresses, paths and names are inputs under test, not settings
+*	*/tests.rs		Test data and fixtures of the component: addresses, paths and names are inputs under test, not settings
+*	*_test.*		Test data and fixtures of the component: addresses, paths and names are inputs under test, not settings
+*	*/__tests__/*		Test data and fixtures of the component: addresses, paths and names are inputs under test, not settings
+ip-address	*	1.3.101.	Object identifier of an algorithm (RFC 8410), not an address
+ip-address	*	2.5.4.	Object identifier of an X.509 attribute (X.520), not an address
+ip-address	*	192.0.2.	Address reserved for documentation by RFC 5737
+ip-address	*	198.51.100.	Address reserved for documentation by RFC 5737
+ip-address	*	203.0.113.	Address reserved for documentation by RFC 5737
+ip-address	*	127.	Loopback address fixed by RFC 1122
+ip-address	*	0.0.0.0	Wildcard address fixed by RFC 1122
+host	*	localhost	Loopback name fixed by RFC 6761
+url	*	example.test	Name reserved for tests by RFC 6761
+url	*	example.com	Name reserved for documentation by RFC 2606
+url	*	localhost	Loopback name fixed by RFC 6761
+url	*	127.0.0.1	Loopback address fixed by RFC 1122
+url	*	schemas.microsoft.com	XML namespace identifier fixed by the format, not an endpoint
+url	*	www.apple.com	Document type identifier of the property list format, not an endpoint
+url	*	www.w3.org	XML namespace identifier fixed by the format, not an endpoint
+url	*	json-schema.org	Schema identifier fixed by the format, not an endpoint
+domain	*	iTerm.app	Terminal identifier reported by the terminal in the environment variable TERM_PROGRAM
+domain	*	other.org	Illustrative domain of an example
+domain	*	example.	Name reserved for documentation by RFC 2606
+domain	*	gitlab.com	Illustrative host of a credential example for the helper of the protocol
+account-name	*	user	Illustrative account name of an example
+default-outside-config	*	PATH	Standard variable of the operating system, defined by POSIX
+default-outside-config	*	TMPDIR	Standard variable of the operating system, defined by POSIX
+default-outside-config	*	HOME	Standard variable of the operating system, defined by POSIX
+default-outside-config	*	SOURCE_DATE_EPOCH	Standard variable of reproducible builds
+absolute-path	*	 /etc	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /usr	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /var	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /run	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /tmp	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /proc	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /sys	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /dev	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /bin	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /lib	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /root	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /mnt	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	 /boot	Path defined by the operating system (Filesystem Hierarchy Standard), not a setting of the product
+absolute-path	*	/srv/	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/home/user	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/opt/nurt	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/home/	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/data	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/work	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/workspace	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/app	Illustrative path of an example: the product operates on paths, so its text and samples name them
+absolute-path	*	/Users/user	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/Users/{name}	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/Users/{}	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/$$bin/nurt\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/$bin/nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/100%%/nurt\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/100%/nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/a\\nb/nurt\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/a\nb/nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/b	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/git	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/gitconfig	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/homebrew	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/homebrew/etc/gitconfig	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/media/catalog.json	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/other/nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/opt/x/bar	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	/srv	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\100%%cd:~,%\run.bat	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\100%\run.bat	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Tools\build.cmd	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Users\user	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Users\user\AppData\Local\Microsoft\WindowsApps\wt.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Users\user\Programs\Nurt\bin	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Users\user\a;b\bin	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Windows	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Windows\System32\cmd.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\Windows\System32\cmd.exe,0	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Data\\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Data\\a	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\ProgramData	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\ProgramData\\Nurt\\nurt.toml	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\ProgramData\\chocolatey	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Tools	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Tools\\x.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Users\\user	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Users\\user\\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Windows	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Windows\\System32	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Windows\\System32;c:\\WINDOWS\\system32\\;;relative\\bin;D:\\Tools	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\Windows\\Temp	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\\\proj\\\\src\\\\\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\cats\\Media_1	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\dir\\file.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\logs\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\\work\\x\\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\a	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\a.bat	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	C:\dir\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\Win\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\Win\System32\cmd.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Data	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Data\\Nurt\\nurt.toml	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Tools	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Tools\\Nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Tools\\Nurt\\bin	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Tools\\bin	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Users\\user\\AppData\\Local	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Users\\user\\AppData\\Local\\Nurt	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Users\\user\\AppData\\Roaming	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\Users\\user\\AppData\\Roaming\\Nurt\\nurt.toml	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	D:\\x	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	Z:\\no-such-drive\\x.lnk	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	c:\\a;c:\\b	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	c:\\a;c:\\b:*.exe	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+absolute-path	*	c:\\windows;c:\\windows\\system32:*.dll\	Path fixed by the operating system or the sample text of an example; the product operates on paths, so it names them
+default-outside-config	*	ANTHROPIC_MODEL	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	GEMINI_MODEL	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	LANGCHAIN_MODEL	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	NURT_BRAND_FONTS	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	NURT_EXECUTABLE	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	NURT_TOOL_FORMAT	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	OPENAI_MODEL	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	PROCESSOR_IDENTIFIER	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	SITE_BASE	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+default-outside-config	*	SystemRoot	Variable fixed outside the product with the default of the operating system, the toolchain or a provider
+magic-number	*	 w ACCEPT_POLL_MS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w AFTER_CONTENT_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w BATCH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w BATCH_MIN_TARGETS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w BATCH_PER_THREAD	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w BUSY_RETRIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CACHE_TIMEOUT_SECONDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CACHE_TTL_NS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CAPTURE_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CATEGORY_QUERY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CELL_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CHECKPOINT_INTERVAL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w CHECK_INTERVAL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w COMMIT_INTERVAL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w COMPLEXITY_MAX_DEFAULT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DATA_MIN_COMPACT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DATA_MIN_REGULAR	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_DIFF_MAX_HUNKS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_DIFF_MAX_LINES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_HISTORY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_CONNECTIONS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_DATA_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_EFFECT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_FIELDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_HEADER_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_INFLIGHT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_LINE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_MESSAGE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_OLD_SPACE_MIB	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_OPEN_FILES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_READ	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_REDIRECTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_REPAIRS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_RESPONSE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_MAX_THREADS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_OUTPUT_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_QUERY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_RENAME_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_SETTINGS_MAX_CONCURRENT_STREAMS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_SETTINGS_MAX_FRAME_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_SETTINGS_MAX_HEADER_LIST_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_STEP_TIMEOUT_SECONDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_THREADPOOL_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DEFAULT_TIMEOUT_SECONDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DRAIN_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w DUPLICATION_MIN_LINES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w ERROR_SERVICE_REQUEST_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w EXACT_ONLY_MAX_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w EXAMPLE_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w EXPECTED_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w FETCH_RETRIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w FIX_MAX_PATHS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w FLUSH_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w FORMAT_MAX_OUTPUT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w GATEWAY_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w HDD_WORKERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w HELP_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w HELP_MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w HISTORY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w HOLDERS_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w INLINE_CONTENT_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w INLINE_MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w INLINE_MIN_TARGETS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w Intervals	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w JOB_OBJECT_MSG_JOB_MEMORY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w KIND_POOL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w K_TOTAL_RESOURCE_LIMIT_COUNT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w LINE_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAXIMUM_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ABBREVIATION	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ACCOUNT_NAME_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ADVERTISEMENT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ALIASES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ALIAS_CHAIN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ALTERNATIVES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ANCESTORS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ANSWER_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ARCHIVE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ARITHMETIC_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ATTEMPTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BLOCK_INDENT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BODY	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BODY_FILE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BOUND_NAME_SEGMENTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BRACED_HEX_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CALL_FLOATS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CALL_WORDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CANDIDATES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CAPTURE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CATEGORY_ALIASES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CHAIN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CHANGED_FILES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CHUNK_LINE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CLOSE_REASON	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_COMMAND_NAME_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_COMMON_LINES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_COMPUTER_NAME_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CONFLICTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CONTENT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_CONTEXT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_COUNTED_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DATA	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DEREF_CHAIN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DERIVATION_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DESCRIPTION	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DESCRIPTOR	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DETAIL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DIFFERENCES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DIGEST_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DISTANCE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DOCUMENT_CANDIDATES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DOUBLINGS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_DOWNLOAD_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_EDITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ELEMENT_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ENTITY	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ENTITY_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ENTRIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ENTRY_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ERRORS_LISTED	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_EXPANSION_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_EXPECTED	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_EXPECTED_SHOWN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FAT_ARCHES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FAT_ARCHS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FIELD	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FIELD_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FIELD_NAME	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FILE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FILTER_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FINDINGS_DEFAULT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FIND_CONTEXT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FIXES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FOUND_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_FRACTION_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_GENERATED_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_GROUP_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HANDSHAKE_HEAD	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEADERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEADER_LINE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEADER_VALUE_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEADING_LEVEL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEAD_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_HEARTBEAT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_IDENTIFIER_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_IDENTIFIER_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ID_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ID_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_IMAGE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_IMPLICIT_KEY_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_IMPORT_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INCLUDES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INDENT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INDENT_STEP	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INDEX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INFLIGHT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INITIAL_WINDOW_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INPUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_INTEGER_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ISSUES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_KEPT_STATUSES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_KEY_CANDIDATES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_KEY_NAME	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LANGUAGES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LENGTH_DIFFERENCE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LICENSE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE_EDITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINE_WIDTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINKS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINK_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINK_HOPS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LINK_TARGET	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LISTED	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LISTED_DIFFERENCES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LISTED_HEADINGS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_LISTENERS_DEFAULT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MARKS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MAX_FRAME_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MERGE_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MESSAGE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MESSAGE_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_METADATA_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_MINUTE_INTERVAL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAMEREF_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAMES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME_DISTANCE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NAME_UNITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NESTING	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NESTING_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NICENESS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NOTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NOT_FOR	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_NUMBER_RACES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_OCTAL_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_OFFSET_MINUTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PARENTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PARTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PASSWORD_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PATH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PLATFORMS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PREPARE_ROUNDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PROCESSORS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PROGRAMS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_PROPOSALS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_QUERIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_QUERY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RAW_STRING_HASHES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RECORD	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REDIRECTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REEXPORT_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REF_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RELATED	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RELPATH_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REMOTE_MESSAGE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REPAIRS_PER_PROGRAM	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REPEATS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_REPORT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RESERVED_ELEMENTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RESOURCE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RESPONSE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RETRIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ROUND_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_ROW	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_RULE_NUMBER	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SCAN_THREADS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SEARCH_RESULTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SECOND	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SECTIONS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SEEDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SERVERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SERVER_TEXT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SESSION_ID_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SET	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SETLOCAL_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SHARED_PATHS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SID_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SIZE_FRACTION_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SMALL_FILE_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SOCKET_PATH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_STATUS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_STDERR	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_STEPS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SUBJECT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SUGGESTIONS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SYMBOL_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SYMREF_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_SYNONYM_GROUPS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TABLE_COLUMNS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TAGS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TAIL_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TERMS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TEXT_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_THREADPOOL_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TIMEOUT_SECONDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TOKEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TOKENS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TRANSLATION_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TREE_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TURNS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_TYPE_DEPTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_UNICODE_ESCAPE_DIGITS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_UNPACKED_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_URL_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_UTF8_TAIL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_VALUE_ATTEMPTS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_VARIABLE_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_VERSION	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_WARNINGS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_WEST_OFFSET_MINUTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_WHEN_TO_USE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_WORDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MAX_WORKERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MEMORY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MEMORY_LIMIT_KB	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MERGE_READ_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MESSAGE_MAX_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_ABBREVIATION	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_CACHED_BLOCKS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_CLIP_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_ENTRY_FIELDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_ENTRY_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_EXAMPLES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_EXCLUSIVE_GROUP_MEMBERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_EXPENSIVE_COST	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_FENCE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_HASH_LENGTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_HASH_PREFIX	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_HEADER_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_MARKER	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_MAX_FRAME_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_MEMORY_MB	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_OFFERED_DISTANCE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_PARAMETER_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_PREFIX	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_PREFIX_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_PROVIDER_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_RELATED_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_SEARCH_WORD	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MIN_STATUS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MOVED_MAX_CANDIDATES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w MOVED_MIN_LINES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NAME_INDEX_MIN_ENTRIES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NAME_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NAME_MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NAME_MAX_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NEXT_TIMEOUT_MS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NGHTTP2_SETTINGS_MAX_CONCURRENT_STREAMS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NGHTTP2_SETTINGS_MAX_FRAME_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NGHTTP2_SETTINGS_MAX_HEADER_LIST_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w NOTICE_MAX_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w ONE_EDIT_MAX_LEN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w OUTPUT_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w OWNED_JOBS_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w PAD_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w PATH_MAX_SIZE	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w PENDING_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w PRESERVE_BATCH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w PYTHON_FIXED_MAX_POINT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w QUERY_MAX_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w QUERY_MIN_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RACY_MAX_BYTES_DEFAULT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RANDOM_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RATIO_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w REASON_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RENAME_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w REPLY_TIMEOUT_SECONDS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w REQUEST_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RETRY_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w RULE_MIN_WIDTH	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SAMPLE_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SEARCH_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SHRINK_MIN_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SIMILAR_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SOURCE_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SSD_WORKERS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w STEM_MIN_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w STEM_MIN_PREFIX	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w STEP_TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w SUBJECT_MAX_MIN	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w TEMP_HINT_MAX_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w THREADS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w TIMEOUT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w TIMEOUT_MAX	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w TIMEOUT_STATUS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w UNSETTLED_TOP_LEVEL_AWAIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w UTF16_MAX_OPPOSITE_ZERO_RATIO	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w UTF16_MIN_ZERO_RATIO	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w UTF8_MAX_SEQUENCE_TAIL	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w VERSION_MAX_BYTES	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w WAIT_POLL_MILLIS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w WALK_LIMIT	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w WORD_MIN_CHARS	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w XZ_MEMORY_LIMIT_KIB	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w accountExpires	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w busy_timeout	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w connection_limit	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w interval	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w limit	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w lineStartDelay	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_bytes	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_count	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_expanded	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_field_bytes	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_fields	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_file_bytes_text	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_limit	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_line	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_message_bytes	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_output_tokens	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_per_file	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_ratio	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_records	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_redirects	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_restarts	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_size	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w max_workers	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w min_depth	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w ntimeout	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w outputDelay	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w pauseDelay	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w retries	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w staggerLimit	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w threads	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w timeout	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w timeout_seconds	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w typingDelay	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w wordLimit	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+magic-number	*	 w workers	Named constant with one definition and a stated meaning (a limit or a size of the algorithm), not an operator setting
+size-literal	*	 w kodzie	Named constant with one definition: the unit factor of a size, not an operator setting
+variable-name	*	ANTHROPIC_MODEL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	CARGO_CFG_TARGET_OS	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	CARGO_MANIFEST_DIR	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	COLUMNS	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	COMPUTERNAME	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	ComSpec	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	EDITOR	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	GEMINI_MODEL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	HOSTNAME	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	ICON_SOURCE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	LANGCHAIN_MODEL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	LOCALAPPDATA	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NODE_CHANNEL_FD	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NODE_CHANNEL_SERIALIZATION_MODE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NODE_DEBUG	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NODE_EXTRA_CA_CERTS	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NO_COLOR	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NPM_CONFIG_USERCONFIG	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_AGENT_COMMANDS	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_BIN	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_BRAND_FONTS	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_EXECUTABLE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_RC	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_REQUIRE_RESOURCES	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_SETUP_FORCE_WORKER	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_SETUP_PAYLOAD	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_TOOL_FORMAT	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	OPENAI_MODEL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	OUT_DIR	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	PATHEXT	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	PROCESSOR_IDENTIFIER	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SITE_BASE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SITE_MODE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SITE_URL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SOURCE_DATE_EPOCH	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SUDO_UID	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SUDO_USER	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	SystemRoot	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	USERDOMAIN	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	USERNAME	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	USERPROFILE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	UV_THREADPOOL_SIZE	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	VISUAL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	XDG_STATE_HOME	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	_	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-read-outside-config	*	ANTHROPIC_MODEL	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	CARGO_CFG_TARGET_OS	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	CARGO_MANIFEST_DIR	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	COLUMNS	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	COMPUTERNAME	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	ComSpec	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	EDITOR	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	GEMINI_MODEL	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	HOSTNAME	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	ICON_SOURCE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	LANGCHAIN_MODEL	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	LOCALAPPDATA	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NODE_CHANNEL_FD	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NODE_CHANNEL_SERIALIZATION_MODE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NODE_DEBUG	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NODE_EXTRA_CA_CERTS	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NO_COLOR	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_AGENT_COMMANDS	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_BIN	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_BRAND_FONTS	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_EXECUTABLE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_RC	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_REQUIRE_RESOURCES	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_SETUP_FORCE_WORKER	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_SETUP_PAYLOAD	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_TOOL_FORMAT	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	OPENAI_MODEL	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	OUT_DIR	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	PATHEXT	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	PROCESSOR_IDENTIFIER	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	SITE_BASE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	SOURCE_DATE_EPOCH	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	SUDO_UID	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	SUDO_USER	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	SystemRoot	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	USERDOMAIN	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	USERNAME	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	USERPROFILE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	UV_THREADPOOL_SIZE	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	VISUAL	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	XDG_STATE_HOME	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	_	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+domain	*	iis.app	Name fixed by the platform that the code probes, not a deployment setting
+domain	*	internetbeacon.msedge.net	Name fixed by the platform that the code probes, not a deployment setting
+url	*	http://[	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	http://p.test:3128	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	http://schemas.dmtf.org	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	http://{address}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	http://{text}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	http://{}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://[	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://[fe80	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://api.anthropic.com	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://api.indexnow.org	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://api.openai.com	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://dummy.test	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://generativelanguage.googleapis.com	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://h:5986	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://nodejs.org	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://nurt.danaco-group.pl	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://site.invalid${page}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://www.powershellgallery.com	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	https://{host}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
+url	*	ws://{}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
