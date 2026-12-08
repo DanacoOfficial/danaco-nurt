@@ -24,7 +24,9 @@
 # own) and /var/tmp (a disk volume). Each run uses its own session
 # (NURT_SESSION) and removes its directories at the end.
 #
-# Results: one line per scenario with the identifier, PASS or FAIL and the
+# Results: one line per scenario with the identifier, PASS, FAIL or SKIP (a
+# volume that keeps no permission bits or links skips the scenarios that need
+# them) and the
 # detail, separated by tabs, printed and written to the file undo.tsv in DIR when
 # --results is given. The exit code is 1 when any scenario failed.
 
@@ -79,7 +81,12 @@ def snapshot(roots):
                 info = os.lstat(path)
                 mode = stat.S_IMODE(info.st_mode)
                 if stat.S_ISLNK(info.st_mode):
-                    state[path] = ("link", mode, os.readlink(path))
+                    try:
+                        target = os.readlink(path)
+                    except OSError as error:
+                        # sshfs refuses to read an absolute link; the entry still counts.
+                        target = "unreadable:%d" % error.errno
+                    state[path] = ("link", mode, target)
                 elif stat.S_ISDIR(info.st_mode):
                     state[path] = ("dir", mode, "")
                 else:
@@ -214,6 +221,39 @@ def run_scenario(binary, session, roots, fixture, program):
     return None
 
 
+def guarded(binary, session, roots, fixture, program):
+    """As run_scenario, with an error of the file system of the volume reported as a failure."""
+    try:
+        return run_scenario(binary, session, roots, fixture, program)
+    except OSError as error:
+        return "fixture or snapshot: %s" % error
+
+
+def unsupported(d):
+    """Return the scenarios that the file system of a directory cannot run, with the reason.
+
+    FAT and exFAT keep no permission bits and no links, and an SMB share mounted
+    without the Unix extensions accepts chmod and ignores it: Nurt has nothing
+    to undo there, and the scenario would only measure the file system."""
+    skipped = {}
+    os.makedirs(d, exist_ok=True)
+    probe = os.path.join(d, "probe")
+    try:
+        with open(probe, "w", encoding="utf-8") as handle:
+            handle.write("x")
+        os.chmod(probe, 0o600)
+        if stat.S_IMODE(os.lstat(probe).st_mode) != 0o600:
+            skipped["attributes-mode"] = "the file system keeps no permission bits"
+    except OSError:
+        skipped["attributes-mode"] = "the file system keeps no permission bits"
+    try:
+        os.symlink(probe, probe + "-link")
+    except OSError:
+        skipped["create-link"] = "the file system has no symbolic links"
+    shutil.rmtree(d, ignore_errors=True)
+    return skipped
+
+
 def main():
     """Run every scenario and print one result line per scenario."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -231,22 +271,32 @@ def main():
     dirs = {name: os.path.join(path, args.directory) for name, path in volumes.items()}
     results = []
     for name, d in dirs.items():
+        skipped = unsupported(d)
         for scenario, fixture, program in single_scenarios(d):
-            problem = run_scenario(args.binary, session, [d], fixture, program)
+            if scenario in skipped:
+                results.append(("%s/%s" % (name, scenario), "SKIP: " + skipped[scenario]))
+                continue
+            problem = guarded(args.binary, session, [d], fixture, program)
             results.append(("%s/%s" % (name, scenario), problem))
     for a_name, a in dirs.items():
         for b_name, b in dirs.items():
             if a_name == b_name:
                 continue
             for scenario, fixture, program in pair_scenarios(a, b):
-                problem = run_scenario(args.binary, session, [a, b], fixture, program)
+                problem = guarded(args.binary, session, [a, b], fixture, program)
                 results.append(("%s->%s/%s" % (a_name, b_name, scenario), problem))
     for d in dirs.values():
         shutil.rmtree(d, ignore_errors=True)
-    lines = ["%s\t%s\t%s" % (ident, "FAIL" if problem else "PASS", problem or "") for ident, problem in results]
+    def verdict(problem):
+        if not problem:
+            return "PASS"
+        return "SKIP" if problem.startswith("SKIP:") else "FAIL"
+
+    lines = ["%s\t%s\t%s" % (ident, verdict(problem), problem or "") for ident, problem in results]
     print("\n".join(lines))
-    failed = sum(1 for _, problem in results if problem)
-    print("total %d, passed %d, failed %d" % (len(results), len(results) - failed, failed))
+    failed = sum(1 for _, problem in results if verdict(problem) == "FAIL")
+    skipped = sum(1 for _, problem in results if verdict(problem) == "SKIP")
+    print("total %d, passed %d, skipped %d, failed %d" % (len(results), len(results) - failed - skipped, skipped, failed))
     if args.results:
         os.makedirs(args.results, exist_ok=True)
         with open(os.path.join(args.results, "undo.tsv"), "w", encoding="utf-8") as handle:
@@ -256,3 +306,7 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

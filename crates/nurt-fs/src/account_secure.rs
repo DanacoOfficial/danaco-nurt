@@ -6,7 +6,7 @@
 // Responsibility:   Creates, reads, moves and removes journal entries of an account through checked directory descriptors and hands new entries to the account before use.
 // Dependencies:     libc, rustix, xattr, std
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 //! Access to journal entries of an account without a file system identity
 //! (Unix systems other than Linux, and the portable path on Linux).
@@ -455,12 +455,13 @@ pub(crate) enum RenameHow {
 ///
 /// Where the file system refuses `RENAME_NOREPLACE`, a non-directory is moved
 /// with `linkat` followed by `unlinkat`, both relative to the same
-/// descriptors.
+/// descriptors, and a directory is moved with `renameat` after a check that
+/// the destination does not exist.
 ///
 /// # Errors
 ///
-/// Fails with the error of the system call; `EOPNOTSUPP` when an exchange or a
-/// no-replace move of a directory is not available.
+/// Fails with the error of the system call; `EOPNOTSUPP` when an exchange is
+/// not available.
 pub(crate) fn rename_in(
     from_dir: &OwnedFd,
     from: &OsStr,
@@ -508,7 +509,16 @@ fn move_without_replacing(
     to: &OsStr,
 ) -> io::Result<()> {
     if is_directory(&stat_entry(from_dir, from)?) {
-        return Err(io::Error::from_raw_os_error(libc::EOPNOTSUPP));
+        // A directory cannot be linked: the destination is checked and the
+        // directory is renamed. `rename` replaces only an empty directory
+        // that appeared after the check.
+        return match stat_entry(to_dir, to) {
+            Ok(_) => Err(io::Error::from_raw_os_error(libc::EEXIST)),
+            Err(error) if error.raw_os_error() == Some(libc::ENOENT) => {
+                retried(|| rustix::fs::renameat(from_dir, from, to_dir, to))
+            }
+            Err(error) => Err(error),
+        };
     }
     retried(|| rustix::fs::linkat(from_dir, from, to_dir, to, AtFlags::empty()))?;
     if let Err(error) = retried(|| rustix::fs::unlinkat(from_dir, from, AtFlags::empty())) {

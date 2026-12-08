@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the Linux back end on the file systems of the test host.
 // Dependencies:     nurt_contracts, rustix, tempfile
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the Linux back end on the file systems of the test host.
@@ -232,6 +232,22 @@ fn passes_conformance_suite_on_other_host_file_systems() {
     }
 }
 
+/// A link whose target cannot be followed (a dangling link, or a link to an
+/// absolute path on sshfs) lies on the volume of its directory.
+#[test]
+fn the_volume_of_a_link_that_cannot_be_followed_is_the_volume_of_its_directory() {
+    let fixture = Fixture::new();
+    let link = fixture.path("dangling");
+    std::os::unix::fs::symlink("/nurt-missing-target/none", link.as_path()).expect("link");
+    let of_link = fixture.fs.volume(&link).expect("volume of the link");
+    let of_directory = fixture
+        .fs
+        .volume(&fixture.root)
+        .expect("volume of the directory");
+    assert_eq!(of_link.id, of_directory.id);
+    assert_eq!(of_link.mount, of_directory.mount);
+}
+
 #[test]
 fn exchange_swaps_files_and_keeps_inodes() {
     let fixture = Fixture::new();
@@ -305,7 +321,7 @@ fn rename_noreplace_refuses_existing_destination() {
 }
 
 #[test]
-fn emulated_noreplace_moves_files_and_refuses_directories() {
+fn emulated_noreplace_moves_files_and_directories() {
     let fixture = Fixture::new();
     let from = fixture.file("from", b"data");
     let inode = inode_of(&from);
@@ -319,12 +335,37 @@ fn emulated_noreplace_moves_files_and_refuses_directories() {
     assert_eq!(error.kind, FsErrorKind::Exists);
     assert_eq!(read(&other), b"other");
     let dir = fixture.dir("dir");
-    let error = emulate_noreplace(dir.as_path(), fixture.path("moved").as_path(), Errno::INVAL)
-        .expect_err("directory");
-    assert_eq!(
-        (error.kind, error.os_code),
-        (FsErrorKind::Unsupported, Some(Errno::INVAL.raw_os_error()))
-    );
+    let kept = dir.join_name("kept.txt").expect("name");
+    fs::write(&kept, b"kept").expect("file in the directory");
+    let moved = fixture.path("moved");
+    emulate_noreplace(dir.as_path(), moved.as_path(), Errno::INVAL).expect("directory moved");
+    assert!(!dir.as_path().exists());
+    assert_eq!(read(&moved.join_name("kept.txt").expect("name")), b"kept");
+}
+
+#[test]
+fn emulated_noreplace_keeps_an_existing_directory_destination() {
+    let fixture = Fixture::new();
+    let from = fixture.dir("from");
+    let to = fixture.dir("to");
+    let error = emulate_noreplace(from.as_path(), to.as_path(), Errno::INVAL)
+        .expect_err("destination exists");
+    assert_eq!(error.kind, FsErrorKind::Exists);
+    assert!(from.as_path().is_dir());
+    assert!(to.as_path().is_dir());
+}
+
+#[test]
+fn emulated_noreplace_refuses_a_directory_inside_itself() {
+    let fixture = Fixture::new();
+    let outer = fixture.dir("outer");
+    let inner = outer.join_name("inner").expect("name");
+    fs::create_dir(&inner).expect("inner directory");
+    let target = inner.join_name("moved").expect("name");
+    let error = emulate_noreplace(outer.as_path(), target.as_path(), Errno::INVAL)
+        .expect_err("rename into the subtree");
+    assert_eq!(error.kind, FsErrorKind::InvalidPath);
+    assert!(inner.as_path().is_dir());
 }
 
 #[test]
