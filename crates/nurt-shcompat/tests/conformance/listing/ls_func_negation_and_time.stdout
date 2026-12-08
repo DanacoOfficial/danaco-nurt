@@ -1,0 +1,6 @@
+f () 
+{ 
+    ! true;
+    time ls;
+    time -p ls
+}

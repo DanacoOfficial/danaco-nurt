@@ -1,0 +1,8 @@
+declare -r ro="1"
+declare -x ex="2"
+declare -i in="3"
+declare -l lo="abc"
+declare -u up="ABC"
+declare -rx rx="1"
+declare -ar ra=([0]="1")
+declare -n nr="ro"

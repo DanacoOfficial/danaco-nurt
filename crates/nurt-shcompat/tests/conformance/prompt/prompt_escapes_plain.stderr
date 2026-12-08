@@ -1,0 +1,7 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ PS1='\s|\v|\V|\$|\\|\a|\e[0m|\101|\n|'
+bash|5.3|5.3.9|$|\||[0m|A|
+|true
+bash|5.3|5.3.9|$|\||[0m|A|
+|exit

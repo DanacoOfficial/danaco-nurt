@@ -1,0 +1,12 @@
+declare -i i=3
+declare -p i
+declare -r c=1
+declare -p c
+declare +i i
+declare -p i
+declare -x X=1
+declare -p X
+declare -l L=ABC
+declare -p L
+declare -u U=abc
+declare -p U

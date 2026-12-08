@@ -1,0 +1,3 @@
+complete -W 'a' -x
+st=0
+complete -W 'a' -x

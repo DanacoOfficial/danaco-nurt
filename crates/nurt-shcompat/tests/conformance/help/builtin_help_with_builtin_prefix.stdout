@@ -1,0 +1,3 @@
+cd: cd [-L|[-P [-e]]] [-@] [dir]
+--help
+pwd: pwd [-LP]

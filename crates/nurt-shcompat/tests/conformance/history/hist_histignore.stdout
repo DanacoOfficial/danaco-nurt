@@ -1,0 +1,10 @@
+case.sh
+.
+..
+case.sh
+a
+a
+b
+    1  HISTIGNORE='ls:ls *:&:history*'
+    2  echo a
+    3  echo b

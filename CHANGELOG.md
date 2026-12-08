@@ -72,6 +72,34 @@ their own version numbers, described in the specification.
   paths of one mount (Linux). Undoing the copy of a tree of 3 000 files took
   167 s and reads of 1 GB of metadata, and now takes seconds.
 
+- Conformance of the bash and sh interpreter (`nurt-shcompat`) with real bash 5
+  and dash. A corpus of scripts with the output of the reference shells
+  (`crates/nurt-shcompat/tests/conformance/`, written by
+  `tools/shcompat/conformance.py`) is run by the integration test
+  `conformance`. The interpreter now matches bash in these behaviours:
+  `cd ""` fails with `null directory`; a bad substitution, a failed
+  assignment and an arithmetic error abandon the command and are reported when
+  the word is expanded, not when the text is read; a command string ends with
+  status 127 after an unbound variable; an unbound variable inside a nested
+  command substitution ends only that substitution; syntax errors print the
+  offending line, the construct that the end of the text left open and the
+  `-c`, `eval` and sourced-file context; usage lines follow the messages of
+  invalid options; `shift`, `exit`, `return`, `break` and `continue` return the
+  statuses of bash; the `ERR` trap is not inherited by functions without
+  `set -E`; `LINENO` follows `eval` and traps; a command that cannot start is
+  reported after its redirections took effect. Further: associative arrays
+  are listed in the order of the hash table of bash; a script read from the
+  standard input is read command by command, so that a command that reads the
+  standard input takes the lines after it; extended pattern groups outside
+  `[[ ]]` are read only while `shopt -s extglob` is on at the time the line is
+  read; `${var/pattern/replacement}` keeps `&` literal when it is quoted;
+  a process killed by a signal is reported with the description in a column of
+  27 characters and the text of the command; `wait` returns at once with the
+  status 128 plus the number of a signal that has a trap; `set -e` is not
+  applied to the status of a group, loop, `if` or `case` as a whole;
+  `readonly -f`, `unset -n`, `OPTERR=0`, `POSIXLY_CORRECT` with `--posix`,
+  `printf` widths in bytes in the C locale, and `ulimit -a` follow bash.
+
 ## [0.1.8] - 2026-12-06
 
 ### Added

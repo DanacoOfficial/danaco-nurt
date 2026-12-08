@@ -1,0 +1,11 @@
+cd --help; echo st=$?
+pwd --help | head -2; echo st=$?
+echo --help; echo st=$?
+printf --help | head -2; echo st=$?
+true --help; echo st=$?
+false --help; echo st=$?
+: --help; echo st=$?
+test --help; echo st=$?
+[ --help ]; echo st=$?
+export --help | head -1; echo st=$?
+exit --help | head -1; echo st=$?

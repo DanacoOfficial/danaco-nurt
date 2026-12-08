@@ -1,0 +1,6 @@
+5 5 10 cmd bt
+$x \ ` \"quote\"
+line with trailing backslash continued
+literal $x \\ \`
+also literal $x
+backslash-quoted $x

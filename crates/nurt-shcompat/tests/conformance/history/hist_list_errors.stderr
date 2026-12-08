@@ -1,0 +1,17 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ history abc
+bash: history: abc: numeric argument required
+bash-5.3$ echo st=$?
+bash-5.3$ history 1 2
+bash: history: too many arguments
+bash-5.3$ echo st=$?
+bash-5.3$ history -5
+bash: history: -5: invalid option
+history: usage: history [-c] [-d offset] [n] or history -anrw [filename] or history -ps arg [arg...]
+bash-5.3$ echo st=$?
+bash-5.3$ history -x
+bash: history: -x: invalid option
+history: usage: history [-c] [-d offset] [n] or history -anrw [filename] or history -ps arg [arg...]
+bash-5.3$ echo st=$?
+bash-5.3$ exit

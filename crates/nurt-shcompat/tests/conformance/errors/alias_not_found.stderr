@@ -1,0 +1,2 @@
+case.sh: line 1: alias: nonexistent_alias: not found
+case.sh: line 3: unalias: nonexistent_alias: not found

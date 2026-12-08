@@ -4,32 +4,38 @@
 //
 // Module:           nurt-shcompat::runtime::interactive
 // Responsibility:   The interactive shell: prompts, line editing, history, completion and job notices.
-// Dependencies:     builtins, jobs, prompt, reedline, shell, sys
+// Dependencies:     builtins, completion, history, jobs, prompt, reedline, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The interactive shell: prompts, line editing, history, completion and job
 //! notices.
 //!
-//! On a terminal the shell reads lines with a line editor that has a history
-//! file and completion of commands, variables and file names. When the input is
-//! not a terminal the shell reads lines without the editor and still prints the
-//! prompts, as bash does with `-i`.
+//! On a terminal the shell reads lines with a line editor that has the history
+//! list of the shell and completion of commands, variables and file names, and
+//! the programmable completion of `complete`. When the input is not a terminal
+//! the shell reads lines without the editor and still prints the prompts, as
+//! bash does with `-i`. In both cases the lines go through history expansion
+//! and into the history list of the shell, which `history` and `fc` use.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicPtr, Ordering};
 
 use reedline::{
-    ColumnarMenu, Completer, CompletionResult, Emacs, FileBackedHistory, KeyCode, KeyModifiers,
-    MenuBuilder, Prompt, PromptEditMode, PromptHistorySearch, Reedline, ReedlineEvent,
-    ReedlineMenu, Signal, Span, Suggestion, default_emacs_keybindings,
+    ColumnarMenu, Completer, CompletionResult, EditCommand, Emacs, FileBackedHistory, HistoryItem,
+    MenuBuilder, Prompt, PromptEditMode, PromptHistorySearch, Reedline, ReedlineMenu, Signal, Span,
+    Suggestion, Vi, default_vi_visual_keybindings,
 };
 
-use super::builtins::{KEYWORDS, names, spec_words, state_text};
+use super::builtins::state_text;
+use super::completion::engine::complete_line;
+use super::history::expand::{Characters, Outcome, expand};
+use super::history::{self, remember};
 use super::jobs::JobState;
+use super::readline::Action;
+use super::readline::editor::{COMMAND_PREFIX, emacs_bindings, keys_of_command, vi_bindings};
 use super::shell::Shell;
 use super::sys::{self, Disposition};
 use crate::dialect::Dialect;
@@ -40,7 +46,7 @@ use crate::prompt;
 /// Name of the completion menu of the line editor.
 const MENU_NAME: &str = "completion_menu";
 
-/// Number of history lines kept when `HISTSIZE` is unset.
+/// Number of history lines the line editor keeps when `HISTSIZE` is unset.
 const DEFAULT_HISTORY_SIZE: usize = 500;
 
 /// The signals that an interactive shell ignores.
@@ -52,123 +58,43 @@ const IGNORED_SIGNALS: [i32; 5] = [
     libc::SIGTTOU,
 ];
 
-/// The data that the completion of the line editor uses; the shell refreshes
-/// it before each prompt.
-#[derive(Debug, Default, Clone)]
-struct CompletionData {
-    commands: Vec<String>,
-    variables: Vec<String>,
-    specs: BTreeMap<String, Vec<String>>,
-}
+/// The place where the completion of the line editor finds the shell: the
+/// pointer is set right before the editor reads a line and cleared right after
+/// it, and it is used only while the editor reads.
+type ShellHandle = Arc<AtomicPtr<Shell>>;
 
 struct Suggestions {
-    data: Arc<Mutex<CompletionData>>,
-}
-
-impl Suggestions {
-    fn candidates(&self, line: &str, pos: usize) -> (usize, Vec<String>) {
-        let before = &line[..pos.min(line.len())];
-        let start = before
-            .rfind(|c: char| {
-                c.is_whitespace() || matches!(c, '|' | ';' | '&' | '(' | '<' | '>' | '=')
-            })
-            .map_or(0, |index| {
-                index + before[index..].chars().next().map_or(1, char::len_utf8)
-            });
-        let word = &before[start..];
-        let head = before[..start].trim_end();
-        let at_command = head.is_empty()
-            || head.ends_with('|')
-            || head.ends_with(';')
-            || head.ends_with('&')
-            || head.ends_with('(')
-            || head.ends_with('{');
-        let Ok(data) = self.data.lock() else {
-            return (start, Vec::new());
-        };
-        if let Some(name) = word.strip_prefix('$') {
-            let name = name.trim_start_matches('{');
-            let skip = word.len() - name.len();
-            let found = data
-                .variables
-                .iter()
-                .filter(|variable| variable.starts_with(name))
-                .map(|variable| format!("{}{variable}", &word[..skip]))
-                .collect();
-            return (start, found);
-        }
-        if at_command && !word.contains('/') {
-            let mut found: Vec<String> = data
-                .commands
-                .iter()
-                .filter(|command| command.starts_with(word))
-                .cloned()
-                .collect();
-            found.sort();
-            found.dedup();
-            return (start, found);
-        }
-        let first = head.split_whitespace().next().unwrap_or_default();
-        let mut found: Vec<String> = data
-            .specs
-            .get(first)
-            .map(|words| {
-                words
-                    .iter()
-                    .filter(|w| w.starts_with(word))
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default();
-        if found.is_empty() {
-            found = file_candidates(word);
-        }
-        (start, found)
-    }
+    shell: ShellHandle,
 }
 
 impl Completer for Suggestions {
+    #[allow(
+        unsafe_code,
+        reason = "the completion runs shell code while the editor holds the shell"
+    )]
     fn complete(&mut self, line: &str, pos: usize) -> CompletionResult {
-        let (start, found) = self.candidates(line, pos);
-        let suggestions: Vec<Suggestion> = found
+        let pointer = self.shell.load(Ordering::Acquire);
+        if pointer.is_null() {
+            return CompletionResult::fresh(Vec::new());
+        }
+        // The pointer comes from the `&mut Shell` that `read_one` holds for the
+        // whole call of the editor, and the editor calls the completion on the
+        // same thread from inside `read_line`.
+        // SAFETY: nothing else uses the shell until `read_line` returns.
+        let shell = unsafe { &mut *pointer };
+        let completion = complete_line(shell, line, pos);
+        let suggestions: Vec<Suggestion> = completion
+            .items
             .into_iter()
-            .map(|value| Suggestion {
-                value,
-                span: Span::new(start, pos),
-                append_whitespace: false,
+            .map(|item| Suggestion {
+                value: item.value,
+                span: Span::new(completion.start, pos),
+                append_whitespace: item.append_space,
                 ..Suggestion::default()
             })
             .collect();
         CompletionResult::fresh(suggestions)
     }
-}
-
-fn file_candidates(word: &str) -> Vec<String> {
-    let (directory, prefix) = match word.rfind('/') {
-        Some(slash) => (&word[..=slash], &word[slash + 1..]),
-        None => ("", word),
-    };
-    let listing = if directory.is_empty() {
-        ".".to_owned()
-    } else if let Some(rest) = directory.strip_prefix("~/") {
-        format!("{}/{rest}", std::env::var("HOME").unwrap_or_default())
-    } else {
-        directory.to_owned()
-    };
-    let Ok(entries) = std::fs::read_dir(&listing) else {
-        return Vec::new();
-    };
-    let mut found = Vec::new();
-    for entry in entries.filter_map(Result::ok) {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if !name.starts_with(prefix) || (name.starts_with('.') && !prefix.starts_with('.')) {
-            continue;
-        }
-        let suffix = if entry.path().is_dir() { "/" } else { "" };
-        found.push(format!("{directory}{name}{suffix}"));
-    }
-    found.sort();
-    found
 }
 
 struct ShellPrompt {
@@ -202,14 +128,19 @@ impl Prompt for ShellPrompt {
 
 /// One logical line read from the user.
 enum Input {
+    /// A complete command.
     Line(String),
+    /// A line that is not run: a reference that found nothing, or `:p`.
+    Skipped,
+    /// The user pressed Ctrl-C.
     Interrupted,
+    /// The input ended.
     End,
 }
 
 /// The way the shell reads lines.
 enum Reader {
-    Editor(Box<Reedline>),
+    Editor(ShellHandle),
     Plain,
 }
 
@@ -235,83 +166,90 @@ fn setup_terminal(shell: &mut Shell) {
     shell.state.options.monitor = true;
 }
 
-fn history_file(shell: &Shell) -> Option<PathBuf> {
-    if let Some(path) = shell.state.vars.get_scalar("HISTFILE") {
-        return Some(PathBuf::from(path));
-    }
-    let home = shell.state.vars.get_scalar("HOME")?;
-    let name = if shell.state.dialect == Dialect::Bash {
-        ".bash_history"
-    } else {
-        ".sh_history"
-    };
-    Some(PathBuf::from(home).join(name))
-}
-
-fn build_editor(shell: &Shell, data: Arc<Mutex<CompletionData>>) -> Reedline {
-    let mut keybindings = default_emacs_keybindings();
-    keybindings.add_binding(
-        KeyModifiers::NONE,
-        KeyCode::Tab,
-        ReedlineEvent::UntilFound(vec![
-            ReedlineEvent::Menu(MENU_NAME.to_owned()),
-            ReedlineEvent::MenuNext,
-        ]),
-    );
-    let mut editor = Reedline::create()
-        .with_completer(Box::new(Suggestions { data }))
+fn build_editor(shell: &Shell, handle: ShellHandle) -> Reedline {
+    let editor = Reedline::create()
+        .with_completer(Box::new(Suggestions { shell: handle }))
         .with_menu(ReedlineMenu::EngineCompleter(Box::new(
             ColumnarMenu::default().with_name(MENU_NAME),
+        )));
+    let vi = shell.state.options.shopt("set:vi") || shell.readline.vi_mode();
+    let mut editor = if vi {
+        let (insert, normal) = vi_bindings(&shell.readline, MENU_NAME);
+        editor.with_edit_mode(Box::new(Vi::new(
+            insert,
+            normal,
+            default_vi_visual_keybindings(),
         )))
-        .with_edit_mode(Box::new(Emacs::new(keybindings)));
-    let size = shell
-        .state
-        .vars
-        .get_scalar("HISTSIZE")
-        .and_then(|text| text.trim().parse::<usize>().ok())
-        .unwrap_or(DEFAULT_HISTORY_SIZE);
-    if let Some(path) = history_file(shell)
-        && let Ok(history) = FileBackedHistory::with_file(size, path)
-    {
-        editor = editor.with_history(Box::new(history));
+    } else {
+        editor.with_edit_mode(Box::new(Emacs::new(emacs_bindings(
+            &shell.readline,
+            MENU_NAME,
+        ))))
+    };
+    let size = history::size_limit(shell)
+        .unwrap_or(DEFAULT_HISTORY_SIZE)
+        .max(1);
+    if let Ok(list) = FileBackedHistory::new(size) {
+        editor = editor.with_history(Box::new(list));
     }
     editor
 }
 
-fn refresh_completion(
-    shell: &Shell,
-    data: &Arc<Mutex<CompletionData>>,
-    cache: &mut (String, Vec<String>),
-) {
-    let path = shell.state.vars.get_scalar("PATH").unwrap_or_default();
-    if cache.0 != path {
-        let mut commands = Vec::new();
-        for directory in path.split(':') {
-            let directory = if directory.is_empty() { "." } else { directory };
-            if let Ok(entries) = std::fs::read_dir(directory) {
-                for entry in entries.filter_map(Result::ok) {
-                    commands.push(entry.file_name().to_string_lossy().into_owned());
-                }
-            }
-        }
-        *cache = (path, commands);
+/// Gives the line editor the entries of the history list of the shell, so that
+/// the keys that walk through the history see what `history` shows.
+fn sync_editor_history(editor: &mut Reedline, shell: &Shell) {
+    let list = editor.history_mut();
+    let _ = list.clear();
+    for entry in &shell.history.entries {
+        let _ = list.save(HistoryItem::from_command_line(entry.text.clone()));
     }
-    let mut commands = cache.1.clone();
-    commands.extend(names(shell.state.dialect).into_iter().map(str::to_owned));
-    commands.extend(shell.functions.keys().cloned());
-    commands.extend(shell.aliases.keys().cloned());
-    commands.extend(KEYWORDS.iter().map(|keyword| (*keyword).to_owned()));
-    let specs: BTreeMap<String, Vec<String>> = shell
-        .completions
-        .iter()
-        .map(|(command, options)| (command.clone(), spec_words(shell, options)))
-        .collect();
-    if let Ok(mut guard) = data.lock() {
-        *guard = CompletionData {
-            commands,
-            variables: shell.state.vars.names(),
-            specs,
-        };
+}
+
+/// Runs the shell command that `bind -x` bound to the keys of a host command
+/// of the editor: the command sees the line in `READLINE_LINE` and the cursor in
+/// `READLINE_POINT`, and the editor takes both back afterwards.
+fn run_bound_command(shell: &mut Shell, editor: &mut Reedline, host: &str) {
+    let Some(keys) = keys_of_command(host) else {
+        return;
+    };
+    let map = shell.readline.current_map();
+    let command = match shell.readline.map(map).action_of(&keys) {
+        Some(Action::Command(command)) => command.clone(),
+        _ => return,
+    };
+    let line = editor.current_buffer_contents().to_owned();
+    let point = editor.current_insertion_point();
+    let _ = shell.state.vars.set_scalar("READLINE_LINE", line.clone());
+    let _ = shell
+        .state
+        .vars
+        .set_scalar("READLINE_POINT", point.to_string());
+    let saved = shell.state.status;
+    let _ = shell.run_script_text(&command, false);
+    shell.state.status = saved;
+    let new_line = shell
+        .state
+        .vars
+        .get_scalar("READLINE_LINE")
+        .unwrap_or_default();
+    let new_point = shell
+        .state
+        .vars
+        .get_scalar("READLINE_POINT")
+        .and_then(|text| text.trim().parse::<usize>().ok())
+        .unwrap_or(point)
+        .min(new_line.len());
+    let _ = shell.state.vars.unset("READLINE_LINE");
+    let _ = shell.state.vars.unset("READLINE_POINT");
+    if new_line != line || new_point != point {
+        editor.run_edit_commands(&[
+            EditCommand::Clear,
+            EditCommand::InsertString(new_line),
+            EditCommand::MoveToPosition {
+                position: new_point,
+                select: false,
+            },
+        ]);
     }
 }
 
@@ -342,9 +280,19 @@ fn is_complete(shell: &Shell, text: &str) -> bool {
     }
 }
 
-fn read_plain_line(prompt_text: &str) -> Option<String> {
+/// Reads a line from a standard input that is not a terminal. Bash reads it
+/// with its line editor, which shows the prompt and then echoes the line; this
+/// does the same, to the standard error.
+fn read_plain_line(prompt_text: &str, echo: bool) -> Option<String> {
     use std::io::Write;
-    let _ = std::io::stderr().write_all(prompt_text.as_bytes());
+    if echo {
+        // Readline writes a line break inside a prompt as carriage return and
+        // line feed, also when the output is not a terminal.
+        let shown = prompt_text.replace('\n', "\r\n");
+        let _ = std::io::stderr().write_all(shown.as_bytes());
+    } else {
+        let _ = std::io::stderr().write_all(prompt_text.as_bytes());
+    }
     let mut bytes = Vec::new();
     loop {
         match sys::read_byte(0) {
@@ -358,36 +306,106 @@ fn read_plain_line(prompt_text: &str) -> Option<String> {
             }
         }
     }
+    if echo {
+        let mut shown = bytes.clone();
+        shown.push(b'\n');
+        let _ = std::io::stderr().write_all(&shown);
+    }
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-fn read_one(reader: &mut Reader, prompt_text: &str) -> Input {
+fn read_one(reader: &mut Reader, shell: &mut Shell, prompt_text: &str) -> Input {
     match reader {
-        Reader::Editor(editor) => {
+        Reader::Editor(handle) => {
             let prompt = ShellPrompt {
                 text: prompt_text.to_owned(),
             };
-            match editor.read_line(&prompt) {
-                Ok(Signal::Success(line)) => Input::Line(line),
-                Ok(Signal::CtrlC(_)) => Input::Interrupted,
-                Ok(_) | Err(_) => Input::End,
+            let mut editor = build_editor(shell, Arc::clone(handle));
+            sync_editor_history(&mut editor, shell);
+            loop {
+                handle.store(std::ptr::from_mut(shell), Ordering::Release);
+                let read = editor.read_line(&prompt);
+                handle.store(std::ptr::null_mut(), Ordering::Release);
+                match read {
+                    Ok(Signal::Success(line)) if line.starts_with(COMMAND_PREFIX) => {
+                        run_bound_command(shell, &mut editor, &line);
+                    }
+                    Ok(Signal::Success(line)) => return Input::Line(line),
+                    Ok(Signal::CtrlC(_)) => return Input::Interrupted,
+                    Ok(_) | Err(_) => return Input::End,
+                }
             }
         }
-        Reader::Plain => match read_plain_line(prompt_text) {
+        Reader::Plain => match read_plain_line(prompt_text, shell.state.dialect == Dialect::Bash) {
             Some(line) => Input::Line(line),
             None => Input::End,
         },
     }
 }
 
+/// Returns the characters of `histchars`, `!^#` by default.
+fn history_characters(shell: &Shell) -> Characters {
+    let Some(text) = shell.state.vars.get_scalar("histchars") else {
+        return Characters::default();
+    };
+    let mut chars = text.chars();
+    let defaults = Characters::default();
+    let event = chars.next().unwrap_or(defaults.event);
+    let substitution = chars.next().unwrap_or(defaults.substitution);
+    Characters {
+        event,
+        substitution,
+        comment: chars.next(),
+    }
+}
+
+/// Expands the history references of a line and keeps the result in the
+/// history list. Returns the text to run, or `None` when the line is not run.
+fn prepare_line(shell: &mut Shell, line: &str, continuation: bool) -> Option<String> {
+    let mut text = line.to_owned();
+    let mut print_only = false;
+    let enabled = shell.state.dialect == Dialect::Bash
+        && shell.state.options.shopt("set:histexpand")
+        && shell.state.options.shopt("set:history");
+    if enabled {
+        let texts = shell.history.texts();
+        let base = shell.history.base;
+        match expand(line, &texts, base, history_characters(shell)) {
+            Outcome::Unchanged => {}
+            Outcome::Changed(expanded) => {
+                shell.err_text(&format!("{expanded}\n"));
+                text = expanded;
+            }
+            Outcome::Print(expanded) => {
+                shell.err_text(&format!("{expanded}\n"));
+                text = expanded;
+                print_only = true;
+            }
+            Outcome::Error(message) => {
+                shell.err_text(&format!("{}: {message}\n", shell.state.arg0));
+                return None;
+            }
+        }
+    }
+    if !text.is_empty() && shell.state.options.shopt("set:history") {
+        remember(shell, &text, continuation);
+    }
+    if print_only { None } else { Some(text) }
+}
+
 fn read_logical_line(shell: &mut Shell, reader: &mut Reader) -> Input {
-    let first = expand_prompt(shell, "PS1", "\\s-\\v\\$ ");
+    shell.state.history_number = shell.history.next_number();
+    let first = expand_prompt(shell, "PS1", "");
     let mut buffer = String::new();
     let mut prompt_text = first;
     loop {
-        match read_one(reader, &prompt_text) {
-            Input::Line(line) => {
-                if !buffer.is_empty() {
+        match read_one(reader, shell, &prompt_text) {
+            Input::Line(raw) => {
+                let continuation = !buffer.is_empty();
+                let Some(line) = prepare_line(shell, &raw, continuation) else {
+                    return Input::Skipped;
+                };
+                if continuation {
                     buffer.push('\n');
                 }
                 buffer.push_str(&line);
@@ -397,6 +415,7 @@ fn read_logical_line(shell: &mut Shell, reader: &mut Reader) -> Input {
                 prompt_text = expand_prompt(shell, "PS2", "> ");
             }
             Input::Interrupted => return Input::Interrupted,
+            Input::Skipped => return Input::Skipped,
             Input::End => {
                 return if buffer.is_empty() {
                     Input::End
@@ -446,144 +465,88 @@ fn notify_jobs(shell: &mut Shell) {
     shell.state.job_count = shell.jobs.live_count();
 }
 
-/// Expands the history references `!!`, `!$`, `!^`, `!*`, `!n`, `!-n` and
-/// `!prefix` and the quick substitution `^old^new`. Returns the new line, or
-/// `None` when the line has no reference, or the error of a reference that
-/// finds nothing.
-fn expand_history(line: &str, history: &[String]) -> Result<Option<String>, String> {
-    if let Some(rest) = line.strip_prefix('^') {
-        let mut parts = rest.splitn(3, '^');
-        let (old, new) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-        let Some(last) = history.last() else {
-            return Err("^: event not found".to_owned());
-        };
-        if !last.contains(old) || old.is_empty() {
-            return Err(format!("^{old}: substitution failed"));
-        }
-        return Ok(Some(last.replacen(old, new, 1)));
+/// Returns how many ends of input the shell passes over before it leaves:
+/// the value of `IGNOREEOF` (10 when it is empty or not a number) with
+/// `set -o ignoreeof` or when the variable is set; 0 when neither is.
+fn ignoreeof_limit(shell: &Shell) -> usize {
+    let variable = shell.state.vars.get_scalar("IGNOREEOF");
+    if variable.is_none() && !shell.state.options.ignoreeof {
+        return 0;
     }
-    let chars: Vec<char> = line.chars().collect();
-    let mut out = String::new();
-    let mut changed = false;
-    let mut i = 0;
-    let mut quote = None;
-    while i < chars.len() {
-        let c = chars[i];
-        match (c, quote) {
-            ('\'', None) => quote = Some('\''),
-            ('\'', Some('\'')) => quote = None,
-            ('"', None) => quote = Some('"'),
-            ('"', Some('"')) => quote = None,
-            ('\\', None) => {
-                out.push(c);
-                if let Some(next) = chars.get(i + 1) {
-                    out.push(*next);
-                    i += 1;
-                }
-                i += 1;
-                continue;
-            }
-            ('!', None | Some('"')) => {
-                let Some(&next) = chars.get(i + 1) else {
-                    out.push(c);
-                    i += 1;
-                    continue;
-                };
-                if next.is_whitespace() || next == '=' || next == '(' {
-                    out.push(c);
-                    i += 1;
-                    continue;
-                }
-                let (text, used) = history_event(&chars[i + 1..], history)?;
-                out.push_str(&text);
-                changed = true;
-                i += 1 + used;
-                continue;
-            }
-            _ => {}
-        }
-        out.push(c);
-        i += 1;
-    }
-    Ok(changed.then_some(out))
+    variable
+        .and_then(|text| text.trim().parse::<usize>().ok())
+        .unwrap_or(10)
 }
 
-fn history_event(chars: &[char], history: &[String]) -> Result<(String, usize), String> {
-    let not_found = |text: &str| format!("!{text}: event not found");
-    let last = history.last();
-    match chars[0] {
-        '!' => last
-            .map(|line| (line.clone(), 1))
-            .ok_or_else(|| not_found("!")),
-        '$' => last
-            .and_then(|line| line.split_whitespace().last().map(str::to_owned))
-            .map(|word| (word, 1))
-            .ok_or_else(|| not_found("$")),
-        '^' => last
-            .and_then(|line| line.split_whitespace().nth(1).map(str::to_owned))
-            .map(|word| (word, 1))
-            .ok_or_else(|| not_found("^")),
-        '*' => last
-            .map(|line| {
-                let words: Vec<&str> = line.split_whitespace().skip(1).collect();
-                (words.join(" "), 1)
-            })
-            .ok_or_else(|| not_found("*")),
-        _ => {
-            let negative = chars[0] == '-';
-            let start = usize::from(negative);
-            let digits: String = chars[start..]
-                .iter()
-                .take_while(|c| c.is_ascii_digit())
-                .collect();
-            if !digits.is_empty() {
-                let number: usize = digits.parse().map_err(|_| not_found(&digits))?;
-                let used = start + digits.len();
-                let index = if negative {
-                    history.len().checked_sub(number)
-                } else {
-                    number.checked_sub(1)
-                };
-                return index
-                    .and_then(|i| history.get(i))
-                    .map(|line| (line.clone(), used))
-                    .ok_or_else(|| not_found(&digits));
-            }
-            let prefix: String = chars
-                .iter()
-                .take_while(|c| {
-                    !c.is_whitespace() && !matches!(c, ';' | '&' | '|' | ')' | '"' | '\'')
-                })
-                .collect();
-            let used = prefix.chars().count();
-            history
-                .iter()
-                .rev()
-                .find(|line| line.starts_with(&prefix))
-                .map(|line| (line.clone(), used))
-                .ok_or_else(|| not_found(&prefix))
-        }
+/// With `checkwinsize` on, sets `LINES` and `COLUMNS` to the size of the
+/// terminal after a command, as bash does.
+fn update_window_size(shell: &mut Shell) {
+    if shell.state.dialect != Dialect::Bash || !shell.state.options.shopt("checkwinsize") {
+        return;
     }
+    if let Some((rows, columns)) = sys::window_size(2).or_else(|| sys::window_size(0)) {
+        let _ = shell.state.vars.set_scalar("LINES", rows.to_string());
+        let _ = shell.state.vars.set_scalar("COLUMNS", columns.to_string());
+    }
+}
+
+/// Handles the end of the input. With `ignoreeof` the shell asks for `exit`
+/// and stays, up to the limit; otherwise it says goodbye and prepares to leave.
+/// Returns whether the shell stays.
+fn stays_after_end_of_input(shell: &mut Shell, end_count: &mut usize) -> bool {
+    let limit = ignoreeof_limit(shell);
+    if limit > 0 && *end_count < limit {
+        *end_count += 1;
+        shell.err_text(if shell.state.options.login {
+            "Use \"logout\" to leave the shell.\n"
+        } else {
+            "Use \"exit\" to leave the shell.\n"
+        });
+        return true;
+    }
+    shell.err_text(if shell.state.options.login {
+        "logout\n"
+    } else {
+        "exit\n"
+    });
+    shell.run_logout = shell.state.options.login;
+    false
 }
 
 /// Runs the interactive shell until the user ends it; returns the exit status.
 pub(crate) fn run(shell: &mut Shell) -> i32 {
     setup_terminal(shell);
     if shell.state.dialect == Dialect::Bash {
-        shell.state.options.set_shopt("set:histexpand", true);
+        super::readline::initialize(shell);
+        history::load(shell);
+        if !sys::isatty(0) {
+            let name = shell.state.arg0.clone();
+            shell.err_text(&format!(
+                "{name}: cannot set terminal process group (-1): Inappropriate ioctl for device\n{name}: no job control in this shell\n"
+            ));
+        }
     }
-    let data = Arc::new(Mutex::new(CompletionData::default()));
+    let handle: ShellHandle = Arc::new(AtomicPtr::new(std::ptr::null_mut()));
     let mut reader = if sys::isatty(0) && sys::isatty(2) {
-        Reader::Editor(Box::new(build_editor(shell, Arc::clone(&data))))
+        Reader::Editor(handle)
     } else {
         Reader::Plain
     };
-    let mut path_cache: (String, Vec<String>) = (String::new(), Vec::new());
-    let mut history: Vec<String> = Vec::new();
     let mut status = 0;
+    let mut end_count: usize = 0;
+    // The number of the next line of the input; `LINENO` counts the lines that
+    // a shell reads from a pipe or a file.
+    let mut input_line: u32 = 1;
     loop {
         notify_jobs(shell);
-        if let Some(command) = shell.state.vars.get_scalar("PROMPT_COMMAND") {
+        let commands: Vec<String> = shell
+            .state
+            .vars
+            .get("PROMPT_COMMAND")
+            .and_then(|variable| variable.value.clone())
+            .map(|value| value.values())
+            .unwrap_or_default();
+        for command in commands {
             let saved = shell.state.status;
             let _ = shell.run_script_text(&command, false);
             shell.state.status = saved;
@@ -592,49 +555,41 @@ pub(crate) fn run(shell: &mut Shell) -> i32 {
             status = code;
             break;
         }
-        refresh_completion(shell, &data, &mut path_cache);
         let line = match read_logical_line(shell, &mut reader) {
-            Input::Line(line) => line,
+            Input::Line(line) => {
+                end_count = 0;
+                line
+            }
+            Input::Skipped => continue,
             Input::Interrupted => {
                 shell.err_text("\n");
                 shell.state.status = 130;
                 continue;
             }
             Input::End => {
-                if shell.state.options.ignoreeof {
-                    shell.err_text("Use \"exit\" to leave the shell.\n");
+                if stays_after_end_of_input(shell, &mut end_count) {
                     continue;
                 }
-                shell.err_text(if shell.state.options.login {
-                    "logout\n"
-                } else {
-                    "exit\n"
-                });
                 break;
             }
         };
+        let first_line = input_line;
+        input_line =
+            input_line.saturating_add(u32::try_from(line.lines().count().max(1)).unwrap_or(1));
         if line.trim().is_empty() {
             continue;
         }
-        let line = if shell.state.options.shopt("set:histexpand") {
-            match expand_history(&line, &history) {
-                Ok(Some(expanded)) => {
-                    shell.err_text(&format!("{expanded}\n"));
-                    expanded
-                }
-                Ok(None) => line,
-                Err(message) => {
-                    shell.error(&message);
-                    continue;
-                }
-            }
-        } else {
-            line
-        };
-        history.push(line.clone());
-        shell.state.history_number = history.len() + 1;
+        if matches!(reader, Reader::Plain) {
+            shell.state.next_text_line = first_line;
+        }
+        if shell.state.dialect == Dialect::Bash && shell.state.vars.is_set("PS0") {
+            let text = expand_prompt(shell, "PS0", "");
+            shell.err_text(&text);
+        }
+        let outcome = shell.run_script_text(&line, false);
         shell.state.command_number += 1;
-        match shell.run_script_text(&line, false) {
+        update_window_size(shell);
+        match outcome {
             Ok(value) | Err(Interrupt::Discard(value) | Interrupt::Return(value)) => {
                 status = value;
                 shell.state.status = value;
@@ -649,74 +604,11 @@ pub(crate) fn run(shell: &mut Shell) -> i32 {
     if let Some(code) = shell.run_exit_trap() {
         status = code;
     }
+    if shell.state.dialect == Dialect::Bash && shell.state.options.shopt("set:history") {
+        history::save(shell);
+    }
+    super::entry::run_logout_file(shell);
     status
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{expand_history, file_candidates};
-
-    fn history(lines: &[&str]) -> Vec<String> {
-        lines.iter().map(|l| (*l).to_owned()).collect()
-    }
-
-    #[test]
-    fn expands_history_references() {
-        let past = history(&["ls -l /tmp", "echo one two", "make all"]);
-        assert_eq!(
-            expand_history("!!", &past).unwrap().as_deref(),
-            Some("make all")
-        );
-        assert_eq!(
-            expand_history("sudo !!", &past).unwrap().as_deref(),
-            Some("sudo make all")
-        );
-        assert_eq!(
-            expand_history("echo !$", &past).unwrap().as_deref(),
-            Some("echo all")
-        );
-        assert_eq!(
-            expand_history("!2", &past).unwrap().as_deref(),
-            Some("echo one two")
-        );
-        assert_eq!(
-            expand_history("!-3", &past).unwrap().as_deref(),
-            Some("ls -l /tmp")
-        );
-        assert_eq!(
-            expand_history("!ec", &past).unwrap().as_deref(),
-            Some("echo one two")
-        );
-        assert_eq!(
-            expand_history("^all^clean", &past).unwrap().as_deref(),
-            Some("make clean")
-        );
-        assert_eq!(
-            expand_history("echo !*", &past).unwrap().as_deref(),
-            Some("echo all")
-        );
-    }
-
-    #[test]
-    fn leaves_quoted_and_plain_exclamation_marks() {
-        let past = history(&["ls"]);
-        assert_eq!(expand_history("echo 'a!!'", &past).unwrap(), None);
-        assert_eq!(expand_history("echo a! b", &past).unwrap(), None);
-        assert_eq!(expand_history("echo \\!!", &past).unwrap(), None);
-        assert!(expand_history("!zzz", &past).is_err());
-        assert!(expand_history("!!", &[]).is_err());
-    }
-
-    #[test]
-    fn completes_file_names_with_a_slash_for_directories() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir(dir.path().join("sub")).unwrap();
-        std::fs::write(dir.path().join("sample.txt"), "").unwrap();
-        let base = format!("{}/", dir.path().display());
-        let found = file_candidates(&format!("{base}s"));
-        assert_eq!(found, [format!("{base}sample.txt"), format!("{base}sub/")]);
-        assert!(file_candidates(&format!("{base}x")).is_empty());
-    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

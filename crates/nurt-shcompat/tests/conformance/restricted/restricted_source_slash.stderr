@@ -1,0 +1,2 @@
+case.sh: line 1: .: /dev/null: restricted
+case.sh: line 3: source: ./nothing.sh: restricted

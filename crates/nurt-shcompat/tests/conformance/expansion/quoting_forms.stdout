@@ -1,0 +1,3 @@
+single $x "q" double $x "q" \ ` end plain space $x
+abcd
+ x

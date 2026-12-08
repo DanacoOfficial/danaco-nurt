@@ -3,56 +3,53 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-shcompat::runtime::builtins::complete
-// Responsibility:   The builtins `compgen`, `complete`, `compopt` and `bind`.
-// Dependencies:     builtins, shell
+// Responsibility:   The builtins `compgen`, `complete` and `compopt`.
+// Dependencies:     builtins, completion, shell
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The builtins `compgen`, `complete`, `compopt` and `bind`.
+//! The builtins `compgen`, `complete` and `compopt`.
 
-use super::set::SHOPT_NAMES;
-use super::{KEYWORDS, names};
+use std::collections::BTreeMap;
+
+use super::print_usage;
 use crate::flow::Flow;
-use crate::pattern::Pattern;
+use crate::runtime::completion::generate::{Invocation, generate};
+use crate::runtime::completion::spec::{
+    CompSpec, DEFAULT_KEY, EMPTY_KEY, INITIAL_KEY, action_bit, option_bit, short_action_bit,
+};
 use crate::runtime::shell::Shell;
-use crate::runtime::sys;
+use crate::vars::Value;
 
-/// The options of `compgen` and `complete` that take a value.
-const VALUE_OPTIONS: &str = "AWGFCXPSoDEI";
-
-/// The actions of the short options.
-fn short_action(letter: char) -> Option<&'static str> {
-    Some(match letter {
-        'a' => "alias",
-        'b' => "builtin",
-        'c' => "command",
-        'd' => "directory",
-        'e' => "export",
-        'f' => "file",
-        'g' => "group",
-        'j' => "job",
-        'k' => "keyword",
-        's' => "service",
-        'u' => "user",
-        'v' => "variable",
-        _ => return None,
-    })
+/// The result of reading the options of `complete` or `compgen`.
+struct Parsed {
+    spec: CompSpec,
+    print: bool,
+    remove: bool,
+    default: bool,
+    empty: bool,
+    initial: bool,
+    any_option: bool,
+    variable: Option<String>,
+    rest: usize,
 }
 
-#[derive(Default)]
-struct Request {
-    actions: Vec<String>,
-    words: Option<String>,
-    glob: Option<String>,
-    filter: Option<String>,
-    prefix: String,
-    suffix: String,
-    word: String,
-}
-
-fn parse_request(args: &[String]) -> Result<Request, String> {
-    let mut request = Request::default();
+/// Reads the options of `complete` and `compgen`. On an error the message is
+/// printed and the status is returned.
+fn parse_options(shell: &Shell, name: &str, args: &[String]) -> Result<Parsed, i32> {
+    let complete = name == "complete";
+    let mut parsed = Parsed {
+        spec: CompSpec::default(),
+        print: false,
+        remove: false,
+        default: false,
+        empty: false,
+        initial: false,
+        any_option: false,
+        variable: None,
+        rest: 0,
+    };
     let mut index = 0;
     while let Some(argument) = args.get(index) {
         if argument == "--" {
@@ -65,294 +62,353 @@ fn parse_request(args: &[String]) -> Result<Request, String> {
         if letters.is_empty() {
             break;
         }
+        parsed.any_option = true;
         let chars: Vec<char> = letters.chars().collect();
         let mut position = 0;
         while position < chars.len() {
             let letter = chars[position];
             position += 1;
-            if VALUE_OPTIONS.contains(letter) {
+            if "oAGWPSXFC".contains(letter) || (letter == 'V' && !complete) {
                 let value = if position < chars.len() {
                     let rest: String = chars[position..].iter().collect();
                     position = chars.len();
                     rest
                 } else {
                     index += 1;
-                    args.get(index)
-                        .cloned()
-                        .ok_or_else(|| format!("-{letter}: option requires an argument"))?
+                    match args.get(index) {
+                        Some(value) => value.clone(),
+                        None => {
+                            shell.builtin_error(
+                                name,
+                                &format!("-{letter}: option requires an argument"),
+                            );
+                            print_usage(shell, name);
+                            return Err(2);
+                        }
+                    }
                 };
-                match letter {
-                    'A' => request.actions.push(value),
-                    'W' => request.words = Some(value),
-                    'G' => request.glob = Some(value),
-                    'X' => request.filter = Some(value),
-                    'P' => request.prefix = value,
-                    'S' => request.suffix = value,
-                    _ => {}
+                if letter == 'V' {
+                    parsed.variable = Some(value);
+                } else {
+                    apply_value(shell, name, &mut parsed.spec, letter, value)?;
                 }
-            } else if let Some(action) = short_action(letter) {
-                request.actions.push(action.to_owned());
+            } else if let Some(bit) = short_action_bit(letter) {
+                parsed.spec.actions |= bit;
             } else {
-                return Err(format!("-{letter}: invalid option"));
+                match letter {
+                    'p' if complete => parsed.print = true,
+                    'r' if complete => parsed.remove = true,
+                    'D' if complete => parsed.default = true,
+                    'E' if complete => parsed.empty = true,
+                    'I' if complete => parsed.initial = true,
+                    _ => {
+                        shell.builtin_error(name, &format!("-{letter}: invalid option"));
+                        print_usage(shell, name);
+                        return Err(2);
+                    }
+                }
             }
         }
         index += 1;
     }
-    request.word = args.get(index).cloned().unwrap_or_default();
-    Ok(request)
+    parsed.rest = index;
+    Ok(parsed)
 }
 
-fn directory_entries(word: &str, directories_only: bool) -> Vec<String> {
-    let (directory, prefix) = match word.rfind('/') {
-        Some(slash) => (&word[..=slash], &word[slash + 1..]),
-        None => ("", word),
-    };
-    let listing = if directory.is_empty() { "." } else { directory };
-    let Ok(entries) = std::fs::read_dir(listing) else {
-        return Vec::new();
-    };
-    let mut found = Vec::new();
-    for entry in entries.filter_map(Result::ok) {
-        let entry_name = entry.file_name().to_string_lossy().into_owned();
-        if !entry_name.starts_with(prefix)
-            || (entry_name.starts_with('.') && !prefix.starts_with('.'))
-        {
-            continue;
-        }
-        if directories_only && !entry.path().is_dir() {
-            continue;
-        }
-        found.push(format!("{directory}{entry_name}"));
-    }
-    found.sort();
-    found
-}
-
-fn commands_in_path(shell: &Shell, prefix: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let search = shell.state.vars.get_scalar("PATH").unwrap_or_default();
-    for directory in search.split(':') {
-        let directory = if directory.is_empty() { "." } else { directory };
-        let Ok(entries) = std::fs::read_dir(directory) else {
-            continue;
-        };
-        for entry in entries.filter_map(Result::ok) {
-            let entry_name = entry.file_name().to_string_lossy().into_owned();
-            if entry_name.starts_with(prefix)
-                && sys::access(&format!("{directory}/{entry_name}"), 1)
-            {
-                found.push(entry_name);
+/// Stores the value of one option that takes an argument.
+fn apply_value(
+    shell: &Shell,
+    name: &str,
+    spec: &mut CompSpec,
+    letter: char,
+    value: String,
+) -> Result<(), i32> {
+    match letter {
+        'o' => match option_bit(&value) {
+            Some(bit) => spec.options |= bit,
+            None => {
+                shell.builtin_error(name, &format!("{value}: invalid option name"));
+                return Err(2);
             }
+        },
+        'A' => match action_bit(&value) {
+            Some(bit) => spec.actions |= bit,
+            None => {
+                shell.builtin_error(name, &format!("{value}: invalid action name"));
+                return Err(2);
+            }
+        },
+        'F' => {
+            if value.chars().any(char::is_whitespace) {
+                shell.builtin_error(name, &format!("`{value}': not a valid identifier"));
+                return Err(2);
+            }
+            if name == "compgen" {
+                shell.builtin_error(name, "warning: -F option may not work as you expect");
+            }
+            spec.function = Some(value);
         }
-    }
-    found
-}
-
-fn candidates(shell: &Shell, request: &Request) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
-    if let Some(list) = &request.words {
-        found.extend(list.split_whitespace().map(str::to_owned));
-    }
-    for action in &request.actions {
-        match action.as_str() {
-            "alias" => found.extend(shell.aliases.keys().cloned()),
-            "builtin" | "helptopic" => {
-                found.extend(names(shell.state.dialect).into_iter().map(str::to_owned));
+        'C' => {
+            if name == "compgen" {
+                shell.builtin_error(name, "warning: -C option may not work as you expect");
             }
-            "command" => {
-                found.extend(shell.aliases.keys().cloned());
-                found.extend(shell.functions.keys().cloned());
-                found.extend(names(shell.state.dialect).into_iter().map(str::to_owned));
-                found.extend(KEYWORDS.iter().map(|k| (*k).to_owned()));
-                found.extend(commands_in_path(shell, &request.word));
-            }
-            "directory" => found.extend(directory_entries(&request.word, true)),
-            "file" => found.extend(directory_entries(&request.word, false)),
-            "function" => found.extend(shell.functions.keys().cloned()),
-            "keyword" => found.extend(KEYWORDS.iter().map(|k| (*k).to_owned())),
-            "variable" | "arrayvar" => found.extend(shell.state.vars.names()),
-            "export" => found.extend(shell.state.vars.exported().into_iter().map(|(n, _)| n)),
-            "shopt" => found.extend(SHOPT_NAMES.iter().map(|n| (*n).to_owned())),
-            "signal" => found.extend(sys::SIGNALS.iter().map(|(n, _)| format!("SIG{n}"))),
-            "job" => found.extend(shell.jobs.all().iter().map(|job| job.command.clone())),
-            "user" => {
-                if let Ok(passwd) = std::fs::read_to_string("/etc/passwd") {
-                    found.extend(
-                        passwd
-                            .lines()
-                            .filter_map(|l| l.split(':').next().map(str::to_owned)),
-                    );
-                }
-            }
-            _ => {}
+            spec.command = Some(value);
         }
+        'G' => spec.glob = Some(value),
+        'W' => spec.words = Some(value),
+        'P' => spec.prefix = Some(value),
+        'S' => spec.suffix = Some(value),
+        'X' => spec.filter = Some(value),
+        _ => {}
     }
-    if let Some(glob) = &request.glob {
-        found.extend(crate::glob::expand(
-            glob,
-            &crate::glob::GlobOptions::default(),
-        ));
-    }
-    found
-}
-
-/// Returns the words that the options of a `complete` specification offer,
-/// for the completion in the interactive shell.
-pub(crate) fn spec_words(shell: &Shell, options: &[String]) -> Vec<String> {
-    let mut arguments: Vec<String> = options.to_vec();
-    arguments.push("--".to_owned());
-    match parse_request(&arguments) {
-        Ok(request) => candidates(shell, &request),
-        Err(_) => Vec::new(),
-    }
+    Ok(())
 }
 
 /// The builtin `compgen`.
 pub(crate) fn compgen(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
-    let request = match parse_request(args) {
-        Ok(request) => request,
-        Err(message) => {
-            shell.builtin_error(name, &message);
-            return Ok(2);
-        }
+    let parsed = match parse_options(shell, name, args) {
+        Ok(parsed) => parsed,
+        Err(status) => return Ok(status),
     };
-    let mut found = candidates(shell, &request);
-    found.retain(|candidate| candidate.starts_with(&request.word));
-    if let Some(filter) = &request.filter {
-        let (negate, pattern) = match filter.strip_prefix('!') {
-            Some(rest) => (true, rest),
-            None => (false, filter.as_str()),
-        };
-        let compiled = Pattern::parse(pattern, true, false);
-        found.retain(|candidate| compiled.matches(candidate) == negate);
+    let spec = &parsed.spec;
+    if parsed.variable.is_none()
+        && spec.actions == 0
+        && spec.options == 0
+        && spec.glob.is_none()
+        && spec.words.is_none()
+        && spec.function.is_none()
+        && spec.command.is_none()
+        && spec.prefix.is_none()
+        && spec.suffix.is_none()
+        && spec.filter.is_none()
+    {
+        return Ok(0);
     }
-    found.dedup();
-    if found.is_empty() {
+    if let Some(variable) = &parsed.variable
+        && !crate::vars::is_valid_name(variable)
+    {
+        shell.builtin_error(name, &format!("`{variable}': not a valid identifier"));
+        return Ok(2);
+    }
+    let word = args.get(parsed.rest).cloned().unwrap_or_default();
+    let call = Invocation {
+        command: "compgen",
+        word: &word,
+        previous: "",
+    };
+    let generated = generate(shell, &parsed.spec, &call)?;
+    if let Some(variable) = &parsed.variable {
+        return Ok(store_words(shell, name, variable, &generated.words));
+    }
+    if generated.words.is_empty() {
         return Ok(1);
     }
-    for candidate in found {
-        shell.out(&format!(
-            "{}{candidate}{}\n",
-            request.prefix, request.suffix
-        ));
+    let mut text = String::new();
+    for candidate in &generated.words {
+        text.push_str(candidate);
+        text.push('\n');
     }
-    Ok(0)
+    Ok(shell.out_status(name, text.as_bytes()))
+}
+
+/// Stores the words in the indexed array `variable` for `compgen -V`.
+fn store_words(shell: &mut Shell, name: &str, variable: &str, words: &[String]) -> i32 {
+    if let Some(existing) = shell.state.vars.get(variable) {
+        if existing.readonly {
+            shell.error(&format!("{variable}: readonly variable"));
+            return 1;
+        }
+        if matches!(existing.value, Some(Value::Assoc(_))) {
+            shell.builtin_error(name, &format!("{variable}: not an indexed array"));
+            return 1;
+        }
+    }
+    let map: BTreeMap<i64, String> = words
+        .iter()
+        .enumerate()
+        .map(|(index, word)| (i64::try_from(index).unwrap_or(0), word.clone()))
+        .collect();
+    let _ = shell.state.vars.set_value(variable, Value::Indexed(map));
+    i32::from(words.is_empty())
+}
+
+/// Returns the key of the special specification that the options select.
+fn special_key(parsed: &Parsed) -> Option<&'static str> {
+    if parsed.default {
+        Some(DEFAULT_KEY)
+    } else if parsed.empty {
+        Some(EMPTY_KEY)
+    } else if parsed.initial {
+        Some(INITIAL_KEY)
+    } else {
+        None
+    }
+}
+
+/// Prints the specifications of `names`, or all of them in the order of the
+/// table when `names` is empty.
+fn print_specs(shell: &mut Shell, name: &str, names: &[String]) -> i32 {
+    let keys: Vec<String> = if names.is_empty() {
+        shell.completions.ordered_keys()
+    } else {
+        names.to_vec()
+    };
+    let mut status = 0;
+    for key in keys {
+        match shell.completions.get(&key) {
+            Some(spec) => shell.out(&spec.print(&key)),
+            None => {
+                shell.builtin_error(name, &format!("{key}: no completion specification"));
+                status = 1;
+            }
+        }
+    }
+    status
 }
 
 /// The builtin `complete`.
 pub(crate) fn complete(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
-    let mut remove = false;
-    let mut print = false;
-    let mut options: Vec<String> = Vec::new();
+    let parsed = match parse_options(shell, name, args) {
+        Ok(parsed) => parsed,
+        Err(status) => return Ok(status),
+    };
+    let names: Vec<String> = args[parsed.rest..].to_vec();
+    let special = special_key(&parsed);
+    if parsed.print || !parsed.any_option && names.is_empty() {
+        let selected: Vec<String> = special.map_or(names, |key| vec![key.to_owned()]);
+        return Ok(print_specs(shell, name, &selected));
+    }
+    if parsed.remove {
+        if let Some(key) = special {
+            if shell.completions.remove(key) {
+                return Ok(0);
+            }
+            shell.builtin_error(name, &format!("{key}: no completion specification"));
+            return Ok(1);
+        }
+        if names.is_empty() {
+            shell.completions.clear();
+            return Ok(0);
+        }
+        let mut status = 0;
+        for key in &names {
+            if !shell.completions.remove(key) {
+                shell.builtin_error(name, &format!("{key}: no completion specification"));
+                status = 1;
+            }
+        }
+        return Ok(status);
+    }
+    if let Some(key) = special {
+        shell.completions.insert(key, parsed.spec);
+        return Ok(0);
+    }
+    if names.is_empty() {
+        print_usage(shell, name);
+        return Ok(2);
+    }
+    for key in &names {
+        shell.completions.insert(key, parsed.spec.clone());
+    }
+    Ok(0)
+}
+
+/// The builtin `compopt`.
+pub(crate) fn compopt(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
+    let mut set = 0u32;
+    let mut clear = 0u32;
+    let (mut default, mut empty, mut initial) = (false, false, false);
     let mut index = 0;
     while let Some(argument) = args.get(index) {
         if argument == "--" {
             index += 1;
             break;
         }
-        let Some(letters) = argument.strip_prefix('-') else {
-            break;
-        };
-        if letters.is_empty() {
+        let enable = argument.starts_with('-');
+        if !(enable || argument.starts_with('+')) || argument.len() < 2 {
             break;
         }
-        let first = letters.chars().next().unwrap_or('-');
-        match first {
-            'r' => remove = true,
-            'p' => print = true,
-            letter
-                if VALUE_OPTIONS.contains(letter)
-                    && letter != 'D'
-                    && letter != 'E'
-                    && letter != 'I' =>
-            {
-                options.push(argument.clone());
-                if letters.len() == 1 {
-                    index += 1;
-                    match args.get(index) {
-                        Some(value) => options.push(value.clone()),
-                        None => {
-                            shell.builtin_error(
-                                name,
-                                &format!("-{letter}: option requires an argument"),
-                            );
-                            return Ok(2);
+        let mut chars = argument[1..].chars();
+        while let Some(letter) = chars.next() {
+            match letter {
+                'o' => {
+                    let value = if chars.as_str().is_empty() {
+                        index += 1;
+                        match args.get(index) {
+                            Some(value) => value.clone(),
+                            None => {
+                                shell.builtin_error(name, "-o: option requires an argument");
+                                print_usage(shell, name);
+                                return Ok(2);
+                            }
                         }
+                    } else {
+                        let rest = chars.as_str().to_owned();
+                        chars = "".chars();
+                        rest
+                    };
+                    let Some(bit) = option_bit(&value) else {
+                        shell.builtin_error(name, &format!("{value}: invalid option name"));
+                        return Ok(2);
+                    };
+                    if enable {
+                        set |= bit;
+                        clear &= !bit;
+                    } else {
+                        clear |= bit;
+                        set &= !bit;
                     }
                 }
+                'D' => default = true,
+                'E' => empty = true,
+                'I' => initial = true,
+                other => {
+                    shell
+                        .builtin_error(name, &format!("{}{other}: invalid option", &argument[..1]));
+                    print_usage(shell, name);
+                    return Ok(2);
+                }
             }
-            _ => options.push(argument.clone()),
         }
         index += 1;
     }
-    let commands = &args[index..];
-    if print || (commands.is_empty() && !remove) {
-        let mut entries: Vec<(&String, &Vec<String>)> = shell.completions.iter().collect();
-        entries.sort();
-        for (command, spec) in entries {
-            if !commands.is_empty() && !commands.contains(command) {
-                continue;
+    let names = &args[index..];
+    let special = if default {
+        Some(DEFAULT_KEY)
+    } else if empty {
+        Some(EMPTY_KEY)
+    } else if initial {
+        Some(INITIAL_KEY)
+    } else {
+        None
+    };
+    if special.is_none() && names.is_empty() {
+        return Ok(match shell.completion_options {
+            Some(options) => {
+                shell.completion_options = Some((options | set) & !clear);
+                0
             }
-            shell.out(&format!("complete {} {command}\n", spec.join(" ")));
+            None => {
+                shell.builtin_error(name, "not currently executing completion function");
+                1
+            }
+        });
+    }
+    let keys: Vec<String> = match special {
+        Some(key) => vec![key.to_owned()],
+        None => names.to_vec(),
+    };
+    let mut status = 0;
+    for key in keys {
+        match shell.completions.get_mut(&key) {
+            Some(spec) => spec.options = (spec.options | set) & !clear,
+            None => {
+                shell.builtin_error(name, &format!("{key}: no completion specification"));
+                status = 1;
+            }
         }
-        return Ok(0);
     }
-    if remove {
-        if commands.is_empty() {
-            shell.completions.clear();
-        }
-        for command in commands {
-            shell.completions.remove(command);
-        }
-        return Ok(0);
-    }
-    for command in commands {
-        shell.completions.insert(command.clone(), options.clone());
-    }
-    Ok(0)
-}
-
-/// The builtin `compopt`.
-pub(crate) fn compopt(_shell: &mut Shell, _name: &str, _args: &[String]) -> Flow<i32> {
-    Ok(0)
-}
-
-/// The builtin `bind`.
-pub(crate) fn bind(_shell: &mut Shell, _name: &str, _args: &[String]) -> Flow<i32> {
-    Ok(0)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{parse_request, short_action};
-
-    fn strings(items: &[&str]) -> Vec<String> {
-        items.iter().map(|s| (*s).to_owned()).collect()
-    }
-
-    #[test]
-    fn parses_compgen_options() {
-        let request = parse_request(&strings(&[
-            "-W",
-            "alpha beta",
-            "-P",
-            "x",
-            "-S",
-            "y",
-            "--",
-            "al",
-        ]))
-        .unwrap();
-        assert_eq!(request.words.as_deref(), Some("alpha beta"));
-        assert_eq!(request.prefix, "x");
-        assert_eq!(request.suffix, "y");
-        assert_eq!(request.word, "al");
-        let request = parse_request(&strings(&["-abc"])).unwrap();
-        assert_eq!(request.actions, ["alias", "builtin", "command"]);
-        assert!(parse_request(&strings(&["-Z"])).is_err());
-        assert!(parse_request(&strings(&["-W"])).is_err());
-        assert_eq!(short_action('v'), Some("variable"));
-    }
+    Ok(status)
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

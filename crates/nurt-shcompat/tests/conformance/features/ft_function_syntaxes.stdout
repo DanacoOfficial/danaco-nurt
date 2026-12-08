@@ -1,0 +1,10 @@
+f1
+f2
+f3-subshell
+f4
+dash
+declare -f f-5
+declare -f f1
+declare -f f2
+declare -f f3
+declare -f f4

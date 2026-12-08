@@ -1,0 +1,2 @@
+case.sh: line 1: shopt: nosuchoption: invalid shell option name
+case.sh: line 3: shopt: nosuchoption: invalid shell option name

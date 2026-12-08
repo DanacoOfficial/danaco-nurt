@@ -6,7 +6,7 @@
 // Responsibility:   Calls of the operating system for processes, descriptors and signals.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Calls of the operating system for processes, descriptors and signals.
@@ -82,6 +82,16 @@ pub(crate) enum Fork {
     Parent(Pid),
 }
 
+/// Whether the child that [`wait_pid`] reported last as killed by a signal
+/// dumped core.
+static LAST_CORE_DUMPED: AtomicBool = AtomicBool::new(false);
+
+/// Returns whether the child that [`wait_pid`] reported last as killed by a
+/// signal dumped core.
+pub(crate) fn last_core_dumped() -> bool {
+    LAST_CORE_DUMPED.load(Ordering::Relaxed)
+}
+
 /// The state of a child that [`wait_pid`] reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ChildState {
@@ -153,6 +163,7 @@ pub(crate) fn wait_pid(
     let state = if libc::WIFEXITED(status) {
         ChildState::Exited(libc::WEXITSTATUS(status))
     } else if libc::WIFSIGNALED(status) {
+        LAST_CORE_DUMPED.store(libc::WCOREDUMP(status), Ordering::Relaxed);
         ChildState::Signaled(libc::WTERMSIG(status))
     } else if libc::WIFSTOPPED(status) {
         ChildState::Stopped(libc::WSTOPSIG(status))
@@ -342,6 +353,17 @@ pub(crate) fn isatty(fd: RawFd) -> bool {
     unsafe { libc::isatty(fd) == 1 }
 }
 
+/// Returns the number of rows and of columns of the terminal on `fd`.
+pub(crate) fn window_size(fd: RawFd) -> Option<(u16, u16)> {
+    // SAFETY: `winsize` is a plain structure of integers, for which all zero
+    // bytes are a valid value.
+    let mut size: libc::winsize = unsafe { std::mem::zeroed() };
+    // SAFETY: the request `TIOCGWINSZ` writes one `winsize` at the address,
+    // and `size` lives for the whole call.
+    let result = unsafe { libc::ioctl(fd, libc::TIOCGWINSZ, &raw mut size) };
+    (result == 0 && size.ws_row > 0 && size.ws_col > 0).then_some((size.ws_row, size.ws_col))
+}
+
 extern "C" fn record_signal(signal: libc::c_int) {
     if let Ok(index) = usize::try_from(signal)
         && let Some(slot) = PENDING.get(index)
@@ -352,6 +374,20 @@ extern "C" fn record_signal(signal: libc::c_int) {
 
 /// Sets the handling of `signal`.
 pub(crate) fn set_signal(signal: i32, disposition: Disposition) -> io::Result<()> {
+    if matches!(disposition, Disposition::Catch) {
+        // The handler is set without `SA_RESTART`, so that a signal with a trap
+        // ends a blocking `waitpid` and `wait` can return at once.
+        // SAFETY: the structure is zeroed, which is a valid empty `sigaction`;
+        // the handler only stores to an atomic, which is allowed in a handler.
+        let mut action: libc::sigaction = unsafe { std::mem::zeroed() };
+        action.sa_sigaction = record_signal as extern "C" fn(libc::c_int) as libc::sighandler_t;
+        action.sa_flags = 0;
+        // SAFETY: `action.sa_mask` is a valid signal set for the whole call.
+        unsafe { libc::sigemptyset(&mut action.sa_mask) };
+        // SAFETY: `action` is a valid structure; the old action is not wanted.
+        let result = unsafe { libc::sigaction(signal, &action, std::ptr::null_mut()) };
+        return check(result).map(|_| ());
+    }
     let handler = match disposition {
         Disposition::Default => libc::SIG_DFL,
         Disposition::Ignore => libc::SIG_IGN,
@@ -595,6 +631,27 @@ fn write_limit(resource: RawResource, limit: Limit) -> io::Result<()> {
     check(unsafe { libc::setrlimit(resource, &raw) }).map(|_| ())
 }
 
+#[cfg(target_os = "linux")]
+resource_table! {
+    'R' => libc::RLIMIT_RTTIME, 1, "real-time non-blocking time (microseconds, -R)";
+    'c' => libc::RLIMIT_CORE, 512, "core file size (blocks, -c)";
+    'd' => libc::RLIMIT_DATA, 1024, "data seg size (kbytes, -d)";
+    'e' => libc::RLIMIT_NICE, 1, "scheduling priority (-e)";
+    'f' => libc::RLIMIT_FSIZE, 512, "file size (blocks, -f)";
+    'i' => libc::RLIMIT_SIGPENDING, 1, "pending signals (-i)";
+    'l' => libc::RLIMIT_MEMLOCK, 1024, "max locked memory (kbytes, -l)";
+    'm' => libc::RLIMIT_RSS, 1024, "max memory size (kbytes, -m)";
+    'n' => libc::RLIMIT_NOFILE, 1, "open files (-n)";
+    'q' => libc::RLIMIT_MSGQUEUE, 1, "POSIX message queues (bytes, -q)";
+    'r' => libc::RLIMIT_RTPRIO, 1, "real-time priority (-r)";
+    's' => libc::RLIMIT_STACK, 1024, "stack size (kbytes, -s)";
+    't' => libc::RLIMIT_CPU, 1, "cpu time (seconds, -t)";
+    'u' => libc::RLIMIT_NPROC, 1, "max user processes (-u)";
+    'v' => libc::RLIMIT_AS, 1024, "virtual memory (kbytes, -v)";
+    'x' => libc::RLIMIT_LOCKS, 1, "file locks (-x)";
+}
+
+#[cfg(not(target_os = "linux"))]
 resource_table! {
     'c' => libc::RLIMIT_CORE, 512, "core file size (blocks, -c)";
     'd' => libc::RLIMIT_DATA, 1024, "data seg size (kbytes, -d)";

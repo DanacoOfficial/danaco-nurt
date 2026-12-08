@@ -1,0 +1,8 @@
+braceexpand on
+errexit off
+noglob off
+nounset off
+pipefail off
+pipefail on
+1
+eu

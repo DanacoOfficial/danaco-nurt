@@ -1,0 +1,6 @@
+abort is not bound to any keys.
+st=1
+st=1
+beginning-of-line can be invoked via "\eOH", "\e[H".
+st=0
+st=0

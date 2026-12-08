@@ -1,0 +1,4 @@
+case.sh: line 1: SHELLOPTS: readonly variable
+case.sh: line 2: SHELLOPTS: readonly variable
+case.sh: line 3: SHELLOPTS: readonly variable
+case.sh: line 4: BASHOPTS: readonly variable

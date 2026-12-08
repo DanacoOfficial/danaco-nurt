@@ -1,0 +1,5 @@
+complete -W '1' z
+complete -W '1' x
+complete -W '1' y
+complete -W '1' x
+st=1

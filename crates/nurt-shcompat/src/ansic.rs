@@ -6,7 +6,7 @@
 // Responsibility:   Decoding of the backslash escapes of `$'...'` strings.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Decoding of the backslash escapes of `$'...'` strings.
@@ -31,6 +31,16 @@ fn hex_value(chars: &[char], pos: &mut usize, max: usize) -> Option<u32> {
 /// result holds the index after it; the result is `None` when the quote is
 /// missing. Without it the text ends at the end of `chars`.
 pub(crate) fn decode(chars: &[char], start: usize, quoted: bool) -> Option<(String, usize)> {
+    decode_all(chars, start, quoted).map(|(mut text, end)| {
+        // A NUL ends the string, as it does in bash.
+        if let Some(nul) = text.find('\0') {
+            text.truncate(nul);
+        }
+        (text, end)
+    })
+}
+
+fn decode_all(chars: &[char], start: usize, quoted: bool) -> Option<(String, usize)> {
     let mut out = String::new();
     let mut pos = start;
     loop {

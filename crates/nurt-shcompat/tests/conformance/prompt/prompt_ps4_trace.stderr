@@ -1,0 +1,9 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ PS4='+[$LINENO] '
+bash-5.3$ set -x
+bash-5.3$ echo traced
++[3] echo traced
+bash-5.3$ set +x
++[4] set +x
+bash-5.3$ exit

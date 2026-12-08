@@ -1,0 +1,14 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo hello world
+bash-5.3$ fc -s
+echo hello world
+bash-5.3$ fc -s hello=bye
+echo bye world
+bash-5.3$ fc -s echo
+echo bye world
+bash-5.3$ echo st=$?
+bash-5.3$ fc -s nosuch
+bash: fc: no command found
+bash-5.3$ echo st=$?
+bash-5.3$ exit

@@ -1,0 +1,17 @@
+source --help | head -1
+. --help | head -1
+eval --help | head -1
+exec --help | head -1
+trap --help | head -1
+umask --help | head -1
+ulimit --help | head -1
+hash --help | head -1
+type --help | head -1
+alias --help | head -1
+unalias --help | head -1
+set --help | head -1
+shopt --help | head -1
+getopts --help | head -1
+read --help | head -1
+mapfile --help | head -1
+readarray --help | head -1

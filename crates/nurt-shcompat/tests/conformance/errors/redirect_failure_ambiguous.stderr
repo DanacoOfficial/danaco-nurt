@@ -1,0 +1,1 @@
+case.sh: line 1: $unset_name: ambiguous redirect

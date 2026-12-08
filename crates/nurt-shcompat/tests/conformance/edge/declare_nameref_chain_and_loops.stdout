@@ -1,0 +1,3 @@
+end
+case.sh: line 2: declare: x: nameref variable self references not allowed
+rc=1

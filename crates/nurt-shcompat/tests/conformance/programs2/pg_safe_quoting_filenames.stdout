@@ -1,0 +1,8 @@
+[$x][a b][c'd][case.sh][e"f]
+$x
+a b
+c'd
+case.sh
+5
+exists: a b
+exists: c'd

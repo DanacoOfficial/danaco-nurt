@@ -1,0 +1,8 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ PS1='[\!:\#] '
+[2:2] true
+[3:3] true
+[4:4] history -d 1
+[4:5] true
+[5:6] exit

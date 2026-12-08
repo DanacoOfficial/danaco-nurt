@@ -1,0 +1,6 @@
++ f
++ echo in
+in
++ echo sub
+sub
++ set +x

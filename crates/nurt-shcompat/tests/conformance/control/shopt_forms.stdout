@@ -1,0 +1,8 @@
+nullglob            	on
+rc=0
+rc=1
+shopt -u nullglob
+shopt -s extglob
+shopt -s nocaseglob
+errexit             	off
+errexit             	on

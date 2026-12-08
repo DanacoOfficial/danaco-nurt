@@ -1,0 +1,6 @@
+f is a function
+f () 
+{ 
+    echo "in f"
+}
+in f

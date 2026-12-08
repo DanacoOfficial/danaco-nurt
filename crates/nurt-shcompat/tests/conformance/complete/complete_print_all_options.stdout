@@ -1,0 +1,4 @@
+complete -o filenames -o nospace -a -b -c -d -e -f -g -j -k -s -u -v -A shopt -G '*.x' -W 'a b c' -P 'pre' -S 'suf' -X '!*.c' -C 'cmd' -F fn foo
+complete -o filenames -o nospace -a -b -c -d -e -f -g -j -k -s -u -v -A shopt -G '*.x' -W 'a b c' -P 'pre' -S 'suf' -X '!*.c' -C 'cmd' -F fn bar
+complete -o filenames -o nospace -a -b -c -d -e -f -g -j -k -s -u -v -A shopt -G '*.x' -W 'a b c' -P 'pre' -S 'suf' -X '!*.c' -C 'cmd' -F fn foo
+complete -o filenames -o nospace -a -b -c -d -e -f -g -j -k -s -u -v -A shopt -G '*.x' -W 'a b c' -P 'pre' -S 'suf' -X '!*.c' -C 'cmd' -F fn bar

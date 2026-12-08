@@ -1,0 +1,2 @@
+case.sh: line 1: echo: write error: No space left on device
+case.sh: line 3: printf: write error: No space left on device

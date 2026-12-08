@@ -1,0 +1,10 @@
+abort
+accept-line
+set bind-tty-special-chars on
+set blink-matching-paren off
+
+"\C-g": abort
+"\C-x\C-g": abort
+
+"\C-g": abort
+"\C-x\C-g": abort

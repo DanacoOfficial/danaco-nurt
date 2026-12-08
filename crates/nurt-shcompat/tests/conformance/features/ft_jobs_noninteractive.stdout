@@ -1,0 +1,5 @@
+[1]+  Running sleep
+1
+case.sh: line 4: fg: no job control
+case.sh: line 5: bg: no job control
+rc=0

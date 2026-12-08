@@ -1,0 +1,7 @@
+trap -- 'echo a' EXIT
+trap -- 'echo b' SIGUSR1
+trap -- 'echo b' SIGUSR2
+trap -- 'echo b' SIGUSR1
+trap -- 'echo a' EXIT
+trap -- 'echo b' SIGUSR2
+a

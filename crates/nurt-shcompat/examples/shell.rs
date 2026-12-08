@@ -6,32 +6,51 @@
 // Responsibility:   A small program that runs the interpreter, for the tests and for the conformance runs.
 // Dependencies:     nurt_shcompat
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A small program that runs the interpreter as `sh` or as `bash`.
 //!
-//! The first argument names the dialect (`sh` or `bash`); the rest is the
-//! command line of the shell. The tests of the crate and the conformance runs
-//! start this program.
+//! The program is a multi-call binary: the name that started it selects the
+//! shell. Started as `sh` it is a POSIX shell, started as `bash` or `rbash` it is
+//! bash (`rbash` is restricted). Started under any other name (`shell`), the
+//! first argument names the dialect (`sh` or `bash`) and the rest is the command
+//! line of the shell. The tests of the crate and the conformance runs start this
+//! program, the conformance runs through links named `bash`, `rbash` and `sh`.
 
 use std::io::Write;
 use std::process::ExitCode;
 
 use nurt_shcompat::{CommandLine, Dialect, execute_in_process, parse_command_line};
 
-fn main() -> ExitCode {
-    let mut arguments: Vec<String> = std::env::args().skip(1).collect();
-    if arguments.is_empty() {
-        let _ = std::io::stderr().write_all(b"usage: shell sh|bash [shell arguments]\n");
-        return ExitCode::from(2);
-    }
-    let name = arguments.remove(0);
-    let dialect = if name == "sh" {
+/// Returns the dialect that the program name selects.
+fn dialect_of(name: &str) -> Dialect {
+    if name == "sh" {
         Dialect::Sh
     } else {
         Dialect::Bash
+    }
+}
+
+fn main() -> ExitCode {
+    let mut arguments: Vec<String> = std::env::args().skip(1).collect();
+    let invoked = std::env::args().next().unwrap_or_default();
+    let base = invoked.rsplit('/').next().unwrap_or_default().to_owned();
+    let mut name = if base.trim_start_matches('-') == "shell" {
+        if arguments.is_empty() {
+            let _ = std::io::stderr().write_all(b"usage: shell sh|bash [shell arguments]\n");
+            return ExitCode::from(2);
+        }
+        arguments.remove(0)
+    } else {
+        invoked
     };
+    let dialect = dialect_of(
+        name.rsplit('/')
+            .next()
+            .unwrap_or_default()
+            .trim_start_matches('-'),
+    );
     match parse_command_line(dialect, &name, &arguments) {
         Ok(CommandLine::Run(request)) => {
             let status = execute_in_process(&request);
@@ -42,6 +61,7 @@ fn main() -> ExitCode {
             ExitCode::from(u8::try_from(status & 0xff).unwrap_or(1))
         }
         Err(message) => {
+            name = name.trim_start_matches('-').to_owned();
             let _ = std::io::stderr().write_all(format!("{name}: {message}\n").as_bytes());
             ExitCode::from(2)
         }

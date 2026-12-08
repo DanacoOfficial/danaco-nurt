@@ -1,0 +1,5 @@
++ echo traced
+traced
++ x=1
++ set +x
+off

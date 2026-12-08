@@ -1,0 +1,32 @@
+emacs 396 177
+emacs-standard 396 177
+emacs-meta 102 177
+emacs-ctlx 45 177
+vi 105 177
+vi-move 105 177
+vi-command 105 177
+vi-insert 274 177
+
+"\C-g": abort
+# accept-line (not bound)
+# alias-expand-line (not bound)
+# arrow-key-prefix (not bound)
+# backward-byte (not bound)
+
+"\C-g": abort
+# accept-line (not bound)
+# alias-expand-line (not bound)
+# arrow-key-prefix (not bound)
+# backward-byte (not bound)
+
+# abort (not bound)
+"\C-j": accept-line
+"\C-m": accept-line
+# alias-expand-line (not bound)
+# arrow-key-prefix (not bound)
+
+"\C-g": abort
+"\C-j": accept-line
+"\C-m": accept-line
+"\C-h": backward-char
+"\eOD": backward-char

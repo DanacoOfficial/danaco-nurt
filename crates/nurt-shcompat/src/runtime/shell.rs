@@ -6,7 +6,7 @@
 // Responsibility:   The shell: its state, subshells, substitutions, traps and the reading of text.
 // Dependencies:     expand, jobs, parser, state, sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The shell: its state, subshells, substitutions, traps and the reading of text.
@@ -15,7 +15,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::os::fd::RawFd;
 use std::rc::Rc;
 
+use super::completion::spec::CompTable;
+use super::exec::read_input_line;
+use super::history::History;
 use super::jobs::{JobState, Jobs};
+use super::readline::Readline;
 use super::sys::{self, ChildState, Disposition, Fork, Pid};
 use crate::ast::{Command, List};
 use crate::dialect::Dialect;
@@ -52,6 +56,8 @@ pub(crate) struct Frame {
     pub(crate) call_line: u32,
     /// The name of the file that the function was called from.
     pub(crate) source: String,
+    /// The options to put back when the function returns, saved by `local -`.
+    pub(crate) saved_options: Option<crate::state::Options>,
 }
 
 /// A running shell.
@@ -63,6 +69,8 @@ pub(crate) struct Shell {
     pub(crate) function_sources: HashMap<String, String>,
     /// The functions that `export -f` marked for the environment.
     pub(crate) exported_functions: BTreeSet<String>,
+    /// The functions that `readonly -f` protects.
+    pub(crate) readonly_functions: BTreeSet<String>,
     pub(crate) aliases: HashMap<String, String>,
     pub(crate) traps: BTreeMap<TrapKey, String>,
     pub(crate) hashed: HashMap<String, String>,
@@ -80,10 +88,38 @@ pub(crate) struct Shell {
     pub(crate) source_names: Vec<String>,
     pub(crate) disabled_builtins: BTreeSet<String>,
     pub(crate) coprocess_count: u32,
-    /// The options of `complete` for each command.
-    pub(crate) completions: BTreeMap<String, Vec<String>>,
+    /// The specifications of `complete` for each command.
+    pub(crate) completions: CompTable,
+    /// The options of the specification that runs while a completion function
+    /// is called; `compopt` changes them.
+    pub(crate) completion_options: Option<u32>,
+    /// The history list that `history` and `fc` show.
+    pub(crate) history: History,
+    /// The key maps and variables of the line editor.
+    pub(crate) readline: Readline,
+    /// Set when a login shell leaves with `exit` or at the end of its input: the
+    /// file `~/.bash_logout` runs after the `EXIT` trap.
+    pub(crate) run_logout: bool,
+    /// Set once the init file of the line editor was read.
+    pub(crate) readline_ready: bool,
     /// Depth of command substitutions, for the repeated first character of `PS4`.
     pub(crate) indirection: u32,
+    /// Number of function frames where the `RETURN` trap was set; the trap runs
+    /// when a function of that depth returns, and for every function under
+    /// `set -T`.
+    pub(crate) return_trap_depth: Option<usize>,
+    /// The traps of the parent shell that a subshell reports for `trap -p`
+    /// until it sets a trap of its own.
+    pub(crate) inherited_traps: BTreeMap<TrapKey, String>,
+    /// Set while a pipeline element is forked: bash keeps the job table there,
+    /// so that `jobs | cmd` still lists the jobs of the parent.
+    pub(crate) keep_jobs: bool,
+    /// Set in a process of a pipeline that runs one simple command: when the
+    /// command is a program, the process becomes that program.
+    pub(crate) exec_directly: bool,
+    /// Set when a command string is one simple command: bash starts that
+    /// program in place of the shell, so the level of nesting does not grow.
+    pub(crate) oneshot: bool,
 }
 
 impl Shell {
@@ -102,8 +138,13 @@ impl Shell {
             functions: HashMap::new(),
             function_sources: HashMap::new(),
             exported_functions: BTreeSet::new(),
+            readonly_functions: BTreeSet::new(),
             aliases: HashMap::new(),
             traps: BTreeMap::new(),
+            inherited_traps: BTreeMap::new(),
+            keep_jobs: false,
+            exec_directly: false,
+            oneshot: false,
             hashed: HashMap::new(),
             jobs: Jobs::new(),
             dir_stack: Vec::new(),
@@ -118,9 +159,38 @@ impl Shell {
             source_names: vec![arg0.to_owned()],
             disabled_builtins: BTreeSet::new(),
             coprocess_count: 0,
-            completions: BTreeMap::new(),
+            completions: CompTable::default(),
+            completion_options: None,
+            history: History::default(),
+            readline: Readline::default(),
+            run_logout: false,
+            readline_ready: false,
             indirection: 0,
+            return_trap_depth: None,
         }
+    }
+
+    /// Runs the `RETURN` trap for the function or the sourced file that ends
+    /// with `status`, when the trap applies at this depth.
+    pub(crate) fn run_return_trap(&mut self, status: i32) -> Flow<()> {
+        let Some(command) = self.traps.get(&TrapKey::Return).cloned() else {
+            return Ok(());
+        };
+        if command.is_empty()
+            || self.trap_depth > 0
+            || !(self.state.options.functrace || self.return_trap_depth == Some(self.frames.len()))
+        {
+            return Ok(());
+        }
+        // Without `set -T` the trap belongs to the function that set it.
+        if !self.state.options.functrace {
+            self.return_trap_depth = None;
+        }
+        let saved = self.state.status;
+        self.state.status = status;
+        let result = self.run_trap_command(&command, true);
+        self.state.status = saved;
+        result
     }
 
     /// Writes to standard output.
@@ -128,9 +198,19 @@ impl Shell {
         let _ = sys::write_all_fd(1, text.as_bytes());
     }
 
-    /// Writes raw bytes to standard output.
-    pub(crate) fn out_bytes(&self, bytes: &[u8]) {
-        let _ = sys::write_all_fd(1, bytes);
+    /// Writes the output of a builtin. A failed write is reported as
+    /// `name: write error: reason` and gives the status 1; success gives 0.
+    pub(crate) fn out_status(&self, name: &str, bytes: &[u8]) -> i32 {
+        match sys::write_all_fd(1, bytes) {
+            Ok(()) => 0,
+            Err(error) => {
+                self.builtin_error(
+                    name,
+                    &format!("write error: {}", super::exec::os_message(&error)),
+                );
+                1
+            }
+        }
     }
 
     /// Writes to standard error without a prefix.
@@ -148,6 +228,15 @@ impl Shell {
         self.state.report(&format!("{name}: {message}"));
     }
 
+    /// The status of a command whose redirection failed: 1 in bash, 2 in dash.
+    pub(crate) fn redirect_failure_status(&self) -> i32 {
+        if self.state.dialect == Dialect::Bash {
+            1
+        } else {
+            2
+        }
+    }
+
     /// Converts the outcome of an evaluation to an exit status.
     pub(crate) fn interrupt_status(&self, result: Flow<i32>) -> i32 {
         match result {
@@ -162,7 +251,11 @@ impl Shell {
     /// Prepares a child process that runs as a subshell.
     pub(crate) fn enter_subshell(&mut self) {
         self.subshell_level += 1;
-        self.jobs.clear();
+        self.state.bash_subshell += 1;
+        self.exec_directly = false;
+        if !std::mem::take(&mut self.keep_jobs) {
+            self.jobs.clear();
+        }
         let caught: Vec<i32> = self
             .traps
             .iter()
@@ -174,6 +267,14 @@ impl Shell {
         for signal in caught {
             let _ = sys::set_signal(signal, Disposition::Default);
         }
+        // Nested subshells keep reporting the traps of the outermost parent.
+        let current: Vec<(TrapKey, String)> = self
+            .traps
+            .iter()
+            .filter(|(_, command)| !command.is_empty())
+            .map(|(key, command)| (*key, command.clone()))
+            .collect();
+        self.inherited_traps.extend(current);
         self.traps.retain(|_, command| command.is_empty());
         let _ = sys::set_signal(libc::SIGPIPE, Disposition::Default);
         if self.state.options.interactive {
@@ -205,7 +306,7 @@ impl Shell {
     }
 
     /// Waits for a foreground child and returns its status.
-    pub(crate) fn wait_foreground(&mut self, pid: Pid) -> Flow<i32> {
+    pub(crate) fn wait_foreground(&mut self, pid: Pid, text: &dyn Fn() -> String) -> Flow<i32> {
         loop {
             let monitor = self.state.options.monitor;
             match sys::wait_pid(pid, false, monitor) {
@@ -214,7 +315,7 @@ impl Shell {
                     match state {
                         ChildState::Exited(_) => return Ok(sys::status_of(state)),
                         ChildState::Signaled(signal) => {
-                            self.report_signal_death(pid, signal);
+                            self.report_signal_death(pid, signal, text);
                             return Ok(sys::status_of(state));
                         }
                         ChildState::Stopped(_) => return Ok(sys::status_of(state)),
@@ -269,7 +370,7 @@ impl Shell {
                                 break;
                             }
                             ChildState::Signaled(signal) => {
-                                self.report_signal_death(pid, signal);
+                                self.report_signal_death(pid, signal, &|| text.to_owned());
                                 statuses.push(sys::status_of(state));
                                 break;
                             }
@@ -309,7 +410,12 @@ impl Shell {
         self.err_text(&format!("\n[{id}]+  Stopped                 {text}\n"));
     }
 
-    fn report_signal_death(&self, pid: Pid, signal: i32) {
+    /// Tells that a foreground child was killed by `signal`, as bash does
+    /// for a script: the description of the signal in a column of 27
+    /// characters and then the text of the command. A signal that the shell
+    /// has a trap for, and `SIGTERM`, give the line without the name of the
+    /// script, the line number and the process number.
+    fn report_signal_death(&self, pid: Pid, signal: i32, text: &dyn Fn() -> String) {
         let description = match signal {
             libc::SIGINT | libc::SIGPIPE => return,
             libc::SIGKILL => "Killed",
@@ -324,9 +430,32 @@ impl Shell {
             libc::SIGALRM => "Alarm clock",
             libc::SIGUSR1 => "User defined signal 1",
             libc::SIGUSR2 => "User defined signal 2",
+            libc::SIGTRAP => "Trace/breakpoint trap",
+            libc::SIGXCPU => "CPU time limit exceeded",
+            libc::SIGXFSZ => "File size limit exceeded",
+            libc::SIGVTALRM => "Virtual timer expired",
+            libc::SIGPROF => "Profiling timer expired",
+            libc::SIGSYS => "Bad system call",
+            libc::SIGIO => "I/O possible",
+            libc::SIGPWR => "Power failure",
+            libc::SIGSTKFLT => "Stack fault",
             _ => return,
         };
-        self.state.report(&format!("{pid} {description}"));
+        let core = if sys::last_core_dumped() {
+            "(core dumped) "
+        } else {
+            ""
+        };
+        let body = format!("{description:<27}{core}{}", text());
+        let trapped = self
+            .traps
+            .get(&TrapKey::Signal(signal))
+            .is_some_and(|command| !command.is_empty());
+        if signal == libc::SIGTERM || trapped {
+            self.err_text(&format!("{body}\n"));
+        } else {
+            self.state.report(&format!("{pid:>5} {body}"));
+        }
     }
 
     /// Runs the traps of the signals that arrived.
@@ -339,18 +468,27 @@ impl Shell {
             if let Some(command) = command
                 && !command.is_empty()
             {
-                self.run_trap_command(&command)?;
+                self.run_trap_command(&command, true)?;
             }
         }
         Ok(())
     }
 
     /// Runs the text of a trap and keeps `$?` of the interrupted command.
-    pub(crate) fn run_trap_command(&mut self, command: &str) -> Flow<()> {
+    pub(crate) fn run_trap_command(&mut self, command: &str, keep_line: bool) -> Flow<()> {
         let saved = self.state.status;
+        let line = self.state.line;
+        let previous = self.state.trap_line;
+        self.state.trap_line = if keep_line {
+            previous.or(Some(line))
+        } else {
+            None
+        };
         self.trap_depth += 1;
         let result = self.run_script_text(command, false);
         self.trap_depth -= 1;
+        self.state.trap_line = previous;
+        self.state.line = line;
         result?;
         self.state.status = saved;
         Ok(())
@@ -362,7 +500,8 @@ impl Shell {
         if command.is_empty() {
             return None;
         }
-        match self.run_trap_command(&command) {
+        // The text of the `EXIT` trap counts its own lines.
+        match self.run_trap_command(&command, false) {
             Err(Interrupt::Exit(code)) => Some(code),
             _ => None,
         }
@@ -373,19 +512,25 @@ impl Shell {
         if self.trap_depth > 0 {
             return Ok(());
         }
+        // Functions and subshells do not inherit the trap unless `set -E` asks.
+        let inside_function = self.frames.iter().any(|frame| frame.function != "source");
+        if (inside_function || self.subshell_level > 0) && !self.state.options.errtrace {
+            return Ok(());
+        }
         match self.traps.get(&TrapKey::Err).cloned() {
-            Some(command) if !command.is_empty() => self.run_trap_command(&command),
+            Some(command) if !command.is_empty() => self.run_trap_command(&command, true),
             _ => Ok(()),
         }
     }
 
     /// Runs the `DEBUG` trap when it is set.
     pub(crate) fn run_debug_trap(&mut self) -> Flow<()> {
-        if self.trap_depth > 0 {
+        // Functions and sourced files do not inherit the trap without `set -T`.
+        if self.trap_depth > 0 || (!self.frames.is_empty() && !self.state.options.functrace) {
             return Ok(());
         }
         match self.traps.get(&TrapKey::Debug).cloned() {
-            Some(command) if !command.is_empty() => self.run_trap_command(&command),
+            Some(command) if !command.is_empty() => self.run_trap_command(&command, true),
             _ => Ok(()),
         }
     }
@@ -398,6 +543,29 @@ impl Shell {
     /// Runs `list` in a subshell, collects its standard output and returns it
     /// without the trailing line breaks.
     pub(crate) fn capture_output(&mut self, list: &List) -> Flow<String> {
+        if self.state.dialect == Dialect::Bash
+            && let Some(word) = bare_input_redirect(list)
+        {
+            // `$(< file)` reads the file without a process.
+            let path = crate::expand::expand_word(self, word)?;
+            return Ok(match std::fs::read(&path) {
+                Ok(bytes) => {
+                    let mut text = String::from_utf8_lossy(&bytes).into_owned();
+                    while text.ends_with('\n') {
+                        text.pop();
+                    }
+                    self.last_substitution_status = Some(0);
+                    self.state.status = 0;
+                    text
+                }
+                Err(error) => {
+                    self.error(&format!("{path}: {}", super::exec::os_message(&error)));
+                    self.last_substitution_status = Some(1);
+                    self.state.status = 1;
+                    String::new()
+                }
+            });
+        }
         let (read_end, write_end) = sys::pipe().map_err(|error| self.fork_failure(&error))?;
         match sys::fork() {
             Ok(Fork::Child) => {
@@ -417,8 +585,9 @@ impl Shell {
                 sys::close(write_end);
                 let data = sys::read_all(read_end).unwrap_or_default();
                 sys::close(read_end);
-                let status = self.wait_foreground(pid)?;
+                let status = self.wait_foreground(pid, &String::new)?;
                 self.last_substitution_status = Some(status);
+                self.state.status = status;
                 let mut text = String::from_utf8_lossy(&data).into_owned();
                 while text.ends_with('\n') {
                     text.pop();
@@ -472,7 +641,15 @@ impl Shell {
 
     /// Closes the pipes of process substitutions after the command ended.
     pub(crate) fn close_process_substitutions(&mut self) {
-        for fd in std::mem::take(&mut self.procsub_fds) {
+        self.close_process_substitutions_from(0);
+    }
+
+    /// Closes the pipes of the process substitutions that were made after the
+    /// first `mark` ones, so that a command inside a loop does not close the
+    /// pipes of the command that holds the loop.
+    pub(crate) fn close_process_substitutions_from(&mut self, mark: usize) {
+        let keep = mark.min(self.procsub_fds.len());
+        for fd in self.procsub_fds.split_off(keep) {
             sys::close(fd);
         }
     }
@@ -483,16 +660,21 @@ impl Shell {
         if self.state.dialect != Dialect::Bash {
             return;
         }
-        if self.frames.is_empty() {
+        if self.frames.iter().all(|frame| frame.function == "source") {
             let _ = self.state.vars.unset("FUNCNAME");
         } else {
-            let names: BTreeMap<i64, String> = self
+            let mut names: BTreeMap<i64, String> = self
                 .frames
                 .iter()
                 .rev()
                 .enumerate()
                 .map(|(index, frame)| (i64::try_from(index).unwrap_or(0), frame.function.clone()))
                 .collect();
+            // The outermost entry is the script itself.
+            names.insert(
+                i64::try_from(self.frames.len()).unwrap_or(0),
+                "main".to_owned(),
+            );
             let _ = self.state.vars.set_value("FUNCNAME", Value::Indexed(names));
         }
         let mut sources: BTreeMap<i64, String> = self
@@ -550,16 +732,91 @@ impl Shell {
     /// A syntax error ends the shell with status 2 when `top_level` is set
     /// and the shell is not interactive; otherwise the call returns 2.
     pub(crate) fn run_script_text(&mut self, text: &str, top_level: bool) -> Flow<i32> {
+        self.run_text(text, top_level, None)
+    }
+
+    /// Reads a script from the standard input command by command, so that a
+    /// command that reads the standard input takes the lines that follow it.
+    pub(crate) fn run_standard_input(&mut self) -> Flow<i32> {
+        let mut feed = || read_input_line(0);
+        self.run_text("", true, Some(&mut feed))
+    }
+
+    /// Runs `text` like [`Shell::run_script_text`]; with a `feeder` the text
+    /// grows by the lines that it returns, until it returns `None`.
+    fn run_text(
+        &mut self,
+        text: &str,
+        top_level: bool,
+        mut feeder: Option<&mut dyn FnMut() -> Option<String>>,
+    ) -> Flow<i32> {
         let mut parser = Parser::new(text, self.state.dialect);
+        parser.set_streaming(feeder.is_some());
+        let first_line = std::mem::replace(&mut self.state.next_text_line, 1);
+        parser.set_first_line(first_line);
         let mut status = self.state.status;
         loop {
             parser.set_aliases(self.active_aliases());
-            let items = match parser.next_line() {
+            parser.set_extglob(self.state.options.shopt("extglob"));
+            parser.set_comments(
+                !self.state.options.interactive || self.state.options.shopt("interactive_comments"),
+            );
+            if let Some(feed) = feeder.as_mut()
+                && parser.at_end()
+            {
+                match feed() {
+                    Some(more) => {
+                        parser.append(&more);
+                        continue;
+                    }
+                    None => return Ok(status),
+                }
+            }
+            let mark = parser.mark();
+            let mut parsed = parser.next_line();
+            if let Some(feed) = feeder.as_mut()
+                && matches!(&parsed, Err(error) if error.incomplete)
+            {
+                if let Some(more) = feed() {
+                    parser.rewind(mark);
+                    parser.append(&more);
+                    continue;
+                }
+                // The input ended inside a command: report it as it stands.
+                feeder = None;
+                parser.set_streaming(false);
+                parser.rewind(mark);
+                parsed = parser.next_line();
+            }
+            for warning in parser.take_warnings() {
+                let name = self
+                    .state
+                    .source_name
+                    .clone()
+                    .unwrap_or_else(|| self.state.arg0.clone());
+                self.err_text(&format!("{name}: {warning}\n"));
+            }
+            let items = match parsed {
                 Ok(Some(items)) => items,
                 Ok(None) => return Ok(status),
                 Err(error) => {
                     self.state.line = error.line;
-                    self.error(&error.message);
+                    if self.state.options.interactive {
+                        self.error(&error.message);
+                    } else {
+                        // The lines of an `eval` text are counted from the text.
+                        let shown_line = if self.state.syntax_label == "eval" {
+                            error.line + 1 - first_line
+                        } else {
+                            error.line
+                        };
+                        let rendered = self.state.format_syntax_error(
+                            shown_line,
+                            &error.message,
+                            error.context.as_deref(),
+                        );
+                        self.err_text(&rendered);
+                    }
                     self.state.status = 2;
                     if top_level && !self.state.options.interactive {
                         return Err(Interrupt::Exit(2));
@@ -567,6 +824,10 @@ impl Shell {
                     return Ok(2);
                 }
             };
+            if self.state.options.verbose {
+                // `set -v` shows the input as it is read.
+                self.err_text(&format!("{}\n", parser.last_text()));
+            }
             if self.state.options.noexec {
                 continue;
             }
@@ -576,6 +837,21 @@ impl Shell {
                     Err(Interrupt::Discard(value)) => {
                         status = value;
                         self.state.status = value;
+                        let aborts = std::mem::take(&mut self.state.abort_under_errexit);
+                        if (top_level && self.state.options.command_string)
+                            || (aborts && self.state.options.errexit)
+                        {
+                            // A command string is one unit: nothing after the
+                            // abandoned command runs. A shell with `set -e`
+                            // ends after an error of the kind that sets the flag.
+                            return Err(Interrupt::Exit(value));
+                        }
+                        if !top_level {
+                            // The rest of the text of `eval`, of `source` or of a
+                            // trap is abandoned; the command that started it
+                            // goes on.
+                            return Ok(value);
+                        }
                         break;
                     }
                     Err(Interrupt::Break(_) | Interrupt::Continue(_)) => {
@@ -593,6 +869,34 @@ impl Shell {
             return HashMap::new();
         }
         self.aliases.clone()
+    }
+}
+
+/// Returns the file word when `list` is only a redirection from a file, the
+/// form `$(< file)` of command substitution.
+fn bare_input_redirect(list: &List) -> Option<&crate::ast::Word> {
+    let [item] = list.items.as_slice() else {
+        return None;
+    };
+    if item.background || !item.and_or.rest.is_empty() || item.and_or.first.negated {
+        return None;
+    }
+    let [Command::Simple(simple)] = item.and_or.first.commands.as_slice() else {
+        return None;
+    };
+    if !simple.words.is_empty() || !simple.assignments.is_empty() {
+        return None;
+    }
+    match simple.redirects.as_slice() {
+        [redirect] => match &redirect.kind {
+            crate::ast::RedirKind::Input(word)
+                if matches!(redirect.fd, crate::ast::RedirFd::Default) =>
+            {
+                Some(word)
+            }
+            _ => None,
+        },
+        _ => None,
     }
 }
 

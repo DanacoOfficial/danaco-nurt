@@ -1,0 +1,2 @@
+complete -F f x
+complete -W 'c' x

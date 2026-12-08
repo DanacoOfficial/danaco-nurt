@@ -1,0 +1,6 @@
+var
+unquoted_pattern
+quoted_literal
+cmdsub
+quoted_subject
+concat

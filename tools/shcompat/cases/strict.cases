@@ -1,0 +1,370 @@
+=== errexit_basic_stops
+set -e
+echo a
+false
+echo b
+=== errexit_and_or_exempt
+set -e
+false && echo no
+true || echo no
+false || echo yes
+echo after
+=== errexit_if_condition_exempt
+set -e
+if false; then echo no; fi
+if ! true; then echo no; fi
+echo ok
+=== errexit_negation_exempt
+set -e
+! false
+echo one
+! true
+echo two
+=== errexit_pipeline_last_only
+set -e
+false | true
+echo survived
+true | false
+echo not_reached
+=== errexit_pipefail_pipeline
+set -e -o pipefail
+false | true
+echo not_reached
+=== pipefail_status_value
+set -o pipefail
+false | true; echo $?
+true | false | true; echo $?
+(exit 3) | (exit 4) | true; echo $?
+set +o pipefail
+false | true; echo $?
+=== errexit_subshell_inherits
+set -e
+( false; echo inside )
+echo outside
+=== errexit_command_substitution_no_inherit
+set -e
+x=$(false; echo still)
+echo "x=$x"
+=== errexit_inherit_errexit
+shopt -s inherit_errexit
+set -e
+x=$(false; echo still)
+echo "x=$x"
+echo end
+=== errexit_function_in_condition
+set -e
+f() { false; echo in_f; }
+if f; then echo yes; fi
+echo done
+=== errexit_function_plain
+set -e
+f() { false; echo in_f; }
+f
+echo not_reached
+=== errexit_while_condition
+set -e
+n=0
+while [ $n -lt 2 ] && false; do :; done
+echo after_while
+=== errexit_group_and_list
+set -e
+{ false && true; }
+echo group_survived
+=== errexit_arith_command
+set -e
+(( 0 ))
+echo not_reached
+=== errexit_arith_nonzero_ok
+set -e
+(( 5 ))
+echo ok
+=== errexit_double_bracket_false
+set -e
+[[ a == b ]]
+echo not_reached
+=== errexit_in_trap_exit_status
+set -e
+trap 'echo trapped $?' EXIT
+false
+echo no
+=== errexit_err_trap_fires
+trap 'echo ERR at $LINENO rc=$?' ERR
+false
+true
+(exit 5)
+echo done
+=== errexit_err_trap_not_in_conditions
+trap 'echo ERR' ERR
+if false; then :; fi
+false || true
+! false
+echo end
+=== errexit_err_trap_errtrace_function
+set -E
+trap 'echo ERR in ${FUNCNAME[0]:-main}' ERR
+f() { false; }
+f
+echo end
+=== errexit_command_not_found
+set -e
+nonexistent_cmd_abc 2>/dev/null
+echo no
+=== errexit_assignment_with_failing_subst
+set -e
+x=$(false)
+echo no
+=== errexit_local_masks_status
+set -e
+f() { local x=$(false); echo masked; }
+f
+echo end
+=== errexit_declare_masks_status
+set -e
+f() { declare x=$(false); echo masked; }
+f
+echo end
+=== errexit_export_assign_masks
+set -e
+export V=$(false)
+echo masked
+=== errexit_eval_failure
+set -e
+eval false
+echo no
+=== errexit_source_failure
+set -e
+printf 'false\necho in_source\n' > s.sh
+. ./s.sh
+echo no
+=== errexit_set_plus_e_midway
+set -e
+set +e
+false
+echo continues
+set -e
+false
+echo no
+=== errexit_bang_pipeline_status
+set -e
+! true | false
+echo ok1
+=== errexit_for_loop_body
+set -e
+for i in 1 2 3; do
+  echo $i
+  [ $i -eq 2 ] && false
+  echo after $i
+done
+echo end
+=== errexit_case_body
+set -e
+case x in x) false; echo no;; esac
+echo no2
+=== errexit_until_loop
+set -e
+n=0
+until [ $n -ge 3 ]; do n=$((n+1)); done
+echo n=$n
+false
+echo no
+=== nounset_basic
+set -u
+echo "${undefined_var-default}"
+echo "${undefined_var:-default2}"
+echo "${undefined_var+alt}"
+echo before
+echo "$undefined_var"
+echo after
+=== nounset_array_elements
+set -u
+a=(1 2)
+echo "${a[1]}"
+echo "${a[5]-none}"
+echo "${a[5]}"
+echo after
+=== nounset_positional
+set -u
+echo "$#"
+echo "${1-none}"
+echo "$1"
+echo after
+=== nounset_at_star_empty_ok
+set -u
+set --
+echo "$@" "$*"
+for x in "$@"; do echo no; done
+echo ok
+=== nounset_arith
+set -u
+echo $((1 + undefined_n))
+echo after
+=== nounset_in_subshell
+set -u
+( echo "$undefined_sub" ); echo "rc=$?"
+echo after
+=== nounset_in_function
+set -u
+f() { echo "${1}"; }
+f
+echo after
+=== nounset_assoc
+set -u
+declare -A m=([a]=1)
+echo "${m[a]}"
+echo "${m[b]-nokey}"
+echo "${m[b]}"
+=== nounset_length_and_default
+set -u
+echo "${#undefined_len}"
+echo after
+=== nounset_dollar_dash
+set -u
+case $- in *u*) echo has_u;; esac
+set +u
+case $- in *u*) echo has_u;; *) echo no_u;; esac
+=== nounset_indirect
+set -u
+ref=missing
+echo "${!ref}"
+echo after
+=== nounset_double_bracket
+set -u
+[[ -z $nothing_here ]] && echo empty
+echo after
+=== nounset_underscore_and_specials
+set -u
+echo "${_-x}"
+echo "$$" | grep -c '^[0-9]*$'
+echo "$?" "$#" "$0" | wc -w
+=== nounset_nested_substitution
+set -eu
+echo "$(echo "$(echo "$no_such_var")")"
+echo after
+=== nounset_eval
+set -u
+eval 'echo "$zz_unset"'
+echo after
+=== nounset_trap_exit
+set -u
+trap 'echo exit_trap' EXIT
+echo "$nope"
+=== combined_euo_pipefail_script
+set -euo pipefail
+cnt=0
+for f in a b c; do cnt=$((cnt+1)); done
+echo "cnt=$cnt"
+grep -q zzz /dev/null || echo no_match
+v=$(printf 'x\ny\n' | head -1)
+echo "v=$v"
+false | cat
+echo not_reached
+=== combined_euo_unset_in_pipeline
+set -euo pipefail
+echo start | cat
+echo "$undefined_name" | cat
+echo not_reached
+=== combined_set_minus_o_listing
+set -euo pipefail
+set -o | grep -E '^(errexit|nounset|pipefail)'
+=== combined_set_plus_o_listing
+set -eu
+set +o | grep -E 'errexit|nounset'
+=== options_dollar_dash_flags
+set -e; set -u; set -f
+echo "$-" | tr -d 'hBHim' | grep -o '[a-z]' | sort | tr -d '\n'; echo
+=== noclobber_redirect
+set -C
+echo a > f.txt
+echo b > f.txt; echo "rc=$?"
+echo c >| f.txt
+cat f.txt
+echo d >> f.txt
+cat f.txt
+=== noglob_set_f
+set -f
+echo *
+set +f
+touch one two
+echo o* t*
+=== allexport_set_a
+set -a
+V1=exported
+set +a
+V2=not
+env | grep -c '^V1='
+env | grep -c '^V2='
+=== keyword_set_k
+set -k
+f() { echo "K=$K"; }
+K=1 f
+=== hashall_and_h
+set +h
+case $- in *h*) echo h;; *) echo noh;; esac
+set -h
+case $- in *h*) echo h;; *) echo noh;; esac
+=== xtrace_basic
+set -x
+echo hi
+x=1
+f() { echo in_f; }
+f
+set +x
+echo done
+=== xtrace_ps4
+PS4='+[$LINENO] '
+set -x
+echo a
+echo b
+set +x
+=== verbose_set_v
+set -v
+echo one
+echo two
+set +v
+echo three
+=== noexec_set_n
+echo before
+set -n
+echo skipped
+=== posix_mode_special_builtin_error
+set -o posix
+readonly rv=1
+rv=2 2>/dev/null
+echo "not reached in posix mode"
+=== posix_mode_off_assign_error
+readonly rv=1
+rv=2 2>/dev/null
+echo "reached"
+=== ignoreeof_option_listing
+set -o ignoreeof
+set -o | grep ignoreeof
+=== physical_set_P
+mkdir -p d/e
+ln -s d/e link
+cd link
+pwd
+set -P
+cd /
+cd "$OLDPWD" 2>/dev/null
+pwd -P | sed 's#.*/##'
+=== set_dash_dash_positional
+set -- a "b c" d
+echo $#
+printf '[%s]\n' "$@"
+set --
+echo $#
+=== set_dash_option_arguments
+set -o errexit -o nounset
+echo "$-" | grep -o '[eu]' | sort | tr -d '\n'; echo
+=== set_invalid_option
+set -Z 2>&1
+echo "rc=$?"
+set -o nosuchoption 2>&1
+echo "rc=$?"
+=== set_o_names_roundtrip
+set -o noglob
+state=$(set +o | grep noglob)
+echo "$state"
+set +o noglob
+eval "$state"
+echo *

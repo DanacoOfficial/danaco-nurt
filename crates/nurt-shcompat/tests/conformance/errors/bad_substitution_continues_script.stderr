@@ -1,0 +1,2 @@
+case.sh: line 1: ${}: bad substitution
+case.sh: line 3: ${x:}: bad substitution

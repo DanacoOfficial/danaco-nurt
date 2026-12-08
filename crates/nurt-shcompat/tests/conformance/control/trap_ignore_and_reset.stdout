@@ -1,0 +1,4 @@
+trap -- '' SIGINT
+trap -- 'echo exit' EXIT
+trap -- 'echo exit' EXIT
+exit

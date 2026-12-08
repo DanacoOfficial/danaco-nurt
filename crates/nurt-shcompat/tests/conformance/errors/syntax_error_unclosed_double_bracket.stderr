@@ -1,0 +1,3 @@
+case.sh: line 1: syntax error in conditional expression: unexpected token `echo'
+case.sh: line 2: syntax error near `echo'
+case.sh: line 2: `echo after'

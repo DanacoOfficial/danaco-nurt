@@ -1,0 +1,12 @@
+bind '"\C-a": kill-line'
+bind -q kill-line
+bind 'Control-w: abort'
+bind -q abort
+bind '"\M-z": abort'
+bind -q abort
+bind 'RET: abort'
+bind -q abort
+bind '"abc": abort'
+bind -q abort
+bind '"\e[1;5C": forward-word'
+bind -q forward-word

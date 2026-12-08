@@ -1,0 +1,4 @@
+case.sh: line 2: declare: a: cannot convert indexed to associative array
+rc=1
+case.sh: line 5: declare: m: cannot convert associative to indexed array
+rc=1

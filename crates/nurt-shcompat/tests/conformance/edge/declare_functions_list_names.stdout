@@ -1,0 +1,2 @@
+declare -f f1
+declare -f f2

@@ -6,7 +6,7 @@
 // Responsibility:   The table of jobs and the statuses of reaped processes.
 // Dependencies:     sys
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The table of jobs and the statuses of reaped processes.
@@ -207,6 +207,16 @@ impl Jobs {
     /// Forgets the status of a process after `wait` returned it.
     pub(crate) fn forget_status(&mut self, pid: Pid) {
         self.finished.remove(&pid);
+    }
+
+    /// Marks every finished job as reported: `wait` returns their status, which
+    /// is all the notice that bash gives.
+    pub(crate) fn mark_finished_notified(&mut self) {
+        for job in &mut self.list {
+            if matches!(job.state, JobState::Done(_)) {
+                job.notified = true;
+            }
+        }
     }
 
     /// Removes the finished jobs that the user was told about.

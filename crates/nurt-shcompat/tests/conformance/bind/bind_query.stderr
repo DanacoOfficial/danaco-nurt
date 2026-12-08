@@ -1,0 +1,7 @@
+case.sh: line 1: bind: warning: line editing not enabled
+case.sh: line 3: bind: warning: line editing not enabled
+case.sh: line 4: bind: warning: line editing not enabled
+case.sh: line 4: bind: `nosuch': unknown function name
+case.sh: line 6: bind: warning: line editing not enabled
+case.sh: line 7: bind: warning: line editing not enabled
+case.sh: line 8: bind: warning: line editing not enabled

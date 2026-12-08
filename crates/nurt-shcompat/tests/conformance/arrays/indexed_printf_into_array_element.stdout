@@ -1,0 +1,2 @@
+declare -a a=([2]="hello")
+declare -a a=([0]="42" [2]="hello")

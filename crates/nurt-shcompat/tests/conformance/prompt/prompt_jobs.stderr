@@ -1,0 +1,8 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ PS1='\j> '
+0> true
+0> { sleep 0.2 & } 2>/dev/null
+1> disown
+0> true
+0> exit

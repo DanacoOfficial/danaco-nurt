@@ -1,0 +1,5 @@
+TRACE:4: echo one
+one
+TRACE:5: echo two
+two
+TRACE:6: set +x

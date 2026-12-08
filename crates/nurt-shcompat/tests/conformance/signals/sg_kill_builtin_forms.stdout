@@ -1,0 +1,11 @@
+rc=143
+rc=143
+rc=0
+case.sh: line 10: kill: (999999) - No such process
+rc=1
+20
+TERM
+15
+10
+kill: usage: kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l [sigspec]
+kill: usage: kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l [sigspec]

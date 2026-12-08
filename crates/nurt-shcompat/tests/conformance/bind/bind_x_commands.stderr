@@ -1,0 +1,10 @@
+case.sh: line 1: bind: warning: line editing not enabled
+case.sh: line 3: bind: warning: line editing not enabled
+case.sh: line 4: bind: warning: line editing not enabled
+case.sh: line 5: bind: warning: line editing not enabled
+case.sh: line 6: bind: warning: line editing not enabled
+case.sh: line 6: bind: bad: first non-whitespace character is not `"'
+case.sh: line 8: bind: warning: line editing not enabled
+case.sh: line 8: bind: "\C-t": missing separator
+case.sh: line 10: bind: warning: line editing not enabled
+case.sh: line 10: bind: no closing `"' in "unterminated:cmd

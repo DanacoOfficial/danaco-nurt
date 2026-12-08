@@ -1,0 +1,4 @@
+case.sh: line 1: 65#1: invalid arithmetic base (error token is "65#1")
+case.sh: line 2: 1#1: invalid arithmetic base (error token is "1#1")
+case.sh: line 3: 2#2: value too great for base (error token is "2#2")
+case.sh: line 5: 1.5: arithmetic syntax error: invalid arithmetic operator (error token is ".5")

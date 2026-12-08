@@ -1,0 +1,5 @@
+case.sh: line 1: bind: warning: line editing not enabled
+case.sh: line 1: bind: /nonexistent/inputrc: cannot read: No such file or directory
+case.sh: line 3: bind: warning: line editing not enabled
+case.sh: line 3: bind: -f: option requires an argument
+bind: usage: bind [-lpsvPSVX] [-m keymap] [-f filename] [-q name] [-u name] [-r keyseq] [-x keyseq:shell-command] [keyseq:readline-function or readline-command]

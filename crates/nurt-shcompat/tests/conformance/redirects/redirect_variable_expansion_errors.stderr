@@ -1,0 +1,2 @@
+case.sh: line 1: $UNSET_VAR_XYZ: ambiguous redirect
+case.sh: line 4: $@: ambiguous redirect

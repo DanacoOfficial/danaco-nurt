@@ -1,0 +1,7 @@
+nosplit
+glob_ok
+empty_ok
+eq_empty
+unset_ok
+not_set
+is_set

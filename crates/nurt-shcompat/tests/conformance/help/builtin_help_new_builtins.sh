@@ -1,0 +1,15 @@
+history --help | head -1
+fc --help | head -1
+bind --help | head -1
+complete --help | head -1
+compgen --help | head -1
+compopt --help | head -1
+caller --help | head -1
+help --help | head -1
+logout --help | head -1
+times --help | head -1
+let --help | head -1
+enable --help | head -1
+dirs --help | head -1
+pushd --help | head -1
+popd --help | head -1

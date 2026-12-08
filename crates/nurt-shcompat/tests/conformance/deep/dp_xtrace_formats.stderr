@@ -1,0 +1,17 @@
++ a='x y'
++ b=
++ echo 'x y' '' z
++ [[ -n x y ]]
++ ((  1 + 1  ))
++ for i in 1 2
++ :
++ for i in 1 2
++ :
++ case $a in
++ :
++ f
++ local v=1
++ return 0
+++ echo sub
++ v=sub
++ echo $'tab\t'

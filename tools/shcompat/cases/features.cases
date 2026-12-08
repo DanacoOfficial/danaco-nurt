@@ -1,0 +1,573 @@
+=== ft_transform_operators
+s='a b'; arr=(x 'y z')
+echo "${s@Q} ${s@E} ${s@P} ${s@A} ${s@a}"
+echo "${arr[@]@Q}"
+declare -A m=([k]=v); echo "${m[@]@K}" "${arr[@]@A}"
+declare -i n=5; echo "${n@a}"
+x='it'"'"'s'; echo "${x@Q}"
+=== ft_array_sparse_ops
+a=([2]=x [5]=y)
+echo "${!a[@]} ${#a[@]}"
+a+=([7]=z w)
+declare -p a
+unset 'a[5]'; echo "${a[@]}"
+a=(); echo "${#a[@]}"
+b=(1 2 3); unset 'b[@]'; echo "${#b[@]}"
+c=(1 2 3); c[5]=6; echo "${!c[@]}"
+=== ft_assoc_ops
+declare -A m
+m[a]=1; m[b]=2; m+=([c]=3 [d]=4)
+for k in "${!m[@]}"; do echo "$k=${m[$k]}"; done | sort
+unset 'm[a]'; echo "${#m[@]}"
+m[x y]=sp; echo "${m[x y]}"
+declare -A n=([one]=1); declare -p n
+m=(); echo "${#m[@]}"
+=== ft_mapfile_delim
+printf 'a,b,c' | { mapfile -d, arr; printf '[%s]' "${arr[@]}"; echo; }
+printf 'a\0b\0' | { mapfile -d '' arr; echo "${#arr[@]}"; }
+printf '1\n2\n3\n' | { mapfile -t -O 2 arr; declare -p arr; }
+=== ft_read_options
+printf 'abc\n' | { read -n1 c; echo "$c"; }
+printf 'a b\n' | { read -r -a arr; echo "${#arr[@]}"; }
+read -t 0 x < /dev/null; echo "rc=$?"
+printf 'x\ny\n' | { read -d '' all; echo "${#all}"; }
+echo "p" | { read -p 'prompt> ' v 2>/dev/null; echo "$v"; }
+printf 'q\n' | { read -ru0 v; echo "$v"; }
+=== ft_echo_options
+echo -n a; echo b
+echo -e 'x\ty'
+echo -E 'x\ty'
+echo -ne 'a\n'
+echo -- -n
+echo '-e' 'a'
+echo -e '\x41é\0101\c'; echo
+shopt -s xpg_echo; echo 'a\tb'
+=== ft_arith_precedence
+echo $((2**3**2)) $((-2**2)) $((1+2*3-4/2)) $((7%3*2)) $((1<<2+1)) $((5>3>1))
+echo $((1?2:3?4:5)) $((0?2:0?4:5)) $((1,2,3))
+a=1; echo $((a++ + ++a)) $a
+b=(1 2); i=0; echo $((b[i++]++)) ${b[0]} $i
+echo $((10#08 + 8#10 + 16#ff + 2#11))
+echo $((0 || 0)) $((3 && 4)) $((!5)) $((~5))
+=== ft_arith_errors
+echo $((1/0)) 2>&1; echo "rc=$?"
+echo $((08)) 2>&1; echo "rc=$?"
+echo $((1 +)) 2>&1; echo "rc=$?"
+echo $((a b)) 2>&1; echo "rc=$?"
+(( 1 / 0 )) 2>&1; echo "rc=$?"
+echo $((2#12)) 2>&1; echo "rc=$?"
+=== ft_function_syntaxes
+function f1 { echo f1; }
+function f2() { echo f2; }
+f3() ( echo f3-subshell )
+f4() if true; then echo f4; fi
+f-5() { echo dash; }
+f1; f2; f3; f4; f-5
+declare -F | sort
+=== ft_function_redirect_at_definition
+f() { echo out; echo err >&2; } > f.out 2> f.err
+f
+cat f.out f.err
+=== ft_function_return_and_status
+f() { return 5; echo no; }
+f; echo $?
+g() { false; }
+g; echo $?
+h() { true; false; true; }
+h; echo $?
+return 3 2>&1; echo "rc=$?"
+=== ft_function_local_array_and_assoc
+f() { local -a a=(1 2); local -A m=([k]=v); echo "${a[@]} ${m[k]}"; }
+f
+echo "${a-unset} ${m-unset}"
+g() { local x=1; local x; echo "[${x-unset}]"; }
+g
+h() { local x; echo "[${x-unset}]"; }
+x=outer; h
+=== ft_function_funcname_arrays
+f() { echo "${FUNCNAME[@]}"; echo "${BASH_LINENO[@]}"; echo "${BASH_SOURCE[@]##*/}"; }
+g() { f; }
+g
+echo "${FUNCNAME[@]-none}"
+=== ft_return_in_sourced
+cat > r.sh <<'EOF'
+echo start
+return 4
+echo never
+EOF
+. ./r.sh
+echo "rc=$?"
+=== ft_trap_return
+f() { trap 'echo ret_trap' RETURN; echo body; }
+f
+g() { echo g_body; }
+g
+=== ft_trap_err_variants
+trap 'echo ERR $?' ERR
+false
+x=$(false)
+(false)
+f() { false; }
+f
+echo done
+=== ft_trap_exit_in_subshell
+trap 'echo parent_exit' EXIT
+( trap 'echo sub_exit' EXIT; echo in_sub )
+echo after
+=== ft_trap_list_and_print
+trap 'echo a' EXIT
+trap 'echo b' USR1 USR2
+trap -p
+trap -p USR1
+trap - USR1
+trap -p
+=== ft_trap_sigspec_forms
+trap 'echo x' SIGINT 2 int
+trap -p | sort
+trap - 2
+trap -p | sort
+=== ft_special_var_underscore
+echo a b c; echo "$_"
+: arg; echo "$_"
+f() { :; }; f x y; echo "$_"
+=== ft_shlvl_and_pid_vars
+echo "$SHLVL"
+( echo "$SHLVL" )
+echo $((BASHPID == $$))
+( echo $((BASHPID != $$)) )
+echo $PPID | grep -c '^[0-9]*$'
+=== ft_ifs_edge_cases
+IFS=$'\n'; set -- $(printf 'a b\nc d\n'); echo $#
+IFS=; x="a b"; set -- $x; echo $#
+IFS=' '; set -- "" "a" ""; echo $#
+IFS=,; x=",a,,b,"; set -- $x; echo $# "$@"
+IFS=' ,'; x="a , b"; set -- $x; echo $#
+=== ft_quote_removal_and_escapes
+echo "a\$b" 'c\d' "e\\f" "g\"h" "i\`j" "k\lm"
+echo a\ b "c\
+d"
+echo $'\\' $'\'' $'\"' $'a\x2fb' $'é' $'\cA' | od -c | head -3
+=== ft_glob_special_chars
+touch 'a[1]' 'b*' 'c?' 'd e' '-dash' '.dot'
+echo a\[1\] b\* c\? 
+echo [a-b]* | tr ' ' '\n' | sort | tr '\n' ' '; echo
+echo \.* | tr ' ' '\n' | sort | tr '\n' ' '; echo
+echo ./-* 
+echo *"["* 
+=== ft_glob_posix_classes
+touch a1 B2 c3 _u
+echo [[:alpha:]]* | tr ' ' '\n' | sort | tr '\n' ' '; echo
+echo [[:digit:]]
+echo *[[:upper:]]* 
+echo [![:alpha:]]* 
+echo [^a-c]*
+=== ft_tilde_expansion_forms
+HOME=/home/u
+echo ~ ~/ ~/x "~" '~' ~root/y | sed 's#/root#ROOT#'
+x=~; echo $x
+y=a:~:b; echo $y
+echo a=~ 
+echo ~+/q ~-/q
+=== ft_brace_edge_cases
+echo {a,b}{c,d}{e,f} | wc -w
+echo {1..3}{a,b}
+echo a{,b}c
+echo {a..c}{1..2}
+echo {1..-3}
+echo {a}b {a,}b
+echo \{a,b\} "{a,b}"
+n=3; echo {1..$n}
+echo {001..003} {-2..2}
+echo {a..e..2} {10..1..3}
+=== ft_command_not_found_handle
+command_not_found_handle() { echo "cnf: $1 ($#)"; return 42; }
+nonexistent_cmd_q a b; echo "rc=$?"
+=== ft_exit_codes_special
+nonexistent_cmd_zz 2>/dev/null; echo $?
+/bin/sh -c 'exit 7'; echo $?
+touch nox; ./nox 2>/dev/null; echo $?
+mkdir dd; ./dd 2>/dev/null; echo $?
+/nonexistent/dir/cmd 2>/dev/null; echo $?
+=== ft_subshell_exit_traps_and_status
+( exit 3 ); echo $?
+( false; ); echo $?
+(( 0 )); echo $?
+( : ) && echo ok
+result=$( (exit 2); echo $? ); echo "$result"
+=== ft_compound_redirection_combos
+{ echo a; echo b >&2; } 2>&1 | sort
+( echo x; echo y ) | tac
+if true; then echo in_if; fi > if.out; cat if.out
+for i in 1 2; do echo $i; done > loop.out; cat loop.out
+while read l; do echo "[$l]"; done < loop.out
+case a in a) echo c;; esac | cat
+=== ft_assignment_prefix_scoping
+V=outer
+V=inner env | grep '^V='
+echo $V
+f() { echo "in f: $V"; }
+V=temp f
+echo "after: $V"
+V=x eval 'echo $V'
+V=y source /dev/null; echo "[$V]"
+=== ft_readonly_and_declare_errors
+readonly a=1
+a=2 2>&1; echo "rc=$?"
+declare -r b=1; declare b=2 2>&1; echo "rc=$?"
+unset a 2>&1; echo "rc=$?"
+readonly -f 2>&1 | head -1
+f() { :; }; readonly -f f; f() { :; } 2>&1; echo "rc=$?"
+=== ft_declare_listing_formats
+declare -i i=3; declare -x x=1; declare -r r=2; declare -a a=(1); declare -A m=([k]=v)
+declare -p i x r a m
+declare -ix ix=5; declare -p ix
+declare -p nonexistent_q 2>&1; echo "rc=$?"
+=== ft_printf_edge
+printf '%s\n'
+printf '%d\n' 0x1f 010 '"a' "'b"
+printf '%5s|%-5s|%.2s|%5.1s\n' abc abc abc abc
+printf '%+d % d %05d %x %#x %#o\n' 5 5 5 255 255 8
+printf '%e %E %g %G %.3f\n' 1234.5 1234.5 0.0001 1e10 2.5
+printf '%s %s\n' a
+printf '%*d|%-*d|\n' 5 1 5 2
+printf '\x41\101A\n'
+printf '%b\n' '\0101\x41A'
+printf '%i\n' 12
+printf '%5%|\n'
+=== ft_printf_errors
+printf '%d\n' abc 2>&1; echo "rc=$?"
+printf '%z\n' 2>&1; echo "rc=$?"
+printf 2>&1 | head -1; echo "rc=$?"
+printf -- '-x\n'
+printf '%d\n' 99999999999999999999 2>&1
+printf '%d' 3.5 2>&1; echo
+=== ft_test_file_operators
+touch f; mkdir d; ln -s f l; mkfifo p 2>/dev/null
+[ -e f ] && [ -f f ] && [ -r f ] && [ -w f ] && echo basic
+[ -d d ] && [ -L l ] && [ -h l ] && echo dir_link
+[ -s f ] || echo empty
+echo x > f; [ -s f ] && echo nonempty
+[ f -nt d ] || echo not_newer
+[ f -ef l ] && echo same
+[ -p p ] && echo fifo
+[ -t 0 ] || echo not_tty
+[ -O f ] && echo owned
+chmod 000 f; [ -r f ] ; echo "r=$?"
+=== ft_double_bracket_ops
+a=5
+[[ $a -eq 5 && $a -lt 10 ]] && echo num
+[[ $a == 5 ]] && echo str
+[[ "$a" = "5" ]] && echo eq
+[[ a != b ]] && echo ne
+[[ -z $unset ]] && echo z
+[[ -n "x" ]] && echo n
+[[ ( 1 -eq 1 || 1 -eq 2 ) && ! 1 -eq 2 ]] && echo grp
+[[ abc == a* && abc != *d ]] && echo glob
+[[ "a b" == a\ b ]] && echo esc
+[[ 1 -lt 2 ]] && [[ 2 -gt 1 ]] && echo chain
+[[ x == x ]]; echo $?
+[[ '' ]]; echo $?
+[[ -n ]]; echo $?
+=== ft_double_bracket_regex_special
+[[ "a.b" =~ a\.b ]] && echo 1
+[[ "axb" =~ a\.b ]] || echo 2
+re='a.b'; [[ axb =~ $re ]] && echo 3
+[[ axb =~ "a.b" ]] || echo 4
+[[ "foo bar" =~ ^(foo)\ (bar)$ ]] && echo "${BASH_REMATCH[2]}"
+[[ aaa =~ ^a{2,3}$ ]] && echo 5
+[[ 'ab' =~ (a)(x)?(b) ]]; echo "${#BASH_REMATCH[@]} [${BASH_REMATCH[2]}]"
+=== ft_case_fallthrough_forms
+case 1 in 1) echo a;& 2) echo b;;& *) echo c;; esac
+case x in y) echo no;; *) echo default;; esac
+case "" in "") echo empty;; esac
+case a in a|b|c) echo multi;; esac
+case ab in a?) echo q;; esac
+case '*' in \*) echo star;; esac
+case 'a b' in a\ b) echo sp;; esac
+=== ft_while_variants
+i=0; while ((i<3)); do echo $i; ((i++)); done
+while false; do :; done; echo "rc=$?"
+until true; do :; done; echo "rc=$?"
+n=3; while [ $n -gt 0 ]; do n=$((n-1)); done; echo $n
+while read -r a b; do echo "$b $a"; done <<< $'1 2\n3 4'
+i=0; while :; do i=$((i+1)); [ $i -ge 3 ] && break; done; echo $i
+=== ft_for_variants
+for i in; do echo no; done; echo "rc=$?"
+for i in a b; do :; done; echo "$i"
+for ((i=0;i<2;i++)); do echo $i; done; echo "$i"
+for ((;;)); do break; done; echo ok
+for f in *.nomatch; do echo "$f"; done
+for x in "a b" c; do echo "[$x]"; done
+set -- 1 2; for x; do echo $x; done
+for i in {1..3}; do echo -n $i; done; echo
+=== ft_nested_command_substitution
+echo "$(echo "$(echo "$(echo deep)")")"
+x=$(echo $(echo a) $(echo b)); echo "$x"
+echo $(echo "a   b") "$(echo "a   b")"
+echo "$(printf 'x\n\n\n')end"
+echo `echo \`echo nested\``
+y=$(cat <<EOF
+heredoc in subst $((1+1))
+EOF
+); echo "$y"
+=== ft_process_substitution_forms
+cat <(echo a) <(echo b)
+echo <(true) | grep -c '^/dev/fd/'
+f() { cat "$1"; }; f <(echo viafunc)
+while read -r l; do echo "got $l"; done < <(echo x; echo y)
+diff <(echo 1) <(echo 1) && echo same
+cat > >(tr a-z A-Z) <<< "shout"; wait
+=== ft_heredoc_edge_cases
+cat <<EOF
+$(echo "sub in here")
+`echo backtick`
+\$escaped \\ back
+EOF
+cat <<'EOF'
+$no \n expansion
+EOF
+cat <<E1; cat <<E2
+one
+E1
+two
+E2
+x=1; cat <<EOF
+  indented $x
+EOF
+cat <<- EOF
+	tab
+	EOF
+=== ft_heredoc_with_functions
+f() { cat <<EOF
+in f: $1
+EOF
+}
+f arg
+g() { cat; } <<EOF
+redirected at def
+EOF
+g
+=== ft_exec_and_redirect_persist
+exec 7>keep.txt
+echo a >&7
+echo b >&7
+exec 7>&-
+cat keep.txt
+exec 2>err.txt
+echo to_err >&2
+exec 2>&1
+cat err.txt
+=== ft_read_from_closed_and_dup
+exec 5<<<"data"
+read -u 5 v; echo "$v"
+exec 5<&-
+read -u 5 v 2>&1; echo "rc=$?"
+echo hi 1>&- 2>/dev/null; echo "rc=$?"
+=== ft_wait_variants
+sleep 0.02 & a=$!
+sleep 0.01 & b=$!
+wait $a $b; echo "rc=$?"
+( exit 3 ) & wait $!; echo "rc=$?"
+wait -n 2>&1; echo "rc=$?"
+sleep 0.01 & wait -n; echo "rc=$?"
+=== ft_jobs_noninteractive
+sleep 0.05 & 
+jobs | sed 's/ *sleep.*/ sleep/' 
+jobs -p | grep -c '^[0-9]'
+fg 2>&1 | head -1
+bg 2>&1 | head -1
+wait
+disown -a 2>&1; echo "rc=$?"
+=== ft_dollar_bang_and_questions
+echo $! "[${!-unset}]"
+sleep 0.01 & echo $! | grep -c '^[0-9]*$'
+wait; true; echo $?
+false; echo $?; echo $?
+=== ft_getopts_errors_verbose
+set -- -a -x -b
+while getopts "ab:" o; do echo "o=$o OPTARG=[$OPTARG]"; done 2>&1
+echo "OPTIND=$OPTIND"
+=== ft_getopts_silent_and_bundles
+set -- -ab val -c
+while getopts ":ab:c" o; do echo "o=$o OPTARG=[$OPTARG]"; done
+set -- -z
+OPTIND=1; while getopts ":a" o; do echo "o=$o OPTARG=[$OPTARG]"; done
+=== ft_source_args_and_vars
+cat > a.sh <<'EOF'
+echo "n=$# 1=$1 2=$2"
+shift
+echo "after shift: $#"
+EOF
+set -- x y z
+. ./a.sh p q
+echo "outer: $# $1"
+=== ft_eval_edge
+eval
+echo "rc=$?"
+eval ''
+eval ' '
+eval 'echo a; echo b'
+eval 'false'; echo "rc=$?"
+eval 'echo $1' x y
+eval "echo \"\$#\"" 1 2 3
+=== ft_alias_edge
+shopt -s expand_aliases
+alias e='echo'
+e a
+alias e2='e b;'
+e2 c
+alias ls_='ls -d'
+alias | wc -l
+unalias -a; alias | wc -l
+=== ft_shift_and_set_dash_dash
+set -- a b c
+shift 0; echo $#
+shift 3; echo $#
+shift 1 2>&1; echo "rc=$?"
+set -- -x; echo "$1"
+set -- --; echo "$#"
+set a b; echo "$#"
+=== ft_unset_variants
+a=1; unset a; echo "[${a-u}]"
+f() { :; }; unset -f f; type f 2>/dev/null; echo "rc=$?"
+declare -A m=([a]=1); unset 'm[a]'; echo "${#m[@]}"
+arr=(1 2 3); unset 'arr[1]'; echo "${arr[@]} ${!arr[@]}"
+unset nonexistent_zz; echo "rc=$?"
+unset 'bad name' 2>&1; echo "rc=$?"
+x=1; unset -v x; echo "[${x-u}]"
+=== ft_local_scope_misc
+x=1
+f() { local x=2; g; echo "f:$x"; }
+g() { echo "g:$x"; x=3; }
+f; echo "global:$x"
+h() { local y=1; unset y; echo "[${y-u}]"; }
+y=outer; h; echo "$y"
+=== ft_exported_functions_and_env
+export E1=a E2=b
+env | grep -c '^E[12]='
+export -n E1
+env | grep -c '^E1='
+declare -x | grep -c '^declare -x E2='
+export -p | grep -c ' E2='
+=== ft_compgen_and_misc_builtins
+compgen -b | grep -c '^echo$'
+compgen -k | grep -c '^if$'
+compgen -A function | head -1
+f() { :; }; compgen -A function
+compgen -v | grep -c '^HOME$'
+compgen -W 'ab ac bd' -- a
+enable -n test; type test 2>&1 | head -1; enable test
+=== ft_let_and_arith_command
+let 'x=3+4' 'y=x*2'; echo $x $y
+let '0'; echo $?
+let '1'; echo $?
+((x == 7)) && echo seven
+((y = x > 5 ? 1 : 0)); echo $y
+((1 + 1)); echo $?
+(( z++ )); echo "$z $?"
+=== ft_dirs_pushd_popd
+mkdir -p a b
+pushd a >/dev/null; pushd ../b >/dev/null
+dirs -p | sed "s#$PWD##" | wc -l
+popd >/dev/null; popd >/dev/null
+pwd | grep -c '^/'
+popd 2>&1 | head -1
+=== ft_ulimit_umask_times
+umask 027; umask; umask -S
+umask 0; touch u; ls -l u | cut -c1-10
+ulimit -S -c 0; ulimit -c
+times | wc -l
+=== ft_set_builtin_listing
+a=1; b='two words'
+set | grep -E '^(a|b)='
+set -o | grep -E '^(noglob|errexit) '
+set +o | grep -E 'noglob|errexit'
+shopt -p nullglob extglob
+shopt -s nullglob; shopt nullglob
+shopt -q nullglob; echo "rc=$?"
+shopt -q nosuchopt 2>&1; echo "rc=$?"
+=== ft_lastpipe_and_pipefail_vars
+shopt -s lastpipe
+echo hi | read v; echo "[$v]"
+set -o pipefail
+false | true; echo $?
+echo "${PIPESTATUS[@]}"
+true | false | true; echo "$? ${PIPESTATUS[*]}"
+=== ft_string_ops_unicode_bytes
+s='héllo'
+echo "${#s}"
+echo "${s:1:2}" | od -c | head -1
+printf '%s' "$s" | wc -c
+echo "${s^^}"
+=== ft_compound_assign_edge
+a=(1 2 3); a+=(4); a+=5; echo "${a[@]}"
+s=abc; s+=def; echo $s
+declare -i n=1; n+=2; echo $n
+n+=x; echo $n
+declare -a arr=([0]=a [2]=c); arr+=(d); echo "${!arr[@]}"
+x=(); x[3]=y; echo "${#x[@]} ${!x[@]}"
+=== ft_misc_expansion_errors
+echo ${#} ${#-} ${#?}
+echo "${!}" 2>&1 | head -1
+echo ${a:?} 2>&1 | head -1; echo "rc=$?"
+echo ${a?msg} 2>&1 | head -1
+x=; echo ${x:?empty_msg} 2>&1 | head -1
+echo ${1:-d} ${2:-e}
+echo "${@:-none}" "${*:-none}"
+=== ft_numeric_string_compare
+[ 10 -gt 9 ] && echo num_gt
+[ 10 \> 9 ] || echo str_lt
+[[ 10 > 9 ]] || echo str_lt2
+[ "a" \< "b" ] && echo lt
+[ 010 -eq 8 ] 2>&1; echo "rc=$?"
+[[ 010 -eq 8 ]]; echo "rc=$?"
+[ 1 -eq 1.0 ] 2>&1 | head -1
+=== ft_comments_and_whitespace
+echo a # comment
+echo b#notcomment
+echo c;# comment
+  echo   d   e
+	echo tab
+echo "e#f" 'g#h'
+x=1#2; echo $x
+=== ft_semicolon_and_newline_forms
+echo a; echo b;
+echo c ; ; echo d 2>&1 | head -0
+{ echo e; }
+{ echo f
+}
+( echo g
+)
+if true
+then echo h
+fi
+=== ft_line_continuations
+echo a\
+b
+echo "c\
+d"
+echo 'e\
+f'
+x=1\
+2; echo $x
+cat <<EOF
+g\
+h
+EOF
+=== ft_ampersand_forms
+echo a & wait
+{ echo b; } & wait
+( echo c ) & wait
+echo d && echo e & wait
+true & false & wait; echo "rc=$?"
+=== ft_negation_and_pipelines
+! true; echo $?
+! false; echo $?
+! echo x | grep -q y; echo $?
+! { false; }; echo $?
+if ! [ -f nonexistent ]; then echo notfound; fi
+=== ft_timing_keyword_forms
+TIMEFORMAT='%R'
+time true 2>/dev/null
+{ time true; } 2>&1 | grep -c '^[0-9.]*$'
+TIMEFORMAT='r=%0R'; { time sleep 0; } 2>&1 | cut -c1-3

@@ -1,0 +1,3 @@
+/ /tmp
+case.sh: line 2: cd: OLDPWD not set
+rc=1

@@ -1,0 +1,6 @@
+hits	command
+	/usr/bin/ls
+/bin/ls
+rc=0
+case.sh: line 8: hash: nonexistent_xyz: not found
+rc=1

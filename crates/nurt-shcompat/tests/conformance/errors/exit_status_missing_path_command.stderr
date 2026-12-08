@@ -1,0 +1,2 @@
+case.sh: line 1: /nonexistent/prog: No such file or directory
+case.sh: line 3: ./nonexistent_here: No such file or directory

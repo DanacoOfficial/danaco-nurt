@@ -1,0 +1,26 @@
+ehBc
+1
+0
+bash: line 0: bash: nosuch: invalid option name
+st=2
+hBc
+y
+y
+posix          	on
+allexport      	off
+braceexpand    	on
+emacs          	on
+set +o allexport
+set -o braceexpand
+set -o emacs
+extglob             	on
+extglob             	off
+bash: line 0: nosuch: invalid shell option name
+st=2
+bash: -Z: invalid option
+Usage:	bash [GNU long option] [option] ...
+	bash [GNU long option] [option] script-file ...
+st=0
+bash: --nosuch: invalid option
+Usage:	bash [GNU long option] [option] ...
+	bash [GNU long option] [option] script-file ...

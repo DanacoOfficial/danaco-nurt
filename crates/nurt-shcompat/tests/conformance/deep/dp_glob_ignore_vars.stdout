@@ -1,0 +1,4 @@
+a.txt b.txt case.sh
+c.log case.sh
+a.txt b.txt c.log case.sh
+a.txt b.txt c.log case.sh

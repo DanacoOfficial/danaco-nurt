@@ -1,0 +1,38 @@
+a
+b
+c
+1	 echo a
+2	 echo b
+3	 echo c
+	 echo a
+	 echo b
+	 echo c
+	 fc -l
+5	 fc -ln
+4	 fc -l
+3	 echo c
+2	 echo b
+1	 echo a
+1	 echo a
+2	 echo b
+2	 echo b
+3	 echo c
+4	 fc -l
+5	 fc -ln
+6	 fc -lr
+7	 fc -l 1 2
+7	 fc -l 1 2
+8	 fc -l 2
+7	 fc -l 1 2
+8	 fc -l 2
+3	 echo c
+4	 fc -l
+5	 fc -ln
+6	 fc -lr
+7	 fc -l 1 2
+8	 fc -l 2
+9	 fc -l -2
+10	 fc -l -3 -2
+3	 echo c
+2	 echo b
+1	 echo a

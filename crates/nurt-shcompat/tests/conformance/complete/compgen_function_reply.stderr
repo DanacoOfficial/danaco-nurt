@@ -1,0 +1,3 @@
+case.sh: line 2: compgen: warning: -F option may not work as you expect
+case.sh: line 5: compgen: warning: -F option may not work as you expect
+args: 3 [compgen] [word] []

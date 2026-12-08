@@ -1,0 +1,2 @@
+case.sh: eval: line 1: syntax error near unexpected token `then'
+case.sh: eval: line 1: `if then fi'

@@ -1,0 +1,12 @@
+case.sh: line 1: bind: warning: line editing not enabled
+case.sh: line 1: bind: -z: invalid option
+bind: usage: bind [-lpsvPSVX] [-m keymap] [-f filename] [-q name] [-u name] [-r keyseq] [-x keyseq:shell-command] [keyseq:readline-function or readline-command]
+case.sh: line 3: bind: warning: line editing not enabled
+case.sh: line 3: bind: -m: option requires an argument
+bind: usage: bind [-lpsvPSVX] [-m keymap] [-f filename] [-q name] [-u name] [-r keyseq] [-x keyseq:shell-command] [keyseq:readline-function or readline-command]
+case.sh: line 5: bind: warning: line editing not enabled
+case.sh: line 5: bind: -q: option requires an argument
+bind: usage: bind [-lpsvPSVX] [-m keymap] [-f filename] [-q name] [-u name] [-r keyseq] [-x keyseq:shell-command] [keyseq:readline-function or readline-command]
+case.sh: line 7: bind: warning: line editing not enabled
+case.sh: line 7: bind: -f: option requires an argument
+bind: usage: bind [-lpsvPSVX] [-m keymap] [-f filename] [-q name] [-u name] [-r keyseq] [-x keyseq:shell-command] [keyseq:readline-function or readline-command]

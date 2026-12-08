@@ -1,0 +1,4 @@
+handler: nonexistent_cmd_xyz
+rc=42
+case.sh: line 5: nonexistent_cmd_xyz: command not found
+rc=127

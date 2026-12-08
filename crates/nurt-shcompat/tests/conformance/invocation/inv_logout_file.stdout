@@ -1,0 +1,14 @@
+-- c-login
+-- c-login-exit
+logout-ran
+st=3
+-- interactive-login
+logout-ran
+-- interactive-login-eof
+hi
+logout-ran
+-- interactive-nologin
+-- stdin-login
+-- trap-order
+logout-ran
+exit-trap

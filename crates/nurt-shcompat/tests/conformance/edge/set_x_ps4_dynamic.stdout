@@ -1,0 +1,4 @@
+[1:main] f
+[1:f] echo x
+x
+[1:main] set +x

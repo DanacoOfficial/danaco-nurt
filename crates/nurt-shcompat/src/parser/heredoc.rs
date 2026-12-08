@@ -6,7 +6,7 @@
 // Responsibility:   Reading of here-document bodies.
 // Dependencies:     ast, parser
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of here-document bodies.
@@ -24,8 +24,11 @@ impl Parser {
     /// character.
     pub(super) fn read_heredoc_bodies(&mut self) {
         let pending = std::mem::take(&mut self.pending);
+        let mut lines = std::mem::take(&mut self.pending_lines).into_iter();
         for doc in pending {
+            let opened = lines.next().unwrap_or(self.line);
             let mut body = String::new();
+            let mut closed = false;
             while self.peek().is_some() {
                 let mut line = String::new();
                 while let Some(c) = self.peek() {
@@ -44,11 +47,27 @@ impl Parser {
                     line.as_str()
                 };
                 if text == doc.delimiter {
+                    closed = true;
                     break;
                 }
                 body.push_str(text);
                 body.push('\n');
             }
+            if !closed && self.streaming {
+                // The rest of the body may come with the next text.
+                self.need_more = true;
+            } else if !closed {
+                let ended = if self.src.last() == Some(&'\n') {
+                    self.line.saturating_sub(1).max(1)
+                } else {
+                    self.line
+                };
+                self.warnings.push(format!(
+                    "line {ended}: warning: here-document at line {opened} delimited by end-of-file (wanted `{}')",
+                    doc.delimiter
+                ));
+            }
+            doc.raw.borrow_mut().clone_from(&body);
             let word = if doc.quoted {
                 Word::new(vec![WordPart::SingleQuoted(body)])
             } else {

@@ -1,0 +1,4 @@
+complete -W 'c' -I
+complete -W 'a' -D
+complete -W 'a' -D
+st=1

@@ -1,0 +1,5 @@
+DEBUG echo one
+one
+DEBUG x=1
+DEBUG trap - DEBUG
+two

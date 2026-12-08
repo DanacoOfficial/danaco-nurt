@@ -1,0 +1,12 @@
+8
+5
+ABC
+DEF
+abc
+1
+-i n="5"
+-u up="DEF"
+-l low="abc"
+-r ro="1"
+-x ex="1"
+1

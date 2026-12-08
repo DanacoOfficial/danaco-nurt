@@ -1,0 +1,6 @@
+go -> running
+ignored go in running
+go -> running
+pause -> paused
+go -> running
+stop -> stopped

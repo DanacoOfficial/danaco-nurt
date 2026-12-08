@@ -1,0 +1,2 @@
+survived_term
+trap -- '' SIGTERM

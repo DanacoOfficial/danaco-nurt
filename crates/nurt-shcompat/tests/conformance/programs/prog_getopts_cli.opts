@@ -1,0 +1,1 @@
+args=-v,-n,3,-o,out.txt,file1,file2

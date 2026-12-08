@@ -1,0 +1,8 @@
+a
+b c
+    1  echo a
+    2  echo b c
+    3  history
+    4  history 1
+    5  history 0
+    6  history 2

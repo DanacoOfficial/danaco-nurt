@@ -1,0 +1,5 @@
+case.sh: line 1: /nonexistent_dir/f: No such file or directory
+case.sh: line 2: /nonexistent_file_q: No such file or directory
+case.sh: line 3: 9: Bad file descriptor
+case.sh: line 5: /nonexistent_file_q: No such file or directory
+case.sh: line 7: /nonexistent_dir/x: No such file or directory

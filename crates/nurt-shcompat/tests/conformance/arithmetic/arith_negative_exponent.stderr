@@ -1,0 +1,2 @@
+case.sh: line 1: 2**-1: exponent less than 0 (error token is "1")
+case.sh: line 3: 0**-1: exponent less than 0 (error token is "1")

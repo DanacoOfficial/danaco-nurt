@@ -1,0 +1,8 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ mkdir -p a/b/c
+bash-5.3$ cd a/b/c
+bash-5.3$ PROMPT_DIRTRIM=1
+bash-5.3$ PS1='\W> '
+c> true
+c> exit

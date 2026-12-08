@@ -1,0 +1,19 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo 1
+bash-5.3$ echo 2
+bash-5.3$ echo 3
+bash-5.3$ echo 4
+bash-5.3$ history -d 2
+bash-5.3$ history
+bash-5.3$ history -d -1
+bash-5.3$ history
+bash-5.3$ history -d 9
+bash: history: 9: history position out of range
+bash-5.3$ echo st=$?
+bash-5.3$ history -d x
+bash: history: x: invalid number
+bash-5.3$ echo st=$?
+bash-5.3$ history -c
+bash-5.3$ history
+bash-5.3$ exit

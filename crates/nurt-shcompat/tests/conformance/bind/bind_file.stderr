@@ -1,0 +1,5 @@
+case.sh: line 2: bind: warning: line editing not enabled
+readline: rc: line 15: unknownvar: unknown variable name
+case.sh: line 4: bind: warning: line editing not enabled
+case.sh: line 5: bind: warning: line editing not enabled
+case.sh: line 6: bind: warning: line editing not enabled

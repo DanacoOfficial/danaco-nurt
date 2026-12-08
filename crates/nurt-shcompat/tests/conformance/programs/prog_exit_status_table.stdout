@@ -1,0 +1,7 @@
+true => 0
+false => 1
+exit 3 => 3
+kill -0 99999999 => 1
+test -d / => 0
+[ 1 -eq 2 ] => 1
+nonexistent_xyz => 127

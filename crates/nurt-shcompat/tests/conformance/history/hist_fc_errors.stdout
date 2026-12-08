@@ -1,0 +1,8 @@
+a
+st=1
+1	 echo a
+2	 fc -l zzz
+3	 echo st=$?
+st=0
+st=2
+st=2

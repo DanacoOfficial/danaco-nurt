@@ -1,0 +1,9 @@
+0
+[/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin]
+BASH BASHOPTS BASHPID BASH_ALIASES BASH_ARGC BASH_ARGV BASH_ARGV0 BASH_CMDS BASH_COMMAND BASH_EXECUTION_STRING BASH_LINENO BASH_LOADABLES_PATH BASH_MONOSECONDS BASH_SOURCE BASH_SUBSHELL BASH_VERSINFO BASH_VERSION COMP_WORDBREAKS DIRSTACK EPOCHREALTIME EPOCHSECONDS EUID GROUPS HISTCMD HOSTNAME HOSTTYPE IFS LINENO MACHTYPE OPTERR OPTIND OSTYPE PATH PPID PS4 PWD RANDOM SECONDS SHELL SHELLOPTS SHLVL SRANDOM TERM UID _ declare -- BASH;declare -r BASHOPTS;declare -i BASHPID;declare -A BASH_ALIASES;declare -a BASH_ARGC;declare -a BASH_ARGV;declare -- BASH_ARGV0;declare -A BASH_CMDS;declare -- BASH_COMMAND;declare -- BASH_EXECUTION_STRING;declare -a BASH_LINENO;declare -- BASH_LOADABLES_PATH;declare -- BASH_MONOSECONDS;declare -a BASH_SOURCE;declare -- BASH_SUBSHELL;declare -ar BASH_VERSINFO;declare -- BASH_VERSION;declare -- COMP_WORDBREAKS;declare -a DIRSTACK;declare -- EPOCHREALTIME;declare -- EPOCHSECONDS;declare -ir EUID;declare -a FUNCNAME;declare -a GROUPS;declare -i HISTCMD;declare -- HOSTNAME;declare -- HOSTTYPE;declare -- IFS;declare -- LINENO;declare -- MACHTYPE;declare -x OLDPWD;declare -- OPTERR;declare -i OPTIND;declare -- OSTYPE;declare -- PATH;declare -ir PPID;declare -- PS4;declare -x PWD;declare -i RANDOM;declare -- SECONDS;declare -- SHELL;declare -r SHELLOPTS;declare -x SHLVL;declare -i SRANDOM;declare -- TERM;declare -ir UID;declare -- _;declare -x OLDPWD
+declare -x PWD="/TMP"
+declare -x SHLVL="1"
+[/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin]
+/h
+/h
+/danaco-nexus/danaco-cache/accounts/danaco-official

@@ -1,0 +1,13 @@
+bash: cannot set terminal process group (-1): Inappropriate ioctl for device
+bash: no job control in this shell
+bash-5.3$ echo aaa bbb
+bash-5.3$ ^aaa^xxx^
+echo xxx bbb
+bash-5.3$ echo !!:s/x/y/
+echo echo yxx bbb
+bash-5.3$ ^nosuch^z^
+bash: :s^nosuch^z^: substitution failed
+bash-5.3$ echo st=$?
+bash-5.3$ echo !!:&
+bash: :&: substitution failed
+bash-5.3$ exit

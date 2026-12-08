@@ -1,0 +1,8 @@
+1
+2
+yes
+a b
+    1  for i in 1 2; do echo $i; done
+    2  if true; then echo yes; fi
+    3  echo a b
+    4  history

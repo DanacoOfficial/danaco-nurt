@@ -1,0 +1,4 @@
+in f: inner
+after pipe: outer
+in f: inner
+after right: outer

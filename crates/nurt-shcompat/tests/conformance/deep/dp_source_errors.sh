@@ -1,0 +1,5 @@
+. /nonexistent_file_q 2>&1; echo "rc=$?"
+. 2>&1; echo "rc=$?"
+source 2>&1; echo "rc=$?"
+echo 'exit 7' > e.sh; ( . ./e.sh ); echo "rc=$?"
+echo 'false' > f.sh; . ./f.sh; echo "rc=$?"

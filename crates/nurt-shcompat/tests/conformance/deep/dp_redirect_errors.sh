@@ -1,0 +1,7 @@
+echo hi > /nonexistent_dir/f 2>&1; echo "rc=$?"
+cat < /nonexistent_file_q 2>&1; echo "rc=$?"
+echo hi >&9 2>&1; echo "rc=$?"
+echo hi > /dev/full 2>&1; echo "rc=$?"
+exec 3< /nonexistent_file_q 2>&1; echo "rc=$?"
+echo hi 2>&1 > /dev/null; echo "rc=$?"
+: > /nonexistent_dir/x 2>&1; echo "rc=$?"

@@ -1,0 +1,3 @@
+move disk 3 A->B
+move disk 3 B->C
+moves=15

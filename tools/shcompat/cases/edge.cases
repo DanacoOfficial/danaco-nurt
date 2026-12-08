@@ -1,0 +1,683 @@
+=== pf_width_precision_strings
+printf '[%10s][%-10s][%.2s][%10.2s][%-10.2s]\n' abcdef abcdef abcdef abcdef abcdef
+=== pf_numbers_bases
+printf '%d %o %x %X %u %c\n' 255 255 255 255 255 65
+=== pf_negative_unsigned
+printf '%u %x\n' -1 -1
+=== pf_float_forms
+printf '%f %.0f %.1f %e %E %g %G\n' 3.14159 2.5 2.25 12345.678 12345.678 0.0001 1000000
+=== pf_float_special
+printf '%f %f %5.1f|%-8.2f|%+.2f\n' 1 -0 3.14159 2.5 7
+=== pf_g_large_small
+printf '%g %g %g %g\n' 100000 1000000 0.00001 123456789
+=== pf_char_conversions
+printf '%c|%c|%c\n' 'hello' '' 'é'
+=== pf_string_with_percent_and_backslash
+printf '100%%\n'; printf 'a\\b\n'; printf '%s\n' 'a\b'; printf '%b\n' 'a\\b'
+=== pf_escape_sequences
+printf 'a\tb\nc\\d\e[0m\a\b\f\v\r\n' | od -c | head -4
+=== pf_octal_hex_unicode_escapes
+printf '\101\x41A\U00000041\n'; printf '\0101\n' | od -c | head -1
+=== pf_missing_args_defaults
+printf '%s|%d|%c|%x|%f\n'
+=== pf_extra_args_reuse
+printf '%s-%s\n' 1 2 3 4 5
+=== pf_dash_dash_and_options
+printf -- '%s\n' -x; printf -v v '%s' hi; echo "$v"
+=== pf_b_escapes
+printf '%b|' 'a\nb' 'c\x41' 'd\0101' 'e\c' 'f'; echo
+=== pf_q_forms
+printf '%q|' 'simple' 'a b' "it's" 'a"b' 'tab	x' $'nl\ny' '' '~' '#x' '*' 'a=b'; echo
+=== pf_hash_flags
+printf '%#o %#x %#X %#.3g\n' 8 255 255 1
+=== pf_plus_space_zero_flags
+printf '[%+d][% d][%05d][%-5d][%+5d][%05.1f]\n' 5 5 5 5 5 2.5
+=== pf_star_width
+printf '[%*d][%-*d][%.*f]\n' 6 42 6 42 2 3.14159
+=== pf_number_parsing_octal_hex
+printf '%d %d %d %d\n' 010 0x10 -0x10 +5
+=== pf_char_code_arg
+printf '%d %d\n' "'A" '"B'
+=== pf_invalid_number_continues
+printf '%d|' 1 abc 3 2>/dev/null; echo "rc=$?"
+=== pf_big_numbers
+printf '%d %d\n' 9223372036854775807 -9223372036854775808
+=== pf_overflow_number
+printf '%d\n' 9223372036854775808 2>&1; printf '%u\n' 18446744073709551615
+=== pf_time_formats
+printf '%(%Y-%m-%d %H:%M:%S)T\n' 0; printf '%(%a %b %e %j)T\n' 86400; printf '%(%s)T\n' 12345
+=== pf_time_now_minus_one
+printf '%(%Y)T\n' -1 | grep -c '^20'
+=== echo_flag_clusters
+echo -ne 'a\n'; echo -en 'b\n'; echo -neE 'c\n'; echo -nn x; echo
+=== echo_non_flags
+echo -nx a; echo -e- a; echo --; echo -; echo -n-
+=== echo_escapes_all
+echo -e 'a\tb\\c\0101\x42C\e[m\ad' | od -c | head -3
+=== echo_backslash_c
+echo -e 'abc\cdef'; echo done
+=== echo_xpg_echo
+shopt -s xpg_echo; echo 'a\tb'; echo -n 'c\n'
+=== read_basic_ifs_trim
+echo '  a  b  ' | { read x y; echo "[$x][$y]"; }
+=== read_with_backslash_line_continuation
+printf 'a\\\nb\nc\n' | { read x; echo "[$x]"; read y; echo "[$y]"; }
+=== read_raw_backslash
+printf 'a\\tb\n' | { read -r x; echo "[$x]"; read y < <(printf 'a\\tb\n'); echo "[$y]"; }
+=== read_ifs_non_whitespace
+printf 'a,b,,c\n' | { IFS=, read a b c d; echo "[$a][$b][$c][$d]"; }
+=== read_ifs_mixed
+printf ' a , b ;c\n' | { IFS=' ,;' read a b c; echo "[$a][$b][$c]"; }
+=== read_more_vars_than_fields
+printf 'a b\n' | { read x y z; echo "[$x][$y][$z]"; }
+=== read_leftover_into_last
+printf 'a b c d\n' | { read x y; echo "[$x][$y]"; }
+=== read_leftover_keeps_trailing_ifs_except_last
+printf 'a b c  \n' | { read x y; echo "[$x][$y]"; }
+=== read_n_chars
+printf 'abcdef\n' | { read -n 3 x; echo "[$x]"; read y; echo "[$y]"; }
+=== read_n_stops_at_newline
+printf 'ab\ncd\n' | { read -n 5 x; echo "[$x]"; }
+=== read_N_exact_ignores_delimiter
+printf 'ab\ncd\n' | { read -N 5 x; echo "[$x]"; }
+=== read_d_custom
+printf 'one:two:three' | { read -d : a; read -d : b; read -d : c; echo "[$a][$b][$c] rc=$?"; }
+=== read_d_empty_is_nul
+printf 'a\0b\0' | { read -d '' x; echo "[$x]"; read -d '' y; echo "[$y]"; }
+=== read_prompt_goes_to_stderr_when_not_tty
+printf 'x\n' | { read -p 'prompt> ' v; echo "[$v]"; } 2>&1
+=== read_timeout_zero_polls
+read -t 0 x < /dev/null; echo "rc=$?"
+echo hi | { read -t 0 x; echo "rc=$?"; }
+=== read_array_forms
+printf 'a b c\n' | { read -a arr; echo "${#arr[@]}:${arr[2]}"; }
+printf 'x y\n' | { read -a arr extra; echo "${arr[@]}"; } 2>&1
+=== read_into_array_element
+printf 'v1\n' | { read 'a[3]'; declare -p a; }
+=== read_reply_default
+printf 'abc\n' | { read; echo "[$REPLY]"; }
+printf '  abc  \n' | { read; echo "[$REPLY]"; }
+=== read_empty_line_and_eof
+printf '\n' | { read x; echo "rc=$? [$x]"; }
+printf '' | { read x; echo "rc=$? [$x]"; }
+printf 'last' | { read x; echo "rc=$? [$x]"; }
+=== read_fd_numbers
+exec 3<<EOF
+l1
+l2
+EOF
+read -u 3 a; read -u 3 b; echo "$a $b"
+=== read_s_silent_no_tty
+printf 'pw\n' | { read -s p; echo "[$p]"; }
+=== read_r_with_ifs_tab
+printf 'a\tb\tc\n' | { IFS=$'\t' read -r x y z; echo "[$x][$y][$z]"; }
+=== read_nul_bytes_dropped
+printf 'a\0b\n' | { read x; echo "[$x]"; } 2>&1
+=== mapfile_default_name
+printf 'a\nb\n' | { mapfile; echo "${#MAPFILE[@]}"; }
+=== mapfile_t_strips
+printf 'a\nb\n' | { mapfile -t x; printf '[%s]' "${x[@]}"; echo; }
+=== mapfile_without_t_keeps_newlines
+printf 'a\nb\n' | { mapfile x; printf '[%s]' "${x[@]}" | od -c | head -2; }
+=== mapfile_count_and_skip_and_origin
+printf '1\n2\n3\n4\n' | { mapfile -t -n 2 -s 1 -O 5 x; declare -p x; }
+=== mapfile_delim
+printf 'a;b;c' | { mapfile -t -d ';' x; declare -p x; }
+=== mapfile_empty_input
+printf '' | { mapfile -t x; declare -p x; }
+=== declare_p_special_chars
+x=$'a\nb'; declare -p x
+y='q"uote$'; declare -p y
+z="it's"; declare -p z
+=== declare_p_attributes_order
+declare -irx v=3 2>&1; declare -p v
+declare -x -l w=ABC; declare -p w
+declare -n r=w; declare -p r
+=== declare_x_listing_contains
+export EXP_TEST=1; declare -x | grep -c '^declare -x EXP_TEST='
+=== declare_integer_assignments
+declare -i n; n=3+4; echo $n; n+=1; echo $n; n='1 2' 2>&1; echo $n
+=== declare_case_attributes
+declare -u u=abc; declare -l l=ABC; declare -c c=abc; echo $u $l $c
+u+=def; echo $u
+=== declare_array_attributes_combined
+declare -ai ai=(1+1 2*2); declare -p ai
+declare -au au=(a b); declare -p au
+=== declare_g_global_in_function
+f() { declare -g G=1; declare L=2; }; f; echo "${G-unset} ${L-unset}"
+=== declare_nameref_chain_and_loops
+declare -n a=b; declare -n b=c; c=end; echo "$a"
+declare -n x=x 2>&1; echo "rc=$?"
+=== declare_nameref_array_element
+arr=(1 2 3); declare -n e='arr[1]'; echo "$e"; e=9; echo "${arr[@]}"
+=== declare_unset_nameref_target
+declare -n r=t; t=1; unset r; echo "[${r-unset}] [$t]"
+declare -n q=t2; unset -n q; echo "[${q-unset}]"
+=== declare_readonly_function_vars
+f() { local -r x=1; x=2; echo "after $?"; }; f 2>&1
+=== declare_functions_list_names
+f1() { :; }; f2() { :; }; declare -F | sort
+=== declare_p_function_and_var_conflict
+x=1; x() { echo f; }; x; echo $x; declare -p x
+=== export_function_and_var
+export V=1; export -p | grep -c '^declare -x V="1"'
+=== set_listing_format
+a=1; b='x y'; c=$'t\t'; d="q'q"; set | grep -E '^(a|b|c|d)=' 
+=== set_listing_array_assoc
+arr=(1 2); declare -A m=([k]=v); set | grep -E '^(arr|m)='
+=== env_listing_only_exported
+export EE=1; NN=2; env | grep -E '^(EE|NN)='
+=== unset_forms
+a=1; unset a; echo "[${a-u}]"; unset -v nonexistent; echo rc=$?
+f() { :; }; unset -f f; type f 2>&1 | head -1
+=== unset_readonly_error
+readonly r=1; unset r; echo "rc=$?"
+=== unset_array_element_forms
+a=(1 2 3 4); unset a[1] 'a[2]'; declare -p a
+=== unset_negative_index
+a=(1 2 3); unset 'a[-1]'; declare -p a
+=== unset_assoc_key_with_quotes
+declare -A m=(['a b']=1 [c]=2); unset 'm[a b]'; declare -p m
+=== local_dash
+f() { local -; set -f; echo "inside: $-" | grep -c f; }; f; echo "outside: $-" | grep -c f
+=== local_shadowing_arrays
+a=(g1 g2); f() { local a=(l1); echo "${a[@]}"; }; f; echo "${a[@]}"
+=== local_in_loop_and_name_conflicts
+f() { local i; for i in 1 2; do :; done; echo $i; }; i=out; f; echo $i
+=== return_values_wrap
+f() { return 256; }; f; echo $?; g() { return 257; }; g; echo $?
+=== exit_values_in_subshell_wrap
+( exit 256 ); echo $?; ( exit -1 ); echo $?; ( exit 1000 ); echo $?
+=== bang_in_various_places
+! true; echo $?; ! ! true; echo $?; ! (exit 3); echo $?
+=== time_keyword_formats
+TIMEFORMAT='%R'; { time true; } 2>&1 | grep -c '^[0-9]*\.[0-9]*$'
+TIMEFORMAT='r=%0R u=%0U'; { time true; } 2>&1 | grep -c '^r=0 u=0$'
+=== time_pipeline_and_posix
+{ time -p true; } 2>&1 | grep -c '^real'
+=== arith_ternary_assignment_nested
+echo $(( a = 1 ? 2 : 3, a ))
+=== arith_logical_short_circuit_side_effects
+x=0; (( 0 && (x=1) )); echo $x; (( 1 || (x=2) )); echo $x
+=== arith_precedence_bitwise
+echo $(( 1 | 2 ^ 3 & 4 )) $(( 1 << 2 + 1 )) $(( 7 & 3 == 3 ))
+=== arith_unary_chains
+echo $(( - - 1 )) $(( + + 1 )) $(( ! ! 5 )) $(( ~ ~ 5 )) $(( -~5 ))
+=== arith_pow_associativity_negative
+echo $(( 2 ** 3 ** 2 )) $(( (-2) ** 3 )) $(( 2 ** 0 )) $(( 0 ** 5 ))
+=== arith_modulus_negative
+echo $(( -7 % 3 )) $(( 7 % -3 )) $(( -7 % -3 ))
+=== arith_large_shift
+echo $(( 1 << 62 )) $(( 1 << 63 )) $(( -1 >> 1 )) $(( 1 >> 70 ))
+=== arith_comma_in_expansion_value
+echo $(( 1, 2 )) $(( (1, 2) + 1 ))
+=== arith_variable_name_chars
+_a1=5; echo $(( _a1 + 1 ))
+=== arith_hex_case
+echo $(( 0xFF )) $(( 0Xff )) $(( 0xff == 255 ))
+=== arith_base_notation_case
+echo $(( 16#FF )) $(( 16#ff )) $(( 36#Zz )) $(( 8#77 ))
+=== arith_assign_ops_all
+x=10; (( x += 5 )); (( x -= 3 )); (( x *= 2 )); (( x /= 4 )); (( x %= 4 )); echo $x
+x=1; (( x <<= 4 )); (( x >>= 2 )); (( x |= 3 )); (( x &= 6 )); (( x ^= 1 )); echo $x
+=== arith_pre_post_on_arrays
+a=(5); (( a[0]++ )); (( ++a[0] )); echo ${a[0]}
+=== arith_in_array_subscript_string_key
+declare -A m; m[a]=1; echo $(( m[a] + 1 ))
+=== arith_empty_and_space_variants
+echo $(( )) $((  )) $(( 0 ))
+=== arith_comparison_non_numeric_var
+x=abc; echo $(( x == 0 )) $(( x + 1 ))
+=== test_string_ops
+[ abc = abc ] && echo 1; [ abc == abc ] && echo 2; [ abc != abd ] && echo 3; [ -n a ] && echo 4; [ -z '' ] && echo 5
+=== test_integer_ops
+[ 1 -eq 1 ] && echo a; [ 1 -ne 2 ] && echo b; [ 2 -gt 1 ] && echo c; [ 1 -ge 1 ] && echo d; [ 1 -lt 2 ] && echo e; [ 1 -le 1 ] && echo f
+=== test_file_ops_misc
+touch f; [ -e f ] && echo e; [ -f f ] && echo f; [ ! -d f ] && echo nd; [ -s f ] || echo empty; [ -x f ] || echo nx; [ -O f ] && echo own; [ -G f ] && echo grp
+=== test_negation_and_grouping
+[ ! 1 -eq 2 ] && echo a; [ \( 1 -eq 1 \) -a \( 2 -eq 2 \) ] && echo b; [ ! \( 1 -eq 2 \) ] && echo c
+=== test_nested_not_three_args
+[ ! -e /nonexistent ] && echo yes; [ ! ! -e / ] && echo yes2
+=== test_string_comparison_lexical
+[ a \< b ] && echo lt; [ b \> a ] && echo gt; [ 10 \< 9 ] && echo strlt
+=== test_unary_with_empty_arg
+[ -n "" ] || echo empty_n; [ -z "" ] && echo empty_z; [ "" = "" ] && echo eq
+=== test_parse_ambiguous_operands
+[ -a ] && echo 1; [ -a -a -a ] ; echo $?; [ = = = ] && echo 3; [ ! = ! ]; echo $?
+=== test_single_bracket_missing
+[ 1 -eq 1 ; echo "rc=$?"
+=== dbl_bracket_pattern_forms
+[[ abc == a?c ]] && echo 1; [[ abc == a[b-d]c ]] && echo 2; [[ abc == *c ]] && echo 3; [[ abc != a* ]] || echo 4
+=== dbl_bracket_quoted_pattern_literal
+p='a*'; [[ 'a*' == "$p" ]] && echo lit; [[ abc == "$p" ]] || echo nolit; [[ abc == $p ]] && echo glob
+=== dbl_bracket_regex_captures
+[[ 'foo123bar' =~ ([a-z]+)([0-9]+) ]]; echo "${BASH_REMATCH[0]} ${BASH_REMATCH[1]} ${BASH_REMATCH[2]} ${#BASH_REMATCH[@]}"
+=== dbl_bracket_regex_no_match_clears
+[[ abc =~ (b) ]]; echo "${BASH_REMATCH[1]}"; [[ abc =~ (x) ]]; echo "rc=$? [${BASH_REMATCH[1]-unset}]"
+=== dbl_bracket_regex_special_chars
+[[ 'a.b' =~ ^a\.b$ ]] && echo 1; [[ 'a b' =~ ^a[[:space:]]b$ ]] && echo 2; [[ ab =~ ^(a|b)+$ ]] && echo 3
+=== dbl_bracket_regex_invalid
+[[ abc =~ '(' ]]; echo "rc=$?"
+=== dbl_bracket_regex_nocasematch
+shopt -s nocasematch; [[ ABC =~ abc ]] && echo ci; [[ ABC == abc ]] && echo ci2
+=== dbl_bracket_numeric_comparisons_with_vars
+a=5; b=10; [[ a -lt b ]] && echo 1; [[ $a -lt $b ]] && echo 2; [[ $a < $b ]] && echo 3 || echo 4
+=== dbl_bracket_file_comparisons
+touch a; sleep 0.01; touch b; [[ b -nt a ]] && echo nt; [[ a -ot b ]] && echo ot; [[ a -ef a ]] && echo ef
+=== dbl_bracket_empty_operands
+e=; [[ -z $e ]] && echo 1; [[ $e == '' ]] && echo 2; [[ -n $e ]] || echo 3
+=== dbl_bracket_unset_with_nounset
+set -u; [[ -v nothing_xyz ]] || echo not_set; [[ -z ${nothing_xyz-} ]] && echo empty
+=== dbl_bracket_short_circuit_no_eval
+x=0; [[ 1 -eq 2 && $((x=5)) -eq 5 ]]; echo $x; [[ 1 -eq 1 || $((x=6)) -eq 6 ]]; echo $x
+=== dbl_bracket_extglob_patterns
+shopt -s extglob; [[ abc == @(abc|def) ]] && echo 1; [[ abc == !(x*) ]] && echo 2; [[ aaa == +(a) ]] && echo 3
+=== case_extglob_and_classes
+shopt -s extglob
+case ab in +([a-z])) echo 1;; esac; case 5 in +([[:digit:]])) echo 2;; esac
+=== case_pattern_with_slash_and_dot
+case a/b in a/b) echo 1;; esac; case .hidden in .*) echo 2;; esac; case x in ?) echo 3;; esac
+=== case_empty_word_and_default
+case "" in "") echo empty;; *) echo no;; esac
+=== case_multiple_patterns_alt_quoting
+case 'a|b' in 'a|b') echo lit;; esac; case a in a\|b) echo no;; a) echo yes;; esac
+=== case_bracket_negation
+case b in [!a]) echo 1;; esac; case b in [^a]) echo 2;; esac
+=== glob_character_class_ranges
+touch a1 b2 C3; echo [a-b]*; echo [A-Z]*; echo [[:lower:]]*; echo [[:upper:]]*
+=== glob_question_and_star_with_dots
+touch .a ..b c; echo *; echo .*; echo ?; echo .?
+=== glob_escape_and_quote
+touch 'a*' ab; echo a\*; echo "a*"; echo 'a*'; echo a*
+=== glob_with_spaces_in_names
+touch 'a b' 'c d'; for f in *; do echo "[$f]"; done
+=== glob_in_assignment_not_expanded
+touch f1; v=*; echo "$v"; v2=f*; echo "$v2"; arr=(f*); echo "${arr[@]}"
+=== glob_with_variables_unquoted_patterns
+touch x1 x2; p='x*'; echo $p; q="x?"; echo $q
+=== glob_nullglob_in_for
+shopt -s nullglob; for f in nomatch*; do echo "[$f]"; done; echo done
+=== glob_failglob_in_command
+shopt -s failglob; echo nomatch* 2>&1; echo "rc=$?"
+=== glob_dotglob_with_star_dot
+shopt -s dotglob; touch .h v; echo *; echo .*
+=== glob_globstar_deep
+shopt -s globstar; mkdir -p a/b/c; touch a/b/c/f a/g; echo a/**/f; echo **/
+=== glob_trailing_slash_dirs_only
+mkdir d1 d2; touch f; echo */; echo */*
+=== glob_absolute_and_relative
+mkdir -p r/s; touch r/s/t; echo r/s/*; echo ./r/s/*; echo $PWD/r/s/* | sed "s|$PWD|PWD|"
+=== glob_brace_combo
+touch a1 a2 b1; echo {a,b}1; echo a{1,2}; echo {a,b}*
+=== glob_sorted_c_locale
+touch b a B A 1 _ ; echo *
+=== glob_long_names_and_special
+touch 'x[1]' 'y{2}'; echo x\[1\]; echo y{2}; echo x[1]
+=== brace_nested_sequences
+echo {a,b{1..3},c}; echo {1..3}{a,b}; echo x{1..3}y
+=== brace_sequence_step_padding
+echo {01..10..3}; echo {a..z..5}; echo {10..1..4}; echo {1..2..0} 2>&1
+=== brace_empty_and_single
+echo {} {a} a{}b {,} x{,}y
+=== brace_with_quotes_and_escapes
+echo {"a b",c}; echo {a\,b,c}; echo '{a,b}' "{a,b}"
+=== brace_in_assignment_and_arrays
+a={x,y}; echo $a; arr=({x,y}); echo ${#arr[@]}
+=== brace_variable_not_expanded_in_range
+n=3; echo {1..$n}; eval echo {1..$n}
+=== brace_before_other_expansions
+v='1 2'; echo {a,b}$v; echo ${v}{c,d}
+=== tilde_forms
+HOME=/h; echo ~; echo ~/; echo ~/a; echo "~"; echo \~; echo ~root | grep -c root
+=== tilde_after_colon_in_assignment
+HOME=/h; v=a:~:b; echo "$v"; w=~:~; echo "$w"
+=== tilde_plus_minus
+cd /; cd /tmp; echo ~+; echo ~-
+=== tilde_with_quotes_not_expanded
+HOME=/h; echo "~"/x; echo ~"/x"; echo '~'
+=== param_default_nesting
+unset a b; echo "${a:-${b:-deep}}"; b=B; echo "${a:-${b:-deep}}"
+=== param_nested_quotes_in_default
+unset a; echo "${a:-"quoted word"}"; echo "${a:-'single'}"; echo ${a:-"x y"}
+=== param_assign_default_in_loop
+for i in 1 2; do : ${v:=first}; done; echo $v
+=== param_error_message_custom
+unset z; ( : ${z:?custom message here} ) 2>&1
+=== param_length_array_and_positional
+a=(x yy zzz); set -- a b; echo ${#a[@]} ${#a[2]} ${#@} ${#*} ${#1}
+=== param_substring_edge_cases
+s=hello; echo "${s:5}|${s:5:1}|${s:0:-1}|${s: -1}|${s:2:100}|${s:-2}"
+=== param_substring_negative_length_error
+s=hello; echo "${s:1:-10}" 2>&1; echo "rc=$?"
+=== param_trim_greedy_nongreedy
+p=/a/b/c.d.e; echo "${p#*/}|${p##*/}|${p%/*}|${p%%/*}|${p%.*}|${p%%.*}"
+=== param_replace_special_chars
+s='a.b*c'; echo "${s//./-}|${s/\*/+}|${s//[.*]/_}"
+=== param_replace_anchors_empty_result
+s=abc; echo "${s/#a/}|${s/%c/}|${s/b/}|${s//[abc]/}"
+=== param_case_conversion_all
+s='hello World'; echo "${s^}|${s^^}|${s,}|${s,,}|${s~}|${s~~}" 2>&1
+=== param_transform_Q_E
+s='a b'; echo "${s@Q}"; t='a\nb'; echo "${t@E}"
+=== param_indirect_with_arrays
+a=(x y z); n='a[1]'; echo "${!n}"; m=a; echo "${!m[@]}"; echo "${!m}"
+=== param_expansion_in_array_index
+a=(10 20 30); i=1; echo "${a[i]}" "${a[i+1]}" "${a[$i]}"
+=== param_special_at_in_default
+set -- a b; echo "${unset_v:-$@}"; echo "${unset_v:-"$@"}"
+=== param_empty_vs_unset_colon_forms
+e=; u=; unset u; echo "${e:-d}|${e-d}|${u:-d}|${u-d}|${e:+a}|${e+a}|${u:+a}|${u+a}"
+=== param_dollar_brace_with_special_names
+set -- p q r; echo "${1}${2}${3}" "${#}" "${@:2}" "${*:1:2}"
+=== param_double_digit_positional
+set -- 1 2 3 4 5 6 7 8 9 ten; echo "$10" "${10}"
+=== param_positional_zero_and_shift_effects
+set -- a b c; shift; echo "$# $@ $0" | sed "s|$0|ZERO|"
+=== quoting_adjacent_mixed
+echo a"b"'c'd "x"y 'p'"q"
+=== quoting_dollar_in_single_and_double
+x=1; echo '$x' "$x" "\$x" '\$x' "'$x'" '"$x"'
+=== quoting_backslash_in_double
+echo "a\"b" "a\\b" "a\$b" "a\`b" "a\nb" "a\tb"
+=== quoting_backslash_newline_in_words
+echo ab\
+cd "ef\
+gh" 'ij\
+kl'
+=== quoting_empty_args_preserved
+set -- a "" b; echo $#; printf '[%s]' "$@"; echo; printf '[%s]' $@; echo
+=== quoting_special_chars_in_words
+echo \; \& \| \< \> \( \) \$ \` \" \' \\ \ \# \!
+=== quoting_exclamation_not_history
+echo hello!; echo "hello!"; echo 'hello!'
+=== quoting_ansi_c_all_escapes
+echo $'\a\b\e\f\n\r\t\v\\\'\"' | od -c | head -2
+=== quoting_ansi_c_numeric
+echo $'\101\x42C\U00000044\cA' | od -c | head -1
+=== quoting_locale_dollar_double
+echo $"hello $USER_UNSET"
+=== cmdsub_trailing_newlines_preserved_inside
+v=$(printf 'a\n\n'); echo "[$v]"; w="$(printf 'b\n\nc')"; echo "[$w]"
+=== cmdsub_nested_quotes_complex
+echo "$(echo "$(echo "a b")" "c")"
+=== cmdsub_preserves_leading_spaces
+v=$(echo '  x  '); echo "[$v]"; w=$(printf '  y'); echo "[$w]"
+=== cmdsub_exit_status_in_assignment
+v=$(exit 5); echo $?; v=$(true; exit 6); echo $?
+=== cmdsub_in_here_string
+cat <<< "$(echo hi)"
+=== cmdsub_backtick_escapes
+echo `echo \$HOME | sed s/x/y/` | grep -c .
+echo `echo '\\'`
+=== cmdsub_with_pipeline_status
+v=$(false | true); echo $?; set -o pipefail; v=$(false | true); echo $?
+=== cmdsub_background_inside
+v=$(sleep 0.01 & echo x; wait); echo "$v"
+=== cmdsub_subshell_variable_scope
+x=1; v=$(x=2; echo $x); echo "$x $v"
+=== cmdsub_command_not_found_inside
+v=$(nonexistent_cmd_xyz 2>&1); echo "rc=$? $v"
+=== cmdsub_lineno_value
+echo $LINENO "$(echo $LINENO)"
+=== procsub_read_twice_is_consumed
+cat <(echo once) <(echo twice)
+=== procsub_with_redirect_inside
+cat <(echo a >&2 2>&1)
+=== here_doc_delim_with_spaces_and_tabs
+cat <<'A B'
+text
+A B
+=== here_doc_expansion_modes
+x=1; cat <<A
+$x \$x `echo b` $(echo c) $((1+1)) \\ \`
+A
+=== here_doc_quoted_delimiter_variants
+x=1; cat <<'A'
+$x
+A
+cat <<"B"
+$x
+B
+cat <<\C
+$x
+C
+=== here_doc_leading_tabs_dash_mixed
+x=1; cat <<-A
+	one $x
+		two
+	A
+=== here_doc_consecutive_and_pipes
+cat <<A | wc -l
+1
+2
+A
+cat <<B | tr a-z A-Z
+bb
+B
+=== here_doc_with_fd_redirect
+cat <<A 4<&0
+x
+A
+=== here_doc_in_loop_body_multiple
+for i in 1 2; do cat <<E
+item $i
+E
+done
+=== here_doc_no_trailing_newline_delimiter
+printf 'cat <<E\nx\nE' > s.sh; bash s.sh
+=== here_string_trailing_newline
+cat <<< 'x' | od -c | head -1
+=== here_string_with_expansion_and_quotes
+x='a b'; cat <<< "$x" ; cat <<< $x; cat <<< '$x'
+=== fd_dup_forms_misc
+exec 3>&1; echo to3 >&3; exec 3>&-
+exec 4>&1 5>&2; echo e >&5 2>&1; exec 4>&- 5>&-
+=== fd_redirect_stdout_and_stderr_swap
+f() { echo out; echo err >&2; }; f 3>&1 1>&2 2>&3 3>&- | cat
+=== fd_close_then_use
+exec 3>f; exec 3>&-; echo x >&3 2>&1; echo "rc=$?"
+=== redirect_order_with_dup
+f() { echo out; echo err >&2; }; f 2>&1 >/dev/null | wc -l | tr -d ' '; f >/dev/null 2>&1 | wc -l | tr -d ' '
+=== redirect_append_creates
+rm -f n.txt; echo a >> n.txt; echo b >> n.txt; cat n.txt
+=== redirect_multiple_on_one_command
+echo x > a.txt > b.txt; cat a.txt | wc -c | tr -d ' '; cat b.txt
+=== redirect_input_and_output_same_file
+echo data > io.txt; cat < io.txt > io2.txt; cat io2.txt
+=== redirect_to_file_in_pipeline_stage
+echo a | cat > p.txt; cat p.txt
+=== redirect_with_leading_digits_arg
+echo 2 >f2; cat f2; echo 2>f3; cat f3 | wc -c | tr -d ' '
+=== redirect_in_compound_with_assignment
+x=1 { echo $x; } > o.txt; cat o.txt 2>&1 | head -1
+=== job_background_status_wait
+true & wait $!; echo $?; false & wait $!; echo $?
+=== job_wait_all_status_ignored
+false & true & wait; echo $?
+=== job_pid_variable_changes
+sleep 0.01 & a=$!; sleep 0.01 & b=$!; [ "$a" != "$b" ] && echo different; wait
+=== job_disown_noop
+sleep 0.05 & disown; echo $?; wait
+=== subshell_exit_status_propagation
+( exit 3 ) ; echo $?; ( ( exit 4 ) ); echo $?
+=== subshell_traps_reset
+trap 'echo parent' USR1; ( trap; echo "in sub"; trap -p ) | head -3
+=== subshell_inherits_functions_and_vars
+f() { echo in f; }; x=1; ( f; echo $x )
+=== subshell_changes_dont_leak
+( cd /; x=new; unset PATH_UNUSED; set -- a ); echo "$PWD" | wc -c | tr -d ' ' | grep -c . ; echo "${x-unset} $#"
+=== group_redirect_applies_to_all
+{ echo a; echo b; } > g.txt; cat g.txt
+=== function_redirect_at_definition_applies_each_call
+f() { echo called; } > fo.txt; f; f; cat fo.txt
+=== coproc_basic
+coproc C { cat; }; echo hello >&"${C[1]}"; exec {C[1]}>&-; read -r line <&"${C[0]}"; echo "got: $line"; wait
+=== coproc_default_name
+coproc cat; echo x >&"${COPROC[1]}"; exec {COPROC[1]}>&-; read -r l <&"${COPROC[0]}"; echo "$l"; wait
+=== select_with_in_default_positional
+set -- a b; printf '1\n' | { select x; do echo "$x"; break; done; } 2>/dev/null
+=== select_ps3_and_columns
+PS3='pick: '; printf '2\n' | { select x in a b c; do echo "$x"; break; done; } 2>&1
+=== loops_with_complex_conditions
+i=0; while [ $i -lt 3 ] && [ $i -ne 2 ]; do echo $i; i=$((i+1)); done
+=== loops_until_with_command_substitution
+n=0; until [ "$(echo $n)" = 2 ]; do n=$((n+1)); done; echo $n
+=== loops_nested_break_levels
+for i in 1 2 3; do for j in 1 2 3; do [ $j = 2 ] && break 2; echo "$i$j"; done; done
+=== loops_for_in_with_globs_and_braces
+touch a1 a2; for f in a* {x,y}; do echo $f; done
+=== loops_for_variable_modified_in_body
+for i in 1 2 3; do echo $i; i=9; done
+=== loops_while_read_with_ifs_and_empty_lines
+printf 'a b\n\nc d\n' | while IFS=' ' read -r x y; do echo "[$x][$y]"; done
+=== loops_while_read_last_line_without_newline
+printf 'a\nb' | while read -r l; do echo "[$l]"; done
+=== loops_c_style_complex
+for ((i=0, j=10; i<j; i+=3, j-=3)); do echo $i $j; done
+=== loops_c_style_empty_parts
+i=0; for ((; i<2; )); do echo $i; ((i++)); done
+=== loops_break_in_pipeline_subshell
+printf '1\n2\n3\n' | while read -r n; do [ $n = 2 ] && break; echo $n; done
+=== functions_recursion_arrays
+walk() { local -a items=("$@"); [ ${#items[@]} -eq 0 ] && return; echo "${items[0]}"; walk "${items[@]:1}"; }; walk a b c
+=== functions_return_in_pipeline_context
+f() { echo x | return 3; echo after; }; f; echo "rc=$?"
+=== functions_modify_global_array
+f() { arr+=("$1"); }; f a; f b; echo "${arr[@]}"
+=== functions_string_building
+join() { local IFS="$1"; shift; echo "$*"; }; join , a b c; join ' - ' x y
+=== functions_default_param_pattern
+f() { local name=${1:-world}; echo "hello $name"; }; f; f bob
+=== functions_getopts_inside_with_local_optind
+f() { local OPTIND=1 o; while getopts "ab:" o; do echo "$o:$OPTARG"; done; }; f -a -b x; f -b y
+=== functions_exit_trap_in_function
+f() { trap 'echo exit_from_f' EXIT; }; f; echo end
+=== functions_call_before_definition_error
+f 2>&1 | head -1; f() { echo late; }; f
+=== functions_same_name_as_variable
+f=1; f() { echo func; }; f; echo $f
+=== functions_alias_interaction
+shopt -s expand_aliases; alias hi='echo alias'; hi() { echo func; }; hi
+=== set_e_with_functions_and_traps
+set -e; trap 'echo trap_fired' ERR; f() { false; }; f || echo handled; echo end
+=== set_e_in_subshell_and_cmdsub_inherit
+set -e; (false; echo no) || echo handled; v=$(false; echo no); echo "[${v}]"
+=== set_e_with_inherit_errexit
+set -e; shopt -s inherit_errexit; v=$(false; echo no) || echo handled
+=== set_u_with_arrays_and_positional
+set -u; a=(1); echo "${a[0]}"; set --; echo "${1-d}"; echo "$#"
+=== set_pipefail_with_sigpipe
+set -o pipefail; yes | head -1 > /dev/null; echo "rc=$?"
+=== set_x_trace_quoting_cases
+exec 2>&1; set -x; echo "a b" 'c d' e\ f $'g\th' ''; x=$'y\nz'; set +x
+=== set_x_in_function_and_subshell
+exec 2>&1; f() { echo in; }; set -x; f; (echo sub); set +x
+=== set_x_ps4_dynamic
+exec 2>&1; PS4='[$LINENO:${FUNCNAME[0]-main}] '; f() { echo x; }; set -x; f; set +x
+=== options_noglob_noclobber_nounset_combo
+set -fuC; echo "$-" | grep -o '[fuC]' | sort | tr -d '\n'; echo
+=== options_dollar_dash_after_reset
+set -e; set +e; echo "$-" | grep -c e
+=== options_shopt_lists
+shopt -s nullglob extglob; shopt -q nullglob && shopt -q extglob && echo both
+shopt -u nullglob; shopt -q nullglob; echo $?
+=== special_var_underscore_forms
+echo a b c; echo "$_"; f() { :; }; f x y; echo "$_"
+=== special_var_status_after_assignment
+x=$(exit 4); echo $?; y=5; echo $?
+=== special_var_bash_rematch_scope
+f() { [[ abc =~ (b) ]]; }; f; echo "${BASH_REMATCH[1]}"
+=== special_var_ifs_default_visible
+printf '%s' "$IFS" | od -c | head -1
+=== special_var_oldpwd_pwd
+cd /; cd /usr; echo "$PWD $OLDPWD"; cd -; echo "$PWD"
+=== special_var_shlvl_and_levels
+echo $SHLVL | grep -c '^[0-9]'; bash -c 'echo $SHLVL' | grep -c '^[0-9]'
+=== special_var_random_seeded
+RANDOM=7; a=$RANDOM; b=$RANDOM; RANDOM=7; c=$RANDOM; d=$RANDOM; [ "$a $b" = "$c $d" ] && echo repeatable
+=== special_var_seconds_assignment
+SECONDS=10; echo $((SECONDS >= 10))
+=== special_var_lineno_assignment_ignored
+LINENO=100; echo $LINENO
+=== special_var_funcname_outside
+echo "[${FUNCNAME-unset}] [${BASH_LINENO[0]-u}]"
+=== special_var_pipestatus_after_cmdsub
+true | false; v=$(true); echo "${PIPESTATUS[@]}"
+=== special_var_hostname_nonempty
+[ -n "$HOSTNAME" ] && echo ok
+=== special_var_uid_euid_readonly
+UID=5 2>&1; echo $?; echo $(( UID == EUID ))
+=== special_var_ppid_readonly
+PPID=1 2>&1 | head -1
+=== special_var_bash_source_top
+echo "${BASH_SOURCE[0]}"
+=== special_var_dollar_zero_assignable
+f() { echo "$0"; }; f
+=== eval_complex_quoting
+v='a b'; eval "x=\"$v\""; echo "$x"; eval 'y=$v'; echo "$y"
+=== eval_with_array_assignment
+eval 'a=(1 2 3)'; echo "${#a[@]}"; name=b; eval "$name=(x y)"; echo "${b[1]}"
+=== eval_multiple_args_joined
+eval echo a '&&' echo b
+=== eval_syntax_error_status
+eval 'echo ('; echo "rc=$?"
+=== eval_with_redirects_and_pipes
+eval 'echo hi | cat > e.txt'; cat e.txt
+=== eval_in_function_with_local
+f() { local v=1; eval 'v=2'; echo $v; }; f; echo "${v-unset}"
+=== eval_return_exit_semantics
+f() { eval 'return 5'; echo no; }; f; echo "rc=$?"
+=== source_with_arguments_and_return
+printf 'echo "args: $@"; return 3\n' > s.sh; . ./s.sh a b; echo "rc=$?"
+=== source_sets_variables_in_caller_function
+printf 'sv=fromfile\n' > s.sh; f() { . ./s.sh; echo $sv; }; f; echo $sv
+=== source_from_stdin_dash
+echo 'echo from stdin source' | { . /dev/stdin; }
+=== source_nested_return_levels
+printf 'echo inner; return 2\n' > i.sh; printf '. ./i.sh; echo "after inner $?"\n' > o.sh; . ./o.sh
+=== exec_with_redirect_in_subshell
+( exec > sub.txt; echo captured ); cat sub.txt
+=== exec_restores_nothing_in_current
+exec 3>keep.txt; echo a >&3; exec 3>&-; cat keep.txt
+=== command_forms_status
+command true; echo $?; command false; echo $?; command -v true >/dev/null; echo $?; command -v nonexistent_xyz; echo $?
+=== command_p_default_path
+PATH=/nonexistent; command -p echo works; command -v ls; echo "rc=$?"
+=== builtin_forms
+builtin echo hi; builtin nonexistent_xyz 2>&1; echo "rc=$?"; builtin
+=== type_variants_all
+type -a echo | wc -l | tr -d ' '; type -t echo; type -t type; type -P echo
+=== hash_forms_extended
+hash -r; hash ls; hash -t ls | grep -c ls; hash -d ls; hash -t ls 2>&1 | head -1
+=== alias_forms_extended
+shopt -s expand_aliases; alias a1='echo one' a2='echo two'; alias -p | sort | head -2; unalias a1; alias | wc -l | tr -d ' '
+=== umask_forms
+umask 0022; umask; umask -S; umask u=rwx,g=rx,o=; umask; umask -p
+=== ulimit_forms_basic
+ulimit -S -n | grep -c '^[0-9a-z]'; ulimit -H -c | grep -c '^[0-9a-z]'
+=== times_format
+times | head -1 | grep -c '^[0-9]*m[0-9.]*s [0-9]*m[0-9.]*s$'
+=== kill_listing
+kill -l | tr '\n' ' ' | grep -c SIGHUP; kill -l 1 2 9; kill -l SIGINT; kill -l 130
+=== trap_signal_names_and_numbers
+trap 'echo h' HUP; trap 'echo i' 2; trap -p | sort
+=== trap_exit_status_visible
+trap 'echo "status in trap: $?"' EXIT; (exit 7)
+=== trap_ignored_in_subshell_command
+trap '' TERM; sh -c 'kill -TERM $$; echo survived' 2>&1
+=== wait_returns_job_status_of_signal
+sleep 5 & p=$!; kill $p; wait $p 2>/dev/null; echo $?
+=== disown_and_jobs_p
+sleep 0.2 & jobs -p | grep -c '^[0-9]'; wait
+=== getopts_option_clusters_and_args
+set -- -abc -d val rest; while getopts "abcd:" o; do printf '%s ' "$o"; done; echo "| $OPTIND"
+=== getopts_missing_optstring_arg_silent
+set -- -x; while getopts ":a" o; do echo "$o $OPTARG"; done
+=== getopts_double_dash_terminates
+set -- -a -- -b; while getopts "ab" o; do echo $o; done; echo "OPTIND=$OPTIND"
+=== getopts_with_colon_in_optarg
+set -- -a x:y; while getopts "a:" o; do echo "$OPTARG"; done
+=== getopts_non_option_stops
+set -- a -b; while getopts "b" o; do echo $o; done; echo "OPTIND=$OPTIND"
+=== getopts_name_variable_is_set_on_error
+set -- -z; getopts "a" o 2>/dev/null; echo "[$o]"; getopts ":a" o2 -z; echo "[$o2][$OPTARG]"

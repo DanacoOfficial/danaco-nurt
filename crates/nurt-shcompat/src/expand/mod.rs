@@ -6,7 +6,7 @@
 // Responsibility:   Expansion of words: braces, tilde, parameters, substitutions, splitting and globbing.
 // Dependencies:     arith, ast, brace, flow, glob, pattern, state, vars
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expansion of words: braces, tilde, parameters, substitutions, splitting and
@@ -55,6 +55,14 @@ pub(crate) fn expand_word(host: &mut dyn Host, word: &Word) -> Flow<String> {
 pub(crate) fn expand_pattern(host: &mut dyn Host, word: &Word) -> Flow<String> {
     let fields = expand_to_fields(host, word, false)?;
     let texts: Vec<String> = fields.iter().map(Field::pattern).collect();
+    Ok(texts.join(" "))
+}
+
+/// Expands `word` to the replacement of a pattern substitution: a quoted `&`
+/// or backslash stays literal because it is escaped.
+pub(crate) fn expand_replacement(host: &mut dyn Host, word: &Word) -> Flow<String> {
+    let fields = expand_to_fields(host, word, false)?;
+    let texts: Vec<String> = fields.iter().map(Field::replacement).collect();
     Ok(texts.join(" "))
 }
 
@@ -143,6 +151,12 @@ fn expand_parts(
             } => {
                 let pairs = expand_array_elements(host, elements)?;
                 builder.push_text(&param::encode_array(name, *append, &pairs), true);
+            }
+            WordPart::BadSubstitution(text) => {
+                let state = host.state();
+                state.report(&format!("{text}: bad substitution"));
+                state.abort_under_errexit = true;
+                return Err(Interrupt::Discard(1));
             }
         }
     }
@@ -296,12 +310,20 @@ impl ArithEnv for Arith<'_> {
             .unwrap_or_default())
     }
 
+    fn canonical_subscript(&mut self, name: &str, text: &str) -> Result<String, String> {
+        if self.is_assoc(name) {
+            return Ok(text.to_owned());
+        }
+        self.index_of(name, text).map(|index| index.to_string())
+    }
+
     fn set_var(&mut self, name: &str, subscript: Option<&str>, value: i64) -> Result<(), String> {
         let text = value.to_string();
         match subscript {
             None => match assign_scalar(self.host, name, text, false) {
                 Ok(true) => Ok(()),
-                Ok(false) => Err(format!("{name}: assignment failed")),
+                // The refusal was reported already, for example a read-only variable.
+                Ok(false) => Err(String::new()),
                 Err(_) => Err(format!("{name}: assignment interrupted")),
             },
             Some(sub) if self.is_assoc(name) => self.host.state().vars.set_key(name, sub, text),
@@ -316,11 +338,31 @@ impl ArithEnv for Arith<'_> {
 /// Evaluates an arithmetic expression. A failure prints the message and
 /// abandons the current command.
 pub(crate) fn arithmetic(host: &mut dyn Host, text: &str) -> Flow<i64> {
+    arithmetic_prefixed(host, text, "")
+}
+
+/// Evaluates an arithmetic expression like [`arithmetic`]; the message of a
+/// failure starts with `prefix`, for example `((: ` or `let: `.
+///
+/// An unbound variable under `set -u` ends the shell instead of abandoning the
+/// command, as it does in a plain expansion.
+pub(crate) fn arithmetic_prefixed(host: &mut dyn Host, text: &str, prefix: &str) -> Flow<i64> {
     let outcome = evaluate(&mut Arith { host: &mut *host }, text);
     match outcome {
         Ok(value) => Ok(value),
         Err(message) => {
-            host.state().report(&message);
+            let state = host.state();
+            if message.ends_with(": unbound variable") {
+                state.report(&message);
+                return Err(param::fatal(state));
+            }
+            if !message.is_empty() {
+                state.report(&format!("{prefix}{message}"));
+            }
+            if state.dialect == Dialect::Sh && !state.options.interactive {
+                // A POSIX shell ends after an arithmetic error.
+                return Err(Interrupt::Exit(2));
+            }
             Err(Interrupt::Discard(1))
         }
     }
@@ -373,6 +415,11 @@ pub(crate) fn assign_scalar(
             return Ok(true);
         }
         "LINENO" => return Ok(true),
+        "BASH_ARGV0" if state.dialect == Dialect::Bash => {
+            // Assigning the variable renames the shell: it changes `$0`.
+            state.arg0 = value;
+            return Ok(true);
+        }
         "OPTIND" => state.getopts_position = 0,
         _ => {}
     }
@@ -404,6 +451,11 @@ pub(crate) fn assign_element(
     let integer = host.state().vars.get(name).is_some_and(|v| v.integer);
     let mut arith = Arith { host: &mut *host };
     let assoc = arith.is_assoc(name);
+    if assoc && subscript.is_empty() {
+        host.state()
+            .report(&format!("{name}[{subscript}]: bad array subscript"));
+        return Ok(false);
+    }
     let index = if assoc {
         0
     } else {
@@ -484,6 +536,7 @@ pub(crate) fn assign_array(
         } else {
             value
         };
+        let value = host.state().vars.apply_case(name, value);
         values.push((key, value));
     }
     let new_value = if assoc {
@@ -492,7 +545,17 @@ pub(crate) fn assign_array(
             _ => Vec::new(),
         };
         let mut pending: Option<String> = None;
+        let mixed = values.iter().any(|(key, _)| key.is_some())
+            && values.iter().any(|(key, _)| key.is_none());
+        let mut refused = false;
         for (key, value) in values {
+            if mixed && key.is_none() {
+                host.state().report(&format!(
+                    "{name}: {value}: must use subscript when assigning associative array"
+                ));
+                refused = true;
+                continue;
+            }
             let (key, value) = match (key, pending.take()) {
                 (Some(key), _) => (key, value),
                 (None, Some(key)) => (key, value),
@@ -505,6 +568,22 @@ pub(crate) fn assign_array(
                 Some(entry) => entry.1 = value,
                 None => entries.push((key, value)),
             }
+        }
+        if let Some(key) = pending {
+            match entries.iter_mut().find(|(existing, _)| *existing == key) {
+                Some(entry) => entry.1 = String::new(),
+                None => entries.push((key, String::new())),
+            }
+        }
+        if refused {
+            let state = host.state();
+            return match state.vars.set_value(name, Value::Assoc(entries)) {
+                Ok(()) => Ok(false),
+                Err(message) => {
+                    state.report(&message);
+                    Ok(false)
+                }
+            };
         }
         Value::Assoc(entries)
     } else {

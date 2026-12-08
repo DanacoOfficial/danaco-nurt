@@ -1,0 +1,9 @@
+a
+    1  echo a
+    2  stored text here
+    3  history
+    1  echo a
+    2  stored text here
+    3  history
+    4  history -s
+    5  history

@@ -1,0 +1,5 @@
++ echo hi
++ x=1
++ f
++ echo in_f
++ set +x

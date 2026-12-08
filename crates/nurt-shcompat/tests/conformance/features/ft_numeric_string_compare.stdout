@@ -1,0 +1,7 @@
+num_gt
+str_lt
+str_lt2
+lt
+rc=1
+rc=0
+case.sh: line 7: [: 1.0: integer expected

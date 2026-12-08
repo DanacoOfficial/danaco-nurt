@@ -1,0 +1,2 @@
+case.sh: line 2: syntax error near unexpected token `;'
+case.sh: line 2: `echo c ; ; echo d 2>&1 | head -0'

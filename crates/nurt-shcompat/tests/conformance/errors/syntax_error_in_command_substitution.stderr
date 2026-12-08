@@ -1,0 +1,2 @@
+case.sh: line 1: syntax error near unexpected token `then' while looking for matching `)'
+case.sh: line 1: `v=$(echo a; if then fi)'

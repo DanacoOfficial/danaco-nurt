@@ -1,0 +1,12 @@
+case.sh: line 1: printf: abc: invalid number
+0
+rc=1
+case.sh: line 2: printf: `\': invalid format character
+rc=1
+printf: usage: printf [-v var] format [arguments]
+rc=0
+-x
+case.sh: line 5: printf: 99999999999999999999: Numerical result out of range
+9223372036854775807
+case.sh: line 6: printf: 3.5: invalid number
+3

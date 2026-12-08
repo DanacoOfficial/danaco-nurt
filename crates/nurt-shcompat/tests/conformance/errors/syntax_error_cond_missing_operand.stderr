@@ -1,0 +1,3 @@
+case.sh: line 1: unexpected argument `]]' to conditional unary operator
+case.sh: line 1: syntax error near `]]'
+case.sh: line 1: `[[ -f ]]'

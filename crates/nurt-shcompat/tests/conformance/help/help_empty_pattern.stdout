@@ -1,0 +1,7 @@
+1518
+77
+!: ! PIPELINE
+%: job_spec [&]
+(( ... )): (( expression ))
+.: . [-p path] filename [arguments]
+:: :

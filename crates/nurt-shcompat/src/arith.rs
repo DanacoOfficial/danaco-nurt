@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of shell arithmetic expressions.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of shell arithmetic expressions.
@@ -35,6 +35,18 @@ pub(crate) trait ArithEnv {
     ///
     /// Returns the message of the failure, for example a read-only variable.
     fn set_var(&mut self, name: &str, subscript: Option<&str>, value: i64) -> Result<(), String>;
+
+    /// Evaluates the subscript of an element once, so that an element that is
+    /// read and written (`a[i++]++`) keeps one index. The result is the text
+    /// to pass to [`ArithEnv::get_var`] and [`ArithEnv::set_var`]; the default
+    /// leaves the text as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns the message of the failure of the evaluation.
+    fn canonical_subscript(&mut self, _name: &str, text: &str) -> Result<String, String> {
+        Ok(text.to_owned())
+    }
 }
 
 /// Evaluates `text` and returns its value.
@@ -50,9 +62,9 @@ pub(crate) fn evaluate(env: &mut dyn ArithEnv, text: &str) -> Result<i64, String
 
 fn evaluate_at_depth(env: &mut dyn ArithEnv, text: &str, depth: usize) -> Result<i64, String> {
     if depth > MAX_DEPTH {
+        let shown = text.trim();
         return Err(format!(
-            "{}: expression recursion level exceeded",
-            text.trim()
+            "{shown}: expression recursion level exceeded (error token is \"{shown}\")"
         ));
     }
     let mut evaluator = Evaluator {
@@ -62,6 +74,7 @@ fn evaluate_at_depth(env: &mut dyn ArithEnv, text: &str, depth: usize) -> Result
         op_pos: 0,
         depth,
         skip: 0,
+        operand_start: 0,
     };
     evaluator.skip_blanks();
     if evaluator.at_end() {
@@ -72,10 +85,30 @@ fn evaluate_at_depth(env: &mut dyn ArithEnv, text: &str, depth: usize) -> Result
         if evaluator.at_end() {
             Ok(value)
         } else {
-            Err(evaluator.fail("syntax error in expression"))
+            let operator_like = evaluator.peek().is_some_and(|c| {
+                c.is_alphanumeric() || c == '_' || "+-*/%<>=!~&|^?:,()".contains(c)
+            });
+            Err(evaluator.fail(if operator_like {
+                "arithmetic syntax error in expression"
+            } else {
+                "arithmetic syntax error: invalid arithmetic operator"
+            }))
         }
     });
-    result.map_err(|failure| format!("{}: {}", text.trim(), failure.render(&evaluator.chars)))
+    result.map_err(|failure| {
+        if failure.message.ends_with("unbound variable") || failure.message.is_empty() {
+            failure.message
+        } else if let Some(complete) = failure.message.strip_prefix('\u{1}') {
+            // The message of an expression nested in a variable value is final.
+            complete.to_owned()
+        } else {
+            format!(
+                "{}: {}",
+                text.trim_start(),
+                failure.render(&evaluator.chars)
+            )
+        }
+    })
 }
 
 /// A failure with the position of the token where it was detected.
@@ -109,6 +142,8 @@ struct Evaluator<'a> {
     op_pos: usize,
     depth: usize,
     skip: usize,
+    /// Position where the operand that was read last starts.
+    operand_start: usize,
 }
 
 /// Operators that assign.
@@ -144,7 +179,7 @@ impl Evaluator<'_> {
 
     fn operand_expected(&self) -> Failure {
         Failure {
-            message: "syntax error: operand expected".to_owned(),
+            message: "arithmetic syntax error: operand expected".to_owned(),
             token: self.op_pos,
         }
     }
@@ -262,6 +297,8 @@ impl Evaluator<'_> {
         if self.skip > 0 {
             return Ok(right);
         }
+        let canonical = self.canonical(name, subscript)?;
+        let subscript = canonical.as_deref();
         let value = if op == "=" {
             right
         } else {
@@ -279,6 +316,12 @@ impl Evaluator<'_> {
 
     fn conditional(&mut self) -> Result<i64, Failure> {
         let condition = self.logical_or()?;
+        self.skip_blanks();
+        let assignment_ahead =
+            ASSIGNMENT_OPERATORS.iter().any(|op| self.starts_with(op)) && !self.starts_with("==");
+        if assignment_ahead {
+            return Err(self.fail("attempted assignment to non-variable"));
+        }
         if self.match_op(&["?"]).is_none() {
             return Ok(condition);
         }
@@ -292,7 +335,10 @@ impl Evaluator<'_> {
         }
         let first = first?;
         if self.match_op(&[":"]).is_none() {
-            return Err(self.fail("`:' expected for conditional expression"));
+            return Err(Failure {
+                message: "`:' expected for conditional expression".to_owned(),
+                token: self.operand_start,
+            });
         }
         if take_first {
             self.skip += 1;
@@ -447,6 +493,7 @@ impl Evaluator<'_> {
                 return Err(self.operand_expected());
             };
             self.pos = end;
+            let subscript = self.canonical(&name, subscript.as_deref())?;
             let current = self.read_variable(&name, subscript.as_deref())?;
             let updated = current.wrapping_add(delta);
             self.store(&name, subscript.as_deref(), updated)?;
@@ -455,13 +502,33 @@ impl Evaluator<'_> {
         match self.peek() {
             Some('+') => {
                 self.pos += 1;
-                self.unary()
+                self.bang_tilde()
             }
             Some('-') => {
                 self.pos += 1;
-                Ok(self.unary()?.wrapping_neg())
+                Ok(self.bang_tilde()?.wrapping_neg())
             }
             _ => self.primary(),
+        }
+    }
+
+    /// Evaluates the subscript of an element once; see
+    /// [`ArithEnv::canonical_subscript`].
+    fn canonical(
+        &mut self,
+        name: &str,
+        subscript: Option<&str>,
+    ) -> Result<Option<String>, Failure> {
+        match subscript {
+            Some(text) if self.skip == 0 => self
+                .env
+                .canonical_subscript(name, text)
+                .map(Some)
+                .map_err(|message| Failure {
+                    message,
+                    token: self.pos,
+                }),
+            other => Ok(other.map(str::to_owned)),
         }
     }
 
@@ -493,13 +560,18 @@ impl Evaluator<'_> {
             return Ok(number);
         }
         evaluate_at_depth(self.env, trimmed, self.depth + 1).map_err(|message| Failure {
-            message,
+            message: if message.ends_with("unbound variable") {
+                message
+            } else {
+                format!("\u{1}{message}")
+            },
             token: self.chars.len(),
         })
     }
 
     fn primary(&mut self) -> Result<i64, Failure> {
         self.skip_blanks();
+        self.operand_start = self.pos;
         match self.peek() {
             None => Err(self.operand_expected()),
             Some('(') => {
@@ -528,9 +600,29 @@ impl Evaluator<'_> {
             }
             Some(c) if c.is_ascii_alphabetic() || c == '_' => {
                 let Some((name, subscript, end)) = self.scan_lvalue() else {
+                    let mut ahead = self.pos;
+                    while self
+                        .chars
+                        .get(ahead)
+                        .is_some_and(|d| d.is_ascii_alphanumeric() || *d == '_')
+                    {
+                        ahead += 1;
+                    }
+                    if self.chars.get(ahead) == Some(&'[') {
+                        return Err(Failure {
+                            message: "bad array subscript".to_owned(),
+                            token: self.operand_start,
+                        });
+                    }
                     return Err(self.operand_expected());
                 };
                 self.pos = end;
+                self.skip_blanks();
+                let subscript = if self.starts_with("++") || self.starts_with("--") {
+                    self.canonical(&name, subscript.as_deref())?
+                } else {
+                    subscript
+                };
                 let value = self.read_variable(&name, subscript.as_deref())?;
                 self.skip_blanks();
                 if self.starts_with("++") || self.starts_with("--") {
@@ -556,7 +648,7 @@ impl Evaluator<'_> {
                     }
                     return Err(Failure {
                         message: "division by 0".to_owned(),
-                        token: self.pos.saturating_sub(1),
+                        token: self.operand_start,
                     });
                 }
                 if op == "/" {
@@ -577,12 +669,14 @@ impl Evaluator<'_> {
                     }
                     return Err(Failure {
                         message: "exponent less than 0".to_owned(),
-                        token: self.pos.saturating_sub(1),
+                        token: self.operand_start,
                     });
                 }
                 left.wrapping_pow(u32::try_from(right).unwrap_or(u32::MAX))
             }
-            _ => return Err(self.fail("syntax error: invalid operator")),
+            _ => {
+                return Err(self.fail("arithmetic syntax error: invalid arithmetic operator"));
+            }
         })
     }
 }
@@ -605,7 +699,12 @@ fn parse_constant(text: &str) -> Result<i64, String> {
         (10, text)
     };
     if digits.is_empty() {
-        return Err("invalid number".to_owned());
+        // Bash reads a bare `0x` as 0.
+        return if text.eq_ignore_ascii_case("0x") {
+            Ok(0)
+        } else {
+            Err("invalid number".to_owned())
+        };
     }
     let mut value = 0_i64;
     for c in digits.chars() {

@@ -1,0 +1,3 @@
+case.sh: line 1: 1=2: attempted assignment to non-variable (error token is "=2")
+case.sh: line 2: x+1=2: attempted assignment to non-variable (error token is "=2")
+case.sh: line 3: x++=2: attempted assignment to non-variable (error token is "=2")

@@ -1,0 +1,2 @@
+case.sh: line 2: syntax error near unexpected token `then'
+case.sh: line 2: `if then'

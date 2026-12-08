@@ -1,0 +1,7 @@
+a=1; unset a; echo "[${a-u}]"
+f() { :; }; unset -f f; type f 2>/dev/null; echo "rc=$?"
+declare -A m=([a]=1); unset 'm[a]'; echo "${#m[@]}"
+arr=(1 2 3); unset 'arr[1]'; echo "${arr[@]} ${!arr[@]}"
+unset nonexistent_zz; echo "rc=$?"
+unset 'bad name' 2>&1; echo "rc=$?"
+x=1; unset -v x; echo "[${x-u}]"

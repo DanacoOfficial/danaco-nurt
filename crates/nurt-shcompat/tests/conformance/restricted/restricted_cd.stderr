@@ -1,0 +1,2 @@
+case.sh: line 1: cd: restricted
+case.sh: line 3: cd: restricted

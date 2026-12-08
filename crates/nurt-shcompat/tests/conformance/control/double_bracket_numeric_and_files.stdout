@@ -1,0 +1,10 @@
+gt
+le
+octal_arith
+files
+empty_file
+nonempty_file
+not_newer
+rw
+not_link
+link

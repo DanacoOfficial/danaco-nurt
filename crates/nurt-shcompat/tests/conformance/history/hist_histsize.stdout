@@ -1,0 +1,10 @@
+1
+2
+3
+4
+    4  echo 3
+    5  echo 4
+    6  history
+5
+    3  echo 5
+    4  history

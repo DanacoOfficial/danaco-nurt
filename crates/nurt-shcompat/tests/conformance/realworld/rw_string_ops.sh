@@ -1,0 +1,7 @@
+s="Hello, World"
+echo "${s,,} ${s^^} ${s^} ${s,}"
+echo "${s:7} ${s:0:5} ${s: -5} ${s:2:-3}"
+echo "${s/o/0} ${s//o/0} ${s/#H/J} ${s/%d/D} ${s//[aeiou]/}"
+echo "${s#*,} ${s##*o} ${s%,*} ${s%%o*}"
+echo "${#s} ${s@Q} ${s@U} ${s@L}"
+path=/a/b/c.txt; echo "${path##*/} ${path%/*} ${path%.*}"

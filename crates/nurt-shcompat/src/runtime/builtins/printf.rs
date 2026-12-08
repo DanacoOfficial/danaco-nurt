@@ -6,12 +6,10 @@
 // Responsibility:   The formatting engine of `printf` and the backslash escapes of `echo`.
 // Dependencies:     expand, prompt
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The formatting engine of `printf` and the backslash escapes of `echo`.
-
-use crate::expand::quote_for_reuse;
 
 /// The result of formatting.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -93,7 +91,9 @@ pub(crate) fn decode_backslashes(text: &str, format: bool) -> (Vec<u8>, bool) {
             '?' if format => out.push(b'?'),
             'c' if !format => return (out, true),
             '0' => {
-                let value = octal_digits(&chars, &mut pos, 3, None);
+                // In a format the escape has three digits at most; `%b` and
+                // `echo -e` read up to three digits after the zero.
+                let value = octal_digits(&chars, &mut pos, if format { 2 } else { 3 }, None);
                 out.push(u8::try_from(value & 0xff).unwrap_or(0));
             }
             '1'..='7' => {
@@ -134,10 +134,16 @@ struct Spec {
     zero: bool,
     width: usize,
     precision: Option<usize>,
+    /// Whether the locale counts characters; otherwise bytes are counted.
+    utf8: bool,
 }
 
 fn pad(text: &[u8], spec: &Spec, numeric: bool) -> Vec<u8> {
-    let length = String::from_utf8_lossy(text).chars().count();
+    let length = if spec.utf8 {
+        String::from_utf8_lossy(text).chars().count()
+    } else {
+        text.len()
+    };
     if length >= spec.width {
         return text.to_vec();
     }
@@ -313,28 +319,58 @@ fn format_general(value: f64, precision: usize, upper: bool, alternate: bool) ->
     text
 }
 
-fn quote_argument(argument: &str) -> String {
+fn quote_argument(argument: &str, utf8: bool) -> String {
     if argument.is_empty() {
         return "''".to_owned();
     }
-    if argument.chars().any(char::is_control) {
-        return quote_for_reuse(argument);
+    if argument.chars().any(char::is_control) || (!utf8 && !argument.is_ascii()) {
+        return ansi_quote(argument, utf8);
     }
     let mut out = String::new();
-    for c in argument.chars() {
-        if c.is_ascii_alphanumeric()
-            || matches!(
-                c,
-                '_' | '-' | '.' | '/' | ':' | '@' | '%' | '+' | ',' | '=' | '~' | '^'
-            )
+    let mut previous = None;
+    for (index, c) in argument.chars().enumerate() {
+        let plain = c.is_ascii_alphanumeric()
+            || matches!(c, '_' | '-' | '.' | '/' | ':' | '@' | '%' | '+' | '=')
             || !c.is_ascii()
-        {
-            out.push(c);
-        } else {
+            // A tilde is quoted where tilde expansion could apply, and a `#`
+            // where it would start a comment.
+            || (c == '~' && index > 0 && !matches!(previous, Some(':' | '=')))
+            || (c == '#' && index > 0);
+        if !plain {
             out.push('\\');
-            out.push(c);
+        }
+        out.push(c);
+        previous = Some(c);
+    }
+    out
+}
+
+/// Quotes text with control characters in the form `$'...'`; outside a UTF-8
+/// locale the bytes of other characters are written as octal escapes.
+fn ansi_quote(argument: &str, utf8: bool) -> String {
+    let mut out = String::from("$'");
+    for c in argument.chars() {
+        match c {
+            '\'' => out.push_str("\\'"),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            '\u{1b}' => out.push_str("\\E"),
+            '\u{7}' => out.push_str("\\a"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            '\u{b}' => out.push_str("\\v"),
+            c if c.is_control() => out.push_str(&format!("\\{:03o}", u32::from(c))),
+            c if !utf8 && !c.is_ascii() => {
+                for byte in c.to_string().bytes() {
+                    out.push_str(&format!("\\{byte:03o}"));
+                }
+            }
+            other => out.push(other),
         }
     }
+    out.push('\'');
     out
 }
 
@@ -346,12 +382,13 @@ pub(crate) fn format(
     format: &str,
     args: &[String],
     time: &dyn Fn(&str, Option<i64>) -> String,
+    utf8: bool,
 ) -> Formatted {
     let mut result = Formatted::default();
     let mut index = 0;
     loop {
         let before = index;
-        let stop = format_once(format, args, &mut index, time, &mut result);
+        let stop = format_once(format, args, &mut index, time, utf8, &mut result);
         if stop || index >= args.len() || index == before {
             break;
         }
@@ -376,6 +413,7 @@ fn format_once(
     args: &[String],
     index: &mut usize,
     time: &dyn Fn(&str, Option<i64>) -> String,
+    utf8: bool,
     result: &mut Formatted,
 ) -> bool {
     let chars: Vec<char> = format.chars().collect();
@@ -405,7 +443,11 @@ fn format_once(
         }
         flush_literal!();
         pos += 1;
-        let mut spec = Spec::default();
+        let spec_begin = pos;
+        let mut spec = Spec {
+            utf8,
+            ..Spec::default()
+        };
         while let Some(&flag) = chars.get(pos) {
             match flag {
                 '-' => spec.left = true,
@@ -464,19 +506,32 @@ fn format_once(
         };
         pos += 1;
         match conversion {
-            '%' => result.bytes.push(b'%'),
+            // `%%` is a conversion of its own; with flags or a width it is invalid.
+            '%' if pos == spec_begin + 1 => result.bytes.push(b'%'),
             's' => {
                 let argument = next_argument(args, index).unwrap_or("");
-                let text: String = match spec.precision {
-                    Some(limit) => argument.chars().take(limit).collect(),
-                    None => argument.to_owned(),
+                let text: Vec<u8> = match spec.precision {
+                    Some(limit) if utf8 => argument
+                        .chars()
+                        .take(limit)
+                        .collect::<String>()
+                        .into_bytes(),
+                    // Outside a UTF-8 locale the precision counts bytes.
+                    Some(limit) => argument.bytes().take(limit).collect(),
+                    None => argument.as_bytes().to_vec(),
                 };
-                result.bytes.extend(pad(text.as_bytes(), &spec, false));
+                result.bytes.extend(pad(&text, &spec, false));
             }
             'c' => {
                 let argument = next_argument(args, index).unwrap_or("");
-                let text: String = argument.chars().take(1).collect();
-                result.bytes.extend(pad(text.as_bytes(), &spec, false));
+                let first: Vec<u8> = match argument.chars().next() {
+                    // Without an argument bash writes a NUL byte.
+                    None => vec![0],
+                    Some(c) if utf8 || c.is_ascii() => c.to_string().into_bytes(),
+                    // Outside a UTF-8 locale a character is a byte.
+                    Some(c) => c.to_string().into_bytes()[..1].to_vec(),
+                };
+                result.bytes.extend(pad(&first, &spec, false));
             }
             'b' => {
                 let argument = next_argument(args, index).unwrap_or("");
@@ -490,14 +545,27 @@ fn format_once(
                 let argument = next_argument(args, index).unwrap_or("");
                 result
                     .bytes
-                    .extend(pad(quote_argument(argument).as_bytes(), &spec, false));
+                    .extend(pad(quote_argument(argument, utf8).as_bytes(), &spec, false));
             }
             'd' | 'i' | 'u' | 'o' | 'x' | 'X' => {
                 let argument = next_argument(args, index).unwrap_or("");
-                let (value, error) = parse_integer(argument);
+                let (mut value, error) = parse_integer(argument);
                 if let Some(message) = error {
                     result.errors.push(message);
                     result.status = 1;
+                }
+                let signed = matches!(conversion, 'd' | 'i');
+                let (low, high) = if signed {
+                    (i128::from(i64::MIN), i128::from(i64::MAX))
+                } else {
+                    (i128::from(i64::MIN), i128::from(u64::MAX))
+                };
+                if value > high || value < low {
+                    result
+                        .errors
+                        .push(format!("{argument}: Numerical result out of range"));
+                    result.status = 1;
+                    value = value.clamp(low, high);
                 }
                 result
                     .bytes
@@ -524,7 +592,10 @@ fn format_once(
                     pos += 1;
                 }
                 let argument = next_argument(args, index);
-                let seconds = argument.and_then(|text| text.trim().parse::<i64>().ok());
+                // The times -1 and -2 mean the present and the start of the shell.
+                let seconds = argument
+                    .and_then(|text| text.trim().parse::<i64>().ok())
+                    .filter(|value| *value != -1 && *value != -2);
                 let text = time(&pattern, seconds);
                 result.bytes.extend(pad(text.as_bytes(), &spec, false));
             }
@@ -621,7 +692,7 @@ mod tests {
 
     fn run(template: &str, args: &[&str]) -> String {
         let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
-        let formatted = format(template, &args, &|_, _| "TIME".to_owned());
+        let formatted = format(template, &args, &|_, _| "TIME".to_owned(), true);
         String::from_utf8_lossy(&formatted.bytes).into_owned()
     }
 
@@ -683,14 +754,14 @@ mod tests {
     #[test]
     fn reports_invalid_numbers_and_directives() {
         let args = vec!["abc".to_owned(), "12x".to_owned()];
-        let formatted = format("%d %d", &args, &|_, _| String::new());
+        let formatted = format("%d %d", &args, &|_, _| String::new(), true);
         assert_eq!(formatted.status, 1);
         assert_eq!(
             formatted.errors,
             ["abc: invalid number", "12x: invalid number"]
         );
         assert_eq!(String::from_utf8_lossy(&formatted.bytes), "0 12");
-        let bad = format("%y", &[], &|_, _| String::new());
+        let bad = format("%y", &[], &|_, _| String::new(), true);
         assert_eq!(bad.status, 1);
         assert_eq!(bad.errors, ["`y': invalid format character"]);
     }

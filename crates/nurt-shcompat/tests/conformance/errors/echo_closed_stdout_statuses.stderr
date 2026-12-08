@@ -1,0 +1,3 @@
+case.sh: line 1: echo: write error: Bad file descriptor
+case.sh: line 3: printf: write error: Bad file descriptor
+case.sh: line 5: pwd: write error: Bad file descriptor

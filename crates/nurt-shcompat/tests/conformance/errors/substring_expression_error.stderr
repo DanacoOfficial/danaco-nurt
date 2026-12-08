@@ -1,0 +1,1 @@
+case.sh: line 2: x: a b: arithmetic syntax error in expression (error token is "b")

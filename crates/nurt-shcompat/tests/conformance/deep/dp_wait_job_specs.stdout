@@ -1,0 +1,7 @@
+2
+rc=0
+rc=0
+case.sh: line 5: wait: %9: no such job
+rc=127
+case.sh: line 6: kill: %9: no such job
+rc=1

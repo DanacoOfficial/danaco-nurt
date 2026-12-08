@@ -1,0 +1,1 @@
+Terminated                 true | sh -c 'kill -TERM $$'

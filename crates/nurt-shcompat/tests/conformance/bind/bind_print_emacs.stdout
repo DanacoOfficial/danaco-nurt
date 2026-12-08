@@ -1,0 +1,18 @@
+
+"\C-g": abort
+"\C-x\C-g": abort
+"\e\C-g": abort
+"\C-j": accept-line
+"\C-m": accept-line
+# alias-expand-line (not bound)
+# arrow-key-prefix (not bound)
+# backward-byte (not bound)
+"\C-b": backward-char
+"\eOD": backward-char
+"\e[D": backward-char
+489
+"\e.": yank-last-arg
+"\e_": yank-last-arg
+"\e\C-y": yank-nth-arg
+"\ey": yank-pop
+93

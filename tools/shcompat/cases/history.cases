@@ -1,0 +1,322 @@
+=== hist_defaults mode=stdin flags=--norc,-i
+echo [$HISTSIZE][$HISTFILESIZE][$HISTCMD][$HISTCONTROL]
+echo "[${HISTFILE##*/}]"
+set -o | grep -E 'histexpand|history'
+echo $HISTCMD
+=== hist_list mode=stdin flags=--norc,-i
+echo a
+echo b c
+history
+history 1
+history 0
+history 2
+=== hist_list_errors mode=stdin flags=--norc,-i
+history abc
+echo st=$?
+history 1 2
+echo st=$?
+history -5
+echo st=$?
+history -x
+echo st=$?
+=== hist_noninteractive_empty
+history
+echo st=$?
+history -s one
+history -s two three
+history
+history 1
+=== hist_clear_delete mode=stdin flags=--norc,-i
+echo 1
+echo 2
+echo 3
+echo 4
+history -d 2
+history
+history -d -1
+history
+history -d 9
+echo st=$?
+history -d x
+echo st=$?
+history -c
+history
+=== hist_delete_range mode=stdin flags=--norc,-i
+echo 1
+echo 2
+echo 3
+echo 4
+echo 5
+history -d 2-3
+history
+history -d 1-9
+echo st=$?
+history -d 4-2
+echo st=$?
+=== hist_store mode=stdin flags=--norc,-i
+echo a
+history -s stored text here
+history
+history -s
+history
+=== hist_print mode=stdin flags=--norc,-i
+echo one two
+history -p '!!' '!echo:s/one/1/' hello
+echo st=$?
+history -p '!zzz'
+echo st=$?
+history
+=== hist_expand_basic mode=stdin flags=--norc,-i
+echo a b c d
+echo !!:1
+echo !:2
+echo !:$ !:*
+echo !-1:0
+!echo
+echo !?b c?
+echo !$
+echo !^
+echo !*
+=== hist_expand_word_designators mode=stdin flags=--norc,-i
+echo a b c d e
+echo !!:2-3
+echo !!:2-
+echo !!:2*
+echo !!:*
+echo !!:-2
+echo !!:0
+echo !!:9
+echo st=$?
+=== hist_expand_modifiers mode=stdin flags=--norc,-i
+echo hi there/foo.txt
+echo !$:h !$:t !$:r !$:e
+echo !!:s/hi/HI/
+echo !-2:gs/e/E/
+echo !!:q
+echo !-2:p
+echo !!:x
+=== hist_expand_substitution mode=stdin flags=--norc,-i
+echo aaa bbb
+^aaa^xxx^
+echo !!:s/x/y/
+^nosuch^z^
+echo st=$?
+echo !!:&
+=== hist_expand_hash mode=stdin flags=--norc,-i
+echo one !#
+echo x !# y
+=== hist_expand_errors mode=stdin flags=--norc,-i
+!zzz
+echo st=$?
+echo !99
+echo st=$?
+!-99
+echo !?nosuch?
+echo !!:s/q/r/
+echo ok
+=== hist_expand_quotes mode=stdin flags=--norc,-i
+echo base
+echo '!!' "!!" \!! !!
+echo 'it'"'"'s' !!:0
+=== hist_expand_not_events mode=stdin flags=--norc,-i
+echo base
+echo a! b !
+echo !=x
+[ ! -z x ] && echo yes
+echo $!
+echo ${!BASH_ARGV[@]} done
+=== hist_expand_disabled mode=stdin flags=--norc,-i
+echo base
+set +H
+echo !!
+set -H
+echo !!
+set +o histexpand
+echo !!
+=== hist_histchars mode=stdin flags=--norc,-i
+echo base
+histchars='@~#'
+echo @@
+~base~new~
+echo !!
+=== hist_control_ignorespace mode=stdin flags=--norc,-i
+HISTCONTROL=ignorespace
+echo a
+ echo b
+echo c
+history
+=== hist_control_ignoredups mode=stdin flags=--norc,-i
+HISTCONTROL=ignoredups
+echo a
+echo a
+echo b
+echo a
+history
+=== hist_control_ignoreboth mode=stdin flags=--norc,-i
+HISTCONTROL=ignoreboth
+echo a
+echo a
+ echo b
+echo c
+history
+=== hist_control_erasedups mode=stdin flags=--norc,-i
+HISTCONTROL=erasedups
+echo a
+echo b
+echo a
+echo c
+echo b
+history
+=== hist_histignore mode=stdin flags=--norc,-i
+HISTIGNORE='ls:ls *:&:history*'
+ls
+ls -a
+echo a
+echo a
+echo b
+history
+=== hist_histsize mode=stdin flags=--norc,-i
+HISTSIZE=3
+echo 1
+echo 2
+echo 3
+echo 4
+history
+HISTSIZE=2
+echo 5
+history
+=== hist_numbers_in_prompt mode=stdin flags=--norc,-i
+PS1='\! \# $HISTCMD '
+echo a
+echo b
+=== hist_multiline_cmdhist mode=stdin flags=--norc,-i
+for i in 1 2; do
+echo $i
+done
+if true; then
+echo yes
+fi
+echo a \
+b
+history
+=== hist_multiline_lithist mode=stdin flags=--norc,-i
+shopt -s lithist
+for i in 1; do
+echo $i
+done
+history
+=== hist_file_write_read mode=stdin flags=--norc,-i
+echo a
+echo b
+history -w histfile
+cat histfile
+history -c
+history -r histfile
+history
+echo c
+history -a histfile
+cat histfile
+=== hist_file_append_new mode=stdin flags=--norc,-i
+echo a
+history -a hf
+cat hf
+echo b
+history -a hf
+cat hf
+history -a hf
+cat hf
+=== hist_file_read_new mode=stdin flags=--norc,-i
+printf 'x\ny\n' > hf
+history -r hf
+history
+printf 'z\n' >> hf
+history -n hf
+history
+=== hist_file_conflicting_flags mode=stdin flags=--norc,-i
+history -a -w
+echo st=$?
+history -r nosuchfile
+echo st=$?
+history -w /nonexistent/dir/file
+echo st=$?
+=== hist_file_timestamps mode=stdin flags=--norc,-i
+HISTTIMEFORMAT='%Y '
+echo a
+history -w hf
+grep -c '^#[0-9][0-9]*$' hf
+=== hist_timeformat_listing mode=stdin flags=--norc,-i
+echo a
+HISTTIMEFORMAT='[%Y] '
+history 2 | sed 's/[0-9][0-9][0-9][0-9]\]/YEAR]/'
+=== hist_exit_saves_file mode=stdin flags=--norc,-i
+HISTFILE=$PWD/saved
+echo one
+echo two
+exit
+=== hist_histfile_loaded mode=stdin flags=--norc,-i
+history -c
+history -r /dev/null
+echo ok
+=== hist_fc_list mode=stdin flags=--norc,-i
+echo a
+echo b
+echo c
+fc -l
+fc -ln
+fc -lr
+fc -l 1 2
+fc -l 2
+fc -l -2
+fc -l -3 -2
+fc -l echo
+fc -l 3 1
+=== hist_fc_errors mode=stdin flags=--norc,-i
+echo a
+fc -l zzz
+echo st=$?
+fc -l 99
+echo st=$?
+fc -x
+echo st=$?
+fc -e
+echo st=$?
+=== hist_fc_substitute mode=stdin flags=--norc,-i
+echo hello world
+fc -s
+fc -s hello=bye
+fc -s echo
+echo st=$?
+fc -s nosuch
+echo st=$?
+=== hist_fc_edit_noop mode=stdin flags=--norc,-i
+echo first
+echo second
+fc -e true -1
+echo st=$?
+fc -e : 1 2
+echo st=$?
+=== hist_fc_edit_sed mode=stdin flags=--norc,-i
+echo first
+fc -e "sed -i s/first/edited/" -1
+echo st=$?
+=== hist_fc_editor_var mode=stdin flags=--norc,-i
+echo first
+FCEDIT=true
+fc
+echo st=$?
+=== hist_bang_in_dquote_then_run mode=stdin flags=--norc,-i
+echo base
+echo "!!"
+=== hist_history_in_function mode=stdin flags=--norc,-i
+f() { history 2; }
+echo a
+f
+=== hist_comment_lines mode=stdin flags=--norc,-i
+# a comment
+echo a
+history
+=== hist_blank_lines mode=stdin flags=--norc,-i
+
+   
+echo a
+history
