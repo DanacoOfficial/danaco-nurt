@@ -6,66 +6,66 @@
 <!-- Responsibility:   Describes the layer 1 checks of the project standard. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.8, 2026-12-07 -->
+<!-- Version:          0.1.8, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# Kontrola standardu projektu (warstwa 1)
+# Check of the project standard (layer 1)
 
-Katalog zawiera kopię wzorcową kontroli zgodności repozytorium ze standardem projektu Danaco. Pliki `check-project-standard.py` i
-`polish-members.txt` są identyczne w każdym repozytorium Danaco: nie zmienia się ich lokalnie. Zmiana reguły idzie do wzorca w programie `git/`
-repozytorium `danaco-code-mcp` (`git/danaco_git/templates/repository/tools/standard`), a kontrola serwerowa (warstwa 2) wykrywa kopię różną od wzorca.
+The directory holds the master copy of the check that the repository conforms to the Danaco project standard. The files `check-project-standard.py` and
+`polish-members.txt` are identical in every Danaco repository: they are not changed locally. A change of a rule goes to the master in the program `git/`
+of the repository `danaco-code-mcp` (`git/danaco_git/templates/repository/tools/standard`), and the server check (layer 2) detects a copy that differs from the master.
 
-## Wywołanie
+## Invocation
 
 ```text
-python3 -I tools/standard/check-project-standard.py --full      # wszystkie reguły (pre-push, CI, wydanie)
-python3 -I tools/standard/check-project-standard.py --staged    # szybki podzbiór dla zmian w indeksie (pre-commit)
-python3 -I tools/standard/check-project-standard.py --timing    # czas każdej reguły
+python3 -I tools/standard/check-project-standard.py --full      # all rules (pre-push, CI, release)
+python3 -I tools/standard/check-project-standard.py --staged    # fast subset for the staged changes (pre-commit)
+python3 -I tools/standard/check-project-standard.py --timing    # time of every rule
 ```
 
-Kody wyjścia: 0 brak naruszeń albo tryb `report`; 1 naruszenia w trybie `block`; 2 błąd wywołania lub konfiguracji.
+Exit codes: 0 no violations or the mode `report`; 1 violations in the mode `block`; 2 error of the invocation or of the configuration.
 
-## Konfiguracja
+## Configuration
 
-| Plik | Zawartość |
+| File | Content |
 |---|---|
-| `.github/project-standard.json` | `profile` (zgodny z właściwością `profil` repozytorium GitHub), `mode` (`report` albo `block`), `host_independent` (repozytorium globalne: zakaz ścieżek serwera), `root_allow` i `case_exempt` (wzorce wpisów dozwolonych) |
-| `.github/standard-exceptions.tsv` | wyjątki: reguła, wzorzec ścieżki, uzasadnienie (wiersz bez uzasadnienia jest błędem) |
+| `.github/project-standard.json` | `profile` (equal to the property `profil` of the GitHub repository), `mode` (`report` or `block`), `host_independent` (global repository: server paths are forbidden), `root_allow` and `case_exempt` (patterns of the allowed entries) |
+| `.github/standard-exceptions.tsv` | exceptions: rule, path pattern, justification (a line without a justification is an error) |
 
-## Reguły
+## Rules
 
-| Identyfikator | Sprawdza | Pre-commit |
+| Identifier | Checks | Pre-commit |
 |---|---|---|
-| `layout.required` | katalogi i pliki wymagane przez profil | nie |
-| `layout.root-entries` | w korzeniu tylko wpisy ze wzorca profilu i narzędzi | nie |
-| `layout.nesting` | brak `docs/**/docs`, `deploy/**/deploy`, `deploy/systemd` | tak |
-| `naming.language` | człony nazw po angielsku (wykaz `polish-members.txt`) | tak |
-| `naming.case` | małe litery, cyfry, myślniki, kropki i podkreślenia | tak |
-| `transient.extension` | brak plików `*.bak`, `*.old`, `*.orig`, `*.tmp`, `*.log`, `*.out` | tak |
-| `transient.name` | brak nazw roboczych (`tmp`, `scratch`, `draft`, `notes`, `test1`, `copy`, `kopia`) | tak |
-| `docs.phase-document` | brak dokumentów fazowych (raport, stan, plan, brief, zlecenie, protokół, daty w nazwie, dziennik z godzinami) | tak |
-| `scripts.unreferenced` | skrypt poza `tools/`, `scripts/`, `deploy/steps/`, `.githooks/`, `tests/`, do którego nic się nie odwołuje | tak |
-| `worktree.untracked` | brak plików nieśledzonych i niezignorowanych | nie |
-| `host.paths` | w repozytorium globalnym brak ścieżek serwera, nazw hostów i katalogów kont | tak |
-| `headers.required` | nagłówek (trzy wiersze noty prawnej i pola Module, Responsibility, Dependencies, Author, Version, License) i stopka (trzy wiersze komentarza) w każdym pliku źródłowym, skrypcie, konfiguracji z komentarzami i dokumencie; w pre-commit tylko pliki zmieniane | tak |
-| `migrations.applied-changed` | treść migracji (katalogi `migrations`, `drizzle`, `alembic`, `flyway`, `db/migrate`) istniejącej w najnowszym tagu wydania albo w `origin/main` nie zmienia się, a plik nie znika; ustalenie wskazuje pierwszy zmieniony wiersz i polecenie przywracające treść | tak |
+| `layout.required` | directories and files that the profile requires | no |
+| `layout.root-entries` | the root holds only the entries of the profile pattern and of the tools | no |
+| `layout.nesting` | no `docs/**/docs`, `deploy/**/deploy`, `deploy/systemd` | yes |
+| `naming.language` | name members in English (the list `polish-members.txt`) | yes |
+| `naming.case` | lower case letters, digits, hyphens, dots and underscores | yes |
+| `transient.extension` | no files `*.bak`, `*.old`, `*.orig`, `*.tmp`, `*.log`, `*.out` | yes |
+| `transient.name` | no working names (`tmp`, `scratch`, `draft`, `notes`, `test1`, `copy`, `kopia`) | yes |
+| `docs.phase-document` | no phase documents (report, status, plan, brief, order, protocol, dates in the name, a journal with times) | yes |
+| `scripts.unreferenced` | a script outside `tools/`, `scripts/`, `deploy/steps/`, `.githooks/`, `tests/` that nothing refers to | yes |
+| `worktree.untracked` | no untracked files that are not ignored | no |
+| `host.paths` | in a global repository: no server paths, host names or account directories | yes |
+| `headers.required` | a header (three lines of the legal notice and the fields Module, Responsibility, Dependencies, Author, Version, License) and a footer (three comment lines) in every source file, script, configuration with comments and document; in pre-commit only the changed files | yes |
+| `migrations.applied-changed` | the content of a migration (directories `migrations`, `drizzle`, `alembic`, `flyway`, `db/migrate`) that exists in the newest release tag or in `origin/main` does not change, and the file does not disappear; the finding names the first changed line and the command that restores the content | yes |
 
-Wiersz z oznaczeniem `standard-ok` jest pomijany przez reguły treści.
+A line with the mark `standard-ok` is skipped by the content rules.
 
-## Nagłówki i stopki
+## Headers and footers
 
-Reguła `headers.required` i narzędzie `add-headers.py` domyślnie pomijają migracje bazy danych (`migrations/**`, `drizzle/**`, `alembic/**`, `flyway/**`, `db/migrate/**`: zastosowana migracja ma sumę kontrolną, więc dopisany nagłówek blokuje wdrożenie), fixtures i dane testowe (`fixtures/**`, `testdata/**`, `seed/**`, `__snapshots__/**`) oraz pliki danych (`*.csv`, `*.tsv`, `*.ndjson`, `*.jsonl`); wpisy `header_exempt` konfiguracji dopisują się do tej listy. Reguła pomija też pliki bez komentarzy (JSON, `LICENSE`, `NOTICE`), puste, wygenerowane (znacznik `@generated`, `Code generated … DO NOT EDIT`
-w pierwszych 12 wierszach) i zminimalizowane (wiersz dłuższy niż 3000 znaków) oraz pliki z pola `header_exempt` w `.github/project-standard.json`
-(wzorce fnmatch, na przykład `vendor/**`, `**/fixtures/**`, `**/*.lock`). Składnia komentarza wynika z typu pliku: `#`, `<!-- -->`, `//`, `/* */`, `--`.
+The rule `headers.required` and the tool `add-headers.py` skip by default the database migrations (`migrations/**`, `drizzle/**`, `alembic/**`, `flyway/**`, `db/migrate/**`: an applied migration has a checksum, so an added header blocks the deployment), fixtures and test data (`fixtures/**`, `testdata/**`, `seed/**`, `__snapshots__/**`) and data files (`*.csv`, `*.tsv`, `*.ndjson`, `*.jsonl`); the entries `header_exempt` of the configuration are added to this list. The rule also skips files without comments (JSON, `LICENSE`, `NOTICE`), empty files, generated files (the mark `@generated`, `Code generated … DO NOT EDIT`
+in the first 12 lines) and minimized files (a line longer than 3000 characters), and the files of the field `header_exempt` in `.github/project-standard.json`
+(fnmatch patterns, for example `vendor/**`, `**/fixtures/**`, `**/*.lock`). The comment syntax follows from the type of the file: `#`, `<!-- -->`, `//`, `/* */`, `--`.
 
 ```text
-python3 -I tools/standard/add-headers.py                        # podgląd: lista plików i zmian
-python3 -I tools/standard/add-headers.py --write               # zapis: dopisuje brakujący nagłówek, pola i stopkę
-python3 -I tools/standard/add-headers.py --write src/a.py      # tylko wskazane pliki
+python3 -I tools/standard/add-headers.py                        # preview: list of files and changes
+python3 -I tools/standard/add-headers.py --write               # write: adds the missing header, fields and footer
+python3 -I tools/standard/add-headers.py --write src/a.py      # only the named files
 ```
 
-Opcje `--year`, `--version` i `--date` ustawiają rok noty prawnej oraz pole Version nowych nagłówków. Pole Responsibility dostaje opis ogólny, który
-autor zmiany doprecyzowuje. Plik z cudzą notą prawną (`Copyright` innego podmiotu) narzędzie zgłasza do ręcznej poprawy i nie zmienia.
+The options `--year`, `--version` and `--date` set the year of the legal notice and the field Version of new headers. The field Responsibility gets a general
+description that the author of the change makes precise. A file with a legal notice of another party (`Copyright` of another entity) is reported by the tool for a manual fix and is not changed.
 
 ---
 

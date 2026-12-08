@@ -1,3 +1,3 @@
-# Wyjątki od kontroli standardu projektu (warstwa 1): reguła, wzorzec ścieżki, uzasadnienie; kolumny rozdziela tabulator.
-# Reguła to identyfikator (na przykład naming.case), grupa z gwiazdką (naming.*) albo gwiazdka. Wzorzec to glob; `katalog/**` obejmuje drzewo.
-# Wiersz bez uzasadnienia jest błędem konfiguracji. Wyjątek wpisuje się tylko dla pliku, którego nie da się zmienić (wymóg narzędzia, kod zewnętrzny).
+# Exceptions to the check of the project standard (layer 1): rule, path pattern, justification; columns are separated by a tab.
+# The rule is an identifier (for example naming.case), a group with an asterisk (naming.*) or an asterisk. The pattern is a glob; `directory/**` covers the tree.
+# A line without a justification is a configuration error. An exception is entered only for a file that cannot be changed (a requirement of a tool, external code).
