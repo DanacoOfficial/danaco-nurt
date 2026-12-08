@@ -241,7 +241,10 @@ impl ServiceChild for RealChild {
     fn kill_tree(&mut self) -> Result<()> {
         if self.child.try_wait().ok().flatten().is_none() {
             let group = format!("-{}", self.child.id());
-            Command::new("kill").args(["-KILL", "--", &group]).status().ok();
+            Command::new("kill")
+                .args(["-KILL", "--", &group])
+                .status()
+                .ok();
             self.child.kill().ok();
         }
         self.child.wait().ok();

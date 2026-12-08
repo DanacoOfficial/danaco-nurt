@@ -312,7 +312,9 @@ pub(crate) fn read(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         shell.err_text(prompt);
     }
     if let Some(seconds) = options.timeout {
-        let milliseconds = num_traits::AsPrimitive::<i32>::as_((seconds * 1000.0).round().clamp(0.0, f64::from(i32::MAX)));
+        let milliseconds = num_traits::AsPrimitive::<i32>::as_(
+            (seconds * 1000.0).round().clamp(0.0, f64::from(i32::MAX)),
+        );
         if !sys::wait_readable(options.fd, milliseconds) {
             return Ok(if seconds == 0.0 { 1 } else { TIMEOUT_STATUS });
         }
@@ -333,7 +335,8 @@ pub(crate) fn read(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
             shell
                 .state
                 .vars
-                .set_value(array, Value::Indexed(BTreeMap::new())).ok();
+                .set_value(array, Value::Indexed(BTreeMap::new()))
+                .ok();
         }
         return Ok(1);
     }
@@ -537,7 +540,11 @@ pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
     shell.state.vars.unset("OPTARG").ok();
     let finish = |shell: &mut Shell, optind: usize, position: usize, value: &str| -> Flow<i32> {
         shell.state.getopts_position = position;
-        shell.state.vars.set_scalar("OPTIND", optind.to_string()).ok();
+        shell
+            .state
+            .vars
+            .set_scalar("OPTIND", optind.to_string())
+            .ok();
         let assigned = assign_reference(shell, &variable, value.to_owned(), false)?;
         Ok(if assigned { 0 } else { 2 })
     };
@@ -570,7 +577,11 @@ pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
     };
     let Some(found) = found else {
         if silent {
-            shell.state.vars.set_scalar("OPTARG", option.to_string()).ok();
+            shell
+                .state
+                .vars
+                .set_scalar("OPTARG", option.to_string())
+                .ok();
         } else if !opterr_off {
             shell.err_text(&format!(
                 "{}: illegal option -- {option}\n",
@@ -604,7 +615,11 @@ pub(crate) fn getopts(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
         return finish(shell, optind, 0, &option.to_string());
     }
     if silent {
-        shell.state.vars.set_scalar("OPTARG", option.to_string()).ok();
+        shell
+            .state
+            .vars
+            .set_scalar("OPTARG", option.to_string())
+            .ok();
         return finish(shell, optind + 1, 0, ":");
     }
     if !opterr_off {

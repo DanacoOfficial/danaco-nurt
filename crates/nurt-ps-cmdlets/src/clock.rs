@@ -154,7 +154,10 @@ pub(crate) fn ticks_of(
 /// The current time as a UTC date.
 pub(crate) fn now_utc() -> PsDateTime {
     match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
-        Ok(elapsed) => PsDateTime::from_unix(num_traits::AsPrimitive::<i64>::as_(elapsed.as_secs()), elapsed.subsec_nanos()),
+        Ok(elapsed) => PsDateTime::from_unix(
+            num_traits::AsPrimitive::<i64>::as_(elapsed.as_secs()),
+            elapsed.subsec_nanos(),
+        ),
         Err(_) => PsDateTime::from_unix(0, 0),
     }
 }
@@ -259,7 +262,12 @@ pub(crate) fn parse_iso(text: &str) -> Option<PsDateTime> {
     {
         return None;
     }
-    if day > i64::from(days_in_month(year, num_traits::AsPrimitive::<u32>::as_(month))) {
+    if day
+        > i64::from(days_in_month(
+            year,
+            num_traits::AsPrimitive::<u32>::as_(month),
+        ))
+    {
         return None;
     }
     let mut position = 19;

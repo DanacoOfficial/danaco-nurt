@@ -68,7 +68,8 @@ pub fn run(invocation: Invocation) -> i32 {
             std::io::stderr(),
             "{}: this interpreter runs sh and bash only",
             invocation.personality.name()
-        ).ok();
+        )
+        .ok();
         return USAGE_STATUS;
     };
     let program = invocation.program.to_string_lossy().into_owned();

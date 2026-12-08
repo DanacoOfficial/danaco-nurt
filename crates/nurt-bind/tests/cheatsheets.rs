@@ -170,7 +170,8 @@ fn problems(shell: &str) -> String {
                 "{id} [{}] `{habit}` expected `{}`, got {actual:?}",
                 field("outcome"),
                 field("canonical")
-            ).ok();
+            )
+            .ok();
         }
     }
     report

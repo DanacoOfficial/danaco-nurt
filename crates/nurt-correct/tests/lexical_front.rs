@@ -315,7 +315,8 @@ impl Drop for Reading<'_> {
                 "input being read in variant {:?}: {:?}",
                 self.1,
                 self.0
-            ).ok();
+            )
+            .ok();
         }
     }
 }

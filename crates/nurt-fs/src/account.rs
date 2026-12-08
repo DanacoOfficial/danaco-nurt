@@ -318,7 +318,11 @@ impl AccountFs {
         path: &AbsPath,
         handle: Box<dyn WriteHandle>,
     ) -> Box<dyn WriteHandle> {
-        if self.mode == Mode::FsIdentity && self.mine(path) {
+        #[cfg(target_os = "linux")]
+        let by_identity = self.mode == Mode::FsIdentity;
+        #[cfg(not(target_os = "linux"))]
+        let by_identity = false;
+        if by_identity && self.mine(path) {
             Box::new(AccountHandle {
                 inner: handle,
                 uid: self.identity.uid,

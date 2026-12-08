@@ -89,7 +89,10 @@ pub(crate) fn pushd(interpreter: &mut Interpreter, invocation: &Invocation<'_>) 
     let text = text.trim_end_matches([' ', '\t']);
     if text.is_empty() {
         for directory in interpreter.directory_stack.iter().rev() {
-            invocation.io.write_line(1, &shown_directory(directory)).ok();
+            invocation
+                .io
+                .write_line(1, &shown_directory(directory))
+                .ok();
         }
         return interpreter.finish_keep();
     }

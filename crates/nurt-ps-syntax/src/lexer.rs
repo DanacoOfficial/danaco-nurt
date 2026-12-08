@@ -2053,9 +2053,13 @@ fn radix_constant(value: u128, suffix: Suffix, mult: u128) -> Option<Constant> {
     match suffix {
         Suffix::None => {
             if value <= u128::from(u32::MAX) {
-                Some(Constant::Int32(num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<u32>::as_(value))))
+                Some(Constant::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    num_traits::AsPrimitive::<u32>::as_(value),
+                )))
             } else if value <= u128::from(u64::MAX) {
-                Some(Constant::Int64(num_traits::AsPrimitive::<i64>::as_(num_traits::AsPrimitive::<u64>::as_(value))))
+                Some(Constant::Int64(num_traits::AsPrimitive::<i64>::as_(
+                    num_traits::AsPrimitive::<u64>::as_(value),
+                )))
             } else {
                 None
             }

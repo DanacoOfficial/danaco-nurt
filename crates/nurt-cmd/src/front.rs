@@ -219,7 +219,8 @@ pub(crate) fn run_line(
         interpreter.io().write_line(1, &banner).ok();
         interpreter
             .io()
-            .write_line(1, "(c) Danaco Holding Group Sp. z o.o. Danaco Nurt.").ok();
+            .write_line(1, "(c) Danaco Holding Group Sp. z o.o. Danaco Nurt.")
+            .ok();
         interpreter.io().write_line(1, "").ok();
     }
     interactive(&mut interpreter)

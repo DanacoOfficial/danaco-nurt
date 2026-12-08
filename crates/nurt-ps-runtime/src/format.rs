@@ -447,7 +447,10 @@ impl crate::interp::Interp {
                     _ => 0.0,
                 };
                 if decimals == 0 {
-                    format!("{}", num_traits::AsPrimitive::<i64>::as_((value / divisor).round()))
+                    format!(
+                        "{}",
+                        num_traits::AsPrimitive::<i64>::as_((value / divisor).round())
+                    )
                 } else {
                     format!("{:.2}", value / divisor)
                 }

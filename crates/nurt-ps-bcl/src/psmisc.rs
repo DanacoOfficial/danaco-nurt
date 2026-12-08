@@ -88,7 +88,9 @@ impl Module for SecureStringModule {
             return Ok(None);
         };
         Ok(match name {
-            "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(s.chars.lock().len()))),
+            "length" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                s.chars.lock().len(),
+            ))),
             _ => None,
         })
     }
@@ -697,8 +699,14 @@ pub(crate) struct AstData {
 fn extent_object(text: &str, start: u32, end: u32, file: Option<&PathBuf>) -> Value {
     Value::Object(Arc::new(PsObject::with_properties(vec![
         ("Text".to_owned(), Value::string(text)),
-        ("StartOffset".to_owned(), Value::Int32(num_traits::AsPrimitive::<i32>::as_(start))),
-        ("EndOffset".to_owned(), Value::Int32(num_traits::AsPrimitive::<i32>::as_(end))),
+        (
+            "StartOffset".to_owned(),
+            Value::Int32(num_traits::AsPrimitive::<i32>::as_(start)),
+        ),
+        (
+            "EndOffset".to_owned(),
+            Value::Int32(num_traits::AsPrimitive::<i32>::as_(end)),
+        ),
         (
             "File".to_owned(),
             match file {
@@ -850,7 +858,12 @@ impl Module for AstModule {
         };
         let p = &a.parsed;
         Ok(Some(match name {
-            "extent" => extent_object(&p.source, 0, num_traits::AsPrimitive::<u32>::as_(p.source.len()), p.file.as_ref()),
+            "extent" => extent_object(
+                &p.source,
+                0,
+                num_traits::AsPrimitive::<u32>::as_(p.source.len()),
+                p.file.as_ref(),
+            ),
             "parent" => Value::Null,
             "paramblock" => Value::Null,
             _ => return Ok(None),

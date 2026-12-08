@@ -109,11 +109,11 @@ impl FileOut {
     }
 
     fn flush(&self) {
-        self
-            .file
+        self.file
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .flush().ok();
+            .flush()
+            .ok();
     }
 }
 

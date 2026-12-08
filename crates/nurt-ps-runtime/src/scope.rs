@@ -238,7 +238,10 @@ impl Interp {
             "ScriptLineNumber",
             Value::Int32(num_traits::AsPrimitive::<i32>::as_(frame.span.start.line)),
         );
-        object.set_note("OffsetInLine", Value::Int32(num_traits::AsPrimitive::<i32>::as_(frame.span.start.column)));
+        object.set_note(
+            "OffsetInLine",
+            Value::Int32(num_traits::AsPrimitive::<i32>::as_(frame.span.start.column)),
+        );
         object.set_note(
             "ScriptName",
             match &frame.file {

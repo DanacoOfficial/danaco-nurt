@@ -293,7 +293,8 @@ impl ProcessConnection {
     /// Sends `shutdown`, closes standard input and waits for the process.
     pub fn shutdown(mut self) {
         // The process is killed in `drop` when it does not end by itself.
-        self.call(method::SHUTDOWN, &Value::Object(serde_json::Map::new())).ok();
+        self.call(method::SHUTDOWN, &Value::Object(serde_json::Map::new()))
+            .ok();
         self.writer = None;
         let _ = self.wait_for_exit();
     }

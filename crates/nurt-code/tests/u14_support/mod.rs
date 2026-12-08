@@ -812,7 +812,10 @@ impl CodeService for ToyCode {
             found.push(reference(text, *start, *end, role, SpanClass::Code));
         }
         for region in &lexed.spans {
-            let (from, to) = (num_traits::AsPrimitive::<usize>::as_(region.bytes.start), num_traits::AsPrimitive::<usize>::as_(region.bytes.end));
+            let (from, to) = (
+                num_traits::AsPrimitive::<usize>::as_(region.bytes.start),
+                num_traits::AsPrimitive::<usize>::as_(region.bytes.end),
+            );
             for (offset, _) in text[from..to].match_indices(name) {
                 let start = from + offset;
                 if whole_word(text, start, name) {

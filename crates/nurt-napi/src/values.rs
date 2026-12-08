@@ -189,7 +189,14 @@ pub extern "C" fn napi_get_value_int64(
     result: *mut i64,
 ) -> napi_status {
     number_of(env, value, |number| {
-        out(result, if number.is_finite() { num_traits::AsPrimitive::<i64>::as_(number) } else { 0 })
+        out(
+            result,
+            if number.is_finite() {
+                num_traits::AsPrimitive::<i64>::as_(number)
+            } else {
+                0
+            },
+        )
     })
 }
 
@@ -522,7 +529,10 @@ pub extern "C" fn napi_get_value_string_latin1(
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
         let units = scope.as_utf16(value).ok_or(status::STRING_EXPECTED)?;
-        let bytes: Vec<u8> = units.iter().map(|unit| num_traits::AsPrimitive::<u8>::as_(*unit)).collect();
+        let bytes: Vec<u8> = units
+            .iter()
+            .map(|unit| num_traits::AsPrimitive::<u8>::as_(*unit))
+            .collect();
         copy_out(&bytes, buffer.cast::<u8>(), capacity, result)
     })
 }

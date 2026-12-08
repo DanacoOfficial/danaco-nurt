@@ -675,7 +675,10 @@ impl Shell {
                 i64::try_from(self.frames.len()).unwrap_or(0),
                 "main".to_owned(),
             );
-            self.state.vars.set_value("FUNCNAME", Value::Indexed(names)).ok();
+            self.state
+                .vars
+                .set_value("FUNCNAME", Value::Indexed(names))
+                .ok();
         }
         let mut sources: BTreeMap<i64, String> = self
             .frames
@@ -686,10 +689,10 @@ impl Shell {
             .collect();
         let top = i64::try_from(sources.len()).unwrap_or(0);
         sources.insert(top, self.source_names.first().cloned().unwrap_or_default());
-        self
-            .state
+        self.state
             .vars
-            .set_value("BASH_SOURCE", Value::Indexed(sources)).ok();
+            .set_value("BASH_SOURCE", Value::Indexed(sources))
+            .ok();
         let mut lines: BTreeMap<i64, String> = self
             .frames
             .iter()
@@ -704,10 +707,10 @@ impl Shell {
             .collect();
         let end = i64::try_from(lines.len()).unwrap_or(0);
         lines.insert(end, "0".to_owned());
-        self
-            .state
+        self.state
             .vars
-            .set_value("BASH_LINENO", Value::Indexed(lines)).ok();
+            .set_value("BASH_LINENO", Value::Indexed(lines))
+            .ok();
     }
 
     /// Checks the nesting depth before a call, `eval` or `source`.

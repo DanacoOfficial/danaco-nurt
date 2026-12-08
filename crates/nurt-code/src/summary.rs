@@ -502,7 +502,8 @@ pub fn render_markdown_in(summary: &SessionSummary, base: Option<&str>) -> Strin
             out,
             "\n{} of the range expired, so their changes are not listed.",
             plural(expired, "operation", "operations")
-        ).ok();
+        )
+        .ok();
     }
     for (directory, files) in by_directory(&summary.files, base) {
         write!(out, "\n## {directory}\n\n").ok();

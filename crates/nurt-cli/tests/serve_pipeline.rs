@@ -109,7 +109,9 @@ impl Read for Lockstep {
 
 impl BufRead for Lockstep {
     fn fill_buf(&mut self) -> io::Result<&[u8]> {
-        if num_traits::AsPrimitive::<usize>::as_(self.current.position()) >= self.current.get_ref().len() {
+        if num_traits::AsPrimitive::<usize>::as_(self.current.position())
+            >= self.current.get_ref().len()
+        {
             if let Some(id) = self.awaited.take() {
                 self.wire.wait_for_reply(id);
             }

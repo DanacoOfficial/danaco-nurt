@@ -357,7 +357,12 @@ fn general_text(number: Num, precision: usize, upper: bool) -> String {
     while digits.len() > 1 && digits.ends_with('0') {
         digits.pop();
     }
-    let text = layout_digits(negative, &digits, exponent, num_traits::AsPrimitive::<i32>::as_(precision));
+    let text = layout_digits(
+        negative,
+        &digits,
+        exponent,
+        num_traits::AsPrimitive::<i32>::as_(precision),
+    );
     if upper { text } else { text.replace('E', "e") }
 }
 

@@ -170,7 +170,10 @@ impl Fixture {
         let signature = gix::actor::Signature {
             name: "Fixture".into(),
             email: "fixture@example.com".into(),
-            time: gix::date::Time::new(FIXTURE_SECONDS + num_traits::AsPrimitive::<i64>::as_(parents.len()), 0),
+            time: gix::date::Time::new(
+                FIXTURE_SECONDS + num_traits::AsPrimitive::<i64>::as_(parents.len()),
+                0,
+            ),
         };
         let message = format!("commit {} on {branch}\n", files.len() + parents.len());
         let commit = gix::objs::Commit {

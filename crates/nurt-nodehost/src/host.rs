@@ -203,7 +203,8 @@ fn sync_library_hooks(scope: &mut dyn Scope, state: &Rc<HostState>) {
                 match extra {
                     Some(parent) => scope.call(function, receiver, &[promise, parent]),
                     None => scope.call(function, receiver, &[promise]),
-                }.ok();
+                }
+                .ok();
             },
         ))
     } else {
@@ -282,15 +283,17 @@ pub(crate) fn report_uncaught(
         print_fatal(scope, state, error);
         return Err(env.request_exit(exit_code::UNCAUGHT_EXCEPTION));
     };
-    let verdict = num_traits::AsPrimitive::<i64>::as_(scope
-        .get_named(internals, "fatal")
-        .and_then(|function| {
-            let origin_value = scope.string(origin)?;
-            scope.call(function, internals, &[error, origin_value])
-        })
-        .ok()
-        .and_then(|value| scope.as_number(value))
-        .unwrap_or(1.0));
+    let verdict = num_traits::AsPrimitive::<i64>::as_(
+        scope
+            .get_named(internals, "fatal")
+            .and_then(|function| {
+                let origin_value = scope.string(origin)?;
+                scope.call(function, internals, &[error, origin_value])
+            })
+            .ok()
+            .and_then(|value| scope.as_number(value))
+            .unwrap_or(1.0),
+    );
     if verdict == -1 {
         return Ok(());
     }
@@ -385,9 +388,10 @@ fn install_host_object(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult
     scope.set_method(host, "signalUnwatch", 1, move |scope, call| {
         let id_value = call.arg(scope, 0);
         if let Some(raw) = scope.as_number(id_value) {
-            unwatch_state
-                .lp
-                .handle_close(HandleId::from_raw(num_traits::AsPrimitive::<u64>::as_(raw)), None);
+            unwatch_state.lp.handle_close(
+                HandleId::from_raw(num_traits::AsPrimitive::<u64>::as_(raw)),
+                None,
+            );
         }
         Ok(scope.undefined())
     })?;
@@ -709,7 +713,9 @@ fn install_loop_hooks(state: &Rc<HostState>) {
                 } else {
                     PromiseRejectEvent::RejectWithNoHandler
                 };
-                hooks.report_rejection(scope, kind, event.promise, event.reason).ok();
+                hooks
+                    .report_rejection(scope, kind, event.promise, event.reason)
+                    .ok();
                 return;
             }
             TaskQueue::from_scope(scope).record_rejection(

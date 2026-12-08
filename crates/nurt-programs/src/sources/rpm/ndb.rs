@@ -119,7 +119,8 @@ mod tests {
             let slot = HEADER_SIZE + number * SLOT_SIZE;
             out[slot..slot + 4].copy_from_slice(&SLOT_MAGIC.to_le_bytes());
             out[slot + 4..slot + 8].copy_from_slice(&index.to_le_bytes());
-            out[slot + 8..slot + 12].copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(offset).to_le_bytes());
+            out[slot + 8..slot + 12]
+                .copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(offset).to_le_bytes());
             out.extend(BLOB_MAGIC.to_le_bytes());
             out.extend(index.to_le_bytes());
             out.extend(0u32.to_le_bytes());

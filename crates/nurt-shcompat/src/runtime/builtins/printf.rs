@@ -622,7 +622,10 @@ fn format_once(
 fn format_integer(value: i128, conversion: char, spec: &Spec) -> Vec<u8> {
     let (negative, magnitude) = match conversion {
         'd' | 'i' => (value < 0, value.unsigned_abs()),
-        _ => (false, u128::from(num_traits::AsPrimitive::<u64>::as_(value))),
+        _ => (
+            false,
+            u128::from(num_traits::AsPrimitive::<u64>::as_(value)),
+        ),
     };
     let mut digits = match conversion {
         'o' => format!("{magnitude:o}"),

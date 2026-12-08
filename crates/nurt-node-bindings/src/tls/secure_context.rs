@@ -84,7 +84,9 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 }
 
 fn version_of(scope: &mut dyn Scope, value: Value) -> Option<u32> {
-    scope.as_number(value).map(num_traits::AsPrimitive::<u32>::as_)
+    scope
+        .as_number(value)
+        .map(num_traits::AsPrimitive::<u32>::as_)
 }
 
 fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
@@ -112,7 +114,9 @@ fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 fn set_options(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
-    let options = scope.as_number(value).map_or(0, num_traits::AsPrimitive::<u32>::as_);
+    let options = scope
+        .as_number(value)
+        .map_or(0, num_traits::AsPrimitive::<u32>::as_);
     context.borrow_mut().set_options(options);
     Ok(scope.undefined())
 }

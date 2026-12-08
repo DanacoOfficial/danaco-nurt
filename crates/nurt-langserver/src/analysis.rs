@@ -299,7 +299,8 @@ fn correction_diagnostic(correction: &Correction, range: Range) -> Diagnostic {
         message,
         "{} {class}: {} → {} ({})",
         correction.rule, correction.from, correction.to, correction.kind
-    ).ok();
+    )
+    .ok();
     if !correction.alternatives.is_empty() {
         write!(message, "; also: {}", correction.alternatives.join(", ")).ok();
     }
@@ -347,7 +348,8 @@ fn error_message(error: &Error) -> String {
             message,
             "\ncandidate {}: {}",
             candidate.rank, candidate.program
-        ).ok();
+        )
+        .ok();
     }
     for step in &error.next_steps {
         write!(message, "\nnext step: {step}").ok();

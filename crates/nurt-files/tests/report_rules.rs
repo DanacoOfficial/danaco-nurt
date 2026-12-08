@@ -112,7 +112,10 @@ fn the_helper_accepts_changes_without_a_rename() {
         support_report::assert_changes_valid("write", &changes);
         support_report::assert_changes_valid("write", &[]);
     }));
-    assert!(accepted.is_ok(), "the helper accepts changes without a rename");
+    assert!(
+        accepted.is_ok(),
+        "the helper accepts changes without a rename"
+    );
 }
 
 #[test]

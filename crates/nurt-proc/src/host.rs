@@ -318,9 +318,9 @@ impl Capture {
     /// Waits up to `timeout` until both streams ended.
     fn wait_closed(&self, timeout: Duration) {
         let state = lock(&self.state);
-        self
-            .closed
-            .wait_timeout_while(state, timeout, |state| state.open > 0).ok();
+        self.closed
+            .wait_timeout_while(state, timeout, |state| state.open > 0)
+            .ok();
     }
 
     fn take(&self) -> Streams {

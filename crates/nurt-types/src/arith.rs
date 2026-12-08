@@ -376,7 +376,9 @@ fn scale_size(size: Size, factor: f64, op: Op) -> Result<Value> {
         return Err(overflow(op.symbol(), "size"));
     }
     // The value is a whole number in [0, 2^64), so the conversion is exact.
-    Ok(Value::Size(Size::from_bytes(num_traits::AsPrimitive::<u64>::as_(bytes))))
+    Ok(Value::Size(Size::from_bytes(
+        num_traits::AsPrimitive::<u64>::as_(bytes),
+    )))
 }
 
 fn scale_duration(duration: Duration, factor: f64, op: Op) -> Result<Value> {
@@ -385,7 +387,9 @@ fn scale_duration(duration: Duration, factor: f64, op: Op) -> Result<Value> {
         return Err(overflow(op.symbol(), "duration"));
     }
     // The value is a whole number in [-2^63, 2^63), so the conversion is exact.
-    Ok(Value::Duration(Duration::from_millis(num_traits::AsPrimitive::<i64>::as_(millis))))
+    Ok(Value::Duration(Duration::from_millis(
+        num_traits::AsPrimitive::<i64>::as_(millis),
+    )))
 }
 
 fn finite(result: f64, op: Op) -> Result<Value> {

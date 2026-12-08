@@ -19,7 +19,7 @@
 //!
 //! An effect stage observes every target in the plan step ([`observe`]),
 //! checks `if_match` against the observation ([`check_if_match`]) and
-//! declares the target with [`Observed::expect`]; the journal repeats the
+//! declares the target with [`Observed::expectation`]; the journal repeats the
 //! check atomically with the change and fails with `E_STALE` when the target
 //! changed in between.
 

@@ -1687,7 +1687,8 @@ impl Bytes {
             // A chunk of n bytes is written as n + 1 digits followed by padding.
             let significant = chunk.len() + 1;
             for index in 0..BASE64_GROUP_DIGITS {
-                let shift = num_traits::AsPrimitive::<u32>::as_(BASE64_GROUP_DIGITS - 1 - index) * BASE64_DIGIT_BITS;
+                let shift = num_traits::AsPrimitive::<u32>::as_(BASE64_GROUP_DIGITS - 1 - index)
+                    * BASE64_DIGIT_BITS;
                 text.push(if index < significant {
                     base64_digit(group >> shift)
                 } else {

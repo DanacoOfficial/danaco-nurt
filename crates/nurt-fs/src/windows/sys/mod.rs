@@ -492,7 +492,7 @@ impl Fs for WindowsFs {
             if read == 0 {
                 break;
             }
-            hasher.update(&buffer[..read]);
+            hasher.update(buffer.get(..read).unwrap_or_default());
         }
         Ok(ContentHash(hasher.finalize().into()))
     }

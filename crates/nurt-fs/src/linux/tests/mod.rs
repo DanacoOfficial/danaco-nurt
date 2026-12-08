@@ -1486,7 +1486,8 @@ fn free_space_shrinks_after_written_and_flushed_data() {
         let mut file = File::create(&path).expect("probe file");
         // Incompressible data: a file system that compresses blocks (ZFS, btrfs)
         // would otherwise show no decrease for a constant fill.
-        let mut state = 0x9e37_79b9_7f4a_7c15_u64 ^ (num_traits::AsPrimitive::<u64>::as_(attempt) + 1);
+        let mut state =
+            0x9e37_79b9_7f4a_7c15_u64 ^ (num_traits::AsPrimitive::<u64>::as_(attempt) + 1);
         let data: Vec<u8> = (0..SPACE_PROBE)
             .map(|_| {
                 state ^= state << 13;

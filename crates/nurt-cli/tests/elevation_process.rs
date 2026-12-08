@@ -241,7 +241,8 @@ fn sudo_writes_a_system_file_and_undo_removes_it() {
     let target = "/etc/nurt-test-priv.conf";
     Command::new("sudo")
         .args(["-n", "rm", "-f", target])
-        .status().ok();
+        .status()
+        .ok();
     let config = "[privilege]\nbackends = [\"sudo\"]\n";
     let write = format!("write \"{target}\" \"a=1\\n\" mode: create privilege: elevated");
     let home = tempfile::tempdir().unwrap();
@@ -275,7 +276,8 @@ fn sudo_writes_a_system_file_and_undo_removes_it() {
     );
     Command::new("sudo")
         .args(["-n", "rm", "-f", target])
-        .status().ok();
+        .status()
+        .ok();
 }
 
 #[cfg(unix)]

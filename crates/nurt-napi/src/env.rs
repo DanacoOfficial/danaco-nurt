@@ -324,7 +324,10 @@ pub(crate) fn from_napi(raw: napi_value) -> Option<Value> {
     if slot == 0 {
         return None;
     }
-    Some(Value::from_raw(slot - 1, num_traits::AsPrimitive::<u32>::as_(bits)))
+    Some(Value::from_raw(
+        slot - 1,
+        num_traits::AsPrimitive::<u32>::as_(bits),
+    ))
 }
 
 /// Decodes a value argument; `napi_invalid_arg` for `NULL`.

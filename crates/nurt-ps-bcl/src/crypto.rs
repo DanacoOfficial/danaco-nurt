@@ -679,7 +679,9 @@ fn random_call(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberRe
             if max <= 0 {
                 return Err(arg_range("toExclusive"));
             }
-            Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(random_below(num_traits::AsPrimitive::<u32>::as_(max))))))
+            Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                random_below(num_traits::AsPrimitive::<u32>::as_(max)),
+            ))))
         }
         ("getint32", 2) => {
             let (min, max) = (to_i32(cx, &arg(args, 0))?, to_i32(cx, &arg(args, 1))?);
@@ -692,7 +694,9 @@ fn random_call(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberRe
             } else {
                 u64::from(random_below(num_traits::AsPrimitive::<u32>::as_(span)))
             };
-            Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(i64::from(min) + num_traits::AsPrimitive::<i64>::as_(offset)))))
+            Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                i64::from(min) + num_traits::AsPrimitive::<i64>::as_(offset),
+            ))))
         }
         _ => Ok(None),
     }
@@ -883,7 +887,9 @@ impl Module for DeriveModule {
             return Ok(None);
         };
         Ok(match name {
-            "iterationcount" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(state.iterations))),
+            "iterationcount" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                state.iterations,
+            ))),
             "salt" => Some(byte_array(cx, &state.salt)),
             "hashalgorithm" => Some(hash_name_value(state.kind.name())?),
             _ => None,
@@ -1339,7 +1345,9 @@ impl Module for AesModule {
             ("generatekey", 0) => {
                 let mut guard = state.0.lock();
                 let bits = guard.key_bits;
-                guard.key = Some(random_bytes(num_traits::AsPrimitive::<usize>::as_(bits / 8)));
+                guard.key = Some(random_bytes(num_traits::AsPrimitive::<usize>::as_(
+                    bits / 8,
+                )));
                 Ok(Some(Value::AutomationNull))
             }
             ("generateiv", 0) => {
@@ -1502,7 +1510,9 @@ impl Module for TransformModule {
                 {
                     *slot = Value::Byte(*byte);
                 }
-                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(out.len()))))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    out.len(),
+                ))))
             }
             _ => Ok(None),
         }
@@ -1510,7 +1520,9 @@ impl Module for TransformModule {
 
     fn obj_get(&self, _obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
-            "inputblocksize" | "outputblocksize" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(BLOCK))),
+            "inputblocksize" | "outputblocksize" => {
+                Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(BLOCK)))
+            }
             "canreusetransform" | "cantransformmultipleblocks" => Some(Value::Bool(true)),
             _ => None,
         })

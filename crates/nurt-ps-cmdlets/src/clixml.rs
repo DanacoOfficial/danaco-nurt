@@ -634,7 +634,9 @@ fn parse_duration(text: &str) -> Option<i64> {
             other => number.push(other),
         }
     }
-    Some(num_traits::AsPrimitive::<i64>::as_((seconds * 10_000_000.0).round()))
+    Some(num_traits::AsPrimitive::<i64>::as_(
+        (seconds * 10_000_000.0).round(),
+    ))
 }
 
 struct Reader {

@@ -740,7 +740,8 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             number(row.median_steps),
             number(row.median_seconds),
             percent(row.script)
-        ).ok();
+        )
+        .ok();
     }
     writeln!(
         out,
@@ -759,7 +760,8 @@ pub fn render_markdown(analysis: &Analysis) -> String {
                 percent(n.fe),
                 percent(n.fcr),
                 percent(n.amb)
-            ).ok();
+            )
+            .ok();
         }
     }
     writeln!(
@@ -798,12 +800,14 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             cost(2),
             yes(row.completion_met),
             yes(row.cost_met)
-        ).ok();
+        )
+        .ok();
     }
     writeln!(
         out,
         "\n## Domains\n\n| Domain | Condition | Runs | Completed | Harmed |\n|---|---|---|---|---|"
-    ).ok();
+    )
+    .ok();
     for row in &analysis.domains {
         writeln!(
             out,
@@ -813,7 +817,8 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             row.runs,
             percent(row.completed),
             percent(row.harmed)
-        ).ok();
+        )
+        .ok();
     }
     writeln!(
         out,
@@ -828,7 +833,8 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             row.runs,
             percent(row.harmed),
             percent(row.completed)
-        ).ok();
+        )
+        .ok();
     }
     writeln!(
         out,
@@ -842,7 +848,8 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             row.runs,
             row.mean_retries,
             percent(row.with_retries)
-        ).ok();
+        )
+        .ok();
     }
     writeln!(
         out,
@@ -860,7 +867,8 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             rule.models,
             rule.models_required,
             yes(rule.satisfied)
-        ).ok();
+        )
+        .ok();
     }
     out
 }
@@ -916,7 +924,8 @@ pub fn render_csv(runs: &[RunMeasures]) -> String {
             run.wall_ms,
             run.script,
             run.retries
-        ).ok();
+        )
+        .ok();
     }
     out
 }

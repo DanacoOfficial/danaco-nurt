@@ -526,7 +526,8 @@ impl LanguageServer {
             Value::Null,
             SHUTDOWN_REPLY_WAIT,
             &CancelToken::new(),
-        ).ok();
+        )
+        .ok();
         send(&self.shared, &Message::notification("exit", Value::Null));
         mark_closed(&self.shared, None);
         lock(&self.shared.child).wait_timeout(EXIT_GRACE).ok();

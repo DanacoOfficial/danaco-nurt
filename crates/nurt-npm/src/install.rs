@@ -132,7 +132,9 @@ pub fn unpack(data: &[u8], target: &Path) -> Result<(), String> {
 fn remove_path(path: &Path) {
     match std::fs::symlink_metadata(path) {
         Ok(meta) if meta.file_type().is_symlink() || meta.is_file() => {
-            std::fs::remove_file(path).or_else(|_| std::fs::remove_dir(path)).ok();
+            std::fs::remove_file(path)
+                .or_else(|_| std::fs::remove_dir(path))
+                .ok();
         }
         Ok(_) => {
             std::fs::remove_dir_all(path).ok();
@@ -468,7 +470,8 @@ pub fn reify(
         std::fs::write(
             &hidden,
             crate::manifest::to_json(&placed.to_lock(&root), "  "),
-        ).ok();
+        )
+        .ok();
     }
     Ok((report, placed))
 }

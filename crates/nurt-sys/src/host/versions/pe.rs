@@ -322,10 +322,12 @@ mod tests {
         const RAW_OFFSET: usize = 0x200;
         let mut image = vec![0u8; RAW_OFFSET];
         image[0..2].copy_from_slice(b"MZ");
-        image[DOS_LFANEW..DOS_LFANEW + 4].copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(HEADER).to_le_bytes());
+        image[DOS_LFANEW..DOS_LFANEW + 4]
+            .copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(HEADER).to_le_bytes());
         image[HEADER..HEADER + 4].copy_from_slice(PE_SIGNATURE);
         image[HEADER + 6..HEADER + 8].copy_from_slice(&1u16.to_le_bytes());
-        image[HEADER + 20..HEADER + 22].copy_from_slice(&num_traits::AsPrimitive::<u16>::as_(OPTIONAL_SIZE).to_le_bytes());
+        image[HEADER + 20..HEADER + 22]
+            .copy_from_slice(&num_traits::AsPrimitive::<u16>::as_(OPTIONAL_SIZE).to_le_bytes());
         let optional = HEADER + COFF_END;
         image[optional..optional + 2].copy_from_slice(&PE32_PLUS_MAGIC.to_le_bytes());
         let directory = optional + PE32_PLUS_DIRECTORIES + RESOURCE_DIRECTORY * 8;

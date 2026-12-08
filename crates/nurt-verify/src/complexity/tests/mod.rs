@@ -71,7 +71,10 @@ fn check(json: &str) {
         .iter()
         .map(|item| {
             let message = item.message.split(':').next().unwrap_or("").to_owned();
-            (message, item.value.map_or(0, num_traits::AsPrimitive::<u32>::as_))
+            (
+                message,
+                item.value.map_or(0, num_traits::AsPrimitive::<u32>::as_),
+            )
         })
         .collect();
     assert_eq!(found, sample.findings);

@@ -311,9 +311,11 @@ step_shell_scripts() {
   # The scripts under tests/d1/corpus/migrate and tests/d5/corpus/code are inputs of the
   # migration and symbol tests and contain faulty shell code on purpose.
   # The scripts under tests/corpus/scripts are frozen copies of public
-  # scripts and of the scripts of this repository, kept unchanged. The set
-  # is the set of the job Shell scripts of ci.yml.
-  git ls-files -z '*.sh' ':!tests/d1/corpus/migrate' ':!tests/d5/corpus/code' ':!tests/corpus/scripts' \
+  # scripts and of the scripts of this repository, kept unchanged. The scripts
+  # under crates/nurt-shcompat/tests/corpus are the conformance cases of the
+  # shell compatibility tests and contain faulty shell code on purpose. The
+  # set is the set of the job Shell scripts of ci.yml.
+  git ls-files -z '*.sh' ':!tests/d1/corpus/migrate' ':!tests/d5/corpus/code' ':!tests/corpus/scripts' ':!crates/nurt-shcompat/tests/corpus' \
     | xargs -0 --no-run-if-empty shellcheck --shell=bash
 }
 

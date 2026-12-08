@@ -342,7 +342,8 @@ pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
                                     shell
                                         .state
                                         .vars
-                                        .set_scalar("POSIXLY_CORRECT", "y".to_owned()).ok();
+                                        .set_scalar("POSIXLY_CORRECT", "y".to_owned())
+                                        .ok();
                                 } else {
                                     shell.state.vars.unset("POSIXLY_CORRECT").ok();
                                 }

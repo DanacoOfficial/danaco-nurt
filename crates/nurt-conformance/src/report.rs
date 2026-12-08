@@ -265,7 +265,8 @@ impl ConformanceReport {
             out,
             "suite {} ({} cases), {}",
             self.suite.version, self.suite.cases, self.implementation.command
-        ).ok();
+        )
+        .ok();
         for (name, counts) in [
             ("mandatory", summary.mandatory),
             ("optional", summary.optional),
@@ -274,7 +275,8 @@ impl ConformanceReport {
                 out,
                 "{name}: {} passed, {} failed, {} skipped",
                 counts.passed, counts.failed, counts.skipped
-            ).ok();
+            )
+            .ok();
         }
         let verdict = match (summary.conformant, self.mandatory_passed()) {
             (true, _) => "conformant",
@@ -287,7 +289,8 @@ impl ConformanceReport {
             writeln!(
                 out,
                 "result: {verdict} ({skipped} mandatory case(s) skipped)"
-            ).ok();
+            )
+            .ok();
         } else {
             writeln!(out, "result: {verdict}").ok();
         }

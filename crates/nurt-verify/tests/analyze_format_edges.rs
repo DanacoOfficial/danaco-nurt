@@ -75,7 +75,10 @@ fn format_previews_a_large_rewrite_as_removed_and_added_lines_up_to_the_sample_l
         .file(".prettierrc", "{}")
         .file("src/big.ts", &before)
         .install("prettier");
-    let values = [("sample_lines", Value::Int(num_traits::AsPrimitive::<i64>::as_(SAMPLE_LINES)))];
+    let values = [(
+        "sample_lines",
+        Value::Int(num_traits::AsPrimitive::<i64>::as_(SAMPLE_LINES)),
+    )];
     let planned = plan(
         &workspace.context(),
         "analyze.format",

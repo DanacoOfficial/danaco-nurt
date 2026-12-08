@@ -93,7 +93,8 @@ fn apply_options(shell: &mut Shell, options: &ShellOptions) {
         shell
             .state
             .vars
-            .set_scalar("POSIXLY_CORRECT", "y".to_owned()).ok();
+            .set_scalar("POSIXLY_CORRECT", "y".to_owned())
+            .ok();
     }
 }
 
@@ -418,7 +419,9 @@ pub(crate) fn run_request(request: &Request) -> i32 {
         // editor off for a shell that has no terminal.
         let editing = shell.state.options.shopt("set:emacs");
         shell.state.options.set_shopt("set:emacs", true);
-        shell.run_script_text(if minus { "set -o\n" } else { "set +o\n" }, false).ok();
+        shell
+            .run_script_text(if minus { "set -o\n" } else { "set +o\n" }, false)
+            .ok();
         shell.state.options.set_shopt("set:emacs", editing);
     }
     let interactive = is_interactive(request);
@@ -442,7 +445,8 @@ pub(crate) fn run_request(request: &Request) -> i32 {
                 shell
                     .state
                     .vars
-                    .set_scalar("HISTFILE", format!("{home}/.bash_history")).ok();
+                    .set_scalar("HISTFILE", format!("{home}/.bash_history"))
+                    .ok();
             }
             for name in ["HISTSIZE", "HISTFILESIZE"] {
                 if !shell.state.vars.is_set(name) {
@@ -465,11 +469,13 @@ pub(crate) fn run_request(request: &Request) -> i32 {
         shell
             .state
             .vars
-            .set_value("BASH_ARGC", Value::Indexed(count)).ok();
+            .set_value("BASH_ARGC", Value::Indexed(count))
+            .ok();
         shell
             .state
             .vars
-            .set_value("BASH_ARGV", Value::Indexed(values)).ok();
+            .set_value("BASH_ARGV", Value::Indexed(values))
+            .ok();
     }
     if !request.options.restricted {
         import_functions(&mut shell);
@@ -487,7 +493,8 @@ pub(crate) fn run_request(request: &Request) -> i32 {
                 shell
                     .state
                     .vars
-                    .set_scalar("BASH_EXECUTION_STRING", text.clone()).ok();
+                    .set_scalar("BASH_EXECUTION_STRING", text.clone())
+                    .ok();
             }
             run_top(&mut shell, text)
         }

@@ -85,19 +85,22 @@ pub(crate) fn render(report: &MigrationReport, blocks: &[Block]) -> String {
         summary.assumption,
         summary.impossible,
         summary.error,
-    ).ok();
+    )
+    .ok();
     if let Some(untranslated) = &report.untranslated {
         writeln!(
             text,
             "# Untranslated statements: {untranslated}; each is described below with its problem."
-        ).ok();
+        )
+        .ok();
     }
     if let Some(base) = &report.base {
         writeln!(
             text,
             "# Relative paths require the invocation parameter base: {}",
             json!(base)
-        ).ok();
+        )
+        .ok();
     }
     let mut previous_end = None;
     for block in blocks {

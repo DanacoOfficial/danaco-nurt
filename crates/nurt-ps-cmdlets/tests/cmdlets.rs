@@ -555,7 +555,11 @@ fn measure_all_stats() {
     assert!((number_of(&mut out, "Average")).total_cmp(&2.0).is_eq());
     assert!((number_of(&mut out, "Maximum")).total_cmp(&3.0).is_eq());
     assert!((number_of(&mut out, "Minimum")).total_cmp(&1.0).is_eq());
-    assert!((number_of(&mut out, "StandardDeviation")).total_cmp(&1.0).is_eq());
+    assert!(
+        (number_of(&mut out, "StandardDeviation"))
+            .total_cmp(&1.0)
+            .is_eq()
+    );
 }
 
 #[test]

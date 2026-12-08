@@ -484,7 +484,10 @@ fn web_response(answer: &Answer) -> Value {
     let base = custom_typed(
         &["System.Net.Http.HttpResponseMessage", "System.Object"],
         vec![
-            ("StatusCode", Value::Int32(num_traits::AsPrimitive::<i32>::as_(answer.status))),
+            (
+                "StatusCode",
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(answer.status)),
+            ),
             ("ReasonPhrase", Value::from(reason_phrase(answer.status))),
             (
                 "IsSuccessStatusCode",
@@ -507,7 +510,10 @@ fn web_response(answer: &Answer) -> Value {
         vec![
             ("BaseResponse", base),
             ("Content", content),
-            ("StatusCode", Value::Int32(num_traits::AsPrimitive::<i32>::as_(answer.status))),
+            (
+                "StatusCode",
+                Value::Int32(num_traits::AsPrimitive::<i32>::as_(answer.status)),
+            ),
             (
                 "StatusDescription",
                 Value::from(reason_phrase(answer.status)),
@@ -516,7 +522,11 @@ fn web_response(answer: &Answer) -> Value {
             ("Headers", headers_table(answer)),
             (
                 "RawContentLength",
-                Value::Int64(answer.bytes.max(num_traits::AsPrimitive::<i64>::as_(answer.body.len()))),
+                Value::Int64(
+                    answer
+                        .bytes
+                        .max(num_traits::AsPrimitive::<i64>::as_(answer.body.len())),
+                ),
             ),
             ("Images", Value::array(Vec::new())),
             ("InputFields", Value::array(Vec::new())),
@@ -571,8 +581,11 @@ fn rest_method_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
         return Ok(());
     };
     if let Some(name) = args.text(cx, "StatusCodeVariable") {
-        cx.session()
-            .set_variable(&name, Value::Int32(num_traits::AsPrimitive::<i32>::as_(answer.status)), &plain_variable())?;
+        cx.session().set_variable(
+            &name,
+            Value::Int32(num_traits::AsPrimitive::<i32>::as_(answer.status)),
+            &plain_variable(),
+        )?;
     }
     if let Some(name) = args.text(cx, "ResponseHeadersVariable") {
         let table = PsHashtable::new(false);

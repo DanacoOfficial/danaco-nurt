@@ -201,7 +201,8 @@ fn sync_editor_history(editor: &mut Reedline, shell: &Shell) {
     let list = editor.history_mut();
     list.clear().ok();
     for entry in &shell.history.entries {
-        list.save(HistoryItem::from_command_line(entry.text.clone())).ok();
+        list.save(HistoryItem::from_command_line(entry.text.clone()))
+            .ok();
     }
 }
 
@@ -219,11 +220,16 @@ fn run_bound_command(shell: &mut Shell, editor: &mut Reedline, host: &str) {
     };
     let line = editor.current_buffer_contents().to_owned();
     let point = editor.current_insertion_point();
-    shell.state.vars.set_scalar("READLINE_LINE", line.clone()).ok();
     shell
         .state
         .vars
-        .set_scalar("READLINE_POINT", point.to_string()).ok();
+        .set_scalar("READLINE_LINE", line.clone())
+        .ok();
+    shell
+        .state
+        .vars
+        .set_scalar("READLINE_POINT", point.to_string())
+        .ok();
     let saved = shell.state.status;
     shell.run_script_text(&command, false).ok();
     shell.state.status = saved;
@@ -486,7 +492,11 @@ fn update_window_size(shell: &mut Shell) {
     }
     if let Some((rows, columns)) = sys::window_size(2).or_else(|| sys::window_size(0)) {
         shell.state.vars.set_scalar("LINES", rows.to_string()).ok();
-        shell.state.vars.set_scalar("COLUMNS", columns.to_string()).ok();
+        shell
+            .state
+            .vars
+            .set_scalar("COLUMNS", columns.to_string())
+            .ok();
     }
 }
 

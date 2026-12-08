@@ -111,7 +111,10 @@ fn stat_fields_follow_the_order_of_node() {
     assert!(record.is_file());
     assert!(!record.is_dir());
     assert_eq!(record.fields[stat::SIZE], 5);
-    assert_eq!(num_traits::AsPrimitive::<u32>::as_(record.get(stat::MODE)) & stat::S_IFMT, stat::S_IFREG);
+    assert_eq!(
+        num_traits::AsPrimitive::<u32>::as_(record.get(stat::MODE)) & stat::S_IFMT,
+        stat::S_IFREG
+    );
     assert!(record.fields[stat::MTIME_SEC] > 1_000_000_000);
     assert!(record.fields[stat::MTIME_NSEC] >= 0);
     assert!(record.fields[stat::MTIME_NSEC] < 1_000_000_000);

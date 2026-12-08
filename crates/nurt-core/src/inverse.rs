@@ -609,7 +609,8 @@ impl Engine {
         log.append(&InverseOperation {
             undone: true,
             ..entry.clone()
-        }).ok();
+        })
+        .ok();
         let Some(companion) = companion else {
             return last;
         };
@@ -646,7 +647,8 @@ fn mark_restoring(log: &InverseLog, response: &Response, op: u64) {
         log.append(&InverseOperation {
             restores: Some(op),
             ..kept
-        }).ok();
+        })
+        .ok();
     }
 }
 
@@ -661,7 +663,8 @@ fn carry_companion(log: &InverseLog, last: Option<&Response>, restored: &Respons
         log.append(&InverseOperation {
             companion: Some(companion),
             ..kept
-        }).ok();
+        })
+        .ok();
     }
 }
 

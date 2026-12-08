@@ -100,7 +100,8 @@ fn a_file_system_is_mounted_and_unmounted_through_system_calls() {
     let _restore = Restore(|| {
         std::process::Command::new("/bin/umount")
             .arg(&target)
-            .output().ok();
+            .output()
+            .ok();
     });
     run_command(
         "mount",
@@ -141,7 +142,8 @@ fn a_kernel_module_is_loaded_and_unloaded_through_system_calls() {
     let _restore = Restore(|| {
         std::process::Command::new("/sbin/rmmod")
             .arg(module)
-            .output().ok();
+            .output()
+            .ok();
     });
     run_command("modules.load", &[("name", text(module))]);
     assert!(loaded());
@@ -173,7 +175,8 @@ fn a_route_is_added_and_removed_through_netlink() {
     let _restore = Restore(|| {
         std::process::Command::new("/sbin/ip")
             .args(["route", "del", "198.51.100.0/24"])
-            .output().ok();
+            .output()
+            .ok();
     });
     run(
         &RouteChange::ADD,
@@ -210,7 +213,8 @@ fn the_time_zone_and_network_time_are_changed_through_timedated() {
     let _restore = Restore(|| {
         std::process::Command::new("/usr/bin/timedatectl")
             .args(["set-timezone", if zone.is_empty() { "UTC" } else { &zone }])
-            .output().ok();
+            .output()
+            .ok();
     });
     let other = if current.ends_with("Pacific/Auckland") {
         "UTC"

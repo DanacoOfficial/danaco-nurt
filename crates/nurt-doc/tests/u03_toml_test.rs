@@ -133,9 +133,8 @@ fn scalar_matches(actual: &Value, object: &serde_json::Map<String, Json>) -> boo
         ("string", Value::Text(value)) => value == text,
         ("integer", Value::Int(value)) => text.parse() == Ok(*value),
         ("bool", Value::Bool(value)) => text.parse() == Ok(*value),
-        ("float", Value::Number(value)) => {
-            float_of(text).is_some_and(|e| e.total_cmp(value).is_eq() || (e.is_nan() && value.is_nan()))
-        }
+        ("float", Value::Number(value)) => float_of(text)
+            .is_some_and(|e| e.total_cmp(value).is_eq() || (e.is_nan() && value.is_nan())),
         ("datetime", Value::Date(date)) => {
             date.kind == DateKind::OffsetDateTime && same_datetime(&date.text, text)
         }

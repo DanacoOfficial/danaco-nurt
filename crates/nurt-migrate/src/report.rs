@@ -226,7 +226,8 @@ impl Item {
             self.line,
             self.column,
             self.status.as_str()
-        ).ok();
+        )
+        .ok();
         if let Some(code) = self.code {
             write!(text, ": {}", code.as_str()).ok();
             if let Some(reason) = self.reason {
@@ -378,7 +379,8 @@ impl MigrationReport {
             summary.assumption,
             summary.impossible,
             summary.error,
-        ).ok();
+        )
+        .ok();
         for item in &self.items {
             item.write_text(&mut text);
         }

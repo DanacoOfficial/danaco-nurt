@@ -335,7 +335,11 @@ fn unified_times_convert_without_loss_above_microseconds() {
     assert_eq!(instant_from_unix_nanos_f64(2.6), Some(at(3)));
     assert_eq!(instant_from_unix_nanos_f64(-1.0e19), None);
     assert_eq!(instant_from_unix_nanos_f64(f64::NAN), None);
-    assert!((unix_seconds(at(FIRST_NANOS))).total_cmp(&1_763_720_130.25).is_eq());
+    assert!(
+        (unix_seconds(at(FIRST_NANOS)))
+            .total_cmp(&1_763_720_130.25)
+            .is_eq()
+    );
     assert!((unix_seconds(at(-500_000_000))).total_cmp(&-0.5).is_eq());
 }
 

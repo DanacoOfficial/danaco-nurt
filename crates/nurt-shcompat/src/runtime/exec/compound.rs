@@ -369,10 +369,10 @@ impl Shell {
                 ends.insert(0, from_child_read.to_string());
                 ends.insert(1, to_child_write.to_string());
                 self.state.vars.set_value(&name, Value::Indexed(ends)).ok();
-                self
-                    .state
+                self.state
                     .vars
-                    .set_scalar(&format!("{name}_PID"), pid.to_string()).ok();
+                    .set_scalar(&format!("{name}_PID"), pid.to_string())
+                    .ok();
                 self.state.background_pid = u32::try_from(pid).ok();
                 let text = format!("coproc {}", quote_for_reuse(&name));
                 self.jobs.add(pid, vec![pid], text);

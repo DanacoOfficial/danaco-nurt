@@ -167,7 +167,9 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
                 options.output = Some(value_of(attached, &mut rest).ok_or(SYNTAX)?);
             }
             other => match other.strip_prefix("/+").and_then(parse_number) {
-                Some(column) if column >= 1 => options.column = num_traits::AsPrimitive::<usize>::as_(column),
+                Some(column) if column >= 1 => {
+                    options.column = num_traits::AsPrimitive::<usize>::as_(column)
+                }
                 _ => return Err(format!("Invalid switch - {argument}")),
             },
         }

@@ -1350,7 +1350,8 @@ impl<'a> Session<'a> {
             writeln!(
                 err,
                 "nurt: the function `prompt` failed; the default prompt is used"
-            ).ok();
+            )
+            .ok();
             let _ = self
                 .shell
                 .execute(Command::Prompt(command::PromptCommand::Reset));
@@ -1917,14 +1918,16 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
             writeln!(
                 err,
                 "nurt: the trash did not start, so changes cannot be undone: {problem}"
-            ).ok();
+            )
+            .ok();
             for cause in recovery_causes(problem) {
                 writeln!(err, "nurt: cause: {cause}").ok();
             }
             writeln!(
                 err,
                 "nurt: `nurt trash salvage <volume>` lists the entries that need repair"
-            ).ok();
+            )
+            .ok();
         }
         let vocabulary = Vocabulary::from_engine(&context.engine);
         let editor = match context.engine.state_dir() {

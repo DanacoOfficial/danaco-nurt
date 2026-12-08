@@ -174,7 +174,8 @@ pub(crate) fn command_markdown(spec: &StageSpec, variant: Variant) -> String {
         spec.group,
         tag(serde_json::to_value(spec.category)),
         tag(serde_json::to_value(spec.effect))
-    ).ok();
+    )
+    .ok();
     if !spec.params.is_empty() {
         text.push_str("\nParameters:\n\n");
         for param in &spec.params {
@@ -184,7 +185,8 @@ pub(crate) fn command_markdown(spec: &StageSpec, variant: Variant) -> String {
                 param.name,
                 param_detail(param),
                 param.summary
-            ).ok();
+            )
+            .ok();
         }
     }
     text

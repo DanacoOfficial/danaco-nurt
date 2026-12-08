@@ -60,7 +60,12 @@ fn new_files(world: &World, count: usize) -> Vec<String> {
 fn records(files: &[String], size: i64) -> Vec<Record> {
     files
         .iter()
-        .map(|file| entry(file, size).with("before", Value::Int(num_traits::AsPrimitive::<i64>::as_(ORIGINAL.len()))))
+        .map(|file| {
+            entry(file, size).with(
+                "before",
+                Value::Int(num_traits::AsPrimitive::<i64>::as_(ORIGINAL.len())),
+            )
+        })
         .collect()
 }
 

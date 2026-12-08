@@ -105,7 +105,9 @@ pub(crate) fn holders(paths: &[&WidePath]) -> Vec<Holder> {
         match status {
             ERROR_SUCCESS => {
                 let returned = usize::try_from(returned).unwrap_or(0).min(infos.len());
-                return infos[..returned]
+                return infos
+                    .get(..returned)
+                    .unwrap_or_default()
                     .iter()
                     .map(|info| Holder {
                         pid: info.Process.dwProcessId,

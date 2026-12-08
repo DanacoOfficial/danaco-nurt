@@ -517,7 +517,8 @@ impl EffectStage for FirewallChange {
                         backend.remove(&tool, &earlier.rule)
                     } else {
                         backend.add(&tool, &earlier.rule)
-                    }.ok();
+                    }
+                    .ok();
                 }
                 return Err(error.with_effect_applied(false));
             }

@@ -88,7 +88,8 @@ fn notify_changed(ctx: &ExecCtx) {
         link.request(ModuleRequest::new(
             "schedule.changed",
             serde_json::json!({}),
-        )).ok();
+        ))
+        .ok();
     }
 }
 

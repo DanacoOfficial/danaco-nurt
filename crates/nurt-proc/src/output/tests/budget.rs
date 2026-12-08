@@ -384,8 +384,16 @@ fn the_continuation_counts_lines_of_the_file_when_lines_were_collapsed() {
     );
     assert_eq!((from, to), (102, 148));
     let text = std::fs::read_to_string(path).unwrap();
-    assert_eq!(text.lines().nth(num_traits::AsPrimitive::<usize>::as_(from) - 1), Some("item aa"));
-    assert_eq!(text.lines().nth(num_traits::AsPrimitive::<usize>::as_(to) - 1), Some("item bu"));
+    assert_eq!(
+        text.lines()
+            .nth(num_traits::AsPrimitive::<usize>::as_(from) - 1),
+        Some("item aa")
+    );
+    assert_eq!(
+        text.lines()
+            .nth(num_traits::AsPrimitive::<usize>::as_(to) - 1),
+        Some("item bu")
+    );
 }
 
 #[test]
