@@ -93,9 +93,10 @@ fn list_matches_the_sources_of_nurt_napi() {
     );
 }
 
-/// The names in the export table of the PE file `image`.
+/// The names in the export table of the PE file `image`, or a description of
+/// the first part of the file that does not have the expected form.
 #[cfg(windows)]
-fn pe_exports(image: &[u8]) -> Vec<String> {
+fn pe_exports(image: &[u8]) -> Result<Vec<String>, String> {
     fn u16_at(image: &[u8], at: usize) -> usize {
         usize::from(u16::from_le_bytes([image[at], image[at + 1]]))
     }
@@ -103,7 +104,9 @@ fn pe_exports(image: &[u8]) -> Vec<String> {
         u32::from_le_bytes([image[at], image[at + 1], image[at + 2], image[at + 3]]) as usize
     }
     let header = u32_at(image, 0x3c);
-    assert_eq!(&image[header..header + 4], b"PE\0\0");
+    if &image[header..header + 4] != b"PE\0\0" {
+        return Err("the file has no PE signature".to_owned());
+    }
     let coff = header + 4;
     let sections = u16_at(image, coff + 2);
     let optional_size = u16_at(image, coff + 16);
@@ -111,34 +114,35 @@ fn pe_exports(image: &[u8]) -> Vec<String> {
     let directories = match u16_at(image, optional) {
         0x10b => optional + 96,
         0x20b => optional + 112,
-        other => panic!("unknown optional header signature {other:#x}"),
+        other => return Err(format!("unknown optional header signature {other:#x}")),
     };
     let export_rva = u32_at(image, directories);
-    assert_ne!(export_rva, 0, "the image has no export table");
+    if export_rva == 0 {
+        return Err("the image has no export table".to_owned());
+    }
     let table = optional + optional_size;
-    let to_offset = |rva: usize| -> usize {
+    let to_offset = |rva: usize| -> Result<usize, String> {
         for index in 0..sections {
             let section = table + index * 40;
             let start = u32_at(image, section + 12);
             let size = u32_at(image, section + 8).max(u32_at(image, section + 16));
             if rva >= start && rva < start + size {
-                return rva - start + u32_at(image, section + 20);
+                return Ok(rva - start + u32_at(image, section + 20));
             }
         }
-        panic!("the address {rva:#x} is in no section");
+        Err(format!("the address {rva:#x} is in no section"))
     };
-    let directory = to_offset(export_rva);
+    let directory = to_offset(export_rva)?;
     let count = u32_at(image, directory + 24);
-    let names = to_offset(u32_at(image, directory + 32));
+    let names = to_offset(u32_at(image, directory + 32))?;
     (0..count)
         .map(|index| {
-            let start = to_offset(u32_at(image, names + index * 4));
-            let end = image[start..]
+            let start = to_offset(u32_at(image, names + index * 4))?;
+            let length = image[start..]
                 .iter()
                 .position(|byte| *byte == 0)
-                .expect("the name ends")
-                + start;
-            String::from_utf8_lossy(&image[start..end]).into_owned()
+                .ok_or_else(|| format!("the export name at {start:#x} has no terminating zero"))?;
+            Ok(String::from_utf8_lossy(&image[start..start + length]).into_owned())
         })
         .collect()
 }
@@ -147,7 +151,7 @@ fn pe_exports(image: &[u8]) -> Vec<String> {
 #[test]
 fn nurt_exe_exports_every_node_api_function() {
     let image = std::fs::read(env!("CARGO_BIN_EXE_nurt")).expect("nurt.exe is read");
-    let exported = pe_exports(&image);
+    let exported = pe_exports(&image).expect("the export table of nurt.exe is read");
     let expected = napi_symbols::exported_functions(&napi_sources())
         .expect("the sources of nurt-napi are scanned");
     let missing: Vec<&String> = expected
