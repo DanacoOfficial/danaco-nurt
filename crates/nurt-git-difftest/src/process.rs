@@ -216,7 +216,8 @@ fn spawn_error(program: &str, source: &std::io::Error) -> Error {
     )
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
 

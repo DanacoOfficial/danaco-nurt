@@ -22,6 +22,7 @@ mod failure;
 mod redirect;
 mod settings;
 #[cfg(test)]
+#[path = "server_test.rs"]
 mod testserver;
 pub(crate) mod urlmatch;
 

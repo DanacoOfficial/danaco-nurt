@@ -383,6 +383,7 @@ pub(crate) fn contains_kind(node: Node<'_>, kind: &str) -> bool {
 }
 
 #[cfg(test)]
+#[path = "differential_test.rs"]
 mod differential;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

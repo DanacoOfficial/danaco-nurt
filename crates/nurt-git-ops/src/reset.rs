@@ -24,6 +24,7 @@ pub(crate) mod ident;
 pub(crate) mod index;
 pub(crate) mod repo;
 #[cfg(test)]
+#[path = "reset/support_test.rs"]
 pub(crate) mod testing;
 #[cfg(test)]
 mod tests;

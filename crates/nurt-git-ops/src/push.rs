@@ -2122,9 +2122,11 @@ impl EffectStage for PushCommand {
 }
 
 #[cfg(test)]
+#[path = "push/http_test.rs"]
 mod http_tests;
 
 #[cfg(test)]
+#[path = "push/ssh_test.rs"]
 mod ssh_tests;
 
 #[cfg(test)]

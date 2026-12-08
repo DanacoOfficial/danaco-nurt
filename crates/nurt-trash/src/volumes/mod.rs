@@ -24,6 +24,7 @@ pub mod location;
 pub(crate) mod registry;
 pub(crate) mod relocate;
 #[cfg(test)]
+#[path = "fs_test.rs"]
 pub(crate) mod testfs;
 
 use std::sync::Arc;

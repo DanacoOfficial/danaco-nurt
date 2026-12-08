@@ -135,8 +135,10 @@ pub(crate) struct ParseError {
 }
 
 #[cfg(test)]
+#[path = "corpus_test.rs"]
 mod corpus_tests;
 #[cfg(test)]
+#[path = "external_test.rs"]
 mod external_tests;
 #[cfg(test)]
 mod tests;

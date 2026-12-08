@@ -20,6 +20,7 @@
 mod objects;
 pub mod receive;
 #[cfg(test)]
+#[path = "repo_test.rs"]
 mod testrepo;
 mod upload_pack;
 

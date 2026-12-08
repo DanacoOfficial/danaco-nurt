@@ -23,6 +23,7 @@
 
 #[cfg(test)]
 #[cfg(unix)]
+#[path = "account_test.rs"]
 mod account_tests;
 pub(crate) mod blob;
 pub(crate) mod catalog;
@@ -33,6 +34,7 @@ pub(crate) mod history;
 pub(crate) mod integrity;
 pub mod layout;
 #[cfg(test)]
+#[path = "log_test.rs"]
 mod log_tests;
 pub mod manifest;
 pub(crate) mod merge;
@@ -41,6 +43,7 @@ pub(crate) mod pin;
 pub(crate) mod recovery;
 pub mod rescue;
 #[cfg(test)]
+#[path = "rescue_test.rs"]
 mod rescue_tests;
 pub(crate) mod retention;
 pub mod salvage;
@@ -50,6 +53,7 @@ pub mod store;
 /// Serves only the performance tests.
 #[cfg(feature = "testing")]
 #[doc(hidden)]
+#[path = "support_test.rs"]
 pub mod testing;
 pub(crate) mod tx;
 pub(crate) mod undo;

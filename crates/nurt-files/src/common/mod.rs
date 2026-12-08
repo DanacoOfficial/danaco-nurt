@@ -43,6 +43,7 @@ pub mod protect;
 pub mod text;
 
 #[cfg(test)]
+#[path = "fixture_test.rs"]
 mod fixture;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

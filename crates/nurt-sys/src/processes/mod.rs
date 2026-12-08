@@ -44,6 +44,7 @@ pub(crate) mod procargs;
 #[cfg(any(target_os = "linux", all(test, unix)))]
 pub(crate) mod procfs;
 #[cfg(test)]
+#[path = "support_test.rs"]
 pub(crate) mod testing;
 #[cfg(test)]
 mod tests;

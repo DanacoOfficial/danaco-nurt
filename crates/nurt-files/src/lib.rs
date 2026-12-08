@@ -61,6 +61,7 @@ mod commands {
 mod details;
 mod registry;
 #[cfg(test)]
+#[path = "registry_test.rs"]
 mod registry_tests;
 
 /// Stage implementations of the commands of this crate.

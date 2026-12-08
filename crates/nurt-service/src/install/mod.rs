@@ -30,6 +30,7 @@ mod macos;
 mod task_scheduler;
 #[cfg(test)]
 #[cfg(target_os = "linux")]
+#[path = "bus_test.rs"]
 mod test_bus;
 #[cfg(test)]
 mod test_host;

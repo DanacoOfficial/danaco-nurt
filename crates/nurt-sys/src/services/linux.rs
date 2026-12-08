@@ -36,6 +36,7 @@ use super::{
 };
 
 #[cfg(test)]
+#[path = "linux/mock_test.rs"]
 mod mock;
 #[cfg(test)]
 mod tests;
