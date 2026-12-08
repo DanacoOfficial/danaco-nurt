@@ -194,17 +194,17 @@ impl Shell {
                             )
                         })
                         .collect();
-                    self
-                        .state
+                    self.state
                         .vars
-                        .set_value("BASH_REMATCH", Value::Indexed(groups)).ok();
+                        .set_value("BASH_REMATCH", Value::Indexed(groups))
+                        .ok();
                     Ok(0)
                 }
                 None => {
-                    self
-                        .state
+                    self.state
                         .vars
-                        .set_value("BASH_REMATCH", Value::Indexed(BTreeMap::new())).ok();
+                        .set_value("BASH_REMATCH", Value::Indexed(BTreeMap::new()))
+                        .ok();
                     Ok(1)
                 }
             },

@@ -162,7 +162,8 @@ fn main() -> ExitCode {
                 out,
                 "skipping {} differential scenarios: git is not on the search path",
                 selected.len()
-            ).ok();
+            )
+            .ok();
             return report_without_git(&mut out, &invalid, args.require_git);
         }
         Availability::TooOld(version) => {
@@ -170,7 +171,8 @@ fn main() -> ExitCode {
                 out,
                 "skipping {} differential scenarios: git {version} is older than {MINIMUM_VERSION}",
                 selected.len()
-            ).ok();
+            )
+            .ok();
             return report_without_git(&mut out, &invalid, args.require_git);
         }
     };
@@ -187,7 +189,8 @@ fn main() -> ExitCode {
         selected.len(),
         git.version(),
         table.names().collect::<Vec<_>>().join(", ")
-    ).ok();
+    )
+    .ok();
     let runner = match Runner::new(git, table, args.options) {
         Ok(runner) => runner,
         Err(error) => {
@@ -214,7 +217,8 @@ fn report_without_git(
             out,
             "no supported git program is available and the run requires one \
              (--require-git or {REQUIRE_GIT_VARIABLE}=1)"
-        ).ok();
+        )
+        .ok();
         let _ = report(out, &[], invalid);
         return ExitCode::FAILURE;
     }

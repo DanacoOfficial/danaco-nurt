@@ -109,7 +109,8 @@ pub(crate) unsafe extern "C" fn promise_hook_callback(
         let dyn_scope: &mut dyn Scope = &mut scope;
         catch_unwind(AssertUnwindSafe(|| {
             hook(dyn_scope, event, promise_handle, parent_handle)
-        })).ok();
+        }))
+        .ok();
     }
 }
 

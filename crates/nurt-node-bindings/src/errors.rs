@@ -120,7 +120,9 @@ fn format_number(number: f64) -> String {
         } else {
             "-Infinity".to_owned()
         }
-    } else if number.partial_cmp(&number.trunc()) == Some(std::cmp::Ordering::Equal) && number.abs() < 1e15 {
+    } else if number.partial_cmp(&number.trunc()) == Some(std::cmp::Ordering::Equal)
+        && number.abs() < 1e15
+    {
         format!("{number:.0}")
     } else {
         format!("{number}")

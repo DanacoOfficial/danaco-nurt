@@ -1007,7 +1007,8 @@ impl Module for RegexModule {
             }
             ("getgroupnames", 0) => Ok(Some(crate::util::string_array(cx, &r.names))),
             ("getgroupnumbers", 0) => {
-                let numbers: Vec<i32> = (0..num_traits::AsPrimitive::<i32>::as_(r.names.len())).collect();
+                let numbers: Vec<i32> =
+                    (0..num_traits::AsPrimitive::<i32>::as_(r.names.len())).collect();
                 Ok(Some(crate::util::int_array(cx, &numbers)))
             }
             ("groupnamefromnumber", 1) => {
@@ -1311,7 +1312,9 @@ impl Module for CollectionModule {
             return Ok(None);
         };
         match name {
-            "count" => Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(l.items.len())))),
+            "count" => Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                l.items.len(),
+            )))),
             "issynchronized" => Ok(Some(Value::Bool(false))),
             "isreadonly" => Ok(Some(Value::Bool(true))),
             "keys" => Ok(Some(Value::array(

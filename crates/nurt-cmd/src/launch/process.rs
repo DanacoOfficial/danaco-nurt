@@ -282,7 +282,9 @@ pub(crate) fn spawn(
         && let Some(stdin) = child.stdin.take()
     {
         let source = io.clone();
-        thread::Builder::new().spawn(move || pump_input(stdin, &source)).ok();
+        thread::Builder::new()
+            .spawn(move || pump_input(stdin, &source))
+            .ok();
     }
     if let Some(reader) = merged_reader {
         let target = io.clone();

@@ -402,7 +402,9 @@ fn open(spec: &Spec, deadline: Instant) -> Result<Stream> {
         .map_err(|error| network_error(spec, "connect to", error))?;
     socket.set_nodelay(true).ok();
     socket.set_read_timeout(Some(SLICE)).ok();
-    socket.set_write_timeout(Some(remaining(deadline, spec)?)).ok();
+    socket
+        .set_write_timeout(Some(remaining(deadline, spec)?))
+        .ok();
     if !spec.secure {
         return Ok(Stream::Plain(socket));
     }

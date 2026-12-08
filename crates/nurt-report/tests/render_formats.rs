@@ -1286,7 +1286,10 @@ fn text_of_one_value_is_written_as_its_own_lines() {
 fn wide_record(path: &str, count: usize) -> Record {
     let mut record = Record::new(RecordKind::Entry).with("path", Value::Path(path.to_owned()));
     for index in 1..=count {
-        record = record.with(&format!("field{index}"), Value::Int(num_traits::AsPrimitive::<i64>::as_(index)));
+        record = record.with(
+            &format!("field{index}"),
+            Value::Int(num_traits::AsPrimitive::<i64>::as_(index)),
+        );
     }
     record.with("note", Value::Text(String::new()))
 }

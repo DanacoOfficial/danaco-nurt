@@ -279,7 +279,10 @@ fn scan_with_engine(
         .opt_raw("mode", if simple { "literal" } else { "regex" })
         .opt_bool("case_sensitive", case_sensitive);
     if options.before > 0 {
-        program = program.opt_int("before", num_traits::AsPrimitive::<i64>::as_(options.before));
+        program = program.opt_int(
+            "before",
+            num_traits::AsPrimitive::<i64>::as_(options.before),
+        );
     }
     if options.after > 0 {
         program = program.opt_int("after", num_traits::AsPrimitive::<i64>::as_(options.after));
@@ -294,7 +297,9 @@ fn scan_with_engine(
     for record in &result.records {
         let number = record.get("no").and_then(|v| v.as_i64()).unwrap_or(0);
         let span = MatchSpan {
-            index: num_traits::AsPrimitive::<usize>::as_((record.get("column").and_then(|v| v.as_i64()).unwrap_or(1) - 1).max(0)),
+            index: num_traits::AsPrimitive::<usize>::as_(
+                (record.get("column").and_then(|v| v.as_i64()).unwrap_or(1) - 1).max(0),
+            ),
             length: record
                 .get("text")
                 .and_then(|v| v.as_str())

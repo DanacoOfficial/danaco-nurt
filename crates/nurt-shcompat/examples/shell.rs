@@ -38,7 +38,9 @@ fn main() -> ExitCode {
     let base = invoked.rsplit('/').next().unwrap_or_default().to_owned();
     let mut name = if base.trim_start_matches('-') == "shell" {
         if arguments.is_empty() {
-            std::io::stderr().write_all(b"usage: shell sh|bash [shell arguments]\n").ok();
+            std::io::stderr()
+                .write_all(b"usage: shell sh|bash [shell arguments]\n")
+                .ok();
             return ExitCode::from(2);
         }
         arguments.remove(0)
@@ -62,7 +64,9 @@ fn main() -> ExitCode {
         }
         Err(message) => {
             name = name.trim_start_matches('-').to_owned();
-            std::io::stderr().write_all(format!("{name}: {message}\n").as_bytes()).ok();
+            std::io::stderr()
+                .write_all(format!("{name}: {message}\n").as_bytes())
+                .ok();
             ExitCode::from(2)
         }
     }

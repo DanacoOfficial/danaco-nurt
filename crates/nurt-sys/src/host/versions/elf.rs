@@ -188,7 +188,8 @@ mod tests {
         header(1, notes_at, notes.len());
         header(15, names_at, names.len());
         file[0x28..0x30].copy_from_slice(&(headers_at as u64).to_le_bytes());
-        file[0x3A..0x3C].copy_from_slice(&num_traits::AsPrimitive::<u16>::as_(SECTION_HEADER).to_le_bytes());
+        file[0x3A..0x3C]
+            .copy_from_slice(&num_traits::AsPrimitive::<u16>::as_(SECTION_HEADER).to_le_bytes());
         file[0x3C..0x3E].copy_from_slice(&3u16.to_le_bytes());
         file[0x3E..0x40].copy_from_slice(&2u16.to_le_bytes());
         file

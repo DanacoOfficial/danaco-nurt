@@ -247,7 +247,9 @@ impl server::Handler for Connection {
                 reply.accept().await;
                 tokio::spawn(async move {
                     let mut stream = channel.into_stream();
-                    tokio::io::copy_bidirectional(&mut stream, &mut tcp).await.ok();
+                    tokio::io::copy_bidirectional(&mut stream, &mut tcp)
+                        .await
+                        .ok();
                 });
             }
             Err(_) => reply.reject(ChannelOpenFailure::ConnectFailed).await,

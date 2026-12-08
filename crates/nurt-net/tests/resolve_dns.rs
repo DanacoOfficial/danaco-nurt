@@ -142,7 +142,9 @@ fn serve_tcp(listener: &TcpListener, stop: &AtomicBool) {
         }
         if let Some(answer) = answer(&query, true) {
             let length = u16::try_from(answer.len()).unwrap().to_be_bytes();
-            stream.write_all(&[length.as_slice(), &answer].concat()).ok();
+            stream
+                .write_all(&[length.as_slice(), &answer].concat())
+                .ok();
         }
     }
 }

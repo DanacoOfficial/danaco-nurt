@@ -598,24 +598,26 @@ impl Interp {
                 let results = results.clone();
                 let block = block.clone();
                 let builder = std::thread::Builder::new().stack_size(64 * 1024 * 1024);
-                builder.spawn_scoped(scope, move || {
-                    loop {
-                        let next = {
-                            let mut guard = queue.lock();
-                            if guard.is_empty() {
-                                None
-                            } else {
-                                Some(guard.remove(0))
+                builder
+                    .spawn_scoped(scope, move || {
+                        loop {
+                            let next = {
+                                let mut guard = queue.lock();
+                                if guard.is_empty() {
+                                    None
+                                } else {
+                                    Some(guard.remove(0))
+                                }
+                            };
+                            let Some((index, item)) = next else { break };
+                            let outcome =
+                                child.invoke_script_block_values(&block, Some(item), Vec::new());
+                            if let Some(slot) = results.lock().get_mut(index) {
+                                *slot = Some(outcome);
                             }
-                        };
-                        let Some((index, item)) = next else { break };
-                        let outcome =
-                            child.invoke_script_block_values(&block, Some(item), Vec::new());
-                        if let Some(slot) = results.lock().get_mut(index) {
-                            *slot = Some(outcome);
                         }
-                    }
-                }).ok();
+                    })
+                    .ok();
             }
         });
         for (stream, text) in logs.lock().drain(..) {

@@ -255,7 +255,11 @@ impl HelpSource for ProcessHelp {
 
 fn read_limited(mut source: impl Read) -> String {
     let mut buffer = Vec::new();
-    source.by_ref().take(HELP_LIMIT).read_to_end(&mut buffer).ok();
+    source
+        .by_ref()
+        .take(HELP_LIMIT)
+        .read_to_end(&mut buffer)
+        .ok();
     String::from_utf8_lossy(&buffer).into_owned()
 }
 

@@ -440,7 +440,8 @@ pub fn render_gates(outcomes: &[Outcome]) -> String {
             text,
             "| {} | {} | {verdict} | {value} | {} | {} |",
             outcome.gate, outcome.subject, outcome.limit, outcome.detail
-        ).ok();
+        )
+        .ok();
     }
     text
 }
@@ -467,7 +468,8 @@ pub fn render_facts(facts: &FactsFile) -> String {
             number(fact.test262_passed),
             number(fact.test262_failed),
             number(fact.test262_skipped),
-        ).ok();
+        )
+        .ok();
     }
     text
 }

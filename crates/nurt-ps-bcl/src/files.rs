@@ -1499,7 +1499,9 @@ impl Module for DriveModule {
             "drivetype" => enum_value("System.IO.DriveType", drive_type(d)),
             "isready" => Value::Bool(true),
             "totalsize" => Value::Int64(num_traits::AsPrimitive::<i64>::as_(d.total)),
-            "totalfreespace" | "availablefreespace" => Value::Int64(num_traits::AsPrimitive::<i64>::as_(d.free)),
+            "totalfreespace" | "availablefreespace" => {
+                Value::Int64(num_traits::AsPrimitive::<i64>::as_(d.free))
+            }
             "driveformat" => Value::string(d.format.as_str()),
             "volumelabel" => Value::string(d.label.as_str()),
             _ => return Ok(None),

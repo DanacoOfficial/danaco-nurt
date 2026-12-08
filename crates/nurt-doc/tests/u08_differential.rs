@@ -229,7 +229,10 @@ fn integer_of(number: &serde_json::Number) -> Option<i128> {
     reason = "the integer is below 2^53 and exact in f64"
 )]
 fn float_equals(integer: i128, float: &serde_json::Number) -> bool {
-    integer.abs() <= EXACT_IN_F64 && float.as_f64().is_some_and(|value| value.total_cmp(&(integer as f64)).is_eq())
+    integer.abs() <= EXACT_IN_F64
+        && float
+            .as_f64()
+            .is_some_and(|value| value.total_cmp(&(integer as f64)).is_eq())
 }
 
 /// Equality of numbers, exact for integers: two integers are equal when they

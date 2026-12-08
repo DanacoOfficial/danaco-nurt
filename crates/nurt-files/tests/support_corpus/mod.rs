@@ -410,7 +410,10 @@ fn create_directories(root: &Path, spec: &CorpusSpec, rng: &mut Rng) -> io::Resu
             0 => format!(".hidden_{index}"),
             1 => normalized(rng, &format!("za\u{17c}\u{f3}\u{142}\u{107}_{index}")),
             2 => format!("dir with space {index}"),
-            _ => format!("{}_{index}", WORDS[num_traits::AsPrimitive::<usize>::as_(rng.below(WORDS.len() as u64))]),
+            _ => format!(
+                "{}_{index}",
+                WORDS[num_traits::AsPrimitive::<usize>::as_(rng.below(WORDS.len() as u64))]
+            ),
         };
         let path = if dirs[parent].is_empty() {
             base
@@ -434,7 +437,8 @@ fn write_gitignores(
         if position != 0 && rng.below(GITIGNORE_ODDS) != 0 {
             continue;
         }
-        let body = GITIGNORE_BODIES[num_traits::AsPrimitive::<usize>::as_(rng.below(GITIGNORE_BODIES.len() as u64))];
+        let body = GITIGNORE_BODIES
+            [num_traits::AsPrimitive::<usize>::as_(rng.below(GITIGNORE_BODIES.len() as u64))];
         let rel = join(dir, ".gitignore");
         fs::write(root.join(&rel), body)?;
         entries.push(Entry {
@@ -493,10 +497,14 @@ fn text_body(rng: &mut Rng) -> String {
 
 fn file_name(rng: &mut Rng, index: usize, extension: &str) -> String {
     let stem = if rng.below(6) == 0 {
-        let polish = POLISH_WORDS[num_traits::AsPrimitive::<usize>::as_(rng.below(POLISH_WORDS.len() as u64))];
+        let polish = POLISH_WORDS
+            [num_traits::AsPrimitive::<usize>::as_(rng.below(POLISH_WORDS.len() as u64))];
         normalized(rng, &format!("{polish}_{index}"))
     } else {
-        format!("{}_{index}", WORDS[num_traits::AsPrimitive::<usize>::as_(rng.below(WORDS.len() as u64))])
+        format!(
+            "{}_{index}",
+            WORDS[num_traits::AsPrimitive::<usize>::as_(rng.below(WORDS.len() as u64))]
+        )
     };
     format!("{stem}.{extension}")
 }
@@ -518,7 +526,9 @@ fn write_entry(
         ),
         Kind::Binary => {
             let count = 64 + num_traits::AsPrimitive::<usize>::as_(rng.below(4096));
-            let mut data: Vec<u8> = (0..count).map(|_| num_traits::AsPrimitive::<u8>::as_(rng.next_u64())).collect();
+            let mut data: Vec<u8> = (0..count)
+                .map(|_| num_traits::AsPrimitive::<u8>::as_(rng.next_u64()))
+                .collect();
             data[0] = 0;
             (file_name(rng, index, "bin"), data)
         }
@@ -581,7 +591,8 @@ fn write_link(
     } else if text_files.is_empty() {
         missing()
     } else {
-        let picked = &text_files[num_traits::AsPrimitive::<usize>::as_(rng.below(text_files.len() as u64))];
+        let picked =
+            &text_files[num_traits::AsPrimitive::<usize>::as_(rng.below(text_files.len() as u64))];
         (relative_target(dir, picked), Kind::FileLink)
     };
     make_symlink(&target, &root.join(&rel), effective == Kind::DirLink)?;
@@ -603,7 +614,10 @@ fn pick_link_dir(dir: &str, dirs: &[String], rng: &mut Rng) -> Option<String> {
     if candidates.is_empty() {
         return None;
     }
-    Some(candidates[num_traits::AsPrimitive::<usize>::as_(rng.below(candidates.len() as u64))].clone())
+    Some(
+        candidates[num_traits::AsPrimitive::<usize>::as_(rng.below(candidates.len() as u64))]
+            .clone(),
+    )
 }
 
 fn relative_target(from_dir: &str, target: &str) -> String {

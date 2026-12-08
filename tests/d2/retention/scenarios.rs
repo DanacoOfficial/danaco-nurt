@@ -363,9 +363,15 @@ fn hard_space_threshold_releases_entries_without_failing_operations() {
     options.space.reserve = SizeOrPercent::Size(SizeSetting::from_mib(50));
     options.space.soft = Some(SizeOrPercent::Size(SizeSetting::from_mib(70)));
     let fixture = Fixture::open(options);
-    let kept = fixture.seed_file("work/held.bin", &vec![1; num_traits::AsPrimitive::<usize>::as_(30 * MIB)]);
+    let kept = fixture.seed_file(
+        "work/held.bin",
+        &vec![1; num_traits::AsPrimitive::<usize>::as_(30 * MIB)],
+    );
     let held = remove_path(&fixture, &kept);
-    fixture.seed_file("work/filler.bin", &vec![2; num_traits::AsPrimitive::<usize>::as_(40 * MIB)]);
+    fixture.seed_file(
+        "work/filler.bin",
+        &vec![2; num_traits::AsPrimitive::<usize>::as_(40 * MIB)],
+    );
     let handle = large_write(&fixture, "big.bin", 60 * MIB);
     // The volume has no room for the copy of the previous content. The
     // cascade of preservation paths keeps it elsewhere, never on the full

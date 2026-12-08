@@ -1354,7 +1354,6 @@ mod tests {
             "{}",
             named.message
         );
-
     }
 
     #[test]
@@ -1362,7 +1361,6 @@ mod tests {
         let corrupt = corrupt_error(OpId(8));
         assert_eq!(corrupt.code, ErrorCode::JournalCorrupt);
         assert_eq!(corrupt.details["op"], 8);
-
     }
 
     #[test]
@@ -1380,7 +1378,6 @@ mod tests {
         let two = conflict_error(&[conflict(1), conflict(2)], &["undo".to_owned()]);
         assert!(two.message.starts_with("2 items changed"));
         assert_eq!(two.details["conflicts"].as_array().map(Vec::len), Some(2));
-
     }
 
     #[test]

@@ -266,7 +266,10 @@ impl QjsScope {
                 self.clear_exception();
                 return None;
             }
-            let bytes = std::slice::from_raw_parts(ptr as *const u8, num_traits::AsPrimitive::<usize>::as_(len));
+            let bytes = std::slice::from_raw_parts(
+                ptr as *const u8,
+                num_traits::AsPrimitive::<usize>::as_(len),
+            );
             let text = String::from_utf8_lossy(bytes).into_owned();
             JS_FreeCString(self.ctx, ptr);
             Some(text)

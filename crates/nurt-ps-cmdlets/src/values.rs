@@ -109,10 +109,12 @@ pub(crate) fn num_i64(value: &Value) -> Option<i64> {
         }
         Value::String(text) => {
             let trimmed = text.trim();
-            trimmed
-                .parse::<i64>()
-                .ok()
-                .or_else(|| trimmed.parse::<f64>().ok().map(|f| num_traits::AsPrimitive::<i64>::as_(f.round())))
+            trimmed.parse::<i64>().ok().or_else(|| {
+                trimmed
+                    .parse::<f64>()
+                    .ok()
+                    .map(|f| num_traits::AsPrimitive::<i64>::as_(f.round()))
+            })
         }
         Value::Object(object) => object.base_value().and_then(|base| num_i64(&base)),
         _ => None,
@@ -182,13 +184,17 @@ pub(crate) fn get_member(
         Value::Instance(instance) => instance.get_property(name, cx),
         Value::Array(array) => {
             if name.eq_ignore_ascii_case("Length") || name.eq_ignore_ascii_case("Count") {
-                return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(array.len()))));
+                return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    array.len(),
+                ))));
             }
             Ok(None)
         }
         Value::String(text) => {
             if name.eq_ignore_ascii_case("Length") {
-                return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(text.encode_utf16().count()))));
+                return Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    text.encode_utf16().count(),
+                ))));
             }
             Ok(None)
         }

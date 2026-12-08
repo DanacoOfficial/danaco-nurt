@@ -44,7 +44,8 @@ impl Drop for Table {
     fn drop(&mut self) {
         Command::new("nft")
             .args(["delete", "table", "inet", TABLE])
-            .output().ok();
+            .output()
+            .ok();
     }
 }
 
@@ -112,7 +113,10 @@ struct Link;
 
 impl Drop for Link {
     fn drop(&mut self) {
-        Command::new("ip").args(["link", "delete", LINK]).output().ok();
+        Command::new("ip")
+            .args(["link", "delete", LINK])
+            .output()
+            .ok();
     }
 }
 
@@ -178,10 +182,12 @@ impl Drop for Clock {
     fn drop(&mut self) {
         Command::new("timedatectl")
             .args(["set-timezone", &self.zone])
-            .output().ok();
+            .output()
+            .ok();
         Command::new("timedatectl")
             .args(["set-ntp", if self.ntp { "true" } else { "false" }])
-            .output().ok();
+            .output()
+            .ok();
     }
 }
 
@@ -235,7 +241,8 @@ impl Drop for Resolver {
         }
         Command::new("ip")
             .args(["link", "delete", DNS_LINK])
-            .output().ok();
+            .output()
+            .ok();
     }
 }
 

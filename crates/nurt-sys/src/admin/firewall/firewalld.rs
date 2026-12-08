@@ -210,7 +210,8 @@ impl Backend for Firewalld {
         let calls = calls(rule, "add");
         tool.ok(&calls[0])?;
         if let Err(error) = tool.ok(&calls[1]) {
-            tool.run(&Call::owned("firewall-cmd", calls_remove_runtime(rule))).ok();
+            tool.run(&Call::owned("firewall-cmd", calls_remove_runtime(rule)))
+                .ok();
             return Err(error);
         }
         Ok(())

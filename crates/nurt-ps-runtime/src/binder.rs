@@ -634,12 +634,20 @@ impl Interp {
             "validatenotnullorempty" => Validator::NotNullOrEmpty,
             "validatenotnullorwhitespace" => Validator::NotNullOrWhiteSpace,
             "validatecount" => Validator::Count {
-                min: num_traits::AsPrimitive::<i64>::as_(args.first().and_then(int_of).unwrap_or(0)),
-                max: num_traits::AsPrimitive::<i64>::as_(args.get(1).and_then(int_of).unwrap_or(i64::MAX as i128)),
+                min: num_traits::AsPrimitive::<i64>::as_(
+                    args.first().and_then(int_of).unwrap_or(0),
+                ),
+                max: num_traits::AsPrimitive::<i64>::as_(
+                    args.get(1).and_then(int_of).unwrap_or(i64::MAX as i128),
+                ),
             },
             "validatelength" => Validator::Length {
-                min: num_traits::AsPrimitive::<i64>::as_(args.first().and_then(int_of).unwrap_or(0)),
-                max: num_traits::AsPrimitive::<i64>::as_(args.get(1).and_then(int_of).unwrap_or(i64::MAX as i128)),
+                min: num_traits::AsPrimitive::<i64>::as_(
+                    args.first().and_then(int_of).unwrap_or(0),
+                ),
+                max: num_traits::AsPrimitive::<i64>::as_(
+                    args.get(1).and_then(int_of).unwrap_or(i64::MAX as i128),
+                ),
             },
             _ => return Ok(None),
         };

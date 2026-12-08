@@ -82,7 +82,10 @@ fn complexity_max_raises_the_accepted_complexity() {
     workspace.file("src/a.rs", &branching());
     let values = [
         ("checks", texts(&["complexity"])),
-        ("complexity_max", Value::Int(num_traits::AsPrimitive::<i64>::as_(BRANCHES) + 1)),
+        (
+            "complexity_max",
+            Value::Int(num_traits::AsPrimitive::<i64>::as_(BRANCHES) + 1),
+        ),
     ];
     let (header, records) = check(&workspace, None, &values).unwrap();
     assert_eq!(count(&header, "errors"), Some(0));

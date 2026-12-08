@@ -1171,8 +1171,12 @@ impl Module for ProcessModule {
             "id" => {
                 let guard = state.0.lock();
                 match &guard.mode {
-                    Mode::Finished(outcome) => Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(outcome.pid)))),
-                    Mode::Job { pid, .. } => Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(*pid)))),
+                    Mode::Finished(outcome) => Ok(Some(Value::Int32(
+                        num_traits::AsPrimitive::<i32>::as_(outcome.pid),
+                    ))),
+                    Mode::Job { pid, .. } => Ok(Some(Value::Int32(
+                        num_traits::AsPrimitive::<i32>::as_(*pid),
+                    ))),
                     Mode::Pending => Ok(Some(Value::Int32(0))),
                     Mode::NotStarted => Err(RuntimeError::invalid_operation(
                         "No process is associated with this object.",

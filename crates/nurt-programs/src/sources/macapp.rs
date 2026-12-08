@@ -683,12 +683,14 @@ mod tests {
         image[..4].copy_from_slice(&MH_MAGIC_64.to_le_bytes());
         image[16..20].copy_from_slice(&1u32.to_le_bytes());
         image[32..36].copy_from_slice(&LC_SEGMENT_64.to_le_bytes());
-        image[36..40].copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(command_size).to_le_bytes());
+        image[36..40]
+            .copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(command_size).to_le_bytes());
         image[40..46].copy_from_slice(b"__TEXT");
         image[96..100].copy_from_slice(&declared.to_le_bytes());
         image[section..section + name.len()].copy_from_slice(name);
         image[section + 40..section + 48].copy_from_slice(&(payload.len() as u64).to_le_bytes());
-        image[section + 48..section + 52].copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(data_offset).to_le_bytes());
+        image[section + 48..section + 52]
+            .copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(data_offset).to_le_bytes());
         image.extend(payload);
         image
     }

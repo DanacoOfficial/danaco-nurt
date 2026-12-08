@@ -55,7 +55,8 @@ impl RawAddress {
                 let target = std::ptr::addr_of_mut!(storage).cast::<libc::sockaddr_in>();
                 // SAFETY: sockaddr_storage is large enough and aligned for sockaddr_in.
                 unsafe {
-                    (*target).sin_family = num_traits::AsPrimitive::<libc::sa_family_t>::as_(libc::AF_INET);
+                    (*target).sin_family =
+                        num_traits::AsPrimitive::<libc::sa_family_t>::as_(libc::AF_INET);
                     (*target).sin_port = v4.port().to_be();
                     (*target).sin_addr = libc::in_addr {
                         s_addr: u32::from_ne_bytes(v4.ip().octets()),
@@ -67,7 +68,8 @@ impl RawAddress {
                 let target = std::ptr::addr_of_mut!(storage).cast::<libc::sockaddr_in6>();
                 // SAFETY: sockaddr_storage is large enough and aligned for sockaddr_in6.
                 unsafe {
-                    (*target).sin6_family = num_traits::AsPrimitive::<libc::sa_family_t>::as_(libc::AF_INET6);
+                    (*target).sin6_family =
+                        num_traits::AsPrimitive::<libc::sa_family_t>::as_(libc::AF_INET6);
                     (*target).sin6_port = v6.port().to_be();
                     (*target).sin6_flowinfo = v6.flowinfo();
                     (*target).sin6_addr = libc::in6_addr {
@@ -157,7 +159,8 @@ pub(crate) fn int_option(
     name: libc::c_int,
 ) -> io::Result<libc::c_int> {
     let mut value: libc::c_int = 0;
-    let mut length = num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::c_int>());
+    let mut length =
+        num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::c_int>());
     // SAFETY: the pointers describe the integer and its length on the stack.
     let status = unsafe {
         libc::getsockopt(
@@ -236,7 +239,9 @@ pub(crate) fn source_membership(
             libc::IPPROTO_IP,
             name,
             std::ptr::addr_of!(request).cast::<libc::c_void>(),
-            num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::ip_mreq_source>()),
+            num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<
+                libc::ip_mreq_source,
+            >()),
         )
     };
     if status == 0 {
@@ -361,7 +366,10 @@ pub(crate) fn unix_address(path: &str) -> io::Result<(libc::sockaddr_un, libc::s
         *slot = num_traits::AsPrimitive::<libc::c_char>::as_(*byte);
     }
     let length = std::mem::offset_of!(libc::sockaddr_un, sun_path) + needed;
-    Ok((address, num_traits::AsPrimitive::<libc::socklen_t>::as_(length)))
+    Ok((
+        address,
+        num_traits::AsPrimitive::<libc::socklen_t>::as_(length),
+    ))
 }
 
 /// A new Unix stream socket.

@@ -275,7 +275,8 @@ fn seed_prepared_entry(fs: &MemFs, journal: &JournalLayout, volume: VolumeId) {
         &StateRecord::new(EntryState::Prepared).encode(),
     )
     .expect("the state is seeded");
-    fs.seed_dir(&digest_dir.blobs().expect("the blobs have a path")).ok();
+    fs.seed_dir(&digest_dir.blobs().expect("the blobs have a path"))
+        .ok();
     fs.seed_file(
         &journal.pending(entry.op).expect("the marker has a path"),
         b"",

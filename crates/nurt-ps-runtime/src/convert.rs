@@ -271,9 +271,13 @@ pub(crate) fn parse_number_text(text: &str) -> Option<Value> {
         let value = u128::from_str_radix(digits, radix).ok()?;
         let wide = digits.len() > if radix == 16 { 8 } else { 32 };
         let signed: i128 = if value <= u128::from(u32::MAX) && !wide {
-            i128::from(num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<u32>::as_(value)))
+            i128::from(num_traits::AsPrimitive::<i32>::as_(
+                num_traits::AsPrimitive::<u32>::as_(value),
+            ))
         } else if value <= u128::from(u64::MAX) {
-            i128::from(num_traits::AsPrimitive::<i64>::as_(num_traits::AsPrimitive::<u64>::as_(value)))
+            i128::from(num_traits::AsPrimitive::<i64>::as_(
+                num_traits::AsPrimitive::<u64>::as_(value),
+            ))
         } else {
             return None;
         };
@@ -833,7 +837,9 @@ impl Interp {
                 other => {
                     let number = self.number_of(other, target)?;
                     match int_of(&number) {
-                        Some(n) if (0..=0xFFFF).contains(&n) => Ok(Value::Char(num_traits::AsPrimitive::<u16>::as_(n))),
+                        Some(n) if (0..=0xFFFF).contains(&n) => {
+                            Ok(Value::Char(num_traits::AsPrimitive::<u16>::as_(n)))
+                        }
                         _ => {
                             let text = self.text_of(other);
                             Err(cast_error(

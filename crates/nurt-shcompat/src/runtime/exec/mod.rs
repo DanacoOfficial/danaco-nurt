@@ -193,10 +193,10 @@ impl Shell {
             .enumerate()
             .map(|(index, status)| (i64::try_from(index).unwrap_or(0), status.to_string()))
             .collect();
-        self
-            .state
+        self.state
             .vars
-            .set_value("PIPESTATUS", crate::vars::Value::Indexed(map)).ok();
+            .set_value("PIPESTATUS", crate::vars::Value::Indexed(map))
+            .ok();
     }
 
     #[allow(

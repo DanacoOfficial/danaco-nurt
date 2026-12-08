@@ -1592,12 +1592,14 @@ mod tests {
     fn count_all_and_the_default_size_decide_the_part() {
         let store = ContinuationStore::new(None);
         let config = ContinuationConfig::default();
-        store.register(
-            records_request(11, 400, 10),
-            &registration("p", 10),
-            &config,
-            at(0),
-        ).ok();
+        store
+            .register(
+                records_request(11, 400, 10),
+                &registration("p", 10),
+                &config,
+                at(0),
+            )
+            .ok();
         let query = |count, all| NextQuery {
             count,
             all,
@@ -1620,18 +1622,22 @@ mod tests {
     fn two_continuations_are_read_alternately_and_the_latest_is_the_default() {
         let store = ContinuationStore::new(None);
         let config = ContinuationConfig::default();
-        store.register(
-            records_request(11, 100, 10),
-            &registration("one", 10),
-            &config,
-            at(0),
-        ).ok();
-        store.register(
-            records_request(1011, 1100, 10),
-            &registration("two", 10),
-            &config,
-            at(0),
-        ).ok();
+        store
+            .register(
+                records_request(11, 100, 10),
+                &registration("one", 10),
+                &config,
+                at(0),
+            )
+            .ok();
+        store
+            .register(
+                records_request(1011, 1100, 10),
+                &registration("two", 10),
+                &config,
+                at(0),
+            )
+            .ok();
         let numbers = |text: &str| -> Vec<i64> {
             read(&store, text)
                 .unwrap()
@@ -1657,12 +1663,14 @@ mod tests {
         let store = ContinuationStore::new(None);
         let mut config = ContinuationConfig::default();
         config.max_age = DurationSetting::from_secs(60);
-        store.register(
-            records_request(2, 9, 1),
-            &registration("find /srv", 1),
-            &config,
-            at(0),
-        ).ok();
+        store
+            .register(
+                records_request(2, 9, 1),
+                &registration("find /srv", 1),
+                &config,
+                at(0),
+            )
+            .ok();
         assert!(
             store
                 .read(&NextQuery::default(), None, None, &config, at(60))
@@ -1682,12 +1690,14 @@ mod tests {
         let mut config = ContinuationConfig::default();
         config.max_count = 2;
         for number in 0..3 {
-            store.register(
-                records_request(1, 5, 1),
-                &registration(&format!("call {number}"), 1),
-                &config,
-                at(0),
-            ).ok();
+            store
+                .register(
+                    records_request(1, 5, 1),
+                    &registration(&format!("call {number}"), 1),
+                    &config,
+                    at(0),
+                )
+                .ok();
         }
         assert_eq!(store.len(), 2);
         let error = read(&store, "c1").unwrap_err();
@@ -1722,12 +1732,14 @@ mod tests {
     fn the_end_of_a_session_removes_what_is_kept() {
         let store = ContinuationStore::new(None);
         let config = ContinuationConfig::default();
-        store.register(
-            records_request(1, 5, 1),
-            &registration("x", 1),
-            &config,
-            at(0),
-        ).ok();
+        store
+            .register(
+                records_request(1, 5, 1),
+                &registration("x", 1),
+                &config,
+                at(0),
+            )
+            .ok();
         store.end_session(None);
         assert!(store.is_empty());
         assert!(read(&store, "c1").is_err());
@@ -1738,12 +1750,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let config = ContinuationConfig::default();
         let first = ContinuationStore::new(Some(dir.path().to_path_buf()));
-        first.register(
-            records_request(11, 90, 10),
-            &registration("list /d", 10),
-            &config,
-            at(0),
-        ).ok();
+        first
+            .register(
+                records_request(11, 90, 10),
+                &registration("list /d", 10),
+                &config,
+                at(0),
+            )
+            .ok();
         let second = ContinuationStore::new(Some(dir.path().to_path_buf()));
         let part = read(&second, "").unwrap();
         assert_eq!(part.records.len(), 10);
@@ -1809,12 +1823,14 @@ mod tests {
         std::fs::write(&path, &content).unwrap();
         let store = ContinuationStore::new(None);
         let config = ContinuationConfig::default();
-        store.register(
-            lines_request(&path, 11, 490, Vec::new()),
-            &registration("run", 60),
-            &config,
-            at(0),
-        ).ok();
+        store
+            .register(
+                lines_request(&path, 11, 490, Vec::new()),
+                &registration("run", 60),
+                &config,
+                at(0),
+            )
+            .ok();
         let mut joined = String::new();
         loop {
             let part = read(&store, "").unwrap();
@@ -1843,7 +1859,9 @@ mod tests {
         let mut request = lines_request(&path, 7, 6, vec![2, 5]);
         request.cut_lines = 2;
         request.remaining = 0;
-        store.register(request, &registration("run", 6), &config, at(0)).ok();
+        store
+            .register(request, &registration("run", 6), &config, at(0))
+            .ok();
         let query = NextQuery {
             full: true,
             ..NextQuery::default()
@@ -1900,7 +1918,9 @@ mod tests {
             remaining: -1,
             cut_lines: 0,
         };
-        store.register(request, &registration("logs", 10), &config, at(0)).ok();
+        store
+            .register(request, &registration("logs", 10), &config, at(0))
+            .ok();
         let mut seen = Vec::new();
         let mut arrived = 100;
         loop {
@@ -1934,16 +1954,18 @@ mod tests {
             remaining: -1,
             cut_lines: 0,
         };
-        store.register(
-            request,
-            &Registration {
-                part: 1,
-                options: None,
-                ..Registration::default()
-            },
-            &config,
-            at(0),
-        ).ok();
+        store
+            .register(
+                request,
+                &Registration {
+                    part: 1,
+                    options: None,
+                    ..Registration::default()
+                },
+                &config,
+                at(0),
+            )
+            .ok();
         let error = store
             .read(&NextQuery::default(), None, Some(&journal), &config, at(0))
             .unwrap_err();

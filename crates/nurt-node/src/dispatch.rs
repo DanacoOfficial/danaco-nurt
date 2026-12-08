@@ -825,7 +825,8 @@ mod tests {
                 sender
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .send(message).ok();
+                    .send(message)
+                    .ok();
             });
             let handle = native.start_ordered(&request, sink).unwrap();
             let mut events = Vec::new();

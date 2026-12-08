@@ -248,11 +248,17 @@ impl Writer {
             frozen: None,
         };
         let field_size = 16 + writer.options.field_buckets * 16;
-        writer.field_table =
-            writer.append(KIND_FIELD_HASH_TABLE, 0, &vec![0; num_traits::AsPrimitive::<usize>::as_(field_size) - 16]) + 16;
+        writer.field_table = writer.append(
+            KIND_FIELD_HASH_TABLE,
+            0,
+            &vec![0; num_traits::AsPrimitive::<usize>::as_(field_size) - 16],
+        ) + 16;
         let data_size = 16 + writer.options.data_buckets * 16;
-        writer.data_table =
-            writer.append(KIND_DATA_HASH_TABLE, 0, &vec![0; num_traits::AsPrimitive::<usize>::as_(data_size) - 16]) + 16;
+        writer.data_table = writer.append(
+            KIND_DATA_HASH_TABLE,
+            0,
+            &vec![0; num_traits::AsPrimitive::<usize>::as_(data_size) - 16],
+        ) + 16;
         writer
     }
 
@@ -435,7 +441,8 @@ impl Writer {
             } else {
                 chain.capacity * 2
             };
-            let body = vec![0; num_traits::AsPrimitive::<usize>::as_(8 + capacity * self.item_size())];
+            let body =
+                vec![0; num_traits::AsPrimitive::<usize>::as_(8 + capacity * self.item_size())];
             let array = self.append(KIND_ENTRY_ARRAY, 0, &body);
             self.current.n_entry_arrays += 1;
             if chain.first == 0 {

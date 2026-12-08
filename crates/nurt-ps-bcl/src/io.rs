@@ -395,7 +395,9 @@ impl Module for StreamModule {
                         *slot = Value::Byte(*b);
                     }
                 }
-                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(data.len()))))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    data.len(),
+                ))))
             }
             ("readbyte", 0) => {
                 let mut g = s.0.lock();
@@ -776,7 +778,9 @@ impl Module for ReaderModule {
                         *slot = Value::Char(*u);
                     }
                 }
-                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(chunk.len()))))
+                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                    chunk.len(),
+                ))))
             }
             ("close" | "dispose", 0) => {
                 *r.closed.lock() = true;
@@ -1409,7 +1413,9 @@ impl Module for BinaryWriterModule {
                     _ => num_traits::AsPrimitive::<i64>::as_(g.bytes.len()),
                 };
                 g.pos = usize::try_from(base + offset).map_err(|_| arg_range("offset"))?;
-                Ok(Some(Value::Int64(num_traits::AsPrimitive::<i64>::as_(g.pos))))
+                Ok(Some(Value::Int64(num_traits::AsPrimitive::<i64>::as_(
+                    g.pos,
+                ))))
             }
             ("close" | "dispose", 0) => {
                 let mut g = s.0.lock();

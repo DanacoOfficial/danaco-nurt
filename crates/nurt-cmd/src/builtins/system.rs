@@ -149,7 +149,8 @@ pub(crate) fn chcp(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
         let page = interpreter.system.code_page;
         invocation
             .io
-            .write_line(1, &format!("Active code page: {page}")).ok();
+            .write_line(1, &format!("Active code page: {page}"))
+            .ok();
         return interpreter.finish(0);
     }
     let Ok(page) = operand.parse::<u16>() else {
@@ -163,7 +164,8 @@ pub(crate) fn chcp(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
     interpreter.system.code_page = page;
     invocation
         .io
-        .write_line(1, &format!("Active code page: {page}")).ok();
+        .write_line(1, &format!("Active code page: {page}"))
+        .ok();
     interpreter.finish(0)
 }
 
@@ -176,7 +178,10 @@ pub(crate) fn verify(interpreter: &mut Interpreter, invocation: &Invocation<'_>)
         } else {
             "off"
         };
-        invocation.io.write_line(1, &format!("VERIFY is {state}.")).ok();
+        invocation
+            .io
+            .write_line(1, &format!("VERIFY is {state}."))
+            .ok();
         return interpreter.finish_keep();
     }
     if operand.eq_ignore_ascii_case("on") {

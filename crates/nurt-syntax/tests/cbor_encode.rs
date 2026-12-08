@@ -222,7 +222,9 @@ fn an_integral_num_node_stays_a_float() {
     let nurt_contracts::ast::Head::Stage(stage) = &pipeline.head else {
         panic!("not a stage");
     };
-    assert!(matches!(stage.args[0].value, Expr::Num { v, .. } if v.partial_cmp(&3.0) == Some(std::cmp::Ordering::Equal)));
+    assert!(
+        matches!(stage.args[0].value, Expr::Num { v, .. } if v.partial_cmp(&3.0) == Some(std::cmp::Ordering::Equal))
+    );
     assert!(matches!(stage.args[1].value, Expr::Int { v: 3, .. }));
 }
 

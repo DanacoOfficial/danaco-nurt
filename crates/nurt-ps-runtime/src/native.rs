@@ -67,7 +67,9 @@ impl NetInstance for NativeBytes {
         _cx: &mut dyn CallContext,
     ) -> Result<Option<Value>, RuntimeError> {
         Ok(match name.to_ascii_lowercase().as_str() {
-            "length" | "count" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(self.data.len()))),
+            "length" | "count" => Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(
+                self.data.len(),
+            ))),
             _ => None,
         })
     }

@@ -59,7 +59,9 @@ impl TestClock {
 
 impl Clock for TestClock {
     fn now(&self) -> WallTime {
-        WallTime::from_unix_nanos(EPOCH_NANOS + num_traits::AsPrimitive::<i128>::as_(self.start.elapsed().as_nanos()))
+        WallTime::from_unix_nanos(
+            EPOCH_NANOS + num_traits::AsPrimitive::<i128>::as_(self.start.elapsed().as_nanos()),
+        )
     }
 
     fn monotonic(&self) -> Duration {
@@ -437,7 +439,12 @@ impl HeaderBuilder {
             self.data.extend(value.as_bytes());
             self.data.push(0);
         }
-        self.entries.push((tag, kind, offset, num_traits::AsPrimitive::<u32>::as_(values.len())));
+        self.entries.push((
+            tag,
+            kind,
+            offset,
+            num_traits::AsPrimitive::<u32>::as_(values.len()),
+        ));
         self
     }
 
@@ -449,8 +456,12 @@ impl HeaderBuilder {
         for value in values {
             self.data.extend(value.to_be_bytes());
         }
-        self.entries
-            .push((tag, Self::INT32, offset, num_traits::AsPrimitive::<u32>::as_(values.len())));
+        self.entries.push((
+            tag,
+            Self::INT32,
+            offset,
+            num_traits::AsPrimitive::<u32>::as_(values.len()),
+        ));
         self
     }
 

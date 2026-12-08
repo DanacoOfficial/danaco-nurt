@@ -284,7 +284,9 @@ pub(crate) fn aligned_words(bytes: &[u8]) -> Vec<u32> {
         .chunks(4)
         .map(|chunk| {
             let mut word = [0_u8; 4];
-            word[..chunk.len()].copy_from_slice(chunk);
+            for (slot, byte) in word.iter_mut().zip(chunk) {
+                *slot = *byte;
+            }
             u32::from_ne_bytes(word)
         })
         .collect()

@@ -339,7 +339,9 @@ impl CmdletInstance for ForEachObject {
                 ));
             };
             let throttle = match cx.bound().get("ThrottleLimit").cloned() {
-                Some(value) => num_traits::AsPrimitive::<usize>::as_(crate::convert::int_of(&value).unwrap_or(5)),
+                Some(value) => num_traits::AsPrimitive::<usize>::as_(
+                    crate::convert::int_of(&value).unwrap_or(5),
+                ),
                 None => 5,
             };
             let items = std::mem::take(&mut self.parallel_items);

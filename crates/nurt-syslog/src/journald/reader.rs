@@ -194,7 +194,9 @@ mod tests {
     use super::*;
 
     fn reader(len: usize, cache: u64) -> BlockReader {
-        let bytes: Vec<u8> = (0..len).map(|index| num_traits::AsPrimitive::<u8>::as_(index % 251)).collect();
+        let bytes: Vec<u8> = (0..len)
+            .map(|index| num_traits::AsPrimitive::<u8>::as_(index % 251))
+            .collect();
         BlockReader::new(Source::Memory(bytes), cache).unwrap()
     }
 
@@ -227,7 +229,10 @@ mod tests {
 
     #[test]
     fn cache_keeps_at_most_capacity_blocks() {
-        let mut reader = reader(8 * num_traits::AsPrimitive::<usize>::as_(BLOCK_SIZE), 3 * BLOCK_SIZE);
+        let mut reader = reader(
+            8 * num_traits::AsPrimitive::<usize>::as_(BLOCK_SIZE),
+            3 * BLOCK_SIZE,
+        );
         for index in 0..8 {
             reader.read(index * BLOCK_SIZE, 1).unwrap();
         }

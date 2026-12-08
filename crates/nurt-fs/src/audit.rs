@@ -636,7 +636,8 @@ mod tests {
             &scope(1, ScopePurpose::Operation),
             &p("/home/user/project/d"),
             0o755,
-        ).ok();
+        )
+        .ok();
     }
 
     #[test]
@@ -647,7 +648,8 @@ mod tests {
             &scope(9, ScopePurpose::Operation),
             &p("/home/user/project"),
             1,
-        ).ok();
+        )
+        .ok();
     }
 
     #[test]
@@ -691,7 +693,8 @@ mod tests {
             &scope(2, ScopePurpose::Recovery),
             &p("/home/user/project/d"),
             0o755,
-        ).ok();
+        )
+        .ok();
     }
 
     #[test]
@@ -702,7 +705,8 @@ mod tests {
             &scope(3, ScopePurpose::Maintenance),
             &p("/home/user/x"),
             0o755,
-        ).ok();
+        )
+        .ok();
     }
 
     #[test]
@@ -714,7 +718,8 @@ mod tests {
             &p("/state/a"),
             &p("/home/user/project/a"),
             RenameMode::Replace,
-        ).ok();
+        )
+        .ok();
     }
 
     #[test]
@@ -947,11 +952,13 @@ mod tests {
     fn provider_change_outside_transaction_panics() {
         let oracle = |_: OpId| Some(EntryState::Undone);
         let provider = AuditProvider::new(Arc::new(TableProvider::default()), Arc::new(oracle));
-        provider.set(
-            &scope(1, ScopePurpose::Operation),
-            &table_key(),
-            &ProviderValue::U32(1),
-        ).ok();
+        provider
+            .set(
+                &scope(1, ScopePurpose::Operation),
+                &table_key(),
+                &ProviderValue::U32(1),
+            )
+            .ok();
     }
 }
 

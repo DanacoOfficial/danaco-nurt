@@ -626,10 +626,15 @@ pub(crate) fn match_object(caps: &fancy_regex::Captures<'_, str>, regex: &Regex)
     let object = PsObject::custom();
     object.set_note("Success", Value::Bool(true));
     object.set_note("Value", Value::from(whole.map_or("", |m| m.as_str())));
-    object.set_note("Index", Value::Int32(whole.map_or(0, |m| num_traits::AsPrimitive::<i32>::as_(m.start()))));
+    object.set_note(
+        "Index",
+        Value::Int32(whole.map_or(0, |m| num_traits::AsPrimitive::<i32>::as_(m.start()))),
+    );
     object.set_note(
         "Length",
-        Value::Int32(whole.map_or(0, |m| num_traits::AsPrimitive::<i32>::as_(m.as_str().chars().count()))),
+        Value::Int32(whole.map_or(0, |m| {
+            num_traits::AsPrimitive::<i32>::as_(m.as_str().chars().count())
+        })),
     );
     let groups = PsHashtable::new(true);
     for (index, name) in regex.capture_names().enumerate() {
@@ -641,13 +646,21 @@ pub(crate) fn match_object(caps: &fancy_regex::Captures<'_, str>, regex: &Regex)
             Value::from(name.map_or_else(|| index.to_string(), str::to_owned)),
         );
         item.set_note("Value", Value::from(group.map_or("", |m| m.as_str())));
-        item.set_note("Index", Value::Int32(group.map_or(0, |m| num_traits::AsPrimitive::<i32>::as_(m.start()))));
+        item.set_note(
+            "Index",
+            Value::Int32(group.map_or(0, |m| num_traits::AsPrimitive::<i32>::as_(m.start()))),
+        );
         item.set_note(
             "Length",
-            Value::Int32(group.map_or(0, |m| num_traits::AsPrimitive::<i32>::as_(m.as_str().chars().count()))),
+            Value::Int32(group.map_or(0, |m| {
+                num_traits::AsPrimitive::<i32>::as_(m.as_str().chars().count())
+            })),
         );
         let item = Value::Object(Arc::new(item));
-        groups.insert(Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)), item.clone());
+        groups.insert(
+            Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)),
+            item.clone(),
+        );
         if let Some(name) = name {
             groups.insert(Value::from(name), item);
         }
@@ -1000,7 +1013,10 @@ impl Interp {
             if name.is_none()
                 && let Some(group) = caps.get(index)
             {
-                table.insert(Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)), Value::from(group.as_str()));
+                table.insert(
+                    Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)),
+                    Value::from(group.as_str()),
+                );
             }
         }
         for (index, name) in names.iter().enumerate() {
@@ -1392,11 +1408,14 @@ impl Interp {
                         )
                         .into());
                     }
-                    return Ok(Value::from(text.repeat(num_traits::AsPrimitive::<usize>::as_(n))));
+                    return Ok(Value::from(
+                        text.repeat(num_traits::AsPrimitive::<usize>::as_(n)),
+                    ));
                 }
                 Value::Array(array) => {
                     let count = self.operand_number(&right, "*")?;
-                    let n = num_traits::AsPrimitive::<usize>::as_(int_of(&count).unwrap_or(0).max(0));
+                    let n =
+                        num_traits::AsPrimitive::<usize>::as_(int_of(&count).unwrap_or(0).max(0));
                     let items = array.to_vec();
                     let mut repeated = Vec::with_capacity(items.len() * n);
                     for _ in 0..n {
@@ -1513,9 +1532,14 @@ impl Interp {
         };
         if let (Some(a), Some(b)) = (as_char(left), as_char(right)) {
             let items: Vec<Value> = if a <= b {
-                (a..=b).map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c))).collect()
+                (a..=b)
+                    .map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c)))
+                    .collect()
             } else {
-                (b..=a).rev().map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c))).collect()
+                (b..=a)
+                    .rev()
+                    .map(|c| Value::Char(num_traits::AsPrimitive::<u16>::as_(c)))
+                    .collect()
             };
             return Ok(Value::array(items));
         }
@@ -1529,7 +1553,9 @@ impl Interp {
                     .with_id("RangeError"),
                 )
             })?;
-            Ok(num_traits::AsPrimitive::<i64>::as_(int_of(&number).unwrap_or(0)))
+            Ok(num_traits::AsPrimitive::<i64>::as_(
+                int_of(&number).unwrap_or(0),
+            ))
         };
         let a = to_bound(self, left)?;
         let b = to_bound(self, right)?;
@@ -1705,7 +1731,10 @@ impl Interp {
                         let output = self.invoke_script_block_values(
                             block,
                             Some(object),
-                            vec![Value::from(text.clone()), Value::Int32(num_traits::AsPrimitive::<i32>::as_(index))],
+                            vec![
+                                Value::from(text.clone()),
+                                Value::Int32(num_traits::AsPrimitive::<i32>::as_(index)),
+                            ],
                         )?;
                         let hit = output.last().is_some_and(|v| self.truth(v));
                         if hit && (max <= 0 || count + 1 < max) {

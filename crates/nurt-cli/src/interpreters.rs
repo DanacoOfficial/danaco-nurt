@@ -182,7 +182,8 @@ pub fn run_process(invocation: Invocation) -> i32 {
             writeln!(
                 std::io::stderr(),
                 "nurt: {name} is not available in this build"
-            ).ok();
+            )
+            .ok();
             i32::from(exit::UNAVAILABLE)
         }
         Err(CliError::Usage(message)) => {

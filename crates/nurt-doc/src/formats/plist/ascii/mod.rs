@@ -258,7 +258,8 @@ impl AsciiSyntax {
                     "{}{inner}{} = {rendered};",
                     self.eol,
                     string(key, Form::default())
-                ).ok();
+                )
+                .ok();
             } else {
                 write!(out, " {} = {rendered};", string(key, Form::default())).ok();
             }

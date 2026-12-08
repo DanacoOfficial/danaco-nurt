@@ -196,7 +196,9 @@ fn import_clixml_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
         (literal, true)
     };
     let skip = num_traits::AsPrimitive::<usize>::as_(args.int("Skip").unwrap_or(0).max(0));
-    let first = args.int("First").map(|n| num_traits::AsPrimitive::<usize>::as_(n.max(0)));
+    let first = args
+        .int("First")
+        .map(|n| num_traits::AsPrimitive::<usize>::as_(n.max(0)));
     for text in texts {
         let expanded = expand_one(cx, &text, is_literal)?;
         if expanded.paths.is_empty() {

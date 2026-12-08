@@ -166,7 +166,9 @@ impl RpcClient {
             "params": {"request_id": id},
         });
         if let Some(writer) = self.writer.as_mut() {
-            writeln!(writer, "{message}").and_then(|()| writer.flush()).ok();
+            writeln!(writer, "{message}")
+                .and_then(|()| writer.flush())
+                .ok();
         }
     }
 

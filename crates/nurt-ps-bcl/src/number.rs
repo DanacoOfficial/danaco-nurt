@@ -887,7 +887,9 @@ impl Module for CharModule {
 fn big_of(cx: &mut dyn CallContext, value: &Value) -> Result<BigInt, RuntimeError> {
     match value {
         Value::BigInt(b) => Ok((**b).clone()),
-        Value::Double(d) => Ok(BigInt::from(num_traits::AsPrimitive::<i128>::as_(d.trunc()))),
+        Value::Double(d) => Ok(BigInt::from(num_traits::AsPrimitive::<i128>::as_(
+            d.trunc(),
+        ))),
         other => {
             if let Some(n) = plain_i128(other) {
                 return Ok(BigInt::from(n));

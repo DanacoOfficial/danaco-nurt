@@ -286,7 +286,9 @@ impl Interp {
                         let value = crate::eval::value_of_output(items);
                         match &value {
                             Value::AutomationNull | Value::Null => 0,
-                            other => num_traits::AsPrimitive::<i32>::as_(self.int_value(other).unwrap_or(0)),
+                            other => num_traits::AsPrimitive::<i32>::as_(
+                                self.int_value(other).unwrap_or(0),
+                            ),
                         }
                     }
                     None => 0,

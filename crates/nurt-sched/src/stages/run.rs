@@ -201,7 +201,8 @@ fn run_here(definition: &Definition, ctx: &ExecCtx) -> Result<Vec<Record>, Error
         (started, timer.elapsed()),
         (state, message),
         keep,
-    ).ok();
+    )
+    .ok();
     result
 }
 
