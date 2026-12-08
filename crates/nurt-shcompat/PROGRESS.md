@@ -4,7 +4,7 @@ Reference shells: `/usr/bin/bash` 5.3.9 (locale C) for the dialect `bash`;
 `/usr/bin/dash` for the dialect `sh`. Generator and comparator:
 `tools/shcompat/conformance.py` (`generate`, `compare`). Test:
 `crates/nurt-shcompat/tests/conformance.rs`. Cases: `tools/shcompat/cases/<module>.cases`;
-stored expectations: `crates/nurt-shcompat/tests/conformance/<module>/`.
+stored expectations: `crates/nurt-shcompat/tests/corpus/<module>/`.
 
 Columns: module; cases in the corpus; cases that give the same standard
 output, status and (for bash cases) standard error as the reference; known
