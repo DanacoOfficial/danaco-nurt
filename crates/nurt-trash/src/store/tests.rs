@@ -1437,7 +1437,7 @@ fn an_erase_unit_that_fails_is_dropped_and_the_others_stay_in_the_entry() {
     for (target, stale) in [(&a, false), (&b, true), (&c, false)] {
         let mut op = FileOp::remove(target.clone());
         if stale {
-            op = op.expect(Expect::Etag(wrong.clone()));
+            op = op.expecting(Expect::Etag(wrong.clone()));
         }
         tx.savepoint();
         let attempt = match tx.preserve(std::slice::from_ref(&op.target)) {

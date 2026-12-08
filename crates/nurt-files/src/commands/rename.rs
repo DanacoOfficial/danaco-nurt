@@ -643,7 +643,7 @@ impl Planner<'_> {
                 continue;
             };
             let op = FileOp::rename(item.source.clone(), item.target.clone(), replace)
-                .expect(Expect::Etag(item.meta.etag()))
+                .expecting(Expect::Etag(item.meta.etag()))
                 .size_hint(item.meta.size);
             steps.push(Step::op(op));
             summary.renamed += 1;

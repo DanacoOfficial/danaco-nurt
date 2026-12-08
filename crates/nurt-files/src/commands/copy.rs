@@ -446,7 +446,7 @@ fn overwrite(target: &AbsPath, existing: &FileMeta, mutation: Mutation) -> Step 
     match mutation {
         Mutation::CopyFrom { source, clone } if existing.kind == FileKind::File => Step::op(
             FileOp::copy_over(source, target.clone(), clone)
-                .expect(expect)
+                .expecting(expect)
                 .size_hint(existing.size),
         ),
         mutation => {

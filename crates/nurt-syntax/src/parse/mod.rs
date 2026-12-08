@@ -429,7 +429,7 @@ impl<'a> Parser<'a> {
     ///
     /// Returns `E_SYNTAX` when the current token has another kind, or the
     /// lexical error of the next token.
-    pub(crate) fn expect(
+    pub(crate) fn expect_token(
         &mut self,
         kind: &TokenKind,
         context: LexContext,
@@ -632,7 +632,7 @@ impl<'a> Parser<'a> {
             return Err(error::bad_let_name(self));
         }
         let name = self.bump(LexContext::Value)?;
-        self.expect(&TokenKind::Eq, LexContext::Value, "`=`")?;
+        self.expect_token(&TokenKind::Eq, LexContext::Value, "`=`")?;
         let pipeline = if self.starts_value_expression() {
             self.parse_value_binding(syntax)?
         } else {
@@ -775,7 +775,7 @@ impl<'a> Parser<'a> {
         let name = self.bump(LexContext::Operator)?;
         let target = self.slice(&name).to_owned();
         self.bump(LexContext::Operator)?;
-        self.expect(&TokenKind::Eq, LexContext::Value, "`=`")?;
+        self.expect_token(&TokenKind::Eq, LexContext::Value, "`=`")?;
         let operand = expr::ExprParser::new(syntax).parse_expression(self)?;
         let span = join(name.span, operand.span);
         let current = Expr::Ref(Ref {

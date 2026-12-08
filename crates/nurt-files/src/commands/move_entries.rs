@@ -273,7 +273,7 @@ impl Planner<'_> {
         self.touched.push(source.path.clone());
         self.touched.push(target.clone());
         let op = FileOp::rename(source.path.clone(), target, replace)
-            .expect(Expect::Etag(meta.etag()))
+            .expecting(Expect::Etag(meta.etag()))
             .size_hint(meta.size);
         let mut step = Step::op(op);
         // A move to another volume writes the content there: the size is

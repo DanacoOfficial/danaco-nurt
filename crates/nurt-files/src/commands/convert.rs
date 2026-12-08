@@ -272,7 +272,7 @@ impl Settings {
             return Err(stale_error(&planned.path, &planned.etag, Some(&current)));
         };
         Ok(FileOp::write(planned.path.clone(), converted.bytes)
-            .expect(Expect::Etag(planned.etag.clone()))
+            .expecting(Expect::Etag(planned.etag.clone()))
             .size_hint(planned.size))
     }
 }

@@ -158,7 +158,7 @@ impl<'a> Parser<'a> {
     ) -> StatementBlockAst {
         let statements = self.parse_statements(closer);
         let (statements, traps) = split_traps(statements);
-        self.expect(Mode::Expression, closer, id, message);
+        self.expect_token(Mode::Expression, closer, id, message);
         StatementBlockAst {
             span: self.span_from(start),
             statements,
@@ -333,7 +333,7 @@ impl<'a> Parser<'a> {
             self.parse_pipeline_base()
         };
         self.skip_newlines();
-        self.expect(
+        self.expect_token(
             Mode::Expression,
             TokenKind::RParen,
             "MissingEndParenthesisAfterStatement",
@@ -469,7 +469,7 @@ impl<'a> Parser<'a> {
                 }
             }
             self.skip_newlines();
-            self.expect(
+            self.expect_token(
                 Mode::Expression,
                 TokenKind::RParen,
                 "MissingEndParenthesisAfterStatement",
@@ -538,7 +538,7 @@ impl<'a> Parser<'a> {
                 );
             }
             self.skip_newlines();
-            self.expect(
+            self.expect_token(
                 Mode::Expression,
                 TokenKind::RParen,
                 "MissingEndParenthesisAfterStatement",
@@ -670,7 +670,7 @@ impl<'a> Parser<'a> {
                     self.bump(Mode::Statement);
                 }
             }
-            self.expect(
+            self.expect_token(
                 Mode::Expression,
                 TokenKind::RCurly,
                 "MissingEndCurlyBrace",
@@ -839,7 +839,7 @@ impl<'a> Parser<'a> {
             let saved = std::mem::replace(&mut self.no_comma, false);
             parameters = self.parse_parameters();
             self.skip_newlines();
-            self.expect(
+            self.expect_token(
                 Mode::Expression,
                 TokenKind::RParen,
                 "MissingEndParenthesisInFunctionParameterList",
@@ -853,7 +853,7 @@ impl<'a> Parser<'a> {
             self.bump(Mode::Expression);
             let saved = std::mem::replace(&mut self.no_comma, false);
             let mut block = self.parse_script_block(false, TokenKind::RCurly);
-            self.expect(
+            self.expect_token(
                 Mode::Expression,
                 TokenKind::RCurly,
                 "MissingEndCurlyBrace",
@@ -947,7 +947,7 @@ impl<'a> Parser<'a> {
             let no_comma = std::mem::replace(&mut self.no_comma, false);
             parameters = self.parse_parameters();
             self.skip_newlines();
-            self.expect(
+            self.expect_token(
                 Mode::Expression,
                 TokenKind::RParen,
                 "MissingEndParenthesisInParamBlock",
@@ -1020,7 +1020,7 @@ impl<'a> Parser<'a> {
                 self.bump(Mode::Expression);
                 let saved = std::mem::replace(&mut self.no_comma, false);
                 let statements = self.parse_statements(TokenKind::RCurly);
-                self.expect(
+                self.expect_token(
                     Mode::Expression,
                     TokenKind::RCurly,
                     "MissingEndCurlyBrace",

@@ -547,7 +547,8 @@ impl<'c> Planner<'c> {
                     accessed_ns: Some(now),
                     ..MetaChange::default()
                 };
-                let op = FileOp::set_meta(path.clone(), change).expect(Expect::Etag(meta.etag()));
+                let op =
+                    FileOp::set_meta(path.clone(), change).expecting(Expect::Etag(meta.etag()));
                 self.ops.push(PlannedOp::from_op(op));
                 Ok(())
             }
@@ -585,7 +586,7 @@ impl<'c> Planner<'c> {
             ));
         }
         let mut op = PlannedOp::from_op(
-            FileOp::create_hard_link(path.clone(), existing.clone()).expect(Expect::Absent),
+            FileOp::create_hard_link(path.clone(), existing.clone()).expecting(Expect::Absent),
         );
         op.change.link_target = Some(path_field(&existing));
         Ok(op)
@@ -603,7 +604,8 @@ impl<'c> Planner<'c> {
             LinkKind::SymlinkFile
         };
         let mut op = PlannedOp::from_op(
-            FileOp::create_link(path.clone(), PathBuf::from(target), kind).expect(Expect::Absent),
+            FileOp::create_link(path.clone(), PathBuf::from(target), kind)
+                .expecting(Expect::Absent),
         );
         op.change.link_target = Some(value::Path::new(target));
         op
@@ -623,7 +625,7 @@ impl<'c> Planner<'c> {
         }
         let stored = resolved.as_path().to_path_buf();
         let mut op = PlannedOp::from_op(
-            FileOp::create_link(path.clone(), stored, LinkKind::Junction).expect(Expect::Absent),
+            FileOp::create_link(path.clone(), stored, LinkKind::Junction).expecting(Expect::Absent),
         );
         op.change.link_target = Some(path_field(&resolved));
         Ok(op)

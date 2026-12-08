@@ -233,7 +233,7 @@ impl<'s> ExprParser<'s> {
         p.bump(LexContext::Value)?;
         p.enter()?;
         let index = self.parse_level(p, OR)?;
-        let close = p.expect(&TokenKind::RBracket, LexContext::Operator, "`]`")?;
+        let close = p.expect_token(&TokenKind::RBracket, LexContext::Operator, "`]`")?;
         p.leave();
         let span = join(list.span, close.span);
         let range = list.range.start..close.range.end;
@@ -338,7 +338,7 @@ impl<'s> ExprParser<'s> {
                 }
             }
         }
-        let close = p.expect(&TokenKind::RParen, LexContext::Operator, "`,` or `)`")?;
+        let close = p.expect_token(&TokenKind::RParen, LexContext::Operator, "`,` or `)`")?;
         p.leave();
         call_node(p, &name, &close, args, names, height)
     }
@@ -394,7 +394,7 @@ impl<'s> ExprParser<'s> {
         let mut height = 0;
         while !p.at(&TokenKind::RBrace) {
             let (key, key_token) = parse_map_key(p)?;
-            p.expect(&TokenKind::Colon, LexContext::Value, "`:`")?;
+            p.expect_token(&TokenKind::Colon, LexContext::Value, "`:`")?;
             let value = self.parse_level(p, OR)?;
             if !keys.insert(key.clone()) {
                 return Err(error::duplicate_key(p, &key_token, &key));
@@ -423,7 +423,7 @@ impl<'s> ExprParser<'s> {
         let open = p.bump(LexContext::Value)?;
         p.enter()?;
         let inner = self.parse_parenthesized_content(p)?;
-        let close = p.expect(&TokenKind::RParen, LexContext::Operator, "`)`")?;
+        let close = p.expect_token(&TokenKind::RParen, LexContext::Operator, "`)`")?;
         p.leave();
         parenthesized_node(p, &open, &close, inner)
     }

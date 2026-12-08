@@ -47,11 +47,17 @@ pub(crate) const OID_DSA: &str = "1.2.840.10040.4.1";
 pub(crate) const OID_DH: &str = "1.2.840.113549.1.3.1";
 
 /// The parameter sets of ML-DSA: the level and the OID.
-const ML_DSA: [(u16, &str); 3] =
-    [(44, "2.16.840.1.101.3.4.3.17"), (65, "2.16.840.1.101.3.4.3.18"), (87, "2.16.840.1.101.3.4.3.19")];
+const ML_DSA: [(u16, &str); 3] = [
+    (44, "2.16.840.1.101.3.4.3.17"),
+    (65, "2.16.840.1.101.3.4.3.18"),
+    (87, "2.16.840.1.101.3.4.3.19"),
+];
 /// The parameter sets of ML-KEM: the level and the OID.
-const ML_KEM: [(u16, &str); 3] =
-    [(512, "2.16.840.1.101.3.4.4.1"), (768, "2.16.840.1.101.3.4.4.2"), (1024, "2.16.840.1.101.3.4.4.3")];
+const ML_KEM: [(u16, &str); 3] = [
+    (512, "2.16.840.1.101.3.4.4.1"),
+    (768, "2.16.840.1.101.3.4.4.2"),
+    (1024, "2.16.840.1.101.3.4.4.3"),
+];
 
 /// The length of the seed of an ML-DSA key.
 const ML_DSA_SEED: usize = 32;
@@ -61,16 +67,44 @@ const ML_KEM_SEED: usize = 64;
 /// The material of a key of one of the further types.
 #[derive(Clone)]
 pub(crate) enum OtherKey {
-    Ed448 { public: Vec<u8>, seed: Option<Vec<u8>> },
-    X448 { public: Vec<u8>, secret: Option<Vec<u8>> },
-    Dsa { p: BigUint, q: BigUint, g: BigUint, y: BigUint, x: Option<BigUint> },
-    Dh { p: BigUint, g: BigUint, y: BigUint, x: Option<BigUint> },
-    MlDsa { level: u16, public: Vec<u8>, seed: Option<Vec<u8>> },
-    MlKem { level: u16, public: Vec<u8>, seed: Option<Vec<u8>> },
+    Ed448 {
+        public: Vec<u8>,
+        seed: Option<Vec<u8>>,
+    },
+    X448 {
+        public: Vec<u8>,
+        secret: Option<Vec<u8>>,
+    },
+    Dsa {
+        p: BigUint,
+        q: BigUint,
+        g: BigUint,
+        y: BigUint,
+        x: Option<BigUint>,
+    },
+    Dh {
+        p: BigUint,
+        g: BigUint,
+        y: BigUint,
+        x: Option<BigUint>,
+    },
+    MlDsa {
+        level: u16,
+        public: Vec<u8>,
+        seed: Option<Vec<u8>>,
+    },
+    MlKem {
+        level: u16,
+        public: Vec<u8>,
+        seed: Option<Vec<u8>>,
+    },
 }
 
 fn unsupported() -> Thrown {
-    keys::ossl_error("ERR_OSSL_UNSUPPORTED", "error:1E08010C:DECODER routines::unsupported")
+    keys::ossl_error(
+        "ERR_OSSL_UNSUPPORTED",
+        "error:1E08010C:DECODER routines::unsupported",
+    )
 }
 
 fn operation_failed() -> Thrown {
@@ -81,13 +115,22 @@ fn operation_failed() -> Thrown {
 }
 
 fn invalid_jwk(kind: &str) -> Thrown {
-    errors::node_error(ErrorKind::TypeError, "ERR_CRYPTO_INVALID_JWK", format!("Invalid JWK {kind} key"))
+    errors::node_error(
+        ErrorKind::TypeError,
+        "ERR_CRYPTO_INVALID_JWK",
+        format!("Invalid JWK {kind} key"),
+    )
 }
 
 fn random(length: usize) -> JsResult<Vec<u8>> {
     let mut out = vec![0_u8; length];
-    getrandom::fill(&mut out)
-        .map_err(|_| errors::node_error(ErrorKind::Error, "ERR_CRYPTO_OPERATION_FAILED", "random generator"))?;
+    getrandom::fill(&mut out).map_err(|_| {
+        errors::node_error(
+            ErrorKind::Error,
+            "ERR_CRYPTO_OPERATION_FAILED",
+            "random generator",
+        )
+    })?;
     Ok(out)
 }
 
@@ -125,13 +168,19 @@ fn ml_kem_level(name: &str) -> Option<u16> {
 pub(crate) fn ed448_from_seed(seed: &[u8]) -> JsResult<OtherKey> {
     let key = ed448_goldilocks::SigningKey::try_from(seed).map_err(|_| unsupported())?;
     let public = key.verifying_key().to_bytes().to_vec();
-    Ok(OtherKey::Ed448 { public, seed: Some(seed.to_vec()) })
+    Ok(OtherKey::Ed448 {
+        public,
+        seed: Some(seed.to_vec()),
+    })
 }
 
 fn ed448_public(bytes: &[u8]) -> JsResult<OtherKey> {
     let point: [u8; 57] = bytes.try_into().map_err(|_| unsupported())?;
     ed448_goldilocks::VerifyingKey::from_bytes(&point).map_err(|_| unsupported())?;
-    Ok(OtherKey::Ed448 { public: bytes.to_vec(), seed: None })
+    Ok(OtherKey::Ed448 {
+        public: bytes.to_vec(),
+        seed: None,
+    })
 }
 
 /// The X448 function of RFC 7748: the scalar `k` times the point `u`.
@@ -160,7 +209,10 @@ pub(crate) fn x448_from_secret(secret: &[u8]) -> JsResult<OtherKey> {
         return Err(unsupported());
     }
     let public = x448(secret, &ed448_goldilocks::MontgomeryPoint::GENERATOR.0).to_vec();
-    Ok(OtherKey::X448 { public, secret: Some(secret.to_vec()) })
+    Ok(OtherKey::X448 {
+        public,
+        secret: Some(secret.to_vec()),
+    })
 }
 
 // The functions of ML-DSA follow.
@@ -184,7 +236,8 @@ fn ml_dsa_verifying(level: u16) -> &'static aws_lc_rs::signature::PqdsaVerificat
 }
 
 fn ml_dsa_pair(level: u16, seed: &[u8]) -> JsResult<aws_lc_rs::signature::PqdsaKeyPair> {
-    aws_lc_rs::signature::PqdsaKeyPair::from_seed(ml_dsa_signing(level), seed).map_err(|_| unsupported())
+    aws_lc_rs::signature::PqdsaKeyPair::from_seed(ml_dsa_signing(level), seed)
+        .map_err(|_| unsupported())
 }
 
 /// An ML-DSA key from its 32-byte seed.
@@ -192,7 +245,11 @@ pub(crate) fn ml_dsa_from_seed(level: u16, seed: &[u8]) -> JsResult<OtherKey> {
     use aws_lc_rs::signature::KeyPair;
     let pair = ml_dsa_pair(level, seed)?;
     let public = pair.public_key().as_ref().to_vec();
-    Ok(OtherKey::MlDsa { level, public, seed: Some(seed.to_vec()) })
+    Ok(OtherKey::MlDsa {
+        level,
+        public,
+        seed: Some(seed.to_vec()),
+    })
 }
 
 fn ml_dsa_public_length(level: u16) -> usize {
@@ -233,7 +290,11 @@ pub(crate) fn ml_kem_from_seed(level: u16, seed: &[u8]) -> JsResult<OtherKey> {
         let key = ml_kem::DecapsulationKey::<K>::from_seed(array);
         key.encapsulation_key().to_bytes().to_vec()
     });
-    Ok(OtherKey::MlKem { level, public, seed: Some(seed.to_vec()) })
+    Ok(OtherKey::MlKem {
+        level,
+        public,
+        seed: Some(seed.to_vec()),
+    })
 }
 
 fn ml_kem_public(level: u16, bytes: &[u8]) -> JsResult<OtherKey> {
@@ -241,7 +302,11 @@ fn ml_kem_public(level: u16, bytes: &[u8]) -> JsResult<OtherKey> {
         let key = ml_kem::Key::<ml_kem::EncapsulationKey<K>>::try_from(bytes).map_err(|_| unsupported())?;
         ml_kem::EncapsulationKey::<K>::new(&key).map_err(|_| unsupported())?;
     });
-    Ok(OtherKey::MlKem { level, public: bytes.to_vec(), seed: None })
+    Ok(OtherKey::MlKem {
+        level,
+        public: bytes.to_vec(),
+        seed: None,
+    })
 }
 
 /// The seed of the private key structure of ML-DSA or ML-KEM: `[0] seed`, or
@@ -251,7 +316,10 @@ fn lattice_seed(bytes: &[u8], length: usize) -> JsResult<Vec<u8>> {
     let (tag, content, _) = reader.any().map_err(|_| unsupported())?;
     let seed = match tag {
         0x80 => content.to_vec(),
-        der::SEQUENCE => Reader::new(content).expect(der::OCTET_STRING).map_err(|_| unsupported())?.to_vec(),
+        der::SEQUENCE => Reader::new(content)
+            .expect_tag(der::OCTET_STRING)
+            .map_err(|_| unsupported())?
+            .to_vec(),
         _ => return Err(unsupported()),
     };
     if seed.len() != length || !reader.is_empty() {
@@ -271,9 +339,18 @@ fn dsa_components(p: &BigUint, q: &BigUint, g: &BigUint) -> Option<dsa::Componen
     .ok()
 }
 
-fn dsa_verifying_key(p: &BigUint, q: &BigUint, g: &BigUint, y: &BigUint) -> Option<dsa::VerifyingKey> {
+fn dsa_verifying_key(
+    p: &BigUint,
+    q: &BigUint,
+    g: &BigUint,
+    y: &BigUint,
+) -> Option<dsa::VerifyingKey> {
     let components = dsa_components(p, q, g)?;
-    dsa::VerifyingKey::from_components(components, dsa::BoxedUint::from_be_slice_vartime(&y.to_bytes_be())).ok()
+    dsa::VerifyingKey::from_components(
+        components,
+        dsa::BoxedUint::from_be_slice_vartime(&y.to_bytes_be()),
+    )
+    .ok()
 }
 
 /// The parameters `(p, q, g)` of `Dss-Parms`.
@@ -350,9 +427,9 @@ impl OtherKey {
     /// `true` when the private part is present.
     pub(crate) fn is_private(&self) -> bool {
         match self {
-            OtherKey::Ed448 { seed, .. } | OtherKey::MlDsa { seed, .. } | OtherKey::MlKem { seed, .. } => {
-                seed.is_some()
-            }
+            OtherKey::Ed448 { seed, .. }
+            | OtherKey::MlDsa { seed, .. }
+            | OtherKey::MlKem { seed, .. } => seed.is_some(),
             OtherKey::X448 { secret, .. } => secret.is_some(),
             OtherKey::Dsa { x, .. } | OtherKey::Dh { x, .. } => x.is_some(),
         }
@@ -362,7 +439,9 @@ impl OtherKey {
     pub(crate) fn to_public(&self) -> OtherKey {
         let mut key = self.clone();
         match &mut key {
-            OtherKey::Ed448 { seed, .. } | OtherKey::MlDsa { seed, .. } | OtherKey::MlKem { seed, .. } => *seed = None,
+            OtherKey::Ed448 { seed, .. }
+            | OtherKey::MlDsa { seed, .. }
+            | OtherKey::MlKem { seed, .. } => *seed = None,
             OtherKey::X448 { secret, .. } => *secret = None,
             OtherKey::Dsa { x, .. } | OtherKey::Dh { x, .. } => *x = None,
         }
@@ -383,11 +462,17 @@ impl OtherKey {
                 der::sequence(&[&der::oid(OID_DH), &params])
             }
             OtherKey::MlDsa { level, .. } => {
-                let oid = ML_DSA.iter().find(|entry| entry.0 == *level).map_or(ML_DSA[0].1, |entry| entry.1);
+                let oid = ML_DSA
+                    .iter()
+                    .find(|entry| entry.0 == *level)
+                    .map_or(ML_DSA[0].1, |entry| entry.1);
                 der::sequence(&[&der::oid(oid)])
             }
             OtherKey::MlKem { level, .. } => {
-                let oid = ML_KEM.iter().find(|entry| entry.0 == *level).map_or(ML_KEM[0].1, |entry| entry.1);
+                let oid = ML_KEM
+                    .iter()
+                    .find(|entry| entry.0 == *level)
+                    .map_or(ML_KEM[0].1, |entry| entry.1);
                 der::sequence(&[&der::oid(oid)])
             }
         }
@@ -407,12 +492,20 @@ impl OtherKey {
     /// The content of the `privateKey` octet string of PKCS#8.
     pub(crate) fn private_octets(&self) -> Option<Vec<u8>> {
         match self {
-            OtherKey::Ed448 { seed: Some(seed), .. } => Some(der::octet_string(seed)),
-            OtherKey::X448 { secret: Some(secret), .. } => Some(der::octet_string(secret)),
+            OtherKey::Ed448 {
+                seed: Some(seed), ..
+            } => Some(der::octet_string(seed)),
+            OtherKey::X448 {
+                secret: Some(secret),
+                ..
+            } => Some(der::octet_string(secret)),
             OtherKey::Dsa { x: Some(x), .. } | OtherKey::Dh { x: Some(x), .. } => Some(integer(x)),
-            OtherKey::MlDsa { seed: Some(seed), .. } | OtherKey::MlKem { seed: Some(seed), .. } => {
-                Some(der::element(0x80, seed))
+            OtherKey::MlDsa {
+                seed: Some(seed), ..
             }
+            | OtherKey::MlKem {
+                seed: Some(seed), ..
+            } => Some(der::element(0x80, seed)),
             _ => None,
         }
     }
@@ -446,11 +539,27 @@ impl OtherKey {
     }
 
     /// Writes the JWK members of the key; `false` for a type without a JWK.
-    pub(crate) fn write_jwk(&self, scope: &mut dyn Scope, target: Value, private: bool) -> JsResult<bool> {
+    pub(crate) fn write_jwk(
+        &self,
+        scope: &mut dyn Scope,
+        target: Value,
+        private: bool,
+    ) -> JsResult<bool> {
         let b64 = |bytes: &[u8]| codec::base64_encode(bytes, true);
         match self {
-            OtherKey::Ed448 { public, seed: private_part } | OtherKey::X448 { public, secret: private_part } => {
-                let crv = if matches!(self, OtherKey::Ed448 { .. }) { "Ed448" } else { "X448" };
+            OtherKey::Ed448 {
+                public,
+                seed: private_part,
+            }
+            | OtherKey::X448 {
+                public,
+                secret: private_part,
+            } => {
+                let crv = if matches!(self, OtherKey::Ed448 { .. }) {
+                    "Ed448"
+                } else {
+                    "X448"
+                };
                 scope.set_string(target, "crv", crv)?;
                 if private && let Some(part) = private_part {
                     scope.set_string(target, "d", &b64(part))?;
@@ -484,30 +593,53 @@ impl OtherKey {
 
 /// The key of a PKCS#8 structure of one of the further types; `None` for
 /// another algorithm.
-pub(crate) fn from_pkcs8(oid: &str, params: Option<&(u8, Vec<u8>)>, key: &[u8]) -> Option<JsResult<OtherKey>> {
+pub(crate) fn from_pkcs8(
+    oid: &str,
+    params: Option<&(u8, Vec<u8>)>,
+    key: &[u8],
+) -> Option<JsResult<OtherKey>> {
     let parse = || -> JsResult<OtherKey> {
         match oid {
             OID_ED448 => {
-                let seed = Reader::new(key).expect(der::OCTET_STRING).map_err(|_| unsupported())?;
+                let seed = Reader::new(key)
+                    .expect_tag(der::OCTET_STRING)
+                    .map_err(|_| unsupported())?;
                 ed448_from_seed(seed)
             }
             OID_X448 => {
-                let secret = Reader::new(key).expect(der::OCTET_STRING).map_err(|_| unsupported())?;
+                let secret = Reader::new(key)
+                    .expect_tag(der::OCTET_STRING)
+                    .map_err(|_| unsupported())?;
                 x448_from_secret(secret)
             }
             OID_DSA => {
-                let Some((der::SEQUENCE, content)) = params else { return Err(unsupported()) };
+                let Some((der::SEQUENCE, content)) = params else {
+                    return Err(unsupported());
+                };
                 let (p, q, g) = parse_dsa_params(content)?;
                 let x = single_integer(key)?;
                 let y = g.modpow(&x, &p);
-                Ok(OtherKey::Dsa { p, q, g, y, x: Some(x) })
+                Ok(OtherKey::Dsa {
+                    p,
+                    q,
+                    g,
+                    y,
+                    x: Some(x),
+                })
             }
             OID_DH => {
-                let Some((der::SEQUENCE, content)) = params else { return Err(unsupported()) };
+                let Some((der::SEQUENCE, content)) = params else {
+                    return Err(unsupported());
+                };
                 let (p, g) = parse_dh_params(content)?;
                 let x = single_integer(key)?;
                 let y = g.modpow(&x, &p);
-                Ok(OtherKey::Dh { p, g, y, x: Some(x) })
+                Ok(OtherKey::Dh {
+                    p,
+                    g,
+                    y,
+                    x: Some(x),
+                })
             }
             _ => {
                 if let Some((level, _)) = ML_DSA.iter().find(|entry| entry.1 == oid) {
@@ -528,7 +660,11 @@ pub(crate) fn from_pkcs8(oid: &str, params: Option<&(u8, Vec<u8>)>, key: &[u8]) 
 
 /// The key of a `SubjectPublicKeyInfo` of one of the further types; `None`
 /// for another algorithm.
-pub(crate) fn from_spki(oid: &str, params: Option<&(u8, Vec<u8>)>, key: &[u8]) -> Option<JsResult<OtherKey>> {
+pub(crate) fn from_spki(
+    oid: &str,
+    params: Option<&(u8, Vec<u8>)>,
+    key: &[u8],
+) -> Option<JsResult<OtherKey>> {
     let parse = || -> JsResult<OtherKey> {
         match oid {
             OID_ED448 => ed448_public(key),
@@ -536,16 +672,29 @@ pub(crate) fn from_spki(oid: &str, params: Option<&(u8, Vec<u8>)>, key: &[u8]) -
                 if key.len() != 56 {
                     return Err(unsupported());
                 }
-                Ok(OtherKey::X448 { public: key.to_vec(), secret: None })
+                Ok(OtherKey::X448 {
+                    public: key.to_vec(),
+                    secret: None,
+                })
             }
             OID_DSA => {
-                let Some((der::SEQUENCE, content)) = params else { return Err(unsupported()) };
+                let Some((der::SEQUENCE, content)) = params else {
+                    return Err(unsupported());
+                };
                 let (p, q, g) = parse_dsa_params(content)?;
                 let y = single_integer(key)?;
-                Ok(OtherKey::Dsa { p, q, g, y, x: None })
+                Ok(OtherKey::Dsa {
+                    p,
+                    q,
+                    g,
+                    y,
+                    x: None,
+                })
             }
             OID_DH => {
-                let Some((der::SEQUENCE, content)) = params else { return Err(unsupported()) };
+                let Some((der::SEQUENCE, content)) = params else {
+                    return Err(unsupported());
+                };
                 let (p, g) = parse_dh_params(content)?;
                 let y = single_integer(key)?;
                 Ok(OtherKey::Dh { p, g, y, x: None })
@@ -555,7 +704,11 @@ pub(crate) fn from_spki(oid: &str, params: Option<&(u8, Vec<u8>)>, key: &[u8]) -
                     if key.len() != ml_dsa_public_length(*level) {
                         return Err(unsupported());
                     }
-                    return Ok(OtherKey::MlDsa { level: *level, public: key.to_vec(), seed: None });
+                    return Ok(OtherKey::MlDsa {
+                        level: *level,
+                        public: key.to_vec(),
+                        seed: None,
+                    });
                 }
                 if let Some((level, _)) = ML_KEM.iter().find(|entry| entry.1 == oid) {
                     return ml_kem_public(*level, key);
@@ -585,7 +738,14 @@ pub(crate) fn from_raw(name: &str, bytes: &[u8], format: f64) -> Option<JsResult
             ed448_from_seed(bytes)
         }),
         "x448" => Some(if public {
-            if bytes.len() == 56 { Ok(OtherKey::X448 { public: bytes.to_vec(), secret: None }) } else { Err(unsupported()) }
+            if bytes.len() == 56 {
+                Ok(OtherKey::X448 {
+                    public: bytes.to_vec(),
+                    secret: None,
+                })
+            } else {
+                Err(unsupported())
+            }
         } else if seed {
             Err(unsupported())
         } else {
@@ -599,7 +759,11 @@ pub(crate) fn from_raw(name: &str, bytes: &[u8], format: f64) -> Option<JsResult
     if let Some(level) = ml_dsa_level(&lower) {
         return Some(if public {
             if bytes.len() == ml_dsa_public_length(level) {
-                Ok(OtherKey::MlDsa { level, public: bytes.to_vec(), seed: None })
+                Ok(OtherKey::MlDsa {
+                    level,
+                    public: bytes.to_vec(),
+                    seed: None,
+                })
             } else {
                 Err(unsupported())
             }
@@ -643,7 +807,10 @@ pub(crate) fn from_jwk(
             let public = public.ok_or_else(|| invalid_jwk("OKP"))?;
             match private {
                 Some(secret) => x448_from_secret(&secret).map_err(|_| invalid_jwk("OKP")),
-                None if public.len() == 56 => Ok(OtherKey::X448 { public, secret: None }),
+                None if public.len() == 56 => Ok(OtherKey::X448 {
+                    public,
+                    secret: None,
+                }),
                 None => Err(invalid_jwk("OKP")),
             }
         })()),
@@ -653,9 +820,11 @@ pub(crate) fn from_jwk(
             let key = if let Some(level) = ml_dsa_level(&alg) {
                 match &private {
                     Some(seed) => ml_dsa_from_seed(level, seed).map_err(|_| invalid_jwk("AKP"))?,
-                    None if public.len() == ml_dsa_public_length(level) => {
-                        OtherKey::MlDsa { level, public: public.clone(), seed: None }
-                    }
+                    None if public.len() == ml_dsa_public_length(level) => OtherKey::MlDsa {
+                        level,
+                        public: public.clone(),
+                        seed: None,
+                    },
                     None => return Err(invalid_jwk("AKP")),
                 }
             } else if let Some(level) = ml_kem_level(&alg) {
@@ -691,41 +860,64 @@ pub(crate) fn sign(
     context: Option<&[u8]>,
 ) -> JsResult<Vec<u8>> {
     match key {
-        OtherKey::Ed448 { seed: Some(seed), .. } => {
+        OtherKey::Ed448 {
+            seed: Some(seed), ..
+        } => {
             if digest.is_some() {
                 return Err(invalid_digest());
             }
-            let signer = ed448_goldilocks::SigningKey::try_from(seed.as_slice()).map_err(|_| operation_failed())?;
+            let signer = ed448_goldilocks::SigningKey::try_from(seed.as_slice())
+                .map_err(|_| operation_failed())?;
             let signature = match context {
-                Some(context) if !context.is_empty() => {
-                    signer.sign_ctx(context, data).map_err(|_| operation_failed())?
-                }
+                Some(context) if !context.is_empty() => signer
+                    .sign_ctx(context, data)
+                    .map_err(|_| operation_failed())?,
                 _ => signer.sign_raw(data),
             };
             Ok(signature.to_bytes().to_vec())
         }
-        OtherKey::MlDsa { level, seed: Some(seed), .. } => {
+        OtherKey::MlDsa {
+            level,
+            seed: Some(seed),
+            ..
+        } => {
             if digest.is_some() {
                 return Err(invalid_digest());
             }
             let length = ml_dsa_signing(*level).signature_len();
             if let Some(context) = context.filter(|context| !context.is_empty()) {
-                return super::ml_dsa::sign(*level, seed, context, data, length).ok_or_else(operation_failed);
+                return super::ml_dsa::sign(*level, seed, context, data, length)
+                    .ok_or_else(operation_failed);
             }
             let pair = ml_dsa_pair(*level, seed)?;
             let mut signature = vec![0_u8; length];
-            let length = pair.sign(data, &mut signature).map_err(|_| operation_failed())?;
+            let length = pair
+                .sign(data, &mut signature)
+                .map_err(|_| operation_failed())?;
             signature.truncate(length);
             Ok(signature)
         }
-        OtherKey::Dsa { p, q, g, y, x: Some(x) } => {
+        OtherKey::Dsa {
+            p,
+            q,
+            g,
+            y,
+            x: Some(x),
+        } => {
             use dsa::signature::hazmat::PrehashSigner;
-            let name = digest.and_then(super::sign::canonical_digest).unwrap_or("sha256");
+            let name = digest
+                .and_then(super::sign::canonical_digest)
+                .unwrap_or("sha256");
             let hashed = super::sign::hash(name, data);
             let verifying = dsa_verifying_key(p, q, g, y).ok_or_else(operation_failed)?;
-            let signer = dsa::SigningKey::from_components(verifying, dsa::BoxedUint::from_be_slice_vartime(&x.to_bytes_be()))
+            let signer = dsa::SigningKey::from_components(
+                verifying,
+                dsa::BoxedUint::from_be_slice_vartime(&x.to_bytes_be()),
+            )
+            .map_err(|_| operation_failed())?;
+            let signature = signer
+                .sign_prehash(&hashed)
                 .map_err(|_| operation_failed())?;
-            let signature = signer.sign_prehash(&hashed).map_err(|_| operation_failed())?;
             let r = signature.r().to_be_bytes();
             let s = signature.s().to_be_bytes();
             if p1363 {
@@ -734,7 +926,10 @@ pub(crate) fn sign(
                 out.extend(keys::left_pad(&s, length));
                 Ok(out)
             } else {
-                Ok(der::sequence(&[&der::unsigned(der::strip_zeros(&r)), &der::unsigned(der::strip_zeros(&s))]))
+                Ok(der::sequence(&[
+                    &der::unsigned(der::strip_zeros(&r)),
+                    &der::unsigned(der::strip_zeros(&s)),
+                ]))
             }
         }
         _ => Err(operation_failed()),
@@ -755,11 +950,19 @@ pub(crate) fn verify(
             if digest.is_some() {
                 return Err(invalid_digest());
             }
-            let Ok(point) = <[u8; 57]>::try_from(public.as_slice()) else { return Ok(false) };
-            let Ok(verifier) = ed448_goldilocks::VerifyingKey::from_bytes(&point) else { return Ok(false) };
-            let Ok(parsed) = ed448_goldilocks::Signature::from_slice(signature) else { return Ok(false) };
+            let Ok(point) = <[u8; 57]>::try_from(public.as_slice()) else {
+                return Ok(false);
+            };
+            let Ok(verifier) = ed448_goldilocks::VerifyingKey::from_bytes(&point) else {
+                return Ok(false);
+            };
+            let Ok(parsed) = ed448_goldilocks::Signature::from_slice(signature) else {
+                return Ok(false);
+            };
             Ok(match context {
-                Some(context) if !context.is_empty() => verifier.verify_ctx(&parsed, context, data).is_ok(),
+                Some(context) if !context.is_empty() => {
+                    verifier.verify_ctx(&parsed, context, data).is_ok()
+                }
                 _ => verifier.verify_raw(&parsed, data).is_ok(),
             })
         }
@@ -768,16 +971,23 @@ pub(crate) fn verify(
                 return Err(invalid_digest());
             }
             if let Some(context) = context.filter(|context| !context.is_empty()) {
-                return Ok(super::ml_dsa::verify(*level, public, context, data, signature));
+                return Ok(super::ml_dsa::verify(
+                    *level, public, context, data, signature,
+                ));
             }
-            let verifier = aws_lc_rs::signature::UnparsedPublicKey::new(ml_dsa_verifying(*level), public);
+            let verifier =
+                aws_lc_rs::signature::UnparsedPublicKey::new(ml_dsa_verifying(*level), public);
             Ok(verifier.verify(data, signature).is_ok())
         }
         OtherKey::Dsa { p, q, g, y, .. } => {
             use dsa::signature::hazmat::PrehashVerifier;
-            let name = digest.and_then(super::sign::canonical_digest).unwrap_or("sha256");
+            let name = digest
+                .and_then(super::sign::canonical_digest)
+                .unwrap_or("sha256");
             let hashed = super::sign::hash(name, data);
-            let Some(verifying) = dsa_verifying_key(p, q, g, y) else { return Ok(false) };
+            let Some(verifying) = dsa_verifying_key(p, q, g, y) else {
+                return Ok(false);
+            };
             let parts = if p1363 {
                 let length = (q.bits() as usize).div_ceil(8);
                 if signature.len() != 2 * length {
@@ -797,7 +1007,9 @@ pub(crate) fn verify(
                 };
                 parse().ok()
             };
-            let Some((r, s)) = parts else { return Ok(false) };
+            let Some((r, s)) = parts else {
+                return Ok(false);
+            };
             let Some(parsed) = dsa::Signature::from_components(
                 dsa::BoxedUint::from_be_slice_vartime(&r),
                 dsa::BoxedUint::from_be_slice_vartime(&s),
@@ -811,7 +1023,10 @@ pub(crate) fn verify(
 }
 
 fn invalid_digest() -> Thrown {
-    keys::ossl_error("ERR_OSSL_INVALID_DIGEST", "error:1C80007A:Provider routines::invalid digest")
+    keys::ossl_error(
+        "ERR_OSSL_INVALID_DIGEST",
+        "error:1C80007A:Provider routines::invalid digest",
+    )
 }
 
 // The key agreement and the key encapsulation follow.
@@ -819,8 +1034,17 @@ fn invalid_digest() -> Thrown {
 /// The shared secret of X448 or DH keys; `None` for other types.
 pub(crate) fn shared_secret(private: &OtherKey, public: &OtherKey) -> Option<JsResult<Vec<u8>>> {
     match (private, public) {
-        (OtherKey::X448 { secret: Some(secret), .. }, OtherKey::X448 { public, .. }) => Some((|| {
-            let point: [u8; 56] = public.as_slice().try_into().map_err(|_| operation_failed())?;
+        (
+            OtherKey::X448 {
+                secret: Some(secret),
+                ..
+            },
+            OtherKey::X448 { public, .. },
+        ) => Some((|| {
+            let point: [u8; 56] = public
+                .as_slice()
+                .try_into()
+                .map_err(|_| operation_failed())?;
             let shared = x448(secret, &point);
             if shared.iter().all(|byte| *byte == 0) {
                 return Err(keys::ossl_error(
@@ -830,7 +1054,17 @@ pub(crate) fn shared_secret(private: &OtherKey, public: &OtherKey) -> Option<JsR
             }
             Ok(shared.to_vec())
         })()),
-        (OtherKey::Dh { p, g, x: Some(x), .. }, OtherKey::Dh { p: other_p, g: other_g, y, .. }) => Some((|| {
+        (
+            OtherKey::Dh {
+                p, g, x: Some(x), ..
+            },
+            OtherKey::Dh {
+                p: other_p,
+                g: other_g,
+                y,
+                ..
+            },
+        ) => Some((|| {
             if p != other_p || g != other_g {
                 return Err(keys::ossl_error(
                     "ERR_OSSL_EVP_DIFFERENT_PARAMETERS",
@@ -845,7 +1079,10 @@ pub(crate) fn shared_secret(private: &OtherKey, public: &OtherKey) -> Option<JsR
                 ));
             }
             let shared = y.modpow(x, p);
-            Ok(keys::left_pad(&shared.to_bytes_be(), (p.bits() as usize).div_ceil(8)))
+            Ok(keys::left_pad(
+                &shared.to_bytes_be(),
+                (p.bits() as usize).div_ceil(8),
+            ))
         })()),
         _ => None,
     }
@@ -854,7 +1091,9 @@ pub(crate) fn shared_secret(private: &OtherKey, public: &OtherKey) -> Option<JsR
 /// Encapsulates a fresh shared key with an ML-KEM public key: the shared
 /// key and the ciphertext.
 pub(crate) fn encapsulate(key: &OtherKey) -> JsResult<(Vec<u8>, Vec<u8>)> {
-    let OtherKey::MlKem { level, public, .. } = key else { return Err(operation_failed()) };
+    let OtherKey::MlKem { level, public, .. } = key else {
+        return Err(operation_failed());
+    };
     let message = random(32)?;
     on_kem!(*level, K => {
         let bytes = ml_kem::Key::<ml_kem::EncapsulationKey<K>>::try_from(public.as_slice()).map_err(|_| operation_failed())?;
@@ -868,7 +1107,14 @@ pub(crate) fn encapsulate(key: &OtherKey) -> JsResult<(Vec<u8>, Vec<u8>)> {
 /// Decapsulates `ciphertext` with an ML-KEM private key: the shared key.
 pub(crate) fn decapsulate(key: &OtherKey, ciphertext: &[u8]) -> JsResult<Vec<u8>> {
     use ml_kem::Decapsulate;
-    let OtherKey::MlKem { level, seed: Some(seed), .. } = key else { return Err(operation_failed()) };
+    let OtherKey::MlKem {
+        level,
+        seed: Some(seed),
+        ..
+    } = key
+    else {
+        return Err(operation_failed());
+    };
     let seed = ml_kem::Seed::try_from(seed.as_slice()).map_err(|_| operation_failed())?;
     on_kem!(*level, K => {
         let decapsulation = ml_kem::DecapsulationKey::<K>::from_seed(seed);
@@ -883,7 +1129,10 @@ pub(crate) fn decapsulate(key: &OtherKey, ciphertext: &[u8]) -> JsResult<Vec<u8>
 /// `true` for the name of a type that [`generate_named`] generates.
 pub(crate) fn is_named(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
-    lower == "ed448" || lower == "x448" || ml_dsa_level(&lower).is_some() || ml_kem_level(&lower).is_some()
+    lower == "ed448"
+        || lower == "x448"
+        || ml_dsa_level(&lower).is_some()
+        || ml_kem_level(&lower).is_some()
 }
 
 /// A fresh key of the named type; `None` for a name of another type.
@@ -950,7 +1199,13 @@ pub(crate) fn generate_dsa(l: u64, n: u64) -> JsResult<OtherKey> {
     };
     let x = random_below(&(&q - &one)) + &one;
     let y = g.modpow(&x, &p);
-    Ok(OtherKey::Dsa { p, q, g, y, x: Some(x) })
+    Ok(OtherKey::Dsa {
+        p,
+        q,
+        g,
+        y,
+        x: Some(x),
+    })
 }
 
 /// A DH key in the group of the prime `p` and the generator `g`.
@@ -972,12 +1227,19 @@ pub(crate) fn generate_dh(p: BigUint, g: BigUint, named: bool) -> JsResult<Other
         random_below(&(&p - &two)) + BigUint::from(1_u32)
     };
     let y = g.modpow(&x, &p);
-    Ok(OtherKey::Dh { p, g, y, x: Some(x) })
+    Ok(OtherKey::Dh {
+        p,
+        g,
+        y,
+        x: Some(x),
+    })
 }
 
 /// The DH group named `name` of `crypto.getDiffieHellman`.
 pub(crate) fn dh_group(name: &str) -> Option<(BigUint, BigUint)> {
-    let (_, hex) = super::dh_groups::GROUPS.iter().find(|entry| entry.0 == name)?;
+    let (_, hex) = super::dh_groups::GROUPS
+        .iter()
+        .find(|entry| entry.0 == name)?;
     let prime = BigUint::parse_bytes(hex.as_bytes(), 16)?;
     Some((prime, BigUint::from(2_u32)))
 }
@@ -989,7 +1251,9 @@ mod tests {
     #[test]
     fn x448_matches_rfc_7748() {
         let scalar = keys::hex_decode("9a8f4925d1519f5775cf46b04b5800d4ee9ee8bae8bc5565d498c28dd9c9baf574a9419744897391006382a6f127ab1d9ac2d8c0a598726b").unwrap_or_default();
-        let public = x448_from_secret(&scalar).map(|key| key.public_bits()).unwrap_or_default();
+        let public = x448_from_secret(&scalar)
+            .map(|key| key.public_bits())
+            .unwrap_or_default();
         assert_eq!(
             keys::hex_encode(&public).to_ascii_lowercase(),
             "9b08f7cc31b7e3e67d22d5aea121074a273bd2b83de09c63faa73d2c22c5d9bbc836647241d953d40c5b12da88120d53177f80e532c41fa0"
@@ -999,7 +1263,10 @@ mod tests {
     #[test]
     fn ed448_signs_the_rfc_8032_blank_message() {
         let seed = keys::hex_decode("6c82a562cb808d10d632be89c8513ebf6c929f34ddfa8c9f63c9960ef6e348a3528c8a3fcc2f044e39a3fc5b94492f8f032e7549a20098f95b").unwrap_or_default();
-        let key = ed448_from_seed(&seed).unwrap_or_else(|_| OtherKey::Ed448 { public: Vec::new(), seed: None });
+        let key = ed448_from_seed(&seed).unwrap_or_else(|_| OtherKey::Ed448 {
+            public: Vec::new(),
+            seed: None,
+        });
         let signature = sign(&key, None, b"", false, None).unwrap_or_default();
         assert_eq!(
             keys::hex_encode(&signature).to_ascii_lowercase(),
@@ -1009,7 +1276,10 @@ mod tests {
                 "b61149f05a7363268c71d95808ff2e652600"
             )
         );
-        assert_eq!(verify(&key.to_public(), None, b"", &signature, false, None).ok(), Some(true));
+        assert_eq!(
+            verify(&key.to_public(), None, b"", &signature, false, None).ok(),
+            Some(true)
+        );
     }
 
     #[test]
@@ -1017,7 +1287,9 @@ mod tests {
         let (p, g) = dh_group("modp14").unwrap_or_default();
         let a = generate_dh(p.clone(), g.clone(), true);
         let b = generate_dh(p, g, true);
-        let (Ok(a), Ok(b)) = (a, b) else { panic!("generation failed") };
+        let (Ok(a), Ok(b)) = (a, b) else {
+            panic!("generation failed")
+        };
         let one = shared_secret(&a, &b.to_public()).and_then(Result::ok);
         let two = shared_secret(&b, &a.to_public()).and_then(Result::ok);
         assert!(one.is_some());
@@ -1027,29 +1299,61 @@ mod tests {
     #[test]
     fn ml_kem_round_trips() {
         let key = generate_named("ml-kem-768").and_then(Result::ok);
-        let Some(key) = key else { panic!("generation failed") };
+        let Some(key) = key else {
+            panic!("generation failed")
+        };
         let (shared, ciphertext) = encapsulate(&key.to_public()).unwrap_or_default();
         assert_eq!(decapsulate(&key, &ciphertext).ok(), Some(shared));
     }
 
     #[test]
     fn ml_dsa_signs_and_verifies() {
-        let Some(Ok(key)) = generate_named("ml-dsa-44") else { panic!("generation failed") };
+        let Some(Ok(key)) = generate_named("ml-dsa-44") else {
+            panic!("generation failed")
+        };
         let signature = sign(&key, None, b"message", false, None).unwrap_or_default();
-        assert_eq!(verify(&key.to_public(), None, b"message", &signature, false, None).ok(), Some(true));
-        assert_eq!(verify(&key.to_public(), None, b"other", &signature, false, None).ok(), Some(false));
+        assert_eq!(
+            verify(&key.to_public(), None, b"message", &signature, false, None).ok(),
+            Some(true)
+        );
+        assert_eq!(
+            verify(&key.to_public(), None, b"other", &signature, false, None).ok(),
+            Some(false)
+        );
     }
 
     #[test]
     fn ml_dsa_signs_and_verifies_with_a_context() {
-        let Some(Ok(key)) = generate_named("ml-dsa-65") else { panic!("generation failed") };
+        let Some(Ok(key)) = generate_named("ml-dsa-65") else {
+            panic!("generation failed")
+        };
         let signature = sign(&key, None, b"message", false, Some(b"context")).unwrap_or_default();
         let public = key.to_public();
-        assert_eq!(verify(&public, None, b"message", &signature, false, Some(b"context")).ok(), Some(true));
-        assert_eq!(verify(&public, None, b"message", &signature, false, Some(b"other")).ok(), Some(false));
-        assert_eq!(verify(&public, None, b"message", &signature, false, None).ok(), Some(false));
+        assert_eq!(
+            verify(
+                &public,
+                None,
+                b"message",
+                &signature,
+                false,
+                Some(b"context")
+            )
+            .ok(),
+            Some(true)
+        );
+        assert_eq!(
+            verify(&public, None, b"message", &signature, false, Some(b"other")).ok(),
+            Some(false)
+        );
+        assert_eq!(
+            verify(&public, None, b"message", &signature, false, None).ok(),
+            Some(false)
+        );
         let plain = sign(&key, None, b"message", false, Some(b"")).unwrap_or_default();
-        assert_eq!(verify(&public, None, b"message", &plain, false, None).ok(), Some(true));
+        assert_eq!(
+            verify(&public, None, b"message", &plain, false, None).ok(),
+            Some(true)
+        );
         assert!(sign(&key, None, b"message", false, Some(&[0_u8; 256])).is_err());
     }
 }

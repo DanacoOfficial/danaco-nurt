@@ -242,7 +242,7 @@ impl PlannedWrite {
         let bytes = new_text.into_bytes();
         let size_after = count(bytes.len());
         let op = FileOp::write(loaded.path.clone(), bytes)
-            .expect(Expect::Etag(loaded.etag()))
+            .expecting(Expect::Etag(loaded.etag()))
             .size_hint(loaded.size());
         Self {
             op,

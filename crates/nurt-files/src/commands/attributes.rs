@@ -205,7 +205,7 @@ impl EffectStage for Attributes {
         let ops: Vec<FileOp> = state
             .targets
             .into_iter()
-            .map(|target| FileOp::set_meta(target.path, target.change).expect(target.expect))
+            .map(|target| FileOp::set_meta(target.path, target.change).expecting(target.expect))
             .collect();
         let mut changes = if ops.is_empty() {
             Vec::new()

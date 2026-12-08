@@ -596,7 +596,7 @@ impl<'a> TypeParser<'a> {
         TypeParseError::new(kind, self.pos)
     }
 
-    fn expect(&mut self, wanted: char, expected: &'static str) -> Result<(), TypeParseError> {
+    fn expect_char(&mut self, wanted: char, expected: &'static str) -> Result<(), TypeParseError> {
         self.skip_space();
         if self.peek_char() == Some(wanted) {
             self.pos += wanted.len_utf8();
@@ -647,7 +647,7 @@ impl<'a> TypeParser<'a> {
                 let inner = if self.peek_char() == Some('<') {
                     self.pos += 1;
                     let inner = self.parse_union(depth + 1)?;
-                    self.expect('>', "'>'")?;
+                    self.expect_char('>', "'>'")?;
                     inner
                 } else {
                     ParamType::Scalar(ScalarType::Any)
@@ -674,7 +674,7 @@ impl<'a> TypeParser<'a> {
     }
 
     fn parse_stream(&mut self) -> Result<ParamType, TypeParseError> {
-        self.expect('<', "'<'")?;
+        self.expect_char('<', "'<'")?;
         self.skip_space();
         let start = self.pos;
         let record = self.word();
@@ -682,12 +682,12 @@ impl<'a> TypeParser<'a> {
             self.pos = start;
             return Err(self.unexpected("a record kind"));
         }
-        self.expect('>', "'>'")?;
+        self.expect_char('>', "'>'")?;
         Ok(ParamType::Stream(record.to_owned()))
     }
 
     fn parse_enum(&mut self) -> Result<ParamType, TypeParseError> {
-        self.expect('(', "'('")?;
+        self.expect_char('(', "'('")?;
         let mut values: Vec<String> = Vec::new();
         loop {
             self.skip_space();

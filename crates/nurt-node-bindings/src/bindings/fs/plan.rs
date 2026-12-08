@@ -452,9 +452,10 @@ fn step_ops(fs: &dyn FsWrite, step: &Step) -> Result<Vec<FileOp>, i32> {
         Step::RemoveFile { path } => {
             let target = abs(path)?;
             if let Some(meta) = probe(fs, &target, Follow::NoFollow)?
-                && meta.kind == FileKind::Directory {
-                    return Err(named("EISDIR"));
-                }
+                && meta.kind == FileKind::Directory
+            {
+                return Err(named("EISDIR"));
+            }
             FileOp::remove(target)
         }
         Step::RemoveDir { path } => {
@@ -486,10 +487,10 @@ fn step_ops(fs: &dyn FsWrite, step: &Step) -> Result<Vec<FileOp>, i32> {
             }
         }
         Step::Symlink { target, link, kind } => {
-            FileOp::create_link(abs(link)?, target.clone(), *kind).expect(Expect::Absent)
+            FileOp::create_link(abs(link)?, target.clone(), *kind).expecting(Expect::Absent)
         }
         Step::HardLink { existing, new } => {
-            FileOp::create_hard_link(abs(new)?, abs(existing)?).expect(Expect::Absent)
+            FileOp::create_hard_link(abs(new)?, abs(existing)?).expecting(Expect::Absent)
         }
         Step::Chmod { path, mode } => FileOp::set_meta(
             abs(path)?,
@@ -555,9 +556,10 @@ fn run_direct_step(fs: &dyn FsWrite, scope: &TxScope, step: &Step) -> Result<(),
         Step::RemoveFile { path } => {
             let target = abs(path)?;
             if let Some(meta) = probe(fs, &target, Follow::NoFollow)?
-                && meta.kind == FileKind::Directory {
-                    return Err(named("EISDIR"));
-                }
+                && meta.kind == FileKind::Directory
+            {
+                return Err(named("EISDIR"));
+            }
             fs.remove_file(scope, &target).map_err(fs_fail)
         }
         Step::RemoveDir { path } => {
@@ -700,9 +702,10 @@ fn direct_copy(
             .map_err(fs_fail);
     }
     if let Some(existing) = destination
-        && existing.kind == FileKind::Directory {
-            return Err(named("EISDIR"));
-        }
+        && existing.kind == FileKind::Directory
+    {
+        return Err(named("EISDIR"));
+    }
     let directory = dst.parent().ok_or_else(|| named("EINVAL"))?;
     let temporary = unique_name(dst);
     let staged = directory
@@ -753,11 +756,13 @@ fn files_to_create(steps: &[Step]) -> Vec<(PathBuf, u32)> {
         } = step
         {
             let wanted = *mode & 0o7777;
-            if open_flags & flags::O_CREAT != 0 && wanted != 0o666
+            if open_flags & flags::O_CREAT != 0
+                && wanted != 0o666
                 && let Ok(absolute) = absolute_path(path)
-                    && std::fs::symlink_metadata(&absolute).is_err() {
-                        created.push((absolute, wanted));
-                    }
+                && std::fs::symlink_metadata(&absolute).is_err()
+            {
+                created.push((absolute, wanted));
+            }
         }
     }
     created

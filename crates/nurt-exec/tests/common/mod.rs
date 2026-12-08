@@ -273,7 +273,7 @@ impl EffectStage for FileEffect {
                     Action::Write => FileOp::write(path, content),
                     Action::Remove => FileOp::remove(path),
                 }
-                .expect(Expect::Etag(etag))
+                .expecting(Expect::Etag(etag))
             })
             .collect();
         apply_ops(tx, ops)?;
