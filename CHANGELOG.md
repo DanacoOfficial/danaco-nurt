@@ -34,6 +34,13 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `sysctl.set`, `groups.*`, `accounts.*`, `mount`, `unmount` and `modules.*`
+  write a journal entry, so `undo` and `redo` can name them (Linux). `undo`
+  also gives back the files such a change edited or removed: the persistent
+  kernel parameter file, `/etc/fstab` and the home directory of a removed
+  account. The undo of `accounts.create` removes the account and keeps its home
+  directory. A scheduled shutdown is undone by `power.cancel`, which cannot be
+  redone.
 - `idle_timeout` of `run` no longer ends a program that waits for a file lock
   that another process holds, or sits in an uninterruptible disk wait: such a
   program is not idle, and `timeout` still ends it (Linux). A `run` inside

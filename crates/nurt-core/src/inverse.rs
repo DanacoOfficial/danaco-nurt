@@ -6,7 +6,7 @@
 // Responsibility:   Inverse operations of changes outside the file system.
 // Dependencies:     nurt_contracts, nurt_directory, nurt_sys, serde
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Inverse operations of changes outside the file system.
@@ -18,6 +18,11 @@
 //! journal entry, in the file `inverse-operations.jsonl` of its state
 //! directory. `undo` of the entry runs the programs through the same engine,
 //! so an elevated entry is undone by the elevated process that wrote it.
+//! A change that also edited or removed files (`sysctl.set` with `persistent`,
+//! `mount` with `persistent`, `accounts.remove` with its home directory) has
+//! its files kept by the journal: after the programs, `undo` of the entry
+//! gives the files back, and the entries the programs wrote carry the entry of
+//! that `undo` as their companion, so that `redo` restores states and files.
 //! `undo` without a number runs them for the entry that the journal chooses.
 //! An entry that the programs wrote is itself an undo: it is undone only by
 //! its number.
@@ -43,6 +48,7 @@ use std::sync::Arc;
 
 use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::envelope::{Request, Response};
+use nurt_contracts::record::ChangeAction;
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Report, ReportStatus};
 use nurt_contracts::stage::{CancelToken, EventSink};
 use nurt_directory::undo as directory;
@@ -159,6 +165,13 @@ pub struct InverseOperation {
     /// makes this entry an undo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub restores: Option<u64>,
+    /// Number of the journal entry that holds the files which the change
+    /// edited or removed (`/etc/fstab`, the home directory of an account).
+    /// The programs restore the states; `undo` of this entry gives the files
+    /// back, and the entries that the programs write take the entry that this
+    /// `undo` writes as their own companion, so that `redo` restores both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub companion: Option<u64>,
 }
 
 /// What the report of a change leaves to undo.
@@ -338,6 +351,15 @@ fn derive_iis(report: &Report) -> Derived {
     }
 }
 
+/// Whether the change edited, created or removed a file, which the journal
+/// keeps and the programs of the inverse do not restore.
+fn edited_files(report: &Report) -> bool {
+    report
+        .changes
+        .iter()
+        .any(|change| change.action != ChangeAction::State)
+}
+
 /// Whether `marker` is dropped from the report when the inverse is kept.
 fn is_inverse_marker(marker: &IrreversibleEntry) -> bool {
     matches!(
@@ -513,6 +535,7 @@ impl Engine {
             undone: false,
             elevated: report.elevated,
             restores: None,
+            companion: edited_files(report).then_some(op),
         };
         if log.append(&entry).is_ok() {
             report
@@ -549,10 +572,10 @@ impl Engine {
             named.is_some()
                 || (entry.restores.is_none() && !(entry.elevated && prepared.elevation.is_none()))
         })?;
-        let mut last = None;
-        for program in &entry.programs {
-            let mut inner = Request::program(program.clone()).with_options(request.options.clone());
-            let response = if entry.elevated && prepared.elevation.is_none() {
+        let preview = prepared.options.preview();
+        let run = |program: String| {
+            let mut inner = Request::program(program).with_options(request.options.clone());
+            if entry.elevated && prepared.elevation.is_none() {
                 inner.options.privilege = Some(nurt_contracts::envelope::Privilege::Elevated);
                 self.route(&inner, cancel, events.clone())
             } else {
@@ -563,31 +586,82 @@ impl Engine {
                     prepared.elevation.clone(),
                     None,
                 )
-            };
-            if response.report.status != ReportStatus::Ok
-                && response.report.status != ReportStatus::Planned
-            {
+            }
+        };
+        let mut responses = Vec::new();
+        for program in &entry.programs {
+            let response = run(program.clone());
+            if !succeeded(&response) {
                 return Some(response);
             }
-            if !prepared.options.preview()
-                && let Some(written) = response.report.op
-                && let Some(kept) = log.find(written)
-            {
-                let _ = log.append(&InverseOperation {
-                    restores: Some(op),
-                    ..kept
-                });
+            if !preview {
+                mark_restoring(log, &response, op);
             }
-            last = Some(response);
+            responses.push(response);
         }
-        if !prepared.options.preview() {
-            let done = InverseOperation {
-                undone: true,
-                ..entry
-            };
-            let _ = log.append(&done);
+        // A program that found nothing to change writes no entry; the answer
+        // is that of the last program that did, so that `redo` has a number.
+        let last = answer_of(responses, |found| found.report.op.is_some());
+        if preview {
+            return last;
         }
-        last
+        let companion = entry.companion;
+        let _ = log.append(&InverseOperation {
+            undone: true,
+            ..entry.clone()
+        });
+        let Some(companion) = companion else {
+            return last;
+        };
+        // The files that the change edited or removed are kept by the journal,
+        // not by the programs: the same undo gives them back.
+        let response = run(format!("undo {companion}"));
+        if !succeeded(&response) {
+            return Some(response);
+        }
+        carry_companion(log, last.as_ref(), &response);
+        last.or(Some(response))
+    }
+}
+
+/// The last of `items` for which `has_entry` holds, otherwise the last item.
+fn answer_of<T>(mut items: Vec<T>, has_entry: impl Fn(&T) -> bool) -> Option<T> {
+    match items.iter().rposition(has_entry) {
+        Some(index) => Some(items.swap_remove(index)),
+        None => items.pop(),
+    }
+}
+
+/// Whether the response of an inverse program means that it ran or, in a
+/// preview, that it would.
+fn succeeded(response: &Response) -> bool {
+    response.report.status == ReportStatus::Ok || response.report.status == ReportStatus::Planned
+}
+
+/// Makes the entry that an inverse program wrote an undo of entry `op`.
+fn mark_restoring(log: &InverseLog, response: &Response, op: u64) {
+    if let Some(written) = response.report.op
+        && let Some(kept) = log.find(written)
+    {
+        let _ = log.append(&InverseOperation {
+            restores: Some(op),
+            ..kept
+        });
+    }
+}
+
+/// Gives the last entry that the inverse programs wrote the journal entry of
+/// the undo of the files as its companion, so that undoing it brings them
+/// back again.
+fn carry_companion(log: &InverseLog, last: Option<&Response>, restored: &Response) {
+    let carried = last
+        .and_then(|previous| previous.report.op)
+        .and_then(|written| log.find(written));
+    if let (Some(kept), Some(companion)) = (carried, restored.report.op) {
+        let _ = log.append(&InverseOperation {
+            companion: Some(companion),
+            ..kept
+        });
     }
 }
 
@@ -907,12 +981,58 @@ mod tests {
             undone,
             elevated: false,
             restores: None,
+            companion: None,
         };
         assert!(log.find(4).is_none());
         log.append(&entry(&["a"], false)).unwrap();
         assert_eq!(log.find(4).unwrap().programs, ["a"]);
         log.append(&entry(&["a"], true)).unwrap();
         assert!(log.find(4).is_none());
+    }
+
+    #[test]
+    fn the_answer_of_an_undo_is_the_last_program_that_wrote_an_entry() {
+        let has_entry = |item: &(u8, bool)| item.1;
+        assert_eq!(
+            answer_of(vec![(1, true), (2, true), (3, false)], has_entry),
+            Some((2, true))
+        );
+        assert_eq!(
+            answer_of(vec![(1, false), (2, false)], has_entry),
+            Some((2, false))
+        );
+        assert_eq!(answer_of(Vec::<(u8, bool)>::new(), has_entry), None);
+    }
+
+    #[test]
+    fn a_line_of_an_older_version_has_no_companion() {
+        let line = r#"{"op":7,"kind":"start","programs":["stop"],"undone":false}"#;
+        let entry: InverseOperation = serde_json::from_str(line).unwrap();
+        assert_eq!(entry.companion, None);
+        let kept = InverseOperation {
+            companion: Some(9),
+            ..entry
+        };
+        let text = serde_json::to_string(&kept).unwrap();
+        assert!(text.contains(r#""companion":9"#), "{text}");
+    }
+
+    #[test]
+    fn a_change_that_edited_a_file_has_its_entry_as_companion() {
+        let mut edited = report(
+            "sysctl.set",
+            &[("sysctl:vm.swappiness", Some("60"), Some("7"))],
+        );
+        edited.changes.push(Change::new(
+            "/etc/sysctl.d/90-nurt.conf",
+            ChangeAction::Modify,
+        ));
+        let states_only = report(
+            "sysctl.set",
+            &[("sysctl:vm.swappiness", Some("60"), Some("7"))],
+        );
+        assert!(edited_files(&edited));
+        assert!(!edited_files(&states_only));
     }
 }
 
