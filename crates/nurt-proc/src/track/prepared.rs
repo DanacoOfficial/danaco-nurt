@@ -6,7 +6,7 @@
 // Responsibility:   State captured before a run and its comparison after the run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State captured before a run and its comparison after the run.
@@ -195,7 +195,8 @@ impl State {
             .map(|path| path.display().to_string())
             .collect();
         let mut detail = format!(
-            "changes are detected only in {}; changes elsewhere are not detected",
+            "changes are detected only in {}; changes elsewhere are not detected and not \
+             recorded, so `undo` cannot revert them",
             watched.join(", ")
         );
         if foreign > 0 {

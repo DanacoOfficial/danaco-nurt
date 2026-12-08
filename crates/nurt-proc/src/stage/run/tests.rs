@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `run` stage with a run host that starts the test program directly.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `run` stage with a run host that starts the test program
@@ -973,6 +973,79 @@ mod quiet_on_success {
         let mut failed = vec![NotableEntry::new(Notable::DetectionScope)];
         super::super::record::quiet_on_success(&mut failed, &view, 1);
         assert_eq!(failed.len(), 1);
+    }
+}
+
+mod outside_the_watch {
+    use nurt_contracts::report::Irreversible;
+    use nurt_contracts::stage::EffectPlan;
+
+    use super::*;
+
+    fn plan_of(mode: &[&str], cwd: &Path) -> EffectPlan {
+        RunStage::default()
+            .plan(
+                &run_args(mode, cwd, Vec::new()),
+                StageInput::none(),
+                &ctx(&[]),
+            )
+            .unwrap()
+    }
+
+    fn watched(plan: &EffectPlan) -> Vec<String> {
+        match plan.preview[0].get("watch") {
+            Some(Value::List(items)) => items
+                .iter()
+                .filter_map(|item| match item {
+                    Value::Path(text) | Value::Text(text) => Some(text.clone()),
+                    _ => None,
+                })
+                .collect(),
+            other => panic!("no watch in the preview: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_file_named_outside_the_working_directory_joins_the_watch() {
+        let work = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let file = other.path().join("old.log");
+        std::fs::write(&file, b"old").unwrap();
+        let file = file.to_string_lossy().into_owned();
+        let plan = plan_of(&["print-argv", &file], work.path());
+        let watch = watched(&plan);
+        assert!(watch.contains(&file), "{watch:?}");
+        assert_eq!(watch.len(), 2, "{watch:?}");
+        assert!(plan.irreversible.is_empty());
+    }
+
+    #[test]
+    fn the_preview_says_that_changes_outside_the_watch_are_not_recorded() {
+        let work = tempfile::tempdir().unwrap();
+        let plan = plan_of(&["print-argv", "word"], work.path());
+        let Some(Value::Text(text)) = plan.preview[0].get("outside_watch") else {
+            panic!("no outside_watch in the preview: {:?}", plan.preview[0]);
+        };
+        assert!(text.contains("not recorded") && text.contains("cannot be undone"));
+    }
+
+    #[test]
+    fn a_program_that_names_nothing_outside_keeps_the_working_directory_as_the_watch() {
+        let work = tempfile::tempdir().unwrap();
+        let plan = plan_of(&["print-argv", "word", "-x"], work.path());
+        assert_eq!(watched(&plan).len(), 1);
+    }
+
+    #[test]
+    fn a_removal_of_a_path_that_cannot_be_recorded_needs_the_approval_of_the_plan() {
+        let work = tempfile::tempdir().unwrap();
+        let plan = plan_of(&["rm", "-rf", "/etc"], work.path());
+        assert_eq!(plan.irreversible.len(), 1);
+        let entry = &plan.irreversible[0];
+        assert_eq!(entry.reason, Irreversible::PreviousContentNotKept);
+        let detail = entry.detail.as_deref().unwrap();
+        assert!(detail.contains("/etc") && detail.contains("`undo` cannot bring it back"));
+        assert!(!watched(&plan).contains(&"/etc".to_owned()));
     }
 }
 

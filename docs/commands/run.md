@@ -527,8 +527,9 @@ computed per record and `batch` is not accepted.
 A preview (`preview: true`) resolves the program and returns the program, the
 arguments as the program receives them (`argv`; for batch files the command
 line of the interpreter), the working directory, `launcher`, `env_keys`,
-`stdin`, `timeout`, `wait`, `watch` and `track_changes`, without starting
-anything.
+`stdin`, `timeout`, `wait`, `watch` (with the paths that the command line names
+outside the working directory), `track_changes` and `outside_watch`, without
+starting anything.
 
 The command line of a batch file cannot hold a line break: the interpreter
 ends the command there. An argument with `\r` or `\n` for a batch file, and an
@@ -805,6 +806,33 @@ to `1`, `true` or `yes` in the environment of the console. The files a program
 changes are not known before it starts, so the thresholds
 `scope.approve_targets` and `scope.approve_bytes` and the zones of paths do not
 hold back a run. With `scope.zones = false` a run never waits for an approval.
+The message of `E_APPROVAL_REQUIRED` says `the change cannot be undone` and the
+details carry `irreversible: true` when the command line is irreversible by the
+table or by the plan.
+
+### Paths outside the watched directories
+
+A run watches its working directory, or the directories of `watch`. A change
+that the program makes anywhere else is not detected and not recorded, so
+`undo` cannot bring it back; every tracked run says so in its `detection_scope`
+note, and the preview says so in the field `outside_watch`. To keep the run
+reversible where it can be, the paths that the command line names
+(`rm /var/tmp/a/old.log`, `sed -i s/a/b/ /srv/app/app.conf`, `dd of=/var/tmp/a/out`,
+the words of the script of `sh -c`) are added to the watched scope when they lie
+outside it: their previous content is kept before the program starts and their
+changes are recorded after it ended. The preview lists them in `watch`. A path
+that is a system directory, the root, or a tree of more than 2000 entries is not
+added. A program that removes or overwrites such a path (`rm`, `rmdir`, `unlink`,
+`mv`, `shred`, `truncate`, `dd`, `sed`, `tee`) is announced in the plan as
+`irreversible: previous_content_not_kept` and needs the approval described above.
+A path that the program computes itself, for example inside a script file, cannot
+be known beforehand: only the `detection_scope` note tells that changes there are
+not recorded. Recording every change in the file system would need the rights of
+the administrator (`fanotify` with a file system mark) or a trace of every system
+call of the program (`ptrace`, `seccomp` notifications), which stops the program
+on each call; Nurt does neither. The places that are recorded are `watch`, the
+paths that the command line names and the files that the program writes through a
+descriptor.
 
 ## Examples
 

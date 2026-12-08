@@ -564,7 +564,7 @@ fn confirm_error(state: &EraseState, given: Option<&str>) -> Error {
         )
     } else {
         format!(
-            "`erase` would permanently remove {summary} without keeping them in the trash; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
+            "`erase` would permanently remove {summary} without keeping them in the trash, so `undo` cannot bring them back; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
             state.token
         )
     };
@@ -580,6 +580,7 @@ fn confirm_error(state: &EraseState, given: Option<&str>) -> Error {
             "confirmation_required"
         })
         .with_detail("token", Json::from(state.token.clone()))
+        .with_detail("irreversible", Json::from(true))
         .with_detail("files", Json::from(scan.totals.files))
         .with_detail("directories", Json::from(scan.totals.directories))
         .with_detail("links", Json::from(scan.totals.links))
@@ -1425,6 +1426,19 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
         assert_eq!(error.problem.as_deref(), Some("journal"));
         assert!(test.fs().exists(&abs("/data/vol/a.bin")));
+    }
+
+    #[test]
+    fn the_preview_says_that_undo_cannot_bring_the_targets_back() {
+        let test = TestContext::new();
+        let cache = tree(&test);
+        let error = preview(&test, &[&cache]);
+        assert!(
+            error.message.contains("`undo` cannot bring them back"),
+            "{}",
+            error.message
+        );
+        assert_eq!(error.details.get("irreversible"), Some(&Json::from(true)));
     }
 
     #[test]
