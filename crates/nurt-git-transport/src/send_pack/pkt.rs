@@ -6,7 +6,7 @@
 // Responsibility:   Packet line framing shared by the send-pack client and the in-process receive-pack service.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Packet line framing shared by the send-pack client and the in-process
@@ -81,7 +81,10 @@ pub(crate) fn read_packet(input: &mut dyn Read) -> io::Result<Option<Packet>> {
     let mut prefix = [0_u8; PREFIX];
     let mut filled = 0;
     while filled < PREFIX {
-        let read = match input.read(&mut prefix[filled..]) {
+        let Some(unfilled) = prefix.get_mut(filled..) else {
+            return Err(truncated());
+        };
+        let read = match input.read(unfilled) {
             Ok(read) => read,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error) => return Err(error),

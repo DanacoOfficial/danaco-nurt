@@ -204,7 +204,10 @@ fn user_name(state: &State) -> String {
             let uid = effective_uid().to_string();
             passwd.lines().find_map(|line| {
                 let fields: Vec<&str> = line.split(':').collect();
-                (fields.len() > 2 && fields[2] == uid).then(|| fields[0].to_owned())
+                let (Some(&login), Some(&id)) = (fields.first(), fields.get(2)) else {
+                    return None;
+                };
+                (id == uid).then(|| login.to_owned())
             })
         })
         .unwrap_or_else(|| "user".to_owned())
@@ -247,7 +250,13 @@ fn trim_directories(path: &str, keep: usize) -> String {
     if parts.len() <= keep {
         return path.to_owned();
     }
-    let trimmed = format!("{prefix}.../{}", parts[parts.len() - keep..].join("/"));
+    let trimmed = format!(
+        "{prefix}.../{}",
+        parts
+            .get(parts.len() - keep..)
+            .unwrap_or_default()
+            .join("/")
+    );
     // Bash keeps the whole path when the trimmed one is not shorter.
     if trimmed.len() < path.len() {
         trimmed
@@ -278,8 +287,7 @@ pub(crate) fn expand(state: &State, text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::new();
     let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
+    while let Some(&c) = chars.get(i) {
         i += 1;
         if c != '\\' {
             out.push(c);
@@ -330,9 +338,17 @@ pub(crate) fn expand(state: &State, text: &str) -> String {
             'd' => out.push_str(&strftime("%a %b %d", &at)),
             'D' => {
                 if chars.get(i) == Some(&'{')
-                    && let Some(close) = chars[i..].iter().position(|&ch| ch == '}')
+                    && let Some(close) = chars
+                        .get(i..)
+                        .unwrap_or_default()
+                        .iter()
+                        .position(|&ch| ch == '}')
                 {
-                    let format: String = chars[i + 1..i + close].iter().collect();
+                    let format: String = chars
+                        .get(i + 1..i + close)
+                        .unwrap_or_default()
+                        .iter()
+                        .collect();
                     out.push_str(&strftime(&format, &at));
                     i += close + 1;
                 }

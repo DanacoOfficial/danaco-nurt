@@ -6,7 +6,7 @@
 // Responsibility:   Static check of example programs against the command catalog.
 // Dependencies:     ScalarType, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Static check of example programs against the command catalog.
@@ -169,7 +169,7 @@ fn split_top_level(tokens: &[Token], separator: &Kind) -> Vec<Vec<Token>> {
 /// Returns the index after the bracket group that starts at `start`.
 fn group_end(tokens: &[Token], start: usize) -> usize {
     let mut depth = 0usize;
-    for (offset, token) in tokens[start..].iter().enumerate() {
+    for (offset, token) in tokens.get(start..).unwrap_or_default().iter().enumerate() {
         if is_open(&token.kind) {
             depth += 1;
         } else if is_close(&token.kind) {
@@ -231,8 +231,8 @@ fn starts_value_expression(tokens: &[Token]) -> bool {
 /// Returns the index after the atom (with its prefix operators) at `start`.
 fn atom_end(tokens: &[Token], start: usize) -> usize {
     let mut i = start;
-    while i < tokens.len() {
-        match &tokens[i].kind {
+    while let Some(token) = tokens.get(i) {
+        match &token.kind {
             Kind::Operator(op) if op == "-" => i += 1,
             Kind::Word(word) if word == "not" => i += 1,
             _ => break,
@@ -277,12 +277,12 @@ fn expression_end(tokens: &[Token], start: usize) -> usize {
 fn split_args(tokens: &[Token]) -> Vec<Arg> {
     let mut args = Vec::new();
     let mut i = 0;
-    while i < tokens.len() {
-        let named = matches!(tokens[i].kind, Kind::Word(_))
+    while let Some(current) = tokens.get(i) {
+        let named = matches!(current.kind, Kind::Word(_))
             && tokens
                 .get(i + 1)
                 .is_some_and(|t| t.kind == Kind::Punct(':') && !t.space_before);
-        let (name, start) = match (&tokens[i].kind, named) {
+        let (name, start) = match (&current.kind, named) {
             (Kind::Word(word), true) => (Some(word.clone()), i + 2),
             _ => (None, i),
         };
@@ -291,7 +291,7 @@ fn split_args(tokens: &[Token]) -> Vec<Arg> {
             .min(tokens.len());
         args.push(Arg {
             name,
-            tokens: tokens[start.min(tokens.len())..end].to_vec(),
+            tokens: tokens.get(start..end).unwrap_or_default().to_vec(),
         });
         i = end;
     }
@@ -468,13 +468,13 @@ impl Binder<'_> {
         }
         let mut tokens = tokens;
         let mut binding: Option<String> = None;
-        if let [first, name, eq, ..] = tokens
+        if let [first, name, eq, rest @ ..] = tokens
             && first.kind == Kind::Word("let".to_string())
             && let Kind::Word(name) = &name.kind
             && eq.kind == Kind::Operator("=".to_string())
         {
             binding = Some(name.clone());
-            tokens = &tokens[3..];
+            tokens = rest;
         }
         if binding.is_none() || !starts_value_expression(tokens) {
             self.pipeline(tokens, false);
@@ -682,7 +682,9 @@ impl Binder<'_> {
             );
         }
         if matches!(class, Class::Group) && param.ty.contains_scalar(ScalarType::Pipeline) {
-            let inner = &tokens[1..tokens.len() - 1];
+            let inner = tokens
+                .get(1..tokens.len().saturating_sub(1))
+                .unwrap_or_default();
             let mut parts: Vec<Token> = inner.to_vec();
             parts.retain(|t| t.kind != Kind::Newline);
             self.pipeline(&parts, true);

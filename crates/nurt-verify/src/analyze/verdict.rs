@@ -6,7 +6,7 @@
 // Responsibility:   Ordering of findings, counts, verdict and selection of the findings returned to the caller.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Ordering of findings, counts, verdict and selection of the findings
@@ -168,8 +168,10 @@ pub(crate) fn order_findings(findings: Vec<Finding>) -> Vec<Finding> {
     for finding in findings {
         match slots.get(&identity(&finding)) {
             Some(&slot) => {
-                if severity_rank(finding.severity) < severity_rank(unique[slot].severity) {
-                    unique[slot] = finding;
+                if let Some(existing) = unique.get_mut(slot)
+                    && severity_rank(finding.severity) < severity_rank(existing.severity)
+                {
+                    *existing = finding;
                 }
             }
             None => {

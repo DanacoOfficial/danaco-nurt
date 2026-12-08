@@ -243,9 +243,8 @@ impl Parser {
             return Err(self.token_err());
         }
         let end = self.pos.min(self.src.len());
-        self.last_text = self.src[start.min(end)..end]
-            .iter()
-            .collect::<String>()
+        self.last_text = self
+            .text_range(start.min(end), end)
             .trim_end_matches('\n')
             .to_owned();
         Ok(Some(items))
@@ -337,13 +336,24 @@ impl Parser {
         .at_end_of_text()
     }
 
+    /// Returns the source characters from `start` up to `end` as text, or an empty text when the range is invalid.
+    pub(super) fn text_range(&self, start: usize, end: usize) -> String {
+        self.src
+            .get(start..end)
+            .unwrap_or_default()
+            .iter()
+            .collect()
+    }
+
     /// Returns the text of the input line that holds the position.
     pub(super) fn line_text(&self) -> String {
         let mut start = self.pos.min(self.src.len());
         while start > 0 && self.src.get(start - 1) != Some(&'\n') {
             start -= 1;
         }
-        self.src[start..]
+        self.src
+            .get(start..)
+            .unwrap_or_default()
             .iter()
             .take_while(|c| **c != '\n')
             .collect()
@@ -458,7 +468,7 @@ impl Parser {
         if len == 0 {
             return None;
         }
-        let text: String = self.src[self.pos..self.pos + len].iter().collect();
+        let text = self.text_range(self.pos, self.pos + len);
         if (text == "!" || text == "{" || text == "[[")
             && self
                 .peek_at(len)

@@ -6,7 +6,7 @@
 // Responsibility:   The cjs_lexer binding: detection of the named exports of CommonJS source text.
 // Dependencies:     std, nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `cjs_lexer` binding.
@@ -115,9 +115,14 @@ fn is_identifier_part(byte: u8) -> bool {
 }
 
 impl Lexer<'_> {
+    /// Returns the byte at `index`, or 0 when the index is out of range.
+    fn byte(&self, index: usize) -> u8 {
+        self.src.get(index).copied().unwrap_or_default()
+    }
+
     fn run(&mut self) {
         while self.pos < self.src.len() {
-            let byte = self.src[self.pos];
+            let byte = self.byte(self.pos);
             match byte {
                 b' ' | b'\t' | b'\r' | b'\n' | 0x0b | 0x0c => self.pos += 1,
                 b'/' => self.slash(),
@@ -132,7 +137,7 @@ impl Lexer<'_> {
                 _ if is_identifier_start(byte) => self.identifier(),
                 _ if byte.is_ascii_digit() => {
                     while self.pos < self.src.len()
-                        && (is_identifier_part(self.src[self.pos]) || self.src[self.pos] == b'.')
+                        && (is_identifier_part(self.byte(self.pos)) || self.byte(self.pos) == b'.')
                     {
                         self.pos += 1;
                     }
@@ -168,7 +173,7 @@ impl Lexer<'_> {
 
     fn skip_line_comment(&self, start: usize) -> usize {
         let mut pos = start + 2;
-        while pos < self.src.len() && self.src[pos] != b'\n' {
+        while pos < self.src.len() && self.byte(pos) != b'\n' {
             pos += 1;
         }
         pos
@@ -177,7 +182,7 @@ impl Lexer<'_> {
     fn skip_block_comment(&self, start: usize) -> usize {
         let mut pos = start + 2;
         while pos + 1 < self.src.len() {
-            if self.src[pos] == b'*' && self.src[pos + 1] == b'/' {
+            if self.byte(pos) == b'*' && self.byte(pos + 1) == b'/' {
                 return pos + 2;
             }
             pos += 1;
@@ -186,10 +191,10 @@ impl Lexer<'_> {
     }
 
     fn skip_string(&self, start: usize) -> usize {
-        let quote = self.src[start];
+        let quote = self.byte(start);
         let mut pos = start + 1;
         while pos < self.src.len() {
-            match self.src[pos] {
+            match self.byte(pos) {
                 b'\\' => pos += 2,
                 byte if byte == quote => return pos + 1,
                 b'\n' => return pos,
@@ -202,7 +207,7 @@ impl Lexer<'_> {
     fn skip_template(&self, start: usize) -> usize {
         let mut pos = start + 1;
         while pos < self.src.len() {
-            match self.src[pos] {
+            match self.byte(pos) {
                 b'\\' => pos += 2,
                 b'`' => return pos + 1,
                 b'$' if self.src.get(pos + 1) == Some(&b'{') => {
@@ -218,7 +223,7 @@ impl Lexer<'_> {
         let mut pos = start + 1;
         let mut in_class = false;
         while pos < self.src.len() {
-            match self.src[pos] {
+            match self.byte(pos) {
                 b'\\' => pos += 2,
                 b'[' => {
                     in_class = true;
@@ -230,7 +235,7 @@ impl Lexer<'_> {
                 }
                 b'/' if !in_class => {
                     pos += 1;
-                    while pos < self.src.len() && is_identifier_part(self.src[pos]) {
+                    while pos < self.src.len() && is_identifier_part(self.byte(pos)) {
                         pos += 1;
                     }
                     return pos;
@@ -249,7 +254,7 @@ impl Lexer<'_> {
         let mut depth = 0usize;
         let mut pos = start;
         while pos < self.src.len() {
-            match self.src[pos] {
+            match self.byte(pos) {
                 b'(' | b'[' | b'{' => {
                     depth += 1;
                     pos += 1;
@@ -276,7 +281,7 @@ impl Lexer<'_> {
     fn skip_expression(&self, start: usize) -> usize {
         let mut pos = start;
         while pos < self.src.len() {
-            match self.src[pos] {
+            match self.byte(pos) {
                 b',' | b'}' | b')' | b']' => return pos,
                 b'(' | b'[' | b'{' => pos = self.skip_balanced(pos),
                 b'\'' | b'"' => pos = self.skip_string(pos),
@@ -292,7 +297,7 @@ impl Lexer<'_> {
     fn skip_space(&self, start: usize) -> usize {
         let mut pos = start;
         while pos < self.src.len() {
-            match self.src[pos] {
+            match self.byte(pos) {
                 b' ' | b'\t' | b'\r' | b'\n' | 0x0b | 0x0c => pos += 1,
                 b'/' if self.src.get(pos + 1) == Some(&b'/') => pos = self.skip_line_comment(pos),
                 b'/' if self.src.get(pos + 1) == Some(&b'*') => pos = self.skip_block_comment(pos),
@@ -321,7 +326,7 @@ impl Lexer<'_> {
             return None;
         }
         let mut end = pos + 1;
-        while end < self.src.len() && is_identifier_part(self.src[end]) {
+        while end < self.src.len() && is_identifier_part(self.byte(end)) {
             end += 1;
         }
         Some((&self.text[pos..end], end))
@@ -336,8 +341,8 @@ impl Lexer<'_> {
             return None;
         }
         let mut end = pos + 1;
-        while end < self.src.len() && self.src[end] != quote {
-            if self.src[end] == b'\\' || self.src[end] == b'\n' {
+        while end < self.src.len() && self.byte(end) != quote {
+            if self.byte(end) == b'\\' || self.byte(end) == b'\n' {
                 return None;
             }
             end += 1;
@@ -372,7 +377,7 @@ impl Lexer<'_> {
     fn identifier(&mut self) {
         let start = self.pos;
         let mut end = start + 1;
-        while end < self.src.len() && is_identifier_part(self.src[end]) {
+        while end < self.src.len() && is_identifier_part(self.byte(end)) {
             end += 1;
         }
         self.pos = end;
@@ -454,7 +459,7 @@ impl Lexer<'_> {
                 None | Some(b'}') => return,
                 Some(b',') => pos += 1,
                 Some(b'.') => {
-                    if !self.src[pos..].starts_with(b"...") {
+                    if !self.src.get(pos..).unwrap_or_default().starts_with(b"...") {
                         return;
                     }
                     if let Some((specifier, next)) = self.require_call(pos + 3) {

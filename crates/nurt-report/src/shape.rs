@@ -6,7 +6,7 @@
 // Responsibility:   Reduction of a report to the level of detail that a call asked for.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reduction of a report to the level of detail that a call asked for.
@@ -158,18 +158,18 @@ fn collapse_notable(notable: &mut Vec<NotableEntry>) {
     let mut folded: Vec<NotableEntry> = Vec::with_capacity(distinct.len());
     for entry in distinct {
         let slot = kept
-            .iter()
-            .position(|(code, severity, ..)| *code == entry.code && *severity == entry.severity);
+            .iter_mut()
+            .find(|(code, severity, ..)| *code == entry.code && *severity == entry.severity);
         let Some(slot) = slot else {
             kept.push((entry.code, entry.severity, 1, 0));
             folded.push(entry);
             continue;
         };
-        if kept[slot].2 < QUIET_NOTABLE_ROWS {
-            kept[slot].2 += 1;
+        if slot.2 < QUIET_NOTABLE_ROWS {
+            slot.2 += 1;
             folded.push(entry);
         } else {
-            kept[slot].3 += 1;
+            slot.3 += 1;
         }
     }
     for (code, severity, rows, extra) in kept {

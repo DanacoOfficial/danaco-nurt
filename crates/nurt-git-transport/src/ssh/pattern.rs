@@ -6,7 +6,7 @@
 // Responsibility:   Host patterns of `ssh_config` and `known_hosts`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Host patterns of `ssh_config` and `known_hosts`.
@@ -21,13 +21,13 @@ pub(crate) fn wildcard_match(pattern: &str, text: &str) -> bool {
     let text = text.as_bytes();
     let (mut p, mut t) = (0, 0);
     let mut backtrack: Option<(usize, usize)> = None;
-    while t < text.len() {
+    while let Some(current) = text.get(t) {
         match pattern.get(p) {
             Some(b'*') => {
                 backtrack = Some((p, t));
                 p += 1;
             }
-            Some(&c) if c == b'?' || c.eq_ignore_ascii_case(&text[t]) => {
+            Some(&c) if c == b'?' || c.eq_ignore_ascii_case(current) => {
                 p += 1;
                 t += 1;
             }
@@ -41,7 +41,11 @@ pub(crate) fn wildcard_match(pattern: &str, text: &str) -> bool {
             },
         }
     }
-    pattern[p..].iter().all(|&c| c == b'*')
+    pattern
+        .get(p..)
+        .unwrap_or_default()
+        .iter()
+        .all(|&c| c == b'*')
 }
 
 /// Whether `text` matches a list of patterns with optional negations.

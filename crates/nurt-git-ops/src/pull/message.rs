@@ -6,7 +6,7 @@
 // Responsibility:   Title of the merge commit created by a pull, built from the descriptions of the fetched heads in `FETCH_HEAD` the way `git fmt-merge-msg` builds it.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Title of the merge commit created by a pull, built from the descriptions
@@ -175,7 +175,9 @@ fn suppressed(branch: &str, suppress_dest: Option<&[String]>) -> bool {
                 .iter()
                 .rposition(String::is_empty)
                 .map_or(0, |index| index + 1);
-            values[start..]
+            values
+                .get(start..)
+                .unwrap_or_default()
                 .iter()
                 .any(|pattern| glob_matches(pattern.as_bytes(), branch.as_bytes()))
         }

@@ -6,7 +6,7 @@
 // Responsibility:   Content of `read` that is not text: pages of PDF documents, images, hexadecimal dumps and compressed files read after decompression.
 // Dependencies:     image, nurt_archive, nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content of `read` that is not text: pages of PDF documents, images,
@@ -377,7 +377,7 @@ fn read_up_to(fs: &dyn Fs, path: &AbsPath, max: u64) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     if let Some(mapped) = handle.as_bytes() {
         let end = usize::try_from(max).unwrap_or(usize::MAX).min(mapped.len());
-        bytes.extend_from_slice(&mapped[..end]);
+        bytes.extend_from_slice(mapped.get(..end).unwrap_or(mapped));
     } else {
         handle
             .by_ref()

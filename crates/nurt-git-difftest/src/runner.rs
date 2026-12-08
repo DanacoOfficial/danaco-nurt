@@ -6,7 +6,7 @@
 // Responsibility:   Runner of scenarios: preparation, the two sides, comparison, undo and the summary of a run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runner of scenarios: preparation, the two sides, comparison, undo and the
@@ -321,7 +321,9 @@ impl Runner {
                         let mut slots = slots
                             .lock()
                             .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        slots[index] = Some(outcome);
+                        if let Some(slot) = slots.get_mut(index) {
+                            *slot = Some(outcome);
+                        }
                     }
                 });
             }
@@ -756,9 +758,15 @@ fn check_records(
             .records
             .iter()
             .enumerate()
-            .position(|(index, record)| !used[index] && pattern.matches(record, case_root));
+            .position(|(index, record)| {
+                !used.get(index).copied().unwrap_or(true) && pattern.matches(record, case_root)
+            });
         match found {
-            Some(index) => used[index] = true,
+            Some(index) => {
+                if let Some(slot) = used.get_mut(index) {
+                    *slot = true;
+                }
+            }
             None => findings.fail(format!("nurt side output no record matching {pattern}")),
         }
     }

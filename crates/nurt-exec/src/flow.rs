@@ -6,7 +6,7 @@
 // Responsibility:   Stream plumbing shared by the executor and the pipeline runner.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stream plumbing shared by the executor and the pipeline runner:
@@ -229,7 +229,9 @@ fn split_by_implementation(
                 slot
             }
         };
-        groups[slot].records.push(record);
+        if let Some(group) = groups.get_mut(slot) {
+            group.records.push(record);
+        }
     }
     Ok(groups)
 }

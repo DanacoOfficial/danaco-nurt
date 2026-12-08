@@ -6,7 +6,7 @@
 // Responsibility:   Verdict of a program run: counters, first errors and digest.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Verdict of a program run.
@@ -196,8 +196,10 @@ pub(crate) fn lines(diagnostics: &Diagnostics, indent: &str, limit: usize) -> Ve
     let shown = diagnostics.first.len().min(limit);
     let mut lines = vec![diagnostics.counters()];
     lines.extend(
-        diagnostics.first[..shown]
+        diagnostics
+            .first
             .iter()
+            .take(shown)
             .map(|entry| format!("{indent}{}", entry.line())),
     );
     lines.extend(

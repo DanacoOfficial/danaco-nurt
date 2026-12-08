@@ -6,7 +6,7 @@
 // Responsibility:   Lossless XML tree: nodes with byte ranges over the unchanged source text, and resolution of key paths to nodes.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lossless XML tree: nodes with byte ranges over the unchanged source
@@ -264,13 +264,11 @@ impl XmlTree {
         &self.document
     }
 
-    /// Node with the given identifier.
-    ///
-    /// # Panics
-    ///
-    /// Panics when `id` belongs to another tree and is out of range.
+    /// Node with the given identifier; an empty text node when `id` belongs
+    /// to another tree and is out of range.
     pub fn node(&self, id: NodeId) -> &Node {
-        &self.nodes[id.0]
+        static EMPTY: Node = Node::Text(TextNode { span: 0..0 });
+        self.nodes.get(id.0).unwrap_or(&EMPTY)
     }
 
     /// All node identifiers in document order.
@@ -388,7 +386,7 @@ impl XmlTree {
                 continue;
             }
             if run.iter().any(|node| self.has_character_content(*node)) {
-                chunks.push(run[0]);
+                chunks.extend(run.first().copied());
             }
             index += run.len();
         }
@@ -397,11 +395,12 @@ impl XmlTree {
 
     /// Adjacent text and CDATA nodes of `siblings` from `index` on.
     fn run_at<'s>(&self, siblings: &'s [NodeId], index: usize) -> &'s [NodeId] {
-        let length = siblings[index..]
+        let tail = siblings.get(index..).unwrap_or_default();
+        let length = tail
             .iter()
             .take_while(|node| matches!(self.node(**node), Node::Text(_) | Node::CData(_)))
             .count();
-        &siblings[index..index + length]
+        tail.get(..length).unwrap_or_default()
     }
 
     /// Run of adjacent text and CDATA nodes that starts at `node`; empty
@@ -649,7 +648,10 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     fn step(&mut self, index: usize) -> Result<Step> {
-        match &self.segments[index] {
+        let Some(segment) = self.segments.get(index) else {
+            return Ok(Step::Missing(None));
+        };
+        match segment {
             KeySegment::Key(name) if name.starts_with(ATTRIBUTE_SEGMENT_PREFIX) => {
                 self.attribute(index, &name[ATTRIBUTE_SEGMENT_PREFIX.len_utf8()..])
             }

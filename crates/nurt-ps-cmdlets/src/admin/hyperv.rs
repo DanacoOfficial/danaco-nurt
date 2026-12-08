@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of the Hyper-V module on the vm.* commands.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of the `Hyper-V` module on the commands `vm.list`,
@@ -571,7 +571,9 @@ fn modify(
 
 fn set_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = machine_names(cx)?;
-    let name = names[0].clone();
+    let Some(name) = names.first().cloned() else {
+        return Err(invalid_parameters("-Name, -VMName or -VM is required."));
+    };
     let mut program = Prog::new("vm.modify").pos(&name);
     program = program.opt("new_name", text(cx, "NewVMName").as_deref());
     if let Some(count) = int(cx, "ProcessorCount") {

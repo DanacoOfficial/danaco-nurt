@@ -6,7 +6,7 @@
 // Responsibility:   Response bodies: decompression, size limits, progress and cancellation.
 // Dependencies:     flate2, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Response bodies: decompression, size limits, progress and cancellation.
@@ -218,13 +218,13 @@ impl ResponseBody {
             }
             let room = max.saturating_sub(bytes.len());
             if read > room {
-                bytes.extend_from_slice(&buf[..room]);
+                bytes.extend_from_slice(buf.get(..room).unwrap_or_default());
                 return Ok(LimitedBody {
                     bytes,
                     truncated: true,
                 });
             }
-            bytes.extend_from_slice(&buf[..read]);
+            bytes.extend_from_slice(buf.get(..read).unwrap_or_default());
         }
     }
 
@@ -241,9 +241,10 @@ impl ResponseBody {
             if read == 0 {
                 return Ok(total);
             }
-            out.write_all(&buf[..read]).map_err(|error| {
-                Error::new(ErrorCode::Io, format!("writing the body failed: {error}"))
-            })?;
+            out.write_all(buf.get(..read).unwrap_or_default())
+                .map_err(|error| {
+                    Error::new(ErrorCode::Io, format!("writing the body failed: {error}"))
+                })?;
             total += read as u64;
         }
     }

@@ -6,7 +6,7 @@
 // Responsibility:   Path conventions of Linux, macOS and Windows, independent of the host.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Path conventions of the three supported platforms.
@@ -113,10 +113,10 @@ impl PathStyle {
             }
             return (String::new(), path);
         }
-        if bytes.len() > 2
-            && is_sep(bytes[0] as char)
-            && is_sep(bytes[1] as char)
-            && !is_sep(bytes[2] as char)
+        if let [first, second, third, ..] = bytes
+            && is_sep(char::from(*first))
+            && is_sep(char::from(*second))
+            && !is_sep(char::from(*third))
         {
             let after = &path[2..];
             if let Some(server_end) = after.find(is_sep) {
@@ -131,14 +131,19 @@ impl PathStyle {
                 }
             }
         }
-        if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
-            if bytes.len() >= 3 && is_sep(bytes[2] as char) {
+        if let [drive, b':', ..] = bytes
+            && drive.is_ascii_alphabetic()
+        {
+            if bytes.get(2).is_some_and(|third| is_sep(char::from(*third))) {
                 let rest = path[3..].trim_start_matches(is_sep);
                 return (format!("{}:\\", &path[..1]), rest);
             }
             return (format!("{}:", &path[..1]), &path[2..]);
         }
-        if !path.is_empty() && is_sep(bytes[0] as char) {
+        if bytes
+            .first()
+            .is_some_and(|first| is_sep(char::from(*first)))
+        {
             return ("\\".to_string(), path.trim_start_matches(is_sep));
         }
         (String::new(), path)
@@ -191,7 +196,7 @@ impl PathStyle {
             let (root, rest) = self.split_root(relative);
             if root == "\\" {
                 let (base_root, _) = self.split_root(base);
-                if base_root.len() >= 2 && base_root.as_bytes()[1] == b':' {
+                if base_root.as_bytes().get(1) == Some(&b':') {
                     return self.normalize(&format!("{}{relative}", &base_root[..2]));
                 }
                 return self.normalize(relative);
@@ -295,7 +300,7 @@ impl PathStyle {
         let sep = self.separator().to_string();
         let mut paths = Vec::with_capacity(segments.len() + 1);
         for count in (0..=segments.len()).rev() {
-            if count > 0 && segments[count - 1] == "node_modules" {
+            if count > 0 && segments.get(count - 1) == Some(&"node_modules") {
                 continue;
             }
             if count == 0 {
@@ -303,7 +308,7 @@ impl PathStyle {
             } else {
                 paths.push(format!(
                     "{root}{}{sep}node_modules",
-                    segments[..count].join(sep.as_str())
+                    segments.get(..count).unwrap_or_default().join(sep.as_str())
                 ));
             }
         }

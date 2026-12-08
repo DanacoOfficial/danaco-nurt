@@ -6,7 +6,7 @@
 // Responsibility:   Policy that decides whether a correction is applied.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Policy that decides whether a correction is applied.
@@ -507,7 +507,7 @@ fn strip_current(path: &str) -> &str {
 
 fn has_drive(path: &str) -> bool {
     let bytes = path.as_bytes();
-    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+    matches!(bytes, [letter, b':', ..] if letter.is_ascii_alphabetic())
 }
 
 fn is_absolute(path: &str) -> bool {
@@ -656,7 +656,12 @@ const I64_LIMIT: f64 = 9_223_372_036_854_775_808.0;
 fn surface_pipelines(statements: &[Statement]) -> Vec<&Pipeline> {
     let mut found = Vec::new();
     match verified_script_head(statements) {
-        Some(head) => collect_surface(&statements[head..statements.len() - 1], &mut found),
+        Some(head) => collect_surface(
+            statements
+                .get(head..statements.len().saturating_sub(1))
+                .unwrap_or_default(),
+            &mut found,
+        ),
         None => collect_surface(statements, &mut found),
     }
     found

@@ -6,7 +6,7 @@
 // Responsibility:   Lossless node model of a YAML stream.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lossless node model of a YAML stream.
@@ -628,6 +628,22 @@ pub struct YamlModel {
     pub(crate) alias_targets: HashMap<NodeId, NodeId>,
 }
 
+/// Node returned for an identifier that the model does not hold.
+static NO_NODE: YamlNode = YamlNode {
+    kind: NodeKind::Mapping(MappingNode {
+        style: CollectionStyle::Block,
+        delimiters: None,
+        indent: 0,
+        entries: Vec::new(),
+    }),
+    span: 0..0,
+    anchor: None,
+    tag: None,
+    parent: None,
+    document: 0,
+    in_flow: false,
+};
+
 impl YamlModel {
     /// Targets of the aliases of the stream, resolved once per model.
     #[must_use]
@@ -653,14 +669,11 @@ impl YamlModel {
         &self.documents
     }
 
-    /// Node with the given identifier.
-    ///
-    /// # Panics
-    ///
-    /// Panics when the identifier belongs to another model.
+    /// Node with the given identifier; an empty mapping node when the
+    /// identifier belongs to another model.
     #[must_use]
     pub fn node(&self, id: NodeId) -> &YamlNode {
-        &self.nodes[id.index()]
+        self.nodes.get(id.index()).unwrap_or(&NO_NODE)
     }
 
     /// Every node, parents before their children.
@@ -697,7 +710,11 @@ impl YamlModel {
     #[must_use]
     pub fn line_col(&self, offset: usize) -> (usize, usize) {
         let line = self.line_starts.partition_point(|&start| start <= offset);
-        let mut start = self.line_starts[line.saturating_sub(1)];
+        let mut start = self
+            .line_starts
+            .get(line.saturating_sub(1))
+            .copied()
+            .unwrap_or(0);
         if start == 0 && self.bom {
             start = '\u{FEFF}'.len_utf8().min(offset);
         }
@@ -719,7 +736,10 @@ impl YamlModel {
     #[must_use]
     pub fn line_start(&self, offset: usize) -> usize {
         let line = self.line_starts.partition_point(|&start| start <= offset);
-        self.line_starts[line.saturating_sub(1)]
+        self.line_starts
+            .get(line.saturating_sub(1))
+            .copied()
+            .unwrap_or(0)
     }
 
     /// Byte offset of the line break that ends the line containing `offset`,
@@ -728,7 +748,10 @@ impl YamlModel {
     pub fn line_end(&self, offset: usize) -> usize {
         let bytes = self.source.as_bytes();
         let mut end = offset.min(bytes.len());
-        while end < bytes.len() && bytes[end] != b'\n' && bytes[end] != b'\r' {
+        while bytes
+            .get(end)
+            .is_some_and(|byte| !matches!(byte, b'\n' | b'\r'))
+        {
             end += 1;
         }
         end
@@ -751,7 +774,10 @@ impl YamlModel {
     #[must_use]
     pub fn line_indent(&self, offset: usize) -> usize {
         let start = self.line_start(offset);
-        self.source.as_bytes()[start..]
+        self.source
+            .as_bytes()
+            .get(start..)
+            .unwrap_or_default()
             .iter()
             .take_while(|&&byte| byte == b' ')
             .count()
@@ -766,7 +792,10 @@ impl YamlModel {
         } else {
             0
         };
-        self.source.as_bytes()[(start + skip).min(offset)..offset]
+        self.source
+            .as_bytes()
+            .get((start + skip).min(offset)..offset)
+            .unwrap_or_default()
             .iter()
             .all(|&byte| byte == b' ' || byte == b'\t')
     }
@@ -835,7 +864,8 @@ impl YamlModel {
         let index = self.entry_index(map, key)?;
         self.node(map)
             .as_mapping()
-            .map(|mapping| mapping.entries[index].value)
+            .and_then(|mapping| mapping.entries.get(index))
+            .map(|entry| entry.value)
     }
 
     /// Mapping entry whose value is the given node.
@@ -1109,8 +1139,8 @@ impl YamlModel {
         id
     }
 
-    pub(crate) fn node_mut(&mut self, id: NodeId) -> &mut YamlNode {
-        &mut self.nodes[id.index()]
+    pub(crate) fn node_mut(&mut self, id: NodeId) -> Option<&mut YamlNode> {
+        self.nodes.get_mut(id.index())
     }
 }
 

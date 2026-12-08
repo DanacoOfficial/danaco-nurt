@@ -6,7 +6,7 @@
 // Responsibility:   Values of the PowerShell interpreter.
 // Dependencies:     nurt_ps_syntax, indexmap, num_bigint, parking_lot, rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values of the PowerShell interpreter.
@@ -475,6 +475,13 @@ pub struct EnumValue {
     pub enum_type: TypeRef,
     /// Underlying number.
     pub value: i128,
+}
+
+/// The argument at `index` of a call, `$null` for an argument that was not
+/// given.
+#[must_use]
+pub fn arg(args: &[Value], index: usize) -> Value {
+    args.get(index).cloned().unwrap_or(Value::Null)
 }
 
 /// A value of the PowerShell interpreter.

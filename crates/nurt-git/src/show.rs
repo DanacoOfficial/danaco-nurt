@@ -6,7 +6,7 @@
 // Responsibility:   The `git.show` command.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.show` command.
@@ -590,7 +590,11 @@ fn content_record(
     limit: Option<u64>,
 ) -> Content {
     let bom = bytes.starts_with(UTF8_BOM);
-    let body = if bom { &bytes[UTF8_BOM.len()..] } else { bytes };
+    let body = if bom {
+        bytes.get(UTF8_BOM.len()..).unwrap_or_default()
+    } else {
+        bytes
+    };
     let mut record = Content {
         path: Path::from(path),
         size: Size::from_bytes(bytes.len() as u64),
@@ -616,7 +620,7 @@ fn content_record(
             .min(all.len()),
         None => all.len(),
     };
-    let selected = all[start..end].concat();
+    let selected = all.get(start..end).unwrap_or_default().concat();
     let (text, encoding) = decode(body.to_str().is_ok(), &selected);
     record.text = text;
     record.encoding = encoding.to_owned();
@@ -654,8 +658,8 @@ fn decode(utf8: bool, bytes: &[u8]) -> (String, &'static str) {
 fn line_ending(bytes: &[u8]) -> LineEnding {
     let (mut crlf, mut lf, mut cr) = (false, false, false);
     let mut index = 0;
-    while index < bytes.len() {
-        match bytes[index] {
+    while let Some(&byte) = bytes.get(index) {
+        match byte {
             b'\r' if bytes.get(index + 1) == Some(&b'\n') => {
                 crlf = true;
                 index += 1;

@@ -6,7 +6,7 @@
 // Responsibility:   The runner against the fake server on a small suite that uses the test clock, events, placeholders and the local HTTP server.
 // Dependencies:     Status
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The runner against the fake server on a small suite that uses the test
@@ -18,7 +18,7 @@
 
 // Tests report failures by panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;

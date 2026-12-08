@@ -6,7 +6,7 @@
 // Responsibility:   Containment of archive members in the destination directory.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Containment of archive members in the destination directory.
@@ -120,7 +120,7 @@ pub(crate) fn components(path: &str) -> Result<Vec<&str>, Violation> {
 
 fn has_drive_letter(path: &str) -> bool {
     let bytes = path.as_bytes();
-    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+    matches!(bytes, [first, b':', ..] if first.is_ascii_alphabetic())
 }
 
 /// `..` and the names Windows reduces to it by dropping trailing dots and
@@ -257,7 +257,11 @@ impl<'f> Guard<'f> {
     }
 
     fn passes_through_link(&self, parts: &[&str]) -> bool {
-        (1..parts.len()).any(|end| self.symlinks.contains(&alias_key(&parts[..end])))
+        (1..parts.len()).any(|end| {
+            parts
+                .get(..end)
+                .is_some_and(|prefix| self.symlinks.contains(&alias_key(prefix)))
+        })
     }
 
     fn hard_link_target(&self, target: Option<&str>) -> Result<String, Violation> {

@@ -6,7 +6,7 @@
 // Responsibility:   The interactive session (`nurt repl`).
 // Dependencies:     crossterm, nurt_contracts, nurt_core, reedline, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The interactive session (`nurt repl`).
@@ -809,7 +809,7 @@ fn fc_range(entries: &[String], args: &FcArgs) -> Result<(usize, usize), String>
 /// The listing of `fc -l`.
 fn fc_listing(entries: &[String], from: usize, to: usize, args: &FcArgs) -> String {
     let mut numbered: Vec<(usize, &String)> = (from.min(to)..=from.max(to))
-        .map(|index| (index + 1, &entries[index]))
+        .filter_map(|index| entries.get(index).map(|entry| (index + 1, entry)))
         .collect();
     if args.reverse || from > to {
         numbered.reverse();
@@ -1497,14 +1497,17 @@ impl<'a> Session<'a> {
             return Ok(Flow::Continue);
         }
         if args.rerun {
-            let mut line = entries[from].clone();
+            let mut line = entries.get(from).cloned().unwrap_or_default();
             if let Some((old, new)) = &args.substitution {
                 line = line.replacen(old.as_str(), new, 1);
             }
             writeln!(out, "{line}")?;
             return self.repeat(&line, out, err);
         }
-        let lines = entries[from.min(to)..=from.max(to)].join("\n");
+        let lines = entries
+            .get(from.min(to)..=from.max(to))
+            .unwrap_or_default()
+            .join("\n");
         let file = std::env::temp_dir().join(format!("nurt-fc-{}.nurt", std::process::id()));
         let edited = std::fs::write(&file, format!("{lines}\n"))
             .map_err(|error| error.to_string())

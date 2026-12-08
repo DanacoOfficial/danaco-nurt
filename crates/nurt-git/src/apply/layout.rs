@@ -6,7 +6,7 @@
 // Responsibility:   Translation of path-level decisions into ordered working tree changes.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of path-level decisions into ordered working tree changes.
@@ -294,7 +294,7 @@ pub(crate) fn ancestors(path: &BStr) -> impl Iterator<Item = &BStr> {
     path.iter()
         .enumerate()
         .filter(|(_, byte)| **byte == b'/')
-        .map(move |(position, _)| path[..position].as_bstr())
+        .map(move |(position, _)| path.get(..position).unwrap_or_default().as_bstr())
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

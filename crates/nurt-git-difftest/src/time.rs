@@ -6,7 +6,7 @@
 // Responsibility:   Fixed clock of a scenario, shared by the `git` program and the Nurt command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed clock of a scenario, shared by the `git` program and the Nurt
@@ -60,10 +60,11 @@ impl ScenarioClock {
         let invalid =
             || format!("clock `{text}` is not of the form 2026-01-01T12:00:00+01:00 or ...Z");
         let bytes = text.as_bytes();
-        if bytes.len() < 20 || bytes[4] != b'-' || bytes[7] != b'-' || bytes[13] != b':' {
+        let at = |index: usize| bytes.get(index).copied();
+        if bytes.len() < 20 || at(4) != Some(b'-') || at(7) != Some(b'-') || at(13) != Some(b':') {
             return Err(invalid());
         }
-        if !matches!(bytes[10], b'T' | b't') || bytes[16] != b':' {
+        if !matches!(at(10), Some(b'T' | b't')) || at(16) != Some(b':') {
             return Err(invalid());
         }
         let field = |range: std::ops::Range<usize>| -> Result<i64, String> {
@@ -167,12 +168,12 @@ fn parse_offset(text: &str) -> Option<i32> {
         return Some(0);
     }
     let bytes = text.as_bytes();
-    if bytes.len() != 6 || bytes[3] != b':' {
+    if bytes.len() != 6 || bytes.get(3) != Some(&b':') {
         return None;
     }
-    let sign = match bytes[0] {
-        b'+' => 1,
-        b'-' => -1,
+    let sign = match bytes.first() {
+        Some(b'+') => 1,
+        Some(b'-') => -1,
         _ => return None,
     };
     let digits = |part: &str| -> Option<i32> {

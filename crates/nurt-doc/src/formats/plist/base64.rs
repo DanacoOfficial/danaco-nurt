@@ -6,7 +6,7 @@
 // Responsibility:   Base64 of `data` elements in XML property lists (RFC 4648, standard alphabet with padding).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Base64 of `data` elements in XML property lists (RFC 4648, standard
@@ -34,7 +34,7 @@ pub(crate) fn encode(bytes: &[u8]) -> String {
             if position <= chunk.len() {
                 let shift = 18 - DIGIT_BITS * u32::try_from(position).unwrap_or(0);
                 let digit = usize::try_from((group >> shift) & DIGIT_MASK).unwrap_or(0);
-                out.push(char::from(ALPHABET[digit]));
+                out.push(char::from(ALPHABET.get(digit).copied().unwrap_or(PAD)));
             } else {
                 out.push(char::from(PAD));
             }

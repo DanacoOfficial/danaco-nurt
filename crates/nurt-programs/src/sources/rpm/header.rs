@@ -6,7 +6,7 @@
 // Responsibility:   Parser of RPM headers as stored in package databases.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of RPM headers as stored in package databases.
@@ -115,7 +115,7 @@ fn error(message: &str) -> HeaderError {
 
 fn be32(bytes: &[u8], at: usize) -> Option<u32> {
     let slice = bytes.get(at..at.checked_add(4)?)?;
-    Some(u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]))
+    Some(u32::from_be_bytes(<[u8; 4]>::try_from(slice).ok()?))
 }
 
 impl Header {
@@ -182,7 +182,7 @@ impl Header {
         for _ in 0..wanted {
             let rest = self.data.get(at..)?;
             let end = memchr::memchr(0, rest)?;
-            out.push(String::from_utf8_lossy(&rest[..end]).into_owned());
+            out.push(String::from_utf8_lossy(rest.get(..end)?).into_owned());
             at += end + 1;
         }
         Some(out)

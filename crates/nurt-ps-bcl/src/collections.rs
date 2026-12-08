@@ -6,7 +6,7 @@
 // Responsibility:   System.Collections, System.Collections.Generic and related collection types.
 // Dependencies:     nurt-ps-runtime, indexmap, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Collections.
@@ -24,7 +24,7 @@ use indexmap::IndexMap;
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::{MemberInfo, TypeRef};
-use nurt_ps_runtime::value::{HashKey, PsHashtable, ScriptBlockRef, Value};
+use nurt_ps_runtime::value::{HashKey, PsHashtable, ScriptBlockRef, Value, arg};
 use parking_lot::Mutex;
 
 use crate::base::{
@@ -79,7 +79,7 @@ impl Module for ComparerModule {
         };
         match (name, args.len()) {
             ("compare", 2) => {
-                let (a, b) = (text_arg(cx, &args[0]), text_arg(cx, &args[1]));
+                let (a, b) = (text_arg(cx, &arg(args, 0)), text_arg(cx, &arg(args, 1)));
                 let order = if c.ordinal {
                     if c.ignore_case {
                         nurt_ps_runtime::value::fold_case(&a)
@@ -99,7 +99,7 @@ impl Module for ComparerModule {
                 })))
             }
             ("equals", 2) => {
-                let (a, b) = (text_arg(cx, &args[0]), text_arg(cx, &args[1]));
+                let (a, b) = (text_arg(cx, &arg(args, 0)), text_arg(cx, &arg(args, 1)));
                 Ok(Some(Value::Bool(if c.ignore_case {
                     nurt_ps_runtime::value::fold_case(&a) == nurt_ps_runtime::value::fold_case(&b)
                 } else {
@@ -107,7 +107,7 @@ impl Module for ComparerModule {
                 })))
             }
             ("gethashcode", 1) => {
-                let a = text_arg(cx, &args[0]);
+                let a = text_arg(cx, &arg(args, 0));
                 let key = if c.ignore_case {
                     nurt_ps_runtime::value::fold_case(&a)
                 } else {
@@ -889,7 +889,7 @@ fn list_call(
     let arraylist = kind == Kind::ArrayList;
     match (name, args.len()) {
         ("add", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             let n = with_items(c, |items| {
                 items.push(v);
                 items.len() - 1
@@ -902,13 +902,13 @@ fn list_call(
             }))
         }
         ("addrange", 1) => {
-            let items = CollectionModule::items_for(cx, ty, &args[0])?;
+            let items = CollectionModule::items_for(cx, ty, &arg(args, 0))?;
             with_items(c, |v| v.extend(items));
             Ok(Some(Value::AutomationNull))
         }
         ("insert", 2) => {
-            let i = to_usize(cx, &args[0], "index")?;
-            let v = conv(cx, ty, 0, &args[1])?;
+            let i = to_usize(cx, &arg(args, 0), "index")?;
+            let v = conv(cx, ty, 0, &arg(args, 1))?;
             let ok = with_items(c, |items| {
                 if i > items.len() {
                     false
@@ -925,8 +925,8 @@ fn list_call(
             }
         }
         ("insertrange", 2) => {
-            let i = to_usize(cx, &args[0], "index")?;
-            let new = CollectionModule::items_for(cx, ty, &args[1])?;
+            let i = to_usize(cx, &arg(args, 0), "index")?;
+            let new = CollectionModule::items_for(cx, ty, &arg(args, 1))?;
             let ok = with_items(c, |items| {
                 if i > items.len() {
                     false
@@ -944,7 +944,7 @@ fn list_call(
         }
         ("remove", 1) => {
             let items = snapshot(c);
-            match find_index(cx, &items, &args[0]) {
+            match find_index(cx, &items, &arg(args, 0)) {
                 Some(i) => {
                     with_items(c, |v| v.remove(i));
                     Ok(Some(if arraylist {
@@ -961,7 +961,7 @@ fn list_call(
             }
         }
         ("removeat", 1) => {
-            let i = to_usize(cx, &args[0], "index")?;
+            let i = to_usize(cx, &arg(args, 0), "index")?;
             let ok = with_items(c, |v| {
                 if i < v.len() {
                     v.remove(i);
@@ -979,8 +979,8 @@ fn list_call(
         }
         ("removerange", 2) => {
             let (i, n) = (
-                to_usize(cx, &args[0], "index")?,
-                to_usize(cx, &args[1], "count")?,
+                to_usize(cx, &arg(args, 0), "index")?,
+                to_usize(cx, &arg(args, 1), "count")?,
             );
             let ok = with_items(c, |v| {
                 if i + n <= v.len() {
@@ -1002,7 +1002,7 @@ fn list_call(
             let mut keep = Vec::with_capacity(items.len());
             let mut removed = 0;
             for item in items {
-                if call_bool(cx, &args[0], vec![item.clone()])? {
+                if call_bool(cx, &arg(args, 0), vec![item.clone()])? {
                     removed += 1;
                 } else {
                     keep.push(item);
@@ -1018,13 +1018,13 @@ fn list_call(
         ("contains", 1) => {
             let items = snapshot(c);
             Ok(Some(Value::Bool(
-                find_index(cx, &items, &args[0]).is_some(),
+                find_index(cx, &items, &arg(args, 0)).is_some(),
             )))
         }
         ("indexof", 1..=3) => {
             let items = snapshot(c);
             let start = if args.len() >= 2 {
-                to_usize(cx, &args[1], "index")?
+                to_usize(cx, &arg(args, 1), "index")?
             } else {
                 0
             };
@@ -1032,13 +1032,15 @@ fn list_call(
                 .iter()
                 .enumerate()
                 .skip(start)
-                .find(|(_, v)| cx.equals(v, &args[0], true))
+                .find(|(_, v)| cx.equals(v, &arg(args, 0), true))
                 .map(|(i, _)| i);
             Ok(Some(Value::Int32(found.map_or(-1, |i| i as i32))))
         }
         ("lastindexof", 1) => {
             let items = snapshot(c);
-            let found = items.iter().rposition(|v| cx.equals(v, &args[0], true));
+            let found = items
+                .iter()
+                .rposition(|v| cx.equals(v, &arg(args, 0), true));
             Ok(Some(Value::Int32(found.map_or(-1, |i| i as i32))))
         }
         ("sort", 0 | 1) => {
@@ -1055,21 +1057,25 @@ fn list_call(
         ("toarray", 0) => Ok(Some(Value::array(snapshot(c)))),
         ("getrange", 2) => {
             let (i, n) = (
-                to_usize(cx, &args[0], "index")?,
-                to_usize(cx, &args[1], "count")?,
+                to_usize(cx, &arg(args, 0), "index")?,
+                to_usize(cx, &arg(args, 1), "count")?,
             );
             let items = snapshot(c);
             if i + n > items.len() {
                 return Err(arg_range("count"));
             }
-            new_coll(ty, Store::Items(items[i..i + n].to_vec()), c.case_sensitive).map(Some)
+            let part = items
+                .get(i..i + n)
+                .map(<[Value]>::to_vec)
+                .unwrap_or_default();
+            new_coll(ty, Store::Items(part), c.case_sensitive).map(Some)
         }
         ("copyto", 1..=3) => {
-            let Value::Array(target) = &args[0] else {
+            let Value::Array(target) = &arg(args, 0) else {
                 return Err(arg_null("array"));
             };
             let start = if args.len() >= 2 {
-                to_usize(cx, &args[1], "arrayIndex")?
+                to_usize(cx, &arg(args, 1), "arrayIndex")?
             } else {
                 0
             };
@@ -1080,8 +1086,8 @@ fn list_call(
                     "Destination array is not long enough to copy all the items in the collection. Check array index and length.",
                 ));
             }
-            for (i, item) in items.into_iter().enumerate() {
-                slots[start + i] = item;
+            for (slot, item) in slots.iter_mut().skip(start).zip(items) {
+                *slot = item;
             }
             Ok(Some(Value::AutomationNull))
         }
@@ -1093,7 +1099,7 @@ fn list_call(
                 items
             };
             for item in ordered {
-                if call_bool(cx, &args[0], vec![item.clone()])? {
+                if call_bool(cx, &arg(args, 0), vec![item.clone()])? {
                     return Ok(Some(item));
                 }
             }
@@ -1103,7 +1109,7 @@ fn list_call(
             let items = snapshot(c);
             let mut hits = Vec::new();
             for item in items {
-                if call_bool(cx, &args[0], vec![item.clone()])? {
+                if call_bool(cx, &arg(args, 0), vec![item.clone()])? {
                     hits.push(item);
                 }
             }
@@ -1116,7 +1122,10 @@ fn list_call(
                 order.reverse();
             }
             for i in order {
-                if call_bool(cx, &args[0], vec![items[i].clone()])? {
+                let Some(item) = items.get(i) else {
+                    continue;
+                };
+                if call_bool(cx, &arg(args, 0), vec![item.clone()])? {
                     return Ok(Some(Value::Int32(i as i32)));
                 }
             }
@@ -1124,7 +1133,7 @@ fn list_call(
         }
         ("exists", 1) => {
             for item in snapshot(c) {
-                if call_bool(cx, &args[0], vec![item])? {
+                if call_bool(cx, &arg(args, 0), vec![item])? {
                     return Ok(Some(Value::Bool(true)));
                 }
             }
@@ -1132,7 +1141,7 @@ fn list_call(
         }
         ("trueforall", 1) => {
             for item in snapshot(c) {
-                if !call_bool(cx, &args[0], vec![item])? {
+                if !call_bool(cx, &arg(args, 0), vec![item])? {
                     return Ok(Some(Value::Bool(false)));
                 }
             }
@@ -1140,14 +1149,14 @@ fn list_call(
         }
         ("foreach", 1) => {
             for item in snapshot(c) {
-                call_value(cx, &args[0], vec![item])?;
+                call_value(cx, &arg(args, 0), vec![item])?;
             }
             Ok(Some(Value::AutomationNull))
         }
         ("convertall", 1) => {
             let mut converted = Vec::new();
             for item in snapshot(c) {
-                converted.push(call_value(cx, &args[0], vec![item])?);
+                converted.push(call_value(cx, &arg(args, 0), vec![item])?);
             }
             new_coll(ty, Store::Items(converted), c.case_sensitive).map(Some)
         }
@@ -1159,7 +1168,10 @@ fn list_call(
             let (mut lo, mut hi) = (0i64, items.len() as i64 - 1);
             while lo <= hi {
                 let mid = (lo + hi) / 2;
-                match cmp_values(cx, &items[mid as usize], &args[0]) {
+                let Some(probe) = items.get(mid as usize) else {
+                    break;
+                };
+                match cmp_values(cx, probe, &arg(args, 0)) {
                     Ordering::Equal => return Ok(Some(Value::Int32(mid as i32))),
                     Ordering::Less => lo = mid + 1,
                     Ordering::Greater => hi = mid - 1,
@@ -1167,7 +1179,7 @@ fn list_call(
             }
             Ok(Some(Value::Int32(!(lo as i32))))
         }
-        ("equals", 1) => Ok(Some(Value::Bool(this == args[0]))),
+        ("equals", 1) => Ok(Some(Value::Bool(this == arg(args, 0)))),
         _ => Ok(None),
     }
 }
@@ -1189,7 +1201,7 @@ fn queue_call(
     let _ = obj;
     match (name, args.len()) {
         ("enqueue", 1) | ("push", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             with_items(c, |items| items.push(v));
             Ok(Some(Value::AutomationNull))
         }
@@ -1232,7 +1244,7 @@ fn queue_call(
             })
             .flatten();
             let found = item.is_some();
-            set_ref(&args[0], item.unwrap_or(Value::Null));
+            set_ref(&arg(args, 0), item.unwrap_or(Value::Null));
             Ok(Some(Value::Bool(found)))
         }
         ("clear", 0) => {
@@ -1242,7 +1254,7 @@ fn queue_call(
         ("contains", 1) => {
             let items = snapshot(c);
             Ok(Some(Value::Bool(
-                find_index(cx, &items, &args[0]).is_some(),
+                find_index(cx, &items, &arg(args, 0)).is_some(),
             )))
         }
         ("toarray", 0) => {
@@ -1260,10 +1272,10 @@ fn queue_call(
             Ok(Some(Value::array(items)))
         }
         ("copyto", 2) => {
-            let Value::Array(target) = &args[0] else {
+            let Value::Array(target) = &arg(args, 0) else {
                 return Err(arg_null("array"));
             };
-            let start = to_usize(cx, &args[1], "index")?;
+            let start = to_usize(cx, &arg(args, 1), "index")?;
             let mut items = snapshot(c);
             if kind == Kind::Stack {
                 items.reverse();
@@ -1274,8 +1286,8 @@ fn queue_call(
                     "Destination array is not long enough.",
                 ));
             }
-            for (i, item) in items.into_iter().enumerate() {
-                slots[start + i] = item;
+            for (slot, item) in slots.iter_mut().skip(start).zip(items) {
+                *slot = item;
             }
             Ok(Some(Value::AutomationNull))
         }
@@ -1296,12 +1308,12 @@ fn linked_call(
     let _ = obj;
     match (name, args.len()) {
         ("addfirst", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             with_items(c, |items| items.insert(0, v.clone()));
             Ok(Some(node_value(v)?))
         }
         ("addlast", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             with_items(c, |items| items.push(v.clone()));
             Ok(Some(node_value(v)?))
         }
@@ -1327,7 +1339,7 @@ fn linked_call(
         }
         ("remove", 1) => {
             let items = snapshot(c);
-            match find_index(cx, &items, &args[0]) {
+            match find_index(cx, &items, &arg(args, 0)) {
                 Some(i) => {
                     with_items(c, |v| v.remove(i));
                     Ok(Some(Value::Bool(true)))
@@ -1338,7 +1350,7 @@ fn linked_call(
         ("contains", 1) => {
             let items = snapshot(c);
             Ok(Some(Value::Bool(
-                find_index(cx, &items, &args[0]).is_some(),
+                find_index(cx, &items, &arg(args, 0)).is_some(),
             )))
         }
         ("clear", 0) => {
@@ -1375,7 +1387,7 @@ fn set_call(
         };
     match (name, args.len()) {
         ("add", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             let key = hash_of(&v, cs);
             let added = with_set(c, |set| {
                 if set.contains_key(&key) {
@@ -1389,14 +1401,14 @@ fn set_call(
             Ok(Some(Value::Bool(added)))
         }
         ("remove", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             let key = hash_of(&v, cs);
             Ok(Some(Value::Bool(
                 with_set(c, |set| set.shift_remove(&key).is_some()).unwrap_or(false),
             )))
         }
         ("contains", 1) => {
-            let v = conv(cx, ty, 0, &args[0])?;
+            let v = conv(cx, ty, 0, &arg(args, 0))?;
             let key = hash_of(&v, cs);
             Ok(Some(Value::Bool(
                 with_set(c, |set| set.contains_key(&key)).unwrap_or(false),
@@ -1407,7 +1419,7 @@ fn set_call(
             Ok(Some(Value::AutomationNull))
         }
         ("unionwith", 1) => {
-            let new = other_keys(cx, &args[0])?;
+            let new = other_keys(cx, &arg(args, 0))?;
             with_set(c, |set| {
                 for (k, v) in new {
                     set.entry(k).or_insert(v);
@@ -1416,7 +1428,7 @@ fn set_call(
             Ok(Some(Value::AutomationNull))
         }
         ("intersectwith", 1) => {
-            let keep: Vec<HashKey> = other_keys(cx, &args[0])?
+            let keep: Vec<HashKey> = other_keys(cx, &arg(args, 0))?
                 .into_iter()
                 .map(|(k, _)| k)
                 .collect();
@@ -1424,7 +1436,7 @@ fn set_call(
             Ok(Some(Value::AutomationNull))
         }
         ("exceptwith", 1) => {
-            let drop_keys: Vec<HashKey> = other_keys(cx, &args[0])?
+            let drop_keys: Vec<HashKey> = other_keys(cx, &arg(args, 0))?
                 .into_iter()
                 .map(|(k, _)| k)
                 .collect();
@@ -1432,7 +1444,7 @@ fn set_call(
             Ok(Some(Value::AutomationNull))
         }
         ("symmetricexceptwith", 1) => {
-            let new = other_keys(cx, &args[0])?;
+            let new = other_keys(cx, &arg(args, 0))?;
             with_set(c, |set| {
                 for (k, v) in new {
                     if set.shift_remove(&k).is_none() {
@@ -1447,7 +1459,7 @@ fn set_call(
             | "ispropersupersetof",
             1,
         ) => {
-            let other: Vec<HashKey> = other_keys(cx, &args[0])?
+            let other: Vec<HashKey> = other_keys(cx, &arg(args, 0))?
                 .into_iter()
                 .map(|(k, _)| k)
                 .collect();
@@ -1471,7 +1483,7 @@ fn set_call(
             .unwrap_or_default();
             let mut removed = 0;
             for (k, v) in items {
-                if call_bool(cx, &args[0], vec![v])? {
+                if call_bool(cx, &arg(args, 0), vec![v])? {
                     with_set(c, |set| set.shift_remove(&k));
                     removed += 1;
                 }
@@ -1484,11 +1496,11 @@ fn set_call(
             Ok(Some(Value::array(items)))
         }
         ("copyto", 1 | 2) => {
-            let Value::Array(target) = &args[0] else {
+            let Value::Array(target) = &arg(args, 0) else {
                 return Err(arg_null("array"));
             };
             let start = if args.len() == 2 {
-                to_usize(cx, &args[1], "arrayIndex")?
+                to_usize(cx, &arg(args, 1), "arrayIndex")?
             } else {
                 0
             };
@@ -1500,8 +1512,8 @@ fn set_call(
                     "Destination array is not long enough.",
                 ));
             }
-            for (i, item) in items.into_iter().enumerate() {
-                slots[start + i] = item;
+            for (slot, item) in slots.iter_mut().skip(start).zip(items) {
+                *slot = item;
             }
             Ok(Some(Value::AutomationNull))
         }
@@ -1556,8 +1568,8 @@ fn map_call(
     };
     match (name, args.len()) {
         ("add", 2) => {
-            let k = conv(cx, ty, 0, &args[0])?;
-            let v = conv(cx, ty, 1, &args[1])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
+            let v = conv(cx, ty, 1, &arg(args, 1))?;
             if !insert(cx, k.clone(), v, false)? {
                 return Err(RuntimeError::argument(format!(
                     "An item with the same key has already been added. Key: {}",
@@ -1567,12 +1579,12 @@ fn map_call(
             Ok(Some(Value::AutomationNull))
         }
         ("tryadd", 2) => {
-            let k = conv(cx, ty, 0, &args[0])?;
-            let v = conv(cx, ty, 1, &args[1])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
+            let v = conv(cx, ty, 1, &arg(args, 1))?;
             Ok(Some(Value::Bool(insert(cx, k, v, false)?)))
         }
         ("remove", 1) => {
-            let k = conv(cx, ty, 0, &args[0])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
             let hk = hash_of(&k, cs);
             let removed = with_map(c, |m| m.shift_remove(&hk).is_some()).unwrap_or(false);
             Ok(Some(if c.non_generic {
@@ -1582,7 +1594,7 @@ fn map_call(
             }))
         }
         ("containskey" | "contains", 1) => {
-            let k = conv(cx, ty, 0, &args[0])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
             let hk = hash_of(&k, cs);
             Ok(Some(Value::Bool(
                 with_map(c, |m| m.contains_key(&hk)).unwrap_or(false),
@@ -1592,15 +1604,15 @@ fn map_call(
             let values: Vec<Value> =
                 with_map(c, |m| m.values().map(|(_, v)| v.clone()).collect()).unwrap_or_default();
             Ok(Some(Value::Bool(
-                values.iter().any(|v| cx.equals(v, &args[0], true)),
+                values.iter().any(|v| cx.equals(v, &arg(args, 0), true)),
             )))
         }
         ("trygetvalue", 2) => {
-            let k = conv(cx, ty, 0, &args[0])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
             let hk = hash_of(&k, cs);
             let found = with_map(c, |m| m.get(&hk).map(|(_, v)| v.clone())).flatten();
             let ok = found.is_some();
-            set_ref(&args[1], found.unwrap_or(Value::Null));
+            set_ref(&arg(args, 1), found.unwrap_or(Value::Null));
             Ok(Some(Value::Bool(ok)))
         }
         ("clear", 0) => {
@@ -1615,10 +1627,10 @@ fn map_call(
             Ok(Some(Value::array(out)))
         }
         ("copyto", 2) => {
-            let Value::Array(target) = &args[0] else {
+            let Value::Array(target) = &arg(args, 0) else {
                 return Err(arg_null("array"));
             };
-            let start = to_usize(cx, &args[1], "arrayIndex")?;
+            let start = to_usize(cx, &arg(args, 1), "arrayIndex")?;
             let entries = entries_of(c);
             let mut slots = target.items.write();
             if start + entries.len() > slots.len() {
@@ -1626,13 +1638,13 @@ fn map_call(
                     "Destination array is not long enough.",
                 ));
             }
-            for (i, (k, v)) in entries.into_iter().enumerate() {
-                slots[start + i] = kvp_value(c.non_generic, k, v)?;
+            for (slot, (k, v)) in slots.iter_mut().skip(start).zip(entries) {
+                *slot = kvp_value(c.non_generic, k, v)?;
             }
             Ok(Some(Value::AutomationNull))
         }
         ("getkey" | "getbyindex" | "getkeylist", 1) if kind == Kind::Sorted => {
-            let i = to_usize(cx, &args[0], "index")?;
+            let i = to_usize(cx, &arg(args, 0), "index")?;
             let entries = entries_of(c);
             match entries.get(i) {
                 Some((k, v)) => Ok(Some(if name == "getkey" {
@@ -1644,7 +1656,7 @@ fn map_call(
             }
         }
         ("indexofkey", 1) if kind == Kind::Sorted => {
-            let k = conv(cx, ty, 0, &args[0])?;
+            let k = conv(cx, ty, 0, &arg(args, 0))?;
             let hk = hash_of(&k, cs);
             Ok(Some(Value::Int32(
                 with_map(c, |m| m.get_index_of(&hk))
@@ -1653,7 +1665,7 @@ fn map_call(
             )))
         }
         ("removeat", 1) if kind == Kind::Sorted => {
-            let i = to_usize(cx, &args[0], "index")?;
+            let i = to_usize(cx, &arg(args, 0), "index")?;
             let ok = with_map(c, |m| m.shift_remove_index(i).is_some()).unwrap_or(false);
             if ok {
                 Ok(Some(Value::AutomationNull))
@@ -1781,7 +1793,7 @@ impl Module for HashtableModule {
         };
         match (name, args.len()) {
             ("add", 2) => {
-                let key = ht_key(cx, &args[0])?;
+                let key = ht_key(cx, &arg(args, 0))?;
                 if t.contains_key(&key) {
                     return Err(RuntimeError::argument(format!(
                         "Item has already been added. Key in dictionary: '{}'  Key being added: '{}'",
@@ -1789,18 +1801,18 @@ impl Module for HashtableModule {
                         cx.to_text(&key)
                     )));
                 }
-                t.insert(key, args[1].clone());
+                t.insert(key, arg(args, 1));
                 Ok(Some(Value::AutomationNull))
             }
             ("remove", 1) => {
-                t.remove(&args[0]);
+                t.remove(&arg(args, 0));
                 Ok(Some(Value::AutomationNull))
             }
-            ("containskey" | "contains", 1) => Ok(Some(Value::Bool(t.contains_key(&args[0])))),
+            ("containskey" | "contains", 1) => Ok(Some(Value::Bool(t.contains_key(&arg(args, 0))))),
             ("containsvalue", 1) => {
                 let values: Vec<Value> = t.entries().into_iter().map(|(_, v)| v).collect();
                 Ok(Some(Value::Bool(
-                    values.iter().any(|v| cx.equals(v, &args[0], true)),
+                    values.iter().any(|v| cx.equals(v, &arg(args, 0), true)),
                 )))
             }
             ("clear", 0) => {
@@ -1823,10 +1835,10 @@ impl Module for HashtableModule {
                 Ok(Some(Value::array(out)))
             }
             ("copyto", 2) => {
-                let Value::Array(target_array) = &args[0] else {
+                let Value::Array(target_array) = &arg(args, 0) else {
                     return Err(arg_null("array"));
                 };
-                let start = to_usize(cx, &args[1], "arrayIndex")?;
+                let start = to_usize(cx, &arg(args, 1), "arrayIndex")?;
                 let entries = t.entries();
                 let mut slots = target_array.items.write();
                 if start + entries.len() > slots.len() {
@@ -1834,14 +1846,14 @@ impl Module for HashtableModule {
                         "Destination array is not long enough.",
                     ));
                 }
-                for (i, (k, v)) in entries.into_iter().enumerate() {
-                    slots[start + i] = ht_pair(k, v)?;
+                for (slot, (k, v)) in slots.iter_mut().skip(start).zip(entries) {
+                    *slot = ht_pair(k, v)?;
                 }
                 Ok(Some(Value::AutomationNull))
             }
             ("insert", 3) if t.is_ordered() => {
-                let i = to_usize(cx, &args[0], "index")?;
-                let key = ht_key(cx, &args[1])?;
+                let i = to_usize(cx, &arg(args, 0), "index")?;
+                let key = ht_key(cx, &arg(args, 1))?;
                 let mut data = t.data.write();
                 if i > data.entries.len() {
                     return Err(range_error());
@@ -1852,11 +1864,11 @@ impl Module for HashtableModule {
                         "An item with the same key has already been added.",
                     ));
                 }
-                data.entries.shift_insert(i, hk, (key, args[2].clone()));
+                data.entries.shift_insert(i, hk, (key, arg(args, 2)));
                 Ok(Some(Value::AutomationNull))
             }
             ("removeat", 1) if t.is_ordered() => {
-                let i = to_usize(cx, &args[0], "index")?;
+                let i = to_usize(cx, &arg(args, 0), "index")?;
                 let removed = t.data.write().entries.shift_remove_index(i).is_some();
                 if removed {
                     Ok(Some(Value::AutomationNull))

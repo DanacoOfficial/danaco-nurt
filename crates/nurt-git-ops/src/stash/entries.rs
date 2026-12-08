@@ -6,7 +6,7 @@
 // Responsibility:   The list of stash entries: `refs/stash` and its reflog.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The list of stash entries: `refs/stash` and its reflog.
@@ -44,7 +44,13 @@ impl ReflogEntry {
     pub(crate) fn message(&self) -> String {
         self.rest
             .find_byte(b'\t')
-            .map(|tab| self.rest[tab + 1..].to_str_lossy().into_owned())
+            .map(|tab| {
+                self.rest
+                    .get(tab + 1..)
+                    .unwrap_or_default()
+                    .to_str_lossy()
+                    .into_owned()
+            })
             .unwrap_or_default()
     }
 

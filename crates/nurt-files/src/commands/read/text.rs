@@ -6,7 +6,7 @@
 // Responsibility:   Text content of files for `read`.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text content of files for `read`: loading and decoding, `content`
@@ -331,7 +331,7 @@ fn read_bounded(fs: &dyn Fs, path: &AbsPath, limit: u64) -> Result<(Vec<u8>, boo
         let end = usize::try_from(wanted)
             .unwrap_or(usize::MAX)
             .min(mapped.len());
-        bytes.extend_from_slice(&mapped[..end]);
+        bytes.extend_from_slice(mapped.get(..end).unwrap_or(mapped));
     } else {
         handle
             .by_ref()

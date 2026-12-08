@@ -6,7 +6,7 @@
 // Responsibility:   Sections of a command page that are generated from the catalog.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sections of a command page that are generated from the catalog.
@@ -252,15 +252,15 @@ pub fn written_descriptions(body: &str) -> HashMap<String, String> {
         .filter(|line| line.trim_start().starts_with('|'))
     {
         let cells = split_cells(line);
-        if cells.len() < 4 {
+        let [name, _, _, description, ..] = cells.as_slice() else {
             continue;
-        }
-        let name = cells[0].trim_matches('`');
+        };
+        let name = name.trim_matches('`');
         if name == "Parameter" || name.starts_with("---") || name.is_empty() {
             continue;
         }
-        if !cells[3].is_empty() {
-            found.insert(name.to_string(), escape_cell(&cells[3]));
+        if !description.is_empty() {
+            found.insert(name.to_string(), escape_cell(description));
         }
     }
     found

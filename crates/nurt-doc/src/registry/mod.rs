@@ -6,7 +6,7 @@
 // Responsibility:   Format registry and format detection.
 // Dependencies:     encoding, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Format registry and format detection.
@@ -567,7 +567,7 @@ fn name_match(format: &dyn DocFormat, components: &[String]) -> Option<usize> {
             let first = components.len().checked_sub(parts.len())?;
             parts
                 .iter()
-                .zip(&components[first..])
+                .zip(components.get(first..).unwrap_or_default())
                 .all(|(part, name)| glob(part, name))
                 .then_some(parts.len())
         })

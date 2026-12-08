@@ -6,7 +6,7 @@
 // Responsibility:   Repository access for differences and status.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository access for differences and status: opening without external
@@ -504,7 +504,9 @@ fn is_executable(_metadata: &std::fs::Metadata) -> bool {
 /// Content contains a NUL byte among its first [`BINARY_PROBE`] bytes.
 #[must_use]
 pub fn looks_binary(data: &[u8]) -> bool {
-    data[..data.len().min(BINARY_PROBE)].contains(&0)
+    data.get(..data.len().min(BINARY_PROBE))
+        .unwrap_or_default()
+        .contains(&0)
 }
 
 #[cfg(test)]

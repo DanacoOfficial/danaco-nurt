@@ -6,7 +6,7 @@
 // Responsibility:   Journal test double that applies mutations to the real file system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal test double that applies mutations to the real file system.
@@ -516,7 +516,9 @@ impl MutationTx for RecordingTx<'_> {
             if let TargetAction::Rename { to, .. } = &spec.action {
                 saved.push((to.as_path().to_path_buf(), Snapshot::take(to.as_path())));
             }
-            let exists = !matches!(saved[0].1, Snapshot::Missing);
+            let exists = saved
+                .first()
+                .is_some_and(|(_, snapshot)| !matches!(snapshot, Snapshot::Missing));
             let index = TargetIndex(u32::try_from(self.declared.len()).expect("target count"));
             out.push(Preserved {
                 index,

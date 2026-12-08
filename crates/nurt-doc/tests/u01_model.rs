@@ -6,13 +6,13 @@
 // Responsibility:   Node tree, key path resolution and key errors.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Node tree, key path resolution and key errors.
 // Helpers outside `#[test]` functions fail the test on invalid fixtures.
 #![allow(clippy::expect_used)]
-
+#![allow(clippy::indexing_slicing)]
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::services::DocFormatId;

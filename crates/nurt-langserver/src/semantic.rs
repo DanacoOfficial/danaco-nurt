@@ -6,7 +6,7 @@
 // Responsibility:   Classification of the tokens of a document for highlighting.
 // Dependencies:     lsp_types, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of the tokens of a document for highlighting.
@@ -99,9 +99,8 @@ pub(crate) fn tokens(
 fn classify(text: &str, tokens: &[Token], commands: &Commands) -> Vec<Piece> {
     let mut pieces = Vec::new();
     let mut index = 0;
-    while index < tokens.len() {
-        let token = &tokens[index];
-        let previous = index.checked_sub(1).map(|before| &tokens[before]);
+    while let Some(token) = tokens.get(index) {
+        let previous = index.checked_sub(1).and_then(|before| tokens.get(before));
         match token.kind {
             TokenKind::Ident if is_label(token) => {
                 pieces.push(Piece::new(token.range.clone(), PARAMETER));
@@ -123,7 +122,10 @@ fn classify(text: &str, tokens: &[Token], commands: &Commands) -> Vec<Piece> {
             }
             TokenKind::Ident => {
                 let last = chain_end(tokens, index, tokens.len());
-                let range = token.range.start..tokens[last].range.end;
+                let range = token.range.start
+                    ..tokens
+                        .get(last)
+                        .map_or(token.range.end, |end| end.range.end);
                 let name = text.get(range.clone()).unwrap_or_default();
                 let after_paren = previous.is_some_and(|before| before.kind == TokenKind::LParen);
                 if starts_stage(tokens, index) && (!after_paren || commands.get(name).is_some()) {
@@ -166,8 +168,11 @@ fn is_construct_word(text: &str, tokens: &[Token], index: usize) -> bool {
     const STARTERS: [&str; 9] = [
         "when", "each", "repeat", "while", "steps", "define", "params", "break", "continue",
     ];
-    let word = text.get(tokens[index].range.clone()).unwrap_or_default();
-    let before = index.checked_sub(1).map(|before| &tokens[before]);
+    let word = tokens
+        .get(index)
+        .and_then(|token| text.get(token.range.clone()))
+        .unwrap_or_default();
+    let before = index.checked_sub(1).and_then(|before| tokens.get(before));
     let before_word = before
         .filter(|token| token.kind == TokenKind::Ident)
         .and_then(|token| text.get(token.range.clone()));
@@ -200,7 +205,10 @@ fn starts_stage(tokens: &[Token], index: usize) -> bool {
     let Some(before) = index.checked_sub(1) else {
         return true;
     };
-    match tokens[before].kind {
+    let Some(token) = tokens.get(before) else {
+        return false;
+    };
+    match token.kind {
         TokenKind::PipeGt | TokenKind::Nl | TokenKind::LParen => true,
         TokenKind::Eq => binds_name(tokens, before),
         _ => false,

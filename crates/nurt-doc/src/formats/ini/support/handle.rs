@@ -6,7 +6,7 @@
 // Responsibility:   Document handle shared by the TOML, INI, property and environment formats.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Document handle shared by the TOML, INI, property and environment
@@ -141,14 +141,18 @@ impl<B: Backend> KeyValueHandle<B> {
     fn region(&self, key: &KeyPath, node: Option<NodeId>) -> Span {
         let span = node
             .or_else(|| self.nearest(key))
-            .map_or(Span::new(0, self.bytes.len()), |id| self.tree[id].span);
+            .map_or(Span::new(0, self.bytes.len()), |id| self.tree.node(id).span);
         lines_of(&self.bytes, span)
     }
 
     fn nearest(&self, key: &KeyPath) -> Option<NodeId> {
         let segments = key.segments();
         (0..segments.len()).rev().find_map(|length| {
-            let prefix = KeyPath::new(key.document(), segments[..length].to_vec()).ok()?;
+            let prefix = KeyPath::new(
+                key.document(),
+                segments.get(..length).unwrap_or_default().to_vec(),
+            )
+            .ok()?;
             let found = self.tree.resolve(&prefix, self.document.semantics()).ok()?;
             found.first().map(|resolved| resolved.node)
         })
@@ -156,12 +160,12 @@ impl<B: Backend> KeyValueHandle<B> {
 
     /// Returns `true` when an ancestor of `node` is in `selected`.
     fn below_any(&self, node: NodeId, selected: &[NodeId]) -> bool {
-        let mut current = self.tree[node].parent;
+        let mut current = self.tree.node(node).parent;
         while let Some(parent) = current {
             if selected.contains(&parent) {
                 return true;
             }
-            current = self.tree[parent].parent;
+            current = self.tree.node(parent).parent;
         }
         false
     }
@@ -258,7 +262,7 @@ impl<B: Backend + std::fmt::Debug> DocHandle for KeyValueHandle<B> {
         selected.sort_by_key(|(_, node)| Reverse(*node));
         let mut targets: Vec<Span> = selected
             .iter()
-            .map(|(_, node)| lines_of(&self.bytes, self.tree[*node].span))
+            .map(|(_, node)| lines_of(&self.bytes, self.tree.node(*node).span))
             .collect();
         for (concrete, _) in &selected {
             targets.extend(self.document.removal_spans(concrete));
@@ -447,11 +451,15 @@ fn to_index(position: usize) -> i64 {
 
 /// `span` widened to whole lines, with the line break of the last line.
 pub(crate) fn lines_of(text: &[u8], span: Span) -> Span {
-    let start = text[..span.start.min(text.len())]
+    let start = text
+        .get(..span.start)
+        .unwrap_or(text)
         .iter()
         .rposition(|byte| *byte == b'\n')
         .map_or(0, |at| at + 1);
-    let end = text[span.end.min(text.len())..]
+    let end = text
+        .get(span.end..)
+        .unwrap_or_default()
         .iter()
         .position(|byte| *byte == b'\n')
         .map_or(text.len(), |at| span.end + at + 1);

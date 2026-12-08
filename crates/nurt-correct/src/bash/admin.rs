@@ -6,7 +6,7 @@
 // Responsibility:   Translates the administration programs of bash into the native administration commands.
 // Dependencies:     nurt-contracts, nurt-correct bash session
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of the administration programs of a shell (`useradd`,
@@ -98,7 +98,11 @@ pub(crate) fn translate(
                     word.value.literal().as_deref() == entry.words.first().map(String::as_str)
                 })
                 .unwrap_or(0);
-            session.run_program(simple, &simple.words[start..], Some("/".to_owned()))
+            session.run_program(
+                simple,
+                simple.words.get(start..).unwrap_or_default(),
+                Some("/".to_owned()),
+            )
         }
         Err(error) => Err(error),
     }
@@ -184,11 +188,12 @@ impl Program<'_> {
     ) -> Result<Parsed, Error> {
         let mut parsed = Parsed::default();
         let mut index = 0;
-        while index < args.len() {
-            let arg = &args[index];
+        while let Some(arg) = args.get(index) {
             index += 1;
             if arg == "--" {
-                parsed.operands.extend(args[index..].iter().cloned());
+                parsed
+                    .operands
+                    .extend(args.get(index..).unwrap_or_default().iter().cloned());
                 break;
             }
             if let Some(long) = arg.strip_prefix("--") {
@@ -223,7 +228,11 @@ impl Program<'_> {
                 for (position, letter) in letters.iter().enumerate() {
                     let flag = format!("-{letter}");
                     if with_value.contains(&flag.as_str()) {
-                        let attached: String = letters[position + 1..].iter().collect();
+                        let attached: String = letters
+                            .get(position + 1..)
+                            .unwrap_or_default()
+                            .iter()
+                            .collect();
                         let value = if attached.is_empty() {
                             index += 1;
                             args.get(index - 1)
@@ -556,8 +565,8 @@ impl Program<'_> {
         let mut source = None;
         let mut direction = None;
         let mut index = 0;
-        while index < rest.len() {
-            match rest[index].as_str() {
+        while let Some(word) = rest.get(index) {
+            match word.as_str() {
                 "from" => {
                     source = rest.get(index + 1).filter(|s| s.as_str() != "any").cloned();
                     index += 2;
@@ -577,7 +586,7 @@ impl Program<'_> {
                     index += 2;
                 }
                 "in" | "out" => {
-                    direction = Some(rest[index].clone());
+                    direction = Some(word.clone());
                     index += 1;
                 }
                 other => {
@@ -738,11 +747,14 @@ impl Program<'_> {
 
     fn resolvectl(&self, args: &[String]) -> Result<String, Error> {
         match args.split_first() {
-            Some((verb, rest)) if verb == "dns" && rest.len() >= 2 => Ok(format!(
-                "network.dns_set interface: {} servers: {}",
-                print_text(&rest[0]),
-                quote_all(&rest[1..])
-            )),
+            Some((verb, rest)) if verb == "dns" && rest.len() >= 2 => match rest.split_first() {
+                Some((interface, servers)) => Ok(format!(
+                    "network.dns_set interface: {} servers: {}",
+                    print_text(interface),
+                    quote_all(servers)
+                )),
+                None => Err(self.unsupported("this form; use resolvectl dns INTERFACE SERVER...")),
+            },
             _ => Err(self.unsupported("this form; use resolvectl dns INTERFACE SERVER...")),
         }
     }

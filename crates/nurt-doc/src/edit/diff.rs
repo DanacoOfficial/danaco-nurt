@@ -6,7 +6,7 @@
 // Responsibility:   Largest number of inserted and deleted lines for which the line alignment is computed; beyond it the changed region becomes one edit.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::ByteEdit;
@@ -47,10 +47,13 @@ pub fn diff(original: &[u8], new: &[u8]) -> Vec<ByteEdit> {
         return Vec::new();
     }
     let prefix = line_prefix(original, common_prefix(original, new));
-    let (old_rest, new_rest) = (&original[prefix..], &new[prefix..]);
+    let (old_rest, new_rest) = (
+        original.get(prefix..).unwrap_or_default(),
+        new.get(prefix..).unwrap_or_default(),
+    );
     let suffix = line_suffix(old_rest, new_rest, common_suffix(old_rest, new_rest));
-    let old_mid = &old_rest[..old_rest.len() - suffix];
-    let new_mid = &new_rest[..new_rest.len() - suffix];
+    let old_mid = old_rest.get(..old_rest.len() - suffix).unwrap_or_default();
+    let new_mid = new_rest.get(..new_rest.len() - suffix).unwrap_or_default();
     let old_starts = line_starts(old_mid);
     let new_starts = line_starts(new_mid);
     let old_lines = split(old_mid, &old_starts);
@@ -91,7 +94,8 @@ fn common_suffix(left: &[u8], right: &[u8]) -> usize {
 /// Common prefix of length `prefix` shortened to the start of its last
 /// line.
 fn line_prefix(text: &[u8], prefix: usize) -> usize {
-    text[..prefix]
+    text.get(..prefix)
+        .unwrap_or_default()
         .iter()
         .rposition(|byte| *byte == b'\n')
         .map_or(0, |at| at + 1)
@@ -102,12 +106,13 @@ fn line_prefix(text: &[u8], prefix: usize) -> usize {
 fn line_suffix(old: &[u8], new: &[u8], suffix: usize) -> usize {
     let starts_line = |text: &[u8]| {
         let at = text.len() - suffix;
-        at == 0 || text[at - 1] == b'\n'
+        at == 0 || text.get(at - 1) == Some(&b'\n')
     };
     if starts_line(old) && starts_line(new) {
         return suffix;
     }
-    old[old.len() - suffix..]
+    old.get(old.len() - suffix..)
+        .unwrap_or_default()
         .iter()
         .position(|byte| *byte == b'\n')
         .map_or(0, |at| suffix - at - 1)
@@ -136,7 +141,7 @@ fn split<'t>(text: &'t [u8], starts: &[usize]) -> Vec<&'t [u8]> {
         .enumerate()
         .map(|(line, start)| {
             let end = starts.get(line + 1).copied().unwrap_or(text.len());
-            &text[*start..end]
+            text.get(*start..end).unwrap_or_default()
         })
         .collect()
 }
@@ -150,14 +155,25 @@ fn byte_span(starts: &[usize], from: usize, to: usize, len: usize) -> Span {
 /// Edit replacing `old_span` of `old` by `new_span` of `new`, without the
 /// bytes both share at the start and at the end.
 fn narrowed(old: &[u8], new: &[u8], old_span: Span, new_span: Span, base: usize) -> ByteEdit {
-    let old_part = &old[old_span.start..old_span.end];
-    let new_part = &new[new_span.start..new_span.end];
+    let old_part = old.get(old_span.start..old_span.end).unwrap_or_default();
+    let new_part = new.get(new_span.start..new_span.end).unwrap_or_default();
     let head = common_prefix(old_part, new_part);
-    let tail = common_suffix(&old_part[head..], &new_part[head..]);
+    let tail = common_suffix(
+        old_part.get(head..).unwrap_or_default(),
+        new_part.get(head..).unwrap_or_default(),
+    );
     ByteEdit::replace(
         Span::new(base + old_span.start + head, base + old_span.end - tail),
-        new_part[head..new_part.len() - tail].to_vec(),
+        new_part
+            .get(head..new_part.len() - tail)
+            .unwrap_or_default()
+            .to_vec(),
     )
+}
+
+/// The cell `index` of a row of the edit graph, or 0 outside the row.
+fn at(row: &[usize], index: usize) -> usize {
+    row.get(index).copied().unwrap_or(0)
 }
 
 /// Index of diagonal `k` in the row of edit distance `d`.
@@ -173,7 +189,8 @@ fn signed(value: usize) -> isize {
 /// `k + 1` (an inserted line) rather than `k - 1` (a deleted line).
 fn from_above(previous: &[usize], k: isize, d: usize) -> bool {
     let d_signed = signed(d);
-    k == -d_signed || (k != d_signed && previous[slot(k - 1, d - 1)] < previous[slot(k + 1, d - 1)])
+    k == -d_signed
+        || (k != d_signed && previous.get(slot(k - 1, d - 1)) < previous.get(slot(k + 1, d - 1)))
 }
 
 /// Runs of equal lines on a shortest edit path (Myers), `None` when more
@@ -181,7 +198,7 @@ fn from_above(previous: &[usize], k: isize, d: usize) -> bool {
 fn align(old: &[&[u8]], new: &[&[u8]]) -> Option<Vec<Run>> {
     let (n, m) = (old.len(), new.len());
     let follow = |mut x: usize, mut y: usize| {
-        while x < n && y < m && old[x] == new[y] {
+        while x < n && y < m && old.get(x) == new.get(y) {
             x += 1;
             y += 1;
         }
@@ -194,8 +211,8 @@ fn align(old: &[&[u8]], new: &[&[u8]]) -> Option<Vec<Run>> {
             let k = signed(2 * step) - signed(d);
             let x = match trace.last() {
                 None => 0,
-                Some(previous) if from_above(previous, k, d) => previous[slot(k + 1, d - 1)],
-                Some(previous) => previous[slot(k - 1, d - 1)] + 1,
+                Some(previous) if from_above(previous, k, d) => at(previous, slot(k + 1, d - 1)),
+                Some(previous) => at(previous, slot(k - 1, d - 1)) + 1,
             };
             let y = usize::try_from(signed(x) - k).unwrap_or(usize::MAX);
             let (x, y) = if x <= n && y <= m {
@@ -203,7 +220,9 @@ fn align(old: &[&[u8]], new: &[&[u8]]) -> Option<Vec<Run>> {
             } else {
                 (x, y)
             };
-            row[slot(k, d)] = x;
+            if let Some(cell) = row.get_mut(slot(k, d)) {
+                *cell = x;
+            }
             if x == n && y == m {
                 trace.push(row);
                 return Some(backtrack(&trace, n, m));
@@ -219,10 +238,12 @@ fn backtrack(trace: &[Vec<usize>], n: usize, m: usize) -> Vec<Run> {
     let (mut x, mut y) = (n, m);
     for d in (1..trace.len()).rev() {
         let k = signed(x) - signed(y);
-        let previous = &trace[d - 1];
+        let Some(previous) = trace.get(d - 1) else {
+            break;
+        };
         let above = from_above(previous, k, d);
         let previous_k = if above { k + 1 } else { k - 1 };
-        let previous_x = previous[slot(previous_k, d - 1)];
+        let previous_x = at(previous, slot(previous_k, d - 1));
         let previous_y = usize::try_from(signed(previous_x) - previous_k).unwrap_or(0);
         let (mid_x, mid_y) = if above {
             (previous_x, previous_y + 1)

@@ -6,7 +6,7 @@
 // Responsibility:   Values of shell words: `$VAR` in text, parameter expansions `${v#p}` and arithmetic `$(( ))` as expressions.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values of shell words: `$VAR` in text, parameter expansions `${v#p}` and
@@ -636,7 +636,7 @@ impl Arithmetic<'_, '_> {
     fn eat(&mut self, operator: &str) -> bool {
         self.skip_blanks();
         let width = operator.chars().count();
-        let rest = &self.chars[self.at..];
+        let rest = self.chars.get(self.at..).unwrap_or_default();
         let present = rest.len() >= width && operator.chars().zip(rest).all(|(a, b)| a == *b);
         if !present {
             return false;
@@ -815,7 +815,12 @@ impl Arithmetic<'_, '_> {
         {
             self.at += 1;
         }
-        let word: String = self.chars[word_start..self.at].iter().collect();
+        let word: String = self
+            .chars
+            .get(word_start..self.at)
+            .unwrap_or_default()
+            .iter()
+            .collect();
         if braced {
             if self.chars.get(self.at) != Some(&'}') {
                 return Err(self.unsupported());

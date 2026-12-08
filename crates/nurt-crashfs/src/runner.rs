@@ -6,7 +6,7 @@
 // Responsibility:   Process-level crash runner.
 // Dependencies:     nurt_fs, serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process-level crash runner.
@@ -216,7 +216,7 @@ fn find_marker(stdout: &mut impl Read) -> io::Result<()> {
             Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
             Err(err) => return Err(err),
         };
-        window.extend_from_slice(&chunk[..read]);
+        window.extend_from_slice(chunk.get(..read).unwrap_or_default());
         if window
             .windows(READY_MARKER.len())
             .any(|part| part == READY_MARKER)

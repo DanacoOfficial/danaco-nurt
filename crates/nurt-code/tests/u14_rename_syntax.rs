@@ -6,7 +6,7 @@
 // Responsibility:   `code.rename` without a language server.
 // Dependencies:     nurt_contracts, u14_support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `code.rename` without a language server: whole identifiers in code are
@@ -15,7 +15,7 @@
 
 // Tests report failures by panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod u14_support;
 
 use std::path::Path;

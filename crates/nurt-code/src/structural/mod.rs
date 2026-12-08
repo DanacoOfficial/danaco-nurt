@@ -6,7 +6,7 @@
 // Responsibility:   Structural replacement with templates.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Structural replacement with templates.
@@ -69,14 +69,19 @@ fn parse_template(template: &str) -> Vec<Piece<'_>> {
     let mut pieces = Vec::new();
     let mut literal_start = 0;
     let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] != b'$' {
+    while let Some(&byte) = bytes.get(index) {
+        if byte != b'$' {
             index += 1;
             continue;
         }
-        let dollars = bytes[index..].iter().take_while(|b| **b == b'$').count();
+        let dollars = bytes
+            .get(index..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|b| **b == b'$')
+            .count();
         let name_start = index + dollars;
-        let name_len = metavariable_name_len(&bytes[name_start..]);
+        let name_len = metavariable_name_len(bytes.get(name_start..).unwrap_or_default());
         if name_len == 0 {
             index = name_start;
             continue;
@@ -260,7 +265,7 @@ fn dominant_line_ending_is_crlf(source: &[u8]) -> bool {
     let (mut crlf, mut lf) = (0_usize, 0_usize);
     for (index, byte) in source.iter().enumerate() {
         if *byte == b'\n' {
-            if index > 0 && source[index - 1] == b'\r' {
+            if index > 0 && source.get(index - 1) == Some(&b'\r') {
                 crlf += 1;
             } else {
                 lf += 1;

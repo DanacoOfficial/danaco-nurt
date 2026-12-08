@@ -6,7 +6,7 @@
 // Responsibility:   The conversation with `nurt serve` on a remote host: the messages that are sent and the reading of the answer.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The conversation with `nurt serve` on a remote host: the messages that are
@@ -63,11 +63,13 @@ pub struct Answer {
 #[must_use]
 pub fn session(program: &str, dry: bool, limit: Option<u64>) -> String {
     let mut options = json!({ "format": "json", "verbosity": "quiet" });
-    if dry {
-        options["preview"] = Value::Bool(true);
-    }
-    if let Some(limit) = limit {
-        options["limit"] = Value::from(limit.clamp(1, MAX_LIMIT));
+    if let Some(members) = options.as_object_mut() {
+        if dry {
+            members.insert("preview".to_owned(), Value::Bool(true));
+        }
+        if let Some(limit) = limit {
+            members.insert("limit".to_owned(), Value::from(limit.clamp(1, MAX_LIMIT)));
+        }
     }
     let messages = [
         json!({

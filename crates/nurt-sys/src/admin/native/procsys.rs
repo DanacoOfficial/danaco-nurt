@@ -6,7 +6,7 @@
 // Responsibility:   Kernel parameters read and written through the files below `/proc/sys`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Kernel parameters read and written through the files below `/proc/sys`.
@@ -29,7 +29,10 @@ pub(super) const ROOT: &str = "/proc/sys";
 /// Path of the file of `key` below the root, `None` for a name that is not a
 /// parameter: an empty part, `.` or `..`.
 pub(super) fn relative_path(key: &str) -> Option<String> {
-    let path: String = match key.find(['.', '/']).map(|at| key.as_bytes()[at]) {
+    let path: String = match key
+        .find(['.', '/'])
+        .and_then(|at| key.as_bytes().get(at).copied())
+    {
         Some(b'.') => key
             .chars()
             .map(|c| match c {

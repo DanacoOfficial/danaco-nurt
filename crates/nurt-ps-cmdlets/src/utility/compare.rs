@@ -6,7 +6,7 @@
 // Responsibility:   Compare-Object and Tee-Object.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Compare-Object` and `Tee-Object`.
@@ -196,14 +196,18 @@ fn compare_done(difference: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &
     let mut used = vec![false; difference_items.len()];
     let mut matched_reference = vec![false; reference.len()];
     let mut equal_pairs: Vec<usize> = Vec::new();
-    for (i, left) in reference_keys.iter().enumerate() {
-        for (j, right) in difference_keys.iter().enumerate() {
-            if used[j] || (j as i64 - i as i64).abs() > window {
+    for ((i, left), matched) in reference_keys
+        .iter()
+        .enumerate()
+        .zip(matched_reference.iter_mut())
+    {
+        for (j, (right, taken)) in difference_keys.iter().zip(used.iter_mut()).enumerate() {
+            if *taken || (j as i64 - i as i64).abs() > window {
                 continue;
             }
             if same(cx, left, right, case_sensitive, false) {
-                used[j] = true;
-                matched_reference[i] = true;
+                *taken = true;
+                *matched = true;
                 equal_pairs.push(j);
                 break;
             }
@@ -212,27 +216,28 @@ fn compare_done(difference: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &
     equal_pairs.sort_unstable();
     if args.flag("IncludeEqual") {
         for j in &equal_pairs {
-            let object = describe(
-                cx,
-                args,
-                &difference_items[*j],
-                &difference_keys[*j],
-                &names,
-                "==",
-            );
-            cx.write_object(object)?;
-        }
-    }
-    if !args.flag("ExcludeDifferent") {
-        for (j, item) in difference_items.iter().enumerate() {
-            if !used[j] {
-                let object = describe(cx, args, item, &difference_keys[j], &names, "=>");
+            if let (Some(item), Some(item_keys)) =
+                (difference_items.get(*j), difference_keys.get(*j))
+            {
+                let object = describe(cx, args, item, item_keys, &names, "==");
                 cx.write_object(object)?;
             }
         }
-        for (i, item) in reference.iter().enumerate() {
-            if !matched_reference[i] {
-                let object = describe(cx, args, item, &reference_keys[i], &names, "<=");
+    }
+    if !args.flag("ExcludeDifferent") {
+        for ((item, item_keys), taken) in difference_items.iter().zip(&difference_keys).zip(&used) {
+            if !taken {
+                let object = describe(cx, args, item, item_keys, &names, "=>");
+                cx.write_object(object)?;
+            }
+        }
+        for ((item, item_keys), matched) in reference
+            .iter()
+            .zip(&reference_keys)
+            .zip(&matched_reference)
+        {
+            if !matched {
+                let object = describe(cx, args, item, item_keys, &names, "<=");
                 cx.write_object(object)?;
             }
         }
@@ -250,9 +255,9 @@ fn tee_step(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> 
 
 fn tee_done(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if let Some(name) = args.text(cx, "Variable") {
-        let value = match state.len() {
-            0 => Value::Null,
-            1 => state[0].clone(),
+        let value = match state.as_slice() {
+            [] => Value::Null,
+            [only] => only.clone(),
             _ => Value::array(state.clone()),
         };
         cx.session().set_variable(&name, value, &plain_variable())?;

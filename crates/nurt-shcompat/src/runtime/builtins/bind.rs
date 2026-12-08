@@ -258,7 +258,7 @@ pub(crate) fn bind(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         shell.builtin_error(name, &message);
         status = 1;
     }
-    for argument in &args[first..] {
+    for argument in args.get(first..).unwrap_or_default() {
         if let Err(message) = apply_line(&mut shell.readline, map, argument) {
             shell.err_text(&format!("readline: {message}\n"));
         }

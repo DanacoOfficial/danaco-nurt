@@ -6,7 +6,7 @@
 // Responsibility:   Enum types of the base class library and System.Enum.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Enum types: the value tables, the generic enum module and the static
@@ -15,7 +15,7 @@
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{EnumValue, Value, fold_case};
+use nurt_ps_runtime::value::{EnumValue, Value, arg, fold_case};
 
 use crate::base::{BclType, MemberResult, Module, defs, type_ref};
 use crate::util::{enum_arg, enum_value, no_overload, plain_i128, set_ref, text_arg};
@@ -356,24 +356,24 @@ impl Module for EnumModule {
     ) -> MemberResult {
         match (name, args.len()) {
             ("parse", 1 | 2) => {
-                let ignore_case = args.len() == 2 && crate::util::to_bool(cx, &args[1]);
-                let text = text_arg(cx, &args[0]);
+                let ignore_case = args.len() == 2 && crate::util::to_bool(cx, &arg(args, 1));
+                let text = text_arg(cx, &arg(args, 0));
                 match parse_text(self.values, &text, ignore_case) {
                     Some(n) => Ok(Some(enum_value(&ty.name, n))),
                     None => Err(not_found(&text)),
                 }
             }
             ("tryparse", 2 | 3) => {
-                let ignore_case = args.len() == 3 && crate::util::to_bool(cx, &args[1]);
-                let text = text_arg(cx, &args[0]);
+                let ignore_case = args.len() == 3 && crate::util::to_bool(cx, &arg(args, 1));
+                let text = text_arg(cx, &arg(args, 0));
                 let last = args.len() - 1;
                 match parse_text(self.values, &text, ignore_case) {
                     Some(n) => {
-                        set_ref(&args[last], enum_value(&ty.name, n));
+                        set_ref(&arg(args, last), enum_value(&ty.name, n));
                         Ok(Some(Value::Bool(true)))
                     }
                     None => {
-                        set_ref(&args[last], enum_value(&ty.name, 0));
+                        set_ref(&arg(args, last), enum_value(&ty.name, 0));
                         Ok(Some(Value::Bool(false)))
                     }
                 }
@@ -395,7 +395,7 @@ impl Module for EnumModule {
         };
         match (name, args.len()) {
             ("hasflag", 1) => {
-                let flag = enum_arg(&args[0], self.values).unwrap_or(0);
+                let flag = enum_arg(&arg(args, 0), self.values).unwrap_or(0);
                 Ok(Some(Value::Bool((*value & flag) == flag)))
             }
             ("tostring", 0) => Ok(Some(Value::string(enum_text(
@@ -404,7 +404,7 @@ impl Module for EnumModule {
                 *value,
             )))),
             ("tostring", 1) => {
-                let fmt = text_arg(cx, &args[0]);
+                let fmt = text_arg(cx, &arg(args, 0));
                 let text = match fmt.to_ascii_lowercase().as_str() {
                     "d" => value.to_string(),
                     "x" => {
@@ -532,8 +532,9 @@ impl Module for EnumBaseModule {
             return Ok(None);
         }
         let table = |idx: usize| -> Result<(Vec<(String, i128)>, String), RuntimeError> {
-            let values = enum_table(&args[idx]).ok_or_else(not_an_enum)?;
-            let name = type_name_of(&args[idx]).unwrap_or_default();
+            let subject = arg(args, idx);
+            let values = enum_table(&subject).ok_or_else(not_an_enum)?;
+            let name = type_name_of(&subject).unwrap_or_default();
             Ok((values, name))
         };
         match (name, args.len()) {
@@ -552,7 +553,7 @@ impl Module for EnumBaseModule {
             }
             ("getname", 2) => {
                 let (values, _) = table(0)?;
-                let number = plain_i128(&args[1]).unwrap_or(-1);
+                let number = plain_i128(&arg(args, 1)).unwrap_or(-1);
                 Ok(Some(match values.iter().find(|(_, v)| *v == number) {
                     Some((n, _)) => Value::string(n.as_str()),
                     None => Value::Null,
@@ -560,9 +561,9 @@ impl Module for EnumBaseModule {
             }
             ("isdefined", 2) => {
                 let (values, _) = table(0)?;
-                let found = match &args[1] {
-                    Value::String(text) => values.iter().any(|(n, _)| n.as_str() == &**text),
-                    other => match plain_i128(other) {
+                let found = match arg(args, 1) {
+                    Value::String(text) => values.iter().any(|(n, _)| n.as_str() == &*text),
+                    other => match plain_i128(&other) {
                         Some(number) => values.iter().any(|(_, v)| *v == number),
                         None => false,
                     },
@@ -571,8 +572,8 @@ impl Module for EnumBaseModule {
             }
             ("parse", 2 | 3) => {
                 let (values, type_name) = table(0)?;
-                let ignore_case = args.len() == 3 && crate::util::to_bool(cx, &args[2]);
-                let text = text_arg(cx, &args[1]);
+                let ignore_case = args.len() == 3 && crate::util::to_bool(cx, &arg(args, 2));
+                let text = text_arg(cx, &arg(args, 1));
                 let pairs: Vec<(String, i128)> = values;
                 let found = parse_owned(&pairs, &text, ignore_case);
                 match found {
@@ -582,20 +583,20 @@ impl Module for EnumBaseModule {
             }
             ("tryparse", 3 | 4) => {
                 let (values, type_name) = table(0)?;
-                let ignore_case = args.len() == 4 && crate::util::to_bool(cx, &args[2]);
-                let text = text_arg(cx, &args[1]);
+                let ignore_case = args.len() == 4 && crate::util::to_bool(cx, &arg(args, 2));
+                let text = text_arg(cx, &arg(args, 1));
                 let last = args.len() - 1;
                 match parse_owned(&values, &text, ignore_case) {
                     Some(n) => {
-                        set_ref(&args[last], enum_value(&type_name, n));
+                        set_ref(&arg(args, last), enum_value(&type_name, n));
                         Ok(Some(Value::Bool(true)))
                     }
                     None => Ok(Some(Value::Bool(false))),
                 }
             }
             ("toobject", 2) => {
-                let type_name = type_name_of(&args[0]).ok_or_else(not_an_enum)?;
-                let number = plain_i128(&args[1]).ok_or_else(|| no_overload("ToObject", 2))?;
+                let type_name = type_name_of(&arg(args, 0)).ok_or_else(not_an_enum)?;
+                let number = plain_i128(&arg(args, 1)).ok_or_else(|| no_overload("ToObject", 2))?;
                 Ok(Some(enum_value(&type_name, number)))
             }
             ("getunderlyingtype", 1) => Ok(type_ref("System.Int32").map(Value::Type)),

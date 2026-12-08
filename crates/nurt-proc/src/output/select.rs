@@ -6,7 +6,7 @@
 // Responsibility:   Response views of captured output.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Response views of captured output.
@@ -537,14 +537,19 @@ fn fit_budget(
     }
     let order = |first: OutputStream| -> Vec<usize> {
         let mut order: Vec<usize> = (0..windows.len()).collect();
-        order.sort_by_key(|&index| shown[slots[index]].0 != first);
+        order.sort_by_key(|&index| {
+            slots
+                .get(index)
+                .and_then(|&slot| shown.get(slot))
+                .is_none_or(|entry| entry.0 != first)
+        });
         order
     };
     let tails = order(OutputStream::Stderr);
     let heads = order(OutputStream::Stdout);
     allocate(&mut windows, left, &tails, &heads);
     for (slot, mut window) in slots.into_iter().zip(windows) {
-        if let OutputShownText::Lines { window: target, .. } = &mut shown[slot].2 {
+        if let Some((_, _, OutputShownText::Lines { window: target, .. })) = shown.get_mut(slot) {
             std::mem::swap(target, &mut window);
         }
     }

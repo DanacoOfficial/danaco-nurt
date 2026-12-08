@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic in-memory file system implementing the mutating interface.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic in-memory file system implementing the mutating interface.
@@ -608,7 +608,10 @@ impl MemFs {
         let mut state = self.state();
         let at = At::new("seed_dir", path.as_path());
         let vol = state.volume_index(path.as_path(), at)?;
-        let names = relative_names(state.volumes[vol].info.mount.as_path(), path.as_path());
+        let names = relative_names(
+            state.volume_ref(vol, at)?.info.mount.as_path(),
+            path.as_path(),
+        );
         state.create_chain(vol, &names, at).map(|_| ())
     }
 
@@ -642,7 +645,7 @@ impl MemFs {
         let at = At::new("seed_lower", path.as_path());
         let loc = state.locate(path.as_path(), false, at)?;
         let ino = loc.existing(at)?;
-        if state.volumes[loc.vol].info.kind != VolumeKind::Overlay {
+        if state.volume_ref(loc.vol, at)?.info.kind != VolumeKind::Overlay {
             return Err(at.err(FsErrorKind::Unsupported));
         }
         state.mark_lower(loc.vol, ino);
@@ -659,7 +662,7 @@ impl MemFs {
         let mut state = self.state();
         let at = At::new("set_available", path.as_path());
         let vol = state.volume_index(path.as_path(), at)?;
-        let volume = &mut state.volumes[vol];
+        let volume = state.volume_mut(vol, at)?;
         volume.external = volume
             .capacity
             .saturating_sub(volume.used)
@@ -871,12 +874,12 @@ impl Fs for MemFs {
                 if let Ok(loc) = state.locate(current.as_path(), true, at)
                     && loc.ino.is_some()
                 {
-                    return Ok(state.volumes[loc.vol].info.clone());
+                    return Ok(state.volume_ref(loc.vol, at)?.info.clone());
                 }
                 probe = current.parent();
             }
             let vol = state.volume_index(path.as_path(), at)?;
-            Ok(state.volumes[vol].info.clone())
+            Ok(state.volume_ref(vol, at)?.info.clone())
         })
     }
 
@@ -912,7 +915,7 @@ impl Fs for MemFs {
         if !matches!(node.body, Body::Dir(_)) {
             return Err(at.err(FsErrorKind::NotADirectory));
         }
-        if state.volumes[loc.vol].info.read_only || state.denied(dir.as_path()) {
+        if state.volume_ref(loc.vol, at)?.info.read_only || state.denied(dir.as_path()) {
             return Ok(false);
         }
         Ok(state.may_write(node))
@@ -1591,15 +1594,22 @@ impl State {
     }
 
     fn create_mount_points(&mut self) -> FsResult<()> {
-        for index in 0..self.volumes.len() {
-            let mount = self.volumes[index].info.mount.clone();
+        let mounts: Vec<_> = self
+            .volumes
+            .iter()
+            .map(|volume| volume.info.mount.clone())
+            .collect();
+        for mount in mounts {
             let enclosing = mount
                 .parent()
                 .and_then(|parent| self.volume_of(parent.as_path()));
             if let Some(outer) = enclosing {
-                let names =
-                    relative_names(self.volumes[outer].info.mount.as_path(), mount.as_path());
-                self.create_chain(outer, &names, At::new("mem_volume", mount.as_path()))?;
+                let at = At::new("mem_volume", mount.as_path());
+                let names = relative_names(
+                    self.volume_ref(outer, at)?.info.mount.as_path(),
+                    mount.as_path(),
+                );
+                self.create_chain(outer, &names, at)?;
             }
         }
         Ok(())
@@ -1643,7 +1653,22 @@ impl State {
     }
 
     fn features(&self, vol: usize) -> FsFeatures {
-        self.volumes[vol].info.features
+        self.volumes
+            .get(vol)
+            .map(|volume| volume.info.features)
+            .unwrap_or_default()
+    }
+
+    fn volume_ref(&self, vol: usize, at: At<'_>) -> FsResult<&Volume> {
+        self.volumes
+            .get(vol)
+            .ok_or_else(|| at.err(FsErrorKind::NotFound))
+    }
+
+    fn volume_mut(&mut self, vol: usize, at: At<'_>) -> FsResult<&mut Volume> {
+        self.volumes
+            .get_mut(vol)
+            .ok_or_else(|| at.err(FsErrorKind::NotFound))
     }
 
     fn key_for(&self, vol: usize, name: &OsStr) -> Vec<u8> {
@@ -1673,16 +1698,24 @@ impl State {
         let Some(index) = matching else {
             return Ok(());
         };
-        let rule = if self.faults[index].persistent {
-            self.faults[index].clone()
-        } else {
-            self.faults.remove(index)
+        let Some(rule) = self.take_fault(index) else {
+            return Ok(());
         };
         let mut error = FsError::new(rule.kind, op, Some(path));
         if rule.kind == FsErrorKind::InUse {
             error.holders = self.holders.get(&key).cloned().unwrap_or_default();
         }
         Err(error)
+    }
+
+    /// Rule `index`: a copy when it is persistent, otherwise the rule itself,
+    /// which is then spent.
+    fn take_fault(&mut self, index: usize) -> Option<FaultRule> {
+        if self.faults.get(index)?.persistent {
+            self.faults.get(index).cloned()
+        } else {
+            Some(self.faults.remove(index))
+        }
     }
 
     fn denied(&self, path: &Path) -> bool {
@@ -1792,7 +1825,7 @@ impl State {
     }
 
     fn writable(&self, vol: usize, at: At<'_>) -> FsResult<()> {
-        if self.volumes[vol].info.read_only {
+        if self.volume_ref(vol, at)?.info.read_only {
             Err(at.err(FsErrorKind::ReadOnly))
         } else {
             Ok(())
@@ -1812,7 +1845,7 @@ impl State {
 
     fn walk(&self, path: &Path, follow: bool, at: At<'_>) -> FsResult<Walk> {
         let vol = self.volume_index(path, at)?;
-        let volume = &self.volumes[vol];
+        let volume = self.volume_ref(vol, at)?;
         let names = relative_names(volume.info.mount.as_path(), path);
         let mut real = volume.info.mount.as_path().to_path_buf();
         let mut dir = volume.root;
@@ -1892,10 +1925,10 @@ impl State {
         }))
     }
 
-    fn alloc(&mut self, vol: usize, body: Body, mode: u32) -> u64 {
+    fn alloc(&mut self, vol: usize, body: Body, mode: u32, at: At<'_>) -> FsResult<u64> {
         let now = self.now();
         let meta = self.new_meta(mode, now);
-        let volume = &mut self.volumes[vol];
+        let volume = self.volume_mut(vol, at)?;
         let ino = volume.next_ino;
         volume.next_ino += 1;
         volume.inodes.insert(
@@ -1908,12 +1941,16 @@ impl State {
                 meta,
             },
         );
-        ino
+        Ok(ino)
     }
 
     fn touch_dir(&mut self, vol: usize, dir: u64) {
         let now = self.now();
-        if let Some(node) = self.volumes[vol].inodes.get_mut(&dir) {
+        if let Some(node) = self
+            .volumes
+            .get_mut(vol)
+            .and_then(|volume| volume.inodes.get_mut(&dir))
+        {
             node.meta.modified = now;
             node.meta.changed = now;
         }
@@ -1956,7 +1993,7 @@ impl State {
         if self.entries(vol, parent, at)?.contains_key(&key) {
             return Err(at.err(FsErrorKind::Exists));
         }
-        let ino = self.alloc(vol, body, mode);
+        let ino = self.alloc(vol, body, mode, at)?;
         self.insert_entry(vol, parent, key, name.to_os_string(), ino, at)?;
         Ok(ino)
     }
@@ -1967,13 +2004,13 @@ impl State {
         }
         let parent = loc.parent(at)?;
         self.writable(loc.vol, at)?;
-        let ino = self.alloc(loc.vol, body, mode);
+        let ino = self.alloc(loc.vol, body, mode, at)?;
         self.insert_entry(loc.vol, parent, loc.key.clone(), loc.name.clone(), ino, at)?;
         Ok(ino)
     }
 
     fn create_chain(&mut self, vol: usize, names: &[OsString], at: At<'_>) -> FsResult<u64> {
-        let mut dir = self.volumes[vol].root;
+        let mut dir = self.volume_ref(vol, at)?.root;
         for name in names {
             let key = self.key_for(vol, name);
             let existing = self.entries(vol, dir, at)?.get(&key).map(|slot| slot.ino);
@@ -1990,7 +2027,10 @@ impl State {
 
     fn seed_parent(&mut self, path: &AbsPath, at: At<'_>) -> FsResult<(usize, u64, OsString)> {
         let vol = self.volume_index(path.as_path(), at)?;
-        let names = relative_names(self.volumes[vol].info.mount.as_path(), path.as_path());
+        let names = relative_names(
+            self.volume_ref(vol, at)?.info.mount.as_path(),
+            path.as_path(),
+        );
         let (name, parents) = names
             .split_last()
             .ok_or_else(|| at.err(FsErrorKind::Exists))?;
@@ -2001,7 +2041,10 @@ impl State {
     fn mark_lower(&mut self, vol: usize, ino: u64) {
         let mut pending = vec![ino];
         while let Some(current) = pending.pop() {
-            let Some(node) = self.volumes[vol].inodes.get(&current) else {
+            let Some(volume) = self.volumes.get_mut(vol) else {
+                return;
+            };
+            let Some(node) = volume.inodes.get(&current) else {
                 continue;
             };
             if let Body::Dir(entries) = &node.body {
@@ -2012,7 +2055,6 @@ impl State {
             } else {
                 node.exclusive_bytes()
             };
-            let volume = &mut self.volumes[vol];
             volume.used = volume.used.saturating_sub(freed);
             if let Some(node) = volume.inodes.get_mut(&current) {
                 node.lower = true;
@@ -2024,7 +2066,7 @@ impl State {
         if bytes == 0 {
             return Ok(());
         }
-        let volume = &mut self.volumes[vol];
+        let volume = self.volume_mut(vol, at)?;
         let free = volume
             .capacity
             .saturating_sub(volume.used.saturating_add(volume.external));
@@ -2041,8 +2083,9 @@ impl State {
     }
 
     fn release(&mut self, vol: usize, bytes: u64) {
-        let volume = &mut self.volumes[vol];
-        volume.used = volume.used.saturating_sub(bytes);
+        if let Some(volume) = self.volumes.get_mut(vol) {
+            volume.used = volume.used.saturating_sub(bytes);
+        }
     }
 
     fn copy_up(&mut self, vol: usize, ino: u64, at: At<'_>) -> FsResult<()> {
@@ -2058,13 +2101,21 @@ impl State {
     }
 
     fn open(&mut self, vol: usize, ino: u64) {
-        if let Some(node) = self.volumes[vol].inodes.get_mut(&ino) {
+        if let Some(node) = self
+            .volumes
+            .get_mut(vol)
+            .and_then(|volume| volume.inodes.get_mut(&ino))
+        {
             node.open += 1;
         }
     }
 
     fn close(&mut self, vol: usize, ino: u64) {
-        if let Some(node) = self.volumes[vol].inodes.get_mut(&ino) {
+        if let Some(node) = self
+            .volumes
+            .get_mut(vol)
+            .and_then(|volume| volume.inodes.get_mut(&ino))
+        {
             node.open = node.open.saturating_sub(1);
         }
         self.release_if_unused(vol, ino);
@@ -2072,7 +2123,11 @@ impl State {
 
     fn drop_link(&mut self, vol: usize, ino: u64) {
         let now = self.now();
-        if let Some(node) = self.volumes[vol].inodes.get_mut(&ino) {
+        if let Some(node) = self
+            .volumes
+            .get_mut(vol)
+            .and_then(|volume| volume.inodes.get_mut(&ino))
+        {
             node.links = node.links.saturating_sub(1);
             node.meta.changed = now;
         }
@@ -2080,7 +2135,9 @@ impl State {
     }
 
     fn release_if_unused(&mut self, vol: usize, ino: u64) {
-        let volume = &mut self.volumes[vol];
+        let Some(volume) = self.volumes.get_mut(vol) else {
+            return;
+        };
         let unused = volume
             .inodes
             .get(&ino)
@@ -2145,7 +2202,7 @@ impl State {
             created_ns: Some(node.meta.created),
             changed_ns: Some(node.meta.changed),
             file_id: FileId {
-                volume: self.volumes[vol].info.id.dev,
+                volume: self.volume_ref(vol, at)?.info.id.dev,
                 low: ino,
                 high: 0,
             },

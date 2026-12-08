@@ -6,7 +6,7 @@
 // Responsibility:   Detection and decoding of the text encoding of program output.
 // Dependencies:     encoding_rs, nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection and decoding of the text encoding of program output.
@@ -219,7 +219,7 @@ fn plausible_utf16(encoding: &'static Encoding, bytes: &[u8], complete: bool) ->
     if complete && !bytes.len().is_multiple_of(2) {
         return false;
     }
-    let whole = &bytes[..bytes.len() & !1];
+    let whole = bytes.get(..bytes.len() & !1).unwrap_or(bytes);
     let decoded = encoding
         .decode_without_bom_handling_and_without_replacement(whole)
         .or_else(|| {

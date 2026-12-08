@@ -6,7 +6,7 @@
 // Responsibility:   Parsing and application of patches in unified and git format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing and application of patches in unified and git format.
@@ -794,7 +794,7 @@ fn resolve_path(path: &str, count: usize) -> Result<String, PatchError> {
         path: rest.to_owned(),
     };
     let bytes = rest.as_bytes();
-    let drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+    let drive = matches!(bytes, [letter, b':', ..] if letter.is_ascii_alphabetic());
     if rest.starts_with(['/', '\\']) || drive {
         return Err(unsafe_path());
     }
@@ -853,14 +853,20 @@ pub fn apply_hunks(text: &str, hunks: &[Hunk], fuzz: usize) -> Result<Applied, R
         let Some(place) = locate(&lines, cursor, hunk, expected, fuzz) else {
             return Err(rejection(index, hunk, &lines, expected));
         };
-        lines[cursor..place.start]
+        lines
+            .get(cursor..place.start)
+            .unwrap_or_default()
             .iter()
             .for_each(|line| out.existing(line, line.newline));
         // Added lines take the line ending of the file only when the match
         // ignored carriage returns; without that evidence they stay as given.
         let convert = place.tolerant;
         let mut position = place.start;
-        for line in &hunk.lines[place.top..hunk.lines.len() - place.bottom] {
+        let applied = hunk
+            .lines
+            .get(place.top..hunk.lines.len() - place.bottom)
+            .unwrap_or_default();
+        for line in applied {
             match line.kind {
                 LineKind::Context => {
                     if let Some(existing) = lines.get(position) {
@@ -879,7 +885,9 @@ pub fn apply_hunks(text: &str, hunks: &[Hunk], fuzz: usize) -> Result<Applied, R
         });
         cursor = position;
     }
-    lines[cursor..]
+    lines
+        .get(cursor..)
+        .unwrap_or_default()
         .iter()
         .for_each(|line| out.existing(line, line.newline));
     Ok(Applied {
@@ -1004,7 +1012,10 @@ fn locate(
     for level in 0..=fuzz.min(leading.max(trailing)) {
         let top = level.min(leading);
         let bottom = level.min(trailing).min(total - top);
-        let old: Vec<&HunkLine> = hunk.lines[top..total - bottom]
+        let old: Vec<&HunkLine> = hunk
+            .lines
+            .get(top..total - bottom)
+            .unwrap_or_default()
             .iter()
             .filter(|line| line.kind.in_old())
             .collect();
@@ -1070,13 +1081,15 @@ fn search(
         return None;
     }
     let fits = |start: usize| {
-        old.iter().zip(&lines[start..]).all(|(want, have)| {
-            if tolerant {
-                strip_cr(&want.text) == strip_cr(have.text)
-            } else {
-                want.text == have.text
-            }
-        })
+        old.iter()
+            .zip(lines.get(start..).unwrap_or_default())
+            .all(|(want, have)| {
+                if tolerant {
+                    strip_cr(&want.text) == strip_cr(have.text)
+                } else {
+                    want.text == have.text
+                }
+            })
     };
     match anchor {
         Anchor::Start => return (cursor == 0 && fits(0)).then_some(0),
@@ -1104,7 +1117,9 @@ fn rejection(index: usize, hunk: &Hunk, lines: &[Line<'_>], expected: isize) -> 
         .map(|line| line.text.clone())
         .collect();
     let start = usize::try_from(expected).unwrap_or(0).min(lines.len());
-    let actual = lines[start..]
+    let actual = lines
+        .get(start..)
+        .unwrap_or_default()
         .iter()
         .take(expected_lines.len())
         .map(|line| line.text.to_owned())

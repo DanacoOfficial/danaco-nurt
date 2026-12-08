@@ -6,7 +6,7 @@
 // Responsibility:   Streams, text readers and writers, binary readers and writers.
 // Dependencies:     nurt-ps-runtime, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.IO` streams and text readers and writers.
@@ -22,7 +22,7 @@ use std::path::PathBuf;
 use nurt_ps_runtime::context::{CallContext, HostStream};
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::Value;
+use nurt_ps_runtime::value::{Value, arg};
 use parking_lot::Mutex;
 
 use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of};
@@ -83,7 +83,11 @@ impl StreamInner {
 
     fn read_into(&mut self, count: usize) -> Vec<u8> {
         let end = (self.pos + count).min(self.bytes.len());
-        let out = self.bytes[self.pos.min(end)..end].to_vec();
+        let out = self
+            .bytes
+            .get(self.pos.min(end)..end)
+            .unwrap_or_default()
+            .to_vec();
         self.pos = end;
         out
     }
@@ -108,7 +112,9 @@ impl StreamInner {
         if end > self.bytes.len() {
             self.bytes.resize(end, 0);
         }
-        self.bytes[self.pos..end].copy_from_slice(data);
+        if let Some(target) = self.bytes.get_mut(self.pos..end) {
+            target.copy_from_slice(data);
+        }
         self.pos = end;
         if let Some(file) = &mut self.file {
             file.dirty = true;
@@ -222,17 +228,19 @@ fn read_buffer_args(
     cx: &mut dyn CallContext,
     args: &[Value],
 ) -> Result<(Value, usize, usize), RuntimeError> {
-    let Some(Value::Array(array)) = args.first() else {
+    let (Some(first @ Value::Array(array)), Some(offset_arg), Some(count_arg)) =
+        (args.first(), args.get(1), args.get(2))
+    else {
         return Err(arg_null("buffer"));
     };
-    let offset = to_usize(cx, &args[1], "offset")?;
-    let count = to_usize(cx, &args[2], "count")?;
+    let offset = to_usize(cx, offset_arg, "offset")?;
+    let count = to_usize(cx, count_arg, "count")?;
     if offset + count > array.len() {
         return Err(RuntimeError::argument(
             "Offset and length were out of bounds for the array or count is greater than the number of elements from index to the end of the source collection.",
         ));
     }
-    Ok((args[0].clone(), offset, count))
+    Ok((first.clone(), offset, count))
 }
 
 /// `FileStream` and `MemoryStream`.
@@ -243,12 +251,12 @@ impl Module for StreamModule {
         if ty.entry.name == "System.IO.MemoryStream" {
             return match args {
                 [] => memory_stream(Vec::new(), true, false),
-                [Value::Array(_)] => {
-                    let bytes = to_bytes(cx, &args[0])?;
+                [array @ Value::Array(_)] => {
+                    let bytes = to_bytes(cx, array)?;
                     memory_stream(bytes, true, true)
                 }
-                [Value::Array(_), writable, ..] => {
-                    let bytes = to_bytes(cx, &args[0])?;
+                [array @ Value::Array(_), writable, ..] => {
+                    let bytes = to_bytes(cx, array)?;
                     let w = to_bool(cx, writable);
                     memory_stream(bytes, w, true)
                 }
@@ -378,8 +386,13 @@ impl Module for StreamModule {
                 let data = g.read_into(count);
                 if let Value::Array(array) = &buffer {
                     let mut slots = array.items.write();
-                    for (i, b) in data.iter().enumerate() {
-                        slots[offset + i] = Value::Byte(*b);
+                    for (slot, b) in slots
+                        .get_mut(offset..)
+                        .unwrap_or_default()
+                        .iter_mut()
+                        .zip(&data)
+                    {
+                        *slot = Value::Byte(*b);
                     }
                 }
                 Ok(Some(Value::Int32(data.len() as i32)))
@@ -397,11 +410,11 @@ impl Module for StreamModule {
                 let bytes = to_bytes(cx, &buffer)?;
                 let mut g = s.0.lock();
                 check(&g)?;
-                g.write_bytes(&bytes[offset..offset + count])?;
+                g.write_bytes(bytes.get(offset..offset + count).unwrap_or_default())?;
                 Ok(Some(Value::AutomationNull))
             }
             ("writebyte", 1) => {
-                let b = u8::try_from(to_i64(cx, &args[0])?)
+                let b = u8::try_from(to_i64(cx, &arg(args, 0))?)
                     .map_err(|_| crate::util::overflow("Byte"))?;
                 let mut g = s.0.lock();
                 check(&g)?;
@@ -409,8 +422,9 @@ impl Module for StreamModule {
                 Ok(Some(Value::AutomationNull))
             }
             ("seek", 2) => {
-                let offset = to_i64(cx, &args[0])?;
-                let origin = enum_arg(&args[1], SEEK_ORIGIN).ok_or_else(|| arg_range("origin"))?;
+                let offset = to_i64(cx, &arg(args, 0))?;
+                let origin =
+                    enum_arg(&arg(args, 1), SEEK_ORIGIN).ok_or_else(|| arg_range("origin"))?;
                 let mut g = s.0.lock();
                 check(&g)?;
                 let base = match origin {
@@ -429,7 +443,7 @@ impl Module for StreamModule {
                 Ok(Some(Value::Int64(target)))
             }
             ("setlength", 1) => {
-                let n = to_usize(cx, &args[0], "value")?;
+                let n = to_usize(cx, &arg(args, 0), "value")?;
                 let mut g = s.0.lock();
                 check(&g)?;
                 g.bytes.resize(n, 0);
@@ -455,7 +469,8 @@ impl Module for StreamModule {
                 Ok(Some(Value::AutomationNull))
             }
             ("copyto", 1 | 2) => {
-                let Some(dest) = stream_of(&args[0]) else {
+                let target = arg(args, 0);
+                let Some(dest) = stream_of(&target) else {
                     return Err(arg_null("destination"));
                 };
                 let mut g = s.0.lock();
@@ -474,7 +489,8 @@ impl Module for StreamModule {
                 Ok(Some(byte_array(cx, &g.bytes)))
             }
             ("writeto", 1) => {
-                let Some(dest) = stream_of(&args[0]) else {
+                let target = arg(args, 0);
+                let Some(dest) = stream_of(&target) else {
                     return Err(arg_null("stream"));
                 };
                 let bytes = s.0.lock().bytes.clone();
@@ -592,7 +608,7 @@ fn strip_bom(bytes: &[u8], enc: EncData, detect: bool) -> (EncData, usize) {
 /// Decodes the bytes of a text file: a byte order mark overrides `enc`.
 pub(crate) fn decode_file(bytes: &[u8], enc: EncData) -> String {
     let (found, skip) = strip_bom(bytes, enc, true);
-    found.decode(&bytes[skip..])
+    found.decode(bytes.get(skip..).unwrap_or_default())
 }
 
 /// Opens a `StreamReader` over a file or a stream.
@@ -602,8 +618,8 @@ pub(crate) fn stream_reader(cx: &mut dyn CallContext, args: &[Value]) -> ValueRe
     };
     let mut enc = EncData::UTF8;
     let mut detect = true;
-    for arg in &args[1..] {
-        match arg {
+    for option in args.iter().skip(1) {
+        match option {
             Value::Bool(b) => detect = *b,
             other => enc = encoding_arg(cx, other)?,
         }
@@ -627,7 +643,7 @@ pub(crate) fn stream_reader(cx: &mut dyn CallContext, args: &[Value]) -> ValueRe
     let (found, skip) = strip_bom(&bytes, enc, detect);
     reader_value(
         "System.IO.StreamReader",
-        &found.decode(&bytes[skip..]),
+        &found.decode(bytes.get(skip..).unwrap_or_default()),
         found,
         stream,
     )
@@ -639,12 +655,12 @@ fn next_line(units: &[u16], pos: &mut usize) -> Option<String> {
     }
     let start = *pos;
     let mut i = start;
-    while i < units.len() && units[i] != 10 && units[i] != 13 {
+    while units.get(i).is_some_and(|u| *u != 10 && *u != 13) {
         i += 1;
     }
-    let line = from_u16(&units[start..i]);
-    if i < units.len() {
-        if units[i] == 13 && units.get(i + 1) == Some(&10) {
+    let line = from_u16(units.get(start..i).unwrap_or_default());
+    if let Some(&terminator) = units.get(i) {
+        if terminator == 13 && units.get(i + 1) == Some(&10) {
             i += 2;
         } else {
             i += 1;
@@ -725,16 +741,15 @@ impl Module for ReaderModule {
             }
             ("readtoend", 0) => {
                 let mut g = r.units.lock();
-                let text = from_u16(&g.0[g.1.min(g.0.len())..]);
+                let text = from_u16(g.0.get(g.1.min(g.0.len())..).unwrap_or_default());
                 g.1 = g.0.len();
                 Ok(Some(Value::string(text)))
             }
             ("read", 0) => {
                 let mut g = r.units.lock();
-                if g.1 >= g.0.len() {
+                let Some(&unit) = g.0.get(g.1) else {
                     return Ok(Some(Value::Int32(-1)));
-                }
-                let unit = g.0[g.1];
+                };
                 g.1 += 1;
                 Ok(Some(Value::Int32(i32::from(unit))))
             }
@@ -748,12 +763,17 @@ impl Module for ReaderModule {
                 let (buffer, offset, count) = read_buffer_args(cx, args)?;
                 let mut g = r.units.lock();
                 let end = (g.1 + count).min(g.0.len());
-                let chunk: Vec<u16> = g.0[g.1.min(end)..end].to_vec();
+                let chunk: Vec<u16> = g.0.get(g.1.min(end)..end).unwrap_or_default().to_vec();
                 g.1 = end;
                 if let Value::Array(array) = &buffer {
                     let mut slots = array.items.write();
-                    for (i, u) in chunk.iter().enumerate() {
-                        slots[offset + i] = Value::Char(*u);
+                    for (slot, u) in slots
+                        .get_mut(offset..)
+                        .unwrap_or_default()
+                        .iter_mut()
+                        .zip(&chunk)
+                    {
+                        *slot = Value::Char(*u);
                     }
                 }
                 Ok(Some(Value::Int32(chunk.len() as i32)))
@@ -963,8 +983,8 @@ impl Module for WriterModule {
             ..EncData::UTF8
         };
         let mut append = false;
-        for arg in &args[1..] {
-            match arg {
+        for option in args.iter().skip(1) {
+            match option {
                 Value::Bool(b) => append = *b,
                 other if plain_i128(other).is_some() => {}
                 other => enc = encoding_arg(cx, other)?,
@@ -1164,11 +1184,15 @@ fn take_exact(g: &mut StreamInner, n: usize) -> Result<Vec<u8>, RuntimeError> {
     Ok(g.read_into(n))
 }
 
+fn take_array<const N: usize>(g: &mut StreamInner) -> Result<[u8; N], RuntimeError> {
+    <[u8; N]>::try_from(take_exact(g, N)?).map_err(|_| eof())
+}
+
 fn read_7bit(g: &mut StreamInner) -> Result<usize, RuntimeError> {
     let mut value = 0usize;
     let mut shift = 0;
     loop {
-        let byte = take_exact(g, 1)?[0];
+        let [byte] = take_array::<1>(g)?;
         value |= usize::from(byte & 0x7f) << shift;
         if byte & 0x80 == 0 {
             return Ok(value);
@@ -1218,55 +1242,26 @@ impl Module for BinaryReaderModule {
             return Err(closed_error());
         }
         let value = match (name, args.len()) {
-            ("readbyte", 0) => Value::Byte(take_exact(&mut g, 1)?[0]),
-            ("readsbyte", 0) => Value::SByte(take_exact(&mut g, 1)?[0] as i8),
-            ("readboolean", 0) => Value::Bool(take_exact(&mut g, 1)?[0] != 0),
-            ("readint16", 0) => {
-                let d = take_exact(&mut g, 2)?;
-                Value::Int16(i16::from_le_bytes([d[0], d[1]]))
-            }
-            ("readuint16", 0) => {
-                let d = take_exact(&mut g, 2)?;
-                Value::UInt16(u16::from_le_bytes([d[0], d[1]]))
-            }
-            ("readint32", 0) => {
-                let d = take_exact(&mut g, 4)?;
-                Value::Int32(i32::from_le_bytes([d[0], d[1], d[2], d[3]]))
-            }
-            ("readuint32", 0) => {
-                let d = take_exact(&mut g, 4)?;
-                Value::UInt32(u32::from_le_bytes([d[0], d[1], d[2], d[3]]))
-            }
-            ("readint64", 0) => {
-                let d = take_exact(&mut g, 8)?;
-                Value::Int64(i64::from_le_bytes([
-                    d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
-                ]))
-            }
-            ("readuint64", 0) => {
-                let d = take_exact(&mut g, 8)?;
-                Value::UInt64(u64::from_le_bytes([
-                    d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
-                ]))
-            }
-            ("readsingle", 0) => {
-                let d = take_exact(&mut g, 4)?;
-                Value::Single(f32::from_le_bytes([d[0], d[1], d[2], d[3]]))
-            }
-            ("readdouble", 0) => {
-                let d = take_exact(&mut g, 8)?;
-                Value::Double(f64::from_le_bytes([
-                    d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7],
-                ]))
-            }
-            ("readchar", 0) => {
-                let d = take_exact(&mut g, 2)?;
-                Value::Char(u16::from_le_bytes([d[0], d[1]]))
-            }
+            ("readbyte", 0) => Value::Byte(u8::from_le_bytes(take_array(&mut g)?)),
+            ("readsbyte", 0) => Value::SByte(i8::from_le_bytes(take_array(&mut g)?)),
+            ("readboolean", 0) => Value::Bool(u8::from_le_bytes(take_array(&mut g)?) != 0),
+            ("readint16", 0) => Value::Int16(i16::from_le_bytes(take_array(&mut g)?)),
+            ("readuint16", 0) => Value::UInt16(u16::from_le_bytes(take_array(&mut g)?)),
+            ("readint32", 0) => Value::Int32(i32::from_le_bytes(take_array(&mut g)?)),
+            ("readuint32", 0) => Value::UInt32(u32::from_le_bytes(take_array(&mut g)?)),
+            ("readint64", 0) => Value::Int64(i64::from_le_bytes(take_array(&mut g)?)),
+            ("readuint64", 0) => Value::UInt64(u64::from_le_bytes(take_array(&mut g)?)),
+            ("readsingle", 0) => Value::Single(f32::from_le_bytes(take_array(&mut g)?)),
+            ("readdouble", 0) => Value::Double(f64::from_le_bytes(take_array(&mut g)?)),
+            ("readchar", 0) => Value::Char(u16::from_le_bytes(take_array(&mut g)?)),
             ("readbytes", 1) => {
-                let n = to_usize(cx, &args[0], "count")?;
+                let n = to_usize(cx, &arg(args, 0), "count")?;
                 let end = (g.pos + n).min(g.bytes.len());
-                let data = g.bytes[g.pos.min(end)..end].to_vec();
+                let data = g
+                    .bytes
+                    .get(g.pos.min(end)..end)
+                    .unwrap_or_default()
+                    .to_vec();
                 g.pos = end;
                 byte_array(cx, &data)
             }
@@ -1277,11 +1272,11 @@ impl Module for BinaryReaderModule {
             }
             ("peekchar", 0) => {
                 let save = g.pos;
-                let r = if g.pos + 1 < g.bytes.len() {
-                    i32::from(u16::from_le_bytes([g.bytes[g.pos], g.bytes[g.pos + 1]]))
-                } else {
-                    -1
-                };
+                let r = g
+                    .bytes
+                    .get(g.pos..)
+                    .and_then(|rest| rest.first_chunk::<2>())
+                    .map_or(-1, |pair| i32::from(u16::from_le_bytes(*pair)));
                 g.pos = save;
                 Value::Int32(r)
             }
@@ -1350,7 +1345,7 @@ impl Module for BinaryWriterModule {
         };
         match (name, args.len()) {
             ("write", 1) => {
-                let bytes: Vec<u8> = match &args[0] {
+                let bytes: Vec<u8> = match &arg(args, 0) {
                     Value::Byte(n) => vec![*n],
                     Value::SByte(n) => n.to_le_bytes().to_vec(),
                     Value::Bool(v) => vec![u8::from(*v)],
@@ -1363,7 +1358,7 @@ impl Module for BinaryWriterModule {
                     Value::UInt64(n) => n.to_le_bytes().to_vec(),
                     Value::Single(n) => n.to_le_bytes().to_vec(),
                     Value::Double(n) => n.to_le_bytes().to_vec(),
-                    Value::Array(_) => to_bytes(cx, &args[0])?,
+                    Value::Array(_) => to_bytes(cx, &arg(args, 0))?,
                     Value::String(text) => {
                         let data = b.enc.encode(text);
                         let mut out = Vec::new();
@@ -1395,7 +1390,8 @@ impl Module for BinaryWriterModule {
             ("write", 3) => {
                 let (buffer, offset, count) = read_buffer_args(cx, args)?;
                 let bytes = to_bytes(cx, &buffer)?;
-                s.0.lock().write_bytes(&bytes[offset..offset + count])?;
+                s.0.lock()
+                    .write_bytes(bytes.get(offset..offset + count).unwrap_or_default())?;
                 Ok(Some(Value::AutomationNull))
             }
             ("flush", 0) => {
@@ -1403,8 +1399,9 @@ impl Module for BinaryWriterModule {
                 Ok(Some(Value::AutomationNull))
             }
             ("seek", 2) => {
-                let offset = to_i64(cx, &args[0])?;
-                let origin = enum_arg(&args[1], SEEK_ORIGIN).ok_or_else(|| arg_range("origin"))?;
+                let offset = to_i64(cx, &arg(args, 0))?;
+                let origin =
+                    enum_arg(&arg(args, 1), SEEK_ORIGIN).ok_or_else(|| arg_range("origin"))?;
                 let mut g = s.0.lock();
                 let base = match origin {
                     0 => 0i64,

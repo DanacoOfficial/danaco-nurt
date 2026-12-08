@@ -6,7 +6,7 @@
 // Responsibility:   Elements: value model, reading by key and edits of elements and their content.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Elements: value model, reading by key and edits of elements and their
@@ -730,7 +730,7 @@ impl XmlTree {
         value: &Value,
         create: bool,
     ) -> Result<XmlChange> {
-        let remaining = &key.segments()[segment..];
+        let remaining = key.segments().get(segment..).unwrap_or_default();
         let Some(parent) = parent else {
             return Err(self.missing_root(key, create));
         };

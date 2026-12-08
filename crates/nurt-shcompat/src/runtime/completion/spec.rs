@@ -263,7 +263,7 @@ impl CompTable {
         let keys: Vec<&str> = self.entries.iter().map(|(name, _)| name.as_str()).collect();
         table_order(&keys, TABLE_BUCKETS)
             .into_iter()
-            .map(|index| self.entries[index].0.clone())
+            .filter_map(|index| self.entries.get(index).map(|entry| entry.0.clone()))
             .collect()
     }
 }

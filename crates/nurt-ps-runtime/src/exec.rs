@@ -6,7 +6,7 @@
 // Responsibility:   Execution of statements, loops, errors handling and streaming pipelines.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of statements.
@@ -733,8 +733,7 @@ impl Interp {
             return self.start_background_pipeline(pipeline, sink);
         }
         let elements = &pipeline.pipeline_elements;
-        if elements.len() == 1
-            && let CommandBaseAst::Expression(element) = &elements[0]
+        if let [CommandBaseAst::Expression(element)] = elements.as_slice()
             && element.redirections.is_empty()
         {
             let failures = self.failures;
@@ -768,9 +767,14 @@ impl Interp {
             let stage = self.at_span(element.span(), prepared)?;
             stages.push(stage);
         }
-        for index in 0..count.saturating_sub(1) {
-            if stages[index + 1].wants_raw_input() {
-                stages[index].set_raw_output(true);
+        let feeds_raw: Vec<bool> = stages
+            .iter()
+            .skip(1)
+            .map(|next| next.wants_raw_input())
+            .collect();
+        for (stage, raw) in stages.iter_mut().zip(feeds_raw) {
+            if raw {
+                stage.set_raw_output(true);
             }
         }
         self.last_ok = true;
@@ -807,7 +811,11 @@ impl Interp {
                 frame_base,
                 redirect_base,
             };
-            match head[index].begin(self, &mut chain) {
+            let began = match head.last_mut() {
+                Some(stage) => stage.begin(self, &mut chain),
+                None => Ok(()),
+            };
+            match began {
                 Ok(()) => {}
                 Err(Flow::Stop(stop_id)) if stop_id == id => {
                     stopped_at = Some(index);
@@ -830,7 +838,11 @@ impl Interp {
                 frame_base,
                 redirect_base,
             };
-            match head[0].source(self, &mut chain) {
+            let sourced = match head.first_mut() {
+                Some(stage) => stage.source(self, &mut chain),
+                None => Ok(()),
+            };
+            match sourced {
                 Ok(()) => {}
                 Err(Flow::Stop(stop_id)) if stop_id == id => {}
                 Err(other) => {
@@ -842,7 +854,9 @@ impl Interp {
         let first_end = self.stop_marks.get(&id).copied().unwrap_or(0);
         for index in 0..count {
             if index < first_end {
-                stages[index].abort(self);
+                if let Some(stage) = stages.get_mut(index) {
+                    stage.abort(self);
+                }
                 continue;
             }
             let (head, rest) = stages.split_at_mut(index + 1);
@@ -855,7 +869,11 @@ impl Interp {
                 frame_base,
                 redirect_base,
             };
-            match head[index].end(self, &mut chain) {
+            let ended = match head.last_mut() {
+                Some(stage) => stage.end(self, &mut chain),
+                None => Ok(()),
+            };
+            match ended {
                 Ok(()) => {}
                 Err(Flow::Stop(stop_id)) if stop_id == id => {}
                 Err(other) => {

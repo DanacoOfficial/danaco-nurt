@@ -6,7 +6,7 @@
 // Responsibility:   Planning of the file changes of a reference transaction.
 // Dependencies:     apply, bstr, gix_hash, gix_ref, indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of the file changes of a reference transaction.
@@ -289,7 +289,7 @@ impl<'a> Builder<'a> {
             .filter(|(_, byte)| **byte == b'/')
             .map(|(position, _)| position);
         for position in slashes.skip(1) {
-            let prefix = bytes[..position].as_bstr();
+            let prefix = bytes.get(..position).unwrap_or_default().as_bstr();
             let Ok(prefix_name) = FullName::try_from(prefix) else {
                 continue;
             };
@@ -910,7 +910,7 @@ fn symref_loop(target: Option<&Target>) -> Error {
 
 /// Whether `prefix` names a directory containing `name`.
 fn is_dir_prefix(prefix: &BStr, name: &BStr) -> bool {
-    name.len() > prefix.len() && name.starts_with(prefix) && name[prefix.len()] == b'/'
+    name.len() > prefix.len() && name.starts_with(prefix) && name.get(prefix.len()) == Some(&b'/')
 }
 
 /// `<path>.lock`.

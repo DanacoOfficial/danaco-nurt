@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('v8') binding: heap statistics buffers, version tag and the profiling stubs.
 // Dependencies:     nurt_js, crate::bindings::process_methods, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `v8` binding.
@@ -189,8 +189,8 @@ fn write_element(scope: &mut dyn Scope, array: Value, index: usize, value: f64) 
     let offset = index * 8;
     let bytes = value.to_le_bytes();
     scope.with_bytes(array, &mut |raw| {
-        if raw.len() >= offset + 8 {
-            raw[offset..offset + 8].copy_from_slice(&bytes);
+        if let Some(window) = raw.get_mut(offset..offset + 8) {
+            window.copy_from_slice(&bytes);
         }
     });
 }

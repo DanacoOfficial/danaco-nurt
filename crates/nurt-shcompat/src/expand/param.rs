@@ -523,7 +523,7 @@ fn compile(host: &mut dyn Host, word: &Word) -> Flow<Pattern> {
 fn trim_prefix(text: &str, pattern: &Pattern, longest: bool) -> String {
     let chars: Vec<char> = text.chars().collect();
     match pattern.prefix_length(&chars, longest) {
-        Some(length) => chars[length..].iter().collect(),
+        Some(length) => chars.get(length..).unwrap_or_default().iter().collect(),
         None => text.to_owned(),
     }
 }
@@ -531,7 +531,7 @@ fn trim_prefix(text: &str, pattern: &Pattern, longest: bool) -> String {
 fn trim_suffix(text: &str, pattern: &Pattern, longest: bool) -> String {
     let chars: Vec<char> = text.chars().collect();
     match pattern.suffix_start(&chars, longest) {
-        Some(start) => chars[..start].iter().collect(),
+        Some(start) => chars.get(..start).unwrap_or_default().iter().collect(),
         None => text.to_owned(),
     }
 }
@@ -577,16 +577,16 @@ fn replace(
     match anchor {
         ReplaceAnchor::Start => match pattern.prefix_length(&chars, true) {
             Some(length) => {
-                let mut result = render(&chars[..length]);
-                result.extend(&chars[length..]);
+                let mut result = render(chars.get(..length).unwrap_or_default());
+                result.extend(chars.get(length..).unwrap_or_default());
                 result
             }
             None => text.to_owned(),
         },
         ReplaceAnchor::End => match pattern.suffix_start(&chars, true) {
             Some(start) => {
-                let mut result: String = chars[..start].iter().collect();
-                result.push_str(&render(&chars[start..]));
+                let mut result: String = chars.get(..start).unwrap_or_default().iter().collect();
+                result.push_str(&render(chars.get(start..).unwrap_or_default()));
                 result
             }
             None => text.to_owned(),
@@ -598,14 +598,14 @@ fn replace(
             let mut result = String::new();
             let mut position = 0;
             while let Some((start, end)) = pattern.find(&chars, position) {
-                result.extend(&chars[position..start]);
-                result.push_str(&render(&chars[start..end]));
+                result.extend(chars.get(position..start).unwrap_or_default());
+                result.push_str(&render(chars.get(start..end).unwrap_or_default()));
                 position = end;
                 if !all {
                     break;
                 }
             }
-            result.extend(&chars[position..]);
+            result.extend(chars.get(position..).unwrap_or_default());
             result
         }
     }
@@ -718,7 +718,7 @@ fn substring(
             let bytes = text.as_bytes();
             match slice_bounds(bytes.len(), offset, length) {
                 Bounds::Range(start, end) => Ok(Out::Text(
-                    String::from_utf8_lossy(&bytes[start..end]).into_owned(),
+                    String::from_utf8_lossy(bytes.get(start..end).unwrap_or_default()).into_owned(),
                 )),
                 Bounds::Empty => Ok(Out::Text(String::new())),
                 Bounds::Negative => Err(substring_error(host, length)),
@@ -727,7 +727,9 @@ fn substring(
         PValue::Scalar(text) => {
             let chars: Vec<char> = text.chars().collect();
             match slice_bounds(chars.len(), offset, length) {
-                Bounds::Range(start, end) => Ok(Out::Text(chars[start..end].iter().collect())),
+                Bounds::Range(start, end) => Ok(Out::Text(
+                    chars.get(start..end).unwrap_or_default().iter().collect(),
+                )),
                 Bounds::Empty => Ok(Out::Text(String::new())),
                 Bounds::Negative => Err(substring_error(host, length)),
             }
@@ -779,7 +781,7 @@ fn substring(
             };
             match slice_bounds(items.len(), offset, length) {
                 Bounds::Range(start, end) => Ok(Out::List {
-                    values: items[start..end].to_vec(),
+                    values: items.get(start..end).unwrap_or_default().to_vec(),
                     at,
                 }),
                 Bounds::Empty => Ok(Out::List {

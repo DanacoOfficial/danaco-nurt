@@ -6,7 +6,7 @@
 // Responsibility:   The Keccak sponge and the functions built on it: SHA-3, SHAKE, cSHAKE, KMAC, TurboSHAKE and KangarooTwelve.
 // Dependencies:     keccak
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Keccak-based functions.
@@ -65,11 +65,18 @@ fn xor_into(state: &mut [u64; LANES], offset: usize, data: &[u8]) {
     while !rest.is_empty() {
         let skip = position % 8;
         let count = (8 - skip).min(rest.len());
+        let Some((chunk, remaining)) = rest.split_at_checked(count) else {
+            break;
+        };
         let mut word = [0_u8; 8];
-        word[skip..skip + count].copy_from_slice(&rest[..count]);
-        state[position / 8] ^= u64::from_le_bytes(word);
+        for (target, source) in word.iter_mut().skip(skip).zip(chunk) {
+            *target = *source;
+        }
+        if let Some(lane) = state.get_mut(position / 8) {
+            *lane ^= u64::from_le_bytes(word);
+        }
         position += count;
-        rest = &rest[count..];
+        rest = remaining;
     }
 }
 
@@ -80,8 +87,13 @@ fn read_from(state: &[u64; LANES], offset: usize, out: &mut [u8]) {
     while written < out.len() {
         let skip = position % 8;
         let count = (8 - skip).min(out.len() - written);
-        let word = state[position / 8].to_le_bytes();
-        out[written..written + count].copy_from_slice(&word[skip..skip + count]);
+        let word = state.get(position / 8).copied().unwrap_or_default().to_le_bytes();
+        let Some(target) = out.get_mut(written..written + count) else {
+            break;
+        };
+        for (byte, source) in target.iter_mut().zip(word.iter().skip(skip)) {
+            *byte = *source;
+        }
         position += count;
         written += count;
     }
@@ -107,9 +119,12 @@ impl Sponge {
         let mut rest = data;
         while !rest.is_empty() {
             let count = (self.rate - self.offset).min(rest.len());
-            xor_into(&mut self.state, self.offset, &rest[..count]);
+            let Some((chunk, remaining)) = rest.split_at_checked(count) else {
+                break;
+            };
+            xor_into(&mut self.state, self.offset, chunk);
             self.offset += count;
-            rest = &rest[count..];
+            rest = remaining;
             if self.offset == self.rate {
                 permute(&mut self.state, self.rounds);
                 self.offset = 0;
@@ -135,7 +150,10 @@ impl Sponge {
                 self.offset = 0;
             }
             let count = (self.rate - self.offset).min(out.len() - written);
-            read_from(&self.state, self.offset, &mut out[written..written + count]);
+            let Some(target) = out.get_mut(written..written + count) else {
+                break;
+            };
+            read_from(&self.state, self.offset, target);
             self.offset += count;
             written += count;
         }
@@ -146,7 +164,7 @@ impl Sponge {
 fn minimal_bytes(value: u64) -> Vec<u8> {
     let bytes = value.to_be_bytes();
     let skip = bytes.iter().take(7).take_while(|byte| **byte == 0).count();
-    bytes[skip..].to_vec()
+    bytes.get(skip..).unwrap_or_default().to_vec()
 }
 
 /// `left_encode` of NIST SP 800-185.

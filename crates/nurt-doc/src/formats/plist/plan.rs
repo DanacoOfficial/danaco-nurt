@@ -6,7 +6,7 @@
 // Responsibility:   Planning of changes on the node tree of a property list, shared by the binary, XML and ASCII forms.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of changes on the node tree of a property list, shared by the
@@ -121,7 +121,7 @@ fn missing(tree: &DocTree, key: &KeyPath, value: &Value, create: bool) -> Result
         return Err(not_found(key, "the key selects no value"));
     }
     let (parent, depth) = deepest_existing(tree, key)?;
-    let rest = &segments[depth..];
+    let rest = segments.get(depth..).unwrap_or_default();
     let Some((first, tail)) = rest.split_first() else {
         return Err(not_found(key, "the key selects no value"));
     };
@@ -174,8 +174,11 @@ fn missing(tree: &DocTree, key: &KeyPath, value: &Value, create: bool) -> Result
 fn deepest_existing(tree: &DocTree, key: &KeyPath) -> Result<(NodeId, usize), Error> {
     let segments = key.segments();
     for depth in (0..segments.len()).rev() {
-        let prefix = KeyPath::new(key.document(), segments[..depth].to_vec())
-            .map_err(|error| conflict(key, &error.to_string()))?;
+        let prefix = KeyPath::new(
+            key.document(),
+            segments.get(..depth).unwrap_or_default().to_vec(),
+        )
+        .map_err(|error| conflict(key, &error.to_string()))?;
         if let Some(found) = tree.resolve(&prefix, &SEMANTICS)?.first() {
             return Ok((found.node, depth));
         }
@@ -358,7 +361,9 @@ pub(crate) fn previous_sibling(tree: &DocTree, node: NodeId) -> Option<NodeId> {
     let parent = tree[node].parent?;
     let siblings = &tree[parent].children;
     let index = siblings.iter().position(|sibling| *sibling == node)?;
-    index.checked_sub(1).map(|index| siblings[index])
+    index
+        .checked_sub(1)
+        .and_then(|index| siblings.get(index).copied())
 }
 
 fn not_found(key: &KeyPath, problem: &str) -> Error {

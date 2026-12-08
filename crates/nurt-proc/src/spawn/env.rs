@@ -6,7 +6,7 @@
 // Responsibility:   Environment of a started program.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environment of a started program.
@@ -129,7 +129,8 @@ impl ChildEnv {
     /// Value of one variable.
     pub(crate) fn get(&self, name: &str) -> Option<&OsStr> {
         self.position(OsStr::new(name))
-            .map(|index| self.vars[index].1.as_os_str())
+            .and_then(|index| self.vars.get(index))
+            .map(|variable| variable.1.as_os_str())
     }
 
     /// Names of all variables, in order.
@@ -160,7 +161,11 @@ impl ChildEnv {
 
     fn set(&mut self, name: OsString, value: OsString) {
         match self.position(&name) {
-            Some(index) => self.vars[index].1 = value,
+            Some(index) => {
+                if let Some(variable) = self.vars.get_mut(index) {
+                    variable.1 = value;
+                }
+            }
             None => self.vars.push((name, value)),
         }
     }

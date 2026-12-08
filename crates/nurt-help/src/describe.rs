@@ -6,7 +6,7 @@
 // Responsibility:   Generator of the description layers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Generator of the description layers.
@@ -375,22 +375,44 @@ impl<'a> CoreModel<'a> {
         };
         for step in steps {
             match *step {
-                Step::Line { block, line } => selection.lines[block][line] = true,
+                Step::Line { block, line } => {
+                    if let Some(slot) = selection
+                        .lines
+                        .get_mut(block)
+                        .and_then(|flags| flags.get_mut(line))
+                    {
+                        *slot = true;
+                    }
+                }
                 Step::Groups(level) => selection.groups = level,
-                Step::Param { command, index } => selection.params[command] = index + 1,
-                Step::Summary(command) => selection.summaries[command] = true,
+                Step::Param { command, index } => {
+                    if let Some(slot) = selection.params.get_mut(command) {
+                        *slot = index + 1;
+                    }
+                }
+                Step::Summary(command) => {
+                    if let Some(slot) = selection.summaries.get_mut(command) {
+                        *slot = true;
+                    }
+                }
             }
         }
         selection
     }
 
     fn render_block(&self, block: usize, selection: &Selection, out: &mut Vec<String>) {
-        let content = self.blocks[block];
+        let (Some(&content), Some(flags), Some(converted)) = (
+            self.blocks.get(block),
+            selection.lines.get(block),
+            self.converted.get(block),
+        ) else {
+            return;
+        };
         let shown: Vec<String> = content
             .lines
             .iter()
-            .zip(&selection.lines[block])
-            .zip(&self.converted[block])
+            .zip(flags)
+            .zip(converted)
             .filter(|((_, on), _)| **on)
             .map(|((line, _), program)| {
                 program
@@ -424,9 +446,12 @@ impl<'a> CoreModel<'a> {
                 }
                 lines.push(command_line(
                     command,
-                    self.command_summaries[index],
-                    selection.params[index],
-                    selection.summaries[index],
+                    self.command_summaries
+                        .get(index)
+                        .copied()
+                        .unwrap_or_default(),
+                    selection.params.get(index).copied().unwrap_or_default(),
+                    selection.summaries.get(index).copied().unwrap_or_default(),
                 ));
             }
         }
@@ -531,8 +556,8 @@ fn core_text(
         target_tokens(length, default),
         plan.len() + extension,
         &|count| {
-            if count <= plan.len() {
-                return model.render(&plan[..count]);
+            if let Some(head) = plan.get(..count) {
+                return model.render(head);
             }
             let mut text = model.render(&plan);
             let mut left = count - plan.len();
@@ -593,7 +618,7 @@ impl<'a> GroupModel<'a> {
             (&self.file.commands, &self.command_summaries),
             &self.examples,
             language,
-            &self.plan[..steps],
+            self.plan.get(..steps).unwrap_or(&self.plan),
         )
     }
 }
@@ -806,8 +831,16 @@ fn render_group(
     let mut shown_examples: Vec<usize> = Vec::new();
     for step in steps {
         match *step {
-            GroupStep::Param { command, index } => params[command] = index + 1,
-            GroupStep::Summary(command) => summaries[command] = true,
+            GroupStep::Param { command, index } => {
+                if let Some(slot) = params.get_mut(command) {
+                    *slot = index + 1;
+                }
+            }
+            GroupStep::Summary(command) => {
+                if let Some(slot) = summaries.get_mut(command) {
+                    *slot = true;
+                }
+            }
             GroupStep::Example(index) => shown_examples.push(index),
         }
     }
@@ -826,23 +859,25 @@ fn render_group(
         );
     }
     let first_command = lines.len();
-    for (index, command) in commands.iter().enumerate() {
-        lines.push(command_line(
-            command,
-            texts[index],
-            params[index],
-            summaries[index],
-        ));
+    for (((command, text), named), with_summary) in
+        commands.iter().zip(texts).zip(&params).zip(&summaries)
+    {
+        lines.push(command_line(command, text, *named, *with_summary));
     }
-    if lines[first_command..]
+    if lines
         .iter()
+        .skip(first_command)
         .any(|line| line.split(" — ").next().is_some_and(shows_more_mark))
     {
         lines.push(pick(MORE_NOTE, language).to_owned());
     }
     if !shown_examples.is_empty() {
         lines.push(pick(("Examples:", "Przykłady:"), language).to_owned());
-        lines.extend(shown_examples.iter().map(|index| examples[*index].clone()));
+        lines.extend(
+            shown_examples
+                .iter()
+                .filter_map(|index| examples.get(*index).cloned()),
+        );
     }
     lines.join("\n")
 }

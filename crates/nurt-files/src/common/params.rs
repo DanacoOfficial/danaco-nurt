@@ -6,7 +6,7 @@
 // Responsibility:   Parameters shared by several commands.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters shared by several commands.
@@ -202,9 +202,9 @@ pub fn if_match_param(args: &BoundArgs, ctx: &ExecCtx) -> Result<Option<IfMatch>
             Some(Value::Text(text)) => parse_expectation(text).map(|tag| Some(IfMatch::One(tag))),
             _ => Err(type_error(args.command(), IF_MATCH, expected)),
         },
-        Some(Value::List(items)) if items.len() == 1 => match &items[0] {
-            Value::Text(text) => parse_expectation(text).map(|tag| Some(IfMatch::One(tag))),
-            Value::Record(record) => match record.get("etag") {
+        Some(Value::List(items)) if items.len() == 1 => match items.first() {
+            Some(Value::Text(text)) => parse_expectation(text).map(|tag| Some(IfMatch::One(tag))),
+            Some(Value::Record(record)) => match record.get("etag") {
                 Some(Value::Text(text)) => {
                     parse_expectation(text).map(|tag| Some(IfMatch::One(tag)))
                 }

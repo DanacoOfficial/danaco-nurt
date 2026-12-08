@@ -6,7 +6,7 @@
 // Responsibility:   Routes: `network.route_add` and `network.route_remove`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Routes: `network.route_add` and `network.route_remove`.
@@ -168,14 +168,17 @@ pub fn parse_netstat(text: &str) -> Vec<Route> {
     text.lines()
         .filter_map(|line| {
             let words: Vec<&str> = line.split_whitespace().collect();
-            if words.len() < 4 || !(words[0] == "default" || is_route_destination(words[0])) {
+            let [destination, gateway_word, _, interface, ..] = words.as_slice() else {
+                return None;
+            };
+            if !(*destination == "default" || is_route_destination(destination)) {
                 return None;
             }
-            let gateway = netstat_gateway(words[1]);
+            let gateway = netstat_gateway(gateway_word);
             Some(Route {
-                destination: words[0].to_owned(),
+                destination: (*destination).to_owned(),
                 gateway,
-                interface: Some(words[3].to_owned()),
+                interface: Some((*interface).to_owned()),
                 metric: None,
             })
         })
@@ -260,15 +263,20 @@ pub fn parse_netsh_interfaces(text: &str) -> std::collections::BTreeMap<u32, Str
     let mut names = std::collections::BTreeMap::new();
     for line in text.lines() {
         let words: Vec<&str> = line.split_whitespace().collect();
-        if words.len() < 5 {
+        let [index, metric, mtu, _, name @ ..] = words.as_slice() else {
+            continue;
+        };
+        if name.is_empty() {
             continue;
         }
-        let numbers = words[..3].iter().all(|word| word.parse::<u32>().is_ok());
+        let numbers = [index, metric, mtu]
+            .iter()
+            .all(|word| word.parse::<u32>().is_ok());
         if !numbers {
             continue;
         }
-        if let Ok(index) = words[0].parse::<u32>() {
-            names.insert(index, words[4..].join(" "));
+        if let Ok(index) = index.parse::<u32>() {
+            names.insert(index, name.join(" "));
         }
     }
     names
@@ -296,22 +304,26 @@ pub fn parse_netsh_routes(
         }) else {
             continue;
         };
-        if at == 0 || at + 2 > words.len() {
-            continue;
-        }
-        let Ok(metric) = words[at - 1].parse::<u32>() else {
+        let Some(&address_word) = words.get(at) else {
             continue;
         };
-        let Ok(index) = words[at + 1].parse::<u32>() else {
+        let Some(metric) = at
+            .checked_sub(1)
+            .and_then(|previous| words.get(previous))
+            .and_then(|word| word.parse::<u32>().ok())
+        else {
             continue;
         };
-        let tail = words[at + 2..].join(" ");
+        let Some(index) = words.get(at + 1).and_then(|word| word.parse::<u32>().ok()) else {
+            continue;
+        };
+        let tail = words.get(at + 2..).unwrap_or_default().join(" ");
         let (gateway, interface) = match tail.parse::<std::net::IpAddr>() {
             Ok(address) => (Some(address.to_string()), interfaces.get(&index).cloned()),
             Err(_) if tail.is_empty() => (None, interfaces.get(&index).cloned()),
             Err(_) => (None, Some(tail)),
         };
-        let destination = match words[at] {
+        let destination = match address_word {
             "0.0.0.0/0" | "::/0" => "default",
             other => other,
         };

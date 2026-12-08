@@ -311,17 +311,16 @@ pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     }
     let mut positional: Option<Vec<String>> = None;
     let mut index = 0;
-    while index < args.len() {
-        let argument = &args[index];
+    while let Some(argument) = args.get(index) {
         if argument == "--" {
-            positional = Some(args[index + 1..].to_vec());
+            positional = Some(args.get(index + 1..).unwrap_or_default().to_vec());
             break;
         }
         if argument == "-" {
             shell.state.options.xtrace = false;
             shell.state.options.verbose = false;
             if index + 1 < args.len() {
-                positional = Some(args[index + 1..].to_vec());
+                positional = Some(args.get(index + 1..).unwrap_or_default().to_vec());
             }
             break;
         }
@@ -379,7 +378,7 @@ pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
             }
             index += 1;
         } else {
-            positional = Some(args[index..].to_vec());
+            positional = Some(args.get(index..).unwrap_or_default().to_vec());
             break;
         }
     }
@@ -424,7 +423,7 @@ pub(crate) fn shopt(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32>
         }
         index += 1;
     }
-    let names = &args[index..];
+    let names = args.get(index..).unwrap_or_default();
     if set_on && set_off {
         shell.builtin_error(name, "cannot set and unset shell options simultaneously");
         return Ok(1);

@@ -65,7 +65,7 @@ pub(crate) fn echo(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         }
         start += 1;
     }
-    let text = args[start..].join(" ");
+    let text = args.get(start..).unwrap_or_default().join(" ");
     let mut bytes = if escapes {
         let (decoded, stopped) = decode_backslashes(&text, false);
         if stopped {
@@ -89,7 +89,7 @@ pub(crate) fn printf_command(shell: &mut Shell, name: &str, args: &[String]) -> 
         match rest.get(1) {
             Some(target) => {
                 variable = Some(target.clone());
-                rest = &rest[2..];
+                rest = rest.get(2..).unwrap_or_default();
             }
             None => {
                 shell.builtin_error(name, "-v: option requires an argument");
@@ -98,7 +98,7 @@ pub(crate) fn printf_command(shell: &mut Shell, name: &str, args: &[String]) -> 
         }
     }
     if rest.first().is_some_and(|a| a == "--") {
-        rest = &rest[1..];
+        rest = rest.get(1..).unwrap_or_default();
     }
     let Some(template) = rest.first() else {
         if shell.state.dialect == Dialect::Bash {
@@ -118,7 +118,7 @@ pub(crate) fn printf_command(shell: &mut Shell, name: &str, args: &[String]) -> 
         format_seconds(pattern, seconds.unwrap_or_else(now_seconds))
     };
     let utf8 = shell.state.locale_is_utf8();
-    let formatted = format(template, &rest[1..], &time, utf8);
+    let formatted = format(template, rest.get(1..).unwrap_or_default(), &time, utf8);
     for message in &formatted.errors {
         shell.builtin_error(name, message);
     }

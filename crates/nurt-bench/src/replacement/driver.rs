@@ -6,7 +6,7 @@
 // Responsibility:   Calls of the nurt executable that translate scripts and check programs without running them.
 // Dependencies:     corpus, error
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Calls of the `nurt` executable that translate scripts and check programs
@@ -176,8 +176,10 @@ where
                         break;
                     };
                     let result = work(index, item);
-                    if let Ok(mut guard) = slots.lock() {
-                        guard[index] = Some(result);
+                    if let Ok(mut guard) = slots.lock()
+                        && let Some(slot) = guard.get_mut(index)
+                    {
+                        *slot = Some(result);
                     }
                 }
             });

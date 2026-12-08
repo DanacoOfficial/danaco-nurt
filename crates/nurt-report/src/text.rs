@@ -681,7 +681,7 @@ fn shared_path(rows: &[Record], names: &[&str]) -> Option<SharedPath> {
 fn common_directory(paths: &[&str]) -> Option<(String, Vec<String>)> {
     let first = *paths.first()?;
     let mut common = first.len();
-    for path in &paths[1..] {
+    for path in paths.iter().skip(1) {
         let length = first
             .char_indices()
             .zip(path.chars())
@@ -1160,7 +1160,8 @@ enum Cause {
 fn failure_cause(message: &str) -> Option<Cause> {
     let lines: Vec<&str> = message.lines().collect();
     if let Some(at) = lines.iter().position(|line| line.starts_with("error[")) {
-        let (code, text) = lines[at]
+        let (code, text) = lines
+            .get(at)?
             .strip_prefix("error[")?
             .split_once("]: ")
             .map(|(code, text)| (code.to_owned(), text.to_owned()))?;
@@ -1173,12 +1174,15 @@ fn failure_cause(message: &str) -> Option<Cause> {
     let at = lines
         .iter()
         .position(|line| line.contains(" panicked at "))?;
-    let place = lines[at]
+    let place = lines
+        .get(at)?
         .split_once(" panicked at ")?
         .1
         .trim_end_matches(':')
         .to_owned();
-    let mut body = lines[at + 1..]
+    let mut body = lines
+        .get(at + 1..)
+        .unwrap_or_default()
         .iter()
         .take_while(|line| !line.starts_with("note:") && !line.starts_with("stack backtrace"))
         .map(|line| (*line).to_owned());

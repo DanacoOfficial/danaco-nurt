@@ -6,7 +6,7 @@
 // Responsibility:   In-process receive-pack service for pushes to local repositories.
 // Dependencies:     bstr, gix, gix_transport, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! In-process receive-pack service for pushes to local repositories.
@@ -634,7 +634,7 @@ impl ReceivePack {
         let accepted: Vec<(usize, &RefCommand)> = commands
             .iter()
             .enumerate()
-            .filter(|(position, _)| errors[*position].is_none())
+            .filter(|(position, _)| errors.get(*position).is_none_or(Option::is_none))
             .collect();
         if accepted.is_empty() {
             return;
@@ -667,7 +667,9 @@ impl ReceivePack {
         if let Err(error) = result {
             summary.messages.push(format!("error: {}", error.message));
             for (position, _) in &accepted {
-                errors[*position] = Some("failed to update ref".to_owned());
+                if let Some(slot) = errors.get_mut(*position) {
+                    *slot = Some("failed to update ref".to_owned());
+                }
             }
             summary.update_error = Some(error);
         }
@@ -1030,9 +1032,11 @@ impl Read for SessionReader<'_> {
                 _ => {}
             }
         }
-        let available = &state.response[state.position.min(state.response.len())..];
+        let available = state.response.get(state.position..).unwrap_or_default();
         let count = available.len().min(buf.len());
-        buf[..count].copy_from_slice(&available[..count]);
+        if let (Some(target), Some(source)) = (buf.get_mut(..count), available.get(..count)) {
+            target.copy_from_slice(source);
+        }
         state.position += count;
         Ok(count)
     }

@@ -6,7 +6,7 @@
 // Responsibility:   System.Array: static helpers and the members of array values.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Array`.
@@ -19,7 +19,7 @@ use std::cmp::Ordering;
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{PsArray, Value};
+use nurt_ps_runtime::value::{PsArray, Value, arg};
 
 use crate::base::{BclType, MemberResult, Module, defs};
 use crate::collections::{call_bool, call_value};
@@ -83,7 +83,12 @@ fn copy_range(
             "Source array was not long enough. Check the source index, length, and the array's lower bounds. (Parameter 'sourceArray')",
         ));
     }
-    let slice: Vec<Value> = src.items.read()[si..si + len].to_vec();
+    let slice: Vec<Value> = src
+        .items
+        .read()
+        .get(si..si + len)
+        .map(<[Value]>::to_vec)
+        .unwrap_or_default();
     let mut converted = Vec::with_capacity(len);
     for item in slice {
         converted.push(match &dst.element_type {
@@ -93,7 +98,9 @@ fn copy_range(
     }
     let mut slots = dst.items.write();
     for (i, item) in converted.into_iter().enumerate() {
-        slots[di + i] = item;
+        if let Some(slot) = slots.get_mut(di + i) {
+            *slot = item;
+        }
     }
     Ok(())
 }
@@ -112,10 +119,10 @@ impl Module for ArrayModule {
         match (name, args.len()) {
             ("empty", 0) => return Ok(Some(Value::array(Vec::new()))),
             ("createinstance", 2) => {
-                let Value::Type(t) = &args[0] else {
+                let Value::Type(t) = &arg(args, 0) else {
                     return Err(arg_null("elementType"));
                 };
-                let n = to_usize(cx, &args[1], "length")?;
+                let n = to_usize(cx, &arg(args, 1), "length")?;
                 let zero = match t.full_name() {
                     "System.String" | "System.Object" => Value::Null,
                     other => cx
@@ -160,11 +167,11 @@ impl Module for ArrayModule {
             if args.len() != 2 {
                 return Err(no_overload("Resize", args.len()));
             }
-            let current = match &args[0] {
+            let current = match &arg(args, 0) {
                 Value::Reference(r) => r.cell.read().clone(),
                 other => other.clone(),
             };
-            let n = to_usize(cx, &args[1], "newSize")?;
+            let n = to_usize(cx, &arg(args, 1), "newSize")?;
             let (mut items, like) = match &current {
                 Value::Array(a) => (a.to_vec(), Some(a.clone())),
                 Value::Null | Value::AutomationNull => (Vec::new(), None),
@@ -188,14 +195,16 @@ impl Module for ArrayModule {
                 Some(a) => Value::Array(same_shape(a, items)),
                 None => Value::array(items),
             };
-            set_ref(&args[0], resized);
+            set_ref(&arg(args, 0), resized);
             return Ok(Some(Value::AutomationNull));
         }
-        let array = array_arg(&args[0])?.clone();
+        let array = array_arg(&arg(args, 0))?.clone();
         match (name, args.len()) {
             ("reverse", 1 | 3) => {
-                let (i, n) = range_args(cx, &array, &args[1..])?;
-                array.items.write()[i..i + n].reverse();
+                let (i, n) = range_args(cx, &array, args.get(1..).unwrap_or_default())?;
+                if let Some(part) = array.items.write().get_mut(i..i + n) {
+                    part.reverse();
+                }
                 Ok(Some(Value::AutomationNull))
             }
             ("sort", 1..=4) => {
@@ -228,14 +237,14 @@ impl Module for ArrayModule {
             ("indexof" | "lastindexof", 2..=4) => {
                 let items = array.to_vec();
                 let start = if args.len() >= 3 {
-                    to_usize(cx, &args[2], "startIndex")?
+                    to_usize(cx, &arg(args, 2), "startIndex")?
                 } else {
                     0
                 };
                 let found = if name == "indexof" {
                     let mut hit = None;
                     for (i, item) in items.iter().enumerate().skip(start) {
-                        if cx.equals(item, &args[1], true) {
+                        if cx.equals(item, &arg(args, 1), true) {
                             hit = Some(i);
                             break;
                         }
@@ -244,7 +253,7 @@ impl Module for ArrayModule {
                 } else {
                     let mut hit = None;
                     for (i, item) in items.iter().enumerate().rev() {
-                        if cx.equals(item, &args[1], true) {
+                        if cx.equals(item, &arg(args, 1), true) {
                             hit = Some(i);
                             break;
                         }
@@ -256,28 +265,28 @@ impl Module for ArrayModule {
             ("contains", 2) => {
                 let items = array.to_vec();
                 for item in &items {
-                    if cx.equals(item, &args[1], true) {
+                    if cx.equals(item, &arg(args, 1), true) {
                         return Ok(Some(Value::Bool(true)));
                     }
                 }
                 Ok(Some(Value::Bool(false)))
             }
             ("copy", 3) => {
-                let dst = array_arg(&args[1])?.clone();
-                let len = to_usize(cx, &args[2], "length")?;
+                let dst = array_arg(&arg(args, 1))?.clone();
+                let len = to_usize(cx, &arg(args, 2), "length")?;
                 copy_range(cx, &array, 0, &dst, 0, len)?;
                 Ok(Some(Value::AutomationNull))
             }
             ("copy", 5) => {
-                let si = to_usize(cx, &args[1], "sourceIndex")?;
-                let dst = array_arg(&args[2])?.clone();
-                let di = to_usize(cx, &args[3], "destinationIndex")?;
-                let len = to_usize(cx, &args[4], "length")?;
+                let si = to_usize(cx, &arg(args, 1), "sourceIndex")?;
+                let dst = array_arg(&arg(args, 2))?.clone();
+                let di = to_usize(cx, &arg(args, 3), "destinationIndex")?;
+                let len = to_usize(cx, &arg(args, 4), "length")?;
                 copy_range(cx, &array, si, &dst, di, len)?;
                 Ok(Some(Value::AutomationNull))
             }
             ("clear", 3) => {
-                let (i, n) = range_args(cx, &array, &args[1..])?;
+                let (i, n) = range_args(cx, &array, args.get(1..).unwrap_or_default())?;
                 let zero = match &array.element_type {
                     Some(t) if !matches!(t.full_name(), "System.String" | "System.Object") => {
                         cx.convert(&Value::Int32(0), t).unwrap_or(Value::Null)
@@ -285,21 +294,23 @@ impl Module for ArrayModule {
                     _ => Value::Null,
                 };
                 let mut slots = array.items.write();
-                for slot in &mut slots[i..i + n] {
-                    *slot = zero.clone();
+                if let Some(part) = slots.get_mut(i..i + n) {
+                    for slot in part {
+                        *slot = zero.clone();
+                    }
                 }
                 Ok(Some(Value::AutomationNull))
             }
             ("fill", 2) => {
                 let mut slots = array.items.write();
                 for slot in slots.iter_mut() {
-                    *slot = args[1].clone();
+                    *slot = arg(args, 1);
                 }
                 Ok(Some(Value::AutomationNull))
             }
             ("exists" | "trueforall", 2) => {
                 for item in array.to_vec() {
-                    let hit = call_bool(cx, &args[1], vec![item])?;
+                    let hit = call_bool(cx, &arg(args, 1), vec![item])?;
                     if name == "exists" && hit {
                         return Ok(Some(Value::Bool(true)));
                     }
@@ -315,7 +326,7 @@ impl Module for ArrayModule {
                     items.reverse();
                 }
                 for item in items {
-                    if call_bool(cx, &args[1], vec![item.clone()])? {
+                    if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
                         return Ok(Some(item));
                     }
                 }
@@ -324,7 +335,7 @@ impl Module for ArrayModule {
             ("findall", 2) => {
                 let mut hits = Vec::new();
                 for item in array.to_vec() {
-                    if call_bool(cx, &args[1], vec![item.clone()])? {
+                    if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
                         hits.push(item);
                     }
                 }
@@ -337,7 +348,10 @@ impl Module for ArrayModule {
                     idx.reverse();
                 }
                 for i in idx {
-                    if call_bool(cx, &args[1], vec![items[i].clone()])? {
+                    let Some(item) = items.get(i) else {
+                        continue;
+                    };
+                    if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
                         return Ok(Some(Value::Int32(i as i32)));
                     }
                 }
@@ -345,14 +359,14 @@ impl Module for ArrayModule {
             }
             ("foreach", 2) => {
                 for item in array.to_vec() {
-                    call_value(cx, &args[1], vec![item])?;
+                    call_value(cx, &arg(args, 1), vec![item])?;
                 }
                 Ok(Some(Value::AutomationNull))
             }
             ("convertall", 2) => {
                 let mut out = Vec::new();
                 for item in array.to_vec() {
-                    out.push(call_value(cx, &args[1], vec![item])?);
+                    out.push(call_value(cx, &arg(args, 1), vec![item])?);
                 }
                 Ok(Some(Value::array(out)))
             }
@@ -361,7 +375,10 @@ impl Module for ArrayModule {
                 let (mut lo, mut hi) = (0i64, items.len() as i64 - 1);
                 while lo <= hi {
                     let mid = (lo + hi) / 2;
-                    match order(cx, &items[mid as usize], &args[1]) {
+                    let Some(probe) = items.get(mid as usize) else {
+                        break;
+                    };
+                    match order(cx, probe, &arg(args, 1)) {
                         Ordering::Equal => return Ok(Some(Value::Int32(mid as i32))),
                         Ordering::Less => lo = mid + 1,
                         Ordering::Greater => hi = mid - 1,
@@ -408,7 +425,7 @@ impl Module for ArrayModule {
         };
         match (name, args.len()) {
             ("getvalue", 1) => {
-                let i = to_i64(cx, &args[0])?;
+                let i = to_i64(cx, &arg(args, 0))?;
                 match usize::try_from(i)
                     .ok()
                     .and_then(|i| array.items.read().get(i).cloned())
@@ -421,10 +438,10 @@ impl Module for ArrayModule {
                 }
             }
             ("setvalue", 2) => {
-                let i = to_usize(cx, &args[1], "index")?;
+                let i = to_usize(cx, &arg(args, 1), "index")?;
                 let v = match &array.element_type {
-                    Some(t) => cx.convert(&args[0], t)?,
-                    None => args[0].clone(),
+                    Some(t) => cx.convert(&arg(args, 0), t)?,
+                    None => arg(args, 0),
                 };
                 let mut slots = array.items.write();
                 match slots.get_mut(i) {
@@ -439,7 +456,7 @@ impl Module for ArrayModule {
                 }
             }
             ("getlength", 1) => {
-                if to_i64(cx, &args[0])? != 0 {
+                if to_i64(cx, &arg(args, 0))? != 0 {
                     return Err(RuntimeError::new(
                         "System.IndexOutOfRangeException",
                         "Index was outside the bounds of the array.",
@@ -453,7 +470,7 @@ impl Module for ArrayModule {
             ("getenumerator", 0) => Ok(Some(Value::array(array.to_vec()))),
             ("contains", 1) => {
                 for item in array.to_vec() {
-                    if cx.equals(&item, &args[0], true) {
+                    if cx.equals(&item, &arg(args, 0), true) {
                         return Ok(Some(Value::Bool(true)));
                     }
                 }
@@ -461,15 +478,15 @@ impl Module for ArrayModule {
             }
             ("indexof", 1) => {
                 for (i, item) in array.to_vec().iter().enumerate() {
-                    if cx.equals(item, &args[0], true) {
+                    if cx.equals(item, &arg(args, 0), true) {
                         return Ok(Some(Value::Int32(i as i32)));
                     }
                 }
                 Ok(Some(Value::Int32(-1)))
             }
             ("copyto", 2) => {
-                let dst = array_arg(&args[0])?.clone();
-                let start = to_usize(cx, &args[1], "index")?;
+                let dst = array_arg(&arg(args, 0))?.clone();
+                let start = to_usize(cx, &arg(args, 1), "index")?;
                 let len = array.len();
                 if start > dst.len() || start + len > dst.len() {
                     return Err(arg_range("index"));

@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of key paths to the nodes of a document tree.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::HashSet;
@@ -70,10 +70,11 @@ impl DocTree {
         let segments = key.segments();
         let mut index = 0;
         while let Some(segment) = segments.get(index) {
-            let consumed = walk.width(&segments[index..]);
+            let rest = segments.get(index..).unwrap_or_default();
+            let consumed = walk.width(rest);
             let mut next = Vec::new();
             for group in groups {
-                walk.step(&group, &segments[index..index + consumed], &mut next)?;
+                walk.step(&group, rest.get(..consumed).unwrap_or_default(), &mut next)?;
             }
             if !matches!(segment, KeySegment::Key(_) | KeySegment::Index(_)) {
                 walk.concrete = false;
@@ -355,16 +356,21 @@ fn edit_distance(left: &str, right: &str) -> usize {
     let right: Vec<char> = right.chars().collect();
     let mut previous: Vec<usize> = (0..=right.len()).collect();
     for (row, left_char) in left.chars().enumerate() {
-        let mut current = vec![row + 1; right.len() + 1];
+        let mut current = Vec::with_capacity(right.len() + 1);
+        current.push(row + 1);
         for (column, right_char) in right.iter().enumerate() {
-            let substitution = previous[column] + usize::from(left_char != *right_char);
-            current[column + 1] = substitution
-                .min(previous[column + 1] + 1)
-                .min(current[column] + 1);
+            let diagonal = previous.get(column).copied().unwrap_or(0);
+            let above = previous.get(column + 1).copied().unwrap_or(0);
+            let before = current.last().copied().unwrap_or(0);
+            current.push(
+                (diagonal + usize::from(left_char != *right_char))
+                    .min(above + 1)
+                    .min(before + 1),
+            );
         }
         previous = current;
     }
-    previous[right.len()]
+    previous.last().copied().unwrap_or(0)
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

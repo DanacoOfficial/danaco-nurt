@@ -23,25 +23,27 @@ pub(crate) fn translate(text: &str) -> Vec<u8> {
     let bytes = text.as_bytes();
     let mut out = Vec::new();
     let mut i = 0;
-    while i < bytes.len() {
-        let c = bytes[i];
+    while let Some(&c) = bytes.get(i) {
         i += 1;
-        if c != b'\\' || i >= bytes.len() {
+        if c != b'\\' {
             out.push(c);
             continue;
         }
-        let escaped = bytes[i];
+        let Some(&escaped) = bytes.get(i) else {
+            out.push(c);
+            continue;
+        };
         i += 1;
         match escaped {
             b'C' if bytes.get(i) == Some(&b'-') => {
                 i += 1;
-                let (key, used) = translate_one(&bytes[i..]);
+                let (key, used) = translate_one(bytes.get(i..).unwrap_or_default());
                 i += used;
                 out.extend(control(&key));
             }
             b'M' if bytes.get(i) == Some(&b'-') => {
                 i += 1;
-                let (key, used) = translate_one(&bytes[i..]);
+                let (key, used) = translate_one(bytes.get(i..).unwrap_or_default());
                 i += used;
                 out.push(ESCAPE);
                 out.extend(key);
@@ -58,8 +60,11 @@ pub(crate) fn translate(text: &str) -> Vec<u8> {
             b'0'..=b'7' => {
                 let mut value = u32::from(escaped - b'0');
                 let mut digits = 1;
-                while digits < 3 && i < bytes.len() && (b'0'..=b'7').contains(&bytes[i]) {
-                    value = value * 8 + u32::from(bytes[i] - b'0');
+                while digits < 3
+                    && let Some(&digit) = bytes.get(i)
+                    && (b'0'..=b'7').contains(&digit)
+                {
+                    value = value * 8 + u32::from(digit - b'0');
                     i += 1;
                     digits += 1;
                 }
@@ -68,8 +73,11 @@ pub(crate) fn translate(text: &str) -> Vec<u8> {
             b'x' => {
                 let mut value = 0u32;
                 let mut digits = 0;
-                while digits < 2 && i < bytes.len() && bytes[i].is_ascii_hexdigit() {
-                    value = value * 16 + char::from(bytes[i]).to_digit(16).unwrap_or(0);
+                while digits < 2
+                    && let Some(&digit) = bytes.get(i)
+                    && digit.is_ascii_hexdigit()
+                {
+                    value = value * 16 + char::from(digit).to_digit(16).unwrap_or(0);
                     i += 1;
                     digits += 1;
                 }
@@ -89,20 +97,25 @@ pub(crate) fn translate(text: &str) -> Vec<u8> {
 /// the bytes it stands for and the number of bytes it used.
 fn translate_one(bytes: &[u8]) -> (Vec<u8>, usize) {
     if bytes.first() == Some(&b'\\') && bytes.len() > 1 {
-        let length = match bytes[1] {
+        let second = bytes.get(1).copied().unwrap_or_default();
+        let length = match second {
             b'C' | b'M' if bytes.get(2) == Some(&b'-') => {
-                let (_, used) = translate_one(&bytes[3.min(bytes.len())..]);
+                let (_, used) = translate_one(bytes.get(3.min(bytes.len())..).unwrap_or_default());
                 3 + used
             }
             b'0'..=b'7' => {
-                1 + bytes[1..]
+                1 + bytes
+                    .get(1..)
+                    .unwrap_or_default()
                     .iter()
                     .take(3)
                     .take_while(|b| (b'0'..=b'7').contains(*b))
                     .count()
             }
             b'x' => {
-                2 + bytes[2..]
+                2 + bytes
+                    .get(2..)
+                    .unwrap_or_default()
                     .iter()
                     .take(2)
                     .take_while(|b| b.is_ascii_hexdigit())
@@ -111,7 +124,7 @@ fn translate_one(bytes: &[u8]) -> (Vec<u8>, usize) {
             _ => 2,
         };
         let length = length.min(bytes.len());
-        let text = String::from_utf8_lossy(&bytes[..length]).into_owned();
+        let text = String::from_utf8_lossy(bytes.get(..length).unwrap_or_default()).into_owned();
         return (translate(&text), length);
     }
     match bytes.first() {

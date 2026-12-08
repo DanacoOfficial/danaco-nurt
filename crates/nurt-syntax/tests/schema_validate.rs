@@ -6,14 +6,14 @@
 // Responsibility:   Invariants of `validate_surface`, `validate_bound` and `check_members`.
 // Dependencies:     hash_support, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Invariants of `validate_surface`, `validate_bound` and `check_members`.
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod hash_support;
 
 use hash_support::json_depth;

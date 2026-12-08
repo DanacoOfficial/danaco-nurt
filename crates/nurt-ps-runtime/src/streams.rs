@@ -6,7 +6,7 @@
 // Responsibility:   Output streams, redirections, preferences and non-terminating errors.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The output streams.
@@ -196,13 +196,17 @@ impl Interp {
                         Route::File(index)
                     };
                     for index in indices_of(file.from_stream) {
-                        frame.routes[index] = route.clone();
+                        if let Some(slot) = frame.routes.get_mut(index) {
+                            *slot = route.clone();
+                        }
                     }
                 }
                 RedirectionAst::Merging(merge) => {
                     for index in indices_of(merge.from_stream) {
-                        if index != 1 {
-                            frame.routes[index] = Route::Success;
+                        if index != 1
+                            && let Some(slot) = frame.routes.get_mut(index)
+                        {
+                            *slot = Route::Success;
                         }
                     }
                 }
@@ -277,7 +281,9 @@ impl Interp {
             return (Route::Default, None);
         }
         for (position, frame) in self.redirects.iter().enumerate().rev() {
-            let route = &frame.routes[index];
+            let Some(route) = frame.routes.get(index) else {
+                continue;
+            };
             if *route != Route::Default {
                 return (route.clone(), Some(position));
             }
@@ -290,11 +296,17 @@ impl Interp {
         let (route, frame_index) = self.route_of(stream);
         match (route, frame_index) {
             (Route::Success, Some(position)) => {
-                self.redirects[position].merged.push(value);
+                if let Some(frame) = self.redirects.get_mut(position) {
+                    frame.merged.push(value);
+                }
             }
             (Route::File(file), Some(position)) => {
                 let text = self.stream_text(stream, &value);
-                if let Some(target) = self.redirects[position].files.get_mut(file) {
+                if let Some(target) = self
+                    .redirects
+                    .get_mut(position)
+                    .and_then(|frame| frame.files.get_mut(file))
+                {
                     target.data.extend_from_slice(text.as_bytes());
                     target.data.push(b'\n');
                 }

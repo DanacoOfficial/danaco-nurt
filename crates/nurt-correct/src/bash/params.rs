@@ -6,7 +6,7 @@
 // Responsibility:   Mapping of the positional parameters of a shell script or function (`$1`, `$2`, `$@`, `shift`) to named parameters of a program.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mapping of the positional parameters of a shell script or function
@@ -216,38 +216,46 @@ struct Found {
 }
 
 impl Collector {
-    fn entry(&mut self, index: usize) -> &mut Found {
-        if let Some(position) = self.found.iter().position(|f| f.index == index) {
-            return &mut self.found[position];
+    /// Applies `apply` to the record of the parameter `index`, which is added
+    /// when the parameter has none.
+    fn update(&mut self, index: usize, apply: impl FnOnce(&mut Found)) {
+        if self.found.iter().all(|f| f.index != index) {
+            self.found.push(Found {
+                index,
+                name: None,
+                kind: ParamKind::Text,
+                default: None,
+            });
         }
-        self.found.push(Found {
-            index,
-            name: None,
-            kind: ParamKind::Text,
-            default: None,
-        });
-        let last = self.found.len() - 1;
-        &mut self.found[last]
+        if let Some(entry) = self.found.iter_mut().find(|f| f.index == index) {
+            apply(entry);
+        }
     }
 
     fn assigned(&mut self, index: usize, name: &str, default: Option<String>) {
-        let entry = self.entry(index);
-        entry.name = Some(name.to_ascii_lowercase());
-        if default.is_some() {
-            entry.default = default;
-        }
+        self.update(index, |entry| {
+            entry.name = Some(name.to_ascii_lowercase());
+            if default.is_some() {
+                entry.default = default;
+            }
+        });
     }
 
     fn name_of(&mut self, index: usize) -> String {
-        let entry = self.entry(index);
-        entry.name.clone().unwrap_or_else(|| format!("arg{index}"))
+        self.update(index, |_| {});
+        self.found
+            .iter()
+            .find(|f| f.index == index)
+            .and_then(|entry| entry.name.clone())
+            .unwrap_or_else(|| format!("arg{index}"))
     }
 
     fn raise(&mut self, index: usize, kind: ParamKind) {
-        let entry = self.entry(index);
-        if kind.rank() > entry.kind.rank() {
-            entry.kind = kind;
-        }
+        self.update(index, |entry| {
+            if kind.rank() > entry.kind.rank() {
+                entry.kind = kind;
+            }
+        });
     }
 
     /// Rewrites one line and records the uses of parameters in it.
@@ -256,13 +264,18 @@ impl Collector {
         let mut out = String::new();
         let mut quote_single = false;
         let mut at = 0;
-        while at < chars.len() {
-            let c = chars[at];
+        while let Some(&c) = chars.get(at) {
             if c == '\'' {
                 quote_single = !quote_single;
             }
-            if c == '#' && !quote_single && (at == 0 || chars[at - 1].is_whitespace()) {
-                out.extend(&chars[at..]);
+            if c == '#'
+                && !quote_single
+                && (at == 0
+                    || chars
+                        .get(at - 1)
+                        .is_some_and(|previous| previous.is_whitespace()))
+            {
+                out.extend(chars.get(at..).unwrap_or_default());
                 break;
             }
             if c != '$' || quote_single {
@@ -301,8 +314,8 @@ impl Collector {
             return Some((format!("${}", self.name_of(index)), at + 2));
         }
         if next == '{' {
-            let close = chars[at + 2..].iter().position(|c| *c == '}')? + at + 2;
-            let inner: String = chars[at + 2..close].iter().collect();
+            let close = chars.get(at + 2..)?.iter().position(|c| *c == '}')? + at + 2;
+            let inner: String = chars.get(at + 2..close)?.iter().collect();
             let (digit, default) = match inner.split_once(":-") {
                 Some((d, def)) => (d, Some(def.to_owned())),
                 None => (inner.as_str(), None),
@@ -313,8 +326,8 @@ impl Collector {
             }
             let index = digit.parse::<usize>().ok().filter(|n| *n >= 1)? + self.offset;
             self.raise(index, kind);
-            if default.is_some() {
-                self.entry(index).default = default;
+            if let Some(default) = default {
+                self.update(index, |entry| entry.default = Some(default));
             }
             return Some((format!("${}", self.name_of(index)), close + 1));
         }
@@ -337,7 +350,7 @@ impl Collector {
                     let pattern: Vec<char> = needle.chars().collect();
                     let mut at = 0;
                     while at + pattern.len() <= lower.len() {
-                        if lower[at..at + pattern.len()] == pattern[..] {
+                        if lower.get(at..at + pattern.len()) == Some(pattern.as_slice()) {
                             let after = lower.get(at + pattern.len());
                             let ends = needle.ends_with('}')
                                 || after.is_none_or(|c| !(c.is_ascii_alphanumeric() || *c == '_'));
@@ -402,16 +415,20 @@ fn default_text(kind: ParamKind, value: &str) -> String {
 /// the text between the nearest separators around the position.
 fn segment_kind(chars: &[char], at: usize) -> ParamKind {
     let separator = |c: char| matches!(c, ';' | '&' | '|' | '(' | ')');
-    let start = chars[..at]
+    let start = chars
+        .get(..at)
+        .unwrap_or_default()
         .iter()
         .rposition(|c| separator(*c))
         .map_or(0, |i| i + 1);
-    let end = chars[at..]
+    let end = chars
+        .get(at..)
+        .unwrap_or_default()
         .iter()
         .position(|c| separator(*c))
         .map_or(chars.len(), |i| i + at);
-    let segment: String = chars[start..end].iter().collect();
-    let before: String = chars[start..at].iter().collect();
+    let segment: String = chars.get(start..end).unwrap_or_default().iter().collect();
+    let before: String = chars.get(start..at).unwrap_or_default().iter().collect();
     // The value of a flag that takes one: `-mtime +$days` is a number of days,
     // `-name $pattern` is text and `-C $dir` is a directory.
     let flag = before

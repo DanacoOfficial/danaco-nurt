@@ -6,7 +6,7 @@
 // Responsibility:   Lossless parser of property files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lossless parser of property files.
@@ -43,6 +43,25 @@ pub(crate) struct Parsed {
     pub(crate) comment_lines: Vec<bool>,
 }
 
+/// Entry returned for an id that the file does not hold; ids come from the
+/// file itself, so the entry is never reached for a parsed text.
+static NO_ENTRY: Entry = Entry {
+    key: String::new(),
+    value: String::new(),
+    key_range: 0..0,
+    value_range: 0..0,
+    first_line: 0,
+    last_line: 0,
+    comment: None,
+};
+
+impl Parsed {
+    /// The entry `id`.
+    pub(crate) fn entry(&self, id: usize) -> &Entry {
+        self.entries.get(id).unwrap_or(&NO_ENTRY)
+    }
+}
+
 /// Whitespace of property files.
 pub(crate) fn is_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\u{c}')
@@ -54,15 +73,16 @@ fn split_lines(text: &str) -> Vec<Line> {
     let mut lines = Vec::new();
     let mut start = 0;
     while start < bytes.len() {
-        let rest = &bytes[start..];
+        let rest = bytes.get(start..).unwrap_or_default();
         let line = match rest.iter().position(|&b| b == b'\n' || b == b'\r') {
             Some(offset) => {
                 let content_end = start + offset;
-                let width = if rest[offset] == b'\r' && rest.get(offset + 1) == Some(&b'\n') {
-                    2
-                } else {
-                    1
-                };
+                let width =
+                    if rest.get(offset) == Some(&b'\r') && rest.get(offset + 1) == Some(&b'\n') {
+                        2
+                    } else {
+                        1
+                    };
                 Line {
                     start,
                     content_end,
@@ -98,7 +118,9 @@ pub(crate) fn parse(text: &str) -> Result<Parsed, Error> {
     let mut comment: Vec<String> = Vec::new();
     let mut index = 0;
     while index < parsed.lines.len() {
-        let line = parsed.lines[index];
+        let Some(&line) = parsed.lines.get(index) else {
+            break;
+        };
         let content = &text[line.start..line.content_end];
         let body = content.trim_start_matches(is_space);
         match body.chars().next() {
@@ -107,7 +129,9 @@ pub(crate) fn parse(text: &str) -> Result<Parsed, Error> {
                 index += 1;
             }
             Some(marker @ ('#' | '!')) => {
-                parsed.comment_lines[index] = true;
+                if let Some(flag) = parsed.comment_lines.get_mut(index) {
+                    *flag = true;
+                }
                 comment.push(body[marker.len_utf8()..].trim().to_owned());
                 index += 1;
             }
@@ -137,7 +161,9 @@ fn logical_chars(
     let mut index = first;
     let mut from = start;
     loop {
-        let line = lines[index];
+        let Some(&line) = lines.get(index) else {
+            return (chars, index.saturating_sub(1));
+        };
         let content = &text[from..line.content_end];
         let more = continues(content) && index + 1 < lines.len();
         let kept = if continues(content) {
@@ -150,7 +176,9 @@ fn logical_chars(
             return (chars, index);
         }
         index += 1;
-        let next = lines[index];
+        let Some(&next) = lines.get(index) else {
+            return (chars, index.saturating_sub(1));
+        };
         let next_content = &text[next.start..next.content_end];
         from = next.start + next_content.len() - next_content.trim_start_matches(is_space).len();
     }
@@ -159,8 +187,8 @@ fn logical_chars(
 fn logical_line(text: &str, lines: &[Line], first: usize, start: usize) -> Result<Entry, Error> {
     let (chars, last_line) = logical_chars(text, lines, first, start);
     let mut i = 0;
-    while i < chars.len() {
-        match chars[i].1 {
+    while let Some(&(_, current)) = chars.get(i) {
+        match current {
             '\\' => i += 2,
             c if c == '=' || c == ':' || is_space(c) => break,
             _ => i += 1,
@@ -168,19 +196,31 @@ fn logical_line(text: &str, lines: &[Line], first: usize, start: usize) -> Resul
     }
     let key_end = i.min(chars.len());
     let mut j = key_end;
-    while j < chars.len() && is_space(chars[j].1) {
+    while chars.get(j).is_some_and(|pair| is_space(pair.1)) {
         j += 1;
     }
-    if j < chars.len() && matches!(chars[j].1, '=' | ':') {
+    if chars.get(j).is_some_and(|pair| matches!(pair.1, '=' | ':')) {
         j += 1;
-        while j < chars.len() && is_space(chars[j].1) {
+        while chars.get(j).is_some_and(|pair| is_space(pair.1)) {
             j += 1;
         }
     }
-    let end_offset = lines[last_line].content_end;
+    let end_offset = lines
+        .get(last_line)
+        .map_or(text.len(), |line| line.content_end);
     let offset_at = |k: usize| chars.get(k).map_or(end_offset, |&(o, _)| o);
-    let raw_key: Vec<char> = chars[..key_end].iter().map(|&(_, c)| c).collect();
-    let raw_value: Vec<char> = chars[j..].iter().map(|&(_, c)| c).collect();
+    let raw_key: Vec<char> = chars
+        .get(..key_end)
+        .unwrap_or_default()
+        .iter()
+        .map(|&(_, c)| c)
+        .collect();
+    let raw_value: Vec<char> = chars
+        .get(j..)
+        .unwrap_or_default()
+        .iter()
+        .map(|&(_, c)| c)
+        .collect();
     let key = unescape(&raw_key).map_err(|m| parse_error(FORMAT, m, text, start))?;
     let value = unescape(&raw_value).map_err(|m| parse_error(FORMAT, m, text, offset_at(j)))?;
     let key_end_offset = chars

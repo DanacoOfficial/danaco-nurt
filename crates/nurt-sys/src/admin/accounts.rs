@@ -6,7 +6,7 @@
 // Responsibility:   `accounts.create`, `accounts.modify`, `accounts.remove` and `accounts.password`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `accounts.create`, `accounts.modify`, `accounts.remove` and
@@ -505,13 +505,13 @@ fn read_unix(sys: &dyn Sys, name: &str) -> Result<Option<AccountState>> {
 pub(crate) fn parse_passwd(line: &str) -> Option<AccountState> {
     let (head, shell) = line.rsplit_once(':')?;
     let fields: Vec<&str> = head.splitn(6, ':').collect();
-    if fields.len() < 6 {
+    let [_, _, uid, _, comment, home] = fields.as_slice() else {
         return None;
-    }
+    };
     Some(AccountState {
-        uid: fields[2].parse().ok(),
-        comment: fields[4].split(',').next().unwrap_or_default().to_owned(),
-        home: Some(fields[5].to_owned()),
+        uid: uid.parse().ok(),
+        comment: comment.split(',').next().unwrap_or_default().to_owned(),
+        home: Some((*home).to_owned()),
         shell: Some(shell.to_owned()),
         groups: Vec::new(),
         locked: false,

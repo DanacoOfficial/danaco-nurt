@@ -6,7 +6,7 @@
 // Responsibility:   Working tree access of `git.commit`: files in their stored form, untracked files, index entry updates, tree contents and changed line counts.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Working tree access of `git.commit`: files in their stored form, untracked
@@ -394,7 +394,9 @@ pub(crate) fn blob(repo: &GitRepo, id: ObjectId) -> Result<Vec<u8>> {
 
 /// Returns `true` when content is binary by the rule of `git`.
 pub(crate) fn is_binary(data: &[u8]) -> bool {
-    data[..data.len().min(BINARY_PROBE_BYTES)].contains(&0)
+    data.get(..data.len().min(BINARY_PROBE_BYTES))
+        .unwrap_or_default()
+        .contains(&0)
 }
 
 /// Lines added and removed between two contents, as `git diff --numstat`

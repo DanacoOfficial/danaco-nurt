@@ -6,7 +6,7 @@
 // Responsibility:   A scanner of XML text with positions and edits that keep the rest of the text as it is.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A scanner of XML text with positions and edits that keep the rest of the
@@ -55,6 +55,19 @@ pub(crate) struct Element {
     /// Indexes of the child elements in the order of the text.
     pub(crate) children: Vec<usize>,
 }
+
+/// The element that stands for an index that no element has.
+static NO_ELEMENT: Element = Element {
+    name: String::new(),
+    attrs: Vec::new(),
+    start: 0,
+    open_end: 0,
+    close_start: 0,
+    end: 0,
+    self_closing: false,
+    parent: None,
+    children: Vec::new(),
+};
 
 /// A scanned text.
 #[derive(Debug, Clone)]
@@ -143,7 +156,7 @@ struct StartTag {
 }
 
 fn skip_blank(bytes: &[u8], mut at: usize) -> usize {
-    while at < bytes.len() && bytes[at].is_ascii_whitespace() {
+    while bytes.get(at).is_some_and(u8::is_ascii_whitespace) {
         at += 1;
     }
     at
@@ -153,10 +166,9 @@ fn scan_start_tag(text: &str, start: usize) -> Result<StartTag> {
     let bytes = text.as_bytes();
     let mut at = start + 1;
     let name_start = at;
-    while at < bytes.len()
-        && !bytes[at].is_ascii_whitespace()
-        && bytes[at] != b'>'
-        && bytes[at] != b'/'
+    while bytes
+        .get(at)
+        .is_some_and(|byte| !byte.is_ascii_whitespace() && *byte != b'>' && *byte != b'/')
     {
         at += 1;
     }
@@ -190,12 +202,9 @@ fn scan_start_tag(text: &str, start: usize) -> Result<StartTag> {
             }
             Some(_) => {
                 let attr_start = at;
-                while at < bytes.len()
-                    && !bytes[at].is_ascii_whitespace()
-                    && bytes[at] != b'='
-                    && bytes[at] != b'>'
-                    && bytes[at] != b'/'
-                {
+                while bytes.get(at).is_some_and(|byte| {
+                    !byte.is_ascii_whitespace() && !matches!(*byte, b'=' | b'>' | b'/')
+                }) {
                     at += 1;
                 }
                 let attr_name = text[attr_start..at].to_owned();
@@ -210,7 +219,7 @@ fn scan_start_tag(text: &str, start: usize) -> Result<StartTag> {
                 };
                 let value_start = at + 1;
                 let mut value_end = value_start;
-                while value_end < bytes.len() && bytes[value_end] != quote {
+                while bytes.get(value_end).is_some_and(|byte| *byte != quote) {
                     value_end += 1;
                 }
                 if value_end >= bytes.len() {
@@ -248,7 +257,7 @@ impl Doc {
         let mut stack: Vec<usize> = Vec::new();
         let mut at = 0;
         while at < bytes.len() {
-            if bytes[at] != b'<' {
+            if bytes.get(at) != Some(&b'<') {
                 at += 1;
                 continue;
             }
@@ -267,15 +276,18 @@ impl Doc {
                 let Some(top) = stack.pop() else {
                     return Err(malformed(text, at, "an end tag has no start tag"));
                 };
-                if elements[top].name != name {
+                let Some(open) = elements.get_mut(top) else {
+                    return Err(malformed(text, at, "an end tag has no start tag"));
+                };
+                if open.name != name {
                     return Err(malformed(
                         text,
                         at,
-                        &format!("`</{name}>` closes `<{}>`", elements[top].name),
+                        &format!("`</{name}>` closes `<{}>`", open.name),
                     ));
                 }
-                elements[top].close_start = at;
-                elements[top].end = end;
+                open.close_start = at;
+                open.end = end;
                 at = end;
             } else {
                 let tag = scan_start_tag(text, at)?;
@@ -292,8 +304,8 @@ impl Doc {
                     parent,
                     children: Vec::new(),
                 });
-                if let Some(parent) = parent {
-                    elements[parent].children.push(index);
+                if let Some(parent_element) = parent.and_then(|parent| elements.get_mut(parent)) {
+                    parent_element.children.push(index);
                 }
                 if !tag.self_closing {
                     stack.push(index);
@@ -301,11 +313,11 @@ impl Doc {
                 at = tag.end;
             }
         }
-        if let Some(open) = stack.last() {
+        if let Some(open) = stack.last().and_then(|open| elements.get(*open)) {
             return Err(malformed(
                 text,
-                elements[*open].start,
-                &format!("`<{}>` is not closed", elements[*open].name),
+                open.start,
+                &format!("`<{}>` is not closed", open.name),
             ));
         }
         Ok(Self {
@@ -329,7 +341,13 @@ impl Doc {
         reason = "kept for the platform backends and the next stages of this module"
     )]
     pub(crate) fn element(&self, index: usize) -> &Element {
-        &self.elements[index]
+        self.node(index)
+    }
+
+    /// The element at `index`, or an empty element for an index that no
+    /// element has.
+    fn node(&self, index: usize) -> &Element {
+        self.elements.get(index).unwrap_or(&NO_ELEMENT)
     }
 
     /// The root element.
@@ -341,20 +359,20 @@ impl Doc {
 
     /// The first child of `index` with `name`.
     pub(crate) fn child(&self, index: usize, name: &str) -> Option<usize> {
-        self.elements[index]
+        self.node(index)
             .children
             .iter()
             .copied()
-            .find(|child| self.elements[*child].name == name)
+            .find(|child| self.node(*child).name == name)
     }
 
     /// The children of `index` with `name`, in the order of the text.
     pub(crate) fn children(&self, index: usize, name: &str) -> Vec<usize> {
-        self.elements[index]
+        self.node(index)
             .children
             .iter()
             .copied()
-            .filter(|child| self.elements[*child].name == name)
+            .filter(|child| self.node(*child).name == name)
             .collect()
     }
 
@@ -363,7 +381,7 @@ impl Doc {
     pub(crate) fn path(&self, names: &[&str]) -> Option<usize> {
         let (first, rest) = names.split_first()?;
         let mut current = self.root()?;
-        if self.elements[current].name != *first {
+        if self.node(current).name != *first {
             return None;
         }
         for name in rest {
@@ -374,7 +392,7 @@ impl Doc {
 
     /// The value of an attribute.
     pub(crate) fn attr(&self, index: usize, name: &str) -> Option<&str> {
-        self.elements[index]
+        self.node(index)
             .attrs
             .iter()
             .find(|attr| attr.name == name)
@@ -404,10 +422,10 @@ impl Doc {
     fn indent_of(&self, index: usize) -> String {
         let mut current = Some(index);
         while let Some(at) = current {
-            if let Some(indent) = self.lone_indent(self.elements[at].start) {
+            if let Some(indent) = self.lone_indent(self.node(at).start) {
                 return indent.to_owned();
             }
-            current = self.elements[at].parent;
+            current = self.node(at).parent;
         }
         String::new()
     }
@@ -432,13 +450,13 @@ impl Doc {
     /// The text with `lines` added as the last children of `index`. A line
     /// holds its own indentation relative to the child level.
     pub(crate) fn append_child(&self, index: usize, lines: &[String]) -> String {
-        let element = &self.elements[index];
+        let element = self.node(index);
         let base = self.indent_of(index);
         let eol = self.eol();
         let child_indent = element
             .children
             .last()
-            .and_then(|last| self.lone_indent(self.elements[*last].start))
+            .and_then(|last| self.lone_indent(self.node(*last).start))
             .map_or_else(|| format!("{base}    "), str::to_owned);
         if element.self_closing {
             let tag = &self.text[element.start..element.end];
@@ -465,7 +483,7 @@ impl Doc {
 
     /// The text with `lines` added after the element at `index`, at its level.
     pub(crate) fn insert_after(&self, index: usize, lines: &[String]) -> String {
-        let element = &self.elements[index];
+        let element = self.node(index);
         let indent = self.indent_of(index);
         let block = format!("{}{}", self.eol(), self.joined(lines, &indent));
         self.splice(element.end, element.end, &block)
@@ -473,7 +491,7 @@ impl Doc {
 
     /// The text with `lines` added before the element at `index`, at its level.
     pub(crate) fn insert_before(&self, index: usize, lines: &[String]) -> String {
-        let element = &self.elements[index];
+        let element = self.node(index);
         let indent = self.indent_of(index);
         let eol = self.eol();
         let joined = self.joined(lines, &indent);
@@ -488,7 +506,7 @@ impl Doc {
     /// The text without the element at `index`, with its line when the
     /// element is alone on it.
     pub(crate) fn remove(&self, index: usize) -> String {
-        let element = &self.elements[index];
+        let element = self.node(index);
         let (mut from, mut to) = (element.start, element.end);
         if let Some(indent) = self.lone_indent(element.start) {
             let tail = &self.text[element.end..];
@@ -518,7 +536,7 @@ impl Doc {
         reason = "kept for the platform backends and the next stages of this module"
     )]
     pub(crate) fn set_attr(&self, index: usize, name: &str, value: &str) -> String {
-        let element = &self.elements[index];
+        let element = self.node(index);
         let encoded = encode(value);
         if let Some(attr) = element.attrs.iter().find(|attr| attr.name == name) {
             return self.splice(attr.value_span.0, attr.value_span.1, &encoded);
@@ -528,7 +546,10 @@ impl Doc {
         } else {
             element.open_end - 1
         };
-        while at > element.start && self.text.as_bytes()[at - 1] == b' ' && element.self_closing {
+        while at > element.start
+            && self.text.as_bytes().get(at - 1) == Some(&b' ')
+            && element.self_closing
+        {
             at -= 1;
         }
         self.splice(at, at, &format!(" {name}=\"{encoded}\""))

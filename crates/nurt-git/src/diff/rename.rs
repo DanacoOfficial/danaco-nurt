@@ -6,7 +6,7 @@
 // Responsibility:   Rename and copy detection.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rename and copy detection.
@@ -143,7 +143,9 @@ fn load_all(
 ) -> Result<Vec<(Candidate, bool)>, Error> {
     let mut out = Vec::with_capacity(list.len());
     for (index, deleted, entry) in list {
-        let pair = &pairs[*index];
+        let Some(pair) = pairs.get(*index) else {
+            continue;
+        };
         let path = if old_side {
             pair.old_path.clone().unwrap_or_else(|| pair.path.clone())
         } else {
@@ -169,6 +171,19 @@ fn load_all(
 /// A match: source index, destination index, score.
 type Match = (usize, usize, u32);
 
+/// Whether the candidate at `index` is taken; a candidate that does not exist
+/// counts as taken.
+fn is_taken(taken: &[bool], index: usize) -> bool {
+    taken.get(index).copied().unwrap_or(true)
+}
+
+/// Sets the mark of the candidate at `index`.
+fn mark_taken(taken: &mut [bool], index: usize, value: bool) {
+    if let Some(slot) = taken.get_mut(index) {
+        *slot = value;
+    }
+}
+
 fn pair_up(
     sources: &[(Candidate, bool)],
     destinations: &[(Candidate, bool)],
@@ -182,18 +197,24 @@ fn pair_up(
             .iter()
             .enumerate()
             .filter(|(index, (source, deleted))| {
-                (!*deleted || !source_taken[*index]) && source.content == destination.content
+                (!*deleted || !is_taken(&source_taken, *index))
+                    && source.content == destination.content
             })
             .map(|(index, _)| index)
             .collect();
         let preferred = identical
             .iter()
             .copied()
-            .find(|&index| base_name(&sources[index].0.path) == base_name(&destination.path))
+            .find(|&index| {
+                sources
+                    .get(index)
+                    .is_some_and(|source| base_name(&source.0.path) == base_name(&destination.path))
+            })
             .or_else(|| identical.first().copied());
         if let Some(source_index) = preferred {
-            source_taken[source_index] = sources[source_index].1;
-            destination_taken[destination_index] = true;
+            let deleted = sources.get(source_index).is_some_and(|source| source.1);
+            mark_taken(&mut source_taken, source_index, deleted);
+            mark_taken(&mut destination_taken, destination_index, true);
             matches.push((source_index, destination_index, 100));
         }
     }
@@ -208,18 +229,23 @@ fn pair_up(
         .collect();
     let mut scored = Vec::new();
     for (destination_index, (destination, _)) in destinations.iter().enumerate() {
-        if destination_taken[destination_index] {
+        if is_taken(&destination_taken, destination_index) {
             continue;
         }
         let destination_chunks = chunk_keys(&destination.content);
         for (source_index, (source, _)) in sources.iter().enumerate() {
-            if source_taken[source_index] || !compatible(&source.entry, &destination.entry) {
+            let Some(source_chunk) = source_chunks.get(source_index) else {
+                continue;
+            };
+            if is_taken(&source_taken, source_index)
+                || !compatible(&source.entry, &destination.entry)
+            {
                 continue;
             }
             let score = similarity(
                 &source.content,
                 &destination.content,
-                &source_chunks[source_index],
+                source_chunk,
                 &destination_chunks,
             );
             if score >= options.threshold {
@@ -229,11 +255,13 @@ fn pair_up(
     }
     scored.sort_by(|a, b| b.2.cmp(&a.2).then(a.1.cmp(&b.1)).then(a.0.cmp(&b.0)));
     for (source_index, destination_index, score) in scored {
-        if destination_taken[destination_index] || source_taken[source_index] {
+        if is_taken(&destination_taken, destination_index) || is_taken(&source_taken, source_index)
+        {
             continue;
         }
-        destination_taken[destination_index] = true;
-        source_taken[source_index] = sources[source_index].1;
+        mark_taken(&mut destination_taken, destination_index, true);
+        let deleted = sources.get(source_index).is_some_and(|source| source.1);
+        mark_taken(&mut source_taken, source_index, deleted);
         matches.push((source_index, destination_index, score));
     }
     matches
@@ -256,18 +284,17 @@ fn chunk_keys(data: &[u8]) -> Chunks<'_> {
     let text = !looks_binary(data);
     let mut counts: Chunks<'_> = HashMap::new();
     let mut start = 0;
-    while start < data.len() {
-        let rest = &data[start..];
+    while let Some(rest) = data.get(start..).filter(|rest| !rest.is_empty()) {
         let end = rest
             .iter()
             .take(CHUNK_MAX)
             .position(|&byte| byte == b'\n')
             .map_or(rest.len().min(CHUNK_MAX), |index| index + 1);
-        let chunk = &rest[..end];
+        let chunk = rest.get(..end).unwrap_or_default();
         let mut weight = chunk.len() as u64;
         let key = if text && chunk.ends_with(b"\r\n") {
             weight -= 1;
-            let mut joined = chunk[..chunk.len() - 2].to_vec();
+            let mut joined = chunk.get(..chunk.len() - 2).unwrap_or_default().to_vec();
             joined.push(b'\n');
             Cow::Owned(joined)
         } else {
@@ -310,16 +337,20 @@ fn apply_matches(
     let mut remove = vec![false; pairs.len()];
     let mut joined = Vec::new();
     for &(source_index, destination_index, score) in matches {
-        let (source, deleted) = &sources[source_index];
-        let (destination, _) = &destinations[destination_index];
+        let (Some((source, deleted)), Some((destination, _))) = (
+            sources.get(source_index),
+            destinations.get(destination_index),
+        ) else {
+            continue;
+        };
         let renamed = *deleted
             && !joined
                 .iter()
                 .any(|(pair, _): &(usize, FilePair)| *pair == source.pair);
         if renamed {
-            remove[source.pair] = true;
+            mark_taken(&mut remove, source.pair, true);
         }
-        remove[destination.pair] = true;
+        mark_taken(&mut remove, destination.pair, true);
         joined.push((
             source.pair,
             FilePair {
@@ -335,7 +366,7 @@ fn apply_matches(
     let mut out: Vec<FilePair> = pairs
         .into_iter()
         .enumerate()
-        .filter(|(index, _)| !remove[*index])
+        .filter(|(index, _)| !remove.get(*index).copied().unwrap_or(false))
         .map(|(_, pair)| pair)
         .chain(joined.into_iter().map(|(_, pair)| pair))
         .collect();

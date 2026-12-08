@@ -6,7 +6,7 @@
 // Responsibility:   Scanner of the Node-API functions that nurt-napi exports under their C names.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scanner of the exported Node-API functions.
@@ -47,8 +47,11 @@ pub(crate) fn exported_functions(directory: &Path) -> Result<Vec<String>, String
         names.extend(found);
     }
     names.sort();
-    if let Some(pair) = names.windows(2).find(|pair| pair[0] == pair[1]) {
-        return Err(format!("the function `{}` is defined twice", pair[0]));
+    if let Some(name) = names.windows(2).find_map(|pair| match pair {
+        [first, second] if first == second => Some(first),
+        _ => None,
+    }) {
+        return Err(format!("the function `{name}` is defined twice"));
     }
     Ok(names)
 }
