@@ -11,26 +11,13 @@
 
 name: vscode-extension
 
-# The jobs test and package run for a push and for a pull request, including a
-# pull request from a fork, that changes the extension or the grammar. The job
-# publish runs only for a release and reads secrets that a pull request never
-# receives. The event pull_request gives a fork a read-only token.
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
+# The event release publishes the packages of a published release.
 on:
-  push:
-    branches: [main, "release-*"]
-    paths:
-      - integrations/vscode/**
-      - editors/textmate/**
-      - .github/workflows/integrations-vscode.yml
-  pull_request:
-    branches: [main, "release-*"]
-    paths:
-      - integrations/vscode/**
-      - editors/textmate/**
-      - .github/workflows/integrations-vscode.yml
+  workflow_dispatch:
   release:
     types: [published]
-  workflow_dispatch:
 
 permissions:
   contents: read

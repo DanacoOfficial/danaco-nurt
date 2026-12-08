@@ -11,26 +11,9 @@
 
 name: go-binding
 
-# The workflow runs for a push and for a pull request, including a pull request
-# from a fork, that changes the binding, the library or the schemas. The event
-# pull_request gives a fork a read-only token and no secrets.
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
 on:
-  push:
-    branches: [main, "release-*"]
-    paths:
-      - "bindings/go/**"
-      - "crates/nurt-ffi/**"
-      - "conformance/bindings/**"
-      - "spec/schemas/**"
-      - ".github/workflows/bindings-go.yml"
-  pull_request:
-    branches: [main, "release-*"]
-    paths:
-      - "bindings/go/**"
-      - "crates/nurt-ffi/**"
-      - "conformance/bindings/**"
-      - "spec/schemas/**"
-      - ".github/workflows/bindings-go.yml"
   workflow_dispatch:
 
 permissions:

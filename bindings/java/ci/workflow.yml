@@ -11,31 +11,13 @@
 
 name: java-binding
 
-# The workflow runs for a push and for a pull request, including a pull request
-# from a fork, that changes the binding, the library or the schemas. The event
-# pull_request gives a fork a read-only token and no secrets.
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
+# The event release publishes the packages of a published release.
 on:
-  push:
-    branches: [main, "release-*"]
-    paths:
-      - "bindings/java/**"
-      - "crates/nurt-ffi/**"
-      - "crates/nurt-conformance/**"
-      - "conformance/bindings/**"
-      - "spec/schemas/**"
-      - ".github/workflows/bindings-java.yml"
-  pull_request:
-    branches: [main, "release-*"]
-    paths:
-      - "bindings/java/**"
-      - "crates/nurt-ffi/**"
-      - "crates/nurt-conformance/**"
-      - "conformance/bindings/**"
-      - "spec/schemas/**"
-      - ".github/workflows/bindings-java.yml"
+  workflow_dispatch:
   release:
     types: [published]
-  workflow_dispatch:
 
 permissions:
   contents: read

@@ -11,29 +11,13 @@
 
 name: python-binding
 
-# The workflow runs for a push and for a pull request, including a pull request
-# from a fork, that changes the binding, the header or the schemas. The event
-# pull_request gives a fork a read-only token and no secrets.
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
+# The event release publishes the packages of a published release.
 on:
-  push:
-    branches: [main, "release-*"]
-    paths:
-      - "bindings/python/**"
-      - "crates/nurt-ffi/include/nurt.h"
-      - "spec/schemas/**"
-      - "conformance/bindings/**"
-      - ".github/workflows/bindings-python.yml"
-  pull_request:
-    branches: [main, "release-*"]
-    paths:
-      - "bindings/python/**"
-      - "crates/nurt-ffi/include/nurt.h"
-      - "spec/schemas/**"
-      - "conformance/bindings/**"
-      - ".github/workflows/bindings-python.yml"
+  workflow_dispatch:
   release:
     types: [published]
-  workflow_dispatch:
 
 permissions:
   contents: read
