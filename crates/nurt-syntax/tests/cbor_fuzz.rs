@@ -85,20 +85,24 @@ fn hostile_length_headers_never_allocate_or_panic() {
         &[0xbb, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff],
     ];
     let mut rng = SplitMix::new(1);
+    let mut checked = 0_usize;
     for seed in seeds() {
         for header in headers {
             let at = rng.below(seed.len());
             let mut input = seed.clone();
             input.splice(at..at, header.iter().copied());
             check(&input);
+            checked += 1;
             let mut replaced = seed.clone();
             replaced.splice(
                 at..(at + header.len()).min(seed.len()),
                 header.iter().copied(),
             );
             check(&replaced);
+            checked += 1;
         }
     }
+    assert!(checked > 0);
 }
 
 #[test]

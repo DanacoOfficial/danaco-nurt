@@ -884,7 +884,8 @@ fn a_literal_that_can_be_compared_with_the_field_binds() {
         "processes |> filter cpu > 1.5",
         "processes |> filter name ~ /a/",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -897,7 +898,8 @@ fn the_cells_of_parse_and_split_bind_as_fields_of_the_next_stage() {
         "lines \"/tmp/a.csv\" |> split \",\" names: [\"id\", \"role\"] |> select id role",
         "lines \"/tmp/a.csv\" |> split \",\" names: [\"id\", \"role\"] |> group cells.role",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -947,7 +949,8 @@ fn membership_of_a_field_is_checked_against_a_literal() {
         "find \"/tmp\" |> filter 5 in flags",
         "find \"/tmp\" |> filter \"a\" in xattrs",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -978,7 +981,8 @@ fn arithmetic_with_a_field_is_checked_against_a_literal() {
         "jobs |> filter pid + 1 > 1",
         "jobs |> filter pid * 1.5 > 1",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -1014,7 +1018,8 @@ fn arguments_of_functions_are_checked_against_their_parameters() {
         "find \"/tmp\" |> filter starts_with(name, \"a\")",
         "jobs |> filter abs(exit_code) > 1",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -1040,7 +1045,8 @@ fn fields_of_lists_maps_bytes_and_ranges_are_checked_against_a_literal() {
         "read \"/tmp/a\" |> filter range == 1..2",
         "read \"/tmp/a\" |> filter 3 in range",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 
@@ -1052,7 +1058,8 @@ fn fields_of_any_type_are_left_to_the_evaluation() {
         "read \"/tmp/a\" |> filter lower(value) == \"a\"",
         "read \"/tmp/a\" |> filter value in 1..5",
     ] {
-        bound(&parsed(program));
+        let tree = bound(&parsed(program));
+        assert!(serde_json::to_string(&tree).is_ok(), "{program}");
     }
 }
 

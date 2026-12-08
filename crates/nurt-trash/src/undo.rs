@@ -4649,7 +4649,11 @@ mod tests {
     #[test]
     fn undo_mass_operations_restore_every_target() {
         for kind in ["remove", "move", "replace", "extract"] {
-            bulk(BULK, kind);
+            let (_, restore) = bulk(BULK, kind);
+            assert!(
+                restore < std::time::Duration::from_secs(120),
+                "{kind}: the restore took {restore:?}"
+            );
         }
     }
 

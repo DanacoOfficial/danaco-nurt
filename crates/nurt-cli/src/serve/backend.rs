@@ -441,14 +441,20 @@ mod tests {
         let (sender, receiver) = mpsc::channel();
         let events = Events::new(Some(sender), Some(&json!(1)));
         drop(receiver);
-        events.deliver(delivered(1, EventBody::Lifecycle(Lifecycle::Started)));
-        events.deliver(delivered(
-            2,
-            EventBody::Lifecycle(Lifecycle::Finished {
-                status: ReportStatus::Failed,
-                error: None,
-            }),
-        ));
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            events.deliver(delivered(1, EventBody::Lifecycle(Lifecycle::Started)));
+            events.deliver(delivered(
+                2,
+                EventBody::Lifecycle(Lifecycle::Finished {
+                    status: ReportStatus::Failed,
+                    error: None,
+                }),
+            ));
+        }));
+        assert!(
+            outcome.is_ok(),
+            "delivery to a client that is gone panicked"
+        );
     }
 
     #[test]

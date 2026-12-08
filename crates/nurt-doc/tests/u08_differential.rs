@@ -648,9 +648,9 @@ fn run_yq(yq: &Path, format: &Format, path: &str) -> Result<Json, String> {
     ))
 }
 
-fn check_records(format: &Format) {
+fn check_records(format: &Format) -> bool {
     let Some(yq) = recorded_yq() else {
-        return;
+        return true;
     };
     let stale: Vec<String> = records(format)
         .into_iter()
@@ -667,6 +667,7 @@ fn check_records(format: &Format) {
         stale.is_empty(),
         "the records differ from the output of yq; record them again: {stale:?}"
     );
+    true
 }
 
 #[test]
@@ -691,7 +692,7 @@ fn yaml_corpus_matches_recorded_yq_output() {
 
 #[test]
 fn yaml_records_match_yq_when_the_recorded_yq_version_is_installed() {
-    check_records(&YAML);
+    assert!(check_records(&YAML));
 }
 
 #[test]
@@ -710,17 +711,17 @@ fn streams_of_several_documents_are_lists_of_document_values() {
 
 #[test]
 fn xml_records_match_yq_when_the_recorded_yq_version_is_installed() {
-    check_records(&XML);
+    assert!(check_records(&XML));
 }
 
 #[test]
 fn json_records_match_yq_when_the_recorded_yq_version_is_installed() {
-    check_records(&JSON);
+    assert!(check_records(&JSON));
 }
 
 #[test]
 fn toml_records_match_yq_when_the_recorded_yq_version_is_installed() {
-    check_records(&TOML);
+    assert!(check_records(&TOML));
 }
 
 #[test]
