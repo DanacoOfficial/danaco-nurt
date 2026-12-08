@@ -40,11 +40,14 @@ readonly TYPES="feat|fix|perf|refactor|docs|test|build|ci|style|chore|revert"
 readonly AREAS="workspace deps ci spec catalog tables docs tools release repo bindings packaging integrations website"
 readonly MAX_SUBJECT=72
 
-if [ $# -ne 1 ]; then
-  echo "Usage: check-commits.sh <revision-range>" >&2
-  exit 2
-fi
-range=$1
+case $# in
+  1) range=$1 ;;
+  2) range="$1..$2" ;;
+  *)
+    echo "Usage: check-commits.sh <revision-range> | <base> <head>" >&2
+    exit 2
+    ;;
+esac
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
