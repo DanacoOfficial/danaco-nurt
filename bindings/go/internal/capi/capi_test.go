@@ -148,6 +148,9 @@ func TestStatusMatrixForInvalidArguments(t *testing.T) {
 
 	_, err = e.Space(invalidUTF8)
 	expectStatus(t, "nurt_space", err, Arg)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 func TestStatusMatrixForValidCalls(t *testing.T) {
@@ -185,6 +188,9 @@ func TestStatusMatrixForValidCalls(t *testing.T) {
 
 	_, err = e.Space("")
 	expectStatus(t, "nurt_space", err, OK)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 func TestExecutionStatuses(t *testing.T) {
@@ -285,6 +291,9 @@ func TestNULByteIsRejectedBeforeTheCall(t *testing.T) {
 	e := openEngine(t)
 	_, _, err := e.Parse("info\x00more", variantA)
 	expectStatus(t, "nurt_parse", err, Arg)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

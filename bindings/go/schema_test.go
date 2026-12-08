@@ -114,6 +114,9 @@ func TestRequestTypesMatchSchema(t *testing.T) {
 	expectSame(t, "response", jsonNames(Response{}), keys(s.Defs["response"].Properties))
 	expectSame(t, "rendered", jsonNames(Rendered{}), keys(s.Defs["rendered"].Properties))
 	expectSame(t, "rendered format", []string{string(FormatText), string(FormatMarkdown), string(FormatCompact)}, s.Defs["rendered"].Properties["format"].Enum)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 func TestReportTypesMatchSchema(t *testing.T) {
@@ -127,6 +130,9 @@ func TestReportTypesMatchSchema(t *testing.T) {
 		string(ReportPartial), string(ReportRolledBack), string(ReportFailed),
 	}
 	expectSame(t, "report status", statuses, s.Defs["status"].Enum)
+	if t.Failed() {
+		t.FailNow()
+	}
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
