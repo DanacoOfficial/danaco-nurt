@@ -66,7 +66,7 @@ Cargo.lock text linguist-generated=true
 # Captured output and data files whose trailing spaces and final blank lines are
 # part of the content are excluded from the whitespace check.
 branding/terminal/*.ansi -whitespace
-crates/nurt-pdf-extract/src/glyphlist-extended.txt -whitespace
+crates/third_party/nurt-pdf-extract/src/glyphlist-extended.txt -whitespace
 crates/nurt-proc/tests/data/output/download_progress.txt -whitespace
 crates/nurt-verify/tests/data/test/cargo/**/*.txt -whitespace
 tests/d1/corpus/migrate/**/*.expected -whitespace

@@ -59,7 +59,7 @@ if [ -f "$allow_file" ]; then
 fi
 
 scopes=" $AREAS "
-for dir in crates/*/; do
+for dir in crates/*/ crates/third_party/*/; do
   [ -d "$dir" ] || continue
   name=$(basename "$dir")
   scopes="$scopes${name#nurt-} "

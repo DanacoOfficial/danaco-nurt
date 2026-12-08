@@ -65,9 +65,9 @@ allowed list below, its origin and license are stated in a comment at the top
 of the file, the notices required by its license are added to `NOTICE`, and
 the file is listed with a reason in `tools/ci/hygiene-allow.txt`.
 
-The crate `crates/nurt-pdf-extract` is such a copy: the source of pdf-extract
+The crate `crates/third_party/nurt-pdf-extract` is such a copy: the source of pdf-extract
 0.12.1 (MIT), built on a newer release of lopdf than the upstream release
-allows. Its license text is `crates/nurt-pdf-extract/LICENSE-MIT`.
+allows. Its license text is `crates/third_party/nurt-pdf-extract/LICENSE-MIT`.
 
 ## Dependencies
 

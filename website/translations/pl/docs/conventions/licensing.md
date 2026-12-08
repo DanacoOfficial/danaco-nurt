@@ -65,9 +65,9 @@ poniższej liście dozwolonych, jego pochodzenie i licencja nie są podane w kom
 pliku, wymagane przez licencję noty nie są dodane do `NOTICE`, a
 plik nie jest wymieniony z uzasadnieniem w `tools/ci/hygiene-allow.txt`.
 
-Crate `crates/nurt-pdf-extract` jest taką kopią: źródło pdf-extract
+Crate `crates/third_party/nurt-pdf-extract` jest taką kopią: źródło pdf-extract
 0.12.1 (MIT), zbudowane na nowszym wydaniu lopdf, niż pozwala
-wydanie nadrzędne. Tekst jego licencji to `crates/nurt-pdf-extract/LICENSE-MIT`.
+wydanie nadrzędne. Tekst jego licencji to `crates/third_party/nurt-pdf-extract/LICENSE-MIT`.
 
 ## Zależności {#dependencies}
 

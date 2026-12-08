@@ -2,8 +2,8 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           crates/nurt-pdf-extract/Cargo.toml
-# Responsibility:   Configuration or catalog data of crates/nurt-pdf-extract/Cargo.toml.
+# Module:           crates/third_party/nurt-pdf-extract/Cargo.toml
+# Responsibility:   Configuration or catalog data of crates/third_party/nurt-pdf-extract/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.1, 2026-11-27
