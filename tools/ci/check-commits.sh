@@ -41,7 +41,7 @@ readonly AREAS="workspace deps ci spec catalog tables docs tools release repo bi
 readonly MAX_SUBJECT=72
 
 case $# in
-  1) range=$1 ;;
+  1) range="$1" ;;
   2) range="$1..$2" ;;
   *)
     echo "Usage: check-commits.sh <revision-range> | <base> <head>" >&2

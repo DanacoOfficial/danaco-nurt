@@ -25,7 +25,7 @@ repository_root=$(cd "$extension_root/../.." && pwd)
 source_file=${NURT_GRAMMAR_SOURCE:-$repository_root/editors/textmate/nurt.tmLanguage.json}
 target_file=${NURT_GRAMMAR_TARGET:-$extension_root/syntaxes/nurt.tmLanguage.json}
 
-if [[ ! -f $source_file ]]; then
+if [[ ! -f "$source_file" ]]; then
   printf 'error: grammar not found: %s\n' "$source_file" >&2
   printf 'the grammar is built with the language server; check out editors/textmate or set NURT_GRAMMAR_SOURCE\n' >&2
   exit 1

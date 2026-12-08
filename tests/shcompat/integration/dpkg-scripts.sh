@@ -31,7 +31,7 @@ files=$(find "$info" -type f \( -name '*.postinst' -o -name '*.preinst' -o -name
 [ -n "$files" ] || skip "no maintainer scripts in $info"
 
 # shellcheck disable=SC2086
-check_syntax $files
+check_syntax "$files"
 finish
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

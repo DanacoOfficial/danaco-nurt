@@ -68,7 +68,7 @@ main() {
   local install_dir="$version_dir/$tool_arch"
   local marker="$version_dir/$tool_arch.complete"
 
-  if [[ -f $marker && -x $install_dir/$binary ]]; then
+  if [[ -f "$marker" && -x "$install_dir/$binary" ]]; then
     printf 'using cached Danaco Nurt %s (%s)\n' "$version" "$tool_arch"
   else
     install_release "$version" "$target" "$verify" "$install_dir" "$binary"
@@ -99,7 +99,7 @@ install_release() {
     fetch "$url" "$work/$name" || die "cannot download $name for version $version"
   fi
 
-  if [[ $verify == true ]]; then
+  if [[ "$verify" == true ]]; then
     fetch "$base/v$version/checksums.txt" "$work/checksums.txt" ||
       die "cannot download checksums.txt for version $version; set 'verify' to false to skip verification"
     verify_checksum "$work/$name" "$name" "$work/checksums.txt"
@@ -122,10 +122,10 @@ publish_outputs() {
   local install_dir=$1 binary=$2 version=$3
   local out_path
   out_path=$(to_native_path "$install_dir/$binary")
-  if [[ -n ${GITHUB_PATH:-} ]]; then
+  if [[ -n "${GITHUB_PATH:-}" ]]; then
     to_native_path "$install_dir" >>"$GITHUB_PATH"
   fi
-  if [[ -n ${GITHUB_OUTPUT:-} ]]; then
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     {
       printf 'path=%s\n' "$out_path"
       printf 'version=%s\n' "$version"

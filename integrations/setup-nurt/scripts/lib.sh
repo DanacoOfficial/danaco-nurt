@@ -47,38 +47,38 @@ prerelease_cmp() {
   local LC_ALL=C
   local a=$1 b=$2 ia ib
   while :; do
-    if [[ -z $a && -z $b ]]; then
+    if [[ -z "$a" && -z "$b" ]]; then
       echo 0
       return
     fi
-    if [[ -z $a ]]; then
+    if [[ -z "$a" ]]; then
       echo -1
       return
     fi
-    if [[ -z $b ]]; then
+    if [[ -z "$b" ]]; then
       echo 1
       return
     fi
     case $a in
-      *.*) ia=${a%%.*}; a=${a#*.} ;;
-      *) ia=$a; a='' ;;
+      *.*) ia="${a%%.*}"; a="${a#*.}" ;;
+      *) ia="$a"; a='' ;;
     esac
     case $b in
-      *.*) ib=${b%%.*}; b=${b#*.} ;;
-      *) ib=$b; b='' ;;
+      *.*) ib="${b%%.*}"; b="${b#*.}" ;;
+      *) ib="$b"; b='' ;;
     esac
-    if [[ $ia =~ ^[0-9]+$ && $ib =~ ^[0-9]+$ ]]; then
-      if ((10#$ia < 10#$ib)); then echo -1; return; fi
-      if ((10#$ia > 10#$ib)); then echo 1; return; fi
-    elif [[ $ia =~ ^[0-9]+$ ]]; then
+    if [[ "$ia" =~ ^[0-9]+$ && "$ib" =~ ^[0-9]+$ ]]; then
+      if ((10#"$ia" < 10#"$ib")); then echo -1; return; fi
+      if ((10#"$ia" > 10#"$ib")); then echo 1; return; fi
+    elif [[ "$ia" =~ ^[0-9]+$ ]]; then
       echo -1
       return
-    elif [[ $ib =~ ^[0-9]+$ ]]; then
+    elif [[ "$ib" =~ ^[0-9]+$ ]]; then
       echo 1
       return
     else
-      if [[ $ia < $ib ]]; then echo -1; return; fi
-      if [[ $ia > $ib ]]; then echo 1; return; fi
+      if [[ "$ia" < "$ib" ]]; then echo -1; return; fi
+      if [[ "$ia" > "$ib" ]]; then echo 1; return; fi
     fi
   done
 }
@@ -89,23 +89,23 @@ semver_cmp() {
   semver_split "$1"
   a_major=$SV_MAJOR a_minor=$SV_MINOR a_patch=$SV_PATCH a_pre=$SV_PRE
   semver_split "$2"
-  if ((10#$a_major != 10#$SV_MAJOR)); then
+  if ((10#"$a_major" != 10#"$SV_MAJOR")); then
     ((10#$a_major < 10#$SV_MAJOR)) && echo -1 || echo 1
     return
   fi
-  if ((10#$a_minor != 10#$SV_MINOR)); then
+  if ((10#"$a_minor" != 10#"$SV_MINOR")); then
     ((10#$a_minor < 10#$SV_MINOR)) && echo -1 || echo 1
     return
   fi
-  if ((10#$a_patch != 10#$SV_PATCH)); then
+  if ((10#"$a_patch" != 10#"$SV_PATCH")); then
     ((10#$a_patch < 10#$SV_PATCH)) && echo -1 || echo 1
     return
   fi
-  if [[ -z $a_pre && -n $SV_PRE ]]; then
+  if [[ -z "$a_pre" && -n "$SV_PRE" ]]; then
     echo 1
     return
   fi
-  if [[ -n $a_pre && -z $SV_PRE ]]; then
+  if [[ -n "$a_pre" && -z "$SV_PRE" ]]; then
     echo -1
     return
   fi
@@ -128,10 +128,10 @@ partial_parse() {
     return 0
   fi
   local rest=$t
-  while [[ -n $rest ]]; do
+  while [[ -n "$rest" ]]; do
     case $rest in
-      *.*) part=${rest%%.*}; rest=${rest#*.} ;;
-      *) part=$rest; rest='' ;;
+      *.*) part="${rest%%.*}"; rest="${rest#*.}" ;;
+      *) part="$rest"; rest='' ;;
     esac
     case $part in
       x | X | '*') break ;;
@@ -163,14 +163,14 @@ partial_next() {
 expand_comparator() {
   local c=$1 op rest upper
   case $c in
-    '>='*) op='>='; rest=${c#>=} ;;
-    '<='*) op='<='; rest=${c#<=} ;;
-    '>'*) op='>'; rest=${c#>} ;;
-    '<'*) op='<'; rest=${c#<} ;;
-    '='*) op='='; rest=${c#=} ;;
-    '^'*) op='^'; rest=${c#^} ;;
-    '~'*) op='~'; rest=${c#\~} ;;
-    *) op='='; rest=$c ;;
+    '>='*) op='>='; rest="${c#>=}" ;;
+    '<='*) op='<='; rest="${c#<=}" ;;
+    '>'*) op='>'; rest="${c#>}" ;;
+    '<'*) op='<'; rest="${c#<}" ;;
+    '='*) op='='; rest="${c#=}" ;;
+    '^'*) op='^'; rest="${c#^}" ;;
+    '~'*) op='~'; rest="${c#\~}" ;;
+    *) op='='; rest="$c" ;;
   esac
   partial_parse "$rest" || return 1
   if ((P_N == 0)); then
@@ -257,11 +257,11 @@ set_satisfies() {
       [[ $op == '=' ]] && exact=1
       result=$(semver_cmp "$version" "$bound")
       case $op in
-        '=') [[ $result == 0 ]] || { set +f; return 1; } ;;
-        '>=') [[ $result != -1 ]] || { set +f; return 1; } ;;
-        '>') [[ $result == 1 ]] || { set +f; return 1; } ;;
-        '<') [[ $result == -1 ]] || { set +f; return 1; } ;;
-        '<=') [[ $result != 1 ]] || { set +f; return 1; } ;;
+        '=') [[ "$result" == 0 ]] || { set +f; return 1; } ;;
+        '>=') [[ "$result" != -1 ]] || { set +f; return 1; } ;;
+        '>') [[ "$result" == 1 ]] || { set +f; return 1; } ;;
+        '<') [[ "$result" == -1 ]] || { set +f; return 1; } ;;
+        '<=') [[ "$result" != 1 ]] || { set +f; return 1; } ;;
       esac
     done <<<"$bounds"
   done
@@ -291,13 +291,13 @@ select_version() {
   local file=$1 spec=$2 best='' v
   while IFS= read -r v; do
     [[ -n $v ]] || continue
-    if [[ $spec == latest ]]; then
+    if [[ "$spec" == latest ]]; then
       semver_split "$v"
       [[ -z $SV_PRE ]] || continue
     elif ! range_satisfies "$v" "$spec"; then
       continue
     fi
-    if [[ -z $best || $(semver_cmp "$v" "$best") == 1 ]]; then
+    if [[ -z "$best" || $(semver_cmp "$v" "$best") == 1 ]]; then
       best=$v
     fi
   done <"$file"
@@ -376,7 +376,7 @@ archive_name() {
 # Downloads URL $1 to file $2. file:// URLs are accepted.
 fetch() {
   local url=$1 dest=$2
-  if [[ -n ${GITHUB_TOKEN:-} && $url == https://api.github.com/* ]]; then
+  if [[ -n "${GITHUB_TOKEN:-}" && "$url" == https://api.github.com/* ]]; then
     curl --fail --silent --show-error --location --retry 3 \
       --header "Authorization: Bearer $GITHUB_TOKEN" --output "$dest" "$url"
   else

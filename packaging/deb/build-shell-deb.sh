@@ -46,9 +46,9 @@ output=
 while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage
     case $1 in
-        --version) version=$2 ;;
-        --arch) arch=$2 ;;
-        --output) output=$2 ;;
+        --version) version="$2" ;;
+        --arch) arch="$2" ;;
+        --output) output="$2" ;;
         *) usage ;;
     esac
     shift 2
@@ -64,7 +64,7 @@ esac
 
 case $version in
     *-*) deb_version=$(printf '%s' "$version" | sed 's/-/~/') ;;
-    *) deb_version=$version ;;
+    *) deb_version="$version" ;;
 esac
 
 work=$(mktemp -d)
