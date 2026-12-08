@@ -6,7 +6,7 @@
 // Responsibility:   Process trees of Unix systems: a new session and process group per run.
 // Dependencies:     libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process trees of Unix systems: a new session and process group per run.
@@ -855,6 +855,12 @@ impl Tree {
     /// Current processor time and resident memory of the group.
     pub(crate) fn sample(&self) -> Result<ResourceUsage> {
         self.membership.sample(self.pid)
+    }
+
+    /// A process of the group waited, at the last measurement, for a file
+    /// lock or for the disk, so the group is not stalled.
+    pub(crate) fn waiting(&self) -> bool {
+        self.membership.waiting()
     }
 
     /// Limit enforced by the kernel since the start.

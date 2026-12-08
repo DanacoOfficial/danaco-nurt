@@ -6,7 +6,7 @@
 // Responsibility:   Supervision of one started tree.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Supervision of one started tree.
@@ -370,6 +370,9 @@ impl Supervised {
             let usage = self.tree.sample()?;
             self.record_peak(usage);
             self.watchdog.observe_usage(active, usage);
+            if self.tree.waiting() {
+                self.watchdog.observe_wait(active);
+            }
             self.next_sample = self
                 .watchdog
                 .sample_interval()

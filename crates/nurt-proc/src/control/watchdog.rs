@@ -6,14 +6,15 @@
 // Responsibility:   Limit decisions of a running tree.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Limit decisions of a running tree.
 //!
 //! Times are active times: time since the start without the time spent
 //! suspended, so suspension counts neither towards `timeout` nor towards
-//! `idle_timeout`.
+//! `idle_timeout`. A tree is idle when it wrote no output, used no processor
+//! time and had no process that waited for a file lock or for the disk.
 
 use std::time::Duration;
 
@@ -37,7 +38,8 @@ pub(crate) enum Verdict {
     Cpu,
     /// Active time reached `timeout`.
     Timeout,
-    /// No output and no processor use for `idle_timeout`.
+    /// No output, no processor use and no wait for a lock or the disk for
+    /// `idle_timeout`.
     Idle,
 }
 
@@ -93,6 +95,13 @@ impl Watchdog {
             cpu_time: self.usage.cpu_time.max(usage.cpu_time),
             max_rss: usage.max_rss,
         };
+    }
+
+    /// Records that a process of the tree waited at active time `now` for a
+    /// file lock or for the disk. Such a tree waits for something outside it
+    /// and is not stalled; only `timeout` ends it.
+    pub(crate) fn observe_wait(&mut self, now: Duration) {
+        self.last_activity = now;
     }
 
     /// Limit reached at active time `now`, the most severe first.
@@ -208,6 +217,23 @@ mod tests {
         assert_eq!(watchdog.verdict(secs(130)), None);
         watchdog.observe_usage(secs(130), usage(900, 0));
         assert_eq!(watchdog.verdict(secs(140)), Some(Verdict::Idle));
+    }
+
+    #[test]
+    fn a_wait_for_a_lock_restarts_the_idle_window_but_not_the_time_limit() {
+        let mut watchdog = Watchdog::new(&ProcessLimits {
+            timeout: Some(secs(500)),
+            idle_timeout: Some(secs(60)),
+            ..limits()
+        });
+        for now in [50, 100, 150, 200] {
+            watchdog.observe_usage(secs(now), usage(0, 0));
+            watchdog.observe_wait(secs(now));
+            assert_eq!(watchdog.verdict(secs(now + 59)), None, "{now}");
+        }
+        assert_eq!(watchdog.verdict(secs(260)), Some(Verdict::Idle));
+        watchdog.observe_wait(secs(480));
+        assert_eq!(watchdog.verdict(secs(500)), Some(Verdict::Timeout));
     }
 
     #[test]

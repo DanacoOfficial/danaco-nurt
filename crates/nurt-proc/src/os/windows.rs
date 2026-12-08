@@ -6,7 +6,7 @@
 // Responsibility:   Process trees of Windows: one job object per run.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process trees of Windows: one job object per run.
@@ -466,6 +466,11 @@ impl Tree {
             ),
             max_rss: u64::try_from(limits.PeakJobMemoryUsed).unwrap_or(u64::MAX),
         })
+    }
+
+    /// The system gives no list of the processes that wait for a lock.
+    pub(crate) fn waiting(&self) -> bool {
+        false
     }
 
     /// Limit the job reported since the start.

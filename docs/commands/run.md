@@ -713,7 +713,7 @@ run ["bc", "-l"] coproc: "calc" close: true
 | `terminal` | `bool` | none | Run the program on a pseudoterminal: the terminal of the user in an interactive session, otherwise a captured one. Absent: a known interactive program gets one in a session. |
 | `answers` | `list<map<any>>` | none | Answers to the questions of a program on a captured terminal: a list of {prompt: /regex/, text: "answer"}; a question no answer matches ends the run with E_INTERACTIVE. |
 | `timeout` | `duration` | `0s` | Time limit of the program; 0s is no limit. |
-| `idle_timeout` | `duration` | `60s` | Time limit during which the program writes no output and uses no processor time; 0s is no limit. |
+| `idle_timeout` | `duration` | `60s` | Time limit during which the program writes no output, uses no processor time and waits for no file lock or disk; 0s is no limit. On Linux a program that waits for a lock that another process holds (`flock`, `fcntl`) or sits in an uninterruptible disk wait is not idle, and only `timeout` ends it. The changes of a run that a limit ended are recorded in full and `undo` reverts them; inside `steps` the whole entry is rolled back. |
 | `wait` | `duration \| enum(forever)` | `3s` | Time to wait for the program before it continues as a job; forever waits until timeout. |
 | `background` | `bool` | `false` | Start as a job at once, the same as wait: 0s. |
 | `merge_stderr` | `bool` | `false` | Merge standard error into standard output. |
