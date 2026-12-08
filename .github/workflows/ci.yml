@@ -6,7 +6,7 @@
 # Responsibility:   Runs the repository checks of a release, once on request: hygiene, formatting, clippy, tests on Linux and Windows, documentation, dependency policy, cross-target checks and the Linux acceptance of the Node.js host.
 # Dependencies:     tools/ci/repo-hygiene.sh, tools/ci/check-commits.sh, tests/acceptance/linux/prepare.sh, tests/acceptance/linux/node.sh
 # Author:           Danaco Official
-# Version:          0.1.8, 2026-12-07
+# Version:          0.1.8, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: CI
@@ -210,6 +210,15 @@ jobs:
       # development build exists before the tests run.
       - name: Build the command-line program
         run: cargo build -p nurt-cli --locked
+      # Undo and redo of every kind of change on the volumes of the runner; the
+      # scenarios of Windows check NTFS streams, ACLs, links and junctions.
+      - name: Undo acceptance
+        if: runner.os != 'Windows'
+        run: python3 -I tests/acceptance/linux/undo_files.py target/debug/nurt --results undo-results
+      - name: Undo acceptance (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\tests\acceptance\windows\undo.ps1 -Nurt target\debug\nurt.exe -ResultsDirectory undo-results
       - name: Install cargo-nextest
         uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
         with:
