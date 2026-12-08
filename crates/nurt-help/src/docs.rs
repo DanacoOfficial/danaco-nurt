@@ -6,7 +6,7 @@
 // Responsibility:   Documentation pages of commands and guides.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.6, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Documentation pages of commands and guides.
@@ -576,12 +576,14 @@ fn table_rows(body: &[&str]) -> Vec<Vec<String>> {
 fn parameter_rows(body: &[&str]) -> Vec<ParameterRow> {
     table_rows(body)
         .into_iter()
-        .filter(|cells| cells.len() >= 4)
-        .map(|cells| ParameterRow {
-            name: strip_ticks(&cells[0]),
-            ty: strip_ticks(&cells[1]),
-            default: strip_ticks(&cells[2]),
-            description: cells[3].clone(),
+        .filter_map(|cells| match cells.as_slice() {
+            [name, ty, default, description, ..] => Some(ParameterRow {
+                name: strip_ticks(name),
+                ty: strip_ticks(ty),
+                default: strip_ticks(default),
+                description: description.clone(),
+            }),
+            _ => None,
         })
         .collect()
 }
@@ -589,11 +591,13 @@ fn parameter_rows(body: &[&str]) -> Vec<ParameterRow> {
 fn error_rows(body: &[&str]) -> Vec<PageError> {
     table_rows(body)
         .into_iter()
-        .filter(|cells| cells.len() >= 3 && cells[0] != "Code")
-        .map(|cells| PageError {
-            code: strip_ticks(&cells[0]),
-            meaning: cells[1].clone(),
-            fix: cells[2].clone(),
+        .filter_map(|cells| match cells.as_slice() {
+            [code, meaning, fix, ..] if code != "Code" => Some(PageError {
+                code: strip_ticks(code),
+                meaning: meaning.clone(),
+                fix: fix.clone(),
+            }),
+            _ => None,
         })
         .collect()
 }

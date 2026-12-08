@@ -6,7 +6,7 @@
 // Responsibility:   Block clones (`FICLONE`) and byte copies (`copy_file_range`).
 // Dependencies:     nurt_contracts, rustix
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Block clones (`FICLONE`) and byte copies (`copy_file_range`).
@@ -182,9 +182,11 @@ impl Copier<'_> {
             }
             let mut written = 0;
             while written < read {
+                let Some(chunk) = buffer.get(written..read) else {
+                    break;
+                };
                 let offset = position + written as u64;
-                written +=
-                    retry(|| rustix::io::pwrite(self.destination, &buffer[written..read], offset))?;
+                written += retry(|| rustix::io::pwrite(self.destination, chunk, offset))?;
             }
             position += read as u64;
         }
@@ -255,9 +257,11 @@ impl Copier<'_> {
         let read = retry(|| rustix::io::pread(self.source, &mut buffer[..], position))?;
         let mut written = 0;
         while written < read {
+            let Some(chunk) = buffer.get(written..read) else {
+                break;
+            };
             let offset = position + written as u64;
-            written +=
-                retry(|| rustix::io::pwrite(self.destination, &buffer[written..read], offset))?;
+            written += retry(|| rustix::io::pwrite(self.destination, chunk, offset))?;
         }
         Ok(read)
     }

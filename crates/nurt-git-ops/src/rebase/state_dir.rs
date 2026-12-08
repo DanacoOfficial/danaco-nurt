@@ -6,7 +6,7 @@
 // Responsibility:   The state directory `rebase-merge/` of a rebase in progress.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The state directory `rebase-merge/` of a rebase in progress.
@@ -161,8 +161,9 @@ impl AuthorScript {
             let Some(at) = line.find_byte(b'=') else {
                 continue;
             };
-            let key = line[..at].to_str().unwrap_or_default();
-            fields.insert(key, shell_unquote(&line[at + 1..])?);
+            let (name, rest) = line.split_at(at);
+            let key = name.to_str().unwrap_or_default();
+            fields.insert(key, shell_unquote(rest.get(1..).unwrap_or_default())?);
         }
         let mut take = |key: &str| {
             fields.remove(key).ok_or_else(|| {

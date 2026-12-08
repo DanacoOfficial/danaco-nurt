@@ -6,7 +6,7 @@
 // Responsibility:   System.IO.File, Directory, FileInfo, DirectoryInfo and DriveInfo.
 // Dependencies:     nurt-ps-runtime, sysinfo
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system types.
@@ -28,7 +28,9 @@ use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::gateway::{GatewayOptions, nurt_string};
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{DateTimeKind, PsDateTime, TICKS_PER_SECOND, UNIX_EPOCH_TICKS, Value};
+use nurt_ps_runtime::value::{
+    DateTimeKind, PsDateTime, TICKS_PER_SECOND, UNIX_EPOCH_TICKS, Value, arg,
+};
 
 use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of};
 use crate::datefmt::{MAX_TICKS, utc_to_local};
@@ -289,13 +291,12 @@ fn glob_match(pattern: &[char], name: &[char], fold: bool) -> bool {
     };
     let (mut p, mut n) = (0usize, 0usize);
     let (mut star, mut mark) = (usize::MAX, 0usize);
-    while n < name.len() {
-        if p < pattern.len()
-            && (pattern[p] == '?' || (pattern[p] != '*' && eq(pattern[p], name[n])))
-        {
+    while let Some(&current) = name.get(n) {
+        let wanted = pattern.get(p).copied();
+        if wanted.is_some_and(|w| w == '?' || (w != '*' && eq(w, current))) {
             p += 1;
             n += 1;
-        } else if p < pattern.len() && pattern[p] == '*' {
+        } else if wanted == Some('*') {
             star = p;
             mark = n;
             p += 1;
@@ -307,7 +308,7 @@ fn glob_match(pattern: &[char], name: &[char], fold: bool) -> bool {
             return false;
         }
     }
-    while p < pattern.len() && pattern[p] == '*' {
+    while pattern.get(p) == Some(&'*') {
         p += 1;
     }
     p == pattern.len()
@@ -560,17 +561,17 @@ impl Module for FileModule {
         }
         let rules = Rules::of(cx);
         if name == "exists" {
-            if args[0].is_null() {
+            if arg(args, 0).is_null() {
                 return Ok(Some(Value::Bool(false)));
             }
-            let text = text_arg(cx, &args[0]);
+            let text = text_arg(cx, &arg(args, 0));
             if text.is_empty() {
                 return Ok(Some(Value::Bool(false)));
             }
             let path = crate::util::fs_path(cx, &text);
             return Ok(Some(Value::Bool(path.is_file())));
         }
-        let text = path_text(cx, &args[0], "path")?;
+        let text = path_text(cx, &arg(args, 0), "path")?;
         let path = crate::util::fs_path(cx, &text);
         let full = PathBuf::from(full_path(
             rules,
@@ -597,37 +598,37 @@ impl Module for FileModule {
             }
             ("writealltext", 2 | 3) => {
                 let enc = encoding_or_default(cx, args.get(2))?;
-                let text = text_arg(cx, &args[1]);
+                let text = text_arg(cx, &arg(args, 1));
                 write_file(cx, &full, &text_bytes(&enc, &text, true), false)?;
                 Ok(Some(Value::AutomationNull))
             }
             ("writealllines", 2 | 3) => {
                 let enc = encoding_or_default(cx, args.get(2))?;
-                let text = lines_text(cx, &args[1]);
+                let text = lines_text(cx, &arg(args, 1));
                 write_file(cx, &full, &text_bytes(&enc, &text, true), false)?;
                 Ok(Some(Value::AutomationNull))
             }
             ("writeallbytes", 2) => {
-                let bytes = to_bytes(cx, &args[1])?;
+                let bytes = to_bytes(cx, &arg(args, 1))?;
                 write_file(cx, &full, &bytes, false)?;
                 Ok(Some(Value::AutomationNull))
             }
             ("appendalltext", 2 | 3) => {
                 let enc = encoding_or_default(cx, args.get(2))?;
-                let text = text_arg(cx, &args[1]);
+                let text = text_arg(cx, &arg(args, 1));
                 let fresh = fs::metadata(&full).map_or(true, |m| m.len() == 0);
                 write_file(cx, &full, &text_bytes(&enc, &text, fresh), true)?;
                 Ok(Some(Value::AutomationNull))
             }
             ("appendalllines", 2 | 3) => {
                 let enc = encoding_or_default(cx, args.get(2))?;
-                let text = lines_text(cx, &args[1]);
+                let text = lines_text(cx, &arg(args, 1));
                 let fresh = fs::metadata(&full).map_or(true, |m| m.len() == 0);
                 write_file(cx, &full, &text_bytes(&enc, &text, fresh), true)?;
                 Ok(Some(Value::AutomationNull))
             }
             ("copy" | "move", 2 | 3) => {
-                let target_text = path_text(cx, &args[1], "destFileName")?;
+                let target_text = path_text(cx, &arg(args, 1), "destFileName")?;
                 let target = crate::util::fs_path(cx, &target_text);
                 let overwrite = args.get(2).is_some_and(|v| to_bool(cx, v));
                 if !full.is_file() {
@@ -677,8 +678,8 @@ impl Module for FileModule {
             ("openread", 1) => Ok(Some(open_file_stream(cx, &text, 3, 1)?)),
             ("openwrite", 1) => Ok(Some(open_file_stream(cx, &text, 4, 2)?)),
             ("open", 2..=4) => {
-                let mode =
-                    enum_arg(&args[1], FILE_MODE).ok_or_else(|| crate::util::arg_range("mode"))?;
+                let mode = enum_arg(&arg(args, 1), FILE_MODE)
+                    .ok_or_else(|| crate::util::arg_range("mode"))?;
                 let access = match args.get(2) {
                     Some(a) => {
                         enum_arg(a, FILE_ACCESS).ok_or_else(|| crate::util::arg_range("access"))?
@@ -693,13 +694,13 @@ impl Module for FileModule {
                 };
                 Ok(Some(open_file_stream(cx, &text, mode, access)?))
             }
-            ("opentext", 1) => Ok(Some(stream_reader(cx, &[args[0].clone()])?)),
+            ("opentext", 1) => Ok(Some(stream_reader(cx, &[arg(args, 0)])?)),
             ("createtext", 1) => {
                 let ty = crate::base::resolve_bt("System.IO.StreamWriter", &[])
                     .ok_or_else(|| RuntimeError::dotnet_unavailable("System.IO.StreamWriter"))?;
                 ty.entry
                     .module
-                    .construct(&ty, &[args[0].clone()], cx)
+                    .construct(&ty, &[arg(args, 0)], cx)
                     .map(Some)
             }
             ("appendtext", 1) => {
@@ -707,7 +708,7 @@ impl Module for FileModule {
                     .ok_or_else(|| RuntimeError::dotnet_unavailable("System.IO.StreamWriter"))?;
                 ty.entry
                     .module
-                    .construct(&ty, &[args[0].clone(), Value::Bool(true)], cx)
+                    .construct(&ty, &[arg(args, 0), Value::Bool(true)], cx)
                     .map(Some)
             }
             ("getlastwritetime", 1) => Ok(Some(time_value(&full, Which::Written, false))),
@@ -871,16 +872,16 @@ impl Module for DirectoryModule {
                 n,
             ) if n >= 1 => {
                 if name == "exists" {
-                    if args[0].is_null() {
+                    if arg(args, 0).is_null() {
                         return Ok(Some(Value::Bool(false)));
                     }
-                    let text = text_arg(cx, &args[0]);
+                    let text = text_arg(cx, &arg(args, 0));
                     if text.is_empty() {
                         return Ok(Some(Value::Bool(false)));
                     }
                     return Ok(Some(Value::Bool(crate::util::fs_path(cx, &text).is_dir())));
                 }
-                let text = path_text(cx, &args[0], "path")?;
+                let text = path_text(cx, &arg(args, 0), "path")?;
                 let path = crate::util::fs_path(cx, &text);
                 let full = PathBuf::from(full_path(
                     rules,
@@ -916,7 +917,7 @@ impl Module for DirectoryModule {
                     | "enumeratefiles"
                     | "enumeratedirectories"
                     | "enumeratefilesystementries" => {
-                        let entries = list_entries(cx, &text, &args[1..])?;
+                        let entries = list_entries(cx, &text, args.get(1..).unwrap_or_default())?;
                         let want_files = name.ends_with("files") || name.ends_with("entries");
                         let want_dirs = name.ends_with("directories") || name.ends_with("entries");
                         let items: Vec<String> = entries
@@ -931,7 +932,7 @@ impl Module for DirectoryModule {
                         None => Ok(Some(Value::Null)),
                     },
                     "move" => {
-                        let target_text = path_text(cx, &args[1], "destDirName")?;
+                        let target_text = path_text(cx, &arg(args, 1), "destDirName")?;
                         let target = crate::util::fs_path(cx, &target_text);
                         if !full.is_dir() {
                             return Err(io_error(
@@ -1196,14 +1197,14 @@ impl Module for InfoModule {
                 Ok(Some(Value::AutomationNull))
             }
             (true, "createsubdirectory", 1) => {
-                let sub = path_text(cx, &args[0], "path")?;
+                let sub = path_text(cx, &arg(args, 0), "path")?;
                 let target = combine2(rules, &full_text, &sub);
                 create_directory(cx, Path::new(&target))?;
                 Ok(Some(dir_info(&target)?))
             }
             (false, "create", 0) => Ok(Some(open_file_stream(cx, &full_text, 2, 3)?)),
             (false, "copyto", 1 | 2) => {
-                let target_text = path_text(cx, &args[0], "destFileName")?;
+                let target_text = path_text(cx, &arg(args, 0), "destFileName")?;
                 let target = crate::util::fs_path(cx, &target_text);
                 let overwrite = args.get(1).is_some_and(|v| to_bool(cx, v));
                 if !full.is_file() {
@@ -1224,7 +1225,7 @@ impl Module for InfoModule {
                 Ok(Some(file_info(&target_text)?))
             }
             (_, "moveto", 1 | 2) => {
-                let target_text = path_text(cx, &args[0], "destFileName")?;
+                let target_text = path_text(cx, &arg(args, 0), "destFileName")?;
                 let target = crate::util::fs_path(cx, &target_text);
                 let overwrite = args.get(1).is_some_and(|v| to_bool(cx, v));
                 if !full.exists() {
@@ -1250,8 +1251,8 @@ impl Module for InfoModule {
             (false, "openread", 0) => Ok(Some(open_file_stream(cx, &full_text, 3, 1)?)),
             (false, "openwrite", 0) => Ok(Some(open_file_stream(cx, &full_text, 4, 2)?)),
             (false, "open", 1..=3) => {
-                let mode =
-                    enum_arg(&args[0], FILE_MODE).ok_or_else(|| crate::util::arg_range("mode"))?;
+                let mode = enum_arg(&arg(args, 0), FILE_MODE)
+                    .ok_or_else(|| crate::util::arg_range("mode"))?;
                 let access = match args.get(1) {
                     Some(a) => {
                         enum_arg(a, FILE_ACCESS).ok_or_else(|| crate::util::arg_range("access"))?

@@ -276,8 +276,9 @@ impl Shell {
                 .trim()
                 .parse::<usize>()
                 .ok()
-                .filter(|number| *number >= 1 && *number <= items.len())
-                .map(|number| items[number - 1].clone())
+                .filter(|number| *number >= 1)
+                .and_then(|number| items.get(number - 1))
+                .cloned()
                 .unwrap_or_default();
             if !assign_scalar(self, variable, chosen, false)? {
                 return Ok(1);
@@ -311,8 +312,7 @@ impl Shell {
         let mut status = 0;
         let mut force = false;
         let mut index = 0;
-        while index < clauses.len() {
-            let clause = &clauses[index];
+        while let Some(clause) = clauses.get(index) {
             let hit = force || self.case_matches(clause, &subject)?;
             index += 1;
             if !hit {

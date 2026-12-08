@@ -6,7 +6,7 @@
 // Responsibility:   File system model that simulates power loss.
 // Dependencies:     nurt_contracts, nurt_fs, serde, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system model that simulates power loss.
@@ -677,7 +677,9 @@ impl Image {
                 if !self.ensure(*id, inits) {
                     return;
                 }
-                let bytes = torn.map_or(data.as_slice(), |prefix| &data[..prefix.min(data.len())]);
+                let bytes = torn.map_or(data.as_slice(), |prefix| {
+                    data.get(..prefix).unwrap_or(data.as_slice())
+                });
                 // Model of ext4 with `data=ordered`: the size of a file after
                 // a crash is the one of the last persisted inode, and bytes
                 // beyond it are not visible. The size grows only with data
@@ -852,6 +854,12 @@ impl State {
         self.clock_ns
     }
 
+    fn volume_at(&self, vol: usize, op: &str, path: &AbsPath) -> FsResult<&Volume> {
+        self.volumes
+            .get(vol)
+            .ok_or_else(|| error(FsErrorKind::Io, op, path))
+    }
+
     fn halted_error(op: &str, path: &AbsPath) -> FsError {
         error(FsErrorKind::Io, op, path)
     }
@@ -935,7 +943,7 @@ impl State {
         let vol = self
             .volume_of(path)
             .ok_or_else(|| error(FsErrorKind::NotFound, op, path))?;
-        let volume = &self.volumes[vol];
+        let volume = self.volume_at(vol, op, path)?;
         let names = Self::names(&volume.spec.mount, path);
         let mut current = ROOT_NODE;
         let mut current_body = volume.live.nodes.get(&current).map(|node| &node.body);
@@ -1001,10 +1009,9 @@ impl State {
     }
 
     fn node(&self, located: &Located) -> FsResult<&Node> {
-        self.volumes[located.vol]
-            .live
-            .nodes
-            .get(&located.id)
+        self.volumes
+            .get(located.vol)
+            .and_then(|volume| volume.live.nodes.get(&located.id))
             .ok_or_else(|| error(FsErrorKind::NotFound, "lookup", &located.path))
     }
 
@@ -1062,7 +1069,7 @@ impl State {
             created_ns: Some(node.meta.created_ns),
             changed_ns: Some(node.meta.changed_ns),
             file_id: FileId {
-                volume: self.volumes[vol].dev,
+                volume: self.volumes.get(vol).map_or(0, |volume| volume.dev),
                 low: id,
                 high: 0,
             },
@@ -1078,7 +1085,7 @@ impl State {
         op: &str,
         path: &AbsPath,
     ) -> FsResult<()> {
-        let volume = &self.volumes[vol];
+        let volume = self.volume_at(vol, op, path)?;
         let live = &volume.live;
         if live.used_inodes.saturating_add(inodes) > volume.spec.capacity_inodes
             || live.used_bytes.saturating_add(bytes) > volume.spec.capacity_bytes
@@ -1096,7 +1103,9 @@ impl State {
     }
 
     fn push(&mut self, vol: usize, op: Op) {
-        let volume = &mut self.volumes[vol];
+        let Some(volume) = self.volumes.get_mut(vol) else {
+            return;
+        };
         let seq = volume.next_seq;
         volume.next_seq += 1;
         let unsynced_dirs = op.dirs();
@@ -1119,9 +1128,10 @@ impl State {
             nlink: 0,
             stamp: 0,
         };
-        let volume = &mut self.volumes[vol];
-        volume.live.nodes.insert(id, node.clone());
-        volume.inits.insert(id, node);
+        if let Some(volume) = self.volumes.get_mut(vol) {
+            volume.live.nodes.insert(id, node.clone());
+            volume.inits.insert(id, node);
+        }
         id
     }
 
@@ -1146,7 +1156,9 @@ impl State {
     }
 
     fn make_durable(&mut self, vol: usize, selected: impl Fn(&Pending) -> bool) {
-        let volume = &mut self.volumes[vol];
+        let Some(volume) = self.volumes.get_mut(vol) else {
+            return;
+        };
         let (durable, rest): (Vec<Pending>, Vec<Pending>) = volume
             .pending
             .drain(..)
@@ -1185,8 +1197,10 @@ impl State {
             self.commit_metadata(vol);
             return;
         }
-        for pending in &mut self.volumes[vol].pending {
-            pending.unsynced_dirs.retain(|unsynced| *unsynced != dir);
+        if let Some(volume) = self.volumes.get_mut(vol) {
+            for pending in &mut volume.pending {
+                pending.unsynced_dirs.retain(|unsynced| *unsynced != dir);
+            }
         }
         self.make_durable(vol, |pending| match &pending.op {
             Op::Meta { id, .. } => *id == dir,
@@ -1474,7 +1488,8 @@ impl CrashFs {
 
     fn remove_entry(state: &mut State, path: &AbsPath, op: &str, directory: bool) -> FsResult<()> {
         let (slot, id) = state.existing_slot(path, op)?;
-        let node = state.volumes[slot.vol]
+        let node = state
+            .volume_at(slot.vol, op, path)?
             .live
             .nodes
             .get(&id)
@@ -1489,7 +1504,7 @@ impl CrashFs {
             }
             _ => {}
         }
-        if path == &state.volumes[slot.vol].spec.mount {
+        if path == &state.volume_at(slot.vol, op, path)?.spec.mount {
             return Err(error(FsErrorKind::InvalidPath, op, path));
         }
         state.stats.removals += 1;
@@ -1510,7 +1525,7 @@ impl CrashFs {
         if mode == RenameMode::NoReplace {
             return Err(error(FsErrorKind::Exists, "rename", path));
         }
-        let nodes = &state.volumes[to.vol].live.nodes;
+        let nodes = &state.volume_at(to.vol, "rename", path)?.live.nodes;
         let source_dir = matches!(
             nodes.get(&from.id).map(|node| &node.body),
             Some(Body::Dir(_))
@@ -1567,7 +1582,7 @@ impl CrashFs {
         let (source, data, meta) = Self::file_content(&state, src, op)?;
         let slot = state.slot(dst, op)?;
         if clone {
-            if !state.volumes[slot.vol].spec.features.reflink {
+            if !state.volume_at(slot.vol, op, dst)?.spec.features.reflink {
                 return Err(error(FsErrorKind::Unsupported, op, dst));
             }
             if source.vol != slot.vol {
@@ -1683,7 +1698,7 @@ impl CrashFs {
         let located = state.resolve(path, follow, op)?;
         let current = state.node(&located)?.meta.clone();
         let now = state.now();
-        let (meta, report) = change(&state.volumes[located.vol].spec, &current, now)?;
+        let (meta, report) = change(&state.volume_at(located.vol, op, path)?.spec, &current, now)?;
         state.push(
             located.vol,
             Op::Meta {
@@ -1695,7 +1710,10 @@ impl CrashFs {
     }
 
     fn remove_tree_entries(state: &State, root: &Located) -> Vec<(Entry, NodeId, bool, u64)> {
-        let nodes = &state.volumes[root.vol].live.nodes;
+        let Some(volume) = state.volumes.get(root.vol) else {
+            return Vec::new();
+        };
+        let nodes = &volume.live.nodes;
         let mut order = Vec::new();
         let mut stack = vec![(root.parent.clone(), root.id, false)];
         while let Some((entry, id, expanded)) = stack.pop() {
@@ -1781,7 +1799,7 @@ impl Fs for CrashFs {
         let mut state = self.state();
         state.check_read("read_dir", path)?;
         let located = state.resolve(path, Follow::Follow, "read_dir")?;
-        let nodes = &state.volumes[located.vol].live.nodes;
+        let nodes = &state.volume_at(located.vol, "read_dir", path)?.live.nodes;
         let Some(Body::Dir(entries)) = nodes.get(&located.id).map(|node| &node.body) else {
             return Err(error(FsErrorKind::NotADirectory, "read_dir", path));
         };
@@ -1843,7 +1861,7 @@ impl Fs for CrashFs {
         let vol = state
             .volume_of(path)
             .ok_or_else(|| error(FsErrorKind::NotFound, "volume", path))?;
-        let volume = &state.volumes[vol];
+        let volume = state.volume_at(vol, "volume", path)?;
         Ok(VolumeInfo {
             id: VolumeId {
                 dev: volume.dev,
@@ -1922,10 +1940,9 @@ impl FsWrite for CrashFs {
                 temp_counter,
                 ..
             } = &mut *state;
-            let node = volumes[located.vol]
-                .live
-                .nodes
-                .get(&located.id)
+            let node = volumes
+                .get(located.vol)
+                .and_then(|volume| volume.live.nodes.get(&located.id))
                 .ok_or_else(|| error(FsErrorKind::NotFound, "lookup", &located.path))?;
             let Body::Dir(entries) = &node.body else {
                 return Err(error(FsErrorKind::NotADirectory, "create_temp_in", dir));
@@ -1993,7 +2010,11 @@ impl FsWrite for CrashFs {
             return Err(error(FsErrorKind::CrossDevice, "rename", to));
         }
         if mode == RenameMode::NoReplace
-            && !state.volumes[target.vol].spec.features.rename_noreplace
+            && !state
+                .volume_at(target.vol, "rename", to)?
+                .spec
+                .features
+                .rename_noreplace
         {
             return Err(error(FsErrorKind::Unsupported, "rename", to));
         }
@@ -2019,7 +2040,12 @@ impl FsWrite for CrashFs {
         state.enter("exchange", a)?;
         let (first, a_entry) = Self::source(&state, a, "exchange")?;
         let (second, b_entry) = Self::source(&state, b, "exchange")?;
-        if !state.volumes[first.vol].spec.features.exchange {
+        if !state
+            .volume_at(first.vol, "exchange", a)?
+            .spec
+            .features
+            .exchange
+        {
             return Err(error(FsErrorKind::Unsupported, "exchange", a));
         }
         if first.vol != second.vol {
@@ -2050,7 +2076,12 @@ impl FsWrite for CrashFs {
         let mut state = self.state();
         state.enter("replace_with_backup", target)?;
         let (old, target_entry) = Self::source(&state, target, "replace_with_backup")?;
-        if !state.volumes[old.vol].spec.features.replace_with_backup {
+        if !state
+            .volume_at(old.vol, "replace_with_backup", target)?
+            .spec
+            .features
+            .replace_with_backup
+        {
             return Err(error(
                 FsErrorKind::Unsupported,
                 "replace_with_backup",
@@ -2066,7 +2097,10 @@ impl FsWrite for CrashFs {
                 replacement,
             ));
         }
-        let nodes = &state.volumes[old.vol].live.nodes;
+        let nodes = &state
+            .volume_at(old.vol, "replace_with_backup", target)?
+            .live
+            .nodes;
         let is_dir =
             |id: NodeId| matches!(nodes.get(&id).map(|node| &node.body), Some(Body::Dir(_)));
         if is_dir(old.id) || is_dir(new.id) || backup_slot.existing.is_some_and(is_dir) {
@@ -2094,7 +2128,12 @@ impl FsWrite for CrashFs {
         let mut state = self.state();
         state.enter("hard_link", new)?;
         let source = state.resolve(existing, Follow::NoFollow, "hard_link")?;
-        if !state.volumes[source.vol].spec.features.hardlink {
+        if !state
+            .volume_at(source.vol, "hard_link", new)?
+            .spec
+            .features
+            .hardlink
+        {
             return Err(error(FsErrorKind::Unsupported, "hard_link", new));
         }
         if matches!(state.node(&source)?.body, Body::Dir(_)) {
@@ -2300,10 +2339,10 @@ impl CrashWriter {
     }
 
     fn size(state: &State, vol: usize, id: NodeId) -> u64 {
-        state.volumes[vol]
-            .live
-            .nodes
-            .get(&id)
+        state
+            .volumes
+            .get(vol)
+            .and_then(|volume| volume.live.nodes.get(&id))
             .map_or(0, Image::node_size)
     }
 
@@ -2402,13 +2441,17 @@ impl WriteHandle for CrashWriter {
 
     fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         let mut state = self.enter("apply_meta")?;
-        let current = state.volumes[self.vol]
-            .live
-            .nodes
-            .get(&self.id)
+        let current = state
+            .volumes
+            .get(self.vol)
+            .and_then(|volume| volume.live.nodes.get(&self.id))
             .map(|node| node.meta.clone())
             .ok_or_else(|| error(FsErrorKind::NotFound, "apply_meta", &self.path))?;
-        let (next, report) = CrashFs::restored_meta(&state.volumes[self.vol].spec, &current, meta);
+        let (next, report) = CrashFs::restored_meta(
+            &state.volume_at(self.vol, "apply_meta", &self.path)?.spec,
+            &current,
+            meta,
+        );
         state.push(
             self.vol,
             Op::Meta {

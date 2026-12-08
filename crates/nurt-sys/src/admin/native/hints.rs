@@ -6,7 +6,7 @@
 // Responsibility:   The error of a system program that is not installed, with the correction that installs it.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The error of a system program that is not installed, with the correction
@@ -257,7 +257,7 @@ pub(crate) fn family_of(os_release: &str) -> Option<Family> {
 pub(crate) fn install_fix(program: &str, os_release: Option<&str>) -> Option<String> {
     let packages = packages(program)?;
     if let Some(family) = os_release.and_then(family_of) {
-        let package = packages[family.column()];
+        let package = packages.get(family.column()).copied()?;
         return Some(match family.manager() {
             Some(manager) => format!("package.install \"{package}\" manager: {manager}"),
             None => format!(
@@ -275,7 +275,11 @@ pub(crate) fn install_fix(program: &str, os_release: Option<&str>) -> Option<Str
     ];
     let lines: Vec<String> = families
         .iter()
-        .map(|family| family.command_line(packages[family.column()]))
+        .filter_map(|family| {
+            packages
+                .get(family.column())
+                .map(|package| family.command_line(package))
+        })
         .collect();
     Some(format!(
         "install the package that holds `{program}`: {}",

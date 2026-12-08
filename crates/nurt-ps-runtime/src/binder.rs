@@ -6,7 +6,7 @@
 // Responsibility:   Parameter metadata, validation attributes and parameter binding.
 // Dependencies:     nurt_ps_syntax, indexmap
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameter binding.
@@ -949,7 +949,9 @@ impl Interp {
                         }
                         continue;
                     };
-                    let param = &meta.params[index];
+                    let Some(param) = meta.params.get(index) else {
+                        continue;
+                    };
                     let supplied = if param.is_switch
                         || matches!(&param.ty, Some(ParamType::Text(t)) if t.eq_ignore_ascii_case("switch"))
                     {
@@ -999,15 +1001,13 @@ impl Interp {
             }
         }
         let mut queue: std::collections::VecDeque<Value> = positional.into();
-        let mut ordered: Vec<usize> = (0..meta.params.len())
-            .filter(|&i| {
-                let p = &meta.params[i];
-                !values.contains_key(&p.name) && !p.common && p.position.is_some()
-            })
+        let mut ordered: Vec<_> = meta
+            .params
+            .iter()
+            .filter(|p| !values.contains_key(&p.name) && !p.common && p.position.is_some())
             .collect();
-        ordered.sort_by_key(|&i| meta.params[i].position.unwrap_or(u32::MAX));
-        for index in ordered {
-            let param = &meta.params[index];
+        ordered.sort_by_key(|p| p.position.unwrap_or(u32::MAX));
+        for param in ordered {
             if queue.is_empty() {
                 break;
             }
@@ -1094,8 +1094,8 @@ impl Interp {
     }
 
     fn choose_set(&self, meta: &CommandMeta, candidates: &[String]) -> String {
-        if candidates.len() == 1 {
-            return candidates[0].clone();
+        if let [only] = candidates {
+            return only.clone();
         }
         if let Some(default) = &meta.default_set
             && candidates.iter().any(|c| c.eq_ignore_ascii_case(default))
@@ -1123,13 +1123,14 @@ impl Interp {
                 hits.push(index);
             }
         }
-        match hits.len() {
-            0 => Ok(None),
-            1 => Ok(Some(hits[0])),
+        match hits.as_slice() {
+            [] => Ok(None),
+            [only] => Ok(Some(*only)),
             _ => {
                 let names: Vec<String> = hits
                     .iter()
-                    .map(|&i| format!("-{}", meta.params[i].name))
+                    .filter_map(|&i| meta.params.get(i))
+                    .map(|param| format!("-{}", param.name))
                     .collect();
                 Err(Flow::from(bind_error(
                     "AmbiguousParameter",
@@ -1214,13 +1215,15 @@ impl Interp {
                     })
             })
         };
-        let mut by_value: Vec<usize> = (0..meta.params.len())
-            .filter(|&i| eligible(&meta.params[i], binding, false))
+        let mut by_value: Vec<_> = meta
+            .params
+            .iter()
+            .filter(|param| eligible(param, binding, false))
             .collect();
         let mut bound_value = false;
-        let mut sorted_pass: Vec<(usize, bool)> = Vec::new();
-        for &index in &by_value {
-            let exact = match &meta.params[index].ty {
+        let mut sorted_pass: Vec<(_, bool)> = Vec::new();
+        for &param in &by_value {
+            let exact = match &param.ty {
                 Some(ParamType::Resolved(ty)) => ty.is_instance(item),
                 None => false,
                 Some(ParamType::Text(text)) => {
@@ -1231,12 +1234,11 @@ impl Interp {
                             .unwrap_or(false)
                 }
             };
-            sorted_pass.push((index, exact));
+            sorted_pass.push((param, exact));
         }
         sorted_pass.sort_by_key(|(_, exact)| !*exact);
-        by_value = sorted_pass.iter().map(|(i, _)| *i).collect();
-        for index in by_value {
-            let param = &meta.params[index];
+        by_value = sorted_pass.iter().map(|(param, _)| *param).collect();
+        for param in by_value {
             if let Ok(converted) = self.convert_parameter(param, item.clone()) {
                 self.validate_parameter(param, &converted)?;
                 extra.insert(param.name.clone(), converted);
@@ -1244,15 +1246,13 @@ impl Interp {
                 break;
             }
         }
-        let by_name: Vec<usize> = (0..meta.params.len())
-            .filter(|&i| {
-                eligible(&meta.params[i], binding, true)
-                    && !extra.contains_key(&meta.params[i].name)
-            })
+        let by_name: Vec<_> = meta
+            .params
+            .iter()
+            .filter(|param| eligible(param, binding, true) && !extra.contains_key(&param.name))
             .collect();
         let mut bound_name = false;
-        for index in by_name {
-            let param = &meta.params[index];
+        for param in by_name {
             let mut names = vec![param.name.clone()];
             names.extend(param.aliases.clone());
             for name in names {

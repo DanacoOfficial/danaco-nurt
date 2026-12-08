@@ -6,7 +6,7 @@
 // Responsibility:   Byte-range changes of rows and cells.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Byte-range changes of rows and cells.
@@ -56,12 +56,11 @@ pub(crate) fn set(
         Target::Table => Err(whole_table(key)),
         Target::Cell { row, column } => {
             let text = cell_text(key, value)?;
-            Ok(set_cell(table, &table.rows()[row], column, &text)
-                .into_iter()
-                .collect())
+            let record = row_of(table, key, row)?;
+            Ok(set_cell(table, record, column, &text).into_iter().collect())
         }
         Target::Row(row) => {
-            let record = &table.rows()[row];
+            let record = row_of(table, key, row)?;
             let cells = row_texts(table, key, value, Some(record))?;
             Ok(set_row(table, record, &cells))
         }
@@ -76,8 +75,8 @@ pub(crate) fn set(
         }
         Target::NewRowCell { column } => {
             let text = cell_text(key, value)?;
-            let mut cells = vec![String::new(); column + 1];
-            cells[column] = text;
+            let mut cells = vec![String::new(); column];
+            cells.push(text);
             Ok(vec![append_row(table, bytes, &cells, None)])
         }
     }
@@ -99,17 +98,25 @@ pub(crate) fn remove(
     match target {
         Target::Table => Err(whole_table(key)),
         Target::Cell { row, column } => {
-            let record = &table.rows()[row];
+            let record = row_of(table, key, row)?;
             if column >= record.fields.len() {
                 return Ok(Vec::new());
             }
             Ok(set_cell(table, record, column, "").into_iter().collect())
         }
-        Target::Row(row) => Ok(vec![remove_record(bytes, &table.rows()[row])]),
+        Target::Row(row) => Ok(vec![remove_record(bytes, row_of(table, key, row)?)]),
         Target::NewRow | Target::NewRowCell { .. } => {
             Err(errors::key_not_found(key, "the row does not exist"))
         }
     }
+}
+
+/// The record `row` of the table, or the error for a row that does not exist.
+fn row_of<'t>(table: &'t Table, key: &KeyPath, row: usize) -> Result<&'t Record, Error> {
+    table
+        .rows()
+        .get(row)
+        .ok_or_else(|| errors::key_not_found(key, "the row does not exist"))
 }
 
 fn whole_table(key: &KeyPath) -> Error {
@@ -186,7 +193,10 @@ fn map_texts(
         if column >= cells.len() {
             cells.resize(column + 1, String::new());
         }
-        cells[column] = cell_text(key, value)?;
+        let text = cell_text(key, value)?;
+        if let Some(cell) = cells.get_mut(column) {
+            *cell = text;
+        }
     }
     if let Some(record) = current {
         let kept = record.fields.len().max(1);
@@ -248,7 +258,9 @@ fn set_row(table: &Table, record: &Record, cells: &[String]) -> Vec<Splice> {
     let mut splices: Vec<Splice> = Vec::new();
     for (column, text) in cells.iter().enumerate().take(old) {
         let sole = cells.len() == 1;
-        let field = &record.fields[column];
+        let Some(field) = record.fields.get(column) else {
+            continue;
+        };
         let unchanged = field.value == *text && !(sole && text.is_empty() && !field.quoted);
         if !unchanged {
             splices.push(Splice {
@@ -260,7 +272,7 @@ fn set_row(table: &Table, record: &Record, cells: &[String]) -> Vec<Splice> {
     let delimiter = char::from(table.dialect.delimiter);
     if cells.len() > old {
         let mut inserted = String::new();
-        for text in &cells[old..] {
+        for text in cells.iter().skip(old) {
             inserted.push(delimiter);
             inserted.push_str(&encode(table, text, false));
         }
@@ -269,7 +281,11 @@ fn set_row(table: &Table, record: &Record, cells: &[String]) -> Vec<Splice> {
             text: inserted,
         });
     } else if cells.len() < old {
-        let start = record.fields[cells.len() - 1].raw.end;
+        let start = cells
+            .len()
+            .checked_sub(1)
+            .and_then(|last| record.fields.get(last))
+            .map_or(record.span.end, |field| field.raw.end);
         splices.push(Splice {
             range: start..record.span.end,
             text: String::new(),
@@ -338,8 +354,8 @@ fn remove_record(bytes: &[u8], record: &Record) -> Splice {
         };
     }
     let start = record.span.start;
-    let before = match start.checked_sub(1).map(|index| bytes[index]) {
-        Some(b'\n') if start >= 2 && bytes[start - 2] == b'\r' => 2,
+    let before = match start.checked_sub(1).and_then(|index| bytes.get(index)) {
+        Some(b'\n') if start >= 2 && bytes.get(start - 2) == Some(&b'\r') => 2,
         Some(b'\n' | b'\r') => 1,
         _ => 0,
     };

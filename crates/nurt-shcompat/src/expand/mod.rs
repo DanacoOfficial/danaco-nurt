@@ -192,20 +192,24 @@ fn passwd_field(matches: impl Fn(&[&str]) -> bool) -> Option<String> {
     let passwd = std::fs::read_to_string("/etc/passwd").ok()?;
     passwd.lines().find_map(|line| {
         let fields: Vec<&str> = line.split(':').collect();
-        (fields.len() >= 6 && matches(&fields)).then(|| fields[5].to_owned())
+        let home = fields.get(5)?;
+        matches(&fields).then(|| (*home).to_owned())
     })
 }
 
 fn expand_tilde(host: &mut dyn Host, prefix: &str) -> Option<String> {
     let state = host.state();
     match prefix {
-        "" => state
-            .vars
-            .get_scalar("HOME")
-            .or_else(|| passwd_field(|fields| fields[2] == effective_uid().to_string())),
+        "" => state.vars.get_scalar("HOME").or_else(|| {
+            passwd_field(|fields| {
+                fields
+                    .get(2)
+                    .is_some_and(|uid| *uid == effective_uid().to_string())
+            })
+        }),
         "+" => state.vars.get_scalar("PWD"),
         "-" => state.vars.get_scalar("OLDPWD"),
-        user => passwd_field(|fields| fields[0] == user),
+        user => passwd_field(|fields| fields.first().is_some_and(|name| *name == user)),
     }
 }
 

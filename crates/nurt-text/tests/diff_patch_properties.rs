@@ -6,7 +6,7 @@
 // Responsibility:   Properties of differences and patches on generated texts.
 // Dependencies:     proptest
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Properties of differences and patches on generated texts.
@@ -15,6 +15,7 @@
 //! with a carriage return and lines that differ only in white space, so that
 //! repeated lines and ambiguous alignments are frequent.
 
+#![allow(clippy::indexing_slicing)]
 use nurt_text::diff::{Hunk, Unified, unified_diff};
 use nurt_text::patch::{ApplyOptions, FileChange, Patch, apply_hunks, plan};
 use proptest::prelude::*;

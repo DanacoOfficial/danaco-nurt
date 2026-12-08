@@ -6,11 +6,12 @@
 // Responsibility:   Document node tree with byte spans, positions, comments and style, and the builder of the tree.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::HashMap;
 use std::ops::Index;
+use std::sync::LazyLock;
 
 use nurt_contracts::keypath::{DocSelector, KeyPath, KeySegment};
 use nurt_contracts::services::{TextPosition, TextSpan};
@@ -277,7 +278,36 @@ pub struct TreeBuilder<'a> {
     text: &'a [u8],
     nodes: Vec<DocNode>,
     roots: Vec<NodeId>,
+    /// Node handed out for an identifier that the builder did not return.
+    spare: Option<DocNode>,
 }
+
+/// Node without content, for an identifier that its tree does not hold.
+fn blank_node() -> DocNode {
+    DocNode {
+        kind: NodeKind::Scalar,
+        name: None,
+        span: Span::default(),
+        key_span: None,
+        value_span: Span::default(),
+        start: TextPosition { line: 1, column: 1 },
+        end: TextPosition { line: 1, column: 1 },
+        value: None,
+        comment: None,
+        style: Style::default(),
+        anchor: None,
+        alias_of: None,
+        tag: None,
+        parent: None,
+        children: Vec::new(),
+        member_slot: 0,
+        member_total: 0,
+        same_name: (0, 1),
+    }
+}
+
+/// Blank node returned by the index of a tree for a foreign identifier.
+static NO_NODE: LazyLock<DocNode> = LazyLock::new(blank_node);
 
 impl<'a> TreeBuilder<'a> {
     /// Builder for a tree over `text`.
@@ -287,21 +317,21 @@ impl<'a> TreeBuilder<'a> {
             text,
             nodes: Vec::new(),
             roots: Vec::new(),
+            spare: None,
         }
     }
 
     /// Adds a node as the last child of `parent`, or as the root of the next
-    /// document when `parent` is `None`.
-    ///
-    /// # Panics
-    ///
-    /// Panics when `parent` was not returned by this builder.
+    /// document when `parent` is `None`. A `parent` that this builder did not
+    /// return gains no child.
     pub fn node(&mut self, parent: Option<NodeId>, spec: NodeSpec) -> NodeId {
         let id = NodeId(u32::try_from(self.nodes.len()).unwrap_or(u32::MAX));
         let value_span = spec.value_span.unwrap_or(spec.span);
         let kind = spec.kind.unwrap_or(NodeKind::Scalar);
         let member_slot = parent.map_or(0, |parent| {
-            let holder = &mut self.nodes[parent.index()];
+            let Some(holder) = self.nodes.get_mut(parent.index()) else {
+                return 0;
+            };
             let slot = holder.member_total;
             if kind != NodeKind::Comment {
                 holder.member_total += 1;
@@ -329,28 +359,32 @@ impl<'a> TreeBuilder<'a> {
             same_name: (0, 1),
         });
         match parent {
-            Some(parent) => self.nodes[parent.index()].children.push(id),
+            Some(parent) => {
+                if let Some(holder) = self.nodes.get_mut(parent.index()) {
+                    holder.children.push(id);
+                }
+            }
             None => self.roots.push(id),
         }
         id
     }
 
-    /// Marks `node` as an alias of `target`.
-    ///
-    /// # Panics
-    ///
-    /// Panics when `node` was not returned by this builder.
+    /// Marks `node` as an alias of `target`; a `node` that this builder did
+    /// not return is left alone.
     pub fn set_alias(&mut self, node: NodeId, target: NodeId) {
-        self.nodes[node.index()].alias_of = Some(target);
+        if let Some(found) = self.nodes.get_mut(node.index()) {
+            found.alias_of = Some(target);
+        }
     }
 
     /// Node added earlier, for adjusting spans after its children are known.
-    ///
-    /// # Panics
-    ///
-    /// Panics when `node` was not returned by this builder.
+    /// A `node` that this builder did not return gives a blank node that the
+    /// tree does not keep.
     pub fn node_mut(&mut self, node: NodeId) -> &mut DocNode {
-        &mut self.nodes[node.index()]
+        match self.nodes.get_mut(node.index()) {
+            Some(found) => found,
+            None => self.spare.get_or_insert_with(blank_node),
+        }
     }
 
     /// Computes line and column positions and returns the tree.
@@ -363,8 +397,14 @@ impl<'a> TreeBuilder<'a> {
         }
         for parent in 0..self.nodes.len() {
             let mut groups: HashMap<&str, Vec<usize>> = HashMap::new();
-            for child in &self.nodes[parent].children {
-                let node = &self.nodes[child.index()];
+            let children = self
+                .nodes
+                .get(parent)
+                .map_or(&[][..], |holder| holder.children.as_slice());
+            for child in children {
+                let Some(node) = self.nodes.get(child.index()) else {
+                    continue;
+                };
                 if node.kind != NodeKind::Comment
                     && let Some(name) = node.name.as_deref()
                 {
@@ -381,7 +421,9 @@ impl<'a> TreeBuilder<'a> {
                 })
                 .collect();
             for (index, same_name) in ranks {
-                self.nodes[index].same_name = same_name;
+                if let Some(node) = self.nodes.get_mut(index) {
+                    node.same_name = same_name;
+                }
             }
         }
         DocTree {
@@ -403,15 +445,20 @@ pub struct DocTree {
 impl Index<NodeId> for DocTree {
     type Output = DocNode;
 
-    /// # Panics
-    ///
-    /// Panics when `id` belongs to another tree and is out of range.
+    /// A blank node for an `id` of another tree that is out of range.
     fn index(&self, id: NodeId) -> &DocNode {
-        &self.nodes[id.index()]
+        self.node(id)
     }
 }
 
 impl DocTree {
+    /// Node with the identifier; a blank node for an identifier of another
+    /// tree that is out of range.
+    #[must_use]
+    pub fn node(&self, id: NodeId) -> &DocNode {
+        self.nodes.get(id.index()).unwrap_or(&NO_NODE)
+    }
+
     /// Node with the identifier, `None` for an identifier of another tree
     /// that is out of range.
     #[must_use]
@@ -479,7 +526,11 @@ impl DocTree {
             .unwrap_or_default()
             .iter()
             .copied()
-            .filter(|child| self.nodes[child.index()].kind != NodeKind::Comment)
+            .filter(|child| {
+                self.nodes
+                    .get(child.index())
+                    .is_some_and(|node| node.kind != NodeKind::Comment)
+            })
     }
 
     /// Zero-based index of the document whose root contains `id`.

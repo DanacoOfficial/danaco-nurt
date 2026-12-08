@@ -6,7 +6,7 @@
 // Responsibility:   Grammar of the call notation (variant B): stages, argument lists, the meaning of `name(…)` by position and sub-pipelines as arguments.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Grammar of the call notation (variant B): stages, argument lists, the
@@ -14,7 +14,7 @@
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 use nurt_contracts::ast::strip_for_hash;
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_syntax::parse::{ParseOptions, Variant, parse};

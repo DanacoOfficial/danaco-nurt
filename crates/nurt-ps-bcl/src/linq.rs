@@ -6,7 +6,7 @@
 // Responsibility:   System.Linq.Enumerable called statically with script block delegates.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Linq.Enumerable`.
@@ -21,7 +21,7 @@ use std::collections::HashSet;
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{HashKey, Value};
+use nurt_ps_runtime::value::{HashKey, Value, arg};
 use rust_decimal::Decimal;
 
 use crate::base::{BclType, MemberResult, Module, defs, make_generic, type_ref};
@@ -164,7 +164,7 @@ impl Module for EnumerableModule {
         let argc = args.len();
         match (name, argc) {
             ("range", 2) => {
-                let (start, count) = (to_i64(cx, &args[0])?, to_i64(cx, &args[1])?);
+                let (start, count) = (to_i64(cx, &arg(args, 0))?, to_i64(cx, &arg(args, 1))?);
                 if count < 0
                     || start
                         .checked_add(count - 1)
@@ -178,8 +178,8 @@ impl Module for EnumerableModule {
                 return Ok(Some(typed_array(cx, "System.Int32", items)));
             }
             ("repeat", 2) => {
-                let count = to_usize(cx, &args[1], "count")?;
-                return Ok(Some(Value::array(vec![args[0].clone(); count])));
+                let count = to_usize(cx, &arg(args, 1), "count")?;
+                return Ok(Some(Value::array(vec![arg(args, 0); count])));
             }
             ("empty", 0) => return Ok(Some(Value::array(Vec::new()))),
             _ => {}
@@ -246,13 +246,13 @@ impl Module for EnumerableModule {
         if !known {
             return Ok(None);
         }
-        let items = source_of(cx, &args[0])?;
+        let items = source_of(cx, &arg(args, 0))?;
         let delegate = args.get(1);
         let result: Value = match (name, argc) {
             ("where", 2) => {
                 let mut out = Vec::new();
                 for (i, item) in items.iter().enumerate() {
-                    let verdict = call_with_index(cx, &args[1], item, i)?;
+                    let verdict = call_with_index(cx, &arg(args, 1), item, i)?;
                     if cx.to_bool(&verdict) {
                         out.push(item.clone());
                     }
@@ -262,14 +262,14 @@ impl Module for EnumerableModule {
             ("select", 2) => {
                 let mut out = Vec::with_capacity(items.len());
                 for (i, item) in items.iter().enumerate() {
-                    out.push(call_with_index(cx, &args[1], item, i)?);
+                    out.push(call_with_index(cx, &arg(args, 1), item, i)?);
                 }
                 Value::array(out)
             }
             ("selectmany", 2) => {
                 let mut out = Vec::new();
                 for item in &items {
-                    let inner = call_value(cx, &args[1], vec![item.clone()])?;
+                    let inner = call_value(cx, &arg(args, 1), vec![item.clone()])?;
                     out.extend(value_list(cx, &inner));
                 }
                 Value::array(out)
@@ -291,18 +291,18 @@ impl Module for EnumerableModule {
                 }
                 let or_default = name.ends_with("ordefault");
                 let base = name.trim_end_matches("ordefault");
-                match (base, matched.len()) {
-                    (_, 0) if or_default => Value::Null,
-                    (_, 0) => {
+                match (base, matched.as_slice()) {
+                    (_, []) if or_default => Value::Null,
+                    (_, []) => {
                         return Err(no_match(if delegate.is_some() {
                             "Sequence contains no matching element"
                         } else {
                             "Sequence contains no elements"
                         }));
                     }
-                    ("first", _) => matched[0].clone(),
-                    ("last", n) => matched[n - 1].clone(),
-                    (_, 1) => matched[0].clone(),
+                    ("first", [first, ..]) => first.clone(),
+                    ("last", [.., last]) => last.clone(),
+                    (_, [only]) => only.clone(),
                     _ => return Err(no_match("Sequence contains more than one matching element")),
                 }
             }
@@ -316,7 +316,7 @@ impl Module for EnumerableModule {
             ("count" | "longcount", 2) => {
                 let mut n = 0i64;
                 for item in &items {
-                    if call_bool(cx, &args[1], vec![item.clone()])? {
+                    if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
                         n += 1;
                     }
                 }
@@ -329,7 +329,7 @@ impl Module for EnumerableModule {
             ("any", 1) => Value::Bool(!items.is_empty()),
             ("any", 2) => {
                 for item in &items {
-                    if call_bool(cx, &args[1], vec![item.clone()])? {
+                    if call_bool(cx, &arg(args, 1), vec![item.clone()])? {
                         return Ok(Some(Value::Bool(true)));
                     }
                 }
@@ -337,7 +337,7 @@ impl Module for EnumerableModule {
             }
             ("all", 2) => {
                 for item in &items {
-                    if !call_bool(cx, &args[1], vec![item.clone()])? {
+                    if !call_bool(cx, &arg(args, 1), vec![item.clone()])? {
                         return Ok(Some(Value::Bool(false)));
                     }
                 }
@@ -360,9 +360,9 @@ impl Module for EnumerableModule {
                     .ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
                 let mut pairs = Vec::with_capacity(items.len());
                 for item in &items {
-                    let key = call_value(cx, &args[1], vec![item.clone()])?;
+                    let key = call_value(cx, &arg(args, 1), vec![item.clone()])?;
                     let value = if argc == 3 {
-                        call_value(cx, &args[2], vec![item.clone()])?
+                        call_value(cx, &arg(args, 2), vec![item.clone()])?
                     } else {
                         item.clone()
                     };
@@ -379,22 +379,24 @@ impl Module for EnumerableModule {
                 let mut seen: HashSet<HashKey> = HashSet::new();
                 let mut out = Vec::new();
                 for item in items {
-                    let key = call_value(cx, &args[1], vec![item.clone()])?;
+                    let key = call_value(cx, &arg(args, 1), vec![item.clone()])?;
                     if seen.insert(HashKey::from_value(&key, true)) {
                         out.push(item);
                     }
                 }
                 Value::array(out)
             }
-            ("orderby", 2) => Value::array(sorted(cx, &items, Some(&args[1]), false)?),
-            ("orderbydescending", 2) => Value::array(sorted(cx, &items, Some(&args[1]), true)?),
+            ("orderby", 2) => Value::array(sorted(cx, &items, Some(&arg(args, 1)), false)?),
+            ("orderbydescending", 2) => {
+                Value::array(sorted(cx, &items, Some(&arg(args, 1)), true)?)
+            }
             ("order", 1) => Value::array(sorted(cx, &items, None, false)?),
             ("orderdescending", 1) => Value::array(sorted(cx, &items, None, true)?),
             ("sum", 1) => numeric_total(cx, &items)?,
             ("sum", 2) => {
                 let mut mapped = Vec::with_capacity(items.len());
                 for item in &items {
-                    mapped.push(call_value(cx, &args[1], vec![item.clone()])?);
+                    mapped.push(call_value(cx, &arg(args, 1), vec![item.clone()])?);
                 }
                 numeric_total(cx, &mapped)?
             }
@@ -423,10 +425,9 @@ impl Module for EnumerableModule {
                         None => item.clone(),
                     });
                 }
-                if mapped.is_empty() {
+                let Some(mut best) = mapped.first().cloned() else {
                     return Err(no_match("Sequence contains no elements"));
-                }
-                let mut best = mapped[0].clone();
+                };
                 for v in mapped.iter().skip(1) {
                     let order = compare(cx, v, &best);
                     if (name == "max" && order == Ordering::Greater)
@@ -438,11 +439,10 @@ impl Module for EnumerableModule {
                 best
             }
             ("maxby" | "minby", 2) => {
-                let pairs = keyed(cx, &items, Some(&args[1]))?;
-                if pairs.is_empty() {
+                let pairs = keyed(cx, &items, Some(&arg(args, 1)))?;
+                let Some(mut best) = pairs.first().cloned() else {
                     return Err(no_match("Sequence contains no elements"));
-                }
-                let mut best = pairs[0].clone();
+                };
                 for p in pairs.iter().skip(1) {
                     let order = compare(cx, &p.0, &best.0);
                     if (name == "maxby" && order == Ordering::Greater)
@@ -459,27 +459,27 @@ impl Module for EnumerableModule {
                 Value::array(r)
             }
             ("skip", 2) => {
-                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &args[1])?.max(0));
+                let n = to_i64(cx, &arg(args, 1))?.max(0) as usize;
                 Value::array(items.into_iter().skip(n).collect())
             }
             ("take", 2) => {
-                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &args[1])?.max(0));
+                let n = to_i64(cx, &arg(args, 1))?.max(0) as usize;
                 Value::array(items.into_iter().take(n).collect())
             }
             ("skiplast", 2) => {
-                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &args[1])?.max(0));
+                let n = to_i64(cx, &arg(args, 1))?.max(0) as usize;
                 let keep = items.len().saturating_sub(n);
                 Value::array(items.into_iter().take(keep).collect())
             }
             ("takelast", 2) => {
-                let n = num_traits::AsPrimitive::<usize>::as_(to_i64(cx, &args[1])?.max(0));
+                let n = to_i64(cx, &arg(args, 1))?.max(0) as usize;
                 let skip = items.len().saturating_sub(n);
                 Value::array(items.into_iter().skip(skip).collect())
             }
             ("skipwhile" | "takewhile", 2) => {
                 let mut cut = items.len();
                 for (i, item) in items.iter().enumerate() {
-                    if !call_bool(cx, &args[1], vec![item.clone()])? {
+                    if !call_bool(cx, &arg(args, 1), vec![item.clone()])? {
                         cut = i;
                         break;
                     }
@@ -492,26 +492,26 @@ impl Module for EnumerableModule {
             }
             ("concat", 2) => {
                 let mut all = items;
-                all.extend(source_of(cx, &args[1])?);
+                all.extend(source_of(cx, &arg(args, 1))?);
                 Value::array(all)
             }
             ("append", 2) => {
                 let mut all = items;
-                all.push(args[1].clone());
+                all.push(arg(args, 1));
                 Value::array(all)
             }
             ("prepend", 2) => {
-                let mut all = vec![args[1].clone()];
+                let mut all = vec![arg(args, 1)];
                 all.extend(items);
                 Value::array(all)
             }
             ("union", 2) => {
                 let mut all = items;
-                all.extend(source_of(cx, &args[1])?);
+                all.extend(source_of(cx, &arg(args, 1))?);
                 Value::array(distinct(all))
             }
             ("intersect" | "except", 2) => {
-                let other: HashSet<HashKey> = source_of(cx, &args[1])?
+                let other: HashSet<HashKey> = source_of(cx, &arg(args, 1))?
                     .iter()
                     .map(|v| HashKey::from_value(v, true))
                     .collect();
@@ -523,11 +523,11 @@ impl Module for EnumerableModule {
                 Value::array(distinct(filtered))
             }
             ("zip", 2 | 3) => {
-                let second = source_of(cx, &args[1])?;
+                let second = source_of(cx, &arg(args, 1))?;
                 let mut out = Vec::new();
                 for (a, b) in items.iter().zip(second.iter()) {
                     if argc == 3 {
-                        out.push(call_value(cx, &args[2], vec![a.clone(), b.clone()])?);
+                        out.push(call_value(cx, &arg(args, 2), vec![a.clone(), b.clone()])?);
                     } else {
                         out.push(Value::array(vec![a.clone(), b.clone()]));
                     }
@@ -536,14 +536,14 @@ impl Module for EnumerableModule {
             }
             ("contains", 2) => {
                 for item in &items {
-                    if cx.equals(item, &args[1], true) {
+                    if cx.equals(item, &arg(args, 1), true) {
                         return Ok(Some(Value::Bool(true)));
                     }
                 }
                 Value::Bool(false)
             }
             ("sequenceequal", 2) => {
-                let other = source_of(cx, &args[1])?;
+                let other = source_of(cx, &arg(args, 1))?;
                 if other.len() != items.len() {
                     return Ok(Some(Value::Bool(false)));
                 }
@@ -555,7 +555,7 @@ impl Module for EnumerableModule {
                 Value::Bool(true)
             }
             ("elementat" | "elementatordefault", 2) => {
-                let i = to_i64(cx, &args[1])?;
+                let i = to_i64(cx, &arg(args, 1))?;
                 match usize::try_from(i).ok().and_then(|i| items.get(i)) {
                     Some(v) => v.clone(),
                     None if name == "elementatordefault" => Value::Null,
@@ -575,19 +575,19 @@ impl Module for EnumerableModule {
                     return Err(no_match("Sequence contains no elements"));
                 };
                 for item in iter {
-                    acc = call_value(cx, &args[1], vec![acc, item])?;
+                    acc = call_value(cx, &arg(args, 1), vec![acc, item])?;
                 }
                 acc
             }
             ("aggregate", 3) => {
-                let mut acc = args[1].clone();
+                let mut acc = arg(args, 1);
                 for item in items {
-                    acc = call_value(cx, &args[2], vec![acc, item])?;
+                    acc = call_value(cx, &arg(args, 2), vec![acc, item])?;
                 }
                 acc
             }
             ("chunk", 2) => {
-                let size = to_usize(cx, &args[1], "size")?;
+                let size = to_usize(cx, &arg(args, 1), "size")?;
                 if size == 0 {
                     return Err(arg_range("size"));
                 }

@@ -6,7 +6,7 @@
 // Responsibility:   Collection of the reasons that make an effect irreversible.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Collection of the reasons that make an effect irreversible.
@@ -41,16 +41,16 @@ pub fn collect_irreversible(
         let Some(reason) = target.change.irreversible else {
             continue;
         };
-        let index = match by_reason.iter().position(|(known, _)| *known == reason) {
-            Some(index) => index,
+        let entry = match by_reason.iter().position(|(known, _)| *known == reason) {
+            Some(index) => by_reason.get_mut(index),
             None => {
                 by_reason.push((reason, Hits::default()));
-                by_reason.len() - 1
+                by_reason.last_mut()
             }
         };
-        by_reason[index]
-            .1
-            .push(target.change.path.as_str(), None, || None);
+        if let Some((_, hits)) = entry {
+            hits.push(target.change.path.as_str(), None, || None);
+        }
     }
     let mut entries: Vec<IrreversibleEntry> = by_reason
         .into_iter()

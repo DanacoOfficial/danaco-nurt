@@ -6,7 +6,7 @@
 // Responsibility:   Element tree built from the `tree-sitter-html` syntax tree.
 // Dependencies:     tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Element tree built from the `tree-sitter-html` syntax tree.
@@ -45,8 +45,7 @@ impl Element {
     pub(crate) fn descendants(&self) -> Vec<&Element> {
         let mut out = vec![self];
         let mut index = 0;
-        while index < out.len() {
-            let current = out[index];
+        while let Some(&current) = out.get(index) {
             index += 1;
             for child in &current.children {
                 if let Node::Element(element) = child {

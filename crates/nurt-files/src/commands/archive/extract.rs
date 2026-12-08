@@ -6,7 +6,7 @@
 // Responsibility:   `archive.extract`: extracts an archive into a directory.
 // Dependencies:     nurt_archive, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `archive.extract`: extracts an archive into a directory.
@@ -314,12 +314,14 @@ impl EffectStage for ArchiveExtract {
         let preserved = tx.preserve(&state.targets)?;
         let mut applied: Vec<Option<Applied>> = vec![None; state.steps.len()];
         let mut by_ordinal = HashMap::new();
-        for (slot, step) in state.steps.iter().enumerate() {
+        for (slot, (step, kept)) in state.steps.iter().zip(&preserved).enumerate() {
             match step {
                 Step::Directory { mode } => {
                     ctx.checkpoint()?;
-                    applied[slot] =
-                        Some(tx.apply(preserved[slot].index, Mutation::CreateDir { mode: *mode })?);
+                    let done = tx.apply(kept.index, Mutation::CreateDir { mode: *mode })?;
+                    if let Some(entry) = applied.get_mut(slot) {
+                        *entry = Some(done);
+                    }
                 }
                 Step::File { ordinal, mode } => {
                     by_ordinal.insert(*ordinal, (slot, *mode));
@@ -334,15 +336,20 @@ impl EffectStage for ArchiveExtract {
             let Some(&(slot, mode)) = by_ordinal.get(&entry.ordinal) else {
                 return Ok(());
             };
+            let Some(kept) = preserved.get(slot) else {
+                return Ok(());
+            };
             let writer = FileWriter {
                 fs,
                 ctx,
-                index: preserved[slot].index,
+                index: kept.index,
                 mode,
             };
             match writer.write(&mut *tx, content, &mut buffer) {
                 Ok(done) => {
-                    applied[slot] = Some(done);
+                    if let Some(entry) = applied.get_mut(slot) {
+                        *entry = Some(done);
+                    }
                     Ok(())
                 }
                 Err(Failure::Archive(error)) => Err(error),
@@ -351,7 +358,7 @@ impl EffectStage for ArchiveExtract {
         });
         streamed.map_err(|error| carried.resolve(&error, &state.archive))?;
 
-        for (slot, step) in state.steps.iter().enumerate() {
+        for (slot, (step, kept)) in state.steps.iter().zip(&preserved).enumerate() {
             let mutation = match step {
                 Step::HardLink { existing } => Mutation::CreateHardLink {
                     existing: existing.clone(),
@@ -363,7 +370,10 @@ impl EffectStage for ArchiveExtract {
                 Step::Directory { .. } | Step::File { .. } => continue,
             };
             ctx.checkpoint()?;
-            applied[slot] = Some(tx.apply(preserved[slot].index, mutation)?);
+            let done = tx.apply(kept.index, mutation)?;
+            if let Some(entry) = applied.get_mut(slot) {
+                *entry = Some(done);
+            }
         }
 
         let changes = applied_changes(&state.targets, &preserved, applied, &state.archive)?;
@@ -448,7 +458,12 @@ impl FileWriter<'_> {
             if read == 0 {
                 break;
             }
-            handle.write_all(&buffer[..read]).map_err(write_error)?;
+            let chunk = buffer.get(..read).ok_or_else(|| {
+                Failure::Archive(ArchiveError::Io(std::io::Error::other(
+                    "the reader returned more bytes than the buffer holds",
+                )))
+            })?;
+            handle.write_all(chunk).map_err(write_error)?;
         }
         handle.flush().map_err(write_error)?;
         if let Some(mode) = self.mode {

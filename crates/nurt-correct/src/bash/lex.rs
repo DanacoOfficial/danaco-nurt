@@ -6,7 +6,7 @@
 // Responsibility:   POSIX shell lexer for commands written in bash notation.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! POSIX shell lexer for commands written in bash notation.
@@ -425,12 +425,11 @@ impl Lexer {
             }
         }
         if let Some(&index) = self.pending_here_docs.first() {
-            let span = self.tokens[index].span;
-            return Err(error_at(
-                span.line,
-                span.column,
-                "here-document without a body",
-            ));
+            let (line, column) = self
+                .tokens
+                .get(index)
+                .map_or((1, 1), |token| (token.span.line, token.span.column));
+            return Err(error_at(line, column, "here-document without a body"));
         }
         Ok(self.tokens)
     }
@@ -490,7 +489,12 @@ impl Lexer {
         let begin = self.pos;
         self.bump();
         self.balanced(start, '(', ')')?;
-        let raw: String = self.chars[begin..self.pos].iter().collect();
+        let raw: String = self
+            .chars
+            .get(begin..self.pos)
+            .unwrap_or_default()
+            .iter()
+            .collect();
         let word = Word {
             raw: raw.clone(),
             parts: vec![WordPart::Literal {
@@ -563,7 +567,11 @@ impl Lexer {
             ));
         }
         let span = self.span_from(start);
-        if let PosixTokenKind::Redirect(redirect) = &mut self.tokens[operator_index].kind {
+        if let Some(PosixTokenKind::Redirect(redirect)) = self
+            .tokens
+            .get_mut(operator_index)
+            .map(|token| &mut token.kind)
+        {
             redirect.here_doc = Some(HereDoc {
                 delimiter,
                 quoted,
@@ -576,7 +584,9 @@ impl Lexer {
     }
 
     fn here_doc_body(&mut self, index: usize) -> Result<(), LexError> {
-        let PosixTokenKind::Redirect(redirect) = &self.tokens[index].kind else {
+        let Some(PosixTokenKind::Redirect(redirect)) =
+            self.tokens.get(index).map(|token| &token.kind)
+        else {
             return Ok(());
         };
         let strip = redirect.op == RedirectOp::HereDocStrip;
@@ -589,12 +599,11 @@ impl Lexer {
         let mut body = String::new();
         loop {
             if self.peek(0).is_none() {
-                let span = self.tokens[index].span;
-                return Err(error_at(
-                    span.line,
-                    span.column,
-                    "unterminated here-document",
-                ));
+                let (line, column) = self
+                    .tokens
+                    .get(index)
+                    .map_or((1, 1), |token| (token.span.line, token.span.column));
+                return Err(error_at(line, column, "unterminated here-document"));
             }
             let line = self.read_line();
             let content = if strip {
@@ -609,7 +618,8 @@ impl Lexer {
             body.push('\n');
         }
         let span = self.span_from(start);
-        if let PosixTokenKind::Redirect(redirect) = &mut self.tokens[index].kind
+        if let Some(PosixTokenKind::Redirect(redirect)) =
+            self.tokens.get_mut(index).map(|token| &mut token.kind)
             && let Some(doc) = &mut redirect.here_doc
         {
             doc.body = body;
@@ -662,7 +672,12 @@ impl Lexer {
         if self.pos == begin {
             return Err(error_at(start.line, start.column, "expected a word"));
         }
-        let raw: String = self.chars[begin..self.pos].iter().collect();
+        let raw: String = self
+            .chars
+            .get(begin..self.pos)
+            .unwrap_or_default()
+            .iter()
+            .collect();
         Ok(builder.finish(raw))
     }
 

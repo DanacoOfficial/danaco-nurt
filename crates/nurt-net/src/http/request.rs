@@ -6,7 +6,7 @@
 // Responsibility:   The `http.request` command.
 // Dependencies:     indexmap, nurt_contracts, regex, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `http.request` command.
@@ -939,8 +939,8 @@ impl<'p> Runner<'p> {
     }
 
     fn fetch_parallel(&self, targets: &[Target], ctx: &ExecCtx) -> Vec<Result<Vec<Record>>> {
-        if targets.len() == 1 {
-            return vec![self.fetch(&targets[0], ctx, None)];
+        if let [only] = targets {
+            return vec![self.fetch(only, ctx, None)];
         }
         let slots: Mutex<Vec<Option<Result<Vec<Record>>>>> =
             Mutex::new((0..targets.len()).map(|_| None).collect());
@@ -954,7 +954,13 @@ impl<'p> Runner<'p> {
                             return;
                         };
                         let result = self.fetch(target, ctx, None);
-                        slots.lock().unwrap_or_else(PoisonError::into_inner)[index] = Some(result);
+                        if let Some(slot) = slots
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .get_mut(index)
+                        {
+                            *slot = Some(result);
+                        }
                     }
                 });
             }

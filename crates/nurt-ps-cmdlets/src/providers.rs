@@ -6,7 +6,7 @@
 // Responsibility:   Providers of the session: path parsing and the items of the Environment, Variable, Function and Alias providers.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Providers of the session.
@@ -188,7 +188,12 @@ pub fn parse_path(cx: &mut dyn CmdletContext, text: &str) -> PsPath {
                 }
                 other => PsPath {
                     provider: other,
-                    drive: other.default_drives()[0].to_owned(),
+                    drive: other
+                        .default_drives()
+                        .first()
+                        .copied()
+                        .unwrap_or_default()
+                        .to_owned(),
                     path: inner(rest),
                     original: text.to_owned(),
                 },

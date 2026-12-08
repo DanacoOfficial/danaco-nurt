@@ -6,7 +6,7 @@
 // Responsibility:   Operations of the command group `notebook` on generated notebooks.
 // Dependencies:     nurt_contracts, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operations of the command group `notebook` on generated notebooks.
@@ -17,6 +17,7 @@
 
 // Fixtures are built with `unwrap`; invalid fixture data fails the test.
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     reason = "fixtures in tests fail the test on invalid data"
 )]

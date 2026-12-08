@@ -93,16 +93,33 @@ fn blamka(x: u64, y: u64) -> u64 {
     x.wrapping_add(y).wrapping_add(product.wrapping_mul(2))
 }
 
+/// Returns the word at `index` of `words`, or 0 when the index is out of range.
+fn word_at(words: &[u64], index: usize) -> u64 {
+    words.get(index).copied().unwrap_or_default()
+}
+
+/// Stores `value` as the word at `index` of `words`; an index out of range is ignored.
+fn set_word(words: &mut [u64], index: usize, value: u64) {
+    if let Some(slot) = words.get_mut(index) {
+        *slot = value;
+    }
+}
+
 /// The function `GB` of RFC 9106 (section 3.6) on the words `a`, `b`, `c`, `d`.
 fn gb(v: &mut [u64; 16], a: usize, b: usize, c: usize, d: usize) {
-    v[a] = blamka(v[a], v[b]);
-    v[d] = (v[d] ^ v[a]).rotate_right(32);
-    v[c] = blamka(v[c], v[d]);
-    v[b] = (v[b] ^ v[c]).rotate_right(24);
-    v[a] = blamka(v[a], v[b]);
-    v[d] = (v[d] ^ v[a]).rotate_right(16);
-    v[c] = blamka(v[c], v[d]);
-    v[b] = (v[b] ^ v[c]).rotate_right(63);
+    let (mut wa, mut wb, mut wc, mut wd) = (word_at(v, a), word_at(v, b), word_at(v, c), word_at(v, d));
+    wa = blamka(wa, wb);
+    wd = (wd ^ wa).rotate_right(32);
+    wc = blamka(wc, wd);
+    wb = (wb ^ wc).rotate_right(24);
+    wa = blamka(wa, wb);
+    wd = (wd ^ wa).rotate_right(16);
+    wc = blamka(wc, wd);
+    wb = (wb ^ wc).rotate_right(63);
+    set_word(v, a, wa);
+    set_word(v, b, wb);
+    set_word(v, c, wc);
+    set_word(v, d, wd);
 }
 
 /// The permutation `P` of RFC 9106 (section 3.6) on sixteen words.
@@ -130,14 +147,16 @@ fn compress(x: &Block, y: &Block) -> Block {
     }
     for column in 0..8 {
         let mut v = [0_u64; 16];
-        for k in 0..8 {
-            v[2 * k] = q[2 * column + 16 * k];
-            v[2 * k + 1] = q[2 * column + 1 + 16 * k];
+        for (k, pair) in v.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+            let base = 2 * column + 16 * k;
+            *pair = [word_at(&q, base), word_at(&q, base + 1)];
         }
         permute(&mut v);
-        for k in 0..8 {
-            q[2 * column + 16 * k] = v[2 * k];
-            q[2 * column + 1 + 16 * k] = v[2 * k + 1];
+        for (k, pair) in v.as_chunks::<2>().0.iter().enumerate() {
+            let base = 2 * column + 16 * k;
+            let [low, high] = *pair;
+            set_word(&mut q, base, low);
+            set_word(&mut q, base + 1, high);
         }
     }
     for (out, value) in q.iter_mut().zip(&r) {
@@ -198,7 +217,7 @@ fn next_addresses(input: &mut Block) -> Block {
 }
 
 /// Fills one segment of the memory (RFC 9106, section 3.4).
-fn fill_segment(memory: &mut [Block], shape: &Shape, at: &Position) {
+fn fill_segment(memory: &mut [Block], shape: &Shape, at: &Position) -> Option<()> {
     let independent = shape.kind == 1 || (shape.kind == 2 && at.pass == 0 && at.slice < SYNC_POINTS / 2);
     let mut input = [0_u64; WORDS];
     let mut addresses = [0_u64; WORDS];
@@ -229,25 +248,27 @@ fn fill_segment(memory: &mut [Block], shape: &Shape, at: &Position) {
             if index % WORDS == 0 {
                 addresses = next_addresses(&mut input);
             }
-            addresses[index % WORDS]
+            word_at(&addresses, index % WORDS)
         } else {
-            memory[previous][0]
+            memory.get(previous)?[0]
         };
         let reference_lane =
             if at.pass == 0 && at.slice == 0 { at.lane } else { ((random >> 32) % shape.lanes as u64) as usize };
         let same_lane = reference_lane == at.lane;
         let reference = reference_lane * shape.lane_length
             + reference_index(shape, at, index, random & 0xFFFF_FFFF, same_lane);
-        let next = compress(&memory[previous], &memory[reference]);
+        let next = compress(memory.get(previous)?, memory.get(reference)?);
+        let slot = memory.get_mut(current)?;
         if at.pass == 0 || shape.version == 0x10 {
-            memory[current] = next;
+            *slot = next;
         } else {
-            for (word, value) in memory[current].iter_mut().zip(&next) {
+            for (word, value) in slot.iter_mut().zip(&next) {
                 *word ^= value;
             }
         }
         previous += 1;
     }
+    Some(())
 }
 
 /// The initial hash `H0` of RFC 9106 (section 3.2) over the parameters and
@@ -304,19 +325,19 @@ pub(super) fn derive(input: &Argon2Input, kind: u64, version: u32) -> Option<Vec
         let lane_number = u32::try_from(lane).ok()?.to_le_bytes();
         for first in 0_u32..2 {
             let bytes = h_prime(1024, &[&h0, &first.to_le_bytes(), &lane_number])?;
-            memory[lane * lane_length + first as usize] = block_of(&bytes);
+            *memory.get_mut(lane * lane_length + first as usize)? = block_of(&bytes);
         }
     }
     for pass in 0..shape.passes {
         for slice in 0..SYNC_POINTS {
             for lane in 0..lanes {
-                fill_segment(&mut memory, &shape, &Position { pass, slice, lane });
+                fill_segment(&mut memory, &shape, &Position { pass, slice, lane })?;
             }
         }
     }
-    let mut last = memory[lane_length - 1];
+    let mut last = *memory.get(lane_length - 1)?;
     for lane in 1..lanes {
-        for (word, value) in last.iter_mut().zip(&memory[lane * lane_length + lane_length - 1]) {
+        for (word, value) in last.iter_mut().zip(memory.get(lane * lane_length + lane_length - 1)?) {
             *word ^= value;
         }
     }

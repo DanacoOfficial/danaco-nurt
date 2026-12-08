@@ -6,7 +6,7 @@
 // Responsibility:   Application of selected hunks and rows to a text.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Application of selected hunks and rows to a text.
@@ -95,7 +95,7 @@ pub fn apply_selected(
         if first < cursor || first > base_lines.len() {
             return Err(mismatch(hunk));
         }
-        for line in &base_lines[cursor..first] {
+        for line in base_lines.get(cursor..first).unwrap_or_default() {
             push(&mut out, line);
         }
         cursor = apply_hunk(
@@ -107,7 +107,7 @@ pub fn apply_selected(
             direction,
         )?;
     }
-    for line in &base_lines[cursor..] {
+    for line in base_lines.get(cursor..).unwrap_or_default() {
         push(&mut out, line);
     }
     Ok(out)

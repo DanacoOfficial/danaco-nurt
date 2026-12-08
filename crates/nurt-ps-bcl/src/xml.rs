@@ -6,7 +6,7 @@
 // Responsibility:   System.Xml: XmlDocument and its nodes, the [xml] cast and the PowerShell XML adapter.
 // Dependencies:     nurt-ps-runtime, nurt-ps-bcl::xpath
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Xml`.
@@ -27,7 +27,7 @@ use std::sync::Arc;
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::{Value, fold_case};
+use nurt_ps_runtime::value::{Value, arg, fold_case};
 use parking_lot::Mutex;
 
 use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, make, state_of};
@@ -85,6 +85,22 @@ pub(crate) struct Tree {
 
 /// Shared handle to a tree.
 pub(crate) type Shared = Arc<Mutex<Tree>>;
+
+/// The record answered for an id that is not in the arena.
+static MISSING: Rec = Rec {
+    kind: Kind::Document,
+    name: String::new(),
+    value: String::new(),
+    parent: None,
+    children: Vec::new(),
+    attrs: Vec::new(),
+    empty: false,
+};
+
+/// The innermost open node of a stack that always holds the document.
+fn innermost(stack: &[usize]) -> usize {
+    stack.last().copied().unwrap_or(0)
+}
 
 fn new_line() -> &'static str {
     if cfg!(windows) { "\r\n" } else { "\n" }
@@ -235,11 +251,58 @@ impl Tree {
 
     /// The record of `id`.
     pub(crate) fn rec(&self, id: usize) -> &Rec {
-        &self.recs[id]
+        self.recs.get(id).unwrap_or(&MISSING)
     }
 
-    fn rec_mut(&mut self, id: usize) -> &mut Rec {
-        &mut self.recs[id]
+    fn rec_mut(&mut self, id: usize) -> Option<&mut Rec> {
+        self.recs.get_mut(id)
+    }
+
+    fn set_parent(&mut self, id: usize, parent: Option<usize>) {
+        if let Some(rec) = self.rec_mut(id) {
+            rec.parent = parent;
+        }
+    }
+
+    fn set_value(&mut self, id: usize, value: String) {
+        if let Some(rec) = self.rec_mut(id) {
+            rec.value = value;
+        }
+    }
+
+    fn take_attributes(&mut self, id: usize) -> Vec<usize> {
+        self.rec_mut(id)
+            .map(|rec| std::mem::take(&mut rec.attrs))
+            .unwrap_or_default()
+    }
+
+    fn insert_child_at(&mut self, parent: usize, index: usize, child: usize) {
+        if let Some(rec) = self.rec_mut(parent) {
+            let at = index.min(rec.children.len());
+            rec.children.insert(at, child);
+            rec.empty = false;
+        }
+        self.set_parent(child, Some(parent));
+    }
+
+    fn set_empty(&mut self, id: usize, empty: bool) {
+        if let Some(rec) = self.rec_mut(id) {
+            rec.empty = empty;
+        }
+    }
+
+    fn link_child(&mut self, parent: usize, child: usize) {
+        self.set_parent(child, Some(parent));
+        if let Some(rec) = self.rec_mut(parent) {
+            rec.children.push(child);
+        }
+    }
+
+    fn link_attribute(&mut self, element: usize, attribute: usize) {
+        self.set_parent(attribute, Some(element));
+        if let Some(rec) = self.rec_mut(element) {
+            rec.attrs.push(attribute);
+        }
     }
 
     fn add(&mut self, kind: Kind, name: &str, value: &str) -> usize {
@@ -256,22 +319,24 @@ impl Tree {
     }
 
     fn attach(&mut self, parent: usize, child: usize) {
-        self.recs[child].parent = Some(parent);
-        self.recs[parent].children.push(child);
-        self.recs[parent].empty = false;
+        self.link_child(parent, child);
+        self.set_empty(parent, false);
     }
 
     fn clear_children(&mut self, id: usize) {
-        let removed: Vec<usize> = std::mem::take(&mut self.recs[id].children);
+        let removed: Vec<usize> = self
+            .rec_mut(id)
+            .map(|rec| std::mem::take(&mut rec.children))
+            .unwrap_or_default();
         for child in removed {
-            self.recs[child].parent = None;
+            self.set_parent(child, None);
         }
     }
 
     /// The string value of a node: the text of everything below an element
     /// or the document, the content of other nodes.
     pub(crate) fn string_value(&self, id: usize) -> String {
-        let rec = &self.recs[id];
+        let rec = self.rec(id);
         match rec.kind {
             Kind::Document | Kind::Element => {
                 let mut out = String::new();
@@ -283,8 +348,8 @@ impl Tree {
     }
 
     fn collect_text(&self, id: usize, out: &mut String) {
-        for child in &self.recs[id].children {
-            let rec = &self.recs[*child];
+        for child in &self.rec(id).children {
+            let rec = self.rec(*child);
             match rec.kind {
                 Kind::Text | Kind::CData => out.push_str(&rec.value),
                 Kind::Element => self.collect_text(*child, out),
@@ -296,7 +361,7 @@ impl Tree {
     /// The topmost ancestor of a node.
     pub(crate) fn root_of(&self, id: usize) -> usize {
         let mut current = id;
-        while let Some(parent) = self.recs[current].parent {
+        while let Some(parent) = self.rec(current).parent {
             current = parent;
         }
         current
@@ -305,10 +370,10 @@ impl Tree {
     /// Nodes below `id` in document order, without attributes.
     pub(crate) fn descendants(&self, id: usize) -> Vec<usize> {
         let mut out = Vec::new();
-        let mut stack: Vec<usize> = self.recs[id].children.iter().rev().copied().collect();
+        let mut stack: Vec<usize> = self.rec(id).children.iter().rev().copied().collect();
         while let Some(next) = stack.pop() {
             out.push(next);
-            stack.extend(self.recs[next].children.iter().rev().copied());
+            stack.extend(self.rec(next).children.iter().rev().copied());
         }
         out
     }
@@ -317,7 +382,7 @@ impl Tree {
     pub(crate) fn ancestors(&self, id: usize) -> Vec<usize> {
         let mut out = Vec::new();
         let mut current = id;
-        while let Some(parent) = self.recs[current].parent {
+        while let Some(parent) = self.rec(current).parent {
             out.push(parent);
             current = parent;
         }
@@ -326,21 +391,21 @@ impl Tree {
 
     /// Siblings after (`after`) or before a node, in document order.
     pub(crate) fn siblings(&self, id: usize, after: bool) -> Vec<usize> {
-        let rec = &self.recs[id];
+        let rec = self.rec(id);
         if rec.kind == Kind::Attribute {
             return Vec::new();
         }
         let Some(parent) = rec.parent else {
             return Vec::new();
         };
-        let list = &self.recs[parent].children;
+        let list = &self.rec(parent).children;
         let Some(index) = list.iter().position(|c| *c == id) else {
             return Vec::new();
         };
         if after {
-            list[index + 1..].to_vec()
+            list.get(index + 1..).unwrap_or_default().to_vec()
         } else {
-            list[..index].to_vec()
+            list.get(..index).unwrap_or_default().to_vec()
         }
     }
 
@@ -348,10 +413,11 @@ impl Tree {
     pub(crate) fn order_key(&self, id: usize) -> Vec<usize> {
         let mut key = Vec::new();
         let mut current = id;
-        while let Some(parent) = self.recs[current].parent {
-            let rec = &self.recs[current];
+        while let Some(parent) = self.rec(current).parent {
+            let rec = self.rec(current);
             if rec.kind == Kind::Attribute {
-                let index = self.recs[parent]
+                let index = self
+                    .rec(parent)
                     .attrs
                     .iter()
                     .position(|a| *a == current)
@@ -359,7 +425,8 @@ impl Tree {
                 key.push(index);
                 key.push(0);
             } else {
-                let index = self.recs[parent]
+                let index = self
+                    .rec(parent)
                     .children
                     .iter()
                     .position(|c| *c == current)
@@ -385,32 +452,38 @@ impl Tree {
     }
 
     fn detach(&mut self, id: usize) {
-        let Some(parent) = self.recs[id].parent else {
+        let Some(parent) = self.rec(id).parent else {
             return;
         };
-        if self.recs[id].kind == Kind::Attribute {
-            self.recs[parent].attrs.retain(|a| *a != id);
-        } else {
-            self.recs[parent].children.retain(|c| *c != id);
+        let is_attribute = self.rec(id).kind == Kind::Attribute;
+        if let Some(owner) = self.rec_mut(parent) {
+            if is_attribute {
+                owner.attrs.retain(|a| *a != id);
+            } else {
+                owner.children.retain(|c| *c != id);
+            }
         }
-        self.recs[id].parent = None;
+        self.set_parent(id, None);
     }
 
     fn find_attribute(&self, element: usize, name: &str) -> Option<usize> {
-        self.recs[element]
+        self.rec(element)
             .attrs
             .iter()
             .copied()
-            .find(|a| self.recs[*a].name == name)
+            .find(|a| self.rec(*a).name == name)
     }
 
     fn set_attribute(&mut self, element: usize, name: &str, value: &str) {
         match self.find_attribute(element, name) {
-            Some(existing) => self.recs[existing].value = value.to_owned(),
+            Some(existing) => {
+                if let Some(rec) = self.rec_mut(existing) {
+                    rec.value = value.to_owned();
+                }
+            }
             None => {
                 let attribute = self.add(Kind::Attribute, name, value);
-                self.recs[attribute].parent = Some(element);
-                self.recs[element].attrs.push(attribute);
+                self.link_attribute(element, attribute);
             }
         }
     }
@@ -418,41 +491,37 @@ impl Tree {
     /// Copies the subtree of `id` of `source` into this tree; the copy has no
     /// parent.
     fn copy_from(&mut self, source: &Tree, id: usize, deep: bool) -> usize {
-        let original = &source.recs[id];
+        let original = source.rec(id);
         let copy = self.add(original.kind, &original.name, &original.value);
-        self.recs[copy].empty = original.empty;
+        self.set_empty(copy, original.empty);
         for attribute in &original.attrs {
-            let source_attr = &source.recs[*attribute];
+            let source_attr = source.rec(*attribute);
             let new_attr = self.add(Kind::Attribute, &source_attr.name, &source_attr.value);
-            self.recs[new_attr].parent = Some(copy);
-            self.recs[copy].attrs.push(new_attr);
+            self.link_attribute(copy, new_attr);
         }
         if deep {
             for child in &original.children {
                 let new_child = self.copy_from(source, *child, true);
-                self.recs[new_child].parent = Some(copy);
-                self.recs[copy].children.push(new_child);
+                self.link_child(copy, new_child);
             }
         }
         copy
     }
 
     fn clone_node(&mut self, id: usize, deep: bool) -> usize {
-        let original = self.recs[id].clone();
+        let original = self.rec(id).clone();
         let copy = self.add(original.kind, &original.name, &original.value);
-        self.recs[copy].empty = original.empty;
+        self.set_empty(copy, original.empty);
         for attribute in &original.attrs {
-            let name = self.recs[*attribute].name.clone();
-            let value = self.recs[*attribute].value.clone();
+            let name = self.rec(*attribute).name.clone();
+            let value = self.rec(*attribute).value.clone();
             let new_attr = self.add(Kind::Attribute, &name, &value);
-            self.recs[new_attr].parent = Some(copy);
-            self.recs[copy].attrs.push(new_attr);
+            self.link_attribute(copy, new_attr);
         }
         if deep {
             for child in &original.children {
                 let new_child = self.clone_node(*child, true);
-                self.recs[new_child].parent = Some(copy);
-                self.recs[copy].children.push(new_child);
+                self.link_child(copy, new_child);
             }
         }
         copy
@@ -461,7 +530,7 @@ impl Tree {
     /// The namespace URI of an element or attribute, from the `xmlns`
     /// declarations in scope.
     fn namespace_of(&self, id: usize) -> String {
-        let rec = &self.recs[id];
+        let rec = self.rec(id);
         if !matches!(rec.kind, Kind::Element | Kind::Attribute) {
             return String::new();
         }
@@ -481,21 +550,21 @@ impl Tree {
         };
         while let Some(node) = current {
             if let Some(found) = self.find_attribute(node, &wanted) {
-                return self.recs[found].value.clone();
+                return self.rec(found).value.clone();
             }
-            current = self.recs[node].parent;
+            current = self.rec(node).parent;
         }
         String::new()
     }
 
     fn write_children(&self, id: usize, out: &mut String, level: Option<usize>) {
-        for child in &self.recs[id].children {
+        for child in &self.rec(id).children {
             self.write(*child, out, level);
         }
     }
 
     fn write(&self, id: usize, out: &mut String, level: Option<usize>) {
-        let rec = &self.recs[id];
+        let rec = self.rec(id);
         match rec.kind {
             Kind::Document => {
                 let nl = new_line();
@@ -544,7 +613,7 @@ impl Tree {
     }
 
     fn write_element(&self, id: usize, out: &mut String, level: Option<usize>) {
-        let rec = &self.recs[id];
+        let rec = self.rec(id);
         out.push('<');
         out.push_str(&rec.name);
         for attribute in &rec.attrs {
@@ -565,7 +634,7 @@ impl Tree {
         let mixed = rec
             .children
             .iter()
-            .any(|c| matches!(self.recs[*c].kind, Kind::Text | Kind::CData));
+            .any(|c| matches!(self.rec(*c).kind, Kind::Text | Kind::CData));
         match level {
             Some(depth) if !mixed => {
                 let nl = new_line();
@@ -593,7 +662,7 @@ impl Tree {
 
     /// The XML of the children of a node.
     pub(crate) fn inner_xml(&self, id: usize) -> String {
-        let rec = &self.recs[id];
+        let rec = self.rec(id);
         match rec.kind {
             Kind::Element | Kind::Document => {
                 let mut out = String::new();
@@ -611,7 +680,7 @@ impl Tree {
         staging.preserve = self.preserve;
         staging.parse_into(text)?;
         self.clear_children(0);
-        let tops: Vec<usize> = staging.recs[0].children.clone();
+        let tops: Vec<usize> = staging.rec(0).children.clone();
         for top in tops {
             let copy = self.copy_from(&staging, top, true);
             self.attach(0, copy);
@@ -638,7 +707,7 @@ impl Tree {
                     Some(split) => (body[..split].to_owned(), body[split..].trim().to_owned()),
                     None => (body.clone(), String::new()),
                 };
-                let parent = open[open.len() - 1];
+                let parent = innermost(&open);
                 if target.eq_ignore_ascii_case("xml") {
                     let id = self.add(Kind::Declaration, "xml", &data);
                     self.attach(parent, id);
@@ -654,7 +723,7 @@ impl Tree {
                 let end = offset + 4;
                 let value = cur.rest()[4..end].to_owned();
                 let id = self.add(Kind::Comment, "#comment", &value);
-                self.attach(open[open.len() - 1], id);
+                self.attach(innermost(&open), id);
                 cur.at += end + 3;
             } else if cur.starts("<![CDATA[") {
                 if open.len() == 1 {
@@ -666,7 +735,7 @@ impl Tree {
                 let end = offset + 9;
                 let value = cur.rest()[9..end].to_owned();
                 let id = self.add(Kind::CData, "#cdata-section", &value);
-                self.attach(open[open.len() - 1], id);
+                self.attach(innermost(&open), id);
                 cur.at += end + 3;
             } else if cur.starts("<!DOCTYPE") || cur.starts("<!doctype") {
                 let mut depth = 0usize;
@@ -696,15 +765,15 @@ impl Tree {
                 if open.len() == 1 {
                     return cur.fail(&format!("Unexpected end tag '{name}'."));
                 }
-                let top = open[open.len() - 1];
-                if self.recs[top].name != name {
-                    let start_offset = opened_at[opened_at.len() - 1];
+                let top = innermost(&open);
+                if self.rec(top).name != name {
+                    let start_offset = innermost(&opened_at);
                     let before = &text[..start_offset];
                     let line = before.matches('\n').count() + 1;
                     let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
                     return cur.fail(&format!(
                         "The '{}' start tag on line {line} position {column} does not match the end tag of '{name}'.",
-                        self.recs[top].name
+                        self.rec(top).name
                     ));
                 }
                 open.pop();
@@ -716,7 +785,7 @@ impl Tree {
                 let Some(name) = cur.read_name() else {
                     return cur.fail("Name cannot begin with the character.");
                 };
-                let parent = open[open.len() - 1];
+                let parent = innermost(&open);
                 if parent == 0 && have_root {
                     return cur.fail("There are multiple root elements.");
                 }
@@ -729,12 +798,12 @@ impl Tree {
                     cur.skip_space();
                     if cur.starts("/>") {
                         cur.at += 2;
-                        self.recs[element].empty = true;
+                        self.set_empty(element, true);
                         break;
                     }
                     if cur.starts(">") {
                         cur.at += 1;
-                        self.recs[element].empty = false;
+                        self.set_empty(element, false);
                         open.push(element);
                         opened_at.push(tag_start);
                         break;
@@ -777,7 +846,7 @@ impl Tree {
             } else {
                 let end = cur.rest().find('<').unwrap_or(cur.rest().len());
                 let raw = cur.rest()[..end].to_owned();
-                let parent = open[open.len() - 1];
+                let parent = innermost(&open);
                 if parent == 0 {
                     if !raw.trim().is_empty() {
                         return cur.fail("Data at the root level is invalid.");
@@ -796,10 +865,12 @@ impl Tree {
             }
         }
         if open.len() > 1 {
-            let names: Vec<String> = open[1..]
+            let names: Vec<String> = open
+                .get(1..)
+                .unwrap_or_default()
                 .iter()
                 .rev()
-                .map(|id| self.recs[*id].name.clone())
+                .map(|id| self.rec(*id).name.clone())
                 .collect();
             return cur.fail(&format!(
                 "Unexpected end of file has occurred. The following elements are not closed: {}.",
@@ -892,13 +963,14 @@ fn adapted(tree: &Shared, id: usize) -> ValueResult {
     let text = {
         let guard = tree.lock();
         let rec = guard.rec(id);
-        if rec.kind == Kind::Element
-            && rec.children.len() == 1
-            && matches!(guard.rec(rec.children[0]).kind, Kind::Text | Kind::CData)
-        {
-            Some(guard.rec(rec.children[0]).value.clone())
-        } else {
-            None
+        match rec.children.as_slice() {
+            [only]
+                if rec.kind == Kind::Element
+                    && matches!(guard.rec(*only).kind, Kind::Text | Kind::CData) =>
+            {
+                Some(guard.rec(*only).value.clone())
+            }
+            _ => None,
         }
     };
     match text {
@@ -1013,10 +1085,7 @@ fn insert_child(
                 .position(|c| *c == found)
                 .map_or(0, |at| at + 1),
         };
-        let list = &mut tree.rec_mut(parent).children;
-        list.insert(index.min(list.len()), child);
-        tree.rec_mut(child).parent = Some(parent);
-        tree.rec_mut(parent).empty = false;
+        tree.insert_child_at(parent, index, child);
     }
     Ok(child_value.clone())
 }
@@ -1037,9 +1106,9 @@ fn set_inner_text(tree: &mut Tree, id: usize, text: &str) {
                 let node = tree.add(Kind::Text, "#text", text);
                 tree.attach(id, node);
             }
-            tree.rec_mut(id).empty = false;
+            tree.set_empty(id, false);
         }
-        _ => tree.rec_mut(id).value = text.to_owned(),
+        _ => tree.set_value(id, text.to_owned()),
     }
 }
 
@@ -1049,14 +1118,14 @@ fn set_inner_xml(tree: &mut Tree, id: usize, fragment: &str) -> Result<(), Runti
     scratch
         .parse_into(&format!("<r>{fragment}</r>"))
         .map_err(load_error)?;
-    let wrapper = scratch.rec(0).children[0];
+    let wrapper = scratch.rec(0).children.first().copied().unwrap_or(0);
     tree.clear_children(id);
     let pieces: Vec<usize> = scratch.rec(wrapper).children.clone();
     for piece in pieces {
         let copy = tree.copy_from(&scratch, piece, true);
         tree.attach(id, copy);
     }
-    tree.rec_mut(id).empty = false;
+    tree.set_empty(id, false);
     Ok(())
 }
 
@@ -1145,7 +1214,10 @@ fn adapter_get(shared: &Shared, id: usize, name: &str) -> MemberResult {
             }
             None => Ok(None),
         },
-        1 => Ok(Some(adapted(shared, children[0])?)),
+        1 => Ok(Some(adapted(
+            shared,
+            children.first().copied().unwrap_or(0),
+        )?)),
         _ => {
             let mut items = Vec::with_capacity(children.len());
             for child in children {
@@ -1321,12 +1393,12 @@ impl Module for XmlModule {
             }
             "value" | "data" if kind != Kind::Element && kind != Kind::Document => {
                 let text = text_arg(cx, &value);
-                shared.lock().rec_mut(id).value = text;
+                shared.lock().set_value(id, text);
                 Ok(true)
             }
             "isempty" => {
                 let flag = to_bool(cx, &value);
-                shared.lock().rec_mut(id).empty = flag;
+                shared.lock().set_empty(id, flag);
                 Ok(true)
             }
             "preservewhitespace" => {
@@ -1346,7 +1418,7 @@ impl Module for XmlModule {
                     return Ok(true);
                 }
                 if let Some(attribute) = find_member_attribute(&tree, id, name) {
-                    tree.rec_mut(attribute).value = text;
+                    tree.set_value(attribute, text);
                     return Ok(true);
                 }
                 Ok(false)
@@ -1578,14 +1650,14 @@ fn list_call(
 ) -> MemberResult {
     match (name, args.len()) {
         ("item", 1) => {
-            let position = to_usize(cx, &args[0], "index")?;
+            let position = to_usize(cx, &arg(args, 0), "index")?;
             match list.ids.get(position) {
                 Some(id) => Ok(Some(node_value(&list.tree, *id)?)),
                 None => Ok(Some(Value::Null)),
             }
         }
         ("getnameditem", 1) => {
-            let wanted = text_arg(cx, &args[0]);
+            let wanted = text_arg(cx, &arg(args, 0));
             let found = {
                 let tree = list.tree.lock();
                 list.ids
@@ -1606,6 +1678,11 @@ fn list_call(
     }
 }
 
+/// The argument at `index` by reference, `$null` when it was not given.
+fn arg_ref(args: &[Value], index: usize) -> &Value {
+    args.get(index).unwrap_or(&Value::Null)
+}
+
 fn node_call(
     data: &NodeData,
     name: &str,
@@ -1616,72 +1693,87 @@ fn node_call(
     let id = data.id;
     let kind = shared.lock().rec(id).kind;
     match (name, args.len()) {
-        ("appendchild", 1) => Ok(Some(insert_child(shared, id, &args[0], Insert::Append)?)),
-        ("prependchild", 1) => Ok(Some(insert_child(shared, id, &args[0], Insert::Prepend)?)),
+        ("appendchild", 1) => Ok(Some(insert_child(
+            shared,
+            id,
+            &arg(args, 0),
+            Insert::Append,
+        )?)),
+        ("prependchild", 1) => Ok(Some(insert_child(
+            shared,
+            id,
+            &arg(args, 0),
+            Insert::Prepend,
+        )?)),
         ("insertbefore", 2) => {
-            let reference = if args[1].is_null() {
+            let reference = if arg(args, 1).is_null() {
                 None
             } else {
-                Some(node_arg(&args[1], "refChild")?)
+                Some(node_arg(arg_ref(args, 1), "refChild")?)
             };
             Ok(Some(insert_child(
                 shared,
                 id,
-                &args[0],
+                &arg(args, 0),
                 Insert::Before(reference),
             )?))
         }
         ("insertafter", 2) => {
-            let reference = if args[1].is_null() {
+            let reference = if arg(args, 1).is_null() {
                 None
             } else {
-                Some(node_arg(&args[1], "refChild")?)
+                Some(node_arg(arg_ref(args, 1), "refChild")?)
             };
             Ok(Some(insert_child(
                 shared,
                 id,
-                &args[0],
+                &arg(args, 0),
                 Insert::After(reference),
             )?))
         }
         ("removechild", 1) => {
-            let (tree, child) = node_arg(&args[0], "oldChild")?;
+            let (tree, child) = node_arg(arg_ref(args, 0), "oldChild")?;
             if !Arc::ptr_eq(shared, tree) || shared.lock().rec(child).parent != Some(id) {
                 return Err(RuntimeError::argument(
                     "The node to be removed is not a child of this node.",
                 ));
             }
             shared.lock().detach(child);
-            Ok(Some(args[0].clone()))
+            Ok(Some(arg(args, 0)))
         }
         ("replacechild", 2) => {
-            let (old_tree, old) = node_arg(&args[1], "oldChild")?;
+            let (old_tree, old) = node_arg(arg_ref(args, 1), "oldChild")?;
             if !Arc::ptr_eq(shared, old_tree) || shared.lock().rec(old).parent != Some(id) {
                 return Err(RuntimeError::argument(
                     "The node to be replaced is not a child of this node.",
                 ));
             }
-            insert_child(shared, id, &args[0], Insert::Before(Some((old_tree, old))))?;
+            insert_child(
+                shared,
+                id,
+                &arg(args, 0),
+                Insert::Before(Some((old_tree, old))),
+            )?;
             shared.lock().detach(old);
-            Ok(Some(args[1].clone()))
+            Ok(Some(arg(args, 1)))
         }
         ("removeall", 0) => {
             let mut tree = shared.lock();
             tree.clear_children(id);
-            let attributes: Vec<usize> = std::mem::take(&mut tree.rec_mut(id).attrs);
+            let attributes: Vec<usize> = tree.take_attributes(id);
             for attribute in attributes {
-                tree.rec_mut(attribute).parent = None;
+                tree.set_parent(attribute, None);
             }
             Ok(Some(Value::AutomationNull))
         }
         ("clonenode", 1) => {
-            let deep = to_bool(cx, &args[0]);
+            let deep = to_bool(cx, &arg(args, 0));
             let copy = shared.lock().clone_node(id, deep);
             Ok(Some(node_value(shared, copy)?))
         }
         ("importnode", 2) => {
-            let (source, source_id) = node_arg(&args[0], "node")?;
-            let deep = to_bool(cx, &args[1]);
+            let (source, source_id) = node_arg(arg_ref(args, 0), "node")?;
+            let deep = to_bool(cx, &arg(args, 1));
             let copy = if Arc::ptr_eq(shared, source) {
                 shared.lock().clone_node(source_id, deep)
             } else {
@@ -1691,7 +1783,7 @@ fn node_call(
             Ok(Some(node_value(shared, copy)?))
         }
         ("selectnodes" | "selectsinglenode", 1) => {
-            let expression = text_arg(cx, &args[0]);
+            let expression = text_arg(cx, &arg(args, 0));
             let found = {
                 let tree = shared.lock();
                 xpath::select(&tree, id, &expression)
@@ -1706,12 +1798,12 @@ fn node_call(
             Ok(Some(list_value(shared, ids, false)?))
         }
         ("getelementsbytagname", 1) => {
-            let wanted = text_arg(cx, &args[0]);
+            let wanted = text_arg(cx, &arg(args, 0));
             let ids = elements_named(&shared.lock(), id, &wanted);
             Ok(Some(list_value(shared, ids, false)?))
         }
         ("getattribute", 1) => {
-            let wanted = text_arg(cx, &args[0]);
+            let wanted = text_arg(cx, &arg(args, 0));
             let tree = shared.lock();
             Ok(Some(Value::string(
                 tree.find_attribute(id, &wanted)
@@ -1720,18 +1812,18 @@ fn node_call(
             )))
         }
         ("hasattribute", 1) => {
-            let wanted = text_arg(cx, &args[0]);
+            let wanted = text_arg(cx, &arg(args, 0));
             Ok(Some(Value::Bool(
                 shared.lock().find_attribute(id, &wanted).is_some(),
             )))
         }
         ("setattribute", 2) if kind == Kind::Element => {
-            let (key, value) = (text_arg(cx, &args[0]), text_arg(cx, &args[1]));
+            let (key, value) = (text_arg(cx, &arg(args, 0)), text_arg(cx, &arg(args, 1)));
             shared.lock().set_attribute(id, &key, &value);
             Ok(Some(Value::AutomationNull))
         }
         ("removeattribute", 1) => {
-            let wanted = text_arg(cx, &args[0]);
+            let wanted = text_arg(cx, &arg(args, 0));
             let mut tree = shared.lock();
             if let Some(found) = tree.find_attribute(id, &wanted) {
                 tree.detach(found);
@@ -1739,7 +1831,7 @@ fn node_call(
             Ok(Some(Value::AutomationNull))
         }
         ("getattributenode", 1) => {
-            let wanted = text_arg(cx, &args[0]);
+            let wanted = text_arg(cx, &arg(args, 0));
             let found = shared.lock().find_attribute(id, &wanted);
             match found {
                 Some(attribute) => Ok(Some(node_value(shared, attribute)?)),
@@ -1747,7 +1839,7 @@ fn node_call(
             }
         }
         ("setattributenode", 1) => {
-            let (tree, attribute) = node_arg(&args[0], "newAttr")?;
+            let (tree, attribute) = node_arg(arg_ref(args, 0), "newAttr")?;
             if !Arc::ptr_eq(shared, tree) || shared.lock().rec(attribute).kind != Kind::Attribute {
                 return Err(RuntimeError::argument(
                     "The attribute is not from this document.",
@@ -1759,12 +1851,11 @@ fn node_call(
                 guard.detach(existing);
             }
             guard.detach(attribute);
-            guard.rec_mut(attribute).parent = Some(id);
-            guard.rec_mut(id).attrs.push(attribute);
-            Ok(Some(args[0].clone()))
+            guard.link_attribute(id, attribute);
+            Ok(Some(arg(args, 0)))
         }
         ("createelement", 1 | 2) | ("createattribute", 1 | 2) => {
-            let qualified = text_arg(cx, &args[0]);
+            let qualified = text_arg(cx, &arg(args, 0));
             if qualified.is_empty() {
                 return Err(RuntimeError::argument(
                     "The empty string '' is not a valid name.",
@@ -1779,7 +1870,7 @@ fn node_call(
             Ok(Some(node_value(shared, node)?))
         }
         ("createtextnode" | "createcomment" | "createcdatasection", 1) => {
-            let text = text_arg(cx, &args[0]);
+            let text = text_arg(cx, &arg(args, 0));
             let (created, label) = match name {
                 "createtextnode" => (Kind::Text, "#text"),
                 "createcomment" => (Kind::Comment, "#comment"),
@@ -1789,14 +1880,14 @@ fn node_call(
             Ok(Some(node_value(shared, node)?))
         }
         ("createprocessinginstruction", 2) => {
-            let (target, text) = (text_arg(cx, &args[0]), text_arg(cx, &args[1]));
+            let (target, text) = (text_arg(cx, &arg(args, 0)), text_arg(cx, &arg(args, 1)));
             let node = shared.lock().add(Kind::Instruction, &target, &text);
             Ok(Some(node_value(shared, node)?))
         }
         ("createxmldeclaration", 3) => {
-            let version = text_arg(cx, &args[0]);
-            let encoding = text_arg(cx, &args[1]);
-            let standalone = text_arg(cx, &args[2]);
+            let version = text_arg(cx, &arg(args, 0));
+            let encoding = text_arg(cx, &arg(args, 1));
+            let standalone = text_arg(cx, &arg(args, 2));
             let mut text = format!("version=\"{version}\"");
             if !encoding.is_empty() {
                 text.push_str(&format!(" encoding=\"{encoding}\""));
@@ -1808,12 +1899,12 @@ fn node_call(
             Ok(Some(node_value(shared, node)?))
         }
         ("loadxml", 1) if kind == Kind::Document => {
-            let text = text_arg(cx, &args[0]);
+            let text = text_arg(cx, &arg(args, 0));
             shared.lock().load(&text).map_err(load_error)?;
             Ok(Some(Value::AutomationNull))
         }
         ("load", 1) if kind == Kind::Document => {
-            let target = match &args[0] {
+            let target = match &arg(args, 0) {
                 Value::String(path) => fs_path(cx, path),
                 _ => return Err(not_supported("Only a file name can be loaded.")),
             };
@@ -1823,7 +1914,7 @@ fn node_call(
             Ok(Some(Value::AutomationNull))
         }
         ("save", 1) if kind == Kind::Document => {
-            let target = match &args[0] {
+            let target = match &arg(args, 0) {
                 Value::String(path) => fs_path(cx, path),
                 _ => return Err(not_supported("Only a file name can be saved to.")),
             };

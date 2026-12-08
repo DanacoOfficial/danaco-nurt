@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of the ScheduledTasks module on the schedule.* commands.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-03
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of the `ScheduledTasks` module on the `schedule.*` commands.
@@ -385,12 +385,11 @@ fn new_scheduled_task_trigger(cx: &mut dyn CmdletContext) -> Result<(), RuntimeE
             selected.push((name, class));
         }
     }
-    if selected.len() != 1 {
+    let &[(kind, class)] = selected.as_slice() else {
         return Err(invalid_parameters(
             "Exactly one of -Once, -Daily, -Weekly, -AtLogOn and -AtStartup is required.",
         ));
-    }
-    let (kind, class) = selected[0];
+    };
     let at = match raw(cx, "At") {
         Some(Value::DateTime(date)) => Value::from(iso_time(date)),
         Some(other) => Value::from(value_text(cx, &other)),

@@ -703,7 +703,9 @@ fn copy_output(
         match reader.read(&mut buffer) {
             Ok(0) => break,
             Ok(count) => {
-                if accepting && let Err(error) = sink.write(stream, &buffer[..count]) {
+                if accepting
+                    && let Err(error) = sink.write(stream, buffer.get(..count).unwrap_or_default())
+                {
                     if sink.consumer_gone() {
                         // The receiver ended: closing the stream cuts the
                         // program off from its output, as a closed pipe does.

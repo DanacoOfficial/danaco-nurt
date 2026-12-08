@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('icu') binding: string width, transcoding and text decoding for UTF-8, UTF-16LE and Latin-1.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `icu` binding, the subset that the runtime implements without ICU.
@@ -163,7 +163,10 @@ fn decode_text(encoding: Encoding, bytes: &[u8]) -> String {
 
 fn windows_1252(byte: u8) -> char {
     if (0x80..0xA0).contains(&byte) {
-        char::from_u32(u32::from(WINDOWS_1252_HIGH[usize::from(byte - 0x80)])).unwrap_or('\u{FFFD}')
+        WINDOWS_1252_HIGH
+            .get(usize::from(byte - 0x80))
+            .and_then(|unit| char::from_u32(u32::from(*unit)))
+            .unwrap_or('\u{FFFD}')
     } else {
         char::from(byte)
     }
@@ -259,11 +262,11 @@ fn complete_prefix(encoding: Encoding, bytes: &[u8]) -> usize {
         Encoding::Windows1252 => bytes.len(),
         Encoding::Utf16Le => {
             let even = bytes.len() & !1;
-            if even >= 2 {
-                let last = u16::from_le_bytes([bytes[even - 2], bytes[even - 1]]);
-                if (0xD800..0xDC00).contains(&last) {
-                    return even - 2;
-                }
+            if even >= 2
+                && let Some(&last) = bytes.get(even - 2..even).and_then(<[u8]>::first_chunk::<2>)
+                && (0xD800..0xDC00).contains(&u16::from_le_bytes(last))
+            {
+                return even - 2;
             }
             even
         }

@@ -6,7 +6,7 @@
 // Responsibility:   Command lookup, function and script block invocation, pipeline stages.
 // Dependencies:     nurt_ps_syntax, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands and their invocation.
@@ -407,7 +407,7 @@ impl Interp {
             return Err(rt_err("The command name is missing."));
         };
         let name_value = self.eval_expr(name_expression)?;
-        let args = self.eval_command_args(&command.command_elements[1..])?;
+        let args = self.eval_command_args(command.command_elements.get(1..).unwrap_or_default())?;
         let dot = command.invocation_operator == Some(InvocationOperator::Dot);
         let expecting_input = index > 0;
         self.frame_mut().span = command.span;
@@ -868,7 +868,7 @@ impl StageRun for CaptureStage {
         }
         if let Some(name) = &self.error_variable {
             let start = self.errors_from.min(ip.error_log.len());
-            let errors = ip.error_log[start..].to_vec();
+            let errors = ip.error_log.get(start..).unwrap_or_default().to_vec();
             assign_capture(&self.scope, name, errors);
         }
         result
@@ -915,7 +915,9 @@ where
     {
         return stage;
     }
-    let scope = ip.scopes[ip.scopes.len() - 1].clone();
+    let Some(scope) = ip.scopes.last().cloned() else {
+        return stage;
+    };
     Box::new(CaptureStage {
         inner: stage,
         out_variable: common.out_variable,

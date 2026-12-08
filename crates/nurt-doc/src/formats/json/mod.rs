@@ -6,7 +6,7 @@
 // Responsibility:   JSON and JSONC documents.
 // Dependencies:     editor, handle, indexmap, layout, nurt_contracts, syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON and JSONC documents.
@@ -280,7 +280,7 @@ impl JsonDocument {
     }
 
     fn value_of(&self, id: NodeId) -> Value {
-        let node = &self.tree.nodes[id];
+        let node = &self.tree.node(id);
         match &node.kind {
             NodeKind::Null => Value::Null,
             NodeKind::Bool(flag) => Value::Bool(*flag),
@@ -323,26 +323,26 @@ impl JsonDocument {
                 };
                 Ok(Outcome {
                     changes,
-                    targets: vec![self.tree.nodes[id].span],
+                    targets: vec![self.tree.node(id).span],
                     duplicate_key: duplicate,
                     keys_created: false,
                 })
             }
             Target::Append(array) => Ok(Outcome {
                 changes: editor.append(array, None, value)?,
-                targets: vec![self.tree.nodes[array].span],
+                targets: vec![self.tree.node(array).span],
                 ..Outcome::default()
             }),
             Target::Missing { container, segment } => {
-                let rest = &key.segments()[segment..];
-                let explicit_position = rest.len() == 1 && matches!(rest[0], KeySegment::Index(_));
+                let rest = key.segments().get(segment..).unwrap_or_default();
+                let explicit_position = matches!(rest, [KeySegment::Index(_)]);
                 if !create && !explicit_position {
                     return Err(key_not_found(key, &[]));
                 }
                 let (name, nested) = self.nested_value(container, rest, value, key)?;
                 Ok(Outcome {
                     changes: editor.append(container, name.as_deref(), &nested)?,
-                    targets: vec![self.tree.nodes[container].span],
+                    targets: vec![self.tree.node(container).span],
                     duplicate_key: false,
                     keys_created: rest.len() > 1,
                 })
@@ -381,7 +381,7 @@ impl JsonDocument {
     /// markers.
     pub(crate) fn comment_of(&self, id: NodeId, entry: Option<&syntax::Entry>) -> Option<String> {
         let layout = Layout::new(&self.text, &self.tree);
-        let start = entry.map_or(self.tree.nodes[id].span.start, |entry| {
+        let start = entry.map_or(self.tree.node(id).span.start, |entry| {
             entry.start(&self.tree)
         });
         let block = layout
@@ -410,19 +410,22 @@ impl JsonDocument {
         let Target::Node { id, duplicate } = self.locate(key)? else {
             return Err(key_not_found(key, &[]));
         };
-        let Some(container) = self.tree.nodes[id].parent else {
+        let Some(container) = self.tree.node(id).parent else {
             return Err(key_conflict(
                 key,
                 "root",
                 "selects the document root, which cannot be removed; set it to a new value instead",
             ));
         };
-        let entries = self.tree.nodes[container].entries().unwrap_or_default();
+        let entries = self.tree.node(container).entries().unwrap_or_default();
         let index = entries
             .iter()
             .position(|entry| entry.value == id)
             .unwrap_or_default();
-        let name = entries[index].key.as_ref().map(|name| name.text.as_str());
+        let name = syntax::entry_at(entries, index)
+            .key
+            .as_ref()
+            .map(|name| name.text.as_str());
         let repeated = name.is_some_and(|name| {
             entries
                 .iter()
@@ -433,7 +436,7 @@ impl JsonDocument {
         let editor = Editor::new(Layout::new(&self.text, &self.tree));
         let outcome = Outcome {
             changes: editor.remove(container, index),
-            targets: vec![self.tree.nodes[container].span],
+            targets: vec![self.tree.node(container).span],
             duplicate_key: duplicate,
             keys_created: false,
         };
@@ -450,17 +453,17 @@ impl JsonDocument {
         key: &KeyPath,
     ) -> Result<(Option<String>, Value), Error> {
         let mut nested = value.clone();
-        for segment in rest[1..].iter().rev() {
+        for segment in rest.get(1..).unwrap_or_default().iter().rev() {
             nested = match segment {
                 KeySegment::Key(name) => Value::Map(IndexMap::from([(name.clone(), nested)])),
                 KeySegment::Index(0) | KeySegment::Append => Value::List(vec![nested]),
                 _ => return Err(cannot_create(key)),
             };
         }
-        let is_object = matches!(self.tree.nodes[container].kind, NodeKind::Object(_));
-        match &rest[0] {
-            KeySegment::Key(name) if is_object => Ok((Some(name.clone()), nested)),
-            KeySegment::Key(_) | KeySegment::Index(_) => Ok((None, nested)),
+        let is_object = matches!(self.tree.node(container).kind, NodeKind::Object(_));
+        match rest.first() {
+            Some(KeySegment::Key(name)) if is_object => Ok((Some(name.clone()), nested)),
+            Some(KeySegment::Key(_) | KeySegment::Index(_)) => Ok((None, nested)),
             _ => Err(cannot_create(key)),
         }
     }
@@ -499,7 +502,7 @@ impl JsonDocument {
     }
 
     fn step(&self, id: NodeId, segment: &KeySegment, key: &KeyPath) -> Result<Step, Error> {
-        let node = &self.tree.nodes[id];
+        let node = &self.tree.node(id);
         match (&node.kind, segment) {
             (NodeKind::Object(entries), KeySegment::Key(name)) => {
                 if let Some(positions) = self.indexed_members(id, name) {
@@ -507,7 +510,7 @@ impl JsonDocument {
                         return Ok(Step::Missing);
                     };
                     return Ok(Step::Child {
-                        id: entries[last].value,
+                        id: syntax::entry_at(entries, last).value,
                         duplicate: positions.len() > 1,
                     });
                 }
@@ -557,7 +560,7 @@ impl JsonDocument {
 
 fn element_step(step: Option<usize>, entries: &[syntax::Entry]) -> Step {
     step.map_or(Step::Missing, |index| Step::Child {
-        id: entries[index].value,
+        id: syntax::entry_at(entries, index).value,
         duplicate: false,
     })
 }

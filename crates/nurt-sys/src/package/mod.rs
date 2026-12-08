@@ -6,7 +6,7 @@
 // Responsibility:   The package commands: listing and search in the manager databases, install, remove and upgrade through the manager program.
 // Dependencies:     detect, exec, index, installed, nurt_contracts, nurt_programs, root, version
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Package managers.
@@ -649,7 +649,9 @@ impl EffectStage for PackageChange {
         let names = names_arg(args, "names")?;
         let version = args.text("version")?;
         let managers = select_managers(&host, requested)?;
-        let manager = managers[0];
+        let Some(&manager) = managers.first() else {
+            return Err(missing_manager(None));
+        };
         if managers.len() > 1 {
             warn(
                 ctx,

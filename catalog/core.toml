@@ -1787,7 +1787,7 @@ summary = "Time limit of the program; 0s is no limit."
 name = "idle_timeout"
 type = "duration"
 default = "60s"
-summary = "Time limit during which the program writes no output and uses no processor time; 0s is no limit."
+summary = "Time limit during which the program writes no output, uses no processor time and waits for no file lock or disk; 0s is no limit. On Linux a program that waits for a lock that another process holds (`flock`, `fcntl`) or sits in an uninterruptible disk wait is not idle, and only `timeout` ends it. The changes of a run that a limit ended are recorded in full and `undo` reverts them; inside `steps` the whole entry is rolled back."
 
 [[command.param]]
 name = "wait"

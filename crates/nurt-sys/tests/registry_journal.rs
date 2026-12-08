@@ -6,7 +6,7 @@
 // Responsibility:   Journal scenarios of the `registry:` provider on the in-memory registry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal scenarios of the `registry:` provider on the in-memory registry.
@@ -17,6 +17,7 @@
 //! including value types and bytes.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,

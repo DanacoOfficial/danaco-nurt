@@ -6,7 +6,7 @@
 // Responsibility:   XPath 1.0 evaluation over the emulated XmlDocument tree.
 // Dependencies:     nurt-ps-bcl::xml
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! XPath 1.0 for `SelectNodes` and `SelectSingleNode`.
@@ -127,10 +127,16 @@ impl Parser {
         }
     }
 
+    fn rest_starts_with(&self, wanted: &[char]) -> bool {
+        self.chars
+            .get(self.at..)
+            .is_some_and(|rest| rest.starts_with(wanted))
+    }
+
     fn eat(&mut self, text: &str) -> bool {
         self.skip_space();
         let wanted: Vec<char> = text.chars().collect();
-        if self.chars[self.at..].starts_with(&wanted) {
+        if self.rest_starts_with(&wanted) {
             self.at += wanted.len();
             true
         } else {
@@ -141,7 +147,7 @@ impl Parser {
     fn eat_word(&mut self, word: &str) -> bool {
         self.skip_space();
         let wanted: Vec<char> = word.chars().collect();
-        if !self.chars[self.at..].starts_with(&wanted) {
+        if !self.rest_starts_with(&wanted) {
             return false;
         }
         match self.chars.get(self.at + wanted.len()) {
@@ -441,7 +447,12 @@ impl Parser {
                         self.at += 1;
                     }
                 }
-                let text: String = self.chars[start..self.at].iter().collect();
+                let text: String = self
+                    .chars
+                    .get(start..self.at)
+                    .unwrap_or_default()
+                    .iter()
+                    .collect();
                 match text.parse::<f64>() {
                     Ok(number) => Ok(Expr::Number(number)),
                     Err(_) => self.fail("invalid number"),

@@ -6,7 +6,7 @@
 // Responsibility:   Archive formats, members and listing.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Archive formats, members and listing.
@@ -503,7 +503,7 @@ pub fn detect_format<R: Read + Seek + Send>(reader: &mut R) -> Result<Format, Ar
         .take(TAR_BLOCK as u64)
         .read_to_end(&mut prefix)?;
     reader.seek(SeekFrom::Start(0))?;
-    let head = &prefix[..prefix.len().min(PREFIX_LEN)];
+    let head = prefix.get(..PREFIX_LEN).unwrap_or(prefix.as_slice());
     if ZIP_SIGNATURES
         .iter()
         .any(|signature| head.starts_with(signature))
@@ -551,7 +551,7 @@ fn is_tar_header(block: &[u8]) -> bool {
     if block.iter().all(|byte| *byte == 0) {
         return true;
     }
-    let Some(stored) = parse_octal(&block[TAR_CHECKSUM]) else {
+    let Some(stored) = block.get(TAR_CHECKSUM).and_then(parse_octal) else {
         return false;
     };
     let sum: u32 = block

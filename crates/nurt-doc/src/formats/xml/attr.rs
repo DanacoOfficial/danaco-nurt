@@ -6,7 +6,7 @@
 // Responsibility:   Attributes: byte ranges of every part, values and edits.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Attributes: byte ranges of every part, values and edits.
@@ -262,8 +262,9 @@ impl XmlTree {
                 "attributes belong to elements; address an element",
             ));
         };
-        if let Some(index) = self.find_attribute(element, name) {
-            let attribute = &el.attributes[index];
+        if let Some(index) = self.find_attribute(element, name)
+            && let Some(attribute) = el.attributes.get(index)
+        {
             if self.attribute_value(attribute)? != value {
                 change.push(XmlEdit::new(
                     attribute.value.clone(),
@@ -328,8 +329,8 @@ impl XmlTree {
     pub fn remove_attribute(&self, element: NodeId, name: &str) -> XmlChange {
         let mut change = XmlChange::default();
         if let (Some(el), Some(index)) = (self.element(element), self.find_attribute(element, name))
+            && let Some(attribute) = el.attributes.get(index)
         {
-            let attribute = &el.attributes[index];
             change.push(XmlEdit::new(
                 attribute.leading.start..attribute.span.end,
                 String::new(),

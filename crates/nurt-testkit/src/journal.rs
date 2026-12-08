@@ -6,7 +6,7 @@
 // Responsibility:   Pass-through and restoring journals and test admission.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pass-through and restoring journals and test admission.
@@ -1445,7 +1445,11 @@ impl NoopTx<'_> {
         let fs = journal.fs.as_ref();
         match mutation {
             Mutation::CommitStaged => {
-                let Some(staged) = self.targets[index].staged.take() else {
+                let Some(staged) = self
+                    .targets
+                    .get_mut(index)
+                    .and_then(|target| target.staged.take())
+                else {
                     return Err(self.misuse("commit_staged without a staged file"));
                 };
                 if let Ok(previous) = fs.extended_metadata(path, Follow::NoFollow)

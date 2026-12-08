@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('buffer') binding: encodings, comparison, search, fill and copy of Buffer bytes.
 // Dependencies:     nurt_js, crate::environment, crate::errors, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `buffer` binding.
@@ -318,8 +318,12 @@ fn compare_offset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     if target_start > target.len() {
         return Err(errors::out_of_range("targetStart", &format!("<= {}", target.len()), &target_start.to_string()));
     }
-    let source_part = &source[source_start..source_end.max(source_start)];
-    let target_part = &target[target_start..target_end.max(target_start)];
+    let source_part = source
+        .get(source_start..source_end.max(source_start))
+        .unwrap_or_default();
+    let target_part = target
+        .get(target_start..target_end.max(target_start))
+        .unwrap_or_default();
     Ok(ordering_number(scope, source_part.cmp(target_part)))
 }
 
@@ -340,9 +344,13 @@ fn copy(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
             return;
         }
         let amount = count.min(available).min(bytes.len() - target_start);
-        bytes[target_start..target_start + amount]
-            .copy_from_slice(&source_bytes[source_start..source_start + amount]);
-        copied = amount;
+        if let (Some(target_part), Some(source_part)) = (
+            bytes.get_mut(target_start..target_start + amount),
+            source_bytes.get(source_start..source_start + amount),
+        ) {
+            target_part.copy_from_slice(source_part);
+            copied = amount;
+        }
     });
     if !wrote {
         return Err(not_a_view(scope, "target", target));
@@ -361,8 +369,13 @@ fn copy_array_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     let part = source_bytes.get(source_offset..end).unwrap_or(&[]).to_vec();
     edit_bytes(scope, destination, &mut |bytes: &mut [u8]| {
         let amount = part.len().min(bytes.len().saturating_sub(destination_offset));
-        if amount > 0 {
-            bytes[destination_offset..destination_offset + amount].copy_from_slice(&part[..amount]);
+        if amount > 0
+            && let (Some(target_part), Some(source_part)) = (
+                bytes.get_mut(destination_offset..destination_offset + amount),
+                part.get(..amount),
+            )
+        {
+            target_part.copy_from_slice(source_part);
         }
     });
     Ok(scope.undefined())
@@ -416,8 +429,13 @@ fn fill(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     edit_bytes(scope, buffer, &mut |bytes: &mut [u8]| {
         let end = end.min(bytes.len());
         let start = start.min(end);
-        for (index, byte) in bytes[start..end].iter_mut().enumerate() {
-            *byte = pattern[index % pattern.len()];
+        for (byte, value) in bytes
+            .get_mut(start..end)
+            .unwrap_or_default()
+            .iter_mut()
+            .zip(pattern.iter().cycle())
+        {
+            *byte = *value;
         }
     });
     Ok(scope.undefined())
@@ -465,8 +483,11 @@ fn search(haystack: &[u8], needle: &[u8], offset: i64, forward: bool, step: usiz
             position += 1;
         }
         while position <= last {
-            if &haystack[position..position + needle.len()] == needle {
-                return num_traits::AsPrimitive::<i64>::as_(position);
+            if haystack
+                .get(position..position + needle.len())
+                .is_some_and(|window| window == needle)
+            {
+                return position as i64;
             }
             position += step;
         }
@@ -477,8 +498,11 @@ fn search(haystack: &[u8], needle: &[u8], offset: i64, forward: bool, step: usiz
             position -= 1;
         }
         loop {
-            if &haystack[position..position + needle.len()] == needle {
-                return num_traits::AsPrimitive::<i64>::as_(position);
+            if haystack
+                .get(position..position + needle.len())
+                .is_some_and(|window| window == needle)
+            {
+                return position as i64;
             }
             if position < step {
                 return -1;
@@ -568,8 +592,15 @@ fn mask(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let length = length.min(source.len());
     let wrote = edit_bytes(scope, output, &mut |bytes: &mut [u8]| {
         let amount = length.min(bytes.len().saturating_sub(offset));
-        for index in 0..amount {
-            bytes[offset + index] = source[index] ^ key[index % 4];
+        let Some(window) = bytes.get_mut(offset..offset + amount) else {
+            return;
+        };
+        for ((target, input), key_byte) in window
+            .iter_mut()
+            .zip(source.iter())
+            .zip(key.iter().cycle())
+        {
+            *target = input ^ key_byte;
         }
     });
     Ok(scope.boolean(wrote))
@@ -704,7 +735,7 @@ fn slice(scope: &mut dyn Scope, call: &CallInfo<'_>, encoding: EncodingId) -> Js
     if end > bytes.len() {
         return Err(index_out_of_range());
     }
-    decode_bytes(scope, &bytes[start..end], encoding)
+    decode_bytes(scope, bytes.get(start..end).unwrap_or_default(), encoding)
 }
 
 /// The longest prefix of the UTF-8 of `units` that fits `room` bytes without
@@ -756,7 +787,11 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, encoding: EncodingId) -> Js
     let count = bytes.len();
     edit_bytes(scope, buffer, &mut |target: &mut [u8]| {
         let amount = count.min(target.len().saturating_sub(offset));
-        target[offset..offset + amount].copy_from_slice(&bytes[..amount]);
+        if let (Some(window), Some(source)) =
+            (target.get_mut(offset..offset + amount), bytes.get(..amount))
+        {
+            window.copy_from_slice(source);
+        }
     });
     Ok(scope.number(count as f64))
 }

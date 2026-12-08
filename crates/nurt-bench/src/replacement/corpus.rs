@@ -6,7 +6,7 @@
 // Responsibility:   Loading of the command, script and reference task corpora.
 // Dependencies:     error
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Loading of the command, script and reference task corpora.
@@ -273,7 +273,7 @@ fn collect_scripts(root: &Path, directory: &Path, found: &mut Vec<ScriptFile>) -
             .collect();
         let group = parts.first().cloned().unwrap_or_default();
         let set = if parts.len() > 2 {
-            parts[..2].join("/")
+            parts.get(..2).unwrap_or_default().join("/")
         } else {
             group.clone()
         };
@@ -310,7 +310,7 @@ fn language_of_interpreter_line(path: &Path) -> Option<Language> {
         .iter()
         .position(|byte| *byte == b'\n')
         .map_or(head.len(), |position| position + 1);
-    let first = String::from_utf8_lossy(&head[..end]).into_owned();
+    let first = String::from_utf8_lossy(head.get(..end).unwrap_or_default()).into_owned();
     if !first.starts_with("#!") {
         return None;
     }

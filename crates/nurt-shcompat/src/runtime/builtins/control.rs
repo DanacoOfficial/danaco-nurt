@@ -30,7 +30,7 @@ pub(crate) fn eval(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     let mut args = args;
     if let Some(first) = args.first() {
         if first == "--" {
-            args = &args[1..];
+            args = args.get(1..).unwrap_or_default();
         } else if shell.state.dialect == Dialect::Bash && first.len() > 1 && first.starts_with('-')
         {
             let option = first.chars().nth(1).unwrap_or('-');
@@ -113,7 +113,7 @@ pub(crate) fn source(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32
     let saved_positional = if args.len() > 1 && bash {
         Some(std::mem::replace(
             &mut shell.state.positional,
-            args[1..].to_vec(),
+            args.get(1..).unwrap_or_default().to_vec(),
         ))
     } else {
         None
@@ -193,7 +193,7 @@ pub(crate) fn exec(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         }
         index += 1;
     }
-    let rest = &args[index..];
+    let rest = args.get(index..).unwrap_or_default();
     let Some(command) = rest.first() else {
         return Ok(0);
     };
@@ -262,7 +262,7 @@ pub(crate) fn exec(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     }
     let error = Process::new(&path)
         .arg0(&display)
-        .args(&rest[1..])
+        .args(rest.get(1..).unwrap_or_default())
         .env_clear()
         .envs(&environment)
         .exec();
@@ -270,7 +270,7 @@ pub(crate) fn exec(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         && let Ok(bytes) = std::fs::read(&path)
     {
         let text = String::from_utf8_lossy(&bytes).into_owned();
-        shell.state.positional = rest[1..].to_vec();
+        shell.state.positional = rest.get(1..).unwrap_or_default().to_vec();
         shell.state.arg0 = path;
         let result = shell.run_script_text(&text, true);
         let status = shell.interrupt_status(result);
@@ -429,7 +429,7 @@ pub(crate) fn command(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
 /// The builtin `builtin`.
 pub(crate) fn builtin(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let rest = if args.first().is_some_and(|a| a == "--") {
-        &args[1..]
+        args.get(1..).unwrap_or_default()
     } else {
         args
     };
@@ -438,7 +438,7 @@ pub(crate) fn builtin(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
     };
     match lookup(word, shell.state.dialect) {
         Some(found) if !shell.disabled_builtins.contains(word.as_str()) => {
-            super::invoke(&found, shell, word, &rest[1..])
+            super::invoke(&found, shell, word, rest.get(1..).unwrap_or_default())
         }
         _ => {
             shell.builtin_error(name, &format!("{word}: not a shell builtin"));
@@ -540,7 +540,7 @@ pub(crate) fn hash(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         shell.builtin_error(name, &format!("{file}: restricted"));
         return Ok(1);
     }
-    let names = &args[index..];
+    let names = args.get(index..).unwrap_or_default();
     if clear {
         shell.hashed.clear();
         return Ok(0);
@@ -655,10 +655,10 @@ pub(crate) fn trap(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
     }
     if rest.first().is_some_and(|a| a == "-p") {
         print = true;
-        rest = &rest[1..];
+        rest = rest.get(1..).unwrap_or_default();
     }
     if rest.first().is_some_and(|a| a == "--") {
-        rest = &rest[1..];
+        rest = rest.get(1..).unwrap_or_default();
     }
     if rest.is_empty() || print {
         let mut keys = Vec::new();
@@ -674,12 +674,15 @@ pub(crate) fn trap(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
         print_traps(shell, &keys);
         return Ok(0);
     }
-    let (action, specs): (Option<&str>, &[String]) = if rest[0] == "-" {
-        (None, &rest[1..])
-    } else if rest.len() == 1 || rest[0].parse::<u32>().is_ok() {
+    let Some((first, tail)) = rest.split_first() else {
+        return Ok(0);
+    };
+    let (action, specs): (Option<&str>, &[String]) = if first == "-" {
+        (None, tail)
+    } else if rest.len() == 1 || first.parse::<u32>().is_ok() {
         (None, rest)
     } else {
-        (Some(rest[0].as_str()), &rest[1..])
+        (Some(first.as_str()), tail)
     };
     let mut status = 0;
     shell.inherited_traps.clear();
@@ -989,7 +992,7 @@ fn alias_line(bash: bool, word: &str, value: &str) -> String {
 /// The builtin `alias`.
 pub(crate) fn alias(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let rest = if args.first().is_some_and(|a| a == "-p") {
-        &args[1..]
+        args.get(1..).unwrap_or_default()
     } else {
         args
     };
@@ -1101,9 +1104,13 @@ pub(crate) fn caller(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32
     if level >= frames.len() {
         return Ok(1);
     }
-    let frame = &frames[frames.len() - 1 - level];
+    let Some(frame) = frames.get(frames.len() - 1 - level) else {
+        return Ok(1);
+    };
     let caller_name = if level + 1 < frames.len() {
-        frames[frames.len() - 2 - level].function.clone()
+        frames
+            .get(frames.len() - 2 - level)
+            .map_or_else(|| "main".to_owned(), |caller| caller.function.clone())
     } else {
         "main".to_owned()
     };

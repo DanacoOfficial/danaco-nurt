@@ -6,7 +6,7 @@
 // Responsibility:   Ufw backend: rules of `ufw allow` and `ufw deny`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! ufw backend: rules of `ufw allow` and `ufw deny`.
@@ -74,22 +74,25 @@ pub(crate) fn parse_status(text: &str) -> Vec<Listed> {
 }
 
 fn parse_line(words: &[&str]) -> Option<Rule> {
-    let (ports, protocol) = words[0].split_once('/')?;
+    let [first, second, tail @ ..] = words else {
+        return None;
+    };
+    let (ports, protocol) = first.split_once('/')?;
     let protocol = match protocol {
         "tcp" => Protocol::Tcp,
         "udp" => Protocol::Udp,
         _ => return None,
     };
     let (from, to) = super::model::parse_ports(&ports.replace(':', "-")).ok()?;
-    let verdict = match words[1] {
+    let verdict = match *second {
         "ALLOW" => Verdict::Allow,
         "DENY" | "REJECT" => Verdict::Deny,
         _ => return None,
     };
-    let (direction, rest) = match words.get(2).copied() {
-        Some("IN") => (Direction::In, &words[3..]),
-        Some("OUT") => (Direction::Out, &words[3..]),
-        _ => (Direction::In, &words[2..]),
+    let (direction, rest) = match tail.split_first() {
+        Some((&"IN", rest)) => (Direction::In, rest),
+        Some((&"OUT", rest)) => (Direction::Out, rest),
+        _ => (Direction::In, tail),
     };
     let source = match rest.first().copied() {
         Some("Anywhere") | None => None,

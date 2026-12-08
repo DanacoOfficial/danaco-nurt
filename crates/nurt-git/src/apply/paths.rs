@@ -6,7 +6,7 @@
 // Responsibility:   Restoration of selected paths of the index or the working tree from the index or a tree, as `git restore` does in its default no-overlay mode.
 // Dependencies:     bstr, gix, gix_index, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Restoration of selected paths of the index or the working tree from the
@@ -159,7 +159,12 @@ fn select(
         }
     }
     if let Some(position) = matched.iter().position(|hit| !hit) {
-        return Err(no_match(pathspec[position].as_bstr()));
+        return Err(no_match(
+            pathspec
+                .get(position)
+                .map(|spec| spec.as_bstr())
+                .unwrap_or_default(),
+        ));
     }
     Ok(selected)
 }

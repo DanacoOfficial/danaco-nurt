@@ -261,7 +261,13 @@ impl Evaluator<'_> {
                 }
                 j += 1;
             }
-            subscript = Some(self.chars[start..j].iter().collect::<String>());
+            subscript = Some(
+                self.chars
+                    .get(start..j)
+                    .unwrap_or_default()
+                    .iter()
+                    .collect::<String>(),
+            );
             i = j + 1;
         }
         Some((name, subscript, i))
@@ -592,7 +598,12 @@ impl Evaluator<'_> {
                 {
                     self.pos += 1;
                 }
-                let text: String = self.chars[start..self.pos].iter().collect();
+                let text: String = self
+                    .chars
+                    .get(start..self.pos)
+                    .unwrap_or_default()
+                    .iter()
+                    .collect();
                 parse_constant(&text).map_err(|message| Failure {
                     message,
                     token: start,

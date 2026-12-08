@@ -6,7 +6,7 @@
 // Responsibility:   Inverse programs of the changing Hyper-V commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Inverse programs of the changing Hyper-V commands.
@@ -173,21 +173,21 @@ fn modified(guid: &str, before: Option<&str>, after: Option<&str>) -> Result<Vec
         "vm.modify {}",
         quoted(guid).ok_or_else(|| NOT_WRITABLE.to_owned())?
     );
-    if before["name"] != after["name"]
-        && let Some(name) = before["name"].as_str()
+    if before.get("name") != after.get("name")
+        && let Some(name) = before.get("name").and_then(Value::as_str)
     {
         line.push_str(&format!(
             " new_name: {}",
             quoted(name).ok_or_else(|| NOT_WRITABLE.to_owned())?
         ));
     }
-    if before["memory_mb"] != after["memory_mb"]
-        && let Some(mb) = before["memory_mb"].as_u64()
+    if before.get("memory_mb") != after.get("memory_mb")
+        && let Some(mb) = before.get("memory_mb").and_then(Value::as_u64)
     {
         line.push_str(&format!(" memory: {mb}mib"));
     }
-    if before["processors"] != after["processors"]
-        && let Some(count) = before["processors"].as_u64()
+    if before.get("processors") != after.get("processors")
+        && let Some(count) = before.get("processors").and_then(Value::as_u64)
     {
         line.push_str(&format!(" processors: {count}"));
     }

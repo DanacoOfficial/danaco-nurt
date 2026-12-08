@@ -6,7 +6,7 @@
 // Responsibility:   Member access, method calls, indexing and the intrinsic members.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Member access.
@@ -29,7 +29,7 @@ use crate::interp::{Flow, Interp, R, rt_err};
 use crate::lang_types::plain_type_direct;
 use crate::psobject::{PsMember, PsObject};
 use crate::types::{MemberInfo, MemberKind, TypeRef};
-use crate::value::{PsArray, Value, fold_case};
+use crate::value::{PsArray, Value, arg, fold_case};
 
 fn property_not_found(name: &str, settable: bool) -> RuntimeError {
     let message = if settable {
@@ -144,7 +144,7 @@ impl NetInstance for MemberCollection {
         cx: &mut dyn CallContext,
     ) -> Result<Option<Value>, RuntimeError> {
         if name.eq_ignore_ascii_case("match") && args.len() == 1 {
-            let pattern = cx.to_text(&args[0]);
+            let pattern = cx.to_text(&arg(args, 0));
             let found: Vec<Value> = self
                 .items
                 .iter()
@@ -625,10 +625,14 @@ impl Interp {
             return Ok(ty.construct(&args, self)?);
         }
         if name.eq_ignore_ascii_case("equals") && args.len() == 2 {
-            return Ok(Value::Bool(self.values_equal(&args[0], &args[1], true)));
+            return Ok(Value::Bool(self.values_equal(
+                &arg(&args, 0),
+                &arg(&args, 1),
+                true,
+            )));
         }
         if name.eq_ignore_ascii_case("referenceequals") && args.len() == 2 {
-            let same = match (&args[0], &args[1]) {
+            let same = match (&arg(&args, 0), &arg(&args, 1)) {
                 (Value::Array(a), Value::Array(b)) => a.same(b),
                 (Value::Hashtable(a), Value::Hashtable(b)) => Arc::ptr_eq(&a.data, &b.data),
                 (Value::Object(a), Value::Object(b)) => Arc::ptr_eq(a, b),
@@ -718,7 +722,9 @@ impl Interp {
             "last" => {
                 let count = limit.unwrap_or(1);
                 let start = matched.len().saturating_sub(count);
-                Ok(Value::array(matched[start..].to_vec()))
+                Ok(Value::array(
+                    matched.get(start..).unwrap_or_default().to_vec(),
+                ))
             }
             "split" => {
                 if let Some(count) = limit
@@ -748,7 +754,7 @@ impl Interp {
         let mut results = Vec::new();
         match args.first() {
             Some(Value::ScriptBlock(block)) => {
-                let extra: Vec<Value> = args[1..].to_vec();
+                let extra: Vec<Value> = args.get(1..).unwrap_or_default().to_vec();
                 for item in items {
                     let output =
                         self.invoke_script_block_values(block, Some(item), extra.clone())?;
@@ -764,7 +770,11 @@ impl Interp {
                 let name = self.text_of(other);
                 for item in items {
                     if args.len() > 1 {
-                        results.push(self.invoke_member(&item, &name, args[1..].to_vec())?);
+                        results.push(self.invoke_member(
+                            &item,
+                            &name,
+                            args.get(1..).unwrap_or_default().to_vec(),
+                        )?);
                     } else if let Some(found) = self.try_get_member(&item, &name)? {
                         results.push(found);
                     }
@@ -844,7 +854,7 @@ impl Interp {
                 }
             }
             "equals" if args.len() == 1 => {
-                return Ok(Value::Bool(self.values_equal(target, &args[0], true)));
+                return Ok(Value::Bool(self.values_equal(target, &arg(&args, 0), true)));
             }
             "gethashcode" if args.is_empty() => {
                 let text = self.text_of(target);
@@ -980,7 +990,7 @@ impl Interp {
             if resolved < 0 || resolved >= length {
                 Value::Null
             } else {
-                items[num_traits::AsPrimitive::<usize>::as_(resolved)].clone()
+                items.get(resolved as usize).cloned().unwrap_or(Value::Null)
             }
         };
         match index {
@@ -1067,7 +1077,9 @@ impl Interp {
                     Some(element) => self.convert_value(&value, element)?,
                     None => value,
                 };
-                array.items.write()[num_traits::AsPrimitive::<usize>::as_(resolved)] = stored;
+                if let Some(slot) = array.items.write().get_mut(resolved as usize) {
+                    *slot = stored;
+                }
                 Ok(())
             }
             Value::Hashtable(table) => {

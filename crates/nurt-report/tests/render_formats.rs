@@ -14,7 +14,7 @@
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod common;
 
 use nurt_contracts::envelope::{OutputFormat, Verbosity};

@@ -83,7 +83,7 @@ pub(crate) fn history(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
         }
         index += 1;
     }
-    let rest = &args[index..];
+    let rest = args.get(index..).unwrap_or_default();
     let file_flags = [append, read_new, read, write];
     if file_flags.iter().filter(|flag| **flag).count() > 1 {
         shell.builtin_error(name, "cannot use more than one of -anrw");
@@ -303,7 +303,7 @@ pub(crate) fn fc(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
         }
         index += 1;
     }
-    let rest = &args[index..];
+    let rest = args.get(index..).unwrap_or_default();
     // The `fc` command is the newest entry while it runs; it is not part of the range.
     let mut entries = shell.history.texts();
     if shell.state.options.interactive && !entries.is_empty() {
@@ -385,7 +385,7 @@ pub(crate) fn fc(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let mut lines: Vec<(i64, String)> = (from..=to)
         .map(|number| {
             let position = usize::try_from(number - low).unwrap_or(0);
-            (number, entries[position].clone())
+            (number, entries.get(position).cloned().unwrap_or_default())
         })
         .collect();
     if backwards != reverse {

@@ -6,7 +6,7 @@
 // Responsibility:   INI documents and their dialects.
 // Dependencies:     format, nurt_contracts, parse, profile, support
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! INI documents and their dialects.
@@ -194,7 +194,7 @@ impl IniDocument {
     }
 
     fn entry_value(&self, id: usize) -> Value {
-        match &self.parsed.entries[id].value {
+        match &self.parsed.entry(id).value {
             Some(text) => Value::Text(text.clone()),
             None if self.profile == IniProfile::Gitconfig => Value::Bool(true),
             None => Value::Null,
@@ -226,11 +226,11 @@ impl IniDocument {
     fn node_extent(&self, node: &Node) -> (Range<usize>, Option<String>) {
         match node {
             Node::Leaf(id) => {
-                let entry = &self.parsed.entries[*id];
+                let entry = self.parsed.entry(*id);
                 (entry.value_range.clone(), entry.comment.clone())
             }
             Node::Map(map) => {
-                let first = map.ids.first().map(|&s| &self.parsed.sections[s]);
+                let first = map.ids.first().map(|&s| self.parsed.section(s));
                 let comment = first.and_then(|s| s.comment.clone());
                 (self.lines_range(node), comment)
             }
@@ -241,14 +241,11 @@ impl IniDocument {
     fn lines_range(&self, node: &Node) -> Range<usize> {
         let mut lines = Vec::new();
         collect_lines(&self.parsed, node, &mut lines);
-        let start = lines
-            .iter()
-            .min()
-            .map_or(0, |&l| self.parsed.lines[l].start);
+        let start = lines.iter().min().map_or(0, |&l| self.parsed.line(l).start);
         let end = lines
             .iter()
             .max()
-            .map_or(0, |&l| self.parsed.lines[l].content_end);
+            .map_or(0, |&l| self.parsed.line(l).content_end);
         start..end
     }
 }
@@ -257,14 +254,14 @@ impl IniDocument {
 fn collect_lines(parsed: &Parsed, node: &Node, out: &mut Vec<usize>) {
     match node {
         Node::Leaf(id) => {
-            let entry = &parsed.entries[*id];
+            let entry = parsed.entry(*id);
             out.extend(entry.first_line..=entry.last_line);
         }
         Node::Map(map) => {
             out.extend(
                 map.ids
                     .iter()
-                    .filter_map(|&s| parsed.sections[s].header_line),
+                    .filter_map(|&s| parsed.section(s).header_line),
             );
             for (_, child) in &map.members {
                 collect_lines(parsed, child, out);
@@ -294,7 +291,7 @@ fn build_tree(text: &str, parsed: &Parsed, profile: IniProfile) -> Result<Node, 
                 map.entry_exact(name, make)
             };
             map = match node {
-                Node::Map(child) => child,
+                Some(Node::Map(child)) => child,
                 _ => {
                     return Err(name_clash(text, parsed, section.header_line, name));
                 }
@@ -305,12 +302,7 @@ fn build_tree(text: &str, parsed: &Parsed, profile: IniProfile) -> Result<Node, 
         }
         for &entry_id in &section.entries {
             add_entry(map, parsed, entry_id, profile).map_err(|name| {
-                name_clash(
-                    text,
-                    parsed,
-                    Some(parsed.entries[entry_id].first_line),
-                    &name,
-                )
+                name_clash(text, parsed, Some(parsed.entry(entry_id).first_line), &name)
             })?;
         }
     }
@@ -318,7 +310,7 @@ fn build_tree(text: &str, parsed: &Parsed, profile: IniProfile) -> Result<Node, 
 }
 
 fn name_clash(text: &str, parsed: &Parsed, line: Option<usize>, name: &str) -> Error {
-    let offset = line.map_or(0, |l| parsed.lines[l].start);
+    let offset = line.map_or(0, |l| parsed.line(l).start);
     parse_error(
         "ini",
         &format!("`{name}` names both a key and a section; rename one of them"),
@@ -328,7 +320,7 @@ fn name_clash(text: &str, parsed: &Parsed, line: Option<usize>, name: &str) -> E
 }
 
 fn add_entry(map: &mut Map, parsed: &Parsed, id: usize, profile: IniProfile) -> Result<(), String> {
-    let entry = &parsed.entries[id];
+    let entry = parsed.entry(id);
     let rules = profile.rules();
     let name = if rules.fold_key_names {
         entry.name.to_ascii_lowercase()
@@ -347,7 +339,9 @@ fn add_entry(map: &mut Map, parsed: &Parsed, id: usize, profile: IniProfile) -> 
             Ok(())
         }
         Some(position) => {
-            let slot = &mut map.members[position].1;
+            let Some(slot) = map.member_mut(position) else {
+                return Err(name);
+            };
             match slot {
                 Node::List(elements) | Node::Repeated(elements) => {
                     elements.push(Node::Leaf(id));

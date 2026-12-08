@@ -6,7 +6,7 @@
 // Responsibility:   Literal path limits of the history commands and comparison of two trees within them.
 // Dependencies:     bstr, gix
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Literal path limits of the history commands and comparison of two trees
@@ -72,9 +72,9 @@ impl PathFilter {
 /// Whether a path matches one of the glob patterns; a pattern without `/`
 /// matches the file name at any depth, as in `.gitignore`.
 pub(crate) fn excluded(patterns: &[BString], path: &BStr) -> bool {
-    let name = path
-        .rfind_byte(b'/')
-        .map_or(path, |slash| &path[slash + 1..]);
+    let name = path.rfind_byte(b'/').map_or(path, |slash| {
+        path.get(slash + 1..).unwrap_or_default().as_bstr()
+    });
     patterns.iter().any(|pattern| {
         let target = if pattern.contains(&b'/') { path } else { name };
         gix::glob::wildmatch(
@@ -90,7 +90,7 @@ fn covers(outer: &BStr, path: &BStr) -> bool {
         || path == outer
         || (path.len() > outer.len()
             && path.starts_with(outer.as_bytes())
-            && path[outer.len()] == b'/')
+            && path.get(outer.len()) == Some(&b'/'))
 }
 
 /// Mode and object of the entry at `path` in `tree`; the empty path is the

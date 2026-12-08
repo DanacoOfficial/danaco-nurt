@@ -871,7 +871,9 @@ fn action_counts(items: &[EntryItem]) -> String {
             TargetAction::ExternalWrite => 9,
             _ => 1,
         };
-        counts[slot] += 1;
+        if let Some(count) = counts.get_mut(slot) {
+            *count += 1;
+        }
     }
     let mut text = String::new();
     for (count, label) in counts.iter().zip(LABELS) {

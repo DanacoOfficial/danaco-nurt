@@ -6,7 +6,7 @@
 // Responsibility:   ConvertTo-Json and ConvertFrom-Json.
 // Dependencies:     nurt_ps_runtime, serde_json, num_bigint
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `ConvertTo-Json` and `ConvertFrom-Json`.
@@ -334,14 +334,15 @@ pub(crate) fn to_json_text(
         enums_as_strings: false,
         truncated: false,
     };
-    let json = if values.len() == 1 && !as_array {
-        convert(cx, &values[0], 0, &mut settings)?
-    } else {
-        let mut items = Vec::new();
-        for value in values {
-            items.push(convert(cx, value, 1, &mut settings)?);
+    let json = match values {
+        [only] if !as_array => convert(cx, only, 0, &mut settings)?,
+        _ => {
+            let mut items = Vec::new();
+            for value in values {
+                items.push(convert(cx, value, 1, &mut settings)?);
+            }
+            Json::Array(items)
         }
-        Json::Array(items)
     };
     Ok(render(&json, compress, false, false))
 }
@@ -356,20 +357,19 @@ fn to_json_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args)
     if items.is_empty() {
         return Ok(());
     }
-    let json = if items.len() == 1 && !args.flag("AsArray") {
-        convert(cx, &items[0], 0, &mut settings)?
-    } else if items.len() == 1 {
-        let single = convert(cx, &items[0], 1, &mut settings)?;
-        match single {
+    let json = match items.as_slice() {
+        [only] if !args.flag("AsArray") => convert(cx, only, 0, &mut settings)?,
+        [only] => match convert(cx, only, 1, &mut settings)? {
             Json::Array(inner) => Json::Array(inner),
             other => Json::Array(vec![other]),
+        },
+        _ => {
+            let mut converted = Vec::new();
+            for item in items.iter() {
+                converted.push(convert(cx, item, 1, &mut settings)?);
+            }
+            Json::Array(converted)
         }
-    } else {
-        let mut converted = Vec::new();
-        for item in items.iter() {
-            converted.push(convert(cx, item, 1, &mut settings)?);
-        }
-        Json::Array(converted)
     };
     if settings.truncated {
         cx.write_warning(&format!(

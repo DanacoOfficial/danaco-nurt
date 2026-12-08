@@ -6,7 +6,7 @@
 // Responsibility:   HTML renderer for the Markdown tree.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! HTML renderer for the Markdown tree.
@@ -276,8 +276,8 @@ pub fn check_structure(html: &str) -> Vec<String> {
     let mut problems = Vec::new();
     let mut stack: Vec<String> = Vec::new();
     let mut i = 0;
-    while i < chars.len() {
-        if chars[i] != '<' {
+    while let Some(&current) = chars.get(i) {
+        if current != '<' {
             i += 1;
             continue;
         }
@@ -310,12 +310,16 @@ enum Markup {
 }
 
 fn find_comment_end(chars: &[char], from: usize) -> Option<usize> {
-    (from..chars.len().saturating_sub(2)).find(|&k| chars[k..].starts_with(&['-', '-', '>']))
+    (from..chars.len().saturating_sub(2)).find(|&k| {
+        chars
+            .get(k..)
+            .is_some_and(|rest| rest.starts_with(&['-', '-', '>']))
+    })
 }
 
 fn find_tag_end(chars: &[char], from: usize) -> Option<usize> {
     let mut quote: Option<char> = None;
-    for (offset, c) in chars[from..].iter().enumerate() {
+    for (offset, c) in chars.get(from..).unwrap_or_default().iter().enumerate() {
         match (quote, *c) {
             (None, '>') => return Some(from + offset),
             (None, q @ ('"' | '\'')) => quote = Some(q),
@@ -327,12 +331,19 @@ fn find_tag_end(chars: &[char], from: usize) -> Option<usize> {
 }
 
 fn scan_markup(chars: &[char], start: usize) -> Result<(usize, Markup), &'static str> {
-    if chars[start..].starts_with(&['<', '!', '-', '-']) {
+    if chars
+        .get(start..)
+        .is_some_and(|rest| rest.starts_with(&['<', '!', '-', '-']))
+    {
         let end = find_comment_end(chars, start + 4).ok_or("unterminated comment")?;
         return Ok((end + 3, Markup::Ignored));
     }
     let end = find_tag_end(chars, start + 1).ok_or("unterminated tag")?;
-    let inner: String = chars[start + 1..end].iter().collect();
+    let inner: String = chars
+        .get(start + 1..end)
+        .unwrap_or_default()
+        .iter()
+        .collect();
     if inner.starts_with('!') {
         return Ok((end + 1, Markup::Ignored));
     }

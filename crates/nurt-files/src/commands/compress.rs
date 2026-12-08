@@ -6,7 +6,7 @@
 // Responsibility:   `compress` and `decompress`: whole-file compression with gzip, zstd, xz, bzip2 or lz4.
 // Dependencies:     nurt_archive, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `compress` and `decompress`: whole-file compression with gzip, zstd, xz,
@@ -450,7 +450,7 @@ fn apply_jobs<'a>(
     let specs = targets_of(&state);
     let preserved = tx.preserve(&specs)?;
     let mut changes: Vec<Change> = Vec::with_capacity(specs.len());
-    for (position, job) in state.jobs.iter().enumerate() {
+    for (job, (spec, kept)) in state.jobs.iter().zip(specs.iter().zip(&preserved)) {
         ctx.checkpoint()?;
         let mut current = observe(fs, &job.source)?.etag();
         if job.etag.hash.is_some()
@@ -462,27 +462,19 @@ fn apply_jobs<'a>(
             return Err(stale_error(&job.source, &job.etag, current.as_ref()));
         }
         let input = fs.open_read(&job.source)?;
-        let mut handle = tx.stage(preserved[position].index)?;
+        let mut handle = tx.stage(kept.index)?;
         transform(job, &state, input, &mut *handle)?;
         handle
             .flush()
             .map_err(|error| io_error(&error, &job.output, command))?;
         drop(handle);
-        let applied = tx.apply(preserved[position].index, Mutation::CommitStaged)?;
-        changes.push(applied_change(
-            &specs[position],
-            &preserved[position],
-            &applied,
-        ));
+        let applied = tx.apply(kept.index, Mutation::CommitStaged)?;
+        changes.push(applied_change(spec, kept, &applied));
     }
-    for position in state.jobs.len()..specs.len() {
+    for (spec, kept) in specs.iter().zip(&preserved).skip(state.jobs.len()) {
         ctx.checkpoint()?;
-        let applied = tx.apply(preserved[position].index, Mutation::Remove)?;
-        changes.push(applied_change(
-            &specs[position],
-            &preserved[position],
-            &applied,
-        ));
+        let applied = tx.apply(kept.index, Mutation::Remove)?;
+        changes.push(applied_change(spec, kept, &applied));
     }
     let effect = Effect {
         status: EffectStatus::Ok,
@@ -512,14 +504,17 @@ fn sniff(ctx: &ExecCtx, path: &AbsPath) -> Result<Option<Algorithm>> {
     let mut prefix = [0_u8; PREFIX_LEN];
     let mut filled = 0;
     while filled < PREFIX_LEN {
-        match handle.read(&mut prefix[filled..]) {
+        let Some(room) = prefix.get_mut(filled..) else {
+            break;
+        };
+        match handle.read(room) {
             Ok(0) => break,
             Ok(count) => filled += count,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) => return Err(io_error(&error, path, DECOMPRESS)),
         }
     }
-    Ok(codec::detect(&prefix[..filled]))
+    Ok(codec::detect(prefix.get(..filled).unwrap_or_default()))
 }
 
 fn file_name(path: &AbsPath) -> Result<String> {

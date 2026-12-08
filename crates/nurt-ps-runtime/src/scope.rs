@@ -6,7 +6,7 @@
 // Responsibility:   Variables, functions, aliases, drives and locations of the session.
 // Dependencies:     nurt_ps_syntax, indexmap
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Variables, scopes, functions, aliases, drives and locations.
@@ -76,15 +76,15 @@ impl Interp {
     /// The scope selected by a qualifier.
     pub(crate) fn scope_for(&self, qualifier: Option<ScopeQualifier>) -> Scope {
         match qualifier {
-            Some(ScopeQualifier::Global) => self.scopes[0].clone(),
+            Some(ScopeQualifier::Global) => self.global_scope(),
             Some(ScopeQualifier::Script) => self
                 .scopes
                 .iter()
                 .rev()
                 .find(|scope| scope.is_script)
                 .cloned()
-                .unwrap_or_else(|| self.scopes[0].clone()),
-            _ => self.scopes[self.scopes.len() - 1].clone(),
+                .unwrap_or_else(|| self.global_scope()),
+            _ => self.current_scope(),
         }
     }
 
@@ -92,15 +92,13 @@ impl Interp {
     /// `Script`, `Local`, `Private` or a number of parents.
     pub(crate) fn scope_by_name(&self, name: Option<&str>) -> Option<Scope> {
         match name.map(str::to_ascii_lowercase).as_deref() {
-            None | Some("local") | Some("private") => {
-                Some(self.scopes[self.scopes.len() - 1].clone())
-            }
-            Some("global") => Some(self.scopes[0].clone()),
+            None | Some("local") | Some("private") => Some(self.current_scope()),
+            Some("global") => Some(self.global_scope()),
             Some("script") => Some(self.scope_for(Some(ScopeQualifier::Script))),
             Some(number) => {
                 let parents: usize = number.parse().ok()?;
                 let index = self.scopes.len().checked_sub(1 + parents)?;
-                Some(self.scopes[index].clone())
+                self.scopes.get(index).cloned()
             }
         }
     }
@@ -287,7 +285,7 @@ impl Interp {
 
     /// Defines or replaces a variable of the current scope without checks.
     pub(crate) fn set_plain(&mut self, name: &str, value: Value) {
-        let scope = self.scopes[self.scopes.len() - 1].clone();
+        let scope = self.current_scope();
         let mut data = scope.data.write();
         let key = fold_case(name);
         match data.vars.get(&key) {
@@ -312,7 +310,7 @@ impl Interp {
 
     /// Defines a variable in the global scope.
     pub(crate) fn set_global(&mut self, name: &str, value: Value, options: VarOptions) {
-        let scope = self.scopes[0].clone();
+        let scope = self.global_scope();
         scope.data.write().vars.insert(
             fold_case(name),
             Variable {
@@ -434,9 +432,9 @@ impl Interp {
             return Err(read_only_error(&path.name));
         }
         let target_scope = match path.scope {
-            Some(ScopeQualifier::Global) => self.scopes[0].clone(),
+            Some(ScopeQualifier::Global) => self.global_scope(),
             Some(ScopeQualifier::Script) => self.scope_for(Some(ScopeQualifier::Script)),
-            _ => self.scopes[self.scopes.len() - 1].clone(),
+            _ => self.current_scope(),
         };
         let existing = target_scope.data.read().vars.get(&key).cloned();
         match existing {
@@ -479,7 +477,7 @@ impl Interp {
         constraint: Option<crate::types::TypeRef>,
         validators: Vec<Arc<crate::binder::Validator>>,
     ) {
-        let scope = self.scopes[self.scopes.len() - 1].clone();
+        let scope = self.current_scope();
         let mut data = scope.data.write();
         let key = fold_case(name);
         let entry = data.vars.entry(key).or_insert_with(|| Variable {

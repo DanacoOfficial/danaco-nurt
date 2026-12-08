@@ -6,7 +6,7 @@
 // Responsibility:   System.Math, System.Convert, System.BitConverter and System.Random.
 // Dependencies:     nurt-ps-runtime, base64, rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Math`, `System.Convert`, `System.BitConverter` and `System.Random`.
@@ -19,7 +19,7 @@ use base64::Engine as _;
 use nurt_ps_runtime::context::CallContext;
 use nurt_ps_runtime::error::RuntimeError;
 use nurt_ps_runtime::types::MemberInfo;
-use nurt_ps_runtime::value::Value;
+use nurt_ps_runtime::value::{Value, arg};
 use parking_lot::Mutex;
 use rust_decimal::Decimal;
 use rust_decimal::RoundingStrategy;
@@ -163,12 +163,12 @@ impl Module for MathModule {
             if args.len() != 1 {
                 return Err(no_overload(name, args.len()));
             }
-            let x = to_f64(cx, &args[0])?;
+            let x = to_f64(cx, &arg(args, 0))?;
             return Ok(Some(Value::Double(f(x))));
         }
         match (name, args.len()) {
             ("abs", 1) => {
-                let out = match &args[0] {
+                let out = match &arg(args, 0) {
                     Value::Int32(v) => Value::Int32(v.checked_abs().ok_or_else(negate_min)?),
                     Value::Int64(v) => Value::Int64(v.checked_abs().ok_or_else(negate_min)?),
                     Value::Int16(v) => Value::Int16(v.checked_abs().ok_or_else(negate_min)?),
@@ -177,14 +177,14 @@ impl Module for MathModule {
                     Value::Double(v) => Value::Double(v.abs()),
                     Value::Decimal(v) => Value::Decimal(v.abs()),
                     Value::Byte(_) | Value::UInt16(_) | Value::UInt32(_) | Value::UInt64(_) => {
-                        args[0].clone()
+                        arg(args, 0)
                     }
                     other => Value::Double(to_f64(cx, other)?.abs()),
                 };
                 Ok(Some(out))
             }
             ("floor" | "ceiling" | "truncate", 1) => {
-                if let Value::Decimal(d) = &args[0] {
+                if let Value::Decimal(d) = &arg(args, 0) {
                     let r = match name {
                         "floor" => d.floor(),
                         "ceiling" => d.ceil(),
@@ -192,7 +192,7 @@ impl Module for MathModule {
                     };
                     return Ok(Some(Value::Decimal(r)));
                 }
-                let x = to_f64(cx, &args[0])?;
+                let x = to_f64(cx, &arg(args, 0))?;
                 let r = match name {
                     "floor" => x.floor(),
                     "ceiling" => x.ceil(),
@@ -204,13 +204,13 @@ impl Module for MathModule {
                 let mut digits = 0i64;
                 let mut mode = 0i128;
                 match args.len() {
-                    2 => match midpoint_mode(&args[1]) {
-                        Some(m) if matches!(args[1], Value::Enum(_)) => mode = m,
-                        _ => digits = to_i64(cx, &args[1])?,
+                    2 => match midpoint_mode(&arg(args, 1)) {
+                        Some(m) if matches!(arg(args, 1), Value::Enum(_)) => mode = m,
+                        _ => digits = to_i64(cx, &arg(args, 1))?,
                     },
                     3 => {
-                        digits = to_i64(cx, &args[1])?;
-                        mode = midpoint_mode(&args[2]).unwrap_or(0);
+                        digits = to_i64(cx, &arg(args, 1))?;
+                        mode = midpoint_mode(&arg(args, 2)).unwrap_or(0);
                     }
                     _ => {}
                 }
@@ -220,24 +220,24 @@ impl Module for MathModule {
                         "Rounding digits must be between 0 and 15, inclusive. (Parameter 'digits')",
                     ));
                 }
-                if let Value::Decimal(d) = &args[0] {
-                    return Ok(Some(Value::Decimal(round_decimal(*d, num_traits::AsPrimitive::<u32>::as_(digits), mode))));
+                if let Value::Decimal(d) = &arg(args, 0) {
+                    return Ok(Some(Value::Decimal(round_decimal(*d, digits as u32, mode))));
                 }
-                let x = to_f64(cx, &args[0])?;
+                let x = to_f64(cx, &arg(args, 0))?;
                 if !x.is_finite() {
                     return Ok(Some(Value::Double(x)));
                 }
                 Ok(Some(Value::Double(round_double(x, digits, mode))))
             }
             ("sign", 1) => {
-                if let Value::Decimal(d) = &args[0] {
+                if let Value::Decimal(d) = &arg(args, 0) {
                     return Ok(Some(Value::Int32(match d.cmp(&Decimal::ZERO) {
                         std::cmp::Ordering::Less => -1,
                         std::cmp::Ordering::Equal => 0,
                         std::cmp::Ordering::Greater => 1,
                     })));
                 }
-                let x = to_f64(cx, &args[0])?;
+                let x = to_f64(cx, &arg(args, 0))?;
                 if x.is_nan() {
                     return Err(RuntimeError::new(
                         "System.ArithmeticException",
@@ -252,74 +252,79 @@ impl Module for MathModule {
                     0
                 })))
             }
-            ("max" | "min", 2) => Ok(Some(pick_extreme(cx, &args[0], &args[1], name == "max")?)),
+            ("max" | "min", 2) => Ok(Some(pick_extreme(
+                cx,
+                &arg(args, 0),
+                &arg(args, 1),
+                name == "max",
+            )?)),
             ("clamp", 3) => {
-                let low = cx.compare(&args[0], &args[1], true)?;
-                let high = cx.compare(&args[0], &args[2], true)?;
-                let min_vs_max = cx.compare(&args[1], &args[2], true)?;
+                let low = cx.compare(&arg(args, 0), &arg(args, 1), true)?;
+                let high = cx.compare(&arg(args, 0), &arg(args, 2), true)?;
+                let min_vs_max = cx.compare(&arg(args, 1), &arg(args, 2), true)?;
                 if min_vs_max == std::cmp::Ordering::Greater {
                     return Err(RuntimeError::argument(
                         "The value of 'min' cannot be greater than the value of 'max'.",
                     ));
                 }
                 Ok(Some(if low == std::cmp::Ordering::Less {
-                    args[1].clone()
+                    arg(args, 1)
                 } else if high == std::cmp::Ordering::Greater {
-                    args[2].clone()
+                    arg(args, 2)
                 } else {
-                    args[0].clone()
+                    arg(args, 0)
                 }))
             }
             ("pow", 2) => {
-                let (x, y) = (to_f64(cx, &args[0])?, to_f64(cx, &args[1])?);
+                let (x, y) = (to_f64(cx, &arg(args, 0))?, to_f64(cx, &arg(args, 1))?);
                 Ok(Some(Value::Double(x.powf(y))))
             }
             ("atan2", 2) => {
-                let (y, x) = (to_f64(cx, &args[0])?, to_f64(cx, &args[1])?);
+                let (y, x) = (to_f64(cx, &arg(args, 0))?, to_f64(cx, &arg(args, 1))?);
                 Ok(Some(Value::Double(y.atan2(x))))
             }
-            ("log", 1) => Ok(Some(Value::Double(to_f64(cx, &args[0])?.ln()))),
+            ("log", 1) => Ok(Some(Value::Double(to_f64(cx, &arg(args, 0))?.ln()))),
             ("log", 2) => {
-                let (x, b) = (to_f64(cx, &args[0])?, to_f64(cx, &args[1])?);
+                let (x, b) = (to_f64(cx, &arg(args, 0))?, to_f64(cx, &arg(args, 1))?);
                 Ok(Some(Value::Double(x.ln() / b.ln())))
             }
             ("ieeeremainder", 2) => {
-                let (x, y) = (to_f64(cx, &args[0])?, to_f64(cx, &args[1])?);
+                let (x, y) = (to_f64(cx, &arg(args, 0))?, to_f64(cx, &arg(args, 1))?);
                 Ok(Some(Value::Double(x - y * (x / y).round_ties_even())))
             }
             ("copysign", 2) => {
-                let (x, y) = (to_f64(cx, &args[0])?, to_f64(cx, &args[1])?);
+                let (x, y) = (to_f64(cx, &arg(args, 0))?, to_f64(cx, &arg(args, 1))?);
                 Ok(Some(Value::Double(x.copysign(y))))
             }
             ("fusedmultiplyadd", 3) => {
                 let (x, y, z) = (
-                    to_f64(cx, &args[0])?,
-                    to_f64(cx, &args[1])?,
-                    to_f64(cx, &args[2])?,
+                    to_f64(cx, &arg(args, 0))?,
+                    to_f64(cx, &arg(args, 1))?,
+                    to_f64(cx, &arg(args, 2))?,
                 );
                 Ok(Some(Value::Double(x.mul_add(y, z))))
             }
             ("bigmul", 2) => {
-                let (a, b) = (to_i64(cx, &args[0])?, to_i64(cx, &args[1])?);
+                let (a, b) = (to_i64(cx, &arg(args, 0))?, to_i64(cx, &arg(args, 1))?);
                 Ok(Some(Value::Int64(a.wrapping_mul(b))))
             }
             ("divrem", 3) => {
-                let (a, b) = (to_i64(cx, &args[0])?, to_i64(cx, &args[1])?);
+                let (a, b) = (to_i64(cx, &arg(args, 0))?, to_i64(cx, &arg(args, 1))?);
                 if b == 0 {
                     return Err(RuntimeError::new(
                         "System.DivideByZeroException",
                         "Attempted to divide by zero.",
                     ));
                 }
-                set_ref(&args[2], Value::Int32(num_traits::AsPrimitive::<i32>::as_(a % b)));
-                Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(a / b))))
+                set_ref(&arg(args, 2), Value::Int32((a % b) as i32));
+                Ok(Some(Value::Int32((a / b) as i32)))
             }
             ("scaleb", 2) => {
-                let (x, n) = (to_f64(cx, &args[0])?, to_i64(cx, &args[1])?);
-                Ok(Some(Value::Double(x * 2f64.powi(num_traits::AsPrimitive::<i32>::as_(n)))))
+                let (x, n) = (to_f64(cx, &arg(args, 0))?, to_i64(cx, &arg(args, 1))?);
+                Ok(Some(Value::Double(x * 2f64.powi(n as i32))))
             }
             ("maxmagnitude" | "minmagnitude", 2) => {
-                let (x, y) = (to_f64(cx, &args[0])?, to_f64(cx, &args[1])?);
+                let (x, y) = (to_f64(cx, &arg(args, 0))?, to_f64(cx, &arg(args, 1))?);
                 let pick_x = if name == "maxmagnitude" {
                     x.abs() > y.abs() || (x.abs().partial_cmp(&y.abs()) == Some(std::cmp::Ordering::Equal) && x > y)
                 } else {
@@ -472,7 +477,7 @@ fn convert_number(
     kind: NumKind,
     args: &[Value],
 ) -> Result<Value, RuntimeError> {
-    let value = &args[0];
+    let value = &arg(args, 0);
     let mut radix: Option<u32> = None;
     let mut culture = current(cx);
     if let Some(second) = args.get(1) {
@@ -602,7 +607,7 @@ impl Module for ConvertModule {
         }
         match (name, args.len()) {
             ("toboolean", 1 | 2) => {
-                let result = match &args[0] {
+                let result = match &arg(args, 0) {
                     Value::Null | Value::AutomationNull => false,
                     Value::Bool(b) | Value::Switch(b) => *b,
                     Value::String(text) => {
@@ -629,14 +634,13 @@ impl Module for ConvertModule {
                 };
                 Ok(Some(Value::Bool(result)))
             }
-            ("tochar", 1 | 2) => match &args[0] {
+            ("tochar", 1 | 2) => match &arg(args, 0) {
                 Value::Char(c) => Ok(Some(Value::Char(*c))),
                 Value::String(text) => {
                     let units: Vec<u16> = text.encode_utf16().collect();
-                    if units.len() == 1 {
-                        Ok(Some(Value::Char(units[0])))
-                    } else {
-                        Err(format_error("String must be exactly one character long."))
+                    match units.as_slice() {
+                        [unit] => Ok(Some(Value::Char(*unit))),
+                        _ => Err(format_error("String must be exactly one character long.")),
                     }
                 }
                 other => {
@@ -646,7 +650,7 @@ impl Module for ConvertModule {
                 }
             },
             ("tostring", 1) => {
-                let text = match &args[0] {
+                let text = match &arg(args, 0) {
                     Value::Null | Value::AutomationNull => String::new(),
                     Value::Bool(b) => (if *b { "True" } else { "False" }).to_owned(),
                     Value::String(s) => s.to_string(),
@@ -659,41 +663,44 @@ impl Module for ConvertModule {
             }
             ("tostring", 2) => {
                 if let Some(second) =
-                    plain_i128(&args[1]).filter(|_| !matches!(args[1], Value::Enum(_)))
+                    plain_i128(&arg(args, 1)).filter(|_| !matches!(arg(args, 1), Value::Enum(_)))
                 {
                     let radix = u32::try_from(second).unwrap_or(0);
                     if !matches!(radix, 2 | 8 | 10 | 16) {
                         return Err(RuntimeError::argument("Invalid Base."));
                     }
-                    return match radix_text(&args[0], radix) {
+                    return match radix_text(&arg(args, 0), radix) {
                         Some(t) => Ok(Some(Value::string(t))),
                         None => Err(RuntimeError::argument("Invalid Base.")),
                     };
                 }
-                let culture = culture_arg(cx, &args[1])?;
-                let text = match num_of(&args[0]) {
+                let culture = culture_arg(cx, &arg(args, 1))?;
+                let text = match num_of(&arg(args, 0)) {
                     Some(num) => format_num(&num, "", culture)?,
-                    None => cx.to_text(&args[0]),
+                    None => cx.to_text(&arg(args, 0)),
                 };
                 Ok(Some(Value::string(text)))
             }
             ("tobase64string", 1..=4) => {
-                if args[0].is_null() {
+                if arg(args, 0).is_null() {
                     return Err(arg_null("inArray"));
                 }
-                let bytes = to_bytes(cx, &args[0])?;
+                let bytes = to_bytes(cx, &arg(args, 0))?;
                 let (slice, rest): (&[u8], &[Value]) = if args.len() >= 3
-                    && plain_i128(&args[1]).is_some()
-                    && !matches!(args[1], Value::Enum(_))
+                    && plain_i128(&arg(args, 1)).is_some()
+                    && !matches!(arg(args, 1), Value::Enum(_))
                 {
-                    let offset = to_usize(cx, &args[1], "offset")?;
-                    let length = to_usize(cx, &args[2], "length")?;
+                    let offset = to_usize(cx, &arg(args, 1), "offset")?;
+                    let length = to_usize(cx, &arg(args, 2), "length")?;
                     if offset + length > bytes.len() {
                         return Err(arg_range("length"));
                     }
-                    (&bytes[offset..offset + length], &args[3..])
+                    (
+                        bytes.get(offset..offset + length).unwrap_or_default(),
+                        args.get(3..).unwrap_or_default(),
+                    )
                 } else {
-                    (&bytes[..], &args[1..])
+                    (&bytes[..], args.get(1..).unwrap_or_default())
                 };
                 let mut text = base64::engine::general_purpose::STANDARD.encode(slice);
                 let line_breaks = rest.first().and_then(plain_i128).is_some_and(|n| n == 1);
@@ -710,10 +717,10 @@ impl Module for ConvertModule {
                 Ok(Some(Value::string(text)))
             }
             ("frombase64string", 1) => {
-                if args[0].is_null() {
+                if arg(args, 0).is_null() {
                     return Err(arg_null("s"));
                 }
-                let text = text_arg(cx, &args[0]);
+                let text = text_arg(cx, &arg(args, 0));
                 let cleaned: String = text.chars().filter(|c| !c.is_whitespace()).collect();
                 match base64::engine::general_purpose::STANDARD.decode(cleaned.as_bytes()) {
                     Ok(bytes) => Ok(Some(byte_array(cx, &bytes))),
@@ -723,7 +730,7 @@ impl Module for ConvertModule {
                 }
             }
             ("tohexstring" | "tohexstringlower", 1) => {
-                let bytes = to_bytes(cx, &args[0])?;
+                let bytes = to_bytes(cx, &arg(args, 0))?;
                 let text: String = bytes.iter().map(|b| format!("{b:02X}")).collect();
                 Ok(Some(Value::string(if name == "tohexstringlower" {
                     text.to_lowercase()
@@ -732,7 +739,7 @@ impl Module for ConvertModule {
                 })))
             }
             ("fromhexstring", 1) => {
-                let text = text_arg(cx, &args[0]);
+                let text = text_arg(cx, &arg(args, 0));
                 if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
                     return Err(format_error(
                         "The input is not a valid hex string as its length is not a multiple of 2 or it contains an invalid character.",
@@ -744,19 +751,19 @@ impl Module for ConvertModule {
                 }
                 Ok(Some(byte_array(cx, &bytes)))
             }
-            ("changetype", 2 | 3) => match &args[1] {
+            ("changetype", 2 | 3) => match &arg(args, 1) {
                 Value::Type(target) => {
-                    if args[0].is_null() {
+                    if arg(args, 0).is_null() {
                         return Ok(Some(Value::Null));
                     }
-                    Ok(Some(cx.convert(&args[0], target)?))
+                    Ok(Some(cx.convert(&arg(args, 0), target)?))
                 }
                 other => {
                     let text = text_arg(cx, other);
-                    Ok(Some(cx.convert_to(&args[0], &text)?))
+                    Ok(Some(cx.convert_to(&arg(args, 0), &text)?))
                 }
             },
-            ("todatetime", 1 | 2) => match &args[0] {
+            ("todatetime", 1 | 2) => match &arg(args, 0) {
                 Value::DateTime(dt) => Ok(Some(Value::DateTime(*dt))),
                 Value::Null | Value::AutomationNull => Ok(Some(Value::DateTime(
                     nurt_ps_runtime::value::PsDateTime::default(),
@@ -850,15 +857,15 @@ fn bytes_for(value: &Value) -> Option<Vec<u8>> {
 }
 
 fn take<const N: usize>(bytes: &[u8], start: usize) -> Result<[u8; N], RuntimeError> {
-    if start + N > bytes.len() {
-        return Err(RuntimeError::new(
-            "System.ArgumentException",
-            "Destination array is not long enough to copy all the items in the collection. Check array index and length.",
-        ));
-    }
-    let mut out = [0u8; N];
-    out.copy_from_slice(&bytes[start..start + N]);
-    Ok(out)
+    bytes
+        .get(start..start + N)
+        .and_then(|part| <[u8; N]>::try_from(part).ok())
+        .ok_or_else(|| {
+            RuntimeError::new(
+                "System.ArgumentException",
+                "Destination array is not long enough to copy all the items in the collection. Check array index and length.",
+            )
+        })
 }
 
 /// `System.BitConverter`.
@@ -880,7 +887,7 @@ impl Module for BitConverterModule {
         cx: &mut dyn CallContext,
     ) -> MemberResult {
         match (name, args.len()) {
-            ("getbytes", 1) => match bytes_for(&args[0]) {
+            ("getbytes", 1) => match bytes_for(&arg(args, 0)) {
                 Some(bytes) => Ok(Some(byte_array(cx, &bytes))),
                 None => Err(no_overload("GetBytes", 1)),
             },
@@ -889,9 +896,9 @@ impl Module for BitConverterModule {
                 | "tosingle" | "todouble" | "toboolean" | "tochar",
                 1 | 2,
             ) => {
-                let bytes = to_bytes(cx, &args[0])?;
+                let bytes = to_bytes(cx, &arg(args, 0))?;
                 let start = if args.len() == 2 {
-                    to_usize(cx, &args[1], "startIndex")?
+                    to_usize(cx, &arg(args, 1), "startIndex")?
                 } else {
                     0
                 };
@@ -910,38 +917,44 @@ impl Module for BitConverterModule {
                 Ok(Some(value))
             }
             ("tostring", 1..=3) => {
-                let bytes = to_bytes(cx, &args[0])?;
+                let bytes = to_bytes(cx, &arg(args, 0))?;
                 let start = if args.len() >= 2 {
-                    to_usize(cx, &args[1], "startIndex")?
+                    to_usize(cx, &arg(args, 1), "startIndex")?
                 } else {
                     0
                 };
                 let end = if args.len() == 3 {
-                    start + to_usize(cx, &args[2], "length")?
+                    start + to_usize(cx, &arg(args, 2), "length")?
                 } else {
                     bytes.len()
                 };
                 if start > bytes.len() || end > bytes.len() {
                     return Err(arg_range("startIndex"));
                 }
-                let parts: Vec<String> = bytes[start..end]
+                let parts: Vec<String> = bytes
+                    .get(start..end)
+                    .unwrap_or_default()
                     .iter()
                     .map(|b| format!("{b:02X}"))
                     .collect();
                 Ok(Some(Value::string(parts.join("-"))))
             }
-            ("doubletoint64bits", 1) => {
-                Ok(Some(Value::Int64(num_traits::AsPrimitive::<i64>::as_(to_f64(cx, &args[0])?.to_bits()))))
-            }
-            ("int64bitstodouble", 1) => Ok(Some(Value::Double(f64::from_bits(
-                num_traits::AsPrimitive::<u64>::as_(to_i64(cx, &args[0])?),
-            )))),
-            ("singletoint32bits", 1) => Ok(Some(Value::Int32(
-                num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<f32>::as_(to_f64(cx, &args[0])?).to_bits()),
+            ("doubletoint64bits", 1) => Ok(Some(Value::Int64(
+                to_f64(cx, &arg(args, 0))?.to_bits() as i64,
             ))),
-            ("int32bitstosingle", 1) => Ok(Some(Value::Single(f32::from_bits(
-                num_traits::AsPrimitive::<u32>::as_(to_i64(cx, &args[0])?),
-            )))),
+            ("int64bitstodouble", 1) => {
+                Ok(Some(Value::Double(f64::from_bits(
+                    to_i64(cx, &arg(args, 0))? as u64,
+                ))))
+            }
+            ("singletoint32bits", 1) => Ok(Some(Value::Int32(
+                (to_f64(cx, &arg(args, 0))? as f32).to_bits() as i32,
+            ))),
+            ("int32bitstosingle", 1) => {
+                Ok(Some(Value::Single(f32::from_bits(
+                    to_i64(cx, &arg(args, 0))? as u32,
+                ))))
+            }
             _ => Ok(None),
         }
     }
@@ -1017,7 +1030,7 @@ impl Module for RandomModule {
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args.len() {
             0 => random_value(None),
-            1 => random_value(Some(to_i64(cx, &args[0])?)),
+            1 => random_value(Some(to_i64(cx, &arg(args, 0))?)),
             _ => Err(crate::util::no_ctor("System.Random")),
         }
     }
@@ -1044,14 +1057,14 @@ impl Module for RandomModule {
                 num_traits::AsPrimitive::<i32>::as_(bounded(state, 0, i64::from(i32::MAX)))
             ))),
             ("next", 1) => {
-                let max = to_i64(cx, &args[0])?;
+                let max = to_i64(cx, &arg(args, 0))?;
                 if max < 0 {
                     return Err(arg_range("maxValue"));
                 }
                 Ok(Some(Value::Int32(num_traits::AsPrimitive::<i32>::as_(bounded(state, 0, max)))))
             }
             ("next", 2) => {
-                let (min, max) = (to_i64(cx, &args[0])?, to_i64(cx, &args[1])?);
+                let (min, max) = (to_i64(cx, &arg(args, 0))?, to_i64(cx, &arg(args, 1))?);
                 if min > max {
                     return Err(RuntimeError::new(
                         "System.ArgumentOutOfRangeException",
@@ -1062,14 +1075,14 @@ impl Module for RandomModule {
             }
             ("nextint64", 0) => Ok(Some(Value::Int64(bounded(state, 0, i64::MAX)))),
             ("nextint64", 1) => {
-                let max = to_i64(cx, &args[0])?;
+                let max = to_i64(cx, &arg(args, 0))?;
                 if max < 0 {
                     return Err(arg_range("maxValue"));
                 }
                 Ok(Some(Value::Int64(bounded(state, 0, max))))
             }
             ("nextint64", 2) => {
-                let (min, max) = (to_i64(cx, &args[0])?, to_i64(cx, &args[1])?);
+                let (min, max) = (to_i64(cx, &arg(args, 0))?, to_i64(cx, &arg(args, 1))?);
                 if min > max {
                     return Err(arg_range("minValue"));
                 }
@@ -1081,7 +1094,7 @@ impl Module for RandomModule {
             ("nextsingle", 0) => Ok(Some(Value::Single(
                 (next_u64(state) >> 40) as f32 / (1u64 << 24) as f32,
             ))),
-            ("nextbytes", 1) => match &args[0] {
+            ("nextbytes", 1) => match &arg(args, 0) {
                 Value::Array(array) => {
                     let mut items = array.items.write();
                     for item in items.iter_mut() {

@@ -6,7 +6,7 @@
 // Responsibility:   ConvertTo-Csv, ConvertFrom-Csv, Export-Csv and Import-Csv.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `ConvertTo-Csv`, `ConvertFrom-Csv`, `Export-Csv` and `Import-Csv`.
@@ -331,7 +331,7 @@ pub(crate) fn csv_objects(text: &str, delimiter: char, header: Option<Vec<String
     {
         records.remove(0);
     }
-    records.retain(|record| !(record.len() == 1 && record[0].is_empty()));
+    records.retain(|record| !matches!(record.as_slice(), [only] if only.is_empty()));
     let names: Vec<String> = match header {
         Some(names) => names,
         None => {

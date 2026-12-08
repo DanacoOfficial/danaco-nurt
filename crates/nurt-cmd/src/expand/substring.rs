@@ -6,7 +6,7 @@
 // Responsibility:   Substrings and substitutions of variable values: %x:~n,m% and %x:a=b%.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Substrings and substitutions of variable values: `%x:~n,m%`, `%x:a=b%`
@@ -134,12 +134,12 @@ fn matches_at(haystack: &[char], needle: &[char], at: usize) -> bool {
 fn replace_all(haystack: &[char], needle: &[char], replacement: &str) -> String {
     let mut result = String::with_capacity(haystack.len());
     let mut at = 0;
-    while at < haystack.len() {
+    while let Some(&current) = haystack.get(at) {
         if matches_at(haystack, needle, at) {
             result.push_str(replacement);
             at += needle.len();
         } else {
-            result.push(haystack[at]);
+            result.push(current);
             at += 1;
         }
     }
@@ -152,7 +152,7 @@ fn replace_through_first(haystack: &[char], needle: &[char], replacement: &str) 
     match (0..haystack.len()).find(|at| matches_at(haystack, needle, *at)) {
         Some(at) => {
             let mut result = String::from(replacement);
-            result.extend(&haystack[at + needle.len()..]);
+            result.extend(haystack.get(at + needle.len()..).unwrap_or_default());
             result
         }
         None => haystack.iter().collect(),

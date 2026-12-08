@@ -6,7 +6,7 @@
 // Responsibility:   Reading and editing of TOML documents by replacing byte ranges of the original text.
 // Dependencies:     format, nurt_contracts, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! TOML documents.
@@ -140,7 +140,9 @@ impl TomlDocument {
                 if line.start >= span.end {
                     break;
                 }
-                comment_lines[index] = false;
+                if let Some(flag) = comment_lines.get_mut(index) {
+                    *flag = false;
+                }
             }
         }
         let tree = table_node(root, text, &mut leaves);
@@ -251,13 +253,24 @@ impl TomlDocument {
         &self.tree
     }
 
-    pub(crate) fn lines(&self) -> &[Line] {
-        &self.lines
+    /// The line `index`; an empty line at the start for an index the document
+    /// does not hold.
+    pub(crate) fn line(&self, index: usize) -> Line {
+        self.lines.get(index).copied().unwrap_or(Line {
+            start: 0,
+            content_end: 0,
+            end: 0,
+        })
+    }
+
+    /// Whether the line `index` holds only a comment.
+    pub(crate) fn is_comment_line(&self, index: usize) -> bool {
+        self.comment_lines.get(index).copied().unwrap_or(false)
     }
 
     pub(crate) fn node_value(&self, node: &Node) -> Value {
         match node {
-            Node::Leaf(id) => self.leaves[*id].clone(),
+            Node::Leaf(id) => self.leaves.get(*id).cloned().unwrap_or(Value::Null),
             Node::Map(map) => Value::Map(
                 map.members
                     .iter()
@@ -316,7 +329,7 @@ impl TomlDocument {
             .find(|&line| line > first)
             .unwrap_or(self.lines.len());
         if end < self.lines.len() {
-            while end > first + 1 && self.comment_lines[end - 1] {
+            while end > first + 1 && self.is_comment_line(end - 1) {
                 end -= 1;
             }
         }
@@ -387,14 +400,14 @@ impl TomlDocument {
         };
         let mut parts = Vec::new();
         let mut line = self.line_of(start);
-        while line > 0 && self.comment_lines[line - 1] {
+        while line > 0 && self.is_comment_line(line - 1) {
             line -= 1;
         }
         for index in line..self.line_of(start) {
-            let content = self.lines[index].content(&self.text).trim_start();
+            let content = self.line(index).content(&self.text).trim_start();
             parts.push(content.trim_start_matches('#').trim().to_owned());
         }
-        let last = self.lines[self.line_of(end.saturating_sub(1))];
+        let last = self.line(self.line_of(end.saturating_sub(1)));
         let after = self.text[end.min(last.content_end)..last.content_end].trim_start();
         if let Some(note) = after.strip_prefix('#') {
             parts.push(note.trim().to_owned());

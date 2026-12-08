@@ -6,7 +6,7 @@
 // Responsibility:   Decoding and encoding of program input and output by console code page.
 // Dependencies:     encoding_rs, oem_cp
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Decoding and encoding of program input and output by console code page.
@@ -97,12 +97,12 @@ fn decode_codepage(bytes: &[u8], codepage: u32) -> String {
 pub(crate) fn decode_input(bytes: &[u8], codepage: u32) -> String {
     if let Some(encoding) = utf16_encoding(bytes) {
         return encoding
-            .decode_without_bom_handling(&bytes[2..])
+            .decode_without_bom_handling(bytes.get(2..).unwrap_or_default())
             .0
             .into_owned();
     }
     let body = if codepage == UTF8_CODEPAGE && bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        &bytes[3..]
+        bytes.get(3..).unwrap_or_default()
     } else {
         bytes
     };
@@ -159,10 +159,7 @@ pub(crate) fn encode_output(text: &str, codepage: u32) -> Vec<u8> {
 }
 
 fn trim_carriage_return(piece: &[u8]) -> &[u8] {
-    match piece.last() {
-        Some(b'\r') => &piece[..piece.len() - 1],
-        _ => piece,
-    }
+    piece.strip_suffix(b"\r").unwrap_or(piece)
 }
 
 fn utf16_lines(body: &[u8], encoding: &'static Encoding) -> Vec<Line> {
@@ -191,14 +188,18 @@ fn utf16_lines(body: &[u8], encoding: &'static Encoding) -> Vec<Line> {
 /// as a line. The offsets are byte offsets in `bytes`.
 pub(crate) fn lines_of(bytes: &[u8], codepage: u32) -> Vec<Line> {
     if let Some(encoding) = utf16_encoding(bytes) {
-        return utf16_lines(&bytes[2..], encoding);
+        return utf16_lines(bytes.get(2..).unwrap_or_default(), encoding);
     }
     let base = if codepage == UTF8_CODEPAGE && bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
         3
     } else {
         0
     };
-    let pieces: Vec<&[u8]> = bytes[base..].split(|&byte| byte == b'\n').collect();
+    let pieces: Vec<&[u8]> = bytes
+        .get(base..)
+        .unwrap_or_default()
+        .split(|&byte| byte == b'\n')
+        .collect();
     let count = pieces.len();
     let mut lines = Vec::new();
     let mut offset = base;

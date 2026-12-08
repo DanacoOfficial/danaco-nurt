@@ -6,7 +6,7 @@
 // Responsibility:   The keys of the crypto binding: secret and asymmetric key material, its formats (PEM, DER, JWK, raw) and the methods of KeyObjectHandle.
 // Dependencies:     nurt_js, rsa, p256, p384, p521, ed25519-dalek, curve25519-dalek, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Keys of the `crypto` binding.
@@ -488,7 +488,9 @@ pub(crate) fn ec_point_form(curve: Curve, point: &[u8], form: u32) -> JsResult<V
     });
     if form == 6 && out.first() == Some(&4) {
         let y_odd = out.last().is_some_and(|byte| byte & 1 == 1);
-        out[0] = if y_odd { 7 } else { 6 };
+        if let Some(form_byte) = out.first_mut() {
+            *form_byte = if y_odd { 7 } else { 6 };
+        }
     }
     Ok(out)
 }
@@ -850,7 +852,7 @@ fn legacy_decrypt(block: &PemBlock, passphrase: Option<&[u8]>) -> JsResult<Vec<u
     if iv.len() != 16 {
         return Err(unsupported());
     }
-    let key = bytes_to_key(passphrase, &iv[..8], key_length);
+    let key = bytes_to_key(passphrase, iv.get(..8).unwrap_or_default(), key_length);
     super::cipher::aes_cbc_decrypt(&key, &iv, &block.bytes).ok_or_else(bad_decrypt)
 }
 
@@ -1083,8 +1085,10 @@ pub(crate) fn parse_jwk(scope: &mut dyn Scope, jwk: Value, want: f64) -> JsResul
             for name in ["d", "p", "q"] {
                 parts.push(jwk_field(scope, jwk, name)?.ok_or_else(|| invalid_jwk("RSA"))?);
             }
-            let key = rsa_private(&n, &e, &parts[0], &parts[1], &parts[2])
-                .map_err(|_| invalid_jwk("RSA"))?;
+            let [d, p, q] = parts.as_slice() else {
+                return Err(invalid_jwk("RSA"));
+            };
+            let key = rsa_private(&n, &e, d, p, q).map_err(|_| invalid_jwk("RSA"))?;
             Ok(Material::Asymmetric(rsa_key(public, Some(key), None)))
         }
         "EC" => {
@@ -1190,7 +1194,10 @@ pub(crate) fn write_jwk(scope: &mut dyn Scope, data: &KeyData, target: Value) ->
                     ("dq", 6),
                     ("qi", 7),
                 ] {
-                    scope.set_string(target, name, &b64(&parts[index]))?;
+                    let part = parts
+                        .get(index)
+                        .ok_or_else(|| errors::invalid_state("the RSA key has missing components"))?;
+                    scope.set_string(target, name, &b64(part))?;
                 }
             }
         }
@@ -1202,8 +1209,8 @@ pub(crate) fn write_jwk(scope: &mut dyn Scope, data: &KeyData, target: Value) ->
             let size = curve.field_bytes();
             scope.set_string(target, "kty", "EC")?;
             scope.set_string(target, "crv", curve.jwk_name())?;
-            scope.set_string(target, "x", &b64(&point[1..1 + size]))?;
-            scope.set_string(target, "y", &b64(&point[1 + size..]))?;
+            scope.set_string(target, "x", &b64(point.get(1..1 + size).unwrap_or_default()))?;
+            scope.set_string(target, "y", &b64(point.get(1 + size..).unwrap_or_default()))?;
             if private && let Some(secret) = secret {
                 scope.set_string(target, "d", &b64(secret))?;
             }

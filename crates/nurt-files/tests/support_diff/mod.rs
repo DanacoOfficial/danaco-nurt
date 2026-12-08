@@ -6,7 +6,7 @@
 // Responsibility:   Test runner for differential tests against reference programs.
 // Dependencies:     unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test runner for differential tests against reference programs.
@@ -17,7 +17,7 @@
 
 // Each test target links a different subset of the runner.
 #![allow(dead_code)]
-
+#![allow(clippy::indexing_slicing)]
 use std::ffi::OsStr;
 use std::fmt;
 use std::io::{self, Read};

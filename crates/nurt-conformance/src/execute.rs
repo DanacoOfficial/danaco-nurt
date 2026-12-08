@@ -6,7 +6,7 @@
 // Responsibility:   Execution of one case on a connection.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of one case on a connection.
@@ -436,7 +436,9 @@ impl CaseRun<'_, '_> {
             EventOrder::Ordered => {
                 let mut next = 0;
                 for (index, event) in wanted.iter().enumerate() {
-                    let position = actual[next..]
+                    let position = actual
+                        .get(next..)
+                        .unwrap_or_default()
                         .iter()
                         .position(|found| compare::compare(event, found, Match::Subset).is_empty());
                     match position {

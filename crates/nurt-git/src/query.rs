@@ -6,7 +6,7 @@
 // Responsibility:   Repository information service used by other command groups.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.2, 2026-11-28
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository information service used by other command groups.
@@ -150,8 +150,8 @@ impl GitQueryService for RepoQueries {
         let index = repo.index_file()?;
         let mut excludes = excludes(&repo, &index)?;
         let mut end = 0;
-        while let Some(offset) = relative[end..].find_byte(b'/') {
-            let dir = relative[..end + offset].as_bstr();
+        while let Some(offset) = relative.get(end..).and_then(|rest| rest.find_byte(b'/')) {
+            let dir = relative.get(..end + offset).unwrap_or_default().as_bstr();
             if is_excluded(&mut excludes, dir, true)? {
                 return Ok(true);
             }

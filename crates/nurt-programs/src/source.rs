@@ -6,7 +6,7 @@
 // Responsibility:   Interface of program information providers and the host environment they read.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface of program information providers and the host environment they read.
@@ -860,10 +860,10 @@ impl HostEnv {
         if self.os == Os::Windows {
             let text = path.to_string_lossy();
             let bytes = text.as_bytes();
-            let drive = bytes.len() >= 3
-                && bytes[0].is_ascii_alphabetic()
-                && bytes[1] == b':'
-                && (bytes[2] == b'\\' || bytes[2] == b'/');
+            let drive = matches!(
+                bytes,
+                [letter, b':', b'\\' | b'/', ..] if letter.is_ascii_alphabetic()
+            );
             drive || text.starts_with("\\\\")
         } else {
             path.has_root()

@@ -6,7 +6,7 @@
 // Responsibility:   The screen modes a program sets on the terminal of the user.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The screen modes a program sets on the terminal of the user.
@@ -48,9 +48,13 @@ impl ModeTracker {
         let mut text = std::mem::take(&mut self.pending);
         text.extend_from_slice(bytes);
         let mut index = 0;
-        while let Some(offset) = text[index..].iter().position(|byte| *byte == 0x1b) {
+        while let Some(offset) = text
+            .get(index..)
+            .and_then(|rest| rest.iter().position(|byte| *byte == 0x1b))
+        {
             let start = index + offset;
-            match parse(&text[start..]) {
+            let rest = text.get(start..).unwrap_or_default();
+            match parse(rest) {
                 Parsed::Mode {
                     set,
                     numbers,
@@ -62,8 +66,8 @@ impl ModeTracker {
                     index = start + length;
                 }
                 Parsed::Incomplete => {
-                    if text.len() - start <= PENDING_LIMIT {
-                        self.pending = text[start..].to_vec();
+                    if rest.len() <= PENDING_LIMIT {
+                        self.pending = rest.to_vec();
                     }
                     return;
                 }

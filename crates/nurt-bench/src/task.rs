@@ -6,7 +6,7 @@
 // Responsibility:   Task files in the format `nurt-bench-task/1`.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Task files in the format `nurt-bench-task/1`.
@@ -287,14 +287,14 @@ pub fn load_tasks(root: &Path) -> Result<Vec<TaskFile>> {
         }
     }
     tasks.sort_by(|a, b| a.task.id.cmp(&b.task.id));
-    if let Some(pair) = tasks
-        .windows(2)
-        .find(|pair| pair[0].task.id == pair[1].task.id)
-    {
+    if let Some(second) = tasks.windows(2).find_map(|pair| match pair {
+        [first, second] if first.task.id == second.task.id => Some(second),
+        _ => None,
+    }) {
         return Err(BenchError::format(
-            &pair[1].path,
+            &second.path,
             "task",
-            format!("identifier {} is used twice", pair[1].task.id),
+            format!("identifier {} is used twice", second.task.id),
         ));
     }
     Ok(tasks)

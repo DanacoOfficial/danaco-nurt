@@ -6,7 +6,7 @@
 // Responsibility:   Execution of a planned repository change in one journal transaction.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of a planned repository change in one journal transaction.
@@ -123,7 +123,7 @@ fn parents(path: &[u8]) -> impl Iterator<Item = BString> + '_ {
     path.iter()
         .enumerate()
         .filter(|(_, byte)| **byte == b'/')
-        .map(move |(at, _)| BString::from(&path[..at]))
+        .map(move |(at, _)| BString::from(path.get(..at).unwrap_or_default()))
 }
 
 fn is_emptied(root: &Path, dir: &BString, gone: &BTreeSet<BString>) -> bool {

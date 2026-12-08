@@ -6,7 +6,7 @@
 // Responsibility:   Calendar arithmetic, date and time span formats and parsing.
 // Dependencies:     jiff, nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Calendar arithmetic and the formats of `DateTime`, `DateTimeOffset` and
@@ -288,8 +288,10 @@ pub(crate) fn format_datetime(
 }
 
 fn run_length(chars: &[char], at: usize) -> usize {
-    let ch = chars[at];
-    chars[at..].iter().take_while(|c| **c == ch).count()
+    let Some(&ch) = chars.get(at) else {
+        return 0;
+    };
+    chars.iter().skip(at).take_while(|c| **c == ch).count()
 }
 
 fn format_pattern(
@@ -312,16 +314,15 @@ fn format_pattern(
             },
         }
     };
-    while i < chars.len() {
-        let ch = chars[i];
+    while let Some(&ch) = chars.get(i) {
         let n = run_length(&chars, i);
         match ch {
             'd' => {
                 match n {
                     1 => out.push_str(&p.day.to_string()),
                     2 => out.push_str(&format!("{:02}", p.day)),
-                    3 => out.push_str(c.days_abbr[num_traits::AsPrimitive::<usize>::as_(p.dow)]),
-                    _ => out.push_str(c.days[num_traits::AsPrimitive::<usize>::as_(p.dow)]),
+                    3 => out.push_str(c.days_abbr.get(p.dow as usize).copied().unwrap_or_default()),
+                    _ => out.push_str(c.days.get(p.dow as usize).copied().unwrap_or_default()),
                 }
                 i += n;
             }
@@ -382,12 +383,12 @@ fn format_pattern(
                 match n {
                     1 => out.push_str(&p.month.to_string()),
                     2 => out.push_str(&format!("{:02}", p.month)),
-                    3 => out.push_str(c.months_abbr[index]),
+                    3 => out.push_str(c.months_abbr.get(index).copied().unwrap_or_default()),
                     _ => {
                         if has_day {
-                            out.push_str(c.months_gen[index]);
+                            out.push_str(c.months_gen.get(index).copied().unwrap_or_default());
                         } else {
-                            out.push_str(c.months[index]);
+                            out.push_str(c.months.get(index).copied().unwrap_or_default());
                         }
                     }
                 }
@@ -435,21 +436,23 @@ fn format_pattern(
             }
             '\'' | '"' => {
                 let mut j = i + 1;
-                while j < chars.len() && chars[j] != ch {
-                    out.push(chars[j]);
+                while let Some(&quoted) = chars.get(j)
+                    && quoted != ch
+                {
+                    out.push(quoted);
                     j += 1;
                 }
                 i = j + 1;
             }
             '\\' => {
-                if i + 1 < chars.len() {
-                    out.push(chars[i + 1]);
+                if let Some(&escaped) = chars.get(i + 1) {
+                    out.push(escaped);
                 }
                 i += 2;
             }
             '%' => {
-                if i + 1 < chars.len() {
-                    let single: String = chars[i + 1].to_string();
+                if let Some(next) = chars.get(i + 1) {
+                    let single: String = next.to_string();
                     out.push_str(&format_pattern(dt, offset_minutes, &single, c));
                 }
                 i += 2;
@@ -529,8 +532,7 @@ pub(crate) fn format_timespan(
     let chars: Vec<char> = spec.chars().collect();
     let mut out = String::new();
     let mut i = 0usize;
-    while i < chars.len() {
-        let ch = chars[i];
+    while let Some(&ch) = chars.get(i) {
         let n = run_length(&chars, i);
         match ch {
             'd' => {
@@ -565,15 +567,17 @@ pub(crate) fn format_timespan(
             }
             '\'' | '"' => {
                 let mut j = i + 1;
-                while j < chars.len() && chars[j] != ch {
-                    out.push(chars[j]);
+                while let Some(&quoted) = chars.get(j)
+                    && quoted != ch
+                {
+                    out.push(quoted);
                     j += 1;
                 }
                 i = j + 1;
             }
             '\\' => {
-                if i + 1 < chars.len() {
-                    out.push(chars[i + 1]);
+                if let Some(&escaped) = chars.get(i + 1) {
+                    out.push(escaped);
                 }
                 i += 2;
             }
@@ -603,8 +607,10 @@ fn read_digits(t: &[char], pos: &mut usize, min: usize, max: usize) -> Option<i6
     let start = *pos;
     let mut value: i64 = 0;
     let mut count = 0usize;
-    while *pos < t.len() && count < max {
-        match t[*pos].to_digit(10) {
+    while count < max
+        && let Some(&unit) = t.get(*pos)
+    {
+        match unit.to_digit(10) {
             Some(d) => {
                 value = value * 10 + i64::from(d);
                 *pos += 1;
@@ -621,7 +627,7 @@ fn read_digits(t: &[char], pos: &mut usize, min: usize, max: usize) -> Option<i6
 }
 
 fn match_name(t: &[char], pos: &mut usize, names: &[&str]) -> Option<usize> {
-    let rest: String = t[*pos..].iter().collect::<String>().to_lowercase();
+    let rest: String = t.iter().skip(*pos).collect::<String>().to_lowercase();
     let mut best: Option<(usize, usize)> = None;
     for (i, name) in names.iter().enumerate() {
         let lower = name.to_lowercase();
@@ -669,8 +675,7 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
     let mut parts = DateParts::default();
     let mut pos = 0usize;
     let mut i = 0usize;
-    while i < p.len() {
-        let ch = p[i];
+    while let Some(&ch) = p.get(i) {
         let n = run_length(&p, i);
         match ch {
             'd' => {
@@ -741,7 +746,7 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
             }
             't' => {
                 let (am, pm) = (c.am.to_lowercase(), c.pm.to_lowercase());
-                let rest: String = t[pos..].iter().collect::<String>().to_lowercase();
+                let rest: String = t.iter().skip(pos).collect::<String>().to_lowercase();
                 if n == 1 {
                     let first = rest.chars().next()?;
                     if am.starts_with(first) || first == 'a' {
@@ -774,7 +779,7 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
                     i += 1;
                     continue;
                 }
-                if ch == 'K' && t[pos] == 'Z' {
+                if ch == 'K' && t.get(pos) == Some(&'Z') {
                     parts.utc = true;
                     parts.offset_minutes = Some(0);
                     pos += 1;
@@ -795,7 +800,7 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
                 pos += 1;
                 let hours = read_digits(&t, &mut pos, 1, 2)?;
                 let mut minutes = 0;
-                if pos < t.len() && t[pos] == ':' {
+                if t.get(pos) == Some(&':') {
                     pos += 1;
                     minutes = read_digits(&t, &mut pos, 2, 2)?;
                 } else if let Some(m) = read_digits(&t, &mut pos, 2, 2) {
@@ -807,8 +812,9 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
             ':' => {
                 if t.get(pos).copied() == Some(':') {
                     pos += 1;
-                } else if t[pos.min(t.len())..]
+                } else if t
                     .iter()
+                    .skip(pos)
                     .collect::<String>()
                     .starts_with(c.time_sep)
                     && !c.time_sep.is_empty()
@@ -823,8 +829,8 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
                 if t.get(pos).copied() == Some('/') {
                     pos += 1;
                 } else if !c.date_sep.is_empty()
-                    && t[pos.min(t.len())..]
-                        .iter()
+                    && t.iter()
+                        .skip(pos)
                         .collect::<String>()
                         .starts_with(c.date_sep)
                 {
@@ -837,8 +843,10 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
             '\'' | '"' => {
                 let mut j = i + 1;
                 let mut literal = String::new();
-                while j < p.len() && p[j] != ch {
-                    literal.push(p[j]);
+                while let Some(&lit) = p.get(j)
+                    && lit != ch
+                {
+                    literal.push(lit);
                     j += 1;
                 }
                 for expected in literal.chars() {
@@ -855,8 +863,8 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
                 i = j + 1;
             }
             '\\' => {
-                if i + 1 < p.len() {
-                    if t.get(pos).copied() == Some(p[i + 1]) {
+                if let Some(&escaped) = p.get(i + 1) {
+                    if t.get(pos).copied() == Some(escaped) {
                         pos += 1;
                     } else {
                         return None;
@@ -866,7 +874,7 @@ pub(crate) fn parse_pattern(text: &str, pattern: &str, c: &Culture) -> Option<Da
             }
             ' ' => {
                 let start = pos;
-                while pos < t.len() && t[pos].is_whitespace() {
+                while t.get(pos).is_some_and(|unit| unit.is_whitespace()) {
                     pos += 1;
                 }
                 if pos == start {
@@ -1131,46 +1139,45 @@ pub(crate) fn parse_timespan(text: &str, c: &Culture) -> Result<PsTimeSpan, Runt
             None => Ok((digits(s)?, 0)),
         }
     };
-    match fields.len() {
-        1 => {
-            if let Some((d, rest)) = fields[0].split_once('.') {
-                let _ = (d, rest);
+    match fields.as_slice() {
+        [first] => {
+            if first.contains('.') {
                 return Err(bad());
             }
-            days = digits(fields[0])?;
+            days = digits(first)?;
             hours = 0;
             minutes = 0;
             seconds = 0;
             frac = 0;
         }
-        2 => {
-            let (d, h) = match fields[0].split_once('.') {
+        [first, second] => {
+            let (d, h) = match first.split_once('.') {
                 Some((d, h)) => (digits(d)?, digits(h)?),
-                None => (0, digits(fields[0])?),
+                None => (0, digits(first)?),
             };
             days = d;
             hours = h;
-            minutes = digits(fields[1])?;
+            minutes = digits(second)?;
             seconds = 0;
             frac = 0;
         }
-        3 => {
-            let (d, h) = match fields[0].split_once('.') {
+        [first, second, third] => {
+            let (d, h) = match first.split_once('.') {
                 Some((d, h)) => (digits(d)?, digits(h)?),
-                None => (0, digits(fields[0])?),
+                None => (0, digits(first)?),
             };
             days = d;
             hours = h;
-            minutes = digits(fields[1])?;
-            let (s, f) = parse_seconds(fields[2])?;
+            minutes = digits(second)?;
+            let (s, f) = parse_seconds(third)?;
             seconds = s;
             frac = f;
         }
-        4 => {
-            days = digits(fields[0])?;
-            hours = digits(fields[1])?;
-            minutes = digits(fields[2])?;
-            let (s, f) = parse_seconds(fields[3])?;
+        [first, second, third, fourth] => {
+            days = digits(first)?;
+            hours = digits(second)?;
+            minutes = digits(third)?;
+            let (s, f) = parse_seconds(fourth)?;
             seconds = s;
             frac = f;
         }

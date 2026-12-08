@@ -6,7 +6,7 @@
 // Responsibility:   Detection of moved blocks.
 // Dependencies:     bstr
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of moved blocks.
@@ -57,15 +57,20 @@ pub fn mark_moved(files: &mut [FileDiff]) {
         let length = best_match(&removed, index, &added, &by_key, &used);
         match length {
             Some((start, length)) if length >= MOVED_MIN_LINES => {
-                let block_lines = &removed[index..index + length];
+                let Some(block_lines) = removed.get(index..index + length) else {
+                    index += 1;
+                    continue;
+                };
                 if block_lines.iter().all(|line| line.key.is_empty()) {
                     index += 1;
                     continue;
                 }
-                for slot in &mut used[start..start + length] {
+                for slot in used.get_mut(start..start + length).unwrap_or_default() {
                     *slot = true;
                 }
-                attach(files, &removed[index], &added[start], length);
+                if let (Some(from), Some(to)) = (removed.get(index), added.get(start)) {
+                    attach(files, from, to, length);
+                }
                 index += length;
             }
             _ => index += 1,
@@ -80,18 +85,22 @@ fn best_match(
     by_key: &HashMap<&[u8], Vec<usize>>,
     used: &[bool],
 ) -> Option<(usize, usize)> {
-    let candidates = by_key.get(removed[at].key.as_slice())?;
+    let first = removed.get(at)?;
+    let candidates = by_key.get(first.key.as_slice())?;
     let mut best: Option<(usize, usize)> = None;
     for &start in candidates
         .iter()
-        .filter(|&&start| !used[start])
+        .filter(|&&start| !used.get(start).copied().unwrap_or(true))
         .take(MOVED_MAX_CANDIDATES)
     {
+        let Some(start_line) = added.get(start) else {
+            continue;
+        };
         let mut length = 0;
         while let (Some(from), Some(to)) = (removed.get(at + length), added.get(start + length)) {
-            let continues =
-                length == 0 || (from.run == removed[at].run && to.run == added[start].run);
-            if !continues || used[start + length] || from.key != to.key {
+            let continues = length == 0 || (from.run == first.run && to.run == start_line.run);
+            let taken = used.get(start + length).copied().unwrap_or(true);
+            if !continues || taken || from.key != to.key {
                 break;
             }
             length += 1;
@@ -123,7 +132,10 @@ fn attach(files: &mut [FileDiff], from: &Located, to: &Located, length: usize) {
 }
 
 fn block_path(files: &[FileDiff], place: &Located, old_side: bool) -> BString {
-    let pair = &files[place.file].pair;
+    let Some(file) = files.get(place.file) else {
+        return BString::default();
+    };
+    let pair = &file.pair;
     if old_side {
         pair.old_path.clone().unwrap_or_else(|| pair.path.clone())
     } else {

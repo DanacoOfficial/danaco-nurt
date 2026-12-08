@@ -183,6 +183,22 @@ enum Phase {
     Done,
 }
 
+/// The fault of a lookup in the tables of the transaction that finds no
+/// element: the bookkeeping of the transaction is inconsistent.
+fn inconsistent() -> FsError {
+    FsError::new(FsErrorKind::Io, "tx_table", None)
+}
+
+/// The element `index` of a table of the transaction.
+fn table_at<T>(items: &[T], index: usize) -> FsResult<&T> {
+    items.get(index).ok_or_else(inconsistent)
+}
+
+/// The element `index` of a table of the transaction, mutable.
+fn table_at_mut<T>(items: &mut [T], index: usize) -> FsResult<&mut T> {
+    items.get_mut(index).ok_or_else(inconsistent)
+}
+
 /// One volume part of the entry.
 struct Part {
     volume: VolumeInfo,
@@ -821,14 +837,14 @@ impl<'a> Tx<'a> {
         near: Option<&AbsPath>,
     ) -> std::result::Result<usize, Located> {
         if let Some(position) = self.parts.iter().position(|p| p.volume.id == volume.id) {
-            return if self.parts[position].broken {
+            return if self.parts.get(position).is_none_or(|part| part.broken) {
                 Err(Located::Skip(Irreversible::TrashError))
             } else {
                 Ok(position)
             };
         }
         if let Some(&(_, position)) = self.diverted.iter().find(|(id, _)| *id == volume.id) {
-            return if self.parts[position].broken {
+            return if self.parts.get(position).is_none_or(|part| part.broken) {
                 Err(Located::Skip(Irreversible::TrashError))
             } else {
                 Ok(position)
@@ -892,7 +908,7 @@ impl<'a> Tx<'a> {
                 return skip(self, reason.irreversible());
             };
             if let Some(position) = self.parts.iter().position(|p| p.volume.id == home.id) {
-                if self.parts[position].broken {
+                if self.parts.get(position).is_none_or(|part| part.broken) {
                     return skip(self, Irreversible::TrashError);
                 }
                 self.diverted.push((volume.id.clone(), position));
@@ -1031,7 +1047,11 @@ impl<'a> Tx<'a> {
             })
             .collect();
         parts.sort_by(|a, b| a.vol.cmp(&b.vol));
-        let expires = final_form.then(|| self.expires(&self.parts[part].volume));
+        let expires = self
+            .parts
+            .get(part)
+            .filter(|_| final_form)
+            .map(|entry| self.expires(&entry.volume));
         Manifest {
             v: if records.len() >= manifest::PACKED_MIN_TARGETS {
                 manifest::PACKED_FORMAT_VERSION
@@ -1101,7 +1121,7 @@ impl<'a> Tx<'a> {
             .encode()
             .map_err(|_| FsError::new(FsErrorKind::Io, "encode", None))?;
         let op = manifest.op;
-        let target = &self.parts[part];
+        let target = table_at(&self.parts, part)?;
         if target.prepared {
             let entry = target.entry.clone();
             manifest::write_atomic(fs, &scope, entry.dir(), &entry.manifest()?, &bytes)?;
@@ -1120,7 +1140,7 @@ impl<'a> Tx<'a> {
             fs.remove_tree(&scope, tmp.dir(), REMOVE_WORKERS).ok();
         }
         filled?;
-        self.parts[part].prepared = true;
+        table_at_mut(&mut self.parts, part)?.prepared = true;
         Ok(())
     }
 
@@ -1128,7 +1148,10 @@ impl<'a> Tx<'a> {
     /// `range`; a part that cannot be written degrades its new targets.
     fn prepare_parts(&mut self, range: std::ops::Range<usize>) -> std::result::Result<(), Fault> {
         for _ in 0..MAX_PREPARE_ROUNDS {
-            let mut touched: Vec<usize> = self.targets[range.clone()]
+            let mut touched: Vec<usize> = self
+                .targets
+                .get(range.clone())
+                .unwrap_or_default()
                 .iter()
                 .flat_map(|t| [t.part, t.dest.as_ref().and_then(|d| d.part)])
                 .flatten()
@@ -1139,7 +1162,7 @@ impl<'a> Tx<'a> {
             touched.sort_unstable();
             touched.dedup();
             for part in touched {
-                if self.parts[part].broken {
+                if table_at(&self.parts, part)?.broken {
                     continue;
                 }
                 match self.write_prepared(part) {
@@ -1150,10 +1173,13 @@ impl<'a> Tx<'a> {
             }
             // The cascade of preservation paths can open a part for a target
             // whose own part failed; that part is prepared in another round.
-            let unprepared = (0..self.parts.len()).any(|part| {
-                !self.parts[part].broken
-                    && !self.parts[part].prepared
-                    && self.targets[range.clone()]
+            let unprepared = self.parts.iter().enumerate().any(|(part, entry)| {
+                !entry.broken
+                    && !entry.prepared
+                    && self
+                        .targets
+                        .get(range.clone())
+                        .unwrap_or_default()
                         .iter()
                         .any(|target| target.part == Some(part))
             });
@@ -1165,9 +1191,13 @@ impl<'a> Tx<'a> {
     }
 
     fn break_part(&mut self, part: usize, range: std::ops::Range<usize>) {
-        self.parts[part].broken = true;
+        if let Some(entry) = self.parts.get_mut(part) {
+            entry.broken = true;
+        }
         for position in range {
-            let target = &self.targets[position];
+            let Some(target) = self.targets.get(position) else {
+                continue;
+            };
             if target.part == Some(part) && target.mode().is_preserved() {
                 if target.adopted {
                     // The part that was to name the rescued content failed;
@@ -1178,9 +1208,10 @@ impl<'a> Tx<'a> {
                     self.lose(position, Irreversible::TrashError);
                 }
             }
-            if let Some(dest) = self.targets[position]
-                .dest
-                .as_mut()
+            if let Some(dest) = self
+                .targets
+                .get_mut(position)
+                .and_then(|target| target.dest.as_mut())
                 .filter(|d| d.part == Some(part))
             {
                 dest.record.before.store = PreserveMode::None;
@@ -1511,18 +1542,19 @@ impl Tx<'_> {
     /// for the bytes the journal would additionally hold.
     fn plan_target(&mut self, position: usize, op_size: u64) -> std::result::Result<(), Fault> {
         let ctx = self.ctx;
-        let Some(path) = self.targets[position].path.clone() else {
+        let Some(path) = table_at(&self.targets, position)?.path.clone() else {
             return Ok(());
         };
         // Asked for by the command, not a failure: nothing is kept and no path
         // of the cascade of preservation is tried; the entry records the target
         // as not kept and the target is removed directly.
         let erased = self.request.kind.is_erase()
-            && self.targets[position].spec.action == TargetAction::Delete;
+            && table_at(&self.targets, position)?.spec.action == TargetAction::Delete;
         let volume = match self.volume_of(position, &path) {
             Ok(volume) => volume,
             Err(_) if erased => {
-                self.targets[position].degrade(Irreversible::PreviousContentNotKept);
+                table_at_mut(&mut self.targets, position)?
+                    .degrade(Irreversible::PreviousContentNotKept);
                 return Ok(());
             }
             Err(_) => {
@@ -1530,7 +1562,7 @@ impl Tx<'_> {
                 return Ok(());
             }
         };
-        let action = self.targets[position].spec.action.clone();
+        let action = table_at(&self.targets, position)?.spec.action.clone();
         if let TargetAction::Rename { to, .. } = &action {
             self.plan_rename(position, &volume, &path, to, op_size)?;
             return Ok(());
@@ -1539,7 +1571,8 @@ impl Tx<'_> {
             Ok(part) => part,
             Err(Located::Halt) => return Err(Fault::Halt),
             Err(Located::Skip(_)) if erased => {
-                self.targets[position].degrade(Irreversible::PreviousContentNotKept);
+                table_at_mut(&mut self.targets, position)?
+                    .degrade(Irreversible::PreviousContentNotKept);
                 return Ok(());
             }
             Err(Located::Skip(reason)) => {
@@ -1547,17 +1580,18 @@ impl Tx<'_> {
                 return Ok(());
             }
         };
-        self.targets[position].part = Some(part);
+        table_at_mut(&mut self.targets, position)?.part = Some(part);
         // The trash of a volume without one lies on another volume: no
         // file is exchanged, linked or cloned across them, the previous
         // content is copied.
-        let cross = self.parts[part].volume.id != volume.id;
-        let trash_volume = self.parts[part].volume.clone();
+        let cross = table_at(&self.parts, part)?.volume.id != volume.id;
+        let trash_volume = table_at(&self.parts, part)?.volume.clone();
         if erased {
-            self.targets[position].degrade(Irreversible::PreviousContentNotKept);
+            table_at_mut(&mut self.targets, position)?
+                .degrade(Irreversible::PreviousContentNotKept);
             return Ok(());
         }
-        let target = &self.targets[position];
+        let target = table_at(&self.targets, position)?;
         let before = target.record.before.clone();
         // A pipe, a socket or a device node has no content to keep; a removal
         // moves the node itself into the journal by rename, which keeps it
@@ -1565,7 +1599,7 @@ impl Tx<'_> {
         if before.kind == Some(FileKind::Special)
             && !matches!(action, TargetAction::Delete | TargetAction::Replace)
         {
-            self.targets[position].degrade(Irreversible::SpecialFile);
+            table_at_mut(&mut self.targets, position)?.degrade(Irreversible::SpecialFile);
             return Ok(());
         }
         let (mode, extra) = match (&action, before.exists) {
@@ -1576,7 +1610,8 @@ impl Tx<'_> {
             }
             (TargetAction::ExternalWrite, true) if before.kind == Some(FileKind::File) => {
                 if self.external_budget_spent() {
-                    self.targets[position].degrade(Irreversible::PreviousContentNotKept);
+                    table_at_mut(&mut self.targets, position)?
+                        .degrade(Irreversible::PreviousContentNotKept);
                     return Ok(());
                 }
                 let mode = if volume.features.reflink && !cross {
@@ -1587,17 +1622,18 @@ impl Tx<'_> {
                 (mode, before.size.unwrap_or(0))
             }
             (TargetAction::ExternalWrite, true) => {
-                self.targets[position].degrade(Irreversible::PreviousContentNotKept);
+                table_at_mut(&mut self.targets, position)?
+                    .degrade(Irreversible::PreviousContentNotKept);
                 return Ok(());
             }
             (TargetAction::Modify | TargetAction::Truncate, true) => {
                 if self.keeps_inline(position, &path) {
-                    self.targets[position].plan = Some(Plan {
+                    table_at_mut(&mut self.targets, position)?.plan = Some(Plan {
                         exchange: Vec::new(),
                         clone: false,
                         in_place: false,
                     });
-                    self.targets[position].inline = true;
+                    table_at_mut(&mut self.targets, position)?.inline = true;
                     (PreserveMode::Copy, before.size.unwrap_or(0))
                 } else {
                     let plan = if cross {
@@ -1614,17 +1650,17 @@ impl Tx<'_> {
                         )
                     };
                     let mode = plan.planned_mode();
-                    self.targets[position].record.in_place = plan.in_place;
-                    self.targets[position].plan = Some(plan);
+                    table_at_mut(&mut self.targets, position)?.record.in_place = plan.in_place;
+                    table_at_mut(&mut self.targets, position)?.plan = Some(plan);
                     (mode, before.size.unwrap_or(0))
                 }
             }
             (_, _) => (PreserveMode::Created, 0),
         };
-        let index = self.targets[position].index();
+        let index = table_at(&self.targets, position)?.index();
         let id = BlobId::new(index, BlobRole::Previous);
-        let inline = self.targets[position].inline;
-        let record = &mut self.targets[position].record;
+        let inline = table_at(&self.targets, position)?.inline;
+        let record = &mut table_at_mut(&mut self.targets, position)?.record;
         record.before.store = mode;
         if !inline
             && matches!(
@@ -1667,7 +1703,8 @@ impl Tx<'_> {
     /// individually because a directory can be a mount point.
     fn volume_of(&mut self, position: usize, path: &AbsPath) -> FsResult<VolumeInfo> {
         let ctx = self.ctx;
-        let is_directory = self.targets[position].record.before.kind == Some(FileKind::Directory);
+        let is_directory =
+            table_at(&self.targets, position)?.record.before.kind == Some(FileKind::Directory);
         let Some(parent) = path.parent().filter(|_| !is_directory) else {
             return ctx.fs.volume(path);
         };
@@ -1684,7 +1721,9 @@ impl Tx<'_> {
     /// call with many targets. The metadata read for the decision is kept for
     /// the metadata transfer to the new file.
     fn keeps_inline(&mut self, position: usize, path: &AbsPath) -> bool {
-        let target = &self.targets[position];
+        let Some(target) = self.targets.get(position) else {
+            return false;
+        };
         let before = &target.record.before;
         let candidate = self.inline_batch
             && target.spec.action == TargetAction::Modify
@@ -1695,10 +1734,13 @@ impl Tx<'_> {
             return false;
         }
         match self.ctx.fs.extended_metadata(path, Follow::NoFollow) {
-            Ok(meta) if plain_meta(&meta) => {
-                self.targets[position].old_meta = Some(meta);
-                true
-            }
+            Ok(meta) if plain_meta(&meta) => match self.targets.get_mut(position) {
+                Some(target) => {
+                    target.old_meta = Some(meta);
+                    true
+                }
+                None => false,
+            },
             _ => false,
         }
     }
@@ -1709,7 +1751,7 @@ impl Tx<'_> {
         let waiting = std::mem::take(&mut self.inline_admission);
         let mut groups: Vec<(usize, Vec<usize>, u64)> = Vec::new();
         for (position, extra) in waiting {
-            let Some(part) = self.targets[position].part else {
+            let Some(part) = self.targets.get(position).and_then(|target| target.part) else {
                 continue;
             };
             match groups.iter_mut().find(|group| group.0 == part) {
@@ -1721,7 +1763,9 @@ impl Tx<'_> {
             }
         }
         for (part, positions, extra) in groups {
-            let volume = self.parts[part].volume.clone();
+            let Some(volume) = self.parts.get(part).map(|entry| entry.volume.clone()) else {
+                continue;
+            };
             self.admit(&positions, &volume, extra, op_size);
         }
     }
@@ -1869,11 +1913,11 @@ impl Tx<'_> {
             .ok();
         let cross = dest_volume.as_ref().is_none_or(|v| v.id != volume.id);
         let part = self.part_for(volume, Some(from));
-        let index = self.targets[position].index();
+        let index = table_at(&self.targets, position)?.index();
         match part {
             Ok(part) => {
-                self.targets[position].part = Some(part);
-                let record = &mut self.targets[position].record;
+                table_at_mut(&mut self.targets, position)?.part = Some(part);
+                let record = &mut table_at_mut(&mut self.targets, position)?.record;
                 if cross {
                     let id = BlobId::new(index, BlobRole::Previous);
                     record.role = TargetRole::Source;
@@ -1892,7 +1936,7 @@ impl Tx<'_> {
             (_, false) => part,
             (None, true) => Err(Located::Skip(Irreversible::TrashError)),
         };
-        let Some(dest) = self.targets[position].dest.as_mut() else {
+        let Some(dest) = table_at_mut(&mut self.targets, position)?.dest.as_mut() else {
             return Ok(());
         };
         dest.cross = cross;
@@ -1921,7 +1965,8 @@ impl Tx<'_> {
         // the account state.
         let dest_volume = dest
             .part
-            .map(|part| self.parts[part].volume.clone())
+            .and_then(|part| self.parts.get(part))
+            .map(|entry| entry.volume.clone())
             .or(dest_volume);
         if let Some(dest_volume) = dest_volume.filter(|_| dest_exists) {
             let limits = ctx.limits.effective(&dest_volume);
@@ -1939,29 +1984,37 @@ impl Tx<'_> {
                 protected: self.sources(),
             };
             if let AdmissionDecision::Skip { reason } = ctx.admission.admit(&request)
-                && let Some(dest) = self.targets[position].dest.as_mut()
+                && let Some(dest) = self
+                    .targets
+                    .get_mut(position)
+                    .and_then(|target| target.dest.as_mut())
             {
                 dest.record.before.store = PreserveMode::None;
                 dest.record.before.blob = None;
                 dest.record.irreversible = Some(reason);
             }
         }
-        if cross && self.targets[position].mode() == PreserveMode::Moved {
-            let size = self.targets[position].record.before.size.unwrap_or(0);
-            let trash_volume = self.targets[position]
+        if cross && table_at(&self.targets, position)?.mode() == PreserveMode::Moved {
+            let size = table_at(&self.targets, position)?
+                .record
+                .before
+                .size
+                .unwrap_or(0);
+            let trash_volume = table_at(&self.targets, position)?
                 .part
-                .map_or_else(|| volume.clone(), |part| self.parts[part].volume.clone());
+                .and_then(|part| self.parts.get(part))
+                .map_or_else(|| volume.clone(), |entry| entry.volume.clone());
             self.admit(&[position], &trash_volume, size, op_size);
         }
         // The prepared manifest names the block of the replaced destination,
         // so that recovery can put it back after a crash at any later step.
         if !cross {
-            let replaced = self.targets[position]
+            let replaced = table_at(&self.targets, position)?
                 .dest
                 .as_ref()
                 .filter(|dest| dest.record.before.exists)
                 .map(|dest| dest.record.before.clone());
-            self.targets[position].record.replaced = replaced;
+            table_at_mut(&mut self.targets, position)?.record.replaced = replaced;
         }
         Ok(())
     }
@@ -1974,7 +2027,7 @@ impl Tx<'_> {
     ) -> std::result::Result<bool, Fault> {
         let mut degraded = false;
         for position in range {
-            let index = self.targets[position].index();
+            let index = table_at(&self.targets, position)?.index();
             self.ctx.hit(FailPoint::PreserveBefore, Some(index.0))?;
             match self.preserve_one(position) {
                 Ok(()) => {}
@@ -1987,7 +2040,10 @@ impl Tx<'_> {
                         Irreversible::TrashError
                     };
                     self.lose(position, reason);
-                    self.targets[position].record.before.meta = None;
+                    table_at_mut(&mut self.targets, position)?
+                        .record
+                        .before
+                        .meta = None;
                 }
             }
             self.ctx.hit(FailPoint::PreserveDurable, Some(index.0))?;
@@ -1996,24 +2052,27 @@ impl Tx<'_> {
     }
 
     fn preserve_one(&mut self, position: usize) -> std::result::Result<(), Fault> {
-        if self.targets[position].adopted {
+        if table_at(&self.targets, position)?.adopted {
             // The cascade of preservation paths already keeps the content.
             return Ok(());
         }
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
         let scope = self.journal_scope();
-        let target = &self.targets[position];
+        let target = table_at(&self.targets, position)?;
         let index = target.index();
         if let Some(snapshot) = target.snapshot.clone() {
             if let Some(part) = target.part {
-                let entry = self.parts[part].entry.clone();
+                let entry = table_at(&self.parts, part)?.entry.clone();
                 let id = BlobId::new(index, BlobRole::Previous);
                 let bytes = serde_json::to_vec(&snapshot)
                     .map_err(|_| FsError::new(FsErrorKind::Io, "encode_snapshot", None))?;
                 manifest::write_atomic(fs, &scope, &entry.tmp()?, &entry.blob(id)?, &bytes)?;
                 ctx.hit(FailPoint::PreserveMoved, Some(index.0))?;
-                self.targets[position].record.before.blob = Some(id.content_name());
+                table_at_mut(&mut self.targets, position)?
+                    .record
+                    .before
+                    .blob = Some(id.content_name());
             }
             return Ok(());
         }
@@ -2035,24 +2094,24 @@ impl Tx<'_> {
                 );
             }
             ctx.hit(FailPoint::PreserveMoved, Some(index.0))?;
-            let record = &mut self.targets[position].record;
+            let record = &mut table_at_mut(&mut self.targets, position)?.record;
             record.bytes_held = bytes.len() as u64;
             record.before.inline = Some(bytes);
             return Ok(());
         }
-        let entry = self.parts[part].entry.clone();
+        let entry = table_at(&self.parts, part)?.entry.clone();
         let mode = target.mode();
         let id = BlobId::new(index, BlobRole::Previous);
         if target.record.before.meta.is_some() {
             let meta = fs.extended_metadata(&path, Follow::NoFollow)?;
             blob::write_meta(fs, &scope, &entry.tmp()?, &entry.blob_meta(id)?, &meta)?;
-            self.targets[position].old_meta = Some(meta);
+            table_at_mut(&mut self.targets, position)?.old_meta = Some(meta);
         }
-        if let Some(dest) = &self.targets[position].dest
+        if let Some(dest) = &table_at(&self.targets, position)?.dest
             && dest.record.before.store == PreserveMode::Moved
             && let Some(dest_part) = dest.part
         {
-            let dest_entry = self.parts[dest_part].entry.clone();
+            let dest_entry = table_at(&self.parts, dest_part)?.entry.clone();
             let dest_id = BlobId::new(index, BlobRole::Destination);
             let meta = fs.extended_metadata(&dest.path, Follow::NoFollow)?;
             blob::write_meta(
@@ -2063,7 +2122,7 @@ impl Tx<'_> {
                 &meta,
             )?;
         }
-        let copies_first = match (&self.targets[position].plan, mode) {
+        let copies_first = match (&table_at(&self.targets, position)?.plan, mode) {
             (Some(plan), _) => plan.copies_first(),
             (None, PreserveMode::Clone | PreserveMode::Copy) => true,
             _ => false,
@@ -2079,13 +2138,17 @@ impl Tx<'_> {
                 allow_clone,
             )?;
             ctx.hit(FailPoint::PreserveMoved, Some(index.0))?;
-            let size = self.targets[position].record.before.size.unwrap_or(0);
-            let record = &mut self.targets[position].record;
+            let size = table_at(&self.targets, position)?
+                .record
+                .before
+                .size
+                .unwrap_or(0);
+            let record = &mut table_at_mut(&mut self.targets, position)?.record;
             record.before.store = used;
             record.bytes_held = size;
         }
         if mode == PreserveMode::Append {
-            let before = &self.targets[position].record.before;
+            let before = &table_at(&self.targets, position)?.record.before;
             if before.hash.is_none() {
                 let mut hasher = Sha256::new();
                 let mut reader = fs.open_read(&path)?;
@@ -2096,11 +2159,13 @@ impl Tx<'_> {
                     if read == 0 {
                         break;
                     }
-                    hasher.update(&buffer[..read]);
+                    hasher.update(buffer.get(..read).unwrap_or_default());
                 }
-                self.targets[position].record.before.hash =
-                    Some(ContentHash(hasher.clone().finalize().into()));
-                self.targets[position].prefix = Some(hasher);
+                table_at_mut(&mut self.targets, position)?
+                    .record
+                    .before
+                    .hash = Some(ContentHash(hasher.clone().finalize().into()));
+                table_at_mut(&mut self.targets, position)?.prefix = Some(hasher);
             }
         }
         Ok(())
@@ -2131,7 +2196,7 @@ impl Tx<'_> {
             let planned = if let Some(reason) = self.unavailable.filter(|_| self.op.is_none()) {
                 self.lose(position, reason);
                 Ok(())
-            } else if self.targets[position].path.is_some() {
+            } else if table_at(&self.targets, position)?.path.is_some() {
                 self.plan_target(position, op_size)
             } else {
                 self.plan_provider(position)
@@ -2143,7 +2208,11 @@ impl Tx<'_> {
         self.admit_inline(op_size);
         // Targets that keep their content in the manifest write no file into the
         // entry, so the entry is first written with the content in it.
-        let manifest_waits = range.clone().all(|position| self.targets[position].inline);
+        let manifest_waits = range.clone().all(|position| {
+            self.targets
+                .get(position)
+                .is_some_and(|target| target.inline)
+        });
         let steps = self
             .ctx
             .hit(FailPoint::PlanDecided, None)
@@ -2159,10 +2228,16 @@ impl Tx<'_> {
                 // The inline content is part of the manifest, so the manifest
                 // is written again before the first change: a crash after a
                 // change finds the previous content in the durable manifest.
-                let inline = range
-                    .clone()
-                    .any(|position| self.targets[position].record.before.inline.is_some());
-                let adopted = range.clone().any(|position| self.targets[position].adopted);
+                let inline = range.clone().any(|position| {
+                    self.targets
+                        .get(position)
+                        .is_some_and(|target| target.record.before.inline.is_some())
+                });
+                let adopted = range.clone().any(|position| {
+                    self.targets
+                        .get(position)
+                        .is_some_and(|target| target.adopted)
+                });
                 if degraded || inline || adopted {
                     self.prepare_parts(range.clone())
                 } else {
@@ -2174,7 +2249,7 @@ impl Tx<'_> {
             Err(Fault::Halt) => return Err(self.halt()),
             Err(Fault::Fs(_)) => {
                 for position in range.clone() {
-                    let target = &self.targets[position];
+                    let target = table_at(&self.targets, position)?;
                     if target.mode().is_preserved() && target.part.is_some() {
                         self.lose(position, Irreversible::TrashError);
                     }
@@ -2184,11 +2259,17 @@ impl Tx<'_> {
         if self.halt_pending {
             return Err(self.halt());
         }
-        Ok(self.targets[range]
+        Ok(self
+            .targets
+            .get(range)
+            .unwrap_or_default()
             .iter()
             .map(|target| Preserved {
                 index: target.index(),
-                volume: target.part.map(|part| self.parts[part].volume.id.clone()),
+                volume: target
+                    .part
+                    .and_then(|part| self.parts.get(part))
+                    .map(|entry| entry.volume.id.clone()),
                 mode: target.mode(),
                 bytes_held: target.record.bytes_held,
                 before: target.record.before.to_state(),
@@ -2200,7 +2281,7 @@ impl Tx<'_> {
 
     fn plan_provider(&mut self, position: usize) -> std::result::Result<(), Fault> {
         let ctx = self.ctx;
-        let TargetPath::Provider(key) = self.targets[position].spec.path.clone() else {
+        let TargetPath::Provider(key) = table_at(&self.targets, position)?.spec.path.clone() else {
             return Ok(());
         };
         let volume = ctx
@@ -2214,7 +2295,7 @@ impl Tx<'_> {
         match part {
             Ok(part) => {
                 let reference = ctx.settings.reference_schemes.contains(&key.scheme);
-                let target = &mut self.targets[position];
+                let target = table_at_mut(&mut self.targets, position)?;
                 target.part = Some(part);
                 target.record.before.store = if reference {
                     PreserveMode::Ref
@@ -2253,7 +2334,7 @@ impl Tx<'_> {
     }
 
     fn staged_path(&self, position: usize) -> Result<AbsPath> {
-        let target = &self.targets[position];
+        let target = table_at(&self.targets, position)?;
         let path = target.fs_path()?;
         let parent = path
             .parent()
@@ -2265,8 +2346,8 @@ impl Tx<'_> {
 
     fn do_stage(&mut self, index: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         let position = self.position(index)?;
-        if !writes_content(&self.targets[position].spec.action)
-            || self.targets[position].spec.action == TargetAction::Append
+        if !writes_content(&table_at(&self.targets, position)?.spec.action)
+            || table_at(&self.targets, position)?.spec.action == TargetAction::Append
         {
             return Err(misuse("the target was not declared for new content"));
         }
@@ -2278,14 +2359,18 @@ impl Tx<'_> {
             .fs
             .create_new(&self.scope(), &staged)
             .map_err(|error| target_error(index, error))?;
-        self.targets[position].staged = Some(staged);
+        table_at_mut(&mut self.targets, position)?.staged = Some(staged);
         Ok(handle)
     }
 
     fn do_apply(&mut self, index: TargetIndex, mutation: Mutation) -> Result<Applied> {
         let position = self.position(index)?;
-        let provider = self.targets[position].snapshot.is_some();
-        if !accepts(&self.targets[position].spec.action, &mutation, provider) {
+        let provider = table_at(&self.targets, position)?.snapshot.is_some();
+        if !accepts(
+            &table_at(&self.targets, position)?.spec.action,
+            &mutation,
+            provider,
+        ) {
             return Err(misuse("the mutation does not match the declared action"));
         }
         if !matches!(
@@ -2327,13 +2412,13 @@ impl Tx<'_> {
                 fs.hard_link(scope, &existing, path)
             }),
             Mutation::SetMeta(change) => {
-                let target = &self.targets[position];
+                let target = table_at(&self.targets, position)?;
                 self.check_expect(target)?;
                 let path = target.fs_path()?.clone();
                 let fs = self.ctx.fs.as_ref();
                 fs.set_meta(&self.scope(), &path, &change)
                     .map_err(|error| target_error(index, error))?;
-                self.targets[position].changed = true;
+                table_at_mut(&mut self.targets, position)?.changed = true;
                 blob::sync_entry(fs, &self.scope(), &path)
                     .map_err(|error| target_error(index, error))?;
                 self.finish(position, None)
@@ -2349,8 +2434,8 @@ impl Tx<'_> {
     }
 
     fn finish(&mut self, position: usize, hash: Option<ContentHash>) -> Result<Applied> {
-        let index = self.targets[position].index();
-        let after = match self.targets[position].path.clone() {
+        let index = table_at(&self.targets, position)?.index();
+        let after = match table_at(&self.targets, position)?.path.clone() {
             Some(path) => {
                 let mut after = after_record(self.ctx, &path, hash)
                     .map_err(|error| target_error(index, error))?;
@@ -2363,7 +2448,7 @@ impl Tx<'_> {
             },
         };
         let state = after.to_state();
-        self.targets[position].record.after = Some(after);
+        table_at_mut(&mut self.targets, position)?.record.after = Some(after);
         Ok(Applied {
             index,
             after: state,
@@ -2381,7 +2466,7 @@ impl Tx<'_> {
         after: &AfterRecord,
     ) -> Option<Vec<u8>> {
         if !matches!(
-            self.targets[position].spec.action,
+            self.targets.get(position)?.spec.action,
             TargetAction::Modify | TargetAction::Append | TargetAction::Truncate
         ) || after.kind != Some(FileKind::File)
         {
@@ -2403,8 +2488,8 @@ impl Tx<'_> {
     }
 
     fn provider(&mut self, position: usize, change: ProviderChange) -> Result<Applied> {
-        let index = self.targets[position].index();
-        let TargetPath::Provider(key) = self.targets[position].spec.path.clone() else {
+        let index = table_at(&self.targets, position)?.index();
+        let TargetPath::Provider(key) = table_at(&self.targets, position)?.spec.path.clone() else {
             return Err(misuse("the target is not a provider key"));
         };
         let provider = self
@@ -2420,7 +2505,7 @@ impl Tx<'_> {
             ProviderChange::Restore(snapshot) => provider.restore(&scope, snapshot),
         };
         result.map_err(|error| target_error(index, error))?;
-        self.targets[position].changed = true;
+        table_at_mut(&mut self.targets, position)?.changed = true;
         let after = AfterRecord {
             exists: match &change {
                 ProviderChange::Remove => false,
@@ -2430,7 +2515,7 @@ impl Tx<'_> {
             ..AfterRecord::default()
         };
         let state = after.to_state();
-        self.targets[position].record.after = Some(after);
+        table_at_mut(&mut self.targets, position)?.record.after = Some(after);
         Ok(Applied {
             index,
             after: state,
@@ -2442,7 +2527,7 @@ impl Tx<'_> {
         position: usize,
         make: impl FnOnce(&dyn nurt_contracts::fs::FsWrite, &TxScope, &AbsPath) -> FsResult<()>,
     ) -> Result<Applied> {
-        let target = &self.targets[position];
+        let target = table_at(&self.targets, position)?;
         let index = target.index();
         let path = target.fs_path()?.clone();
         if !(target.spec.action == TargetAction::Replace && target.changed) {
@@ -2452,7 +2537,7 @@ impl Tx<'_> {
         make(fs, &self.scope(), &path).map_err(|error| target_error(index, error))?;
         self.restore_link_time(index, &path)
             .map_err(|error| target_error(index, error))?;
-        let target = &mut self.targets[position];
+        let target = table_at_mut(&mut self.targets, position)?;
         target.created = true;
         target.changed = true;
         blob::sync_parents(fs, &self.scope(), &[&path])
@@ -2496,10 +2581,10 @@ impl Tx<'_> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
         let scope = self.scope();
-        let index = self.targets[position].index();
-        let path = self.targets[position].fs_path()?.clone();
-        let replacing = self.targets[position].spec.action == TargetAction::Replace;
-        let existed = self.targets[position].record.before.exists && !replacing;
+        let index = table_at(&self.targets, position)?.index();
+        let path = table_at(&self.targets, position)?.fs_path()?.clone();
+        let replacing = table_at(&self.targets, position)?.spec.action == TargetAction::Replace;
+        let existed = table_at(&self.targets, position)?.record.before.exists && !replacing;
         let staged = self.staged_path(position)?;
         let as_target = |error: FsError| target_error(index, error);
         let copied = match &content {
@@ -2515,7 +2600,10 @@ impl Tx<'_> {
             Err(error) => return self.write_without_room(position, &content, error),
         };
         self.step(FailPoint::StageWritten, index)?;
-        let previous = self.targets[position].old_meta.as_ref().filter(|_| existed);
+        let previous = table_at(&self.targets, position)?
+            .old_meta
+            .as_ref()
+            .filter(|_| existed);
         let mut writable = true;
         let mut recorded_state: Option<ExtendedMeta> = None;
         let complete = match self
@@ -2546,8 +2634,8 @@ impl Tx<'_> {
         } else {
             fs.content_hash(&staged).map_err(as_target)?
         };
-        if !(replacing && self.targets[position].changed) {
-            self.check_expect(&self.targets[position])?;
+        if !(replacing && table_at(&self.targets, position)?.changed) {
+            self.check_expect(table_at(&self.targets, position)?)?;
         }
         if existed {
             self.switch_existing(
@@ -2562,16 +2650,19 @@ impl Tx<'_> {
                 Err(error) if error.kind == FsErrorKind::Exists => return Err(stale(&path)),
                 Err(error) => return Err(as_target(error)),
             }
-            self.targets[position].staged = None;
-            self.targets[position].created = true;
+            table_at_mut(&mut self.targets, position)?.staged = None;
+            table_at_mut(&mut self.targets, position)?.created = true;
             if !replacing {
-                self.targets[position].record.before.store = match self.targets[position].mode() {
+                table_at_mut(&mut self.targets, position)?
+                    .record
+                    .before
+                    .store = match table_at(&self.targets, position)?.mode() {
                     PreserveMode::None => PreserveMode::None,
                     _ => PreserveMode::Created,
                 };
             }
         }
-        self.targets[position].changed = true;
+        table_at_mut(&mut self.targets, position)?.changed = true;
         self.step(FailPoint::ApplySwitched, index)?;
         if deferred {
             self.unsynced.file(path.clone());
@@ -2594,17 +2685,17 @@ impl Tx<'_> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
         let scope = self.scope();
-        let index = self.targets[position].index();
-        let path = self.targets[position].fs_path()?.clone();
-        let replacing = self.targets[position].spec.action == TargetAction::Replace;
-        let existed = self.targets[position].record.before.exists && !replacing;
+        let index = table_at(&self.targets, position)?.index();
+        let path = table_at(&self.targets, position)?.fs_path()?.clone();
+        let replacing = table_at(&self.targets, position)?.spec.action == TargetAction::Replace;
+        let existed = table_at(&self.targets, position)?.record.before.exists && !replacing;
         let as_target = |error: FsError| target_error(index, error);
         let mut hasher = Sha256::new();
         let mut hashed = false;
         let mut cloned = false;
         let mut handle = match content {
             Content::Staged => {
-                if self.targets[position].staged.as_ref() != Some(staged) {
+                if table_at(&self.targets, position)?.staged.as_ref() != Some(staged) {
                     return Err(misuse("no staged file was opened for the target"));
                 }
                 fs.open_in_place(&scope, staged).map_err(as_target)?
@@ -2644,7 +2735,7 @@ impl Tx<'_> {
                 fs.create_new(&scope, staged).map_err(as_target)?
             }
         };
-        self.targets[position].staged = Some(staged.clone());
+        table_at_mut(&mut self.targets, position)?.staged = Some(staged.clone());
         match content {
             Content::Bytes(bytes) => {
                 hasher.update(bytes);
@@ -2696,7 +2787,11 @@ impl Tx<'_> {
 
     /// Removes the staged file of `position`, which is incomplete.
     fn discard_staged(&mut self, position: usize) {
-        if let Some(staged) = self.targets[position].staged.take() {
+        if let Some(staged) = self
+            .targets
+            .get_mut(position)
+            .and_then(|target| target.staged.take())
+        {
             blob::discard(self.ctx.fs.as_ref(), &self.scope(), &staged).ok();
         }
     }
@@ -2704,7 +2799,9 @@ impl Tx<'_> {
     /// Whether `content` can be written into the existing regular file of
     /// `position` without the file growing, so that no room is needed.
     fn fits_in_place(&self, position: usize, content: &Content) -> bool {
-        let target = &self.targets[position];
+        let Some(target) = self.targets.get(position) else {
+            return false;
+        };
         if !target.record.before.exists
             || target.spec.action == TargetAction::Replace
             || target.record.before.kind != Some(FileKind::File)
@@ -2741,10 +2838,10 @@ impl Tx<'_> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
         let scope = self.scope();
-        let index = self.targets[position].index();
-        let path = self.targets[position].fs_path()?.clone();
+        let index = table_at(&self.targets, position)?.index();
+        let path = table_at(&self.targets, position)?.fs_path()?.clone();
         let as_target = |error: FsError| target_error(index, error);
-        self.check_expect(&self.targets[position])?;
+        self.check_expect(table_at(&self.targets, position)?)?;
         if let Some(blob_path) = self.previous_blob(position)
             && fs.metadata(&blob_path, Follow::NoFollow).is_err()
         {
@@ -2752,13 +2849,13 @@ impl Tx<'_> {
         }
         // A rollback of a write that stopped half way restores the content
         // into the file itself, as no room for a copy next to it is known.
-        self.targets[position].record.in_place = true;
+        table_at_mut(&mut self.targets, position)?.record.in_place = true;
         let mut handle = fs.open_in_place(&scope, &path).map_err(as_target)?;
-        self.targets[position].changed = true;
+        table_at_mut(&mut self.targets, position)?.changed = true;
         overwrite_in_place(fs, handle.as_mut(), content).map_err(as_target)?;
         handle.sync(Durability::Full).map_err(as_target)?;
         drop(handle);
-        let target = &mut self.targets[position];
+        let target = table_at_mut(&mut self.targets, position)?;
         if target.record.before.links.unwrap_or(1) > 1 {
             let notable = JournalNotable::HardlinkSetPreserved {
                 path: target.record.path.clone(),
@@ -2773,9 +2870,11 @@ impl Tx<'_> {
     /// Path of the blob that keeps the previous content of the target in the
     /// journal, when the journal keeps it.
     fn previous_blob(&self, position: usize) -> Option<AbsPath> {
-        let target = &self.targets[position];
+        let target = self.targets.get(position)?;
         match (target.part, &target.record.before.blob) {
-            (Some(part), Some(_)) if !target.adopted => self.parts[part]
+            (Some(part), Some(_)) if !target.adopted => self
+                .parts
+                .get(part)?
                 .entry
                 .blob(BlobId::new(target.index(), BlobRole::Previous))
                 .ok(),
@@ -2791,21 +2890,29 @@ impl Tx<'_> {
     fn copy_previous(&mut self, position: usize, path: &AbsPath, blob_path: &AbsPath) {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
-        let tmp = self.parts[self.targets[position].part.unwrap_or(0)]
-            .entry
-            .tmp();
-        let plan_clone = self.targets[position]
-            .plan
-            .as_ref()
+        let part = self
+            .targets
+            .get(position)
+            .and_then(|target| target.part)
+            .unwrap_or(0);
+        let tmp = self
+            .parts
+            .get(part)
+            .map_or_else(|| Err(inconsistent()), |entry| entry.entry.tmp());
+        let plan_clone = self
+            .targets
+            .get(position)
+            .and_then(|target| target.plan.as_ref())
             .is_some_and(|plan| plan.clone);
         let copied =
             tmp.and_then(|tmp| blob::preserve_copy(fs, &scope, path, &tmp, blob_path, plan_clone));
         match copied {
             Ok(mode) => {
-                let size = self.targets[position].record.before.size.unwrap_or(0);
-                let record = &mut self.targets[position].record;
-                record.before.store = mode;
-                record.bytes_held = size;
+                if let Some(target) = self.targets.get_mut(position) {
+                    let size = target.record.before.size.unwrap_or(0);
+                    target.record.before.store = mode;
+                    target.record.bytes_held = size;
+                }
             }
             Err(error) => {
                 let reason = if error.kind == FsErrorKind::NoSpace {
@@ -2908,9 +3015,9 @@ impl Tx<'_> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
         let scope = self.scope();
-        let index = self.targets[position].index();
+        let index = table_at(&self.targets, position)?.index();
         let blob_path = self.previous_blob(position);
-        let target = &self.targets[position];
+        let target = table_at(&self.targets, position)?;
         let variants = match (&target.plan, complete, &blob_path) {
             (Some(plan), true, Some(_)) => plan.exchange.clone(),
             _ => Vec::new(),
@@ -2924,31 +3031,40 @@ impl Tx<'_> {
                                 // The staged file cannot carry the account, ACL
                                 // or streams of the target, so the new content
                                 // goes into the existing file after the copy.
-                                self.targets[position].record.in_place = true;
+                                table_at_mut(&mut self.targets, position)?.record.in_place = true;
                                 break;
                             }
-                            self.targets[position].degrade(Irreversible::TrashError);
-                            self.targets[position].staged = None;
+                            table_at_mut(&mut self.targets, position)?
+                                .degrade(Irreversible::TrashError);
+                            table_at_mut(&mut self.targets, position)?.staged = None;
                             return Ok(());
                         }
-                        let size = self.targets[position].record.before.size.unwrap_or(0);
-                        let record = &mut self.targets[position].record;
+                        let size = table_at(&self.targets, position)?
+                            .record
+                            .before
+                            .size
+                            .unwrap_or(0);
+                        let record = &mut table_at_mut(&mut self.targets, position)?.record;
                         record.before.store = variant.mode();
                         record.bytes_held = size;
                         record.in_place = false;
-                        self.targets[position].staged = None;
+                        table_at_mut(&mut self.targets, position)?.staged = None;
                         // `switch` flushes the link of the hard-link variant
                         // itself, before the target changes.
                         if variant != Exchange::Link
-                            && let Ok(blobs) = self.parts[self.targets[position].part.unwrap_or(0)]
-                                .entry
-                                .blobs()
+                            && let Ok(blobs) = table_at(
+                                &self.parts,
+                                table_at(&self.targets, position)?.part.unwrap_or(0),
+                            )?
+                            .entry
+                            .blobs()
                         {
                             if deferred {
                                 self.unsynced.dir(blobs);
                             } else if fs.sync_dir(&scope, &blobs).is_err() {
-                                self.targets[position].record.irreversible =
-                                    Some(Irreversible::TrashError);
+                                table_at_mut(&mut self.targets, position)?
+                                    .record
+                                    .irreversible = Some(Irreversible::TrashError);
                             }
                         }
                         return Ok(());
@@ -2956,8 +3072,9 @@ impl Tx<'_> {
                     Err(Switch::Before(_)) => {}
                     Err(Switch::Exchanged(_)) => {
                         if fs.exchange(&scope, staged, path).is_err() {
-                            self.targets[position].degrade(Irreversible::TrashError);
-                            self.targets[position].staged = None;
+                            table_at_mut(&mut self.targets, position)?
+                                .degrade(Irreversible::TrashError);
+                            table_at_mut(&mut self.targets, position)?.staged = None;
                             return Ok(());
                         }
                     }
@@ -2967,7 +3084,7 @@ impl Tx<'_> {
                 self.copy_previous(position, path, blob_path);
             }
         }
-        let in_place = self.targets[position].record.in_place || !complete;
+        let in_place = table_at(&self.targets, position)?.record.in_place || !complete;
         if in_place {
             // The staged file carries the modification time the new content
             // must have; writing into the existing file would replace it with
@@ -3000,18 +3117,27 @@ impl Tx<'_> {
                 .map_err(|error| target_error(index, error))?;
             fs.remove_file(&scope, staged)
                 .map_err(|error| target_error(index, error))?;
-            self.targets[position].record.in_place = true;
-            if self.targets[position].record.before.links.unwrap_or(1) > 1 {
+            table_at_mut(&mut self.targets, position)?.record.in_place = true;
+            if table_at(&self.targets, position)?
+                .record
+                .before
+                .links
+                .unwrap_or(1)
+                > 1
+            {
                 let notable = JournalNotable::HardlinkSetPreserved {
-                    path: self.targets[position].record.path.clone(),
+                    path: table_at(&self.targets, position)?.record.path.clone(),
                 };
-                self.targets[position].record.notable.push(notable);
+                table_at_mut(&mut self.targets, position)?
+                    .record
+                    .notable
+                    .push(notable);
             }
         } else {
             fs.rename(&scope, staged, path, RenameMode::Replace)
                 .map_err(|error| target_error(index, error))?;
         }
-        self.targets[position].staged = None;
+        table_at_mut(&mut self.targets, position)?.staged = None;
         Ok(())
     }
 
@@ -3025,8 +3151,11 @@ impl Tx<'_> {
     }
 
     fn security_kept(&self, position: usize, path: &AbsPath) -> bool {
+        let Some(target) = self.targets.get(position) else {
+            return false;
+        };
         match (
-            &self.targets[position].old_meta,
+            &target.old_meta,
             self.ctx.fs.extended_metadata(path, Follow::NoFollow),
         ) {
             (Some(before), Ok(after)) => overwrite::security_kept(before, &after),
@@ -3037,42 +3166,54 @@ impl Tx<'_> {
     fn append(&mut self, position: usize, bytes: &[u8]) -> Result<Applied> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
-        let index = self.targets[position].index();
-        let path = self.targets[position].fs_path()?.clone();
-        self.check_expect(&self.targets[position])?;
+        let index = table_at(&self.targets, position)?.index();
+        let path = table_at(&self.targets, position)?.fs_path()?.clone();
+        self.check_expect(table_at(&self.targets, position)?)?;
         let as_target = |error: FsError| target_error(index, error);
-        let mut handle = if self.targets[position].record.before.exists {
+        let mut handle = if table_at(&self.targets, position)?.record.before.exists {
             fs.open_in_place(&scope, &path).map_err(as_target)?
         } else {
             fs.create_new(&scope, &path).map_err(as_target)?
         };
-        self.targets[position].changed = true;
-        self.targets[position].created = !self.targets[position].record.before.exists;
-        handle
+        table_at_mut(&mut self.targets, position)?.changed = true;
+        table_at_mut(&mut self.targets, position)?.created =
+            !table_at(&self.targets, position)?.record.before.exists;
+        let length_before = handle
             .seek(SeekFrom::End(0))
             .map_err(|_| as_target(FsError::new(FsErrorKind::Io, "seek", None)))?;
         manifest::write_all(handle.as_mut(), bytes).map_err(as_target)?;
         handle.sync(Durability::Full).map_err(as_target)?;
         drop(handle);
-        if self.targets[position].created {
+        if table_at(&self.targets, position)?.created {
             blob::sync_parents(fs, &scope, &[&path]).map_err(as_target)?;
         }
         self.step(FailPoint::ApplySwitched, index)?;
-        let hash = match self.targets[position].prefix.clone() {
+        // The hash of the content seen at preserve time extends to the new
+        // content only while no earlier append of the transaction grew the
+        // file in between.
+        let prefix_current =
+            table_at(&self.targets, position)?.record.before.size == Some(length_before);
+        let hash = match table_at(&self.targets, position)?
+            .prefix
+            .clone()
+            .filter(|_| prefix_current)
+        {
             Some(mut prefix) => {
                 prefix.update(bytes);
                 ContentHash(prefix.finalize().into())
             }
-            None if !self.targets[position].record.before.exists => manifest::hash_bytes(bytes),
+            None if !table_at(&self.targets, position)?.record.before.exists => {
+                manifest::hash_bytes(bytes)
+            }
             None => fs.content_hash(&path).map_err(as_target)?,
         };
         self.finish(position, Some(hash))
     }
 
     fn remove(&mut self, position: usize) -> Result<Applied> {
-        let index = self.targets[position].index();
-        let path = self.targets[position].fs_path()?.clone();
-        self.check_expect(&self.targets[position])?;
+        let index = table_at(&self.targets, position)?.index();
+        let path = table_at(&self.targets, position)?.fs_path()?.clone();
+        self.check_expect(table_at(&self.targets, position)?)?;
         self.move_into_journal(position, &path)?;
         self.step(FailPoint::ApplySwitched, index)?;
         if let Some(parent) = path.parent() {
@@ -3093,22 +3234,25 @@ impl Tx<'_> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
         let scope = self.scope();
-        let index = self.targets[position].index();
-        let entry = self.targets[position]
+        let index = table_at(&self.targets, position)?.index();
+        let entry = table_at(&self.targets, position)?
             .part
-            .map(|part| self.parts[part].entry.clone());
+            .and_then(|part| self.parts.get(part))
+            .map(|part_entry| part_entry.entry.clone());
         let id = BlobId::new(index, BlobRole::Previous);
-        if self.targets[position].mode() == PreserveMode::Moved
+        if table_at(&self.targets, position)?.mode() == PreserveMode::Moved
             && let Some(entry) = entry
         {
             let blob_path = entry.blob(id).map_err(|error| target_error(index, error))?;
             match fs.rename(&scope, path, &blob_path, RenameMode::NoReplace) {
                 Ok(()) => {
-                    self.targets[position].changed = true;
+                    table_at_mut(&mut self.targets, position)?.changed = true;
                     self.account_moved(position);
                     // The directory of the target is flushed by the caller.
                     if blob::sync_parents(fs, &self.journal_scope(), &[&blob_path]).is_err() {
-                        self.targets[position].record.irreversible = Some(Irreversible::TrashError);
+                        table_at_mut(&mut self.targets, position)?
+                            .record
+                            .irreversible = Some(Irreversible::TrashError);
                     }
                     return Ok(());
                 }
@@ -3122,8 +3266,12 @@ impl Tx<'_> {
                     });
                     match copied {
                         Ok(()) => {
-                            let size = self.targets[position].record.before.size.unwrap_or(0);
-                            let target = &mut self.targets[position];
+                            let size = table_at(&self.targets, position)?
+                                .record
+                                .before
+                                .size
+                                .unwrap_or(0);
+                            let target = table_at_mut(&mut self.targets, position)?;
                             target.record.before.store = PreserveMode::Copy;
                             target.record.bytes_held = size;
                             target.copied_on_move = true;
@@ -3138,8 +3286,8 @@ impl Tx<'_> {
                                     &scope,
                                     &tmp.join_name(&format!("{id}.blob"))?,
                                 )
-                            }).ok();
-                            let special = self.targets[position].record.before.kind
+                            });
+                            let special = table_at(&self.targets, position)?.record.before.kind
                                 == Some(FileKind::Special);
                             if error.kind == FsErrorKind::Unsupported && special {
                                 // A node cannot be copied to another volume.
@@ -3159,19 +3307,21 @@ impl Tx<'_> {
                 }
                 Err(error) => return Err(journal_kept_nothing(index, error)),
             }
-        } else if self.targets[position].mode() == PreserveMode::Moved {
+        } else if table_at(&self.targets, position)?.mode() == PreserveMode::Moved {
             return Err(journal_kept_nothing(
                 index,
                 FsError::new(FsErrorKind::Io, "journal", None),
             ));
         }
         blob::remove_entry(fs, &scope, path).map_err(|error| target_error(index, error))?;
-        self.targets[position].changed = true;
+        table_at_mut(&mut self.targets, position)?.changed = true;
         Ok(())
     }
 
     fn account_moved(&mut self, position: usize) {
-        let target = &mut self.targets[position];
+        let Some(target) = self.targets.get_mut(position) else {
+            return;
+        };
         let before = &target.record.before;
         let shared = before.kind == Some(FileKind::File) && before.links.unwrap_or(1) > 1;
         let mut held = HeldBytes::default();
@@ -3192,10 +3342,10 @@ impl Tx<'_> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
         let scope = self.scope();
-        let index = self.targets[position].index();
-        let from = self.targets[position].fs_path()?.clone();
-        self.check_expect(&self.targets[position])?;
-        let Some(dest) = self.targets[position].dest.as_ref() else {
+        let index = table_at(&self.targets, position)?.index();
+        let from = table_at(&self.targets, position)?.fs_path()?.clone();
+        self.check_expect(table_at(&self.targets, position)?)?;
+        let Some(dest) = table_at(&self.targets, position)?.dest.as_ref() else {
             return Err(misuse("the rename has no destination"));
         };
         let to = dest.path.clone();
@@ -3204,11 +3354,11 @@ impl Tx<'_> {
         self.displace_destination(position)?;
         if cross {
             blob::copy_entry(fs, &scope, &from, &to).map_err(as_target)?;
-            if let Some(dest) = self.targets[position].dest.as_mut() {
+            if let Some(dest) = table_at_mut(&mut self.targets, position)?.dest.as_mut() {
                 dest.created = true;
             }
             blob::sync_tree(fs, &scope, &to).map_err(as_target)?;
-            if let Some(dest) = self.targets[position].dest.as_mut() {
+            if let Some(dest) = table_at_mut(&mut self.targets, position)?.dest.as_mut() {
                 dest.created = true;
                 dest.record.after = Some(AfterRecord {
                     exists: true,
@@ -3219,7 +3369,7 @@ impl Tx<'_> {
         } else {
             fs.rename(&scope, &from, &to, RenameMode::NoReplace)
                 .map_err(as_target)?;
-            self.targets[position].changed = true;
+            table_at_mut(&mut self.targets, position)?.changed = true;
         }
         self.step(FailPoint::ApplySwitched, index)?;
         for dir in [from.parent(), to.parent()].into_iter().flatten() {
@@ -3232,12 +3382,12 @@ impl Tx<'_> {
             // own address: the source is free after the move and the entry is
             // found at the destination. `undo` checks each address against
             // the state of its own record.
-            if let Some(dest) = self.targets[position].dest.as_mut() {
+            if let Some(dest) = table_at_mut(&mut self.targets, position)?.dest.as_mut() {
                 dest.record.after = Some(after);
             }
-            self.targets[position].record.after = Some(AfterRecord::default());
+            table_at_mut(&mut self.targets, position)?.record.after = Some(AfterRecord::default());
         } else {
-            self.targets[position].record.after = Some(after);
+            table_at_mut(&mut self.targets, position)?.record.after = Some(after);
         }
         Ok(Applied {
             index,
@@ -3249,8 +3399,10 @@ impl Tx<'_> {
     /// away after the destination was declared, so that nothing is left to
     /// displace.
     fn vacated(&self, position: usize, path: &AbsPath) -> bool {
-        let moved_away = self.targets[..position]
+        let moved_away = self
+            .targets
             .iter()
+            .take(position)
             .any(|earlier| earlier.changed && earlier.path.as_ref() == Some(path));
         moved_away
             && matches!(
@@ -3261,21 +3413,24 @@ impl Tx<'_> {
 
     /// Drops the preservation planned for a destination that was vacated.
     fn forget_destination(&mut self, position: usize) {
-        if let Some(dest) = self.targets[position].dest.as_mut() {
+        let Some(target) = self.targets.get_mut(position) else {
+            return;
+        };
+        if let Some(dest) = target.dest.as_mut() {
             dest.record.before.exists = false;
             dest.record.before.store = PreserveMode::Created;
             dest.record.before.blob = None;
             dest.record.before.meta = None;
             dest.record.irreversible = None;
         }
-        self.targets[position].record.replaced = None;
+        target.record.replaced = None;
     }
 
     fn displace_destination(&mut self, position: usize) -> Result<()> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
-        let index = self.targets[position].index();
-        let Some(dest) = self.targets[position].dest.as_ref() else {
+        let index = table_at(&self.targets, position)?.index();
+        let Some(dest) = table_at(&self.targets, position)?.dest.as_ref() else {
             return Ok(());
         };
         if !dest.record.before.exists {
@@ -3289,13 +3444,17 @@ impl Tx<'_> {
         let blob_path = dest
             .part
             .filter(|_| dest.record.before.store == PreserveMode::Moved)
-            .and_then(|part| {
-                self.parts[part]
+            .and_then(|part| self.parts.get(part))
+            .and_then(|part_entry| {
+                part_entry
                     .entry
                     .blob(BlobId::new(index, BlobRole::Destination))
                     .ok()
             });
-        let tmp_dir = dest.part.and_then(|part| self.parts[part].entry.tmp().ok());
+        let tmp_dir = dest
+            .part
+            .and_then(|part| self.parts.get(part))
+            .and_then(|part_entry| part_entry.entry.tmp().ok());
         if blob_path.is_none() {
             self.rescue_dest(position);
         }
@@ -3333,7 +3492,9 @@ impl Tx<'_> {
                             copied = true;
                         }
                         Err(error) if error.kind == FsErrorKind::NoSpace => {
-                            if let Some(dest) = self.targets[position].dest.as_mut() {
+                            if let Some(dest) =
+                                table_at_mut(&mut self.targets, position)?.dest.as_mut()
+                            {
                                 dest.record.irreversible = Some(Irreversible::NoSpaceForCopy);
                             }
                             self.rescue_dest(position);
@@ -3344,7 +3505,7 @@ impl Tx<'_> {
                 // The journal has no room even for the name of the entry: the
                 // destination is kept by the cascade and replaced.
                 Err(error) if error.kind == FsErrorKind::NoSpace => {
-                    if let Some(dest) = self.targets[position].dest.as_mut() {
+                    if let Some(dest) = table_at_mut(&mut self.targets, position)?.dest.as_mut() {
                         dest.record.irreversible = Some(Irreversible::NoSpaceForCopy);
                     }
                     self.rescue_dest(position);
@@ -3365,7 +3526,7 @@ impl Tx<'_> {
                 true
             }
         };
-        if let Some(dest) = self.targets[position].dest.as_mut() {
+        if let Some(dest) = table_at_mut(&mut self.targets, position)?.dest.as_mut() {
             if moved {
                 dest.moved = true;
                 if copied {
@@ -3387,7 +3548,7 @@ impl Tx<'_> {
                 if !moved {
                     replaced.store = PreserveMode::None;
                 }
-                self.targets[position].record.replaced = Some(replaced);
+                table_at_mut(&mut self.targets, position)?.record.replaced = Some(replaced);
             }
         }
         Ok(())
@@ -3403,7 +3564,9 @@ impl Tx<'_> {
     /// that accepts it. Only when no path accepts it the target stays without
     /// any copy; its alert then says so and names every path that was tried.
     fn lose(&mut self, position: usize, reason: Irreversible) {
-        self.targets[position].degrade(reason);
+        if let Some(target) = self.targets.get_mut(position) {
+            target.degrade(reason);
+        }
         let unserved = self.on_unserved_volume(position, reason);
         if unserved && self.op.is_none() {
             // The entry that names the kept content needs its number now.
@@ -3424,38 +3587,51 @@ impl Tx<'_> {
             Irreversible::TrashInactive
                 | Irreversible::NetworkVolume
                 | Irreversible::RemovableVolume
-        ) && self.targets[position].path.as_ref().is_some_and(|path| {
-            self.class_inactive
-                .iter()
-                .any(|mount| path.starts_with(mount))
-        })
+        ) && self
+            .targets
+            .get(position)
+            .and_then(|target| target.path.as_ref())
+            .is_some_and(|path| {
+                self.class_inactive
+                    .iter()
+                    .any(|mount| path.starts_with(mount))
+            })
     }
 
     /// As [`Tx::lose`] for a target that is a key of a provider: its previous
     /// value is kept as a file of the cascade.
     fn lose_provider(&mut self, position: usize, reason: Irreversible) {
-        self.targets[position].degrade(reason);
-        let Some(snapshot) = self.targets[position].snapshot.clone() else {
+        let Some(target) = self.targets.get_mut(position) else {
             return;
         };
+        target.degrade(reason);
+        let Some(snapshot) = target.snapshot.clone() else {
+            return;
+        };
+        let index = target.index();
+        let label = record_path(&target.spec.path);
         if !rescue::cascades(reason) {
             return;
         }
         let Ok(bytes) = serde_json::to_vec(&snapshot) else {
             return;
         };
-        let index = self.targets[position].index();
         let op = self.op.unwrap_or(OpId(0));
-        let label = record_path(&self.targets[position].spec.path);
         match rescue::keep_bytes(self.ctx, op, index, &label, &bytes) {
             Ok(kept) => self.keep_note(position, kept, None),
-            Err(attempts) => self.targets[position].attempts = attempts,
+            Err(attempts) => {
+                if let Some(target) = self.targets.get_mut(position) {
+                    target.attempts = attempts;
+                }
+            }
         }
     }
 
     /// Keeps the previous content of a file system target.
     fn rescue_target(&mut self, position: usize, reason: Irreversible) {
-        let target = &self.targets[position];
+        let Some(target) = self.targets.get(position) else {
+            return;
+        };
         let keeps_content = matches!(
             target.spec.action,
             TargetAction::Modify
@@ -3471,8 +3647,8 @@ impl Tx<'_> {
         if target.rescued.is_some() || !target.record.before.exists || !keeps_content {
             return;
         }
+        let index = target.index();
         let volume = self.volume_of(position, &path).ok();
-        let index = self.targets[position].index();
         let subject = rescue::Subject {
             op: self.op.unwrap_or(OpId(0)),
             index,
@@ -3482,13 +3658,23 @@ impl Tx<'_> {
         };
         match rescue::keep(self.ctx, &subject) {
             Ok(kept) => {
-                if self.targets[position].old_meta.is_none() {
-                    self.targets[position].old_meta =
-                        self.ctx.fs.extended_metadata(&path, Follow::NoFollow).ok();
+                let needs_meta = self
+                    .targets
+                    .get(position)
+                    .is_some_and(|target| target.old_meta.is_none());
+                if needs_meta {
+                    let meta = self.ctx.fs.extended_metadata(&path, Follow::NoFollow).ok();
+                    if let Some(target) = self.targets.get_mut(position) {
+                        target.old_meta = meta;
+                    }
                 }
                 self.keep_note(position, kept, Some(path));
             }
-            Err(attempts) => self.targets[position].attempts = attempts,
+            Err(attempts) => {
+                if let Some(target) = self.targets.get_mut(position) {
+                    target.attempts = attempts;
+                }
+            }
         }
     }
 
@@ -3496,14 +3682,16 @@ impl Tx<'_> {
     /// it, makes the entry name it. `path` is the file system path of the
     /// target.
     fn keep_note(&mut self, position: usize, kept: rescue::Kept, path: Option<AbsPath>) {
+        let Some(target) = self.targets.get_mut(position) else {
+            return;
+        };
         let note = JournalNotable::PreviousContentRelocated {
-            path: self.targets[position].spec.path.clone(),
+            path: target.spec.path.clone(),
             site: kept.site,
             location: kept.location(),
             size: kept.size,
             content_hex: kept.content_hex.clone(),
         };
-        let target = &mut self.targets[position];
         target.record.notable.push(note);
         target.rescued = Some(kept);
         if path.is_some() {
@@ -3517,9 +3705,10 @@ impl Tx<'_> {
     /// entry names it; when it cannot, the target keeps its irreversible
     /// marker and its alert tells where the content is.
     fn adopt(&mut self, position: usize) -> bool {
-        let Some(kept) = self.targets[position]
-            .rescued
-            .clone()
+        let Some(kept) = self
+            .targets
+            .get(position)
+            .and_then(|target| target.rescued.clone())
             .filter(rescue::Kept::nameable)
         else {
             return false;
@@ -3530,9 +3719,11 @@ impl Tx<'_> {
         if self.op.is_none() {
             return false;
         }
-        let part = match self.targets[position]
-            .part
-            .filter(|part| !self.parts[*part].broken)
+        let part = match self
+            .targets
+            .get(position)
+            .and_then(|target| target.part)
+            .filter(|part| self.parts.get(*part).is_some_and(|entry| !entry.broken))
         {
             Some(part) => Some(part),
             None => self.state_part(),
@@ -3540,7 +3731,9 @@ impl Tx<'_> {
         let Some(part) = part else {
             return false;
         };
-        let target = &mut self.targets[position];
+        let Some(target) = self.targets.get_mut(position) else {
+            return false;
+        };
         let in_place = target.plan.as_ref().map_or_else(
             || target.record.before.links.unwrap_or(1) > 1,
             |plan| plan.in_place,
@@ -3567,7 +3760,8 @@ impl Tx<'_> {
         // The content lies outside the journal directory and outside its
         // budget; the notable effect of the target records its size.
         target.record.bytes_held = 0;
-        let late = self.phase == Phase::Applying || self.parts[part].prepared;
+        let late = self.phase == Phase::Applying
+            || self.parts.get(part).is_some_and(|entry| entry.prepared);
         if late {
             match self.write_prepared(part) {
                 Ok(()) => {}
@@ -3576,8 +3770,12 @@ impl Tx<'_> {
                     return false;
                 }
                 Err(Fault::Fs(_)) => {
-                    self.parts[part].broken = true;
-                    self.targets[position].degrade(Irreversible::TrashError);
+                    if let Some(entry) = self.parts.get_mut(part) {
+                        entry.broken = true;
+                    }
+                    if let Some(target) = self.targets.get_mut(position) {
+                        target.degrade(Irreversible::TrashError);
+                    }
                     return false;
                 }
             }
@@ -3591,7 +3789,7 @@ impl Tx<'_> {
     fn state_part(&mut self) -> Option<usize> {
         let volume = self.ctx.fs.volume(self.ctx.state.root()).ok()?;
         match self.part_for(&volume, None) {
-            Ok(part) if !self.parts[part].broken => Some(part),
+            Ok(part) if self.parts.get(part).is_some_and(|entry| !entry.broken) => Some(part),
             Err(Located::Halt) => {
                 self.halt_pending = true;
                 None
@@ -3602,7 +3800,9 @@ impl Tx<'_> {
 
     /// Withdraws the naming of rescued content by the entry.
     fn disown(&mut self, position: usize) {
-        self.targets[position].adopted = false;
+        if let Some(target) = self.targets.get_mut(position) {
+            target.adopted = false;
+        }
     }
 
     /// Keeps the content of the destination of a rename that is about to be
@@ -3610,7 +3810,10 @@ impl Tx<'_> {
     /// file and the alert of the destination names it; the entry cannot name
     /// it, so `undo` does not bring it back.
     fn rescue_dest(&mut self, position: usize) {
-        let Some(dest) = self.targets[position].dest.as_ref() else {
+        let Some(target) = self.targets.get(position) else {
+            return;
+        };
+        let Some(dest) = target.dest.as_ref() else {
             return;
         };
         if dest.rescued.is_some() || !dest.attempts.is_empty() || !dest.record.before.exists {
@@ -3624,7 +3827,7 @@ impl Tx<'_> {
         let volume = self.ctx.fs.volume(&path).ok();
         let subject = rescue::Subject {
             op: self.op.unwrap_or(OpId(0)),
-            index: self.targets[position].index(),
+            index: target.index(),
             path: &path,
             volume: volume.as_ref(),
             space_short: reason == Irreversible::NoSpaceForCopy,
@@ -3638,13 +3841,19 @@ impl Tx<'_> {
                     size: kept.size,
                     content_hex: kept.content_hex.clone(),
                 };
-                self.targets[position].record.notable.push(note);
-                if let Some(dest) = self.targets[position].dest.as_mut() {
-                    dest.rescued = Some(kept);
+                if let Some(target) = self.targets.get_mut(position) {
+                    target.record.notable.push(note);
+                    if let Some(dest) = target.dest.as_mut() {
+                        dest.rescued = Some(kept);
+                    }
                 }
             }
             Err(attempts) => {
-                if let Some(dest) = self.targets[position].dest.as_mut() {
+                if let Some(dest) = self
+                    .targets
+                    .get_mut(position)
+                    .and_then(|target| target.dest.as_mut())
+                {
                     dest.attempts = attempts;
                 }
             }
@@ -3657,7 +3866,9 @@ impl Tx<'_> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.journal_scope();
         for position in positions {
-            let target = &self.targets[position];
+            let Some(target) = self.targets.get(position) else {
+                continue;
+            };
             let kept = target
                 .rescued
                 .iter()
@@ -3682,7 +3893,7 @@ impl Tx<'_> {
         let mut failed = Vec::new();
         for position in (mark.min(self.targets.len())..self.targets.len()).rev() {
             self.discard_staged(position);
-            let target = &self.targets[position];
+            let target = table_at(&self.targets, position)?;
             let dest_changed = target.dest.as_ref().is_some_and(|d| d.moved || d.created);
             if !target.changed && !dest_changed {
                 continue;
@@ -3692,13 +3903,13 @@ impl Tx<'_> {
                 .and_then(|()| self.flush_restored(position))
             {
                 Ok(()) => {}
-                Err(_) => failed.push(self.targets[position].spec.path.clone()),
+                Err(_) => failed.push(table_at(&self.targets, position)?.spec.path.clone()),
             }
             // A target restored once is not restored again by a later rollback,
             // and the committed entry does not list it.
-            self.targets[position].changed = false;
-            self.targets[position].restored = true;
-            if let Some(dest) = self.targets[position].dest.as_mut() {
+            table_at_mut(&mut self.targets, position)?.changed = false;
+            table_at_mut(&mut self.targets, position)?.restored = true;
+            if let Some(dest) = table_at_mut(&mut self.targets, position)?.dest.as_mut() {
                 dest.created = false;
                 dest.moved = false;
             }
@@ -3712,8 +3923,8 @@ impl Tx<'_> {
         self.unsynced = Unsynced::default();
         let journal_scope = self.journal_scope();
         for part in 0..self.parts.len() {
-            if self.parts[part].prepared && !self.parts[part].broken {
-                let entry = self.parts[part].entry.clone();
+            if table_at(&self.parts, part)?.prepared && !table_at(&self.parts, part)?.broken {
+                let entry = table_at(&self.parts, part)?.entry.clone();
                 let written = entry.state().and_then(|state| {
                     manifest::write_state(
                         fs,
@@ -3724,7 +3935,7 @@ impl Tx<'_> {
                     )
                 });
                 if written.is_err() {
-                    self.parts[part].broken = true;
+                    table_at_mut(&mut self.parts, part)?.broken = true;
                 }
             }
         }
@@ -3734,7 +3945,7 @@ impl Tx<'_> {
         let mut restored = Vec::new();
         let mut failed = Vec::new();
         for position in (0..self.targets.len()).rev() {
-            let target = &self.targets[position];
+            let target = table_at(&self.targets, position)?;
             let dest_changed = target.dest.as_ref().is_some_and(|d| d.moved || d.created);
             if !target.changed && !dest_changed {
                 continue;
@@ -3746,13 +3957,13 @@ impl Tx<'_> {
                 .restore(position)
                 .and_then(|()| self.flush_restored(position))
             {
-                Ok(()) => restored.push(self.targets[position].spec.path.clone()),
-                Err(_) => failed.push(self.targets[position].spec.path.clone()),
+                Ok(()) => restored.push(table_at(&self.targets, position)?.spec.path.clone()),
+                Err(_) => failed.push(table_at(&self.targets, position)?.spec.path.clone()),
             }
-            self.targets[position].changed = false;
+            table_at_mut(&mut self.targets, position)?.changed = false;
             if let Err(Fault::Halt) = ctx.hit(
                 FailPoint::RollbackRestored,
-                Some(self.targets[position].index().0),
+                Some(table_at(&self.targets, position)?.index().0),
             ) {
                 return Err(Fault::Halt);
             }
@@ -3785,7 +3996,9 @@ impl Tx<'_> {
     fn close_part(&mut self, part: usize, state: Option<StateRecord>) {
         let fs = self.ctx.fs.as_ref();
         let scope = self.journal_scope();
-        let target = &self.parts[part];
+        let Some(target) = self.parts.get(part) else {
+            return;
+        };
         let op = self.op.unwrap_or(OpId(0));
         let mut terminal = true;
         if let Some(state) = state
@@ -3804,13 +4017,17 @@ impl Tx<'_> {
                 .and_then(|marker| blob::discard(fs, &scope, &marker))
                 .and_then(|()| fs.sync_dir(&scope, &layout.pending_dir()?));
             if removed.is_ok() {
-                self.parts[part].lock = None;
+                if let Some(entry) = self.parts.get_mut(part) {
+                    entry.lock = None;
+                }
                 if let Ok(lock) = layout.entry_lock(op) {
                     blob::discard(fs, &scope, &lock).ok();
                 }
             }
         }
-        self.parts[part].lock = None;
+        if let Some(entry) = self.parts.get_mut(part) {
+            entry.lock = None;
+        }
     }
 
     /// Puts back content that the cascade of preservation paths kept in a
@@ -3819,7 +4036,7 @@ impl Tx<'_> {
     fn restore_adopted(&self, position: usize, path: &AbsPath) -> FsResult<()> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
-        let target = &self.targets[position];
+        let target = table_at(&self.targets, position)?;
         let kept = target
             .rescued
             .as_ref()
@@ -3854,11 +4071,13 @@ impl Tx<'_> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
         let unsupported = || FsError::new(FsErrorKind::Unsupported, "restore", None);
-        let target = &self.targets[position];
+        let target = table_at(&self.targets, position)?;
         let index = target.index();
         let blob_path = |role: BlobRole, part: Option<usize>| -> FsResult<AbsPath> {
             let part = part.ok_or_else(unsupported)?;
-            self.parts[part].entry.blob(BlobId::new(index, role))
+            table_at(&self.parts, part)?
+                .entry
+                .blob(BlobId::new(index, role))
         };
         if let Some(dest) = &target.dest {
             if dest.created {
@@ -3957,7 +4176,7 @@ impl Tx<'_> {
     fn restore_inline(&self, position: usize, path: &AbsPath) -> FsResult<()> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
-        let target = &self.targets[position];
+        let target = table_at(&self.targets, position)?;
         let bytes = target.record.before.inline.as_deref().ok_or_else(|| {
             FsError::new(FsErrorKind::Unsupported, "restore", Some(path.as_path()))
         })?;
@@ -3981,7 +4200,7 @@ impl Tx<'_> {
     fn flush_restored(&self, position: usize) -> FsResult<()> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
-        let target = &self.targets[position];
+        let target = table_at(&self.targets, position)?;
         let Some(path) = &target.path else {
             return Ok(());
         };
@@ -3993,7 +4212,7 @@ impl Tx<'_> {
                 && let Some(part) = dest.part
             {
                 changed.push(
-                    self.parts[part]
+                    table_at(&self.parts, part)?
                         .entry
                         .blob(BlobId::new(index, BlobRole::Destination))?,
                 );
@@ -4004,7 +4223,7 @@ impl Tx<'_> {
             && let Some(part) = target.part
         {
             changed.push(
-                self.parts[part]
+                table_at(&self.parts, part)?
                     .entry
                     .blob(BlobId::new(index, BlobRole::Previous))?,
             );
@@ -4054,12 +4273,12 @@ impl Tx<'_> {
             .collect();
         self.release_rescued(dropped.iter().copied());
         for position in &dropped {
-            if let (Some(part), Some(_)) = (
-                self.targets[*position].part,
-                &self.targets[*position].record.before.blob,
-            ) {
-                let index = self.targets[*position].index();
-                if let Ok(blob) = self.parts[part]
+            let Some(target) = self.targets.get(*position) else {
+                continue;
+            };
+            if let (Some(part), Some(_)) = (target.part, &target.record.before.blob) {
+                let index = target.index();
+                if let Ok(blob) = table_at(&self.parts, part)?
                     .entry
                     .blob(BlobId::new(index, BlobRole::Previous))
                 {
@@ -4126,14 +4345,17 @@ impl Tx<'_> {
             None
         };
         let mut order: Vec<usize> = (0..self.parts.len()).collect();
-        order.sort_by(|a, b| self.parts[*a].volume.id.cmp(&self.parts[*b].volume.id));
+        order.sort_by_key(|part| self.parts.get(*part).map(|entry| entry.volume.id.clone()));
         for &part in &order {
-            if self.parts[part].broken || !self.parts[part].prepared || lock.is_none() {
+            if table_at(&self.parts, part)?.broken
+                || !table_at(&self.parts, part)?.prepared
+                || lock.is_none()
+            {
                 self.abandon(part);
                 continue;
             }
             let mut manifest = self.manifest(part, true, chain);
-            let entry = self.parts[part].entry.clone();
+            let entry = table_at(&self.parts, part)?.entry.clone();
             let written = manifest
                 .seal()
                 .map_err(|_| FsError::new(FsErrorKind::Io, "seal", None))
@@ -4145,12 +4367,12 @@ impl Tx<'_> {
                     Ok(digest)
                 });
             match written {
-                Ok(digest) => self.parts[part].digest = Some(digest),
+                Ok(digest) => table_at_mut(&mut self.parts, part)?.digest = Some(digest),
                 Err(_) => self.abandon(part),
             }
         }
         for &part in &order {
-            if self.parts[part].digest.is_none() {
+            if table_at(&self.parts, part)?.digest.is_none() {
                 continue;
             }
             if let Err(fault) = self.write_committed(part) {
@@ -4163,7 +4385,7 @@ impl Tx<'_> {
         let parts: Vec<IndexPart> = order
             .iter()
             .filter_map(|&part| {
-                let p = &self.parts[part];
+                let p = self.parts.get(part)?;
                 p.digest.map(|digest| IndexPart {
                     vol: p.volume.id.clone(),
                     dir: p.layout.root().clone(),
@@ -4189,13 +4411,14 @@ impl Tx<'_> {
             None => true,
         };
         for &part in &order {
-            if self.parts[part].digest.is_some() {
+            if table_at(&self.parts, part)?.digest.is_some() {
                 if indexed && linked {
                     self.close_part(part, None);
                 } else {
-                    self.parts[part].lock = None;
+                    table_at_mut(&mut self.parts, part)?.lock = None;
                 }
-                ctx.admission.after_operation(&self.parts[part].volume.id);
+                ctx.admission
+                    .after_operation(&table_at(&self.parts, part)?.volume.id);
             }
         }
         Ok(())
@@ -4205,7 +4428,7 @@ impl Tx<'_> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
         let scope = self.journal_scope();
-        let entry = self.parts[part].entry.clone();
+        let entry = table_at(&self.parts, part)?.entry.clone();
         let state = entry.state()?;
         // The temporary file lives next to `STATE`: the rename then changes
         // one directory, and one flush of it makes the state durable.
@@ -4229,19 +4452,20 @@ impl Tx<'_> {
     /// were applied: the marker is removed so that recovery does not revert
     /// the operation, and its targets report `trash_error`.
     fn abandon(&mut self, part: usize) {
-        self.parts[part].digest = None;
+        if let Some(entry) = self.parts.get_mut(part) {
+            entry.digest = None;
+        }
         self.close_part(part, None);
-        for position in 0..self.targets.len() {
-            let target = &self.targets[position];
+        for target in &mut self.targets {
             if target.part == Some(part) && target.record.irreversible.is_none() {
-                self.targets[position].degrade(Irreversible::TrashError);
+                target.degrade(Irreversible::TrashError);
             }
         }
     }
 
     fn release_parts(&mut self) {
         for part in 0..self.parts.len() {
-            if self.parts[part].prepared {
+            if self.parts.get(part).is_some_and(|entry| entry.prepared) {
                 self.close_part(part, Some(StateRecord::undone(UndoneCause::RolledBack)));
             } else {
                 self.close_part(part, None);
@@ -4347,7 +4571,7 @@ impl Tx<'_> {
                 continue;
             };
             let position = self.position(index)?;
-            if self.targets[position].spec.action != TargetAction::ExternalWrite {
+            if table_at(&self.targets, position)?.spec.action != TargetAction::ExternalWrite {
                 return Err(misuse(
                     "the change names a target not declared as external write",
                 ));
@@ -4361,7 +4585,7 @@ impl Tx<'_> {
                         .map_err(|error| target_error(index, error))?,
                 ),
             };
-            self.targets[position].observed = true;
+            table_at_mut(&mut self.targets, position)?.observed = true;
             applied.push(self.finish(position, hash)?);
         }
         let paths: Vec<AbsPath> = created.iter().map(|(_, path)| path.clone()).collect();
@@ -4405,7 +4629,7 @@ impl Tx<'_> {
         }
         let mut applied = Vec::with_capacity(paths.len());
         for (position, path) in range.zip(paths) {
-            let index = self.targets[position].index();
+            let index = table_at(&self.targets, position)?.index();
             let file = self
                 .ctx
                 .fs
@@ -4421,7 +4645,7 @@ impl Tx<'_> {
             } else {
                 None
             };
-            self.targets[position].observed = true;
+            table_at_mut(&mut self.targets, position)?.observed = true;
             applied.push(self.finish(position, hash)?);
         }
         Ok(applied)

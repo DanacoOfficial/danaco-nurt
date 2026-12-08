@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `network.resolve` against a DNS server on the loopback interface.
 // Dependencies:     exec_ctx, hickory_resolver, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `network.resolve` against a DNS server on the loopback
@@ -18,6 +18,7 @@
 //! full over TCP.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::panic,
     reason = "test helpers fail the test on an unexpected result"

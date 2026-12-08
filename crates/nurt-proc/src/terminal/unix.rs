@@ -6,7 +6,7 @@
 // Responsibility:   Pseudoterminals of Linux and macOS and the pump between them and the terminal of the user.
 // Dependencies:     attachment, libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pseudoterminals of Linux and macOS and the pump between them and the
@@ -333,7 +333,9 @@ impl Drop for PtyInput {
         let marks = [self.eof; 2];
         let count = if self.line_open { 2 } else { 1 };
         // A program that has gone no longer reads; the failure is of no use.
-        self.file.write_all(&marks[..count]).ok();
+        self.file
+            .write_all(marks.get(..count).unwrap_or_default())
+            .ok();
     }
 }
 
@@ -417,7 +419,7 @@ fn write_all_fd(fd: RawFd, mut data: &[u8]) -> io::Result<()> {
         // SAFETY: `data` is valid for reading `data.len()` bytes.
         let written = unsafe { libc::write(fd, data.as_ptr().cast(), data.len()) };
         if written >= 0 {
-            data = &data[written.cast_unsigned()..];
+            data = data.get(written.cast_unsigned()..).unwrap_or_default();
             continue;
         }
         let error = last_error();
@@ -595,7 +597,7 @@ impl Pump {
                         forward_keys(
                             master,
                             self.leader,
-                            &buffer[..count.cast_unsigned()],
+                            buffer.get(..count.cast_unsigned()).unwrap_or_default(),
                             &mut pending,
                         );
                     }
@@ -665,7 +667,7 @@ impl Pump {
                     _ => Drained::Closed,
                 };
             }
-            let data = &buffer[..count.cast_unsigned()];
+            let data = buffer.get(..count.cast_unsigned()).unwrap_or_default();
             screen.feed(data);
             if self.attachment.is_foreground() {
                 // A terminal that no longer accepts output must not stop the

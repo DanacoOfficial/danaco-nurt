@@ -6,7 +6,7 @@
 // Responsibility:   Go cover profiles.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Go cover profiles.
@@ -100,7 +100,9 @@ pub(crate) fn parse(text: &str, dir: &Path) -> Result<Vec<FileData>, String> {
                 files.len() - 1
             }
         };
-        let file = &mut files[position];
+        let Some(file) = files.get_mut(position) else {
+            continue;
+        };
         let covered = if entry.count > 0 { entry.statements } else { 0 };
         file.statements.add(Tally {
             found: entry.statements,

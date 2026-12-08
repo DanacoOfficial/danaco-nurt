@@ -6,7 +6,7 @@
 // Responsibility:   The `git.log` command.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.log` command.
@@ -283,13 +283,18 @@ fn run(repo: &OpenRepo, query: &Query, ctx: &ExecCtx) -> Result<Vec<Record>, Err
     let mut selector = Selector {
         records: &records,
         query,
-        follow: query.follow.then(|| relative[0].clone()),
+        follow: query.follow.then(|| relative.first().cloned()).flatten(),
         filter: if query.follow { None } else { filter.clone() },
     };
     let commits = match &query.symbol {
         Some(symbol) => {
-            let path = relative[0].clone();
-            let range = symbol_range(repo, &tips, &query.paths[0], &path, symbol, ctx.code())?;
+            let (Some(path), Some(given)) = (relative.first().cloned(), query.paths.first()) else {
+                return Err(Error::new(
+                    ErrorCode::Arg,
+                    "`symbol` needs the path of the file that holds the symbol",
+                ));
+            };
+            let range = symbol_range(repo, &tips, given, &path, symbol, ctx.code())?;
             let trace = LineTrace::new(repo, &tips, path, range, query.since)?;
             select(trace, &mut selector, wanted, query.skip, ctx)?
         }
@@ -591,7 +596,12 @@ fn symbol_range(
             quote(given)
         ))
     })?;
-    let tip = tips.include[0];
+    let Some(&tip) = tips.include.first() else {
+        return Err(Error::new(
+            ErrorCode::NotFound,
+            "there is no commit to read the symbol from",
+        ));
+    };
     let tree = repo.tree_of(tip)?;
     let entry =
         entry_at(repo, tree, path.as_ref()).map_err(|err| repo.read_error("the file", err))?;
@@ -724,7 +734,9 @@ impl<'r> LineTrace<'r> {
             since,
             failed: false,
         };
-        trace.give(tips.include[0], path, vec![range])?;
+        if let Some(&tip) = tips.include.first() {
+            trace.give(tip, path, vec![range])?;
+        }
         Ok(trace)
     }
 

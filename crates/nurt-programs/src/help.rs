@@ -6,7 +6,7 @@
 // Responsibility:   Help text of a program, read on explicit request.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Help text of a program, read on explicit request.
@@ -195,7 +195,7 @@ fn executable_format(env: &HostEnv, path: &Path) -> Result<(), String> {
     let read = std::fs::File::open(env.sys_path(path))
         .and_then(|mut file| std::io::Read::read(&mut file, &mut head))
         .map_err(|error| format!("cannot read the program file: {error}"))?;
-    let head = &head[..read];
+    let head = head.get(..read).unwrap_or_default();
     let native =
         head.starts_with(ELF_MAGIC) || MACHO_MAGICS.iter().any(|magic| head == magic.as_slice());
     if native || head.starts_with(SCRIPT_MAGIC) {
@@ -344,7 +344,10 @@ pub fn read_help(ctx: &ExecCtx, env: &HostEnv, path: &Path, timeout: Duration) -
         }
     };
     let command = help_command(env, path);
-    let mut spec = ProgramSpec::new(command[0].clone(), command[1..].to_vec(), scratch.0.clone());
+    let Some((program, arguments)) = command.split_first() else {
+        return HelpResult::refused("the program has no help command");
+    };
+    let mut spec = ProgramSpec::new(program.clone(), arguments.to_vec(), scratch.0.clone());
     spec.env = locale_vars(env);
     spec.stdin = ProgramInput::Null;
     spec.timeout_ms = Some(u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX));
@@ -454,11 +457,12 @@ pub fn version_in(text: &str) -> Option<String> {
 fn version_of_line(line: &str) -> Option<String> {
     let chars: Vec<char> = line.chars().collect();
     let mut start = 0;
-    while start < chars.len() {
-        let begins = chars[start].is_ascii_digit()
-            && (start == 0 || !(chars[start - 1].is_alphanumeric() || chars[start - 1] == '.'));
+    while let Some(current) = chars.get(start) {
+        let previous = start.checked_sub(1).and_then(|before| chars.get(before));
+        let begins = current.is_ascii_digit()
+            && previous.is_none_or(|before| !(before.is_alphanumeric() || *before == '.'));
         if begins && let Some(end) = version_end(&chars, start) {
-            let text: String = chars[start..end].iter().collect();
+            let text: String = chars.get(start..end).unwrap_or_default().iter().collect();
             return Some(text.trim_end_matches(['.', '-', '+', '_']).to_owned());
         }
         start += 1;
@@ -470,21 +474,26 @@ fn version_of_line(line: &str) -> Option<String> {
 /// least one `.digits` group.
 fn version_end(chars: &[char], start: usize) -> Option<usize> {
     let digits = |from: usize| {
-        chars[from..]
+        chars
+            .get(from..)
+            .unwrap_or_default()
             .iter()
             .take_while(|ch| ch.is_ascii_digit())
             .count()
     };
     let mut end = start + digits(start);
     let mut groups = 0;
-    while end + 1 < chars.len() && chars[end] == '.' && digits(end + 1) > 0 {
+    while end + 1 < chars.len() && chars.get(end) == Some(&'.') && digits(end + 1) > 0 {
         end += 1 + digits(end + 1);
         groups += 1;
     }
     if groups == 0 {
         return None;
     }
-    while end < chars.len() && (chars[end].is_ascii_alphanumeric() || "+_-.".contains(chars[end])) {
+    while chars
+        .get(end)
+        .is_some_and(|ch| ch.is_ascii_alphanumeric() || "+_-.".contains(*ch))
+    {
         end += 1;
     }
     Some(end)

@@ -6,7 +6,7 @@
 // Responsibility:   Combined differences of a merge result against all of its parents, in the condensed form that `git show` writes for merges.
 // Dependencies:     bstr
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Combined differences of a merge result against all of its parents, in the
@@ -103,6 +103,35 @@ fn all_parents(count: usize) -> u64 {
     }
 }
 
+/// Whether the mark at `index` is set; a position outside `marks` is not.
+fn is_set(marks: &[bool], index: usize) -> bool {
+    marks.get(index).copied().unwrap_or(false)
+}
+
+/// Sets the marks from `from` up to `to`.
+fn set_range(marks: &mut [bool], from: usize, to: usize) {
+    for mark in marks.get_mut(from..to).unwrap_or_default() {
+        *mark = true;
+    }
+}
+
+/// The position of the line in the text of parent `parent`.
+fn position_in(slot: &Slot, parent: usize) -> u32 {
+    slot.at.get(parent).copied().unwrap_or_default()
+}
+
+/// Records the position of the line in the text of parent `index`.
+fn set_at(slot: Option<&mut Slot>, index: usize, position: u32) {
+    if let Some(cell) = slot.and_then(|slot| slot.at.get_mut(index)) {
+        *cell = position;
+    }
+}
+
+/// A cell of the table of common lengths, zero outside the table.
+fn cell(grid: &[u32], width: usize, i: usize, j: usize) -> u32 {
+    grid.get(i * width + j).copied().unwrap_or_default()
+}
+
 fn is_changed(slot: &Slot) -> bool {
     slot.added != 0 || !slot.dropped.is_empty()
 }
@@ -118,7 +147,7 @@ fn add_parent(slots: &mut [Slot], index: usize, parent: &[u8], result: &[u8]) {
     for edit in lines::edits(parent, result) {
         let start = edit.after.start as usize;
         while line < start {
-            slots[line].at[index] = position;
+            set_at(slots.get_mut(line), index, position);
             position += 1;
             line += 1;
         }
@@ -126,16 +155,19 @@ fn add_parent(slots: &mut [Slot], index: usize, parent: &[u8], result: &[u8]) {
             .filter_map(|old| parent_lines.get(old as usize).copied())
             .collect();
         position += u32::try_from(removed.len()).unwrap_or(u32::MAX);
-        merge_dropped(&mut slots[start].dropped, &removed, bit);
+        if let Some(slot) = slots.get_mut(start) {
+            merge_dropped(&mut slot.dropped, &removed, bit);
+        }
         for added in edit.after.start..edit.after.end {
-            let slot = &mut slots[added as usize];
-            slot.added |= bit;
-            slot.at[index] = position;
+            if let Some(slot) = slots.get_mut(added as usize) {
+                slot.added |= bit;
+                set_at(Some(slot), index, position);
+            }
         }
         line = edit.after.end as usize;
     }
     while line <= count {
-        slots[line].at[index] = position;
+        set_at(slots.get_mut(line), index, position);
         position += 1;
         line += 1;
     }
@@ -161,11 +193,18 @@ fn merge_dropped(list: &mut Vec<Dropped>, removed: &[&[u8]], bit: u64) {
     let mut common = vec![0u32; (n + 1) * width];
     for i in (0..n).rev() {
         for j in (0..m).rev() {
-            common[i * width + j] = if list[i].text == removed[j] {
-                common[(i + 1) * width + j + 1] + 1
+            let equal = list
+                .get(i)
+                .zip(removed.get(j))
+                .is_some_and(|(item, text)| item.text == *text);
+            let value = if equal {
+                cell(&common, width, i + 1, j + 1) + 1
             } else {
-                common[(i + 1) * width + j].max(common[i * width + j + 1])
+                cell(&common, width, i + 1, j).max(cell(&common, width, i, j + 1))
             };
+            if let Some(slot) = common.get_mut(i * width + j) {
+                *slot = value;
+            }
         }
     }
     let existing = std::mem::take(list);
@@ -173,19 +212,28 @@ fn merge_dropped(list: &mut Vec<Dropped>, removed: &[&[u8]], bit: u64) {
     let (mut i, mut j) = (0, 0);
     let mut existing = existing.into_iter().peekable();
     while i < n || j < m {
-        let same = i < n && j < m && existing.peek().is_some_and(|item| item.text == removed[j]);
-        if same && common[i * width + j] == common[(i + 1) * width + j + 1] + 1 {
+        let same = i < n
+            && j < m
+            && existing
+                .peek()
+                .zip(removed.get(j))
+                .is_some_and(|(item, text)| item.text == *text);
+        if same && cell(&common, width, i, j) == cell(&common, width, i + 1, j + 1) + 1 {
             if let Some(mut item) = existing.next() {
                 item.parents |= bit;
                 merged.push(item);
             }
             i += 1;
             j += 1;
-        } else if i < n && (j == m || common[(i + 1) * width + j] >= common[i * width + j + 1]) {
+        } else if i < n
+            && (j == m || cell(&common, width, i + 1, j) >= cell(&common, width, i, j + 1))
+        {
             merged.extend(existing.next());
             i += 1;
         } else {
-            merged.push(fresh(removed[j]));
+            if let Some(text) = removed.get(j) {
+                merged.push(fresh(text));
+            }
             j += 1;
         }
     }
@@ -196,7 +244,7 @@ fn merge_dropped(list: &mut Vec<Dropped>, removed: &[&[u8]], bit: u64) {
 /// last position that only carries dropped lines shows its own line as the
 /// first context line.
 fn trailing_end(slots: &[Slot], begin: usize, end: usize) -> usize {
-    if end > begin && slots[end - 1].added == 0 {
+    if end > begin && slots.get(end - 1).is_some_and(|slot| slot.added == 0) {
         end - 1
     } else {
         end
@@ -211,26 +259,29 @@ fn drop_plain_choices(slots: &[Slot], marked: &mut [bool], all: u64, context: u3
     let context = context as usize;
     let mut begin = 0;
     while begin < last {
-        if !marked[begin] {
+        if !is_set(marked, begin) {
             begin += 1;
             continue;
         }
         let mut end = begin + 1;
         loop {
-            while end < last && marked[end] {
+            while end < last && is_set(marked, end) {
                 end += 1;
             }
             if end >= last {
                 break;
             }
             let reach = (trailing_end(slots, begin, end) + context).min(last);
-            match (end..reach).rev().find(|&index| marked[index]) {
+            match (end..reach).rev().find(|&index| is_set(marked, index)) {
                 Some(next) => end = next + 1,
                 None => break,
             }
         }
-        if !has_several_versions(&slots[begin..end]) && group_mask(&slots[begin..end]) != all {
-            marked[begin..end].iter_mut().for_each(|mark| *mark = false);
+        let group = slots.get(begin..end).unwrap_or_default();
+        if !has_several_versions(group) && group_mask(group) != all {
+            for mark in marked.get_mut(begin..end).unwrap_or_default() {
+                *mark = false;
+            }
         }
         begin = end;
     }
@@ -264,19 +315,22 @@ fn paint_context(slots: &[Slot], marked: &[bool], context: u32) -> (Vec<bool>, V
     let context = context as usize;
     let mut painted = marked.to_vec();
     let mut quiet = vec![false; last];
-    let next_marked =
-        |from: usize, painted: &[bool]| (from..last).find(|&index| painted[index]).unwrap_or(last);
+    let next_marked = |from: usize, painted: &[bool]| {
+        (from..last)
+            .find(|&index| is_set(painted, index))
+            .unwrap_or(last)
+    };
     let mut current = next_marked(0, &painted);
     while current < last {
         for index in current.saturating_sub(context)..current {
-            if !painted[index] {
-                quiet[index] = true;
-                painted[index] = true;
+            if !is_set(&painted, index) {
+                set_range(&mut quiet, index, index + 1);
+                set_range(&mut painted, index, index + 1);
             }
         }
         loop {
             let gap = (current..last)
-                .find(|&index| !painted[index])
+                .find(|&index| !is_set(&painted, index))
                 .unwrap_or(last);
             if gap >= last {
                 return (painted, quiet);
@@ -284,13 +338,11 @@ fn paint_context(slots: &[Slot], marked: &[bool], context: u32) -> (Vec<bool>, V
             let next = next_marked(gap, &painted);
             let tail = trailing_end(slots, current, gap);
             if next < tail + context {
-                painted[tail..next].iter_mut().for_each(|mark| *mark = true);
+                set_range(&mut painted, tail, next);
                 current = next;
                 continue;
             }
-            painted[tail..(tail + context).min(last)]
-                .iter_mut()
-                .for_each(|mark| *mark = true);
+            set_range(&mut painted, tail, (tail + context).min(last));
             current = next;
             break;
         }
@@ -302,9 +354,9 @@ fn runs(painted: &[bool]) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     let mut index = 0;
     while index < painted.len() {
-        if painted[index] {
+        if is_set(painted, index) {
             let start = index;
-            while index < painted.len() && painted[index] {
+            while is_set(painted, index) {
                 index += 1;
             }
             out.push(start..index);
@@ -327,8 +379,10 @@ fn render(
     let mut parent_len = vec![0u64; parents];
     let mut parent_first: Vec<Option<u64>> = vec![None; parents];
     for index in run.clone() {
-        let slot = &slots[index];
-        if !quiet[index] {
+        let Some(slot) = slots.get(index) else {
+            continue;
+        };
+        if !is_set(quiet, index) {
             let mut seen = vec![0u32; parents];
             for dropped in &slot.dropped {
                 let mut prefix = String::with_capacity(parents);
@@ -336,9 +390,14 @@ fn render(
                     if dropped.parents & (1u64 << parent) != 0 {
                         prefix.push('-');
                         let lost_here = lost_count(slot, parent);
-                        let first = slot.at[parent] - lost_here + seen[parent];
-                        parent_first[parent].get_or_insert(u64::from(first));
-                        seen[parent] += 1;
+                        let seen_here = seen.get(parent).copied().unwrap_or_default();
+                        let first = position_in(slot, parent) - lost_here + seen_here;
+                        if let Some(known) = parent_first.get_mut(parent) {
+                            known.get_or_insert(u64::from(first));
+                        }
+                        if let Some(count) = seen.get_mut(parent) {
+                            *count += 1;
+                        }
                         *len += 1;
                     } else {
                         prefix.push(' ');
@@ -354,20 +413,35 @@ fn render(
                     prefix.push('+');
                 } else {
                     prefix.push(' ');
-                    parent_first[parent].get_or_insert(u64::from(slot.at[parent]));
+                    if let Some(known) = parent_first.get_mut(parent) {
+                        known.get_or_insert(u64::from(position_in(slot, parent)));
+                    }
                     *len += 1;
                 }
             }
-            push_line(&mut out, &prefix, result[index]);
+            push_line(
+                &mut out,
+                &prefix,
+                result.get(index).copied().unwrap_or_default(),
+            );
         }
     }
     let new_begin = run.start.min(count);
     let new_end = run.end.min(count);
     let parents_ranges = (0..parents)
         .map(|parent| {
-            let len = parent_len[parent];
-            let first =
-                parent_first[parent].unwrap_or_else(|| u64::from(slots[run.start].at[parent]));
+            let len = parent_len.get(parent).copied().unwrap_or_default();
+            let first = parent_first
+                .get(parent)
+                .copied()
+                .flatten()
+                .unwrap_or_else(|| {
+                    u64::from(
+                        slots
+                            .get(run.start)
+                            .map_or(0, |slot| position_in(slot, parent)),
+                    )
+                });
             (if len > 0 { first + 1 } else { first }, len)
         })
         .collect();

@@ -6,7 +6,7 @@
 // Responsibility:   Fetch and push over SSH against the `git` program.
 // Dependencies:     bstr, gix, gix_transport, nurt_contracts, russh, tokio
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fetch and push over SSH against the `git` program.
@@ -21,7 +21,7 @@
 // Test code: a failed `unwrap` fails the test, and the reference `git` program
 // is started directly because the tests compare against it.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_methods)]
-
+#![allow(clippy::indexing_slicing)]
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};

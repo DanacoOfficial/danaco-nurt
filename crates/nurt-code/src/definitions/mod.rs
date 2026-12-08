@@ -6,7 +6,7 @@
 // Responsibility:   Definitions found by name, their body, and the closest names.
 // Dependencies:     nurt_contracts, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Definitions found by name, shared by `code.read` and `code.edit`.
@@ -133,16 +133,20 @@ pub fn edit_distance(left: &str, right: &str) -> usize {
     let right: Vec<char> = right.chars().collect();
     let mut row: Vec<usize> = (0..=right.len()).collect();
     for (index, a) in left.chars().enumerate() {
-        let mut diagonal = row[0];
-        row[0] = index + 1;
-        for (column, b) in right.iter().enumerate() {
-            let above = row[column + 1];
+        let mut diagonal = index;
+        let mut left_cell = index + 1;
+        for (b, cell) in right.iter().zip(row.iter_mut().skip(1)) {
+            let above = *cell;
             let cost = usize::from(a != *b);
-            row[column + 1] = (diagonal + cost).min(above + 1).min(row[column] + 1);
+            left_cell = (diagonal + cost).min(above + 1).min(left_cell + 1);
+            *cell = left_cell;
             diagonal = above;
         }
+        if let Some(first) = row.first_mut() {
+            *first = index + 1;
+        }
     }
-    row[right.len()]
+    row.last().copied().unwrap_or_default()
 }
 
 /// Names closest to `wanted` among `known`, for the error of a symbol that

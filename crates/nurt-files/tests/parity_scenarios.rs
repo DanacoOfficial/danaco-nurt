@@ -6,14 +6,14 @@
 // Responsibility:   Tests of the parity scenario files.
 // Dependencies:     support_parity
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the parity scenario files.
 
 // Test code unwraps results so that a failure aborts the test with the original error.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod support_parity;
 
 use std::path::PathBuf;

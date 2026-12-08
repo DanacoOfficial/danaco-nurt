@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('encoding_binding') binding: UTF-8 for TextEncoder and TextDecoder, IDNA for url.parse.
 // Dependencies:     nurt_js, url, crate::environment, crate::errors, crate::bindings::buffer
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `encoding_binding` binding.
@@ -92,15 +92,19 @@ fn encode_into(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let written = bytes.len();
     scope.with_bytes(destination, &mut |target: &mut [u8]| {
         let amount = written.min(target.len());
-        target[..amount].copy_from_slice(&bytes[..amount]);
+        if let (Some(window), Some(source)) = (target.get_mut(..amount), bytes.get(..amount)) {
+            window.copy_from_slice(source);
+        }
     });
     if let Some(kept) = scope.host_data_as::<Persistent>(RESULTS_KEY)
         && let Some(results) = scope.persistent_get(*kept)
     {
         scope.with_bytes(results, &mut |slots: &mut [u8]| {
-            if slots.len() >= 8 {
-                slots[..4].copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(read).to_ne_bytes());
-                slots[4..8].copy_from_slice(&num_traits::AsPrimitive::<u32>::as_(written).to_ne_bytes());
+            if let Some((read_slot, rest)) = slots.split_first_chunk_mut::<4>()
+                && let Some(written_slot) = rest.first_chunk_mut::<4>()
+            {
+                *read_slot = (read as u32).to_ne_bytes();
+                *written_slot = (written as u32).to_ne_bytes();
             }
         });
     }
@@ -123,7 +127,7 @@ fn decode_utf8(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let fatal = call.arg(scope, 2);
     let fatal = scope.to_boolean(fatal);
     let body = if !ignore_bom && bytes.starts_with(&[0xef, 0xbb, 0xbf]) {
-        &bytes[3..]
+        bytes.get(3..).unwrap_or_default()
     } else {
         &bytes[..]
     };

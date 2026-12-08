@@ -6,7 +6,7 @@
 // Responsibility:   Observation of the working tree: entry kinds, expected states, the up-to-date check of tracked files and the classification of untracked files.
 // Dependencies:     bstr, gix_index, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Observation of the working tree: entry kinds, expected states, the
@@ -484,9 +484,13 @@ pub(crate) fn smudge_racily_clean(
         .filter(|(_, path)| !skip(path.as_bstr()))
         .collect();
     for (position, path) in candidates {
-        let entry = index.entries()[position].clone();
-        if worktree.is_racily_modified(&entry, path.as_bstr(), index)? {
-            index.entries_mut()[position].stat.size = 0;
+        let Some(entry) = index.entries().get(position).cloned() else {
+            continue;
+        };
+        if worktree.is_racily_modified(&entry, path.as_bstr(), index)?
+            && let Some(slot) = index.entries_mut().get_mut(position)
+        {
+            slot.stat.size = 0;
         }
     }
     Ok(())

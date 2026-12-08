@@ -6,7 +6,7 @@
 // Responsibility:   Reading and editing of YAML documents through a lossless model of the byte ranges of the unchanged text.
 // Dependencies:     comment, indexmap, model, nurt_contracts, style
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! YAML documents.
@@ -383,7 +383,7 @@ impl YamlDoc {
         let mut node = self.document_root(key)?;
         let segments = key.segments();
         for (position, segment) in segments.iter().enumerate() {
-            let rest = &segments[position + 1..];
+            let rest = segments.get(position + 1..).unwrap_or_default();
             match self.step(node, segment, key)? {
                 Step::Node(next) => node = next,
                 Step::Missing(map) if create => {
@@ -402,7 +402,12 @@ impl YamlDoc {
                     return change.append(sequence, rest, value, key);
                 }
                 Step::Empty(empty) if create => {
-                    return change.fill(empty, &segments[position..], value, key);
+                    return change.fill(
+                        empty,
+                        segments.get(position..).unwrap_or_default(),
+                        value,
+                        key,
+                    );
                 }
                 Step::Append(_) | Step::Empty(_) => return Err(self.not_found(key)),
             }

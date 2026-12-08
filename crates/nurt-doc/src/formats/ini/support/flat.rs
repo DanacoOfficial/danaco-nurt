@@ -6,7 +6,7 @@
 // Responsibility:   Key handling of flat documents (property and environment files) and scalar text of values.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Key handling of flat documents (property and environment files) and
@@ -52,7 +52,9 @@ pub(crate) fn single_name(key: &KeyPath) -> Option<String> {
 pub(crate) fn flat_tree<'a>(names: impl Iterator<Item = &'a str>) -> Node {
     let mut map = Map::new(false);
     for (id, name) in names.enumerate() {
-        *map.entry(name, || Node::Leaf(id)) = Node::Leaf(id);
+        if let Some(slot) = map.entry(name, || Node::Leaf(id)) {
+            *slot = Node::Leaf(id);
+        }
     }
     Node::Map(map)
 }
@@ -86,13 +88,14 @@ pub(crate) fn block_range(
     last: usize,
     floor: usize,
 ) -> Range<usize> {
-    while first > 0 && comment_lines[first - 1] {
+    while first > 0 && comment_lines.get(first - 1).copied().unwrap_or(false) {
         first -= 1;
     }
-    let end = lines[last];
-    let mut start = lines[first].start.max(floor);
+    let line_at = |index: usize| lines.get(index).copied().unwrap_or_default();
+    let end = line_at(last);
+    let mut start = line_at(first).start.max(floor);
     if last + 1 == lines.len() && end.end == end.content_end && first > 0 {
-        start = lines[first - 1].content_end;
+        start = line_at(first - 1).content_end;
     }
     start..end.end
 }

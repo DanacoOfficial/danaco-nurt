@@ -6,7 +6,7 @@
 // Responsibility:   Static checks of the system, administration, network, schedule and program crates.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Static checks of the system, administration, network, schedule and program
@@ -20,6 +20,7 @@
 //! the checks it implements.
 
 #![allow(
+    clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
@@ -605,13 +606,27 @@ fn drop_test_items(scanned: &mut Scanned) {
         .expect("attribute pattern is valid");
     let module = Regex::new(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+([A-Za-z_][A-Za-z0-9_]*)\s*;")
         .expect("module pattern is valid");
+    let path_attribute =
+        Regex::new(r"#\s*\[\s*path\s*=\s*").expect("path attribute pattern is valid");
     let mut ranges = Vec::new();
     for found in attribute.find_iter(&scanned.code) {
         let bytes = scanned.code.as_bytes();
         let item = skip_attributes(bytes, found.end());
         let end = item_end(bytes, item);
         if let Some(name) = module.captures(&scanned.code[item..end]) {
-            scanned.test_modules.push(name[1].to_owned());
+            let named_file = path_attribute
+                .find(&scanned.code[found.end()..item])
+                .and_then(|attr| {
+                    let at = found.end() + attr.end();
+                    scanned
+                        .literals
+                        .get(&at)
+                        .or_else(|| scanned.literals.get(&(at + 1)))
+                })
+                .map(|file| file.trim_end_matches(".rs").to_owned());
+            scanned
+                .test_modules
+                .push(named_file.unwrap_or_else(|| name[1].to_owned()));
         }
         ranges.push(found.start()..end);
     }

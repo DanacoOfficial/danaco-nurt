@@ -6,7 +6,7 @@
 // Responsibility:   JSON pointers (RFC 6901), pointer patterns and placeholders of case files.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON pointers (RFC 6901), pointer patterns and placeholders of case files.
@@ -48,15 +48,32 @@ pub(crate) fn insert(target: &mut Value, pointer: &str, value: Value) {
             *current = Value::Object(Map::new());
         }
         current = match current {
-            Value::Array(items) => match segment.parse::<usize>() {
-                Ok(index) if index < items.len() => &mut items[index],
-                _ => return,
-            },
+            Value::Array(items) => {
+                match segment
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|index| items.get_mut(index))
+                {
+                    Some(item) => item,
+                    None => return,
+                }
+            }
             Value::Object(members) => members.entry(segment).or_insert(Value::Null),
             _ => return,
         };
     }
     merge(current, value);
+}
+
+/// Stores `value` as the member `name` of `target`, which becomes an object
+/// when it is not one.
+pub(crate) fn set_member(target: &mut Value, name: &str, value: Value) {
+    if !target.is_object() {
+        *target = Value::Object(Map::new());
+    }
+    if let Value::Object(members) = target {
+        members.insert(name.to_owned(), value);
+    }
 }
 
 /// Merges `value` into `target`: objects member by member, other values by

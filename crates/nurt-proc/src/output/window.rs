@@ -6,7 +6,7 @@
 // Responsibility:   Lines kept for one stream: the first and the last lines, the cutting of long lines and the shared byte budget of a response.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lines kept for one stream: the first and the last lines, the cutting of
@@ -184,7 +184,7 @@ impl Window {
             .map_or(start, |last| last + 1);
         let mut parts: Vec<&str> = Vec::new();
         let mut previous: Option<u64> = None;
-        for item in &items[start..end] {
+        for item in items.get(start..end).unwrap_or_default() {
             match item {
                 None => {
                     parts.push(OMITTED_MARK);
@@ -287,20 +287,21 @@ impl Share {
     /// Keeps the last lines of stream `at` that fit; when not even one does,
     /// the last line is clipped to what is left.
     fn keep_end(&mut self, at: usize) {
-        let lines = &self.lines[at];
-        let floor = self.gaps[at].unwrap_or(0);
+        let Some(lines) = self.lines.get(at) else {
+            return;
+        };
+        let floor = self.gaps.get(at).copied().flatten().unwrap_or(0);
+        let grouped = self.grouped.get(at).copied().unwrap_or(false);
         let mut kept = 0;
         for position in (floor..lines.len()).rev() {
-            let separator = if kept > 0 {
-                separator_bytes(
-                    self.grouped[at],
-                    lines[position].index,
-                    lines[position + 1].index,
-                )
-            } else {
-                0
+            let Some(line) = lines.get(position) else {
+                break;
             };
-            let cost = lines[position].text.len() + 1 + separator;
+            let separator = match lines.get(position + 1) {
+                Some(next) if kept > 0 => separator_bytes(grouped, line.index, next.index),
+                _ => 0,
+            };
+            let cost = line.text.len() + 1 + separator;
             if cost > self.left {
                 break;
             }
@@ -308,36 +309,42 @@ impl Share {
             kept += 1;
         }
         if kept == 0 && lines.len() > floor && self.left >= MIN_CLIP_BYTES {
-            self.clipped[at] = Some(self.left - 1);
+            if let Some(clip) = self.clipped.get_mut(at) {
+                *clip = Some(self.left - 1);
+            }
             self.left = 0;
             kept = 1;
         }
-        self.end_keep[at] = kept;
+        if let Some(slot) = self.end_keep.get_mut(at) {
+            *slot = kept;
+        }
     }
 
     /// Keeps the first lines of stream `at` that fit before its last lines.
     fn keep_start(&mut self, at: usize) {
-        let lines = &self.lines[at];
-        let ceiling = self.gaps[at]
-            .unwrap_or(lines.len())
-            .min(lines.len() - self.end_keep[at]);
-        let mut reserve = if self.end_keep[at] > 0 {
-            OMITTED_MARK_BYTES
-        } else {
-            0
+        let Some(lines) = self.lines.get(at) else {
+            return;
         };
+        let end_keep = self.end_keep.get(at).copied().unwrap_or(0);
+        let grouped = self.grouped.get(at).copied().unwrap_or(false);
+        let ceiling = self
+            .gaps
+            .get(at)
+            .copied()
+            .flatten()
+            .unwrap_or(lines.len())
+            .min(lines.len() - end_keep);
+        let mut reserve = if end_keep > 0 { OMITTED_MARK_BYTES } else { 0 };
         let mut kept = 0;
         for position in 0..ceiling {
-            let separator = if position > 0 {
-                separator_bytes(
-                    self.grouped[at],
-                    lines[position - 1].index,
-                    lines[position].index,
-                )
-            } else {
-                0
+            let Some(line) = lines.get(position) else {
+                break;
             };
-            let cost = lines[position].text.len() + 1 + separator + reserve;
+            let separator = match position.checked_sub(1).and_then(|before| lines.get(before)) {
+                Some(previous) => separator_bytes(grouped, previous.index, line.index),
+                None => 0,
+            };
+            let cost = line.text.len() + 1 + separator + reserve;
             if cost > self.left {
                 break;
             }
@@ -345,26 +352,34 @@ impl Share {
             reserve = 0;
             kept += 1;
         }
-        self.start_keep[at] = kept;
+        if let Some(slot) = self.start_keep.get_mut(at) {
+            *slot = kept;
+        }
     }
 
     /// Puts the lines kept of stream `at` back into its window.
     fn restore(&mut self, at: usize, window: &mut Window) {
-        let lines = std::mem::take(&mut self.lines[at]);
-        let everything = self.start_keep[at] + self.end_keep[at] >= lines.len();
+        let Some(lines) = self.lines.get_mut(at).map(std::mem::take) else {
+            return;
+        };
+        let start_keep = self.start_keep.get(at).copied().unwrap_or(0);
+        let end_keep = self.end_keep.get(at).copied().unwrap_or(0);
+        let gap = self.gaps.get(at).copied().flatten();
+        let clipped = self.clipped.get(at).copied().flatten();
+        let everything = start_keep + end_keep >= lines.len();
         let split = if everything {
-            self.gaps[at].unwrap_or(lines.len())
+            gap.unwrap_or(lines.len())
         } else {
-            self.start_keep[at]
+            start_keep
         };
         let mut head = lines;
         let mut tail = head.split_off(split);
         if !everything {
-            head.truncate(self.start_keep[at]);
-            let drop = tail.len() - self.end_keep[at];
+            head.truncate(start_keep);
+            let drop = tail.len() - end_keep;
             tail.drain(..drop);
         }
-        if let (Some(limit), Some(last)) = (self.clipped[at], tail.last_mut().or(head.last_mut())) {
+        if let (Some(limit), Some(last)) = (clipped, tail.last_mut().or(head.last_mut())) {
             last.text = clip_to_bytes(&last.text, limit);
             window.cut_lines += 1;
             window.first_cut.get_or_insert(last.raw_start);

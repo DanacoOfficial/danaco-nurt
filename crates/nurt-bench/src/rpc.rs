@@ -6,7 +6,7 @@
 // Responsibility:   Client of `nurt serve`: JSON-RPC 2.0 `nurt-rpc/1`, one message per line.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.3, 2026-11-29
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Client of `nurt serve`: JSON-RPC 2.0 `nurt-rpc/1`, one message per line.
@@ -298,9 +298,14 @@ impl ServeLauncher for CommandLauncher {
         }
         let config = config_dir.join("config.toml");
         std::fs::write(&config, "").map_err(|error| BenchError::io(&config, error))?;
+        let Some((program, arguments)) = self.argv.split_first() else {
+            return Err(BenchError::Process(
+                "the command of the server is empty".to_owned(),
+            ));
+        };
         let mut spec = ProcessSpec::new(
-            &self.argv[0],
-            self.argv[1..].to_vec(),
+            program,
+            arguments.to_vec(),
             PathBuf::from(scratch),
             CALL_TIMEOUT,
         );

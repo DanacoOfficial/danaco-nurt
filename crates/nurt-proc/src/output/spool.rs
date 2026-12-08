@@ -6,7 +6,7 @@
 // Responsibility:   Spool files of one run and the factory that creates, reopens and removes them.
 // Dependencies:     nurt_contracts, serde, sha2
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Spool files of one run and the factory that creates, reopens and removes
@@ -309,7 +309,7 @@ fn count_file(path: &Path) -> Result<StreamCounters> {
         if read == 0 {
             return Ok(counters);
         }
-        counters.add(&buffer[..read]);
+        counters.add(buffer.get(..read).unwrap_or_default());
     }
 }
 
@@ -483,13 +483,23 @@ impl Spool {
     /// Appends the held-back end of the output to the file of `slot`, after
     /// a line that says how many bytes lie between it and the head.
     fn seal(&self, writer: &mut Writer, slot: usize) -> Result<()> {
-        let tail = std::mem::take(&mut writer.tails[slot]);
+        let tail = writer
+            .tails
+            .get_mut(slot)
+            .map(std::mem::take)
+            .unwrap_or_default();
         if tail.bytes.is_empty() && tail.omitted == 0 {
             return Ok(());
         }
         let mut text: Vec<u8> = Vec::with_capacity(tail.bytes.len() + 64);
         if tail.omitted > 0 {
-            if writer.last_kept[slot].is_some_and(|byte| byte != b'\n') {
+            if writer
+                .last_kept
+                .get(slot)
+                .copied()
+                .flatten()
+                .is_some_and(|byte| byte != b'\n')
+            {
                 text.push(b'\n');
             }
             text.extend(format!("[... {} bytes omitted ...]\n", tail.omitted).bytes());
@@ -497,7 +507,7 @@ impl Spool {
         let (front, back) = tail.bytes.as_slices();
         text.extend_from_slice(front);
         text.extend_from_slice(back);
-        if let Some(file) = writer.files[slot].as_mut() {
+        if let Some(file) = writer.files.get_mut(slot).and_then(Option::as_mut) {
             file.write_all(&text)
                 .map_err(|error| io_error("write", &self.file_path(slot), &error))?;
         }
@@ -592,27 +602,35 @@ impl OutputSink for Spool {
         );
         let mut writer = self.writer()?;
         let slot = slot(stream);
-        if writer.meta.ended[slot] {
+        if writer.meta.ended.get(slot).copied().unwrap_or(true) {
             return Err(Error::new(
                 ErrorCode::Internal,
                 "output written after the end of its stream",
             ));
         }
-        writer.meta.counters[slot].add(bytes);
+        if let Some(counters) = writer.meta.counters.get_mut(slot) {
+            counters.add(bytes);
+        }
         writer.hasher.update(bytes);
         let room = self.keep.head.saturating_sub(writer.stored);
         let keep = usize::try_from(room).unwrap_or(usize::MAX).min(bytes.len());
         let file_slot = if self.merged { 0 } else { slot };
         if keep > 0
-            && let Some(file) = writer.files[file_slot].as_mut()
+            && let Some(file) = writer.files.get_mut(file_slot).and_then(Option::as_mut)
         {
-            file.write_all(&bytes[..keep])
+            file.write_all(bytes.get(..keep).unwrap_or_default())
                 .map_err(|error| io_error("write", &self.file_path(file_slot), &error))?;
-            writer.last_kept[file_slot] = Some(bytes[keep - 1]);
+            if let Some(last) = writer.last_kept.get_mut(file_slot) {
+                *last = bytes.get(keep - 1).copied();
+            }
         }
         writer.stored += keep as u64;
         if keep < bytes.len() {
-            let pushed_out = writer.tails[file_slot].push(&bytes[keep..], self.keep.tail);
+            let rest = bytes.get(keep..).unwrap_or_default();
+            let pushed_out = writer
+                .tails
+                .get_mut(file_slot)
+                .map_or(0, |tail| tail.push(rest, self.keep.tail));
             writer.meta.dropped += pushed_out;
         }
         Ok(())
@@ -623,13 +641,17 @@ impl OutputSink for Spool {
     fn finish(&self, stream: OutputStream) -> Result<()> {
         let mut writer = self.writer()?;
         let slot = slot(stream);
-        if writer.meta.ended[slot] {
+        if writer.meta.ended.get(slot).copied().unwrap_or(true) {
             return Ok(());
         }
-        writer.meta.ended[slot] = true;
+        if let Some(ended) = writer.meta.ended.get_mut(slot) {
+            *ended = true;
+        }
         if !self.merged {
             self.seal(&mut writer, slot)?;
-            writer.files[slot] = None;
+            if let Some(file) = writer.files.get_mut(slot) {
+                *file = None;
+            }
         }
         if writer.meta.is_complete() {
             if self.merged {

@@ -6,7 +6,7 @@
 // Responsibility:   CSV and TSV documents: identity of every corpus file, reading compared with the `csv` crate, and changes of single cells and rows.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! CSV and TSV documents: identity of every corpus file, reading compared
@@ -20,7 +20,7 @@
 // Helper functions of the tests report failures by unwrapping and
 // panicking, as the test functions themselves do.
 #![allow(clippy::unwrap_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::keypath::KeyPath;

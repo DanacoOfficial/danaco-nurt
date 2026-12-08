@@ -6,7 +6,7 @@
 // Responsibility:   In-memory file system with the reference semantics of test implementations.
 // Dependencies:     nurt_contracts, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! In-memory file system with the reference semantics of test implementations.
@@ -539,7 +539,7 @@ impl Volume {
         for key in keys {
             if let Some(name) = self.names.remove(&key) {
                 let mut target = to.to_vec();
-                target.extend_from_slice(&key[from.len()..]);
+                target.extend_from_slice(key.get(from.len()..).unwrap_or_default());
                 moved.push((target, name));
             }
         }
@@ -681,7 +681,7 @@ impl State {
 
     fn split(&self, path: &Path) -> Option<(usize, Key)> {
         let vol = self.volume_of(path)?;
-        let volume = &self.volumes[vol];
+        let volume = self.volumes.get(vol)?;
         let rest = path.strip_prefix(&volume.mount).ok()?;
         let key = rest
             .components()
@@ -699,10 +699,8 @@ impl State {
         }) else {
             return Ok(());
         };
-        let fault = if self.faults[index].persistent {
-            self.faults[index].clone()
-        } else {
-            self.faults.remove(index)
+        let Some(fault) = self.take_fault(index) else {
+            return Ok(());
         };
         match fault.effect {
             FaultEffect::Error { kind, holders } => {
@@ -714,15 +712,21 @@ impl State {
         }
     }
 
+    /// Fault `index`: a copy when it is persistent, otherwise the fault itself,
+    /// which is then spent.
+    fn take_fault(&mut self, index: usize) -> Option<Fault> {
+        if self.faults.get(index)?.persistent {
+            self.faults.get(index).cloned()
+        } else {
+            Some(self.faults.remove(index))
+        }
+    }
+
     fn take_short_reads(&mut self, op: &str, path: &Path) -> Option<usize> {
         let index = self.faults.iter().position(|fault| {
             fault.matches(op, path) && matches!(fault.effect, FaultEffect::ShortReads { .. })
         })?;
-        let fault = if self.faults[index].persistent {
-            self.faults[index].clone()
-        } else {
-            self.faults.remove(index)
-        };
+        let fault = self.take_fault(index)?;
         match fault.effect {
             FaultEffect::ShortReads { max } => Some(max),
             FaultEffect::Error { .. } => None,
@@ -745,15 +749,19 @@ impl State {
                 Part::Name(name) => {
                     let last = queue.is_empty();
                     let (dir_vol, dir_key) = self.split(&current).ok_or_else(not_found)?;
-                    let dir = self.volumes[dir_vol]
-                        .inode_at(&dir_key)
+                    let dir = self
+                        .volumes
+                        .get(dir_vol)
+                        .and_then(|volume| volume.inode_at(&dir_key))
                         .ok_or_else(not_found)?;
                     if !dir.is_dir() {
                         return Err(fs_error(FsErrorKind::NotADirectory, op, path));
                     }
                     let candidate = current.join(&name);
                     let (vol, key) = self.split(&candidate).ok_or_else(not_found)?;
-                    let Some((entry, inode)) = self.volumes[vol].lookup(&key) else {
+                    let Some((entry, inode)) =
+                        self.volumes.get(vol).and_then(|volume| volume.lookup(&key))
+                    else {
                         if last {
                             return Ok(Resolved {
                                 vol,
@@ -794,7 +802,10 @@ impl State {
             }
         }
         let (vol, key) = self.split(&current).ok_or_else(not_found)?;
-        let exists = self.volumes[vol].inode_at(&key).is_some();
+        let exists = self
+            .volumes
+            .get(vol)
+            .is_some_and(|volume| volume.inode_at(&key).is_some());
         Ok(Resolved {
             vol,
             key,
@@ -812,8 +823,23 @@ impl State {
         }
     }
 
+    /// Volume `vol`, or a `NotFound` error of `op` on `path` when it does not
+    /// exist.
+    fn volume_at(&self, vol: usize, op: &str, path: &Path) -> FsResult<&Volume> {
+        self.volumes
+            .get(vol)
+            .ok_or_else(|| fs_error(FsErrorKind::NotFound, op, path))
+    }
+
+    /// Mutable form of [`State::volume_at`].
+    fn volume_at_mut(&mut self, vol: usize, op: &str, path: &Path) -> FsResult<&mut Volume> {
+        self.volumes
+            .get_mut(vol)
+            .ok_or_else(|| fs_error(FsErrorKind::NotFound, op, path))
+    }
+
     fn inode(&self, at: &Resolved) -> Option<(u64, &Inode)> {
-        let volume = &self.volumes[at.vol];
+        let volume = self.volumes.get(at.vol)?;
         let name = volume.names.get(&at.key)?;
         volume
             .inodes
@@ -822,7 +848,11 @@ impl State {
     }
 
     fn can_write(&self, vol: usize, inode: &Inode) -> bool {
-        if self.volumes[vol].info.read_only {
+        if self
+            .volumes
+            .get(vol)
+            .is_none_or(|volume| volume.info.read_only)
+        {
             return false;
         }
         let account = self.account;
@@ -840,10 +870,10 @@ impl State {
     }
 
     fn writable_volume(&self, vol: usize, op: &str, path: &Path) -> FsResult<()> {
-        if self.volumes[vol].info.read_only {
-            Err(fs_error(FsErrorKind::ReadOnly, op, path))
-        } else {
-            Ok(())
+        match self.volumes.get(vol) {
+            Some(volume) if volume.info.read_only => Err(fs_error(FsErrorKind::ReadOnly, op, path)),
+            Some(_) => Ok(()),
+            None => Err(fs_error(FsErrorKind::NotFound, op, path)),
         }
     }
 
@@ -877,7 +907,7 @@ impl State {
     }
 
     fn slot_inode(&self, slot: &Slot) -> Option<(u64, &Inode)> {
-        let volume = &self.volumes[slot.vol];
+        let volume = self.volumes.get(slot.vol)?;
         let name = volume.names.get(&slot.key)?;
         volume
             .inodes
@@ -885,8 +915,11 @@ impl State {
             .map(|inode| (name.inode, inode))
     }
 
-    fn insert(&mut self, slot: &Slot, inode: Inode) -> u64 {
-        let volume = &mut self.volumes[slot.vol];
+    fn insert(&mut self, slot: &Slot, inode: Inode, op: &str, path: &Path) -> FsResult<u64> {
+        let volume = self
+            .volumes
+            .get_mut(slot.vol)
+            .ok_or_else(|| fs_error(FsErrorKind::NotFound, op, path))?;
         let created = inode.created_ns;
         let id = volume.alloc_id();
         volume.inodes.insert(id, inode);
@@ -895,7 +928,7 @@ impl State {
             .names
             .insert(slot.key.clone(), Name { stored, inode: id });
         volume.touch_parent(&slot.key, created);
-        id
+        Ok(id)
     }
 
     fn record(&mut self, scope: &TxScope, op: &str, paths: &[&AbsPath]) {
@@ -1112,7 +1145,9 @@ impl VirtualFs {
             state.insert(
                 &slot,
                 Inode::new(FileKind::Directory, DEFAULT_DIR_MODE, account, now),
-            );
+                "create_dir_all",
+                dir.as_path(),
+            )?;
         }
         Ok(())
     }
@@ -1132,7 +1167,13 @@ impl VirtualFs {
         let mut state = self.lock();
         let resolved = state.resolve(path.as_path(), true, "write_file")?;
         let account = state.account;
-        let volume = &mut state.volumes[resolved.vol];
+        let Some(volume) = state.volumes.get_mut(resolved.vol) else {
+            return Err(fs_error(
+                FsErrorKind::NotFound,
+                "write_file",
+                path.as_path(),
+            ));
+        };
         if let Some(inode) = volume.inode_mut_at(&resolved.key) {
             if inode.kind != FileKind::File {
                 return Err(fs_error(
@@ -1160,7 +1201,9 @@ impl VirtualFs {
                 name,
             },
             inode,
-        );
+            "write_file",
+            path.as_path(),
+        )?;
         Ok(())
     }
 
@@ -1189,7 +1232,9 @@ impl VirtualFs {
                 name,
             },
             inode,
-        );
+            "symlink",
+            link.as_path(),
+        )?;
         Ok(())
     }
 
@@ -1262,7 +1307,7 @@ impl VirtualFs {
         if resolved.key.is_empty() {
             return Err(fs_error(FsErrorKind::InUse, "remove_entry", path.as_path()));
         }
-        let volume = &mut state.volumes[resolved.vol];
+        let volume = state.volume_at_mut(resolved.vol, "remove_entry", path.as_path())?;
         for key in volume.subtree(&resolved.key).into_iter().rev() {
             volume.unlink(&key, now);
         }
@@ -1298,7 +1343,9 @@ impl VirtualFs {
                 name,
             },
             inode,
-        );
+            "create_special",
+            path.as_path(),
+        )?;
         Ok(())
     }
 
@@ -1338,7 +1385,9 @@ impl VirtualFs {
                 name,
             },
             inode,
-        );
+            "create_special_node",
+            path.as_path(),
+        )?;
         Ok(())
     }
 
@@ -1350,7 +1399,8 @@ impl VirtualFs {
     ) -> FsResult<()> {
         let mut state = self.lock();
         let resolved = state.existing(path.as_path(), false, op)?;
-        let inode = state.volumes[resolved.vol]
+        let inode = state
+            .volume_at_mut(resolved.vol, op, path.as_path())?
             .inode_mut_at(&resolved.key)
             .ok_or_else(|| fs_error(FsErrorKind::NotFound, op, path.as_path()))?;
         change(inode);
@@ -1368,7 +1418,7 @@ impl VirtualFs {
         state.check_fault(op, native)?;
         let max_chunk = state.take_short_reads("open_read", native);
         let resolved = state.existing(native, true, op)?;
-        let volume = &state.volumes[resolved.vol];
+        let volume = state.volume_at(resolved.vol, op, native)?;
         if stream.is_some() && !volume.info.features.alternate_streams {
             return Err(fs_error(FsErrorKind::Unsupported, op, native));
         }
@@ -1406,7 +1456,12 @@ impl VirtualFs {
         state.check_fault(op, native)?;
         let resolved = state.existing(native, true, op)?;
         state.writable_volume(resolved.vol, op, native)?;
-        if stream.is_some() && !state.volumes[resolved.vol].info.features.alternate_streams {
+        let alternate_streams = state
+            .volume_at(resolved.vol, op, native)?
+            .info
+            .features
+            .alternate_streams;
+        if stream.is_some() && !alternate_streams {
             return Err(fs_error(FsErrorKind::Unsupported, op, native));
         }
         let Some((id, inode)) = state.inode(&resolved) else {
@@ -1419,7 +1474,10 @@ impl VirtualFs {
             return Err(fs_error(FsErrorKind::PermissionDenied, op, native));
         }
         if let Some(name) = &stream
-            && let Some(inode) = state.volumes[resolved.vol].inodes.get_mut(&id)
+            && let Some(inode) = state
+                .volumes
+                .get_mut(resolved.vol)
+                .and_then(|volume| volume.inodes.get_mut(&id))
         {
             inode.streams.entry(name.clone()).or_default();
         }
@@ -1449,7 +1507,7 @@ impl VirtualFs {
             return Err(fs_error(FsErrorKind::Exists, op, path.as_path()));
         }
         let inode = Inode::new(FileKind::File, mode, state.account, now);
-        let id = state.insert(&slot, inode);
+        let id = state.insert(&slot, inode, op, path.as_path())?;
         state.record(scope, op, &[path]);
         Ok(Box::new(VfsWriter {
             shared: Arc::clone(&self.shared),
@@ -1479,7 +1537,7 @@ impl VirtualFs {
             .inode(&resolved)
             .map(|(id, _)| id)
             .ok_or_else(|| fs_error(FsErrorKind::NotFound, op, native))?;
-        let volume = &mut state.volumes[resolved.vol];
+        let volume = state.volume_at_mut(resolved.vol, op, native)?;
         change(volume, id, now)?;
         if let Some(inode) = volume.inodes.get_mut(&id) {
             inode.changed_ns = now;
@@ -1559,7 +1617,9 @@ impl Fs for VirtualFs {
         let (id, inode) = state
             .inode(&resolved)
             .ok_or_else(|| fs_error(FsErrorKind::NotFound, "metadata", native))?;
-        Ok(state.volumes[resolved.vol].meta(id, inode))
+        Ok(state
+            .volume_at(resolved.vol, "metadata", native)?
+            .meta(id, inode))
     }
 
     fn special_node(&self, path: &AbsPath) -> FsResult<Option<SpecialNode>> {
@@ -1581,7 +1641,9 @@ impl Fs for VirtualFs {
         let (id, inode) = state
             .inode(&resolved)
             .ok_or_else(|| fs_error(FsErrorKind::NotFound, "extended_metadata", native))?;
-        Ok(state.volumes[resolved.vol].extended(id, inode))
+        Ok(state
+            .volume_at(resolved.vol, "extended_metadata", native)?
+            .extended(id, inode))
     }
 
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
@@ -1606,7 +1668,8 @@ impl Fs for VirtualFs {
         if !is_dir {
             return Err(fs_error(FsErrorKind::NotADirectory, "read_dir", native));
         }
-        let entries: Vec<FsResult<DirEntry>> = state.volumes[resolved.vol]
+        let entries: Vec<FsResult<DirEntry>> = state
+            .volume_at(resolved.vol, "read_dir", native)?
             .children(&resolved.key)
             .into_iter()
             .map(|(name, kind)| {
@@ -1665,7 +1728,7 @@ impl Fs for VirtualFs {
         let vol = state
             .volume_of(native)
             .ok_or_else(|| fs_error(FsErrorKind::NotFound, "volume", native))?;
-        let volume = &state.volumes[vol];
+        let volume = state.volume_at(vol, "volume", native)?;
         let settings = volume.info.clone();
         Ok(VolumeInfo {
             id: settings.id,
@@ -1702,7 +1765,13 @@ impl Fs for VirtualFs {
         let (vol, key) = state
             .split(native)
             .ok_or_else(|| fs_error(FsErrorKind::NotFound, "path_key", native))?;
-        let mut bytes = state.volumes[vol].info.id.dev.to_be_bytes().to_vec();
+        let mut bytes = state
+            .volume_at(vol, "path_key", native)?
+            .info
+            .id
+            .dev
+            .to_be_bytes()
+            .to_vec();
         for component in key {
             bytes.push(b'/');
             bytes.extend_from_slice(component.as_encoded_bytes());
@@ -1804,7 +1873,11 @@ impl FsWrite for VirtualFs {
             return Err(fs_error(FsErrorKind::CrossDevice, op, to.as_path()));
         }
         if mode == RenameMode::NoReplace
-            && !state.volumes[source.vol].info.features.rename_noreplace
+            && !state
+                .volume_at(source.vol, op, from.as_path())?
+                .info
+                .features
+                .rename_noreplace
         {
             return Err(fs_error(FsErrorKind::Unsupported, op, from.as_path()));
         }
@@ -1819,12 +1892,9 @@ impl FsWrite for VirtualFs {
         }
         if source.key == dest.key {
             if source.name != dest.name {
-                state.volumes[source.vol].move_subtree(
-                    &source.key,
-                    &dest.key,
-                    dest.name.clone(),
-                    now,
-                );
+                state
+                    .volume_at_mut(source.vol, op, from.as_path())?
+                    .move_subtree(&source.key, &dest.key, dest.name.clone(), now);
             }
             state.record(scope, op, &[from, to]);
             return Ok(());
@@ -1841,14 +1911,23 @@ impl FsWrite for VirtualFs {
                     return Err(fs_error(FsErrorKind::NotADirectory, op, to.as_path()));
                 }
                 (false, true) => return Err(fs_error(FsErrorKind::IsADirectory, op, to.as_path())),
-                (true, true) if !state.volumes[dest.vol].children(&dest.key).is_empty() => {
+                (true, true)
+                    if !state
+                        .volume_at(dest.vol, op, to.as_path())?
+                        .children(&dest.key)
+                        .is_empty() =>
+                {
                     return Err(fs_error(FsErrorKind::NotEmpty, op, to.as_path()));
                 }
                 _ => {}
             }
-            state.volumes[dest.vol].unlink(&dest.key, now);
+            state
+                .volume_at_mut(dest.vol, op, to.as_path())?
+                .unlink(&dest.key, now);
         }
-        state.volumes[source.vol].move_subtree(&source.key, &dest.key, dest.name.clone(), now);
+        state
+            .volume_at_mut(source.vol, op, from.as_path())?
+            .move_subtree(&source.key, &dest.key, dest.name.clone(), now);
         state.record(scope, op, &[from, to]);
         Ok(())
     }
@@ -1861,7 +1940,12 @@ impl FsWrite for VirtualFs {
         state.check_fault(op, b.as_path())?;
         let first = state.slot(a, op)?;
         let second = state.slot(b, op)?;
-        if !state.volumes[first.vol].info.features.exchange {
+        if !state
+            .volume_at(first.vol, op, a.as_path())?
+            .info
+            .features
+            .exchange
+        {
             return Err(fs_error(FsErrorKind::Unsupported, op, a.as_path()));
         }
         if state.slot_inode(&first).is_none() {
@@ -1876,7 +1960,7 @@ impl FsWrite for VirtualFs {
         if first.key.starts_with(&second.key) || second.key.starts_with(&first.key) {
             return Err(fs_error(FsErrorKind::InvalidPath, op, b.as_path()));
         }
-        let volume = &mut state.volumes[first.vol];
+        let volume = state.volume_at_mut(first.vol, op, a.as_path())?;
         // NUL never occurs in a file name, so the parking key cannot collide
         // with an entry.
         let parked: Key = vec![OsString::from("\u{0}exchange")];
@@ -1903,7 +1987,8 @@ impl FsWrite for VirtualFs {
         let target_slot = state.slot(target, op)?;
         let replacement_slot = state.slot(replacement, op)?;
         let backup_slot = state.slot(backup, op)?;
-        if !state.volumes[target_slot.vol]
+        if !state
+            .volume_at(target_slot.vol, op, target.as_path())?
             .info
             .features
             .replace_with_backup
@@ -1922,7 +2007,7 @@ impl FsWrite for VirtualFs {
         if replacement_slot.vol != target_slot.vol || backup_slot.vol != target_slot.vol {
             return Err(fs_error(FsErrorKind::CrossDevice, op, target.as_path()));
         }
-        let volume = &mut state.volumes[target_slot.vol];
+        let volume = state.volume_at_mut(target_slot.vol, op, target.as_path())?;
         volume.unlink(&backup_slot.key, now);
         volume.move_subtree(
             &target_slot.key,
@@ -1948,7 +2033,12 @@ impl FsWrite for VirtualFs {
         state.check_fault(op, new.as_path())?;
         let source = state.existing(existing.as_path(), false, op)?;
         let dest = state.slot(new, op)?;
-        if !state.volumes[source.vol].info.features.hardlink {
+        if !state
+            .volume_at(source.vol, op, existing.as_path())?
+            .info
+            .features
+            .hardlink
+        {
             return Err(fs_error(FsErrorKind::Unsupported, op, existing.as_path()));
         }
         let Some((id, inode)) = state.inode(&source) else {
@@ -1967,7 +2057,7 @@ impl FsWrite for VirtualFs {
         if source.vol != dest.vol {
             return Err(fs_error(FsErrorKind::CrossDevice, op, new.as_path()));
         }
-        let volume = &mut state.volumes[dest.vol];
+        let volume = state.volume_at_mut(dest.vol, op, new.as_path())?;
         if let Some(inode) = volume.inodes.get_mut(&id) {
             inode.links = inode.links.saturating_add(1);
             inode.changed_ns = now;
@@ -1992,7 +2082,12 @@ impl FsWrite for VirtualFs {
         state.check_fault(op, dst.as_path())?;
         let source = state.existing(src.as_path(), true, op)?;
         let dest = state.slot(dst, op)?;
-        if !state.volumes[source.vol].info.features.reflink {
+        if !state
+            .volume_at(source.vol, op, src.as_path())?
+            .info
+            .features
+            .reflink
+        {
             return Err(fs_error(FsErrorKind::Unsupported, op, src.as_path()));
         }
         let copy = copy_source(&state, &source, op, src)?;
@@ -2004,7 +2099,7 @@ impl FsWrite for VirtualFs {
         }
         let mut inode = Inode::new(FileKind::File, copy.mode, state.account, now);
         inode.content = copy.content;
-        state.insert(&dest, inode);
+        state.insert(&dest, inode, op, dst.as_path())?;
         state.record(scope, op, &[src, dst]);
         Ok(())
     }
@@ -2021,7 +2116,12 @@ impl FsWrite for VirtualFs {
         if state.slot_inode(&dest).is_some() {
             return Err(fs_error(FsErrorKind::Exists, op, dst.as_path()));
         }
-        let streams = if state.volumes[dest.vol].info.features.alternate_streams {
+        let streams = if state
+            .volume_at(dest.vol, op, dst.as_path())?
+            .info
+            .features
+            .alternate_streams
+        {
             copy.streams
         } else {
             BTreeMap::new()
@@ -2030,9 +2130,11 @@ impl FsWrite for VirtualFs {
         inode.content = copy.content;
         inode.streams = streams;
         let size = inode.stored_bytes();
-        state.volumes[dest.vol].ensure_room(size, op, dst.as_path())?;
+        state
+            .volume_at(dest.vol, op, dst.as_path())?
+            .ensure_room(size, op, dst.as_path())?;
         let copied = to_u64(inode.content.len());
-        state.insert(&dest, inode);
+        state.insert(&dest, inode, op, dst.as_path())?;
         state.record(scope, op, &[src, dst]);
         Ok(copied)
     }
@@ -2050,7 +2152,9 @@ impl FsWrite for VirtualFs {
             }
             Some(_) => {}
         }
-        state.volumes[slot.vol].unlink(&slot.key, now);
+        state
+            .volume_at_mut(slot.vol, op, path.as_path())?
+            .unlink(&slot.key, now);
         state.record(scope, op, &[path]);
         Ok(())
     }
@@ -2068,10 +2172,11 @@ impl FsWrite for VirtualFs {
             }
             Some(_) => {}
         }
-        if !state.volumes[slot.vol].children(&slot.key).is_empty() {
+        let volume = state.volume_at_mut(slot.vol, op, path.as_path())?;
+        if !volume.children(&slot.key).is_empty() {
             return Err(fs_error(FsErrorKind::NotEmpty, op, path.as_path()));
         }
-        state.volumes[slot.vol].unlink(&slot.key, now);
+        volume.unlink(&slot.key, now);
         state.record(scope, op, &[path]);
         Ok(())
     }
@@ -2090,7 +2195,7 @@ impl FsWrite for VirtualFs {
         if state.slot_inode(&slot).is_none() {
             return Err(fs_error(FsErrorKind::NotFound, op, path.as_path()));
         }
-        let volume = &mut state.volumes[slot.vol];
+        let volume = state.volume_at_mut(slot.vol, op, path.as_path())?;
         let mut stats = RemoveStats::default();
         let keys = volume.subtree(&slot.key);
         for key in keys.iter().rev() {
@@ -2118,7 +2223,7 @@ impl FsWrite for VirtualFs {
             return Err(fs_error(FsErrorKind::Exists, op, path.as_path()));
         }
         let inode = Inode::new(FileKind::Directory, mode, state.account, now);
-        state.insert(&slot, inode);
+        state.insert(&slot, inode, op, path.as_path())?;
         state.record(scope, op, &[path]);
         Ok(())
     }
@@ -2140,7 +2245,7 @@ impl FsWrite for VirtualFs {
         }
         let mut inode = Inode::new(FileKind::Special, mode.unwrap_or(0o644), state.account, now);
         inode.node = Some(node);
-        state.insert(&slot, inode);
+        state.insert(&slot, inode, op, path.as_path())?;
         state.record(scope, op, &[path]);
         Ok(())
     }
@@ -2166,7 +2271,7 @@ impl FsWrite for VirtualFs {
         };
         let mut inode = Inode::new(file_kind, LINK_MODE, state.account, now);
         inode.link_target = Some(target.to_path_buf());
-        state.insert(&slot, inode);
+        state.insert(&slot, inode, op, link.as_path())?;
         state.record(scope, op, &[link]);
         Ok(())
     }
@@ -2265,7 +2370,7 @@ impl FsWrite for VirtualFs {
             Some(_) => {}
             None => {
                 let inode = Inode::new(FileKind::File, DEFAULT_FILE_MODE, state.account, now);
-                state.insert(&slot, inode);
+                state.insert(&slot, inode, op, path.as_path())?;
             }
         }
         state.locks.push(path.clone());
@@ -2414,10 +2519,12 @@ impl Read for VfsReader {
         let start = usize::try_from(self.position)
             .unwrap_or(usize::MAX)
             .min(self.data.len());
-        let remaining = &self.data[start..];
+        let remaining = self.data.get(start..).unwrap_or_default();
         let limit = self.max_chunk.unwrap_or(usize::MAX);
         let count = buf.len().min(remaining.len()).min(limit);
-        buf[..count].copy_from_slice(&remaining[..count]);
+        for (slot, byte) in buf.iter_mut().zip(remaining).take(count) {
+            *slot = *byte;
+        }
         self.position = self.position.saturating_add(to_u64(count));
         Ok(count)
     }
@@ -2522,7 +2629,9 @@ impl Write for VfsWriter {
             if data.len() < end {
                 data.resize(end, 0);
             }
-            data[start..end].copy_from_slice(buf);
+            if let Some(window) = data.get_mut(start..end) {
+                window.copy_from_slice(buf);
+            }
             Ok(buf.len())
         })?;
         self.position = self.position.saturating_add(to_u64(written));

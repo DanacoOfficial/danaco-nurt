@@ -6,7 +6,7 @@
 // Responsibility:   Parser of ASCII (OpenStep) property lists that keeps the byte range of every key, value, separator and bracket.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of ASCII (OpenStep) property lists that keeps the byte range of
@@ -207,7 +207,7 @@ impl Parser<'_> {
                 }
                 Some(b'/') if self.text.get(self.position + 1) == Some(&b'*') => {
                     let body = self.position + 2;
-                    let close = find(&self.text[body..], b"*/")
+                    let close = find(self.text.get(body..).unwrap_or_default(), b"*/")
                         .ok_or_else(|| self.error("unterminated comment; close it with */"))?;
                     self.position = body + close + 2;
                 }
@@ -320,11 +320,14 @@ impl Parser<'_> {
 
     fn angle(&mut self) -> Result<Body, Error> {
         let body = self.position + 1;
-        let close = self.text[body..]
+        let close = self
+            .text
+            .get(body..)
+            .unwrap_or_default()
             .iter()
             .position(|&byte| byte == b'>')
             .ok_or_else(|| self.error("unterminated data; close it with >"))?;
-        let inner = &self.text[body..body + close];
+        let inner = self.text.get(body..body + close).unwrap_or_default();
         let parsed = match inner.strip_prefix(b"*") {
             Some(typed) => typed_value(typed),
             None => hex_data(inner),
@@ -339,7 +342,10 @@ impl Parser<'_> {
         while self.peek().is_some_and(is_unquoted) {
             self.position += 1;
         }
-        Body::String(String::from_utf8_lossy(&self.text[start..self.position]).into_owned())
+        Body::String(
+            String::from_utf8_lossy(self.text.get(start..self.position).unwrap_or_default())
+                .into_owned(),
+        )
     }
 
     fn quoted(&mut self, quote: u8) -> Result<Body, Error> {
@@ -458,8 +464,10 @@ fn hex_data(inner: &[u8]) -> Result<Body, &'static str> {
         return Err("data must hold an even number of hexadecimal digits");
     }
     digits
-        .chunks(2)
-        .map(|pair| Ok((hex_digit(pair[0])? << 4) | hex_digit(pair[1])?))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&[high, low]| Ok((hex_digit(high)? << 4) | hex_digit(low)?))
         .collect::<Result<Vec<u8>, _>>()
         .map(Body::Data)
 }

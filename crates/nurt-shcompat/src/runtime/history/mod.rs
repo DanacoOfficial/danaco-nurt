@@ -137,7 +137,7 @@ impl History {
         };
         let mut added = 0;
         let mut time: Option<i64> = None;
-        for line in &lines[skip..] {
+        for line in lines.get(skip..).unwrap_or_default() {
             if let Some(stamp) = line.strip_prefix('#')
                 && !stamp.is_empty()
                 && stamp.bytes().all(|b| b.is_ascii_digit())
@@ -161,7 +161,11 @@ impl History {
     /// `stamps` is set.
     fn file_text(&self, from: usize, stamps: bool) -> String {
         let mut text = String::new();
-        for entry in &self.entries[from.min(self.entries.len())..] {
+        for entry in self
+            .entries
+            .get(from.min(self.entries.len())..)
+            .unwrap_or_default()
+        {
             if stamps && let Some(time) = entry.time {
                 text.push_str(&format!("#{time}\n"));
             }
@@ -211,18 +215,20 @@ pub(crate) fn truncate_file(path: &str, limit: usize) {
             .strip_prefix('#')
             .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_digit()));
         if !stamp {
-            entry_starts.push(if index > 0 && is_stamp(lines[index - 1]) {
-                index - 1
-            } else {
-                index
-            });
+            let follows_stamp = index
+                .checked_sub(1)
+                .and_then(|previous| lines.get(previous))
+                .is_some_and(|previous| is_stamp(previous));
+            entry_starts.push(if follows_stamp { index - 1 } else { index });
         }
     }
     if entry_starts.len() <= limit {
         return;
     }
-    let first = entry_starts[entry_starts.len() - limit];
-    let mut kept = lines[first..].join("\n");
+    let Some(&first) = entry_starts.get(entry_starts.len() - limit) else {
+        return;
+    };
+    let mut kept = lines.get(first..).unwrap_or_default().join("\n");
     kept.push('\n');
     std::fs::write(path, kept).ok();
 }
@@ -346,8 +352,8 @@ pub(crate) fn remember(shell: &mut Shell, line: &str, continuation: bool) {
     }
     if control.erase_dups {
         let mut index = 0;
-        while index < shell.history.entries.len() {
-            if shell.history.entries[index].text == line {
+        while let Some(entry) = shell.history.entries.get(index) {
+            if entry.text == line {
                 shell.history.remove(index);
             } else {
                 index += 1;

@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('options') binding: the table of command line options and their current values.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-07
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `options` binding.
@@ -247,7 +247,10 @@ fn apply(settings: &mut [Setting], name: &str, value: Option<&str>, negated: boo
     let Some(index) = position(name) else {
         return;
     };
-    match &mut settings[index] {
+    let Some(setting) = settings.get_mut(index) else {
+        return;
+    };
+    match setting {
         Setting::Bool(flag) => *flag = !negated && value.is_none_or(|text| text != "false"),
         Setting::Text(text) => {
             if let Some(value) = value {
@@ -326,8 +329,7 @@ pub fn current_settings(config: &ProcessConfig) -> Vec<Setting> {
 
 fn read_arguments(settings: &mut [Setting], arguments: &[String]) {
     let mut index = 0;
-    while index < arguments.len() {
-        let argument = arguments[index].as_str();
+    while let Some(argument) = arguments.get(index).map(String::as_str) {
         index += 1;
         let (name, inline_value) = match argument.split_once('=') {
             Some((name, value)) if argument.starts_with("--") => (name, Some(value)),
@@ -347,12 +349,17 @@ fn read_arguments(settings: &mut [Setting], arguments: &[String]) {
         let Some(slot) = position(&name) else {
             continue;
         };
-        let takes_value = !matches!(OPTIONS[slot].1, Spec::Bool(_));
+        let takes_value = OPTIONS
+            .get(slot)
+            .is_some_and(|option| !matches!(option.1, Spec::Bool(_)));
         let value = match inline_value {
             Some(value) => Some(value.to_string()),
-            None if takes_value && index < arguments.len() => {
-                index += 1;
-                Some(arguments[index - 1].clone())
+            None if takes_value => {
+                let next = arguments.get(index).cloned();
+                if next.is_some() {
+                    index += 1;
+                }
+                next
             }
             None => None,
         };

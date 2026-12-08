@@ -6,7 +6,7 @@
 // Responsibility:   Preview of a formatter run: the changed lines of a file.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preview of a formatter run: the changed lines of a file.
@@ -25,8 +25,8 @@ pub(crate) fn changed_lines(before: &str, after: &str, limit: usize) -> Vec<Stri
     let old: Vec<&str> = before.split('\n').collect();
     let new: Vec<&str> = after.split('\n').collect();
     let (prefix, suffix) = common_edges(&old, &new);
-    let old = &old[prefix..old.len() - suffix];
-    let new = &new[prefix..new.len() - suffix];
+    let old = old.get(prefix..old.len() - suffix).unwrap_or_default();
+    let new = new.get(prefix..new.len() - suffix).unwrap_or_default();
     if old.len().saturating_mul(new.len()) > DIFF_CELLS_MAX {
         return replaced(old, new, limit);
     }
@@ -66,29 +66,40 @@ fn shown(line: &str) -> String {
 fn diff(old: &[&str], new: &[&str]) -> Vec<String> {
     let width = new.len() + 1;
     let mut table = vec![0u32; (old.len() + 1) * width];
-    for i in (0..old.len()).rev() {
-        for j in (0..new.len()).rev() {
-            table[i * width + j] = if old[i] == new[j] {
-                table[(i + 1) * width + j + 1] + 1
+    let cell = |table: &[u32], row: usize, column: usize| {
+        table.get(row * width + column).copied().unwrap_or(0)
+    };
+    for (i, old_line) in old.iter().enumerate().rev() {
+        for (j, new_line) in new.iter().enumerate().rev() {
+            let value = if old_line == new_line {
+                cell(&table, i + 1, j + 1) + 1
             } else {
-                table[(i + 1) * width + j].max(table[i * width + j + 1])
+                cell(&table, i + 1, j).max(cell(&table, i, j + 1))
             };
+            if let Some(slot) = table.get_mut(i * width + j) {
+                *slot = value;
+            }
         }
     }
     let (mut i, mut j) = (0, 0);
     let mut lines = Vec::new();
     while i < old.len() || j < new.len() {
-        if i < old.len() && j < new.len() && old[i] == new[j] {
-            i += 1;
-            j += 1;
-        } else if j == new.len()
-            || (i < old.len() && table[(i + 1) * width + j] >= table[i * width + j + 1])
-        {
-            lines.push(format!("-{}", shown(old[i])));
-            i += 1;
-        } else {
-            lines.push(format!("+{}", shown(new[j])));
-            j += 1;
+        match (old.get(i), new.get(j)) {
+            (Some(left), Some(right)) if left == right => {
+                i += 1;
+                j += 1;
+            }
+            (Some(left), _)
+                if j == new.len() || cell(&table, i + 1, j) >= cell(&table, i, j + 1) =>
+            {
+                lines.push(format!("-{}", shown(left)));
+                i += 1;
+            }
+            (_, Some(right)) => {
+                lines.push(format!("+{}", shown(right)));
+                j += 1;
+            }
+            _ => break,
         }
     }
     lines

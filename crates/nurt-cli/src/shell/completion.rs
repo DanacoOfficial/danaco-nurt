@@ -6,7 +6,7 @@
 // Responsibility:   Completion of the arguments of other programs: declared rules, sources of words and the flags read from `--help`.
 // Dependencies:     prompt
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Completion of the arguments of other programs.
@@ -549,8 +549,9 @@ pub fn candidates(
     {
         specs.learn(&program, help);
     }
-    let positionals: Vec<&str> = words[1..]
+    let positionals: Vec<&str> = words
         .iter()
+        .skip(1)
         .map(String::as_str)
         .filter(|word| !word.starts_with('-'))
         .collect();

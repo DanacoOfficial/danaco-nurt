@@ -6,7 +6,7 @@
 // Responsibility:   Language registry and language detection.
 // Dependencies:     detect, nurt_contracts, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Language registry and language detection.
@@ -208,15 +208,21 @@ impl ParsedSource<'_> {
     #[must_use]
     pub fn line_text(&self, byte: usize) -> String {
         let byte = byte.min(self.source.len());
-        let start = self.source[..byte]
+        let start = self
+            .source
+            .get(..byte)
+            .unwrap_or_default()
             .iter()
             .rposition(|&b| b == b'\n')
             .map_or(0, |at| at + 1);
-        let end = self.source[byte..]
+        let end = self
+            .source
+            .get(byte..)
+            .unwrap_or_default()
             .iter()
             .position(|&b| b == b'\n')
             .map_or(self.source.len(), |at| byte + at);
-        let line = String::from_utf8_lossy(&self.source[start..end]);
+        let line = String::from_utf8_lossy(self.source.get(start..end).unwrap_or_default());
         line.trim_end_matches('\r').to_owned()
     }
 }

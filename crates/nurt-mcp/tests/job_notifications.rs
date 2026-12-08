@@ -6,7 +6,7 @@
 // Responsibility:   Notifications about jobs that outlive the call, over a byte stream.
 // Dependencies:     common, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.5, 2026-11-30
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notifications about jobs that outlive the call, over a byte stream.
@@ -17,7 +17,7 @@
 
 // Helpers abort the test on a broken expectation, as test code does.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
+#![allow(clippy::indexing_slicing)]
 mod common;
 
 use std::time::Duration;

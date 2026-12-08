@@ -51,7 +51,7 @@ pub(crate) fn expand(pattern: &str, options: &GlobOptions) -> Vec<String> {
     let last = segments.len() - 1;
     let mut current: Vec<String>;
     let mut index = 0;
-    if segments.len() > 1 && segments[0].is_empty() {
+    if segments.len() > 1 && segments.first().is_some_and(String::is_empty) {
         current = vec!["/".to_owned()];
         index = 1;
     } else {

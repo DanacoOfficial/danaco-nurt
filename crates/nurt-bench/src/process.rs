@@ -6,7 +6,7 @@
 // Responsibility:   Child processes with a time limit and captured output.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Child processes with a time limit and captured output.
@@ -221,7 +221,8 @@ fn spawn_reader(mut source: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
                         continue;
                     }
                     kept += take;
-                    if sender.send(buffer[..take].to_vec()).is_err() {
+                    let chunk = buffer.get(..take).unwrap_or_default().to_vec();
+                    if sender.send(chunk).is_err() {
                         break;
                     }
                 }

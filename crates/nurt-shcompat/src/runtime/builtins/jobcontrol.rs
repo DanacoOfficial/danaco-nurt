@@ -245,7 +245,7 @@ pub(crate) fn kill(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> 
             _ => break,
         }
     }
-    let targets = &args[index..];
+    let targets = args.get(index..).unwrap_or_default();
     if listing {
         if targets.is_empty() {
             shell.out(&signal_listing());

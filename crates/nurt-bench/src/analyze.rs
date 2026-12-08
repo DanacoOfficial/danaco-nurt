@@ -6,7 +6,7 @@
 // Responsibility:   Analysis of run logs: result tables, paired tests and the entry rule.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Analysis of run logs: result tables, paired tests and the entry rule.
@@ -779,7 +779,8 @@ pub fn render_markdown(analysis: &Analysis) -> String {
                 )
             })
             .collect();
-        writeln!(
+        let cost = |index: usize| costs.get(index).map_or("", String::as_str);
+        let _ = writeln!(
             out,
             "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
             cell(&row.model),
@@ -792,9 +793,9 @@ pub fn render_markdown(analysis: &Analysis) -> String {
             row.nurt_only,
             p_value(row.mcnemar_p),
             row.both_completed,
-            costs[0],
-            costs[1],
-            costs[2],
+            cost(0),
+            cost(1),
+            cost(2),
             yes(row.completion_met),
             yes(row.cost_met)
         ).ok();

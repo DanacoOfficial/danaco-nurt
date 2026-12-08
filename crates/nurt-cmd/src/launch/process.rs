@@ -6,7 +6,7 @@
 // Responsibility:   Starting a program with the handles of the interpreter, pumping its output and waiting for its exit code.
 // Dependencies:     interp, os, launch::words
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Starting a program.
@@ -142,7 +142,10 @@ fn pump_output<R: Read>(mut source: R, io: &Io, handle: u8) {
         match source.read(&mut buffer) {
             Ok(0) => break,
             Ok(count) => {
-                if io.write_bytes(handle, &buffer[..count]).is_err() {
+                if io
+                    .write_bytes(handle, buffer.get(..count).unwrap_or_default())
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -160,7 +163,10 @@ fn pump_input<W: Write>(mut sink: W, io: &Io) {
         match io.read_some(0, &mut buffer) {
             Ok(0) | Err(_) => break,
             Ok(count) => {
-                if sink.write_all(&buffer[..count]).is_err() {
+                if sink
+                    .write_all(buffer.get(..count).unwrap_or_default())
+                    .is_err()
+                {
                     break;
                 }
             }

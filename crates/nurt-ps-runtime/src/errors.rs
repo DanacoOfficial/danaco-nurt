@@ -6,7 +6,7 @@
 // Responsibility:   ErrorRecord and exception objects, the ConciseView of errors, $Error.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Error records and exceptions as script values.
@@ -502,7 +502,7 @@ impl Interp {
         };
         items.insert(0, record.clone());
         items.truncate(256);
-        let global = self.scopes[0].clone();
+        let global = self.global_scope();
         let key = crate::value::fold_case("Error");
         let mut data = global.data.write();
         match data.vars.get(&key) {
