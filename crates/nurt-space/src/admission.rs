@@ -376,9 +376,12 @@ impl SpaceAdmission {
             .monotonic()
             .saturating_add(Self::duration(self.config.sync_budget_ms));
         let _serial = lock(&self.reclaiming);
-        let Ok(entries) = self.catalog.entries(&request.volume) else {
+        let Ok(mut entries) = self.catalog.entries(&request.volume) else {
             return skip(Irreversible::NoSpaceForCopy);
         };
+        // The sources of an undo are read after admission: they are not
+        // candidates for release.
+        entries.retain(|entry| !request.protected.contains(&entry.op));
         let workers = reclaim::parallelism(known.info.rotational, VolumeState::Soft, cores());
         let reclaimer = self.reclaimer(&known.info, workers);
         let model = self.cost_model(&known.info);
@@ -649,6 +652,7 @@ mod tests {
             size_budget: None,
             oversize_keep: false,
             op_size_limit: None,
+            protected: Vec::new(),
         }
     }
 
@@ -763,6 +767,21 @@ mod tests {
         large.oversize_keep = true;
         assert_eq!(setup.admission.admit(&large), after_reclaim(&[1, 2]));
         assert_eq!(setup.catalog.state(pinned), Some(EntryState::Committed));
+    }
+
+    /// The source of an undo is read after admission; making room for the
+    /// undo never releases it, even when it is the oldest entry.
+    #[test]
+    fn admit_conditions_never_release_a_protected_entry() {
+        let setup = Setup::new(0);
+        let source = setup.catalog.add(&setup.volume, 1, &[300]);
+        setup.catalog.add(&setup.volume, 2, &[300]);
+        let mut over = request(700);
+        over.size_budget = Some(1_000);
+        over.bytes_held = 600;
+        over.protected = vec![OpId(1)];
+        assert_eq!(setup.admission.admit(&over), after_reclaim(&[2]));
+        assert_eq!(setup.catalog.state(source), Some(EntryState::Committed));
     }
 
     #[test]
@@ -960,6 +979,7 @@ mod tests {
                 size_budget,
                 oversize_keep,
                 op_size_limit,
+                protected: Vec::new(),
             };
             let decision = setup.admission.admit(&request);
             if !matches!(decision, AdmissionDecision::Skip { .. }) {

@@ -33,6 +33,7 @@ use std::sync::{Mutex, PoisonError};
 
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::record::Change;
+use nurt_contracts::report::IrreversibleEntry;
 use nurt_contracts::report::tree_counts;
 use nurt_contracts::stage::{EffectPlan, ExecCtx};
 use nurt_plan::PlannedStage;
@@ -144,13 +145,14 @@ pub(crate) fn required(
     let by_targets = limits.targets > 0 && total.targets >= limits.targets;
     let by_bytes = limits.bytes > 0 && total.bytes >= limits.bytes;
     if (by_targets || by_bytes || verdict.is_some()) && !policy_of(ctx).is_granted() {
-        return Some(refusal(
+        let error = refusal(
             command,
             Sizes { total, own },
             limits,
             by_targets || by_bytes,
             verdict.as_ref(),
-        ));
+        );
+        return Some(with_irreversible(error, &plan.irreversible));
     }
     *sum = Some(total);
     None
@@ -250,6 +252,23 @@ fn refusal(
             "env": { (APPROVAL_ENV): "1" },
         }),
     )
+}
+
+/// Names the irreversible effects of the plan in the refusal, so that the
+/// caller sees what cannot be undone before it approves.
+fn with_irreversible(mut error: Error, entries: &[IrreversibleEntry]) -> Error {
+    if entries.is_empty() {
+        return error;
+    }
+    let named: Vec<String> = entries
+        .iter()
+        .map(|entry| match &entry.detail {
+            Some(detail) => format!("{}: {detail}", entry.reason),
+            None => entry.reason.to_string(),
+        })
+        .collect();
+    error.message = format!("{}; cannot be undone: {}", error.message, named.join("; "));
+    error.with_detail("irreversible", json!(entries))
 }
 
 #[cfg(test)]

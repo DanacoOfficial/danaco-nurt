@@ -776,6 +776,7 @@ fn admission_answers_are_fixed_and_recorded() {
         size_budget: None,
         oversize_keep: false,
         op_size_limit: None,
+        protected: Vec::new(),
     };
     assert_eq!(admission.admit(&request), AdmissionDecision::Keep);
     assert_eq!(admission.requests().len(), 1);

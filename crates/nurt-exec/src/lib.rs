@@ -6,7 +6,7 @@
 // Responsibility:   Pipeline executor of Danaco Nurt.
 // Dependencies:     env, eval, events, executor, nurt_plan, outcome, parallel, runner
 // Author:           Danaco Official
-// Version:          0.1.7, 2026-12-04
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pipeline executor of Danaco Nurt.
@@ -49,6 +49,7 @@ mod events;
 mod executor;
 mod facts;
 mod flow;
+mod forecast;
 mod grouped;
 mod guard;
 mod outcome;

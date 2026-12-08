@@ -1510,7 +1510,7 @@ mod tests {
         env.commit_all(HOME, 1..=4);
         let ctx = env.ctx();
         let limits = home_limits(&env);
-        let admission = admit_size(&ctx, &mount(HOME), 2 * MIB, 2 * MIB, &limits).unwrap();
+        let admission = admit_size(&ctx, &mount(HOME), 2 * MIB, 2 * MIB, &limits, &[]).unwrap();
         assert_eq!(
             admission,
             BudgetAdmission::Fits {
@@ -1527,7 +1527,7 @@ mod tests {
         env.commit_all(HOME, 1..=2);
         let ctx = env.ctx();
         let limits = home_limits(&env);
-        let admission = admit_size(&ctx, &mount(HOME), 5 * MIB, 5 * MIB, &limits).unwrap();
+        let admission = admit_size(&ctx, &mount(HOME), 5 * MIB, 5 * MIB, &limits, &[]).unwrap();
         assert_eq!(
             admission,
             BudgetAdmission::TooLarge {
@@ -1544,7 +1544,7 @@ mod tests {
         env.commit_all(HOME, 1..=3);
         let ctx = env.ctx();
         let limits = home_limits(&env);
-        let admission = admit_size(&ctx, &mount(HOME), GIB, GIB, &limits).unwrap();
+        let admission = admit_size(&ctx, &mount(HOME), GIB, GIB, &limits, &[]).unwrap();
         assert_eq!(
             admission,
             BudgetAdmission::Fits {

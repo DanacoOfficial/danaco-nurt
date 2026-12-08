@@ -1545,21 +1545,22 @@ fn undo_restores_a_file_removed_on_a_volume_without_a_trash() {
     assert_eq!(env.read(&target), b"kept");
 }
 
+/// A volume without a trash that no other volume serves is not a failure: the
+/// previous content goes to the cascade of preservation paths and the entry
+/// names it, so that `undo` works.
 #[test]
-fn a_volume_without_a_trash_stays_irreversible_when_no_fallback_exists() {
+fn a_volume_without_a_trash_and_without_a_fallback_is_kept_by_the_cascade() {
     let env = Env::new(&json!({}));
     env.fs.seed_dir(&path("/scratch")).unwrap();
     let target = env.seed("/scratch/a.txt", b"old");
     let journal = env.journal();
 
     let handle = write(&journal, &target, b"new");
-    assert!(handle.irreversible.iter().any(|entry| entry.path.is_some()));
-    assert!(
-        journal
-            .history(&HistoryQuery::default())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(handle.irreversible.is_empty(), "{handle:?}");
+    assert_eq!(journal.history(&HistoryQuery::default()).unwrap().len(), 1);
+
+    journal.undo(&undo_last()).unwrap();
+    assert_eq!(env.read(&target), b"old");
 }
 
 #[test]

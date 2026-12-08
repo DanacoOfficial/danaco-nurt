@@ -6,7 +6,7 @@
 // Responsibility:   Journal directories of volumes: eligibility, anchor selection and the registry of the account.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Journal directories of volumes: eligibility, anchor selection and the
@@ -381,6 +381,22 @@ impl VolumeJournals for JournalDirectories {
             }
         }
         None
+    }
+
+    /// The trash of the volume of the state directory first, then the trash of
+    /// every other volume with a journal: a volume without a trash keeps its
+    /// undo when the state volume is full, read-only or otherwise unusable.
+    fn fallbacks(&self, volume: &VolumeInfo) -> Vec<(VolumeInfo, AbsPath)> {
+        let mut found: Vec<(VolumeInfo, AbsPath)> = self.fallback(volume).into_iter().collect();
+        for dir in self.active() {
+            let Ok(home) = self.fs.volume(&dir) else {
+                continue;
+            };
+            if home.id != volume.id && !found.iter().any(|(known, _)| known.id == home.id) {
+                found.push((home, dir));
+            }
+        }
+        found
     }
 
     /// Recorded journal directories that exist, in path order; an unreadable
@@ -761,6 +777,46 @@ mod tests {
             JournalLocation::Inactive(InactiveReason::NoAnchor)
         );
         assert!(journals.active().is_empty());
+    }
+
+    #[test]
+    fn a_volume_without_a_trash_has_every_other_trash_as_a_fallback() {
+        let (fs, registry) = setup();
+        let fs = Arc::new(fs);
+        let journals = JournalDirectories::new(
+            fs.clone(),
+            JournalConfig::default(),
+            registry,
+            vec![abs("/home/user"), abs("/mnt/data/other")],
+        );
+        let home = volume_info(1, "/home", "ext4", VolumeKind::Fixed);
+        let data = volume_info(2, "/mnt/data", "xfs", VolumeKind::Fixed);
+        let memory = volume_info(3, "/tmp", "tmpfs", VolumeKind::Memory);
+        let home_dir = abs(&format!("/home/user/{}", expected_name()));
+        let data_dir = abs(&format!("/mnt/data/{}", expected_name()));
+        journals.locate(&home);
+        journals.locate(&data);
+        let found = journals.fallbacks(&memory);
+        assert_eq!(
+            found
+                .iter()
+                .map(|(volume, dir)| (volume.id.dev, dir.clone()))
+                .collect::<Vec<_>>(),
+            [(1, home_dir.clone()), (2, data_dir.clone())]
+        );
+        assert_eq!(
+            journals.fallback(&memory).map(|(volume, _)| volume.id.dev),
+            Some(1)
+        );
+        // The volume that asks is never its own fallback.
+        let for_data = journals.fallbacks(&data);
+        assert_eq!(
+            for_data
+                .iter()
+                .map(|(volume, _)| volume.id.dev)
+                .collect::<Vec<_>>(),
+            [1]
+        );
     }
 
     #[test]

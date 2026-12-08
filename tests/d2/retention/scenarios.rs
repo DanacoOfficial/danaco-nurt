@@ -309,7 +309,21 @@ fn oversize_keep_preserves_entry_over_budget() {
     let earlier = small_write(&fixture, 0);
     let handle = large_write(&fixture, "large.bin", 25 * MIB);
     assert_ne!(handle.targets[0].mode, PreserveMode::None);
-    assert!(handle.irreversible.is_empty());
+    // The entry is kept; the only marker names the entries that it released.
+    assert!(
+        handle
+            .irreversible
+            .iter()
+            .all(|entry| entry.reason == Irreversible::TrashEntriesExpired),
+        "{:?}",
+        handle.irreversible
+    );
+    let named = handle
+        .irreversible
+        .iter()
+        .filter_map(|entry| entry.detail.as_deref())
+        .any(|detail| detail.contains(&earlier.0.to_string()));
+    assert!(named, "the report names operation {}", earlier.0);
     assert_eq!(
         state(&fixture, earlier),
         OpState::Expired,

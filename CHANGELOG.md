@@ -556,6 +556,38 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- A change that the trash cannot keep is announced before it runs. A change
+  whose previous content exceeds `journal.max_op_size` or the size budget with
+  `journal.oversize = skip`, a change while the space service is stopped and a
+  change on a volume that holds no trash and that no other volume serves are
+  stopped with `E_APPROVAL_REQUIRED` and a plan whose irreversible markers name
+  the limit and the way out; `approve: true` runs them without undo. A journal
+  disabled by the configuration does not ask for an approval.
+- A change that releases the trash entries of earlier operations to make room
+  for its own names them in the marker `trash_entries_expired` of its result,
+  the newest first. `history` shows `expires`, the earliest time at which the
+  age limit expires an operation that can be undone, and `expired_by` (`ops`,
+  `time`, `size`, `space` or `purge`) for an expired one. `undo` of an expired
+  operation says why it expired (`E_TRASH_EXPIRED`, detail `reasons`).
+- A volume of a class that holds no trash falls back to every other trash of
+  the account, not only to the one on the volume of the state directory, and
+  the cascade of preservation paths keeps the content in a file when no trash
+  serves it.
+- The report of an operation that changes no file but is recorded
+  (`git.reset` with `soft` or `mixed`, `git.stash` with `drop`, `git.restore`
+  of the index, `git.switch` with `create`) carries `op`, so that `undo` can
+  name it.
+- `move` of a directory works on file systems that refuse `RENAME_NOREPLACE`
+  (NFS, FUSE such as sshfs); it failed there with `E_IO`. The description of
+  the volume of a link that cannot be followed no longer fails, so `undo` of
+  the creation of an absolute link on sshfs works.
+- The copy of a read-only file (mode `0444`, such as the pack files of a git
+  clone) into the trash no longer fails with `E_PERMISSION`, so `undo` of
+  `git.clone` works.
+- A change, an undo and a redo on a read-only volume or on a full volume fail
+  with a message that says so (`the volume of ... is read-only`, `... is full`)
+  and that no data was lost, instead of naming the temporary file of the
+  operation.
 - `undo` and `history` work on every volume. A change on a memory, network or
   removable volume, on a volume without a writable directory for the trash or
   without durable metadata (for example `/tmp` on `tmpfs`) keeps its previous

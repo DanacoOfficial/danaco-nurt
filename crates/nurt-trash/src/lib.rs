@@ -6,7 +6,7 @@
 // Responsibility:   Operation journal of Danaco Nurt.
 // Dependencies:     commands, retention, store
 // Author:           Danaco Official
-// Version:          0.1.8, 2026-12-05
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operation journal of Danaco Nurt.
@@ -28,6 +28,7 @@ pub(crate) mod blob;
 pub(crate) mod catalog;
 mod commands;
 pub(crate) mod conflict;
+pub(crate) mod forecast;
 pub(crate) mod history;
 pub(crate) mod integrity;
 pub mod layout;

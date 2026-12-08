@@ -52,6 +52,14 @@ Undo and redo restore the kind of an entry and its metadata, not only its conten
 
 An operation with `privilege: elevated` keeps its copies in the trash of the account that asked for it, owned by that account and readable only by it, whoever owned the file. Such an operation is undone with `undo <id> privilege: elevated`.
 
+## When undo is not possible
+
+The trash tells before a change when it cannot keep the previous content. A change whose previous content exceeds `journal.max_op_size`, or the size budget `journal.max_size` while `journal.oversize` is `skip`, is stopped with `E_APPROVAL_REQUIRED` and a plan whose irreversible marker `too_large_for_trash` names the limit; the same holds for a stopped space service. Raise the limit with `trash.limits`, set `journal.oversize` to `keep`, or repeat the program with the call option `approve: true`, which runs it without undo. A volume of a class that holds no trash (memory, network, removable) uses the trash of another volume, and when no volume has room for the content the cascade of preservation paths keeps it in a file named in the result.
+
+A change that must release older entries to make room for its own names them in the marker `trash_entries_expired` of its result. `history` shows `expires` for an operation that can be undone, the earliest time at which the age limit expires it, and `expired_by` (`ops`, `time`, `size`, `space` or `purge`) for an expired one; `undo` of an expired operation fails with `E_TRASH_EXPIRED`, whose message and detail `reasons` give the same reason.
+
+A read-only volume and a full volume fail a change, an undo and a redo with an error that says so (`E_PERMISSION` or `E_NO_SPACE`); nothing is lost, no temporary file stays, and the operation can be repeated when the volume is writable or has room again.
+
 ## Limits and space
 
 Entries expire when the limits of the trash are exceeded. `log.status` shows the number of entries, the space used, the oldest entry and the active limits. `trash.limits` shows or changes the limits, `trash.pin` protects entries from expiry and `trash.space` reports the space that the trash holds on each volume. `trash.purge` releases entries and the space they hold, and cannot be undone.
