@@ -6,7 +6,7 @@
 // Responsibility:   Programmable completion: specifications, the words that they offer and the completion of a line.
 // Dependencies:     engine, generate, names, spec
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.8, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programmable completion: the specifications that `complete` stores, the
